@@ -183,12 +183,41 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--strict', action='store_true')
     ap.add_argument('--known', default=os.path.join(os.path.dirname(__file__), 'known-gaps.json'))
+    ap.add_argument('--only', default='', help='comma-separated product names to check, e.g. LUCID,PRISM')
+    ap.add_argument('--only-touched', default='', metavar='FILE',
+                    help='a file of changed paths, one per line; check only the products those paths touch. '
+                         'A lane is blocked by its own red and nobody else\'s: the pre-push runner passes the '
+                         'paths a push touches here, so cortex debt cannot stop a LUCID push. Every product '
+                         'this skips is named, because a product this gate did not read is a fact the lane '
+                         'needs rather than a silence.')
     a = ap.parse_args()
     known = {}
     if os.path.exists(a.known) and not a.strict:
         known = json.load(open(a.known, encoding='utf-8'))
+    only = {x.strip().upper() for x in a.only.split(',') if x.strip()}
+    if a.only_touched:
+        paths = [l.strip() for l in open(a.only_touched, encoding='utf-8') if l.strip()]
+        if paths:
+            def root_of(spec):
+                for k in ('packs', 'source'):
+                    v = spec.get(k)
+                    if v:
+                        return v.split('/')[0] + '/'
+                return None
+            touched = {n for n, spec in PRODUCTS.items()
+                       if (root_of(spec) or '') and any(p.startswith(root_of(spec)) for p in paths)}
+            if any(p.startswith('tools/i18n/') for p in paths):
+                touched = set(PRODUCTS)   # the debt record and this gate are shared by every product
+            only = only & touched if only else touched
     bad = 0
+    if a.only_touched and not only:
+        print('no product tree is in this push, so no pack was read')
     for name, spec in PRODUCTS.items():
+        if a.only_touched and not only:
+            break
+        if only and name not in only:
+            print('%-7s skipped: this push touches none of %s' % (name, root_of(spec) or 'its tree'))
+            continue
         n, u, s = check(name, spec, known, a.strict)
         bad += n + s
     print('')

@@ -11,9 +11,17 @@
 # copy of a rule is a second truth that drifts. It is only the rules that need no network, no emulator and
 # no build, because a check that takes minutes is a check that gets skipped.
 #
-#   bash tools/ci/pre-push-consistency.sh              # everything cheap
+#   bash tools/ci/pre-push-consistency.sh              # everything cheap, whole repo
+#   bash tools/ci/pre-push-consistency.sh --changed     # only what this push touches (base origin/main)
+#   bash tools/ci/pre-push-consistency.sh --changed <sha>
 #   bash tools/ci/pre-push-consistency.sh --only i18n  # the rules whose name contains "i18n"
-#   bash tools/ci/pre-push-consistency.sh --list       # what it would run
+#   bash tools/ci/pre-push-consistency.sh --list       # what it would run, and the paths each rule covers
+#
+# Scoping: a rule names the paths it measures. With --changed, a rule whose paths this push does not touch
+# is SKIPPED and printed as inherited rather than run, because a lane should be blocked by its own red and
+# nobody else's. Running the whole repo on every push is how this runner went red for five rules no lane
+# in the push had caused, which teaches people to ignore it. Fail on what you caused, print what you
+# inherited; --all (or no flag) still runs everything for a release check.
 #
 # Endings, from tools/gate/codes.json: 0 every rule passed, 1 at least one failed (the commit should not
 # land), 3 a tool this needs is not here, so nothing was measured.
@@ -29,19 +37,32 @@ while [ $# -gt 0 ]; do
       # Does this runner actually fail when a rule fails, and pass when it passes? A runner that reported
       # PASS for everything would look exactly like a clean tree, which is the failure it exists to prevent.
       d=$(mktemp -d) || { echo "self-test: no temp dir"; exit 3; }
-      printf 'a rule that passes|true\na rule that fails|false\na rule that says why it failed|sh -c "echo FAIL: the reason, in words; exit 1"\n' > "$d/rules"
+      printf 'a rule that passes|true|\na rule that fails|false|\na rule that says why it failed|sh -c "echo FAIL: the reason, in words; exit 1"|\na rule in another lane|false|lucid-web/\n' > "$d/rules"
       out=$(RULES_FILE="$d/rules" bash "$0" 2>&1); rc=$?
       bad=0
       [ "$rc" -eq 1 ] || { echo "self-test FAILED: two of three rules failing exited $rc, not 1"; bad=1; }
       printf '%s' "$out" | grep -q '^PASS  a rule that passes' || { echo "self-test FAILED: a passing rule was not reported as passing"; bad=1; }
       printf '%s' "$out" | grep -q '^FAIL  a rule that fails' || { echo "self-test FAILED: a failing rule was not reported as failing"; bad=1; }
       printf '%s' "$out" | grep -q 'the reason, in words' || { echo "self-test FAILED: a rule's own reason was not passed through"; bad=1; }
-      printf '%s' "$out" | grep -q '2 of 3 rule(s) failed' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
+      printf '%s' "$out" | grep -q '3 of 4 rule(s) failed' || { echo "self-test FAILED: the count of failures is wrong"; bad=1; }
+      # Scoping: the same rules file, told that the push touches only tools/ci/, must skip the lucid rule
+      # and pass. A runner that fails on another lane's red is the thing this flag exists to stop.
+      out2=$(RULES_FILE="$d/rules" CHANGED_PATHS="tools/ci/x.sh" bash "$0" --changed 2>&1); rc2=$?
+      printf '%s' "$out2" | grep -q '^SKIP  a rule in another lane' || { echo "self-test FAILED: a rule outside the push was not skipped"; bad=1; }
+      printf '%s' "$out2" | grep -q 'Also inherited, not run' || { echo "self-test FAILED: the run did not say what it skipped"; bad=1; }
+      [ "$rc2" -eq 1 ] || { echo "self-test FAILED: a rule inside the push that fails exited $rc2, not 1"; bad=1; }
+      # and told the push touches lucid-web/, the same rule runs and its failure counts
+      out3=$(RULES_FILE="$d/rules" CHANGED_PATHS="lucid-web/app.js" bash "$0" --changed 2>&1); rc3=$?
+      printf '%s' "$out3" | grep -q '^FAIL  a rule in another lane' || { echo "self-test FAILED: a rule inside the push did not run"; bad=1; }
+      printf '%s' "$out3" | grep -q '3 of 4 rule(s) failed' || { echo "self-test FAILED: with the lucid rule in scope the failure count is wrong"; bad=1; }
       rm -rf "$d"
-      [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops"
+      [ "$bad" -eq 0 ] && echo "self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the commit stops, and a rule outside the push is skipped and named rather than failed"
       exit "$bad"
       ;;
     --only) ONLY=$2; shift 2 ;;
+    --all) SCOPED=0; shift ;;
+    --changed) SCOPED=1; BASE=${2:-origin/main}; case ${2:-} in ''|-*) shift ;; *) shift 2 ;; esac ;;
+    --changed-file) SCOPED=1; CHANGED_IN=$2; shift 2 ;;
     --list) LIST=1; shift ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
@@ -53,45 +74,101 @@ done
 rules() {
   if [ -n "${RULES_FILE:-}" ]; then cat "$RULES_FILE"; return 0; fi
   cat <<'RULES'
-i18n-source: no generated pack .js is tracked|node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app
-i18n-source: every pack key exists in the English source|python3 tools/i18n/source-gate.py
-i18n-half-strings: cortex pack keys are the English keys|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --ref en.json
-i18n-half-strings: cortex pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --by-count --ext json
-i18n-half-strings: cortex packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir cortex/desk-src/app/i18n
-i18n-half-strings: prism pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir prism/desk-src/app/i18n --by-count --ext json
-i18n-half-strings: prism packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir prism/desk-src/app/i18n
-i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir lucid-web/i18n
-i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js
-i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n
-brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands
-page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app
-build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs
+i18n-source: no generated pack .js is tracked|node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app|prism/desk-src/
+i18n-source: every pack key exists in the English source|python3 tools/i18n/source-gate.py ${CHANGED:+--only-touched "$CHANGED"}|lucid-web/ cortex/ prism/ eon-web/ eon-android-src/
+i18n-half-strings: cortex pack keys are the English keys|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --ref en.json|cortex/
+i18n-half-strings: cortex pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir cortex/desk-src/app/i18n --by-count --ext json|cortex/
+i18n-half-strings: cortex packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir cortex/desk-src/app/i18n|cortex/
+i18n-half-strings: prism pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir prism/desk-src/app/i18n --by-count --ext json|prism/
+i18n-half-strings: prism packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir prism/desk-src/app/i18n|prism/
+i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir lucid-web/i18n|lucid-web/
+i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
+i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
+brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
+page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app|prism/desk-src/
+build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs|
 # Two derived artifacts that went red in the fleet on 2026-12-11 within ninety seconds of each other,
 # from two different commits: cortex added /fonts/ to index.html without regenerating _routes.json,
 # and the console's tree stopped rebuilding the bytes provenance.json records. Both are offline,
 # both are cheap, and both name the command that fixes them - a hook that says "inconsistent" at
 # 1am costs ten minutes; one that names the command costs ten seconds.
-routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }
-console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }
-pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py
+routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }|cortex/
+console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }|ident-console/
+pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py|tools/ci/
 RULES
+}
+
+# A rule line is name|command|scope. The command may contain a pipe of its own (|| { echo ...; exit 1; }),
+# so the scope is the last field and only counts as a scope when every token in it is a path prefix.
+split_rule() {
+  R_NAME=${1%%|*}; local rest=${1#*|}; local maybe_scope=${rest##*|}; local maybe_cmd=${rest%|*}
+  local ok=1 t
+  for t in $maybe_scope; do case $t in */) ;; *) ok=0 ;; esac; done
+  if [ "$ok" = "1" ] && [ "$maybe_scope" != "$rest" ]; then R_CMD=$maybe_cmd; R_SCOPE=$maybe_scope
+  else R_CMD=$rest; R_SCOPE=; fi
 }
 
 if [ "${LIST:-}" = "1" ]; then
   # comments carry the why; the runner skips them, so the list must too
-  rules | while IFS='|' read -r name cmd; do case $name in ''|'#'*) continue ;; esac; echo "$name"; done
+  rules | while IFS= read -r line; do case $line in ''|'#'*) continue ;; esac
+    split_rule "$line"
+    if [ -n "$R_SCOPE" ]; then echo "$R_NAME  [$R_SCOPE]"; else echo "$R_NAME  [whole repo]"; fi; done
   exit 0
 fi
 
 command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no node here, so none of these rules could be read"; exit 3; }
 command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 here, so the i18n source rule could not be read"; exit 3; }
 
-ran=0; failed=0; failed_names=
+# The paths this push touches, in one file the rules can read. Derived from git, not typed, so a rule
+# cannot be scoped by someone's memory of what they changed.
+CHANGED=
+if [ "${SCOPED:-0}" = "1" ]; then
+  if [ -n "${CHANGED_IN:-}" ]; then
+    CHANGED=$CHANGED_IN
+  elif [ -n "${CHANGED_PATHS:-}" ]; then
+    CHANGED=$(mktemp) || { echo "COULD-NOT-RUN: no temp file"; exit 3; }
+    printf '%s\n' $CHANGED_PATHS > "$CHANGED"
+  else
+    CHANGED=$(mktemp) || { echo "COULD-NOT-RUN: no temp file"; exit 3; }
+    if ! git diff --name-only "${BASE:-origin/main}...HEAD" > "$CHANGED" 2>/dev/null; then
+      if ! git diff --name-only "${BASE:-origin/main}..HEAD" > "$CHANGED" 2>/dev/null; then
+        echo "COULD-NOT-RUN: cannot diff against ${BASE:-origin/main} here, so no rule can be scoped to this push"
+        echo "  run git fetch, or name the base: bash tools/ci/pre-push-consistency.sh --changed <sha>"
+        echo "  or check the whole repo: bash tools/ci/pre-push-consistency.sh --all"
+        exit 3
+      fi
+    fi
+  fi
+  if [ -s "$CHANGED" ]; then
+    echo "scoped to the $(wc -l < "$CHANGED" | tr -d ' ') path(s) this push touches against ${BASE:-origin/main}"
+  else
+    echo "COULD-NOT-RUN: this push touches no path against ${BASE:-origin/main}, so there is nothing to scope to"
+    exit 3
+  fi
+fi
+# The rules run through bash -c, so the path list has to be in their environment, not just this shell's.
+export CHANGED
+# Does any path this push touches start with one of a rule's prefixes?
+scope_hit() {
+  local pre
+  for pre in $1; do grep -q "^$pre" "$CHANGED" && return 0; done
+  return 1
+}
+ran=0; failed=0; failed_names=; skipped=0; skipped_names=
 TMP=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; exit 3; }
 trap 'rm -rf "$TMP"' EXIT
-while IFS='|' read -r name cmd; do
-  case $name in ''|'#'*) continue ;; esac
+while IFS= read -r line; do
+  case $line in ''|'#'*) continue ;; esac
+  split_rule "$line"; name=$R_NAME; cmd=$R_CMD; scope=$R_SCOPE
   [ -n "$ONLY" ] && case $name in *"$ONLY"*) ;; *) continue ;; esac
+  # A rule that measures none of the paths in this push is not this lane's to answer for. It is printed
+  # rather than dropped: the inherited red is real, and the next person to touch that tree owns it.
+  if [ "${SCOPED:-0}" = "1" ] && [ -n "$scope" ] && ! scope_hit "$scope"; then
+    skipped=$((skipped + 1)); skipped_names="$skipped_names
+  - $name"
+    printf 'SKIP  %s  (inherited: this push touches none of %s)\n' "$name" "$scope"
+    continue
+  fi
   ran=$((ran + 1))
   # 3 seconds of the lane's time is the budget per rule; a rule that needs more is a build, not a check.
   if timeout 300 bash -c "$cmd" > "$TMP/out" 2>&1; then
@@ -113,11 +190,25 @@ while IFS='|' read -r name cmd; do
 done < <(rules)
 
 echo
-if [ "$ran" -eq 0 ]; then echo "nothing matched --only '$ONLY'"; exit 2; fi
+if [ "$ran" -eq 0 ]; then
+  if [ "$skipped" -gt 0 ]; then
+    printf 'RESULT: all %s rule(s) skipped - this push touches none of what they measure, so this lane caused nothing here:%s\n' "$skipped" "$skipped_names"
+    echo "Run with --all before a release, or when you want the whole repo's state."
+    exit 0
+  fi
+  echo "nothing matched --only '$ONLY'"; exit 2
+fi
 if [ "$failed" -gt 0 ]; then
   printf 'RESULT: %s of %s rule(s) failed, and these are the ones the fleet would have caught after the push:%s\n' "$failed" "$ran" "$failed_names"
+  if [ "$skipped" -gt 0 ]; then
+    printf 'Also inherited, not run because this push touches none of what they measure (%s):%s\n' "$skipped" "$skipped_names"
+  fi
   echo "Fix the tree, or fix what has to agree with it, then commit. Nothing here needs the network."
   exit 1
+fi
+if [ "$skipped" -gt 0 ]; then
+  printf 'RESULT: all %s cheap consistency rule(s) in this push passed; %s inherited rule(s) not run because this push touches none of what they measure:%s\n' "$ran" "$skipped" "$skipped_names"
+  exit 0
 fi
 printf 'RESULT: all %s cheap consistency rule(s) passed - the strings, the brand names and the build id in this tree agree with each other.\n' "$ran"
 exit 0
