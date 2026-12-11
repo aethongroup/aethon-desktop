@@ -18,8 +18,9 @@
  *   node tools/release/i18n-english-words.mjs --accept-new    # print and accept the current new hits
  *   node tools/release/i18n-english-words.mjs --selftest      # planted English sentence, expect red
  */
-import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, basename } from 'node:path';
 import { englishWordRx } from './i18n-english-words-common.mjs';
 
 const args = process.argv.slice(2);
@@ -61,6 +62,26 @@ const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
   ? 'tools/release/i18n-english-words.baseline.json'
   : join('tools', 'release', 'baselines', 'i18n-english-words',
       DIR.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
+/* One record, one home. This baseline's name normalises to the same letters as several other ways of
+   writing it, and a second file carrying the same aggregate record under one of those spellings is not
+   tidiness: the next person edits whichever one their grep found, this reader keeps comparing against the
+   other, and both look maintained. That happened here - i18n_english_words-baseline.json was read by a
+   second copy of this gate while i18n-english-words-baseline.json carried "into", a word the shared list
+   deliberately dropped because it is a real word in Xhosa and Zulu. The shape test is what keeps the
+   per-string record beside it out of this: entries, not counts, is a different record. */
+function collidingHomes(dir, baseName) {
+  const norm = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const want = norm(baseName);
+  const out = [];
+  for (const f of readdirSync(dir)) {
+    if (f === baseName || norm(f) !== want) continue;
+    let doc = null;
+    try { doc = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
+    if (doc && typeof doc === 'object' && doc.counts && typeof doc.counts === 'object') out.push(f);
+  }
+  return out;
+}
+
 /* Not locale packs: release metadata that happens to sit beside them. */
 /* brand-debt.json is the brand-name translation debt record: a note, a generator, two counts. Its
    prose is English by design and the brand gate, not this one, owns what it lists. */
@@ -166,6 +187,18 @@ function show(h) {
     + JSON.stringify(h.val.slice(0, 60)));
 }
 
+/* Before measuring: is this baseline the only file claiming this record? A gate that reads one of two
+   homes reports a number about the file nobody edits. */
+/* Skipped under --selftest so the planted cases below can run in a directory of their own; on a real run
+   the refusal is the point, and it is the same function the planted cases exercise. */
+const homes = flag('selftest') ? [] : collidingHomes(dirname(BASELINE), basename(BASELINE));
+if (homes.length) {
+  console.error('COULD NOT MEASURE: ' + BASELINE + ' is not the only file claiming the English-word record - '
+    + homes.join(', ') + ' carries the same shape under a name that normalises to it. This reader reads '
+    + BASELINE + '; the other would be edited by the next person and never read. Delete one, then run again.');
+  process.exit(3);
+}
+
 const scanned = scanPacks();
 const hits = scanned.hits;
 const base = requireBaseline();
@@ -261,7 +294,34 @@ if (flag('selftest')) {
     + ', trailing-comment pack flagged ' + readTrailingComment
     + ', generated folder-seeds.js skipped ' + seedsSkipped);
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
-  if (!caught || !shapesOk || !parseOk) process.exit(1);
+  /* The one-home guard, with the same planted cases the PRISM copy carried before this file absorbed it:
+     a second file claiming the same record must be refused, and the per-string record beside it - which
+     normalises to the same letters - must not be. A guard that has never failed is a claim, so the second
+     home is planted here and the refusal is asserted by name. */
+  const homeCase = (name, files, want) => {
+    const dir = mkdtempSync(join(tmpdir(), 'i18n-home-'));
+    for (const [f, body] of Object.entries(files)) writeFileSync(join(dir, f), body);
+    const got = collidingHomes(dir, 'i18n-english-words.baseline.json');
+    rmSync(dir, { recursive: true, force: true });
+    return { name, want, got };
+  };
+  const record = JSON.stringify({ note: 'x', words: [], counts: {} });
+  const homes = [
+    homeCase('a second file claiming the same record is refused', {
+      'i18n-english-words.baseline.json': record,
+      'i18n-english-words-baseline.json': record,
+    }, ['i18n-english-words-baseline.json']),
+    homeCase('the per-string baseline beside it is a different record, not a second home', {
+      'i18n-english-words.baseline.json': record,
+      'i18n-english-words.entries.json': JSON.stringify({ note: 'x', at: '2026-12-08', entries: [] }),
+    }, [])
+  ];
+  const homesOk = homes.every(h => JSON.stringify(h.got) === JSON.stringify(h.want));
+  for (const h of homes) {
+    console.log('SELFTEST ' + (JSON.stringify(h.got) === JSON.stringify(h.want) ? 'PASS' : 'FAIL')
+      + ': ' + h.name + '; got ' + JSON.stringify(h.got) + ' (expected ' + JSON.stringify(h.want) + ')');
+  }
+  if (!caught || !shapesOk || !parseOk || !homesOk) process.exit(1);
 }
 
 /* A clean pass and a pass that read nothing must not look the same. */
