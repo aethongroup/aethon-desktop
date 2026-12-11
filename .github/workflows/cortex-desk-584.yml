@@ -143,6 +143,16 @@ jobs:
           mkdir -p work/build
           printf 'VIAddVersionKey /LANG=1033 "Comments" "aethon-dform=%s"\r\n' "$form" > work/build/dform.nsh
           cat work/build/dform.nsh
+          # Writing the file is not including it. electron-builder auto-includes build/installer.nsh and nothing
+          # else, so a lane without that file builds a payload with no Comments key at all and the host refuses
+          # it by name - which is what run 48725367719 did, correctly, at the assertion below. The sentrix tree
+          # carries this file; CORTEX's does not, so it is written here when it is missing.
+          if [ -f work/build/installer.nsh ]; then
+            grep -q 'dform.nsh' work/build/installer.nsh || printf '!include "dform.nsh"\r\n' >> work/build/installer.nsh
+          else
+            printf '; Which /D form this payload parses, declared inside the payload as a version key the setup host\r\n; reads before it installs anything. The build writes build/dform.nsh from the template it resolved.\r\n!include "dform.nsh"\r\n' > work/build/installer.nsh
+          fi
+          echo "installer.nsh:"; cat work/build/installer.nsh
           ok=0
           for a in 1 2 3; do if (cd work && npx --no-install electron-builder --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
           if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
