@@ -79,5 +79,9 @@ jobs:
           fi
           git add sentrix-engine/deployed/worker.mjs
           git commit -m "sentrix: record the live Worker script as deployed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # main moves constantly in this repo; a push straight after a fifteen-minute run is rejected with
+          # 'fetch first' and the record is lost. Rebase onto what is there now and push once.
+          git fetch origin main
+          git rebase origin/main || { echo "FAIL: the record could not be rebased onto main; it was not pushed"; exit 1; }
           git push origin HEAD:main
           echo "record pushed: $(cat /tmp/record.sha)"
