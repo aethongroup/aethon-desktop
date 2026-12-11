@@ -59,6 +59,11 @@ if (process.argv.includes('--selftest')) {
   ok(admit('Calls left today: {n}', 'x', 'Calls left today: {n}').state === 'proven', 'a faithful round trip must be writable');
   ok(admit('Photo', 'x', 'Photo').state === 'short-label', 'a short label is written but never recorded as proven');
   ok(admit('Paid', 'x', 'Paid').state === 'short-label', 'a one-word source is written but never recorded as proven');
+  /* And it is left out of the proof request: asking for a back-translation that the prover will skip
+     anyway is a request paid for nothing. This is the predicate the batch uses. */
+  const preOf = (src, out) => proofVerdict(src, 'x', { out }, null);
+  ok(preOf('Photo', 'Photo').why === 'short-label', 'a short label must be recognisable before the proof request is built');
+  ok(preOf('Calls left today: {n}', 'Heutige Anrufe: {n}').why !== 'short-label', 'a sentence must still be sent for proof');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: drift, a quota refusal, a model error and a missing back-translation all keep the English; '
     + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven');
@@ -208,9 +213,16 @@ for (const code of (list.length ? list : codes)) {
     if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${target}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
     /* The proof: one extra request per batch, the answers translated back to English. A batch whose
        back-translation count does not match is not a proof, so every cell in it keeps its English. */
-    let backs = [];
+    let backs = []; const backByIn = new Map();
     if (PROVE) {
-      const asked = (j.results || []).filter((x) => x.out && String(x.out).trim() !== '');
+      /* A short label cannot be proven by any back-translation: the prover skips it, and asking anyway
+         pays for a request whose answer is thrown away. Those cells are written but not proven, which is
+         already the record's verdict for them, so they are left out of the proof request entirely. */
+      const asked = (j.results || []).filter((x) => {
+        if (!x.out || String(x.out).trim() === '') return false;
+        const pre = proofVerdict(x.in, 'x', { out: x.out }, null);
+        return !(pre.state === 'skipped' && pre.why === 'short-label');
+      });
       if (asked.length) {
         const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
           method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
@@ -221,10 +233,10 @@ for (const code of (list.length ? list : codes)) {
           spend({ product: name.toLowerCase(), route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4), outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4), estimated: true, strings: asked.length, ok: (bj.results || []).length === asked.length });
         } catch (e) { /* same */ }
         backs = (bj.results || []).length === asked.length ? bj.results : [];
+        if (backs.length) asked.forEach((x, i) => backByIn.set(x.in, backs[i]));
         if (!backs.length) console.error(`${code}: the back-translation did not come back for ${asked.length} cell(s); they keep their English this batch`);
       }
     }
-    let bi = 0;
     for (const x of j.results || []) {
       /* Every refusal is kept English and recorded, model_error included. Dropping model_error silently made
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
@@ -234,7 +246,7 @@ for (const code of (list.length ? list : codes)) {
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
       if (fragmentCheck(x.in, x.out) || brandCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
-      const back = PROVE ? (backs[bi++] || null) : null;
+      const back = PROVE ? (backByIn.get(x.in) || null) : null;
       const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
       if (adm.state === 'drift' || adm.state === 'refused') {
         kept.push(x.in);
