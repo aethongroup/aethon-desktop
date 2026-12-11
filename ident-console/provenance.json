@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a",
-  "bytes": 1269320,
-  "fetched_at": "2026-12-09T06:10:51Z",
-  "fetched_by": "measured here, not transcribed: ident-console-deploy.yml run 48238497927 (started 2026-12-09T05:45:54Z, commit bcd35139) rebuilt this tree and printed 1262858 bytes / 7208b4f8 before it deployed, and the script that run uploaded is in its artifact ident-console-build.zip - downloaded and hashed here, worker.mjs is 1262858 bytes with sha256 7208b4f8f..., and the run's own build.sha256 agrees. The worker URL serves the console page, not the script, so the page is recorded separately below rather than passed off as the script.",
+  "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
+  "bytes": 1276873,
+  "fetched_at": "2026-12-11T10:22:48Z",
+  "fetched_by": "read from the Cloudflare API by console-provenance-record.yml after deploy run 48760708554; this is the script production serves, not the build output, which is a different artifact",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -87,6 +87,12 @@
    "at": "2026-12-10T23:28:16Z",
    "bytes": 1269320,
    "note": "recorded by deploy run 48672540774 after it deployed these bytes; the dispatch carried expect_sha=7cea5549972f1e7b6bde896322130fde842eef32f4959f531ec97c4c61f2911a"
+  },
+  {
+   "at": "2026-12-11T10:22:48Z",
+   "bytes": 1276873,
+   "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
+   "note": "recorded from the live script after deploy run 48760708554"
   }
  ]
 }
