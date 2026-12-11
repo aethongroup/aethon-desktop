@@ -1399,112 +1399,54 @@ if [ -n "$LANG_READER" ]; then
   fi
 fi
 
-echo "--- the adhan fires with the app closed"
-# The adhan, deterministically. Twice this phase came back NOT MEASURED because the probe depended on
-# a prayer time arriving, and NOT MEASURED is not the same as works. The app carries a test-only
-# trigger that fires the adhan path the moment it is asked - the foreground service, the audio focus,
-# the player - and the proof is the player's own clock: two position readings that moved. A service
-# that starts and plays nothing cannot pass as a played adhan.
-# 11 Dec: this row used to start the service on assets/www/audio/012004.mp3, which is surah 12 ayah 4,
-# and passed on the player's clock moving. The app had no adhan at all (audio/adhan.mp3 was a 404 and the
-# page never called the alarm bridge) and the row still said "PASS: the adhan played". A clock is not an
-# ear, and a recitation is not an adhan. So the sound under test is the one the page itself declares as
-# its default, read out of the APK, and the row fails when there is none or when it is a Quran ayah.
-ADHAN_JSON=$(unzip -p "$APK" assets/www/adhan.json 2>/dev/null)
-ADHAN_FILE=$(printf '%s' "$ADHAN_JSON" | python3 -c '
-import sys, json
-try:
-    d = json.load(sys.stdin)
-    dflt = d.get("default")
-    hit = [a for a in d.get("adhans", []) if a.get("id") == dflt]
-    print(hit[0]["file"] if hit else "")
-except Exception:
-    print("")
-' 2>/dev/null || true)
-ADHAN_OK=1
-if [ -z "$ADHAN_FILE" ]; then
-  echo "FAIL: the APK carries no default adhan (assets/www/adhan.json is missing, unreadable or names no default), so there is no adhan to play"
-  fail "the app ships no adhan"; ADHAN_OK=0
-elif printf '%s' "$ADHAN_FILE" | grep -Eq '(^|/)[0-9]{6}\.mp3$'; then
-  echo "FAIL: the default adhan is $ADHAN_FILE, which is a Quran ayah file (surah+ayah), not an adhan"
-  fail "the default adhan is a recitation"; ADHAN_OK=0
+echo "--- nothing of this app runs when the app is closed"
+# The adhan used to be proved here: an exact alarm, a boot receiver that re-armed it, and a
+# foreground service that played it and posted a notification. All of that is gone by the owner's rule
+# of 2026-12-11 - no program of ours keeps running in the background or appears in the notification
+# shade - so the row is inverted. It now proves the absence, from the device's own view rather than
+# from the manifest: a manifest can be edited and a package can still be registered somewhere.
+NOTIF_PERMS="RECEIVE_BOOT_COMPLETED SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK WAKE_LOCK POST_NOTIFICATIONS"
+DUMPS=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$DUMPS" ]; then
+  echo "COULD-NOT-RUN: the device would not dump the package, so whether it asks for background permissions was not read"
+  NM=1
 else
-  # Read the archive's own index, not a formatted listing. `unzip -l | awk '{print $4}'` produced an
-  # empty column on this runner and the row turned that into "the APK does not carry
-  # assets/www/adhan/aqib-azeez.mp3" about a file the same APK had just read with unzip -p three lines
-  # above. An index that cannot be read is COULD-NOT-RUN; only an index that was read and does not
-  # name the file is a verdict about the package.
-  ADHAN_INDEX=$(unzip -Z1 "$APK" 2>/dev/null) || ADHAN_INDEX=""
-  if [ -z "$ADHAN_INDEX" ]; then
-    echo "COULD-NOT-RUN: the APK's own file index could not be read (unzip -Z1 printed nothing), so whether the package carries assets/www/$ADHAN_FILE was not established. Nothing on this row is a verdict about the APK."
-    ADHAN_OK=0
-  elif printf '%s\n' "$ADHAN_INDEX" | grep -qx "assets/www/$ADHAN_FILE"; then
-    echo "the default adhan the page declares: $ADHAN_FILE, and the APK's own index names it ($(printf '%s\n' "$ADHAN_INDEX" | grep -c . ) entries in the index)"
-  else
-    echo "FAIL: adhan.json names $ADHAN_FILE but the APK's own index has no assets/www/$ADHAN_FILE"
-    fail "the default adhan file is not in the APK"; ADHAN_OK=0
-  fi
-fi
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-if [ "$ADHAN_OK" = 1 ]; then
-  adb shell am start -n "$ACT" --ez nur_adhan_now true --es nur_adhan_sound "assets/www/$ADHAN_FILE" >/dev/null 2>&1 || true
-fi
-PLAYED=""
-i=0
-while [ $i -lt 10 ]; do
-  sleep 2
-  i=$((i+1))
-  adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
-  if grep -q "adhan playing from" /tmp/nur-adhan.txt; then PLAYED=1; break; fi
-done
-grep -E "adhan now|adhan playing from|adhan clock position" /tmp/nur-adhan.txt | tail -6 || true
-if [ -n "$PLAYED" ]; then
-  # Two readings of the player's own clock, each with the logcat time it was written. The old check
-  # demanded a flat +1500 ms between the first and last reading, and on 9 Dec it failed a player whose
-  # position went 4204 -> 5205 in 1001 ms of wall time, because it only had two readings one second
-  # apart. A fixed threshold measures how often the app logs, not whether the audio advanced. The clock
-  # has to be compared with the time that actually passed - and on an emulator with no audio device
-  # ("Could not init `pa' audio driver", pulseaudio failing to get a context) the clock is the only
-  # proof there is, so it has to be a fair one.
-  N=0; ATTEMPT=0
-  while [ "$ATTEMPT" -lt 3 ] && [ "$N" -lt 2 ]; do
-    ATTEMPT=$((ATTEMPT+1))
-    sleep 4
-    adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
-    POS=$(awk '/adhan clock position=[0-9]+/ {
-        split($2,t,":"); ms=((t[1]*3600+t[2]*60+t[3])*1000);
-        match($0,/position=[0-9]+/); pos=substr($0,RSTART+9,RLENGTH-9);
-        if (n==0) { fpos=pos; fts=$2; fms=ms }
-        lpos=pos; lts=$2; lms=ms; n++
-      }
-      END { printf "%d %s %s %d %s %s %d\n", n+0, (n?fpos:"none"), (n?fts:"none"), (n?fms:0), (n?lpos:"none"), (n?lts:"none"), (n?lms:0) }' /tmp/nur-adhan2.txt)
-    N=$(printf '%s' "$POS" | cut -d' ' -f1); N=${N:-0}
-    FP=$(printf '%s' "$POS" | cut -d' ' -f2); FTS=$(printf '%s' "$POS" | cut -d' ' -f3); FMS=$(printf '%s' "$POS" | cut -d' ' -f4)
-    LP=$(printf '%s' "$POS" | cut -d' ' -f5); LTS=$(printf '%s' "$POS" | cut -d' ' -f6); LMS=$(printf '%s' "$POS" | cut -d' ' -f7)
-    echo "adhan clock reading $ATTEMPT: ${N} position line(s) in the buffer"
+  BG=""
+  for perm in $NOTIF_PERMS; do
+    printf '%s' "$DUMPS" | grep -q "android.permission.$perm" && BG="$BG $perm"
   done
-  if [ "$N" -ge 2 ]; then
-    WALL=$(( LMS - FMS )); MOVE=$(( LP - FP ))
-    if [ "$WALL" -gt 0 ] && [ "$MOVE" -ge $(( (WALL + 1) / 2 )) ]; then
-      echo "PASS: the declared default adhan ($ADHAN_FILE) played in the app's service - the player's clock moved ${MOVE}ms (${FP}ms at ${FTS} to ${LP}ms at ${LTS}) while ${WALL}ms of wall time passed"
-    else
-      echo "FAIL: the adhan service started but its clock did not keep up with the wall clock: ${FP}ms at ${FTS} to ${LP}ms at ${LTS}, so ${MOVE}ms of position in ${WALL}ms of time"
-      fail "the adhan did not play"
-    fi
-  elif [ "$N" -eq 1 ]; then
-    echo "NOT MEASURED: the adhan reported playing and logged exactly one clock position (${FP}ms at ${FTS}) in ${ATTEMPT} attempt(s), so movement could not be measured"
-  else
-    echo "FAIL: the app was asked to play the adhan and logged no clock position at all"
-    fail "the adhan did not play"
+  if [ -n "$BG" ]; then
+    echo "FAIL: the installed package still asks for$BG, so a background path is still declared in the bytes that shipped"
+    fail "the package still declares background permissions:$BG"
   fi
-else
-  echo "FAIL: the app was asked to play the adhan and never reported playing it"
-  fail "the adhan did not play"
+  echo "PASS: the installed package asks for none of$NOTIF_PERMS"
 fi
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+
+SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$SVCS" ]; then
+  echo "COULD-NOT-RUN: the device would not list this package's services, so 'it runs nothing' was not measured"
+  NM=1
+elif printf '%s' "$SVCS" | grep -q "ServiceRecord.*$PKG"; then
+  echo "FAIL: the device still has a service record for $PKG:"
+  printf '%s\n' "$SVCS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
+  fail "a service of this package is registered on the device"
+else
+  echo "PASS: the device holds no service record for $PKG"
+fi
+
+CH=$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')
+if [ -z "$CH" ]; then
+  echo "COULD-NOT-RUN: the device would not list notification channels, so 'it posts nothing' was not measured"
+  NM=1
+elif printf '%s' "$CH" | grep -q "pkg=$PKG"; then
+  echo "FAIL: a notification channel still exists for $PKG:"
+  printf '%s\n' "$CH" | grep -m3 "pkg=$PKG" | sed 's/^/    /'
+  fail "this package still owns a notification channel"
+else
+  echo "PASS: no notification channel belongs to $PKG"
+fi
 adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
-sleep 8
+sleep 5
 
 echo "--- evidence"
 EV_N=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
