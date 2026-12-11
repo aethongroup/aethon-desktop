@@ -15,6 +15,168 @@ on:
 permissions:
   contents: write
 jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: PRISM
+            src: 1vC_PSP8b82Phw4OQ9GtKiktKMdh_JAni
+            ver: 1.0.18
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real installer (payload)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work
+          curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
+          tar -xzf src.tgz -C work
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sL 'https://drive.google.com/uc?export=download&id=1sNeK_q_5Thls3mkalIFr_DySVuBMNesl' -o kit.tgz
+          tar -xzf kit.tgz
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
+          ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Run the setup three times
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $styles = @()
+          foreach ($i in 1,2,3) {
+            $env:AETHON_SETUP_SHOTS = "$PWD\evidence\run$i"
+            $env:AETHON_SETUP_DIR = "$env:RUNNER_TEMP\inst$i"
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+            if (-not $p.WaitForExit(120000)) {
+              Write-Host "run $i timed out"
+              Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              New-Item -ItemType Directory -Force "evidence\run$i" | Out-Null
+              $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
+              Get-Process | Where-Object { $_.ProcessName -match "Setup|Payload|payload|AethonSetup" } | ForEach-Object { Write-Host "proc" $_.ProcessName $_.Id }
+              $p.Kill()
+            }
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; Get-Content "$env:TEMP\aethon-setup-log.txt"; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+            Write-Host "run $i exit code: $($p.ExitCode)"
+            Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
+            Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
+            if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { throw "run $i failed" }
+            $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
+            if (-not $shots) { throw "run $i has no done screenshot" }
+            $styles += ($shots[0].Name -replace '-c-done.png','')
+          }
+          Write-Host ("styles: " + ($styles -join ", "))
+          if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+          Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: setup-${{ matrix.p }}
+          path: |
+            ${{ matrix.p }}-Setup.exe
+            evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
+          compression-level: 0
+          retention-days: 3
+      - name: Publish evidence branch
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          git config user.name "aethon-ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan installer-evidence5-${{ matrix.p }}
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
+          # The screens stop at this line. An artifact is temporary and a branch is a copy in a public
+          # repository that nothing removes, so the branch carries the text, the log and the verdict, and
+          # no picture of an unreleased product or of a client's shop.
+          find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
+          git add ev
+          git commit -m "installer evidence" || exit 0
+          # Shared on purpose: installer-evidenceN is one installer sequence written by six gates,
+          # read as a whole. Slot 5 is this gate's; the branch is not this gate's alone.
+          git push -f origin installer-evidence5-${{ matrix.p }}
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: PRISM
+            src: 1vC_PSP8b82Phw4OQ9GtKiktKMdh_JAni
+            ver: 1.0.18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Linux packages
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
+          tar -xzf src.tgz -C work
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          cp work/dist/*.AppImage work/dist/*.deb out/
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.p }}
+          path: out/*
+          compression-level: 0
+          retention-days: 3
   publish:
     needs: [build, linux]
     runs-on: ubuntu-latest

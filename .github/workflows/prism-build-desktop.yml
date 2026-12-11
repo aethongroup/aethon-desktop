@@ -53,6 +53,387 @@ on:
         type: string
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.r.outputs.go }}
+      payload_tag: ${{ steps.r.outputs.payload_tag }}
+      tag: ${{ steps.r.outputs.tag }}
+      version: ${{ steps.r.outputs.version }}
+      publish: ${{ steps.r.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Work out what to build
+        id: r
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -e
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            test -n "${{ inputs.payload_tag }}" -a -n "${{ inputs.tag }}" -a -n "${{ inputs.version }}" -a -n "${{ inputs.publish }}" \
+              || { echo "FAIL: a manual run needs payload_tag, tag, version and publish"; exit 1; }
+            # A manual run names the payload and the version as two separate inputs, so they can
+            # disagree: one payload's bytes with another version's number is a build that passes every
+            # downstream check because each one asks about the number it was given. The payload's own
+            # manifest is the only thing that settles it, so it is read before anything is built.
+            gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern prism-payload-manifest.json --dir /tmp/m --clobber
+            node tools/release/payload-identity.mjs --tag "${{ inputs.payload_tag }}" --version "${{ inputs.version }}" --manifest /tmp/m/prism-payload-manifest.json
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "payload_tag=${{ inputs.payload_tag }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "publish=${{ inputs.publish }}" >> "$GITHUB_OUTPUT"
+            echo "manual run: building ${{ inputs.version }} from ${{ inputs.payload_tag }}, identity checked"
+            exit 0
+          fi
+          # release event: only a prism payload counts; every other release in this repo ends here, quietly.
+          case "$REL_TAG" in
+            prism-payload-v*) ;;
+            *) echo "release $REL_TAG is not a prism payload: nothing to build"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          gh release download "$REL_TAG" --repo "${{ github.repository }}" --pattern prism-payload-manifest.json --dir /tmp/m --clobber
+          V=$(jq -r '.version // empty' /tmp/m/prism-payload-manifest.json)
+          echo "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "FAIL: the manifest in $REL_TAG carries no x.y.z version (read '$V'), so there is nothing to name the installers by"; exit 1; }
+          # The version here comes from the manifest, so it cannot disagree with itself; the tag can, if a
+          # release ever carries a manifest cut for another one. Same check, same script, both paths.
+          node tools/release/payload-identity.mjs --tag "$REL_TAG" --version "$V" --manifest /tmp/m/prism-payload-manifest.json
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "payload_tag=$REL_TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=prism-desktop-v$V" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "release event: building $V from $REL_TAG"
+  prepare:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      web_sha: ${{ steps.payload.outputs.web_sha }}
+      build: ${{ steps.payload.outputs.build }}
+      web_id: ${{ steps.payload.outputs.web_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: Take the payload the manifest names, and prove its bytes
+        id: payload
+        shell: bash
+        run: |
+          set -e
+          TAG="${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }}"
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
+          _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
+          [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
+          test "$_jq_payload_tag" = "$TAG" || { echo "FAIL: the manifest does not belong to $TAG"; exit 1; }
+          NAME=$(jq -r '.assets.desktop.name // .assets.web.name // empty' /tmp/manifest.json)
+          SHA=$(jq -r '.assets.desktop.sha256 // .assets.web.sha256 // empty' /tmp/manifest.json)
+          test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no desktop payload"; cat /tmp/manifest.json; exit 1; }
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "$BASE/$NAME"
+          GOT=$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)
+          echo "payload $NAME sha256 $GOT"; test "$GOT" = "$SHA" || { echo "FAIL: payload bytes are not the ones the manifest names"; exit 1; }
+          rm -rf /tmp/pl && mkdir -p /tmp/pl && tar xzf /tmp/payload.tar.gz -C /tmp/pl
+          WEB=$(dirname "$(find /tmp/pl -path '*/index.html' -not -path '*/node_modules/*' | head -1)")
+          test -f "$WEB/sw.js" || { echo "FAIL: payload has no sw.js"; exit 1; }
+          for f in index.html sw.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
+          # The payload is a snapshot of the site taken when someone made it, and nothing in this repo
+          # generates payloads, so it cannot be trusted to be current. The page is fetched live here,
+          # once per build, and those bytes are what the package wraps. The page's own build stamp and
+          # the sha256 of the exact bytes wrapped are printed and written into the package as
+          # app/BUILD-STAMP.json, so "is this app current?" is two printed values compared rather than a
+          # version number read as evidence. sw.js stays the payload's: it carries the cache version the
+          # updater path expects, and the page is what a person sees.
+          SITE=https://prism-axd.pages.dev
+          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o "$WEB/index.html"
+          STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$WEB/index.html" | head -1)
+          test -n "$STAMP" || { echo "FAIL: the fetched page carries no <meta name=\"build\"> stamp, so the package cannot say which site build it holds"; exit 1; }
+          PAGE_SHA=$(sha256sum "$WEB/index.html" | cut -d' ' -f1)
+          PAGE_BYTES=$(stat -c%s "$WEB/index.html")
+          echo "fetch: $SITE -> $PAGE_BYTES byte index.html, shell stamp $STAMP, sha256 $PAGE_SHA"
+          printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$STAMP" "$PAGE_SHA" "$PAGE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WEB/BUILD-STAMP.json"
+          BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' "$WEB/sw.js" | cut -d'"' -f2)
+          test -n "$BUILD" || { echo "FAIL: payload sw.js carries no cache version"; exit 1; }
+          # Sign-in is the shared account script from the API host, mounted on the page's own account host.
+          # A local auth client left behind would own window.AethonAuth and keep the shared modal from mounting.
+          grep -q "https://datumhq.pages.dev/datum-account.js" "$WEB/index.html" || { echo "FAIL: payload index.html does not load the shared account script"; exit 1; }
+          grep -q "data-datum-account" "$WEB/index.html" || { echo "FAIL: payload index.html has no account host for the shared modal"; exit 1; }
+          if [ -f "$WEB/aethon-auth.js" ]; then echo "FAIL: payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
+          # The payload's sw.js names the web build its own files belong to. The page above is whatever
+          # the site serves now. A package of the two is one build's page over another build's assets,
+          # and the label below would be the payload's id while the person runs the fetched page - so a
+          # disagreement is refused here, named, instead of shipped. Cut the payload from the tree that
+          # built the live page; nothing in this repo makes payloads, so this is the only place the two
+          # can be compared before they are welded together.
+          PAGE_ID=$(node tools/release/stamp-id.mjs --page "$WEB/index.html") \
+            || { echo "FAIL: the fetched page's stamp '$STAMP' is not a build id"; exit 1; }
+          PAYLOAD_ID=$(node tools/release/stamp-id.mjs --cache-name "$BUILD") \
+            || { echo "FAIL: the payload's cache name '$BUILD' carries no build id"; exit 1; }
+          if [ "$PAGE_ID" != "$PAYLOAD_ID" ]; then
+            echo "FAIL: the live page is build $PAGE_ID and the payload's assets are $PAYLOAD_ID (sw.js CACHE=$BUILD). This package would wrap one build's page over another's files; make the payload from the tree that built $PAGE_ID."
+            exit 1
+          fi
+          echo "payload ok: $NAME, web build $PAGE_ID (fetched page and payload agree), $(find "$WEB" -type f | wc -l) files"
+          echo "build=$PAGE_ID" >> "$GITHUB_OUTPUT"
+          # The id on its own, read by tools/release/stamp-id.mjs so its shape lives in one place. It is
+          # computed here, where the repository is checked out, and handed to the publish job: that job has
+          # no checkout, so a step there could not run the reader.
+          WEB_ID="$PAGE_ID"
+          [ -n "$WEB_ID" ] || { echo "FAIL: the fetched page gave an empty build id"; exit 1; }
+          echo "web_id=$WEB_ID" >> "$GITHUB_OUTPUT"
+          echo "web_sha=$(find "$WEB" -type f -exec sha256sum {} + | sed "s#$WEB/##" | sort -k2 | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cp -a "$WEB" /tmp/payload-web
+          # The payload's file list with hashes, in the exact shape the readback will produce for the
+          # packaged copy: same find, same exclusions, same sort. Comparing a per-file list also names
+          # the file that differs instead of only saying the trees disagree.
+          ( cd /tmp/payload-web && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > "$GITHUB_WORKSPACE/web-files.txt"
+          echo "payload web files: $(wc -l < "$GITHUB_WORKSPACE/web-files.txt")"; head -2 "$GITHUB_WORKSPACE/web-files.txt"
+
+      - name: Stage the app from repo shell plus payload web bytes, and check the updater
+        shell: bash
+        run: |
+          set -e
+          SRC=prism/desk-src
+          rm -rf "$SRC/app" && mkdir -p "$SRC/app" && cp -a /tmp/payload-web/. "$SRC/app/"
+          test -f "$SRC/app/index.html" || { echo "FAIL: staged app has no index.html"; exit 1; }
+          # The packaged shell is the repo file or the build stops here.
+          grep -q "UPDATE_BASE" "$SRC/main.js" || { echo "FAIL: repo main.js has no UPDATE_BASE, so the app could not update itself"; exit 1; }
+          grep -q "ipcMain.handle('update:check'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:check"; exit 1; }
+          grep -q "ipcMain.handle('update:apply'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:apply"; exit 1; }
+          # The feed host is the one thing that can be wrong while the updater looks healthy: datum-dl
+          # resolved and answered 404 to every product, so every shipped desktop build said "no release".
+          # The update host is main.js's own choice, and it moved from the Worker to the static feed in
+          # 2bd1c2b4 ("read the static feed, so a spent Worker allowance cannot break them"). Pinning a
+          # host name here failed a correct build the day it moved (run 48216067257). What matters is
+          # that main.js has an update base at all; the next step proves that base answers with a
+          # version for every OS key, which is the reading this line was standing in for.
+          UB=$(sed -n "s/.*const UPDATE_BASE = '\([^']*\)'.*/\1/p" "$SRC/main.js" | head -1)
+          test -n "$UB" || { echo "FAIL: main.js has no UPDATE_BASE, so the app could not update itself"; exit 1; }
+          echo "main.js UPDATE_BASE: $UB"
+          # The assertion stays, the reason it gives is corrected: datum-dl.aethongroup.workers.dev answers
+          # 200 today (measured 2026-12-10) - it is the same script deployed under the old name for IDENT
+          # 2.2.15 installs. What is wrong with it is that it is a temporary alias that goes away once no
+          # 2.2.15 install can exist, and two routers can disagree about the newest build in the meantime.
+          # PRISM reads datum-dl.pages.dev, the static feed the router deploy regenerates.
+          if grep -q "datum-dl.aethongroup.workers.dev" "$SRC/main.js"; then echo "FAIL: main.js names datum-dl.aethongroup.workers.dev, the temporary alias for IDENT 2.2.15 installs, not the feed host datum-dl.pages.dev"; exit 1; fi
+          node -e '
+            const p = JSON.parse(require("fs").readFileSync("prism/desk-src/package.json", "utf8"));
+            p.version = process.argv[1];
+            require("fs").writeFileSync("prism/desk-src/package.json", JSON.stringify(p, null, 2) + "\n");
+          ' "${{ (inputs.version || needs.resolve.outputs.version) }}"
+          node -e '
+            const p = require("./prism/desk-src/package.json");
+            if (p.version !== process.argv[1]) { console.error("FAIL: version did not land in package.json"); process.exit(1); }
+            const files = p.build.files || [];
+            if (files.some((f) => f.startsWith("dist") || f.startsWith("node_modules"))) { console.error("FAIL: the packaging config would pack dist/ or node_modules"); process.exit(1); }
+            console.log("staged version " + p.version + ", packaging " + files.join(" "));
+          ' "${{ (inputs.version || needs.resolve.outputs.version) }}"
+          echo "$(git -C . hash-object prism/desk-src/main.js)" > /tmp/mainjs.sha
+          cat /tmp/mainjs.sha
+
+      - name: Every language the page offers is in the packaged web tree
+        shell: bash
+        run: |
+          set -e
+          # The shell is not what a person reads; the page inside it is. The payload's web bytes were just
+          # staged into the app, and this is the artifact-level question: is every language the page offers
+          # actually in what will be packed? en and ar are inline in index.html, the other 96 are packs.
+          node tools/release/prism-packs-gate.mjs prism/desk-src/app
+          node tools/i18n/gen-lang-names.mjs --check
+
+      - name: The update check must read a real version from the live host
+        shell: bash
+        run: |
+          set -e
+          # A host that resolves is not a working feed. This runs the app's own update:check handler
+          # against the live host for every OS key it computes, and fails when the answer is a 404, an
+          # empty body or "no release" - the exact shape the broken host produced.
+          node tests/prism-update-check.mjs prism/desk-src/main.js
+
+      - name: Keep the staged tree for the platform jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-desk-staged
+          path: prism/desk-src
+          retention-days: 2
+
+      - name: Keep the payload's file list for the platform readbacks
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-desk-webfiles
+          path: web-files.txt
+          retention-days: 2
+
+  build:
+    needs: [prepare, resolve]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux
+          - os: windows-latest
+            target: win
+          # Pinned, not macos-latest: a floating label that resolves to an image with no capacity queues
+          # until the queue timeout with runner_name empty, which looks exactly like "no runner available".
+          - os: macos-15-intel
+            target: mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-desk-staged
+          path: desk
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-desk-webfiles
+          path: wf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the exact toolchain and pack
+        shell: bash
+        working-directory: desk
+        run: |
+          set -e
+          npm ci --no-audit --no-fund
+          case "${{ matrix.target }}" in
+            linux) npm run pack:linux -- --publish never ;;
+            win)   npm run pack:win -- --publish never ;;
+            mac)   npm run pack:mac -- --publish never ;;
+          esac
+          ls -l dist
+
+      - name: Prove the Windows exe names the app version, not Electron's
+        if: matrix.target == 'win'
+        shell: pwsh
+        # the pack step runs in desk/, so dist/ is desk/dist - a guard that searches the repo
+        # root finds no exe and fails for a reason that has nothing to do with the version
+        working-directory: desk
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Where the unpacked exe lands depends on the target electron-builder picked, so find it rather than
+          # assuming one path: the question is what the packed exe says, not where the packer put it.
+          $p = (Get-ChildItem dist -Recurse -Filter 'PRISM.exe' -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+          if (-not $p) { Write-Error 'FAIL: no PRISM.exe anywhere under dist after packing'; exit 1 }
+          $p = $p.FullName
+          $v = (Get-Item $p).VersionInfo
+          Write-Host "exe product=$($v.ProductVersion) file=$($v.FileVersion) expected=${{ (inputs.version || needs.resolve.outputs.version) }}"
+          # Windows reports a four-part ProductVersion (1.0.65.0) while the version we build is three
+          # parts (1.0.65), so compare the first three parts: an exact string compare failed a correct
+          # build whose exe already named the app version.
+          $norm = (($v.ProductVersion -split '\.') | Select-Object -First 3) -join '.'
+          if ($norm -ne '${{ (inputs.version || needs.resolve.outputs.version) }}') {
+            Write-Error "FAIL: the exe reports $($v.ProductVersion) in Properties, not ${{ (inputs.version || needs.resolve.outputs.version) }} - that is Electron's number, and it is what a Windows user sees"
+            exit 1
+          }
+      - name: Read the produced artifact back
+        shell: bash
+        working-directory: desk
+        run: |
+          set -e
+          # Readback is from the artifact, not from the source tree: the question is what a person who
+          # installs this file gets, and the answer is inside the package.
+          mkdir -p /tmp/rb
+          case "${{ matrix.target }}" in
+            linux)
+              A=$(ls dist/*.AppImage | head -1)
+              chmod +x "$A"; ( cd /tmp/rb && "$GITHUB_WORKSPACE/desk/$A" --appimage-extract >/dev/null )
+              ASAR=$(find /tmp/rb -name app.asar | head -1)
+              ;;
+            win)
+              A=$(ls dist/*.exe | head -1)
+              ASAR="dist/win-unpacked/resources/app.asar"
+              ;;
+            mac)
+              # A mac user installs a dmg, and 1.0.74 dropped it to zip alone, which left the feed's mac
+              # entry pointing at 1.0.69 for two releases. The dmg is required here so it cannot vanish
+              # again without failing the build that dropped it.
+              ls dist/*.dmg >/dev/null 2>&1 || { echo "FAIL: the mac pack produced no .dmg, so a mac user has nothing to install and the feed cannot offer this version"; ls -l dist; exit 1; }
+              A=$(ls dist/*.zip | head -1)
+              unzip -qo "$A" -d /tmp/rb
+              ASAR=$(find /tmp/rb -name app.asar | head -1)
+              ;;
+          esac
+          echo "artifact: $(basename "$A") $(stat -c%s "$A" 2>/dev/null || stat -f%z "$A") bytes"
+          test -n "$ASAR" || { echo "FAIL: no app.asar inside the produced artifact"; exit 1; }
+          npx --yes @electron/asar list "$ASAR" > /tmp/asar-list.txt
+          head -20 /tmp/asar-list.txt
+          # asar writes / separators on Linux and macOS and backslash on Windows, so both are
+          # accepted: the question is what is inside the package, not which separator the tool chose.
+          grep -qE '^[/\\]app[/\\]index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
+          grep -qE '^[/\\]main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
+          if grep -qE '^[/\\]node_modules' /tmp/asar-list.txt || grep -qE '^[/\\]dist[/\\]' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
+          rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
+          grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }
+          _ver_prism_build_desktop="$(node -e 'console.log(require("/tmp/x/package.json").version)' || true)"
+          [ -n "${_ver_prism_build_desktop}" ] || { echo "FAIL: nothing was compared: the package version read came back empty"; exit 1; }
+          test "$_ver_prism_build_desktop" = "${{ (inputs.version || needs.resolve.outputs.version) }}" || { echo "FAIL: the packaged app does not report ${{ (inputs.version || needs.resolve.outputs.version) }}"; exit 1; }
+          # The web bytes inside the package must be the payload's, file for file.
+          # macOS leaves .DS_Store in the bundle and Windows can leave Thumbs.db; neither is web
+          # content, and counting them would fail a package that is otherwise identical to the payload.
+          ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > /tmp/pkg-web.txt
+          ls -l "$GITHUB_WORKSPACE/wf" || true
+          # Line endings are not web content. A Windows shell can hand the list back with CRLF, and the
+          # diff then reports every line as changed while the bytes are identical - which is what it did.
+          # Compare as a set of "hash path" lines, sorted, with line endings and blank lines normalised
+          # away. Text diffing kept reporting all 256 lines as changed with identical-looking text -
+          # an offset or a stray blank line makes every line differ while the files are the same.
+          # Windows' sha256sum writes "hash *path" (binary mode) where Linux writes "hash  path". That one
+          # asterisk made every line differ while the hashes were identical. Normalise the separator too.
+          norm() { tr -d '\r' | sed -E 's/^([0-9a-fA-F]{64}) [ *]/\1  /' | grep -v '^[[:space:]]*$' | LC_ALL=C sort; }
+          norm < "$GITHUB_WORKSPACE/wf/web-files.txt" > /tmp/payload-web.txt
+          norm < /tmp/pkg-web.txt > /tmp/pkg-web-lf.txt
+          echo "packaged web files: $(wc -l < /tmp/pkg-web-lf.txt), payload: $(wc -l < /tmp/payload-web.txt)"
+          # One number per side, over the same normalised sorted list: a single hash of the list is the
+          # whole comparison in one line, and it is what gets reported.
+          echo "payload web list sha256: $(sha256sum < /tmp/payload-web.txt | cut -d' ' -f1)"
+          echo "package web list sha256: $(sha256sum < /tmp/pkg-web-lf.txt | cut -d' ' -f1)"
+          echo "payload first: $(head -1 /tmp/payload-web.txt)"
+          echo "package first: $(head -1 /tmp/pkg-web-lf.txt)"
+          if ! cmp -s /tmp/payload-web.txt /tmp/pkg-web-lf.txt; then
+            echo "only in payload:"; comm -23 /tmp/payload-web.txt /tmp/pkg-web-lf.txt | head -5
+            echo "only in package:"; comm -13 /tmp/payload-web.txt /tmp/pkg-web-lf.txt | head -5
+            echo "FAIL: the packaged web bytes are not the payload's web bytes"
+            exit 1
+          fi
+          echo "readback ok: version ${{ (inputs.version || needs.resolve.outputs.version) }}, updater present, web build ${{ needs.prepare.outputs.build }} inside the package"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          # A copy that fails quietly is a release missing an installer, and a SHA256SUMS over whatever
+          # survived looks exactly like a complete one. Copy each format that exists, then assert the
+          # directory actually holds the installers this target built.
+          for pat in AppImage deb exe zip dmg tar.gz; do
+            for f in dist/*."$pat"; do
+              [ -e "$f" ] || continue
+              cp "$f" "$GITHUB_WORKSPACE/out/" || { echo "FAIL: could not copy $f into the release set"; exit 1; }
+            done
+          done
+          n=$(ls "$GITHUB_WORKSPACE/out" | wc -l)
+          [ "$n" -gt 0 ] || { echo "FAIL: the release set is empty, so this job would publish nothing"; ls -l dist; exit 1; }
+          ( cd "$GITHUB_WORKSPACE/out" && sha256sum * > SHA256SUMS.txt; cat SHA256SUMS.txt )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-desktop-${{ (inputs.version || needs.resolve.outputs.version) }}-${{ matrix.target }}
+          path: |
+            out/*
+
+          retention-days: 3
   publish:
     needs: [prepare, build, resolve]
     if: ${{ always() && needs.prepare.result == 'success' && (inputs.publish || needs.resolve.outputs.publish) == 'true' && (needs.build.result == 'success' || inputs.allow_missing_mac == 'true') }}
@@ -162,7 +543,7 @@ jobs:
       - name: Publish the web build the download router reads
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # The router resolves prism/web by the tag prefix prism-web-v, and no such tag existed, so the web
