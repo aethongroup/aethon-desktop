@@ -154,6 +154,26 @@ async function run(label, modPath, { planted }) {
   else if (r5.calls.length) bad(`[${label}] without the second key it still called ${r5.calls.length} model(s)`);
   else ok(`[${label}] no second key is no request, not a borrow of the chat key`);
 
+  /* 11: an answer that is a top-level array is an answer, not an unreadable one */
+  const arrReply = new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ i: 1, t: 'حفظ التغييرات' }]) }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const rArr = await drive(modPath, { db: fakeDb(), cells: [{ k: 'a', s: 'Save changes' }], reply: arrReply });
+  if (!(rArr.json && rArr.json.results && rArr.json.results[0].ok && rArr.json.results[0].t === 'حفظ التغييرات')) bad(`[${label}] a top-level JSON array answer must be read, not called unparseable: ${rArr.text.slice(0, 200)}`);
+  else ok(`[${label}] a top-level array answer is read as an answer`);
+
+  /* 12: a provider that is briefly unavailable is provider_error, and one retry is allowed */
+  let n12 = 0;
+  const r503 = await drive(modPath, { db: fakeDb(), cells: [{ k: 'a', s: 'Save' }], reply: () => { n12++; return new Response('{"error":"unavailable"}', { status: 503 }); } });
+  const e503 = (r503.json && r503.json.results || []).map(r => r.error).join(',');
+  if (e503 !== 'provider_error') bad(`[${label}] a 503 must be provider_error, not ${JSON.stringify(e503)} (the caller would retry a provider outage as if the model misread the text)`);
+  else if (n12 !== 2) bad(`[${label}] a 503 must be retried once before it is reported; the model was called ${n12} time(s)`);
+  else ok(`[${label}] a 503 is provider_error after one retry, never unparseable`);
+
+  /* 13: a retry that succeeds is a success */
+  let n13 = 0;
+  const rRetry = await drive(modPath, { db: fakeDb(), cells: [{ k: 'a', s: 'Save' }], reply: () => { n13++; return n13 === 1 ? new Response('{}', { status: 503 }) : jreply([{ i: 1, t: 'حفظ' }]); } });
+  if (!(rRetry.json && rRetry.json.results && rRetry.json.results[0].ok)) bad(`[${label}] a 503 followed by an answer must be a success: ${rRetry.text.slice(0, 200)}`);
+  else ok(`[${label}] a transient 503 that clears on the retry is an answer, not a failure`);
+
   /* 8: the model-call allowance is shared with the vision route and stops the fill before the call */
   const dbB = fakeDb({ aibudget: { [day + ':translate']: 450 } });
   const rB = await drive(modPath, { db: dbB, cells: [{ k: 'a', s: 'Save' }], reply: jreply([{ i: 1, t: 'حفظ' }]) });

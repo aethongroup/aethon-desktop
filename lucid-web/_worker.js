@@ -1059,7 +1059,13 @@ function trBody(items, locale) {
 }
 function trParse(txt) {
   const raw = String(txt || '');
-  const at = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  /* A model that answers with a top-level array - [{"i":1,"t":"..."}] - is a valid answer, and the
+     first version of this only looked for the first '{', which on an array is the first element and
+     produced "unparseable" for a batch the model had actually answered. Whichever opener comes first
+     decides where the value starts; the matching closer ends it. */
+  const ob = raw.indexOf('{'), oa = raw.indexOf('[');
+  const at = ob < 0 ? oa : (oa < 0 ? ob : Math.min(ob, oa));
+  const end = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
   if (at < 0 || end <= at) return null;
   let obj;
   try { obj = JSON.parse(raw.slice(at, end + 1)); } catch (e) { return null; }
@@ -1131,15 +1137,25 @@ async function handleTranslate(req, env) {
     budgetUsed = bud.used; budgetCap = bud.cap;
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + TRANSLATE_MODEL + ':generateContent?key=' + encodeURIComponent(key);
     let res = null, j = null, fail = null;
-    try {
-      res = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(trBody(chunk, locale)) }), Math.min(20000, Math.max(6000, left - 2000)));
-      if (!res.ok) {
-        fail = 'http_' + res.status;
-        if (res.status === 429 || res.status === 403) keyDry = 'second_key_' + res.status;
-      } else {
-        j = await res.json();
-      }
-    } catch (e) { fail = 'fetch_' + (e && e.message === 'timeout' ? 'timeout' : 'error'); }
+    /* A provider that is momentarily unavailable is not a cell the model could not read. One retry,
+       inside the same deadline, and then the batch says provider_error: the caller retries those cells
+       later, and never learns that a busy minute was its own mistake. */
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      fail = null; res = null; j = null;
+      const leftNow = TRANSLATE_DEADLINE - (Date.now() - t0);
+      try {
+        res = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(trBody(chunk, locale)) }), Math.min(20000, Math.max(4000, leftNow - 2000)));
+        if (!res.ok) {
+          fail = 'http_' + res.status;
+          if (res.status === 429 || res.status === 403) keyDry = 'second_key_' + res.status;
+        } else {
+          j = await res.json();
+        }
+      } catch (e) { fail = 'fetch_' + (e && e.message === 'timeout' ? 'timeout' : 'error'); }
+      const retryable = fail && /^http_5|^http_408|^fetch_/.test(fail);
+      if (!retryable || attempt === 2 || (TRANSLATE_DEADLINE - (Date.now() - t0)) < 8000) break;
+      await new Promise(r => setTimeout(r, 700));
+    }
     if (keyDry) {
       /* The second key is dry: this route stops here and hands back what it did not ask. It does not
          try the chat key. That is the whole point of the route. */
@@ -1148,7 +1164,11 @@ async function handleTranslate(req, env) {
       break;
     }
     if (fail) {
-      for (const it of chunk) it.error = fail === 'http_429' ? 'refused' : 'unparseable';
+      /* Three different things, three different codes: the key is spent (429/403), the provider is
+         unavailable (5xx, a fetch that never landed), or an answer arrived and could not be read. */
+      const code = (fail === 'http_429' || fail === 'http_403') ? 'refused'
+        : /^http_5|^http_408|^fetch_/.test(fail) ? 'provider_error' : 'unparseable';
+      for (const it of chunk) it.error = code;
       stopReason = stopReason || fail;
       continue;
     }
