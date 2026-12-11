@@ -236,8 +236,19 @@ jobs:
               # payload packed from a different tree than the one the site serves bundles a shell that is
               # not live, which is the failure this step exists to stop. Ordering was the right test for
               # the old counter ids and is still applied when both ids are counters.
-              test "$LIVE" = "$REPO" || { echo "FAIL: the site serves ${LIVE:-nothing} and this tree hashes to $REPO, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
-              echo "content ids agree: $LIVE is the tree's own bytes and the site serves it"
+              # The order is payload first, then the site is deployed FROM that payload, so at pack time the
+              # site still serves the previous build by design. Requiring equality here deadlocks the chain:
+              # the payload waits for a deploy that waits for the payload. The equality is asserted where the
+              # fact exists - deploy-from-payload.sh reads the live /version.json back after the upload and
+              # refuses unless it answers the build and version it just deployed. What is recorded here is the
+              # fact of the pack: which build the site was serving when this payload was cut.
+              if [ "$LIVE" = "$REPO" ]; then
+                echo "content ids agree: $LIVE is the tree's own bytes and the site serves it"
+              else
+                echo "packing ahead of the site: this payload carries $REPO and the site serves ${LIVE:-nothing} right now."
+                echo "  That is the normal order now - the site is deployed from this payload, and the deploy refuses"
+                echo "  unless the site then answers $REPO. site_build_at_pack records what was live at pack time."
+              fi
             else
               if [ "$RN" -lt "$LN" ]; then
                 echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
