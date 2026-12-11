@@ -84,6 +84,35 @@ jobs:
               print('this run moves the record to these bytes after the deploy, and fails if it cannot')
           PY
 
+      - name: The bundle this run would upload is the one the record names
+        # What Cloudflare serves is wrangler's esbuild bundle of dist/worker.mjs, not dist/worker.mjs. The
+        # record therefore holds the BUNDLE's sha, and the only honest comparison is bundle to bundle - the
+        # same command the deploy runs, with --dry-run so nothing is uploaded.
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf bundlecheck && mkdir -p bundlecheck
+          cp ident-console/dist/worker.mjs bundlecheck/worker.mjs
+          cd bundlecheck
+          printf 'name = "sentrix"\nmain = "worker.mjs"\ncompatibility_date = "2026-11-20"\n' > wrangler.toml
+          npx --yes wrangler@3 deploy --dry-run --outdir out 2>&1 | tail -5
+          bytes=$(stat -c%s out/worker.js)
+          sha=$(sha256sum out/worker.js | cut -d' ' -f1)
+          echo "bundle this run would upload: $bytes bytes, sha256 $sha"
+          echo "BUNDLE_BYTES=$bytes" >> "$GITHUB_ENV"
+          echo "BUNDLE_SHA=$sha" >> "$GITHUB_ENV"
+          python3 - "$bytes" "$sha" <<'PY'
+          import json,sys
+          b,s=int(sys.argv[1]),sys.argv[2]
+          d=json.load(open('../ident-console/provenance.json'))['worker']
+          if d.get('bytes')==b and d.get('sha256')==s:
+              print('the record already names this bundle')
+          else:
+              print('STALE RECORD: provenance says %s / %s, this bundle is %s / %s' % (d.get('bytes'), d.get('sha256'), b, s))
+              print('this run moves the record to these bytes after the deploy, and fails if it cannot')
+          print('built_by:', d.get('built_by','(not recorded)'))
+          PY
+
       - name: The live script and its bindings, before
         shell: bash
         env:
@@ -184,8 +213,9 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          bytes=$(stat -c%s ident-console/dist/worker.mjs)
-          sha=$(sha256sum ident-console/dist/worker.mjs | cut -d' ' -f1)
+          # the bundle, not the join: that is what Cloudflare serves and what the record holds
+          bytes="${BUNDLE_BYTES}"; sha="${BUNDLE_SHA}"
+          test -n "$bytes" && test -n "$sha" || { echo "FAIL: the bundle step did not record BUNDLE_BYTES/BUNDLE_SHA"; exit 1; }
           cd ident-console
           cur=$(python3 -c "import json;d=json.load(open('provenance.json'))['worker'];print(d['bytes'],d['sha256'])")
           if [ "$cur" = "$bytes $sha" ]; then
