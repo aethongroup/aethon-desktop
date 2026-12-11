@@ -22,6 +22,12 @@ jobs:
       matrix:
         include:
           - p: FORGE
+            # The tag is what version-stamp.mjs holds the tree against and what the publish job creates.
+            # This job's include never carried it, so --tag received an empty string and the stamp step
+            # compared the tree to nothing. 1016, the next sibling, carries the tag in BOTH its build and
+            # its publish matrices; this is the line it has and 1015 does not. The publish job below has
+            # always had it, which is why the empty string was invisible.
+            tag: forge-desktop-v1.0.15
             ver: 1.0.15
     runs-on: windows-latest
     env:
