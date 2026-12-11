@@ -35,10 +35,11 @@ jobs:
         run: |
           set -uo pipefail
           TAG="write-probe-$(date -u +%Y%m%dT%H%M%SZ)"
+          TARGET="${{ inputs.target }}"
+          MODE="${{ inputs.mode }}"
           API="https://api.github.com/repos/${{ github.repository }}"
           echo "job permissions requested by this workflow: contents: write"
           echo "token length: ${#GH_TOKEN}"
-          MODE="${{ inputs.mode }}"
           if [ "$MODE" = "tag" ]; then
             # Shape (2) for the publish path: create the tag while the commit is still the tip, then create
             # the release against a tag that already exists. Whether that is even possible is the question
@@ -68,7 +69,6 @@ jobs:
           # A publish does not just create a release: it points it at a commit with --target, which makes
           # GitHub create a tag at that commit. If that is what is refused, a probe without a target passes
           # and the publish still fails - so the target is part of what this measures, not an extra.
-          TARGET="${{ inputs.target }}"
           if [ -n "$TARGET" ]; then
             BODY="{\"tag_name\":\"$TAG\",\"name\":\"write probe\",\"draft\":true,\"target_commitish\":\"$TARGET\",\"body\":\"created and deleted by the release write probe\"}"
             echo "pointing the draft at $TARGET, as a publish does"
