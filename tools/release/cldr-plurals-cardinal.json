@@ -1,10 +1,15 @@
 {
- "note": "Cardinal plural categories per language, from CLDR. A count string is one phrase in several plural states, and how many states a language has is a property of the language, not of the string: Arabic has six (zero, one, two, few, many, other) and English has two. This file is the answer to \"how many forms does this locale need\" and nothing else; the forms themselves live in the packs. Extracted from the CLDR data file (plurals-type-cardinal) as shipped in the orion-web tree, which is the unicode-org data rather than a hand-kept list.",
- "cldr_version": "49",
- "unicode_version": "16.0.0",
- "extracted_at": "2026-12-11",
+ "why": "A cache of Intl.PluralRules cardinal categories, not a source of truth. Intl is authoritative at runtime; this file exists so a build or a gate can work without a runtime, and any disagreement between the two is this file's defect. Regenerate with: node tools/release/i18n_plural_forms.mjs --write-card --codes <comma separated>. Compare with: --check-card.",
+ "source": "Intl.PluralRules(locale, {type:\"cardinal\"}).resolvedOptions().pluralCategories",
+ "runtime": "node v22.23.5 (ICU 78.3)",
+ "written": "2026-12-11",
+ "count": 330,
  "categories": {
   "af": [
+   "one",
+   "other"
+  ],
+  "af-ZA": [
    "one",
    "other"
   ],
@@ -16,25 +21,45 @@
    "one",
    "other"
   ],
+  "am-ET": [
+   "one",
+   "other"
+  ],
   "an": [
    "one",
    "other"
   ],
   "ar": [
-   "zero",
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two",
+   "zero"
+  ],
+  "ar-EG": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two",
+   "zero"
+  ],
+  "ar-SA": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two",
+   "zero"
   ],
   "ars": [
-   "zero",
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two",
+   "zero"
   ],
   "as": [
    "one",
@@ -52,14 +77,24 @@
    "one",
    "other"
   ],
+  "az-AZ": [
+   "one",
+   "other"
+  ],
   "bal": [
    "one",
    "other"
   ],
   "be": [
-   "one",
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "be-BY": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "bem": [
@@ -74,14 +109,18 @@
    "one",
    "other"
   ],
+  "bg-BG": [
+   "one",
+   "other"
+  ],
   "bho": [
    "one",
    "other"
   ],
   "blo": [
-   "zero",
    "one",
-   "other"
+   "other",
+   "zero"
   ],
   "bm": [
    "other"
@@ -90,28 +129,42 @@
    "one",
    "other"
   ],
+  "bn-BD": [
+   "one",
+   "other"
+  ],
   "bo": [
    "other"
   ],
   "br": [
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two"
   ],
   "brx": [
    "one",
    "other"
   ],
   "bs": [
-   "one",
    "few",
+   "one",
+   "other"
+  ],
+  "bs-BA": [
+   "few",
+   "one",
    "other"
   ],
   "ca": [
-   "one",
    "many",
+   "one",
+   "other"
+  ],
+  "ca-ES": [
+   "many",
+   "one",
    "other"
   ],
   "ce": [
@@ -119,6 +172,10 @@
    "other"
   ],
   "ceb": [
+   "one",
+   "other"
+  ],
+  "ceb-PH": [
    "one",
    "other"
   ],
@@ -134,10 +191,20 @@
    "one",
    "other"
   ],
-  "cs": [
+  "co": [
    "one",
+   "other"
+  ],
+  "cs": [
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "cs-CZ": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "csw": [
@@ -145,23 +212,39 @@
    "other"
   ],
   "cv": [
-   "zero",
    "one",
-   "other"
+   "other",
+   "zero"
   ],
   "cy": [
-   "zero",
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two",
+   "zero"
+  ],
+  "cy-GB": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two",
+   "zero"
   ],
   "da": [
    "one",
    "other"
   ],
+  "da-DK": [
+   "one",
+   "other"
+  ],
   "de": [
+   "one",
+   "other"
+  ],
+  "de-DE": [
    "one",
    "other"
   ],
@@ -170,10 +253,10 @@
    "other"
   ],
   "dsb": [
-   "one",
-   "two",
    "few",
-   "other"
+   "one",
+   "other",
+   "two"
   ],
   "dv": [
    "one",
@@ -190,6 +273,10 @@
    "one",
    "other"
   ],
+  "el-GR": [
+   "one",
+   "other"
+  ],
   "en": [
    "one",
    "other"
@@ -199,11 +286,20 @@
    "other"
   ],
   "es": [
-   "one",
    "many",
+   "one",
+   "other"
+  ],
+  "es-ES": [
+   "many",
+   "one",
    "other"
   ],
   "et": [
+   "one",
+   "other"
+  ],
+  "et-EE": [
    "one",
    "other"
   ],
@@ -211,7 +307,15 @@
    "one",
    "other"
   ],
+  "eu-ES": [
+   "one",
+   "other"
+  ],
   "fa": [
+   "one",
+   "other"
+  ],
+  "fa-IR": [
    "one",
    "other"
   ],
@@ -223,7 +327,15 @@
    "one",
    "other"
   ],
+  "fi-FI": [
+   "one",
+   "other"
+  ],
   "fil": [
+   "one",
+   "other"
+  ],
+  "fil-PH": [
    "one",
    "other"
   ],
@@ -232,8 +344,13 @@
    "other"
   ],
   "fr": [
-   "one",
    "many",
+   "one",
+   "other"
+  ],
+  "fr-FR": [
+   "many",
+   "one",
    "other"
   ],
   "fur": [
@@ -244,22 +361,36 @@
    "one",
    "other"
   ],
-  "ga": [
+  "fy-NL": [
    "one",
-   "two",
-   "few",
-   "many",
    "other"
   ],
-  "gd": [
-   "one",
-   "two",
+  "ga": [
    "few",
-   "other"
+   "many",
+   "one",
+   "other",
+   "two"
+  ],
+  "ga-IE": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two"
+  ],
+  "gd": [
+   "few",
+   "one",
+   "other",
+   "two"
   ],
   "gl": [
    "one",
-   "many",
+   "other"
+  ],
+  "gl-ES": [
+   "one",
    "other"
   ],
   "gsw": [
@@ -270,18 +401,26 @@
    "one",
    "other"
   ],
+  "gu-IN": [
+   "one",
+   "other"
+  ],
   "guw": [
    "one",
    "other"
   ],
   "gv": [
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two"
   ],
   "ha": [
+   "one",
+   "other"
+  ],
+  "ha-NG": [
    "one",
    "other"
   ],
@@ -289,12 +428,25 @@
    "one",
    "other"
   ],
-  "he": [
+  "haw-US": [
    "one",
-   "two",
    "other"
   ],
+  "he": [
+   "one",
+   "other",
+   "two"
+  ],
+  "he-IL": [
+   "one",
+   "other",
+   "two"
+  ],
   "hi": [
+   "one",
+   "other"
+  ],
+  "hi-IN": [
    "one",
    "other"
   ],
@@ -302,21 +454,42 @@
    "other"
   ],
   "hr": [
-   "one",
    "few",
+   "one",
+   "other"
+  ],
+  "hr-HR": [
+   "few",
+   "one",
    "other"
   ],
   "hsb": [
-   "one",
-   "two",
    "few",
+   "one",
+   "other",
+   "two"
+  ],
+  "ht": [
+   "one",
+   "other"
+  ],
+  "ht-HT": [
+   "one",
    "other"
   ],
   "hu": [
    "one",
    "other"
   ],
+  "hu-HU": [
+   "one",
+   "other"
+  ],
   "hy": [
+   "one",
+   "other"
+  ],
+  "hy-AM": [
    "one",
    "other"
   ],
@@ -327,11 +500,17 @@
   "id": [
    "other"
   ],
+  "id-ID": [
+   "other"
+  ],
   "ie": [
    "one",
    "other"
   ],
   "ig": [
+   "other"
+  ],
+  "ig-NG": [
    "other"
   ],
   "ii": [
@@ -345,17 +524,29 @@
    "one",
    "other"
   ],
-  "it": [
+  "is-IS": [
    "one",
+   "other"
+  ],
+  "it": [
    "many",
+   "one",
+   "other"
+  ],
+  "it-IT": [
+   "many",
+   "one",
    "other"
   ],
   "iu": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "ja": [
+   "other"
+  ],
+  "ja-JP": [
    "other"
   ],
   "jbo": [
@@ -372,10 +563,17 @@
   "jv": [
    "other"
   ],
+  "jv-ID": [
+   "other"
+  ],
   "jw": [
    "other"
   ],
   "ka": [
+   "one",
+   "other"
+  ],
+  "ka-GE": [
    "one",
    "other"
   ],
@@ -401,6 +599,10 @@
    "one",
    "other"
   ],
+  "kk-KZ": [
+   "one",
+   "other"
+  ],
   "kkj": [
    "one",
    "other"
@@ -412,11 +614,21 @@
   "km": [
    "other"
   ],
+  "km-KH": [
+   "other"
+  ],
   "kn": [
    "one",
    "other"
   ],
+  "kn-IN": [
+   "one",
+   "other"
+  ],
   "ko": [
+   "other"
+  ],
+  "ko-KR": [
    "other"
   ],
   "kok": [
@@ -436,32 +648,48 @@
    "other"
   ],
   "ksh": [
-   "zero",
    "one",
-   "other"
+   "other",
+   "zero"
   ],
   "ku": [
    "one",
    "other"
   ],
-  "kw": [
-   "zero",
+  "ku-TR": [
    "one",
-   "two",
+   "other"
+  ],
+  "kw": [
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two",
+   "zero"
   ],
   "ky": [
    "one",
    "other"
   ],
-  "lag": [
-   "zero",
+  "ky-KG": [
    "one",
    "other"
   ],
+  "la": [
+   "one",
+   "other"
+  ],
+  "lag": [
+   "one",
+   "other",
+   "zero"
+  ],
   "lb": [
+   "one",
+   "other"
+  ],
+  "lb-LU": [
    "one",
    "other"
   ],
@@ -477,8 +705,8 @@
    "other"
   ],
   "lld": [
-   "one",
    "many",
+   "one",
    "other"
   ],
   "ln": [
@@ -488,16 +716,30 @@
   "lo": [
    "other"
   ],
+  "lo-LA": [
+   "other"
+  ],
   "lt": [
-   "one",
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "lt-LT": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "lv": [
-   "zero",
    "one",
-   "other"
+   "other",
+   "zero"
+  ],
+  "lv-LV": [
+   "one",
+   "other",
+   "zero"
   ],
   "mas": [
    "one",
@@ -507,7 +749,15 @@
    "one",
    "other"
   ],
+  "mg-MG": [
+   "one",
+   "other"
+  ],
   "mgo": [
+   "one",
+   "other"
+  ],
+  "mi": [
    "one",
    "other"
   ],
@@ -515,7 +765,15 @@
    "one",
    "other"
   ],
+  "mk-MK": [
+   "one",
+   "other"
+  ],
   "ml": [
+   "one",
+   "other"
+  ],
+  "ml-IN": [
    "one",
    "other"
   ],
@@ -523,26 +781,47 @@
    "one",
    "other"
   ],
-  "mo": [
+  "mn-MN": [
    "one",
+   "other"
+  ],
+  "mo": [
    "few",
+   "one",
    "other"
   ],
   "mr": [
    "one",
    "other"
   ],
+  "mr-IN": [
+   "one",
+   "other"
+  ],
   "ms": [
    "other"
   ],
-  "mt": [
-   "one",
-   "two",
-   "few",
-   "many",
+  "ms-MY": [
    "other"
   ],
+  "mt": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two"
+  ],
+  "mt-MT": [
+   "few",
+   "many",
+   "one",
+   "other",
+   "two"
+  ],
   "my": [
+   "other"
+  ],
+  "my-MM": [
    "other"
   ],
   "nah": [
@@ -551,10 +830,14 @@
   ],
   "naq": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "nb": [
+   "one",
+   "other"
+  ],
+  "nb-NO": [
    "one",
    "other"
   ],
@@ -566,7 +849,15 @@
    "one",
    "other"
   ],
+  "ne-NP": [
+   "one",
+   "other"
+  ],
   "nl": [
+   "one",
+   "other"
+  ],
+  "nl-NL": [
    "one",
    "other"
   ],
@@ -597,6 +888,10 @@
    "one",
    "other"
   ],
+  "ny-MW": [
+   "one",
+   "other"
+  ],
   "nyn": [
    "one",
    "other"
@@ -620,6 +915,10 @@
    "one",
    "other"
   ],
+  "pa-IN": [
+   "one",
+   "other"
+  ],
   "pap": [
    "one",
    "other"
@@ -629,28 +928,43 @@
    "other"
   ],
   "pl": [
-   "one",
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "pl-PL": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "prg": [
-   "zero",
    "one",
-   "other"
+   "other",
+   "zero"
   ],
   "ps": [
    "one",
    "other"
   ],
-  "pt": [
+  "ps-AF": [
    "one",
+   "other"
+  ],
+  "pt": [
    "many",
+   "one",
+   "other"
+  ],
+  "pt-BR": [
+   "many",
+   "one",
    "other"
   ],
   "pt-PT": [
-   "one",
    "many",
+   "one",
    "other"
   ],
   "rm": [
@@ -658,8 +972,13 @@
    "other"
   ],
   "ro": [
-   "one",
    "few",
+   "one",
+   "other"
+  ],
+  "ro-RO": [
+   "few",
+   "one",
    "other"
   ],
   "rof": [
@@ -667,9 +986,23 @@
    "other"
   ],
   "ru": [
-   "one",
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "ru-RU": [
+   "few",
+   "many",
+   "one",
+   "other"
+  ],
+  "rw": [
+   "one",
+   "other"
+  ],
+  "rw-RW": [
+   "one",
    "other"
   ],
   "rwk": [
@@ -685,19 +1018,23 @@
   ],
   "sat": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "sc": [
    "one",
    "other"
   ],
   "scn": [
-   "one",
    "many",
+   "one",
    "other"
   ],
   "sd": [
+   "one",
+   "other"
+  ],
+  "sd-PK": [
    "one",
    "other"
   ],
@@ -707,8 +1044,8 @@
   ],
   "se": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "seh": [
    "one",
@@ -721,64 +1058,92 @@
    "other"
   ],
   "sgs": [
-   "one",
-   "two",
    "few",
    "many",
-   "other"
+   "one",
+   "other",
+   "two"
   ],
   "sh": [
-   "one",
    "few",
+   "one",
    "other"
   ],
   "shi": [
-   "one",
    "few",
+   "one",
    "other"
   ],
   "si": [
    "one",
    "other"
   ],
-  "sk": [
+  "si-LK": [
    "one",
+   "other"
+  ],
+  "sk": [
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "sk-SK": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "sl": [
-   "one",
-   "two",
    "few",
+   "one",
+   "other",
+   "two"
+  ],
+  "sl-SI": [
+   "few",
+   "one",
+   "other",
+   "two"
+  ],
+  "sm": [
+   "one",
+   "other"
+  ],
+  "sm-WS": [
+   "one",
    "other"
   ],
   "sma": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "smi": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "smj": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "smn": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "sms": [
    "one",
-   "two",
-   "other"
+   "other",
+   "two"
   ],
   "sn": [
+   "one",
+   "other"
+  ],
+  "sn-ZW": [
    "one",
    "other"
   ],
@@ -786,13 +1151,26 @@
    "one",
    "other"
   ],
+  "so-SO": [
+   "one",
+   "other"
+  ],
   "sq": [
    "one",
    "other"
   ],
-  "sr": [
+  "sq-AL": [
    "one",
+   "other"
+  ],
+  "sr": [
    "few",
+   "one",
+   "other"
+  ],
+  "sr-RS": [
+   "few",
+   "one",
    "other"
   ],
   "ss": [
@@ -810,11 +1188,22 @@
   "su": [
    "other"
   ],
+  "su-ID": [
+   "other"
+  ],
   "sv": [
    "one",
    "other"
   ],
+  "sv-SE": [
+   "one",
+   "other"
+  ],
   "sw": [
+   "one",
+   "other"
+  ],
+  "sw-KE": [
    "one",
    "other"
   ],
@@ -826,7 +1215,15 @@
    "one",
    "other"
   ],
+  "ta-IN": [
+   "one",
+   "other"
+  ],
   "te": [
+   "one",
+   "other"
+  ],
+  "te-IN": [
    "one",
    "other"
   ],
@@ -838,7 +1235,14 @@
    "one",
    "other"
   ],
+  "tg-TJ": [
+   "one",
+   "other"
+  ],
   "th": [
+   "other"
+  ],
+  "th-TH": [
    "other"
   ],
   "ti": [
@@ -850,6 +1254,10 @@
    "other"
   ],
   "tk": [
+   "one",
+   "other"
+  ],
+  "tk-TM": [
    "one",
    "other"
   ],
@@ -871,6 +1279,10 @@
    "one",
    "other"
   ],
+  "tr-TR": [
+   "one",
+   "other"
+  ],
   "ts": [
    "one",
    "other"
@@ -883,20 +1295,39 @@
    "one",
    "other"
   ],
-  "uk": [
+  "ug-CN": [
    "one",
+   "other"
+  ],
+  "uk": [
    "few",
    "many",
+   "one",
+   "other"
+  ],
+  "uk-UA": [
+   "few",
+   "many",
+   "one",
    "other"
   ],
   "und": [
+   "one",
    "other"
   ],
   "ur": [
    "one",
    "other"
   ],
+  "ur-PK": [
+   "one",
+   "other"
+  ],
   "uz": [
+   "one",
+   "other"
+  ],
+  "uz-UZ": [
    "one",
    "other"
   ],
@@ -905,12 +1336,14 @@
    "other"
   ],
   "vec": [
-   "one",
    "many",
+   "one",
    "other"
   ],
   "vi": [
-   "one",
+   "other"
+  ],
+  "vi-VN": [
    "other"
   ],
   "vo": [
@@ -936,6 +1369,10 @@
    "one",
    "other"
   ],
+  "xh-ZA": [
+   "one",
+   "other"
+  ],
   "xog": [
    "one",
    "other"
@@ -947,13 +1384,26 @@
   "yo": [
    "other"
   ],
+  "yo-NG": [
+   "other"
+  ],
   "yue": [
    "other"
   ],
   "zh": [
    "other"
   ],
+  "zh-CN": [
+   "other"
+  ],
+  "zh-TW": [
+   "other"
+  ],
   "zu": [
+   "one",
+   "other"
+  ],
+  "zu-ZA": [
    "one",
    "other"
   ]

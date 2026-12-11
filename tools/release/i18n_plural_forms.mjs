@@ -49,8 +49,7 @@ const CATS_OF = (code) => {
   /* Italian, Spanish, Portuguese and French list `many` only for compact notation ("1 milione"). A count
      string never shows that, so the state a reader sees is one vs other, and a set carrying one form for a noun
      that does not change ("1 core", "2 core" in Italian) is right. Keeping `many` would refuse correct Italian. */
-  const eff = c.length === 3 && c.includes('many') && c.includes('one') && c.includes('other') ? c.filter((x) => x !== 'many') : c;
-  return eff;
+  return dropCompactMany(c);
 };
 
 /* The count marker. A digit run ends at whitespace, punctuation, or a non-ASCII letter: Japanese writes "0個"
@@ -238,6 +237,33 @@ export function fillRefusal(sourceText, allSources, targetCode) {
   return null;
 }
 
+/* The card is a cache of Intl, not a source of truth: Intl.PluralRules is authoritative at runtime, and the
+ * card exists so a build can work without a runtime. A cache nobody compares to its source is how two
+ * languages went missing from it (ht and la), so this compares them on every code it is given and reports
+ * both sides. Called by --check-card and by the pre-push runner.
+ */
+export function checkCard(codes) {
+  const card = (() => { try { return JSON.parse(fs.readFileSync('tools/release/cldr-plurals-cardinal.json', 'utf8')).categories; } catch (e) { return null; } })();
+  if (!card) return { error: 'tools/release/cldr-plurals-cardinal.json could not be read' };
+  const diffs = [];
+  const all = [...new Set([...Object.keys(card), ...codes])].sort();
+  for (const code of all) {
+    let intl = null;
+    try { intl = [...new Intl.PluralRules(code, { type: 'cardinal' }).resolvedOptions().pluralCategories].sort(); } catch (e) { intl = null; }
+    if (!intl) continue;                       /* Intl does not know this code either: nothing to compare */
+    const mine = CATS_OF(code);                /* the card, with the compact-many rule applied, as the gates read it */
+    const a = mine ? [...mine].sort().join(',') : null;
+    const b = [...dropCompactMany(intl)].sort().join(',');
+    if (a !== b) diffs.push({ code, card: a, intl: b, raw_card: card[code] || null });
+  }
+  return { diffs, compared: all.length };
+}
+/* `many` for a language whose whole set is one/many/other is compact notation only ("1 milione"), and a count
+   string never shows that, so the state a reader sees is one vs other. Structural, not a list of languages: a
+   list is how a language added tomorrow gets the wrong rule, and the set is the thing CLDR actually means. */
+export const dropCompactMany = (cats) => (cats.length === 3 && cats.includes('many') && cats.includes('one') && cats.includes('other')
+  ? cats.filter((c) => c !== 'many') : cats);
+
 /* ---- readers -------------------------------------------------------------------------------------------- */
 function readJsonPack(file) {
   const s = fs.readFileSync(file, 'utf8');
@@ -336,6 +362,45 @@ const isMain = (() => {
 })();
 if (isMain) {
 if (flag('selftest')) selftest();
+if (flag('write-card')) {
+  const extra = (opt('codes', '') || '').split(',').filter(Boolean);
+  const old = JSON.parse(fs.readFileSync('tools/release/cldr-plurals-cardinal.json', 'utf8')).categories || {};
+  const codes = [...new Set([...Object.keys(old), ...extra])].sort();
+  const categories = {};
+  let added = 0, changed = 0, dropped = [];
+  for (const code of codes) {
+    let intl = null;
+    try { intl = [...new Intl.PluralRules(code, { type: 'cardinal' }).resolvedOptions().pluralCategories].sort(); } catch (e) { intl = null; }
+    if (!intl) { dropped.push(code); continue; }          /* Intl does not know it: keep nothing rather than a guess */
+    if (!old[code]) added++;
+    else if ([...old[code]].sort().join(',') !== intl.join(',')) changed++;
+    categories[code] = intl;
+  }
+  const out = {
+    why: 'A cache of Intl.PluralRules cardinal categories, not a source of truth. Intl is authoritative at runtime; this file exists so a build or a gate can work without a runtime, and any disagreement between the two is this file\'s defect. Regenerate with: node tools/release/i18n_plural_forms.mjs --write-card --codes <comma separated>. Compare with: --check-card.',
+    source: 'Intl.PluralRules(locale, {type:"cardinal"}).resolvedOptions().pluralCategories',
+    runtime: 'node ' + process.version + ' (ICU ' + (process.versions.icu || 'unknown') + ')',
+    written: new Date().toISOString().slice(0, 10),
+    count: Object.keys(categories).length,
+    categories,
+  };
+  fs.writeFileSync('tools/release/cldr-plurals-cardinal.json', JSON.stringify(out, null, 1) + '\n');
+  console.log('card written: ' + Object.keys(categories).length + ' language(s), ' + added + ' added, ' + changed + ' corrected'
+    + (dropped.length ? ', ' + dropped.length + ' dropped because Intl does not know them: ' + dropped.join(' ') : ''));
+  process.exit(0);
+}
+if (flag('check-card')) {
+  const extra = (opt('codes', '') || '').split(',').filter(Boolean);
+  const r = checkCard(extra);
+  if (r.error) { console.log('COULD-NOT-RUN: ' + r.error); process.exit(3); }
+  if (r.diffs.length) {
+    console.log('FAIL [plural card]: ' + r.diffs.length + ' locale(s) where the card and Intl disagree, of ' + r.compared + ' compared');
+    for (const d of r.diffs) console.log('  ' + d.code + '  card[' + (d.card || 'absent') + ']  intl[' + d.intl + ']');
+    process.exit(1);
+  }
+  console.log('PASS [plural card]: ' + r.compared + ' locale(s) compared, the card agrees with Intl.PluralRules on every one');
+  process.exit(0);
+}
 
 const dir = opt('dir'), enFile = opt('en');
 if (!dir || !enFile) { console.error('usage: --dir <packs> --en <source.json> [--codes a,b] [--all] [--packs-only] [--source-only] | --selftest'); process.exit(3); }
