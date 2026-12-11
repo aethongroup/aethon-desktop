@@ -34,7 +34,8 @@ const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance
 const WRITE = args.includes('--write');
 const PREFLIGHT_ONLY = args.includes('--preflight-only');
 const VERIFY = args.includes('--verify');
-const WORKER = 'https://datum-tr.aethongroup.workers.dev';
+/* The route can be pointed at a stub for a test. Everything else about the fill is unchanged. */
+const WORKER = process.env.PRISM_TRANSLATE_URL || 'https://datum-tr.aethongroup.workers.dev';
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const AT = new Date().toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +44,30 @@ if (!KEY) { console.error('FAIL: --key is required, and it is the English string
 if (!fs.existsSync(path.join(DIR, 'en.json'))) { console.error(`FAIL: no English pack at ${DIR}/en.json, so there is no source string to fill from`); process.exit(2); }
 
 let requests = 0;
+/* A refusal that is about the account's ration and not about the string. The worker answers 429 with
+   rate_limited or daily_cap_reached when this address or this route has spent its share, and a cell
+   comes back rejected account_quota when the day's allocation is gone. None of those is a verdict on
+   the string, so none of them may become a declared English fallback: a fallback written for a cap
+   outlives the cap and reads, afterwards, like a translation that failed. */
+let capped = null;
+
+function stopOnCap() {
+  if (!capped) return;
+  console.error(`\nSTOPPED: the worker refused with ${capped.error} - ${capped.message || 'no message'}`);
+  console.error('Nothing was written. A cap or a spent allocation is not a verdict on the strings, and an');
+  console.error('English fallback written for it would outlive the cap and look like a translation that failed.');
+  process.exit(3);
+}
+
+async function capOf(r) {
+  if (r.status !== 429) return null;
+  try {
+    const b = await r.json();
+    if (b && (b.error === 'rate_limited' || b.error === 'daily_cap_reached')) return b;
+  } catch (e) { /* a 429 without a body is still a 429 */ }
+  return { error: 'rate_limited', message: 'http 429 with no body' };
+}
+
 /* Ask for one string, and say what happened rather than how many came back. */
 async function ask(source, target, text) {
   let why = 'no attempt';
@@ -54,9 +79,14 @@ async function ask(source, target, text) {
         headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
         body: JSON.stringify({ source, target, strings: [text] }),
       });
-      if (!r.ok) { why = `http ${r.status}`; await sleep(700 * attempt); continue; }
+      if (!r.ok) {
+        const cap = await capOf(r);
+        if (cap) { capped = cap; return { out: '', why: 'capped:' + cap.error }; }
+        why = `http ${r.status}`; await sleep(700 * attempt); continue;
+      }
       const j = await r.json();
       const one = (j.results && j.results[0]) || {};
+      if (one.rejected === 'account_quota') { capped = { error: 'account_quota', message: one.message }; return { out: '', why: 'capped:account_quota' }; }
       const out = one.out ? String(one.out).trim() : '';
       /* Book the spend where the call is made: this is the only place that knows the model, what it
          sent and what came back. A refusal before the model ran is booked at zero, not at the rate. */
@@ -88,7 +118,11 @@ async function askMany(source, targets, text) {
           headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
           body: JSON.stringify({ source, targets: slice, strings: [text] }),
         });
-        if (!r.ok) { why = `http ${r.status}`; await sleep(700 * attempt); continue; }
+        if (!r.ok) {
+          const cap = await capOf(r);
+          if (cap) { capped = cap; break; }
+          why = `http ${r.status}`; await sleep(700 * attempt); continue;
+        }
         const j = await r.json();
         const by = (j && j.byTarget) || {};
         /* One request carries up to GROUP languages and each language is its own model call inside the
@@ -99,6 +133,7 @@ async function askMany(source, targets, text) {
         }
         for (const t of slice) {
           const one = (by[t] && by[t].results && by[t].results[0]) || {};
+          if (one.rejected === 'account_quota') { capped = { error: 'account_quota', message: one.message }; break; }
           const v = one.out ? String(one.out).trim() : '';
           if (v && v !== text) out.set(t, { out: v });
           else out.set(t, { out: '', why: one.rejected || (v ? 'the model returned the English string' : 'empty reply') });
@@ -106,7 +141,7 @@ async function askMany(source, targets, text) {
         done = true;
       } catch (e) { why = 'request failed: ' + (e && e.message ? e.message : e); await sleep(700 * attempt); }
     }
-    if (!done) for (const t of slice) out.set(t, await ask(source, t, text));
+    if (!done && !capped) for (const t of slice) out.set(t, await ask(source, t, text));
   }
   return out;
 }
@@ -155,6 +190,7 @@ console.log(`${bases.length} target language(s) for ${codes.length} locale(s); a
 if (WRITE || PREFLIGHT_ONLY) {
   const probeBase = bases[0];
   const probe = await ask('en', probeBase, KEY);
+  stopOnCap();
   if (!probe || !probe.out) {
     console.error(`PREFLIGHT FAILED: the route would not answer for ${probeBase} - ${(probe && probe.why) || 'no reply'}`);
     console.error('Nothing was written. English in every pack, labelled a declared fallback, is a run that');
@@ -165,6 +201,7 @@ if (WRITE || PREFLIGHT_ONLY) {
   if (PREFLIGHT_ONLY) process.exit(0);
 }
 const byTarget = await askMany('en', bases, KEY);
+stopOnCap();
 for (const code of codes) results.push({ code, ...(byTarget.get(baseOf(code)) || { out: '', why: 'no reply for this language' }) });
 
 let filled = 0, refused = 0;
