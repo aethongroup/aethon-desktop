@@ -20,8 +20,12 @@ on:
         required: true
         type: string
 
+# contents: write, for one reason: the release is a DRAFT (publish=false leaves one on purpose), and a
+# draft release is invisible to a read-only token - the download step answered "release not found" on
+# run 48898839698 for a release that exists. This job only reads; the permission is what makes the
+# draft visible to it.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   open:
