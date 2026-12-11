@@ -678,13 +678,27 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
           "$AAPT" dump permissions "$APK" > /tmp/new-perms.txt 2>/dev/null || true
           echo "permissions in this build: $(grep -c "uses-permission" /tmp/new-perms.txt || true)"
-          # The adhan depends on these three. Losing one in a later build would break a permission
-          # the user already granted, which is exactly what an in-app update must never do.
+          # This loop used to demand these four, with the comment "the adhan depends on these three".
+          # That was true of the product that played the adhan from a background service on a schedule.
+          # It is not the product any more: the adhan plays in the page, so there is no notification to
+          # post, no alarm to set, no boot to be told about and no foreground service to keep alive.
+          # The check is inverted rather than deleted, because the same gate that must not lose a
+          # permission must also not quietly bring back a background path the product decided against.
           for P in android.permission.POST_NOTIFICATIONS android.permission.SCHEDULE_EXACT_ALARM \
                    android.permission.RECEIVE_BOOT_COMPLETED android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
-            grep -q "name='$P'" /tmp/new-perms.txt || { echo "FAIL: this build does not declare $P"; cat /tmp/new-perms.txt; exit 1; }
+            if grep -q "name='$P'" /tmp/new-perms.txt; then
+              echo "FAIL: this build declares $P, which Nur removed on purpose - the adhan plays in the page and needs no background path"; cat /tmp/new-perms.txt; exit 1
+            fi
           done
-          echo "PASS: the adhan's permissions are all declared in this build"
+          echo "PASS: none of the four background permissions is declared"
+          # And the components those permissions existed for: a service that plays the adhan, or a
+          # receiver that wakes the app to schedule it. Read from the built APK's manifest, not from the
+          # source tree, because the merge is what ships.
+          "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/new-manifest.txt 2>/dev/null || true
+          if grep -qE 'E: (service|receiver)' /tmp/new-manifest.txt; then
+            echo "FAIL: this build carries a service or receiver, and Nur's only ones were the adhan's"; grep -nE -A3 'E: (service|receiver)' /tmp/new-manifest.txt | head -20; exit 1
+          fi
+          echo "PASS: the build carries no service and no receiver"
           # Against the last published build, when there is one. This step used to run with no token
           # in its env at all: gh failed, the `|| true` swallowed it, and an unreadable API looked
           # exactly like "no release exists" - the silent pass this check exists to prevent. It asks
