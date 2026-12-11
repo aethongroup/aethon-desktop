@@ -29,7 +29,22 @@ echo "--- evidence directory: $(pwd)/ev"
 # The emulator's own state during this run, on its way out, whatever the exit: a red gate taken on a
 # machine that was killing processes has to say so, or the red is read as the app.
 emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
-fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; emu_end; exit 1; }
+# A red is recorded, not a stop sign. Run 48676489634 went red on the theme row at 00:13:22 and the four
+# rows behind it - languages, the adhan with the app closed, the evidence, the insets - never ran at all,
+# so one unreadable row cost the run four blank ones. The red is still the run's exit code; what changes is
+# that the rows after it are still read. When the app is gone there is nothing left to read, so that case
+# still stops here, which is what an early failure (version, pin, package) needs.
+FAILS=0
+fail() {
+  echo "FAIL: $1"; FAILS=$((FAILS + 1))
+  adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true
+  if in_front; then
+    echo "    the app is still in front, so the rows after this one are still read; the run stays red"
+  else
+    echo "    the app is not in front (${FOCUS_WHY:-no window of $PKG in front}), so the rows behind this one cannot be read and this is where the run stops"
+    emu_end; exit 1
+  fi
+}
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 # A count that can tell "none" from "could not be read". grep -c prints 0 and exits 1 when it matches
@@ -981,7 +996,22 @@ else
     dump_page ev/theme-home.xml || true
   done
   echo "    mean grey of the page area, starting and after each tap: $MEANS"
-  if [ -z "$M0" ]; then
+  # Before this row calls a theme unreachable, it has to rule out the machine: if the app stopped between
+  # two readings, the second reading is of something else and says nothing about the switch. That is what
+  # happened on 48676489634, where the app was killed and restarted under this row (28 kills, 7 ANR dialogs
+  # in that run) and the row reported the app's theme as broken.
+  THEME_GONE=""
+  if [ -z "$DARK" ] || [ -z "$LIGHT" ]; then
+    if ! in_front; then
+      THEME_GONE="the app was not in front when the row finished (${FOCUS_WHY:-no window of $PKG in front})"
+    elif adb logcat -d 2>/dev/null | grep -qE "am_kill.*com.aethon.nur|Killing [0-9]+:com.aethon.nur"; then
+      THEME_GONE="the app was killed while this row was reading it (a kill for $PKG is in this run's log)"
+    fi
+  fi
+  if [ -n "$THEME_GONE" ]; then
+    echo "COULD-NOT-RUN: $THEME_GONE, so whether both themes are reachable was not measured"
+    NM=1
+  elif [ -z "$M0" ]; then
     echo "NOT MEASURED: no screenshot could be read (ImageMagick or the capture was missing), so the theme was not measured"
   elif [ -n "$DARK" ] && [ -n "$LIGHT" ]; then
     echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
@@ -1301,6 +1331,10 @@ adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
 # A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.
 emu_end
+if [ "${FAILS:-0}" != 0 ]; then
+  echo "FAIL: $FAILS row(s) above went red on this run. Every row after them was still read."
+  exit 1
+fi
 if [ "${FOCUS_FAULT:-0}" = 1 ]; then
   echo "COULD-NOT-RUN: a window-list read failed, so the back-navigation row was not measured; this run is not a verdict on the app."
   exit 3

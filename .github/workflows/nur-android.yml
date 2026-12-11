@@ -742,12 +742,14 @@ jobs:
           # launch and audio rows is the image without them. One google_apis run stays on the list to
           # prove the app also works there; it is not the machine a verdict is read from.
           target: default
-          # 4 GB guest, not the action's 3 GB default. On 10 Dec this step failed three times in a row
-          # with exit 3 while the separate device run passed on the same APK: the emulator was killing
-          # the app (8 ANRs, 16 kills, chromium "tile memory limits exceeded") after this job had
-          # already spent its RAM on a gradle build. The instrument ran out of room, not the app. One
-          # variable: the guest's memory, raised, with nothing else on the launch line changed.
-          memory: '4096'
+          # The guest's memory, and the only thing this run changes. The history is one long line of the
+          # instrument running out of room rather than the app failing: on 10 Dec three runs died at exit 3
+          # (8 ANRs, 16 kills, chromium "tile memory limits exceeded") on a 3 GB guest; raised to 4 GB, run
+          # 48676489634 still came back with 28 kills, 7 ANR dialogs, two tile-memory lines, and a page
+          # whose 90 cards never reached the glass - so the story, core-loop, split and theme rows all
+          # measured the machine. 6 GB is the next step on the same single variable, with nothing else on
+          # the launch line changed.
+          memory: '6144'
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
