@@ -1001,3 +1001,21 @@ Two rules from it:
   minutes behind the push. It now runs on every push, and its self-test carries the exact shape that broke
   (`jobs:  android:`), with the same file split across two lines as the passing case, so the case cannot be
   satisfied by flagging every workflow.
+
+## A repair that only verifies the file parses has verified nothing about what the edit removed
+
+The same edit, read again. The script rebuilt each file as `text[:end_of_jobs] + job_chunk + rest` and never
+carried `body[:start_of_chunk]` - the part of the jobs block before the job it edited. For a file whose edited job
+came first, that dropped one newline and the file stopped parsing. For a file whose edited job came later, it
+dropped every job before it: `prism-desk-1035.yml` went from four jobs to one, and the survivor was `publish`,
+whose `needs: [build, linux, linux-ui]` then named three jobs the file no longer defined. GitHub creates a run
+with no jobs for that. 33 workflows were left in that state, and the first repair - split the joined line, confirm
+it parses, confirm the job names that remain are unchanged - passed all three checks, because the only job left
+was the one that had never been deleted.
+
+So: a well-formed result is not a correct result. Any mass edit compares the structure before and after - the job
+names, the keys, the counts - and fails when the difference is not exactly the edit it meant to make. "It parses"
+and "the names I can see are unchanged" are both satisfiable by a file that lost most of itself.
+
+The check belongs with the edit, not after it: the same script that writes the files re-reads the pre-image and
+asserts `set(jobs_after) == set(jobs_before)`, and it fails the run when they differ.
