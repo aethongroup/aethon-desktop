@@ -23,12 +23,62 @@ FAILS=0
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
 
-APK="${APK:?APK is not set - the download step did not name one}"
-test -f "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
-echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
-adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; echo "FAIL: the APK would not install"; exit 1; }
-grep -q "Success" ev/install.txt || { cat ev/install.txt; echo "FAIL: adb install did not report Success"; exit 1; }
-echo "PASS: installed"
+# The preflight is the only part of this script that can be tested without a device, so it is tested: --self-test
+# runs each refusal against a case that must fire and a case that must not, with a stub adb standing in for the
+# device. A guard that quietly stopped refusing shows up here instead of on the next release.
+preflight() {
+  APK="${APK:?APK is not set - the download step did not name one}"
+  test -f "$APK" || { echo "FAIL: no APK at $APK"; return 1; }
+  echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+  adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; echo "FAIL: the APK would not install"; return 1; }
+  grep -q "Success" ev/install.txt || { cat ev/install.txt; echo "FAIL: adb install did not report Success"; return 1; }
+  echo "PASS: installed"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  st_fails=0
+  st_case() {  # name, expected text, zero|nonzero, then the command
+    local name=$1 want=$2 class=$3
+    shift 3
+    local out rc
+    out=$("$@" 2>&1); rc=$?
+    if [ "$class" = zero ]; then
+      if [ $rc -ne 0 ]; then echo "FAIL self-test: $name: exit $rc, wanted 0"; st_fails=$((st_fails+1)); return; fi
+    else
+      if [ $rc -eq 0 ]; then echo "FAIL self-test: $name: exit 0, wanted a refusal"; st_fails=$((st_fails+1)); return; fi
+    fi
+    case "$out" in
+      *"$want"*) ;;
+      *) echo "FAIL self-test: $name: did not say '$want'. It said: $out"; st_fails=$((st_fails+1)); return ;;
+    esac
+    echo "PASS self-test: $name"
+  }
+  tmp=$(mktemp -d)
+  # Three stub adbs, because one stub that always succeeds cannot tell the three install refusals apart: with only
+  # a passing stub, deleting the "did not report Success" check left every case green - the control has to be able
+  # to reach the guard it is a control for.
+  mkdir -p "$tmp/bin-ok" "$tmp/bin-fails" "$tmp/bin-nosuccess"
+  printf '#!/bin/sh\ncase "$1" in install) echo Success;; esac\nexit 0\n' > "$tmp/bin-ok/adb"
+  printf '#!/bin/sh\necho "Failure [INSTALL_FAILED_INVALID_APK]"\nexit 1\n' > "$tmp/bin-fails/adb"
+  printf '#!/bin/sh\ncase "$1" in install) echo "Performing Streamed Install";; esac\nexit 0\n' > "$tmp/bin-nosuccess/adb"
+  chmod +x "$tmp"/bin-*/adb
+  : > "$tmp/fake.apk"
+  st_case "an unnamed APK is refused" "APK is not set" nonzero env -u APK bash "$0"
+  st_case "a missing APK is refused" "FAIL: no APK at" nonzero env APK="$tmp/missing.apk" bash "$0"
+  st_case "an install adb refuses is refused" "FAIL: the APK would not install" nonzero \
+    env APK="$tmp/fake.apk" PATH="$tmp/bin-fails:$PATH" PREFLIGHT_ONLY=1 bash "$0"
+  st_case "an install that never says Success is refused" "FAIL: adb install did not report Success" nonzero \
+    env APK="$tmp/fake.apk" PATH="$tmp/bin-nosuccess:$PATH" PREFLIGHT_ONLY=1 bash "$0"
+  st_case "an APK that installs is not refused" "PASS: installed" zero \
+    env APK="$tmp/fake.apk" PATH="$tmp/bin-ok:$PATH" PREFLIGHT_ONLY=1 bash "$0"
+  rm -rf "$tmp"
+  if [ "$st_fails" -ne 0 ]; then echo "SELF-TEST FAILED: $st_fails case(s)"; exit 1; fi
+  echo "self-test: every preflight refusal fires on its own case, and the install path stays quiet on a good one"
+  exit 0
+fi
+
+preflight || exit 1
+[ "${PREFLIGHT_ONLY:-0}" = 1 ] && exit 0
 
 pid_of() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
 sockets() { adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -c "webview_devtools_remote" ; }
