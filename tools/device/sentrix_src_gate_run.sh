@@ -134,7 +134,7 @@ rm -f "$FIXTURE_APK"
 ( cd android/sentrix && OUT=sentrix-update-fixture.apk VC="$FIXTURE_VC" VN="$VN" ./build.sh 2>&1 | tail -3 )
 test -f "$FIXTURE_APK" || { echo "NOT MEASURED: the older copy ($FIXTURE_APK at versionCode $FIXTURE_VC) was not built, so the update card was never exercised"; exit 1; }
 echo "update fixture: $FIXTURE_APK at versionCode $FIXTURE_VC versionName $VN, against the artifact at versionCode $VC" 
-echo '--- the older build goes on a clean install: the new build is already on the phone, and Android refuses a downgrade'
+echo '--- the older build goes on a clean install, so the artifact can be installed over it as an upgrade'
 adb shell am force-stop app.sentrix || true
 adb uninstall app.sentrix || true
 adb install "$FIXTURE_APK" | tee ev/update-install-old.txt
