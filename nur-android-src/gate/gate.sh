@@ -1101,7 +1101,10 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
     if [ -n "$DARK" ] && [ -n "$LIGHT" ]; then break; fi
     dump_page ev/theme-home.xml || true
   done
-  echo "    mean grey of the page area, starting and after each tap: $MEANS"
+  # The count goes next to the samples: a reader should never have to infer how many taps happened from
+  # how many numbers appear. Run 48701203777 printed one reading where the earlier run printed two, and
+  # that difference was the whole finding - the loop had tapped nothing.
+  echo "    mean grey of the page area, starting and after each tap: $MEANS ($TAPS tap(s) made)"
   # Before this row calls a theme unreachable, it has to rule out the machine: if the app stopped between
   # two readings, the second reading is of something else and says nothing about the switch. That is what
   # happened on 48676489634, where the app was killed and restarted under this row (28 kills, 7 ANR dialogs
@@ -1157,7 +1160,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       if [ "$MN" -gt 90 ] && [ "${M0:-0}" -gt 90 ]; then echo "    left the app on a light page (mean grey $MN)"; break; fi
     done
   else
-    echo "FAIL: the page never reached both a dark and a light reading (saw: $MEANS), so one of the two themes is not reachable"
+    echo "FAIL: the page never reached both a dark and a light reading (saw: $MEANS after $TAPS tap(s)), so one of the two themes is not reachable"
     fail "the theme switch does not reach both themes"
   fi
 fi
