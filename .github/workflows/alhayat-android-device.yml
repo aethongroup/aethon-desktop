@@ -76,6 +76,12 @@ jobs:
         shell: bash
         run: bash alhayat-android-gate/prompt-check-test.sh
 
+      # The count behind the DATUM/داتوم row: a missing screen file and a screen with no mention of the
+      # name are different answers, and this proves the helper tells them apart before the row uses it.
+      - name: A count that cannot be read is not a zero
+        shell: bash
+        run: bash alhayat-android-gate/count-in-test.sh
+
       - name: Read what is painted on the screen, not only what ships in the bytes
         shell: bash
         run: |

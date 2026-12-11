@@ -59,6 +59,10 @@ ocr() { # png basename -> writes ev/<basename>.txt, prints nothing
   tesseract "ev/$1.png" "ev/$1" -l ara+eng >/dev/null 2>&1 || true
 }
 readtext() { cat "ev/$1.txt" 2>/dev/null || true; }
+# A count with three states, so "no match" and "could not read" stop being the same number. The helper
+# has its own test (count-in-test.sh): two matches, a readable file with none, a missing file and an
+# unreadable one.
+. "$(dirname "$0")/count-in.sh" || { echo "COULD-NOT-RUN: alhayat-android-gate/count-in.sh is missing, so no count in this gate can be read"; exit 3; }
 # The visible text, read from the accessibility tree. Kept as a second source, and reported as
 # empty when empty: it is not evidence that the screen is blank.
 screen_text() {
@@ -387,17 +391,25 @@ elif [ -n "$FIRST" ]; then
 else
   unmeasured "nothing was read off the screen, so the credit line's visibility is not established"
 fi
-DATUM_SCREEN=0
+# A screen file that is missing or unreadable is not a screen with no mention of the name: it is a
+# screen nobody read. The loop used to `continue` on a missing file and `|| true` the count, so both
+# came out as 0 and the row below passed on screens it had never seen. count_in keeps the three states
+# apart (a read count, including 0, or a refusal), and the row says which screens it could not read.
+DATUM_SCREEN=0; DATUM_UNREAD=""
 for f in 01-first-screen 03-room 04-reopened 05-arabic; do
-  [ -s "ev/$f.txt" ] || continue
-  D=$(grep -ciE 'datum|داتوم' "ev/$f.txt" || true)
-  [ "$D" -gt 0 ] && note "DATUM/داتوم read $D time(s) in $f"
-  DATUM_SCREEN=$((DATUM_SCREEN+D))
+  if D=$(count_in "ev/$f.txt" 'datum|داتوم'); then
+    [ "$D" -gt 0 ] && note "DATUM/داتوم read $D time(s) in $f"
+    DATUM_SCREEN=$((DATUM_SCREEN+D))
+  else
+    DATUM_UNREAD="$DATUM_UNREAD $f"
+  fi
 done
 if [ "$STRINGS_DATUM" -gt 0 ] || [ "$DATUM_SCREEN" -gt 0 ]; then
   fail "DATUM's name appears: $STRINGS_DATUM occurrence(s) in the shipped page, $DATUM_SCREEN on the screens"
+elif [ -n "$DATUM_UNREAD" ]; then
+  unmeasured "the DATUM/داتوم check could not read:$DATUM_UNREAD, so whether the name appears on those screens is not established. The screens that were read carried $DATUM_SCREEN mention(s), and the shipped page $STRINGS_DATUM"
 else
-  note "PASS: neither DATUM nor داتوم appears in the shipped page or on any screen read"
+  note "PASS: neither DATUM nor داتوم appears in the shipped page or on any of the four screens read"
 fi
 
 # The accessibility tree is taken last, once, because instrumentation in front of this app is not
