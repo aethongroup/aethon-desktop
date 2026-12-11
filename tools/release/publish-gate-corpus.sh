@@ -16,15 +16,29 @@
 # with no checksum line in it must be refused instead: a reader that skips everything it does not
 # understand reports a pass about nothing.
 #
-#   tools/release/publish-gate-corpus.sh [corpus-dir]
+#   tools/release/publish-gate-corpus.sh --gate <reader> [corpus-dir]
 # Exit: 0 every real sidecar reads; 1 at least one does not, named with the gate's own message; 3 the
-#       check could not run (no corpus, no jq, no gate).
+#       check could not run (no corpus, no jq, no gate named).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-CORPUS=${1:-$HERE/publish-gate-corpus}
-# GATE may name another build of the gate, so this corpus can be shown red against a reader that is
-# wrong - a corpus that has only ever passed has not been shown able to fail.
-GATE=${GATE:-$HERE/publish-release-asset.sh}
+CORPUS=""
+GATE=${GATE:-}
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --gate) GATE=${2:-}; shift 2 || shift ;;
+    -*) echo "CANNOT MEASURE: unknown option $1"; exit 3 ;;
+    *) CORPUS=$1; shift ;;
+  esac
+done
+# defaulted-input-ok: the default names the corpus committed beside this script, and a corpus that is not
+# there exits 3 (CANNOT MEASURE) rather than testing nothing - the value cannot become a quiet pass.
+CORPUS=${CORPUS:-$HERE/publish-gate-corpus}
+# The gate is an argument, not a default. Which reader this corpus tests decides what a pass means, so a
+# run that does not say which one is testing a gate nobody chose - and a corpus that quietly graded the
+# default reader would report "every real sidecar reads" about a file it was never pointed at. GATE names
+# another build of the gate too, so this corpus can be shown red against a reader that is wrong: a corpus
+# that has only ever passed has not been shown able to fail.
+[ -n "$GATE" ] || { echo "CANNOT MEASURE: name the reader to test with --gate <path> (or GATE=<path>); there is no default"; exit 3; }
 command -v jq >/dev/null 2>&1 || { echo "CANNOT MEASURE: jq is not on PATH"; exit 3; }
 [ -f "$GATE" ] || { echo "CANNOT MEASURE: no publish gate at $GATE"; exit 3; }
 [ -d "$CORPUS" ] || { echo "CANNOT MEASURE: no corpus at $CORPUS"; exit 3; }

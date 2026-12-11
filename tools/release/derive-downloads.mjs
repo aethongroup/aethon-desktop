@@ -90,6 +90,10 @@ rmSync(shimPath, { force: true });
 // "not comparable" - it is recorded as unparsed rather than guessed at, because a hash has no order.
 const NOW = new Date().toISOString();
 
+// Markers dropped because the release they sit on carries the platform they say is missing. Declared here,
+// above the self-test, because the self-test drives the same function the generator does.
+const staleHeld = [];
+
 function compareVersions(a, b) {
   const segs = (v) => String(v === undefined || v === null ? '' : v).trim().split('.');
   const pa = segs(a);
@@ -204,6 +208,22 @@ if (process.argv.includes('--self-test')) {
     if (none) failures.push('a release published without the waiver marked the platform anyway: ' + JSON.stringify(none));
     const newestItself = heldFor(rels, prefixes, rels[0], 'mac');
     if (newestItself) failures.push('the release that carries the platform was marked as held: ' + JSON.stringify(newestItself));
+    // The marker the release itself contradicts. Written once when the platform was waived, then the
+    // platform published into the same release and nobody rewrote the reason: the feed must not repeat it.
+    const staleRels = [
+      { tag_name: 'eon-desktop-v1.12.16', body: 'EON desktop 1.12.16. <!-- aethon-held {"mac":{"version":"1.12.16","reason":"the macOS build did not publish"},"mac-intel":{"version":"1.12.16","reason":"the macOS build did not publish"}} -->', assets: [{ name: 'EON-1.12.16-x64.exe' }, { name: 'EON-1.12.16-arm64.dmg' }] },
+      { tag_name: 'eon-desktop-v1.12.14', body: 'EON desktop 1.12.14.', assets: [{ name: 'EON-1.12.14-arm64.dmg' }] },
+    ];
+    const staleBefore = staleHeld.length;
+    const stale = heldFor(staleRels, prefixes, staleRels[1], 'mac');
+    if (stale) failures.push('a marker the release itself contradicts was carried into the feed anyway: ' + JSON.stringify(stale));
+    if (staleHeld.length !== staleBefore + 1 || staleHeld[staleHeld.length - 1].os !== 'mac') {
+      failures.push('a dropped stale marker was not counted and named: ' + JSON.stringify(staleHeld.slice(staleBefore)));
+    }
+    // The other row of the same group is still held, because that release carries no intel image: the drop
+    // is per row, not per marker, and one row publishing must not silence the row that did not.
+    const stillHeld = heldFor([staleRels[0], staleRels[1]], prefixes, staleRels[1], 'mac-intel');
+    if (!stillHeld) failures.push('dropping the stale row also dropped the row the release does not carry');
   }
   // 3c. the parity table against the router's own families, platform by platform. This is the control for
   // the fault the table actually had: eon mac read ['eon-mac-v'] while the router serves the macOS image from
@@ -528,13 +548,25 @@ function notesOf(body) {
    in the release body (tools/release/held-marker.mjs), and this reads it back from the same release list this
    generator already has: a platform sitting on an older version because its build did not publish must not look
    like a product that simply has not shipped. */
+/* A marker written once and never recomputed outlives the hold it describes. Measured 2026-12-11:
+   cortex-desktop-v5.87.1 still carried "its payload carried web build v21442cd while the site served
+   v49dde92, and the retries never got a macOS runner" while CORTEX-macOS-arm64.dmg and -x64.dmg were on
+   that same release, so the feed told every reader macOS had no 5.87.1 build because of a failure that had
+   since been fixed. A stale reason is worse than no reason: it points the next person at a problem that is
+   not there. So a marker the release itself contradicts - it names a platform the release carries - is
+   dropped, and dropped markers are counted and named rather than silently discarded. */
 function heldFor(rels, prefixes, rel, os) {
   const at = rels.indexOf(rel);
   if (at <= 0) return null;
   for (const newer of rels.slice(0, at)) {
     if (!prefixes.some((pre) => R.familyMatch(newer.tag_name, pre))) continue;
     const h = readHeld(newer.body).held[os];
-    if (h) return h;
+    if (!h) continue;
+    if (R.bestAsset((newer.assets || []).map((a) => a.name), os)) {
+      staleHeld.push({ tag: newer.tag_name, os, version: h.version });
+      continue;
+    }
+    return h;
   }
   return null;
 }
@@ -1358,6 +1390,10 @@ if (availabilityGaps.length) {
 // cannot afford --check-links 96 times a day.
 const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
 const droppedFields = [];
+// Held markers this generation dropped because the release contradicts them. Same idea as the fields above
+// whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
+// generator lost.
+const droppedHeld = [];
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -1404,6 +1440,25 @@ if (previousFeed && previousFeed.products) {
           }
           continue;
         }
+        // `held` is the reason a platform is not in a newer release, written by the release that waived it.
+        // It stops being true when that platform publishes into the same release, and nothing rewrites the
+        // marker - measured 2026-12-11: cortex/mac still said the 5.87.1 build "did not publish" while both
+        // dmgs were on cortex-desktop-v5.87.1. When this generation dropped it because the release
+        // contradicts it, the absence is the row saying "no longer held", not a row that lost a field. A
+        // held that disappears for any other reason is still a drop and still stops the run.
+        if (field === 'held') {
+          const pv = prevRow && prevRow.held;
+          // The row itself reached the version the marker named: the reason described a build that has
+          // since published, and there is nothing left to be held about.
+          if (pv && nextRow.version && String(nextRow.version) === String(pv.version)) {
+            droppedHeld.push(`${product}/${os}.held (the row is now on ${pv.version}, the version the reason said had not published)`);
+            continue;
+          }
+          // The row is still behind, but the release carrying the marker now carries the platform's own
+          // asset, so the marker is contradicted by the release it sits on (dropped inside heldFor).
+          const stale = pv && staleHeld.find((x) => x.os === os && String(x.version) === String(pv.version));
+          if (stale) { droppedHeld.push(`${product}/${os}.held (${stale.tag} carries ${os}; the reason named a build that has since published)`); continue; }
+        }
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
@@ -1419,6 +1474,10 @@ if (droppedFields.length) {
     process.exit(1);
   }
   console.log(`dropped fields, allowed by --allow-dropped-fields: ${droppedFields.length} (${shown})`);
+}
+if (droppedHeld.length) {
+  console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
+  for (const d of droppedHeld) console.log('  ' + d);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -1540,6 +1599,10 @@ for (const pr of parity.problems) {
   }
 }
 console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
+if (staleHeld.length) {
+  const named = staleHeld.map((x) => `${x.tag}/${x.os}`).join(', ');
+  console.log(`held markers dropped because the release contradicts them: ${staleHeld.length} (${named}) - the platform published into the release that still said it did not`);
+}
 
 const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
 const duplicateBody = {
