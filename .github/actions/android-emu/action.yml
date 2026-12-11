@@ -144,6 +144,7 @@ runs:
         fi
         echo "using sdkmanager $SDKMANAGER"
         want="${EMU_PKG##*;}"
+        PKG_NAME="${EMU_PKG%%;*}"
         # A pin is a version. This action's own default was the bare package name for a day, and the
         # comparison below then read "the emulator that installed is 37.3.10 and this gate pins
         # emulator" and failed every Android run from 1ade964ca at 05:20Z on 11 December - the gate was
@@ -184,12 +185,13 @@ runs:
         # gate action cannot turn it into a dead emulator on port 5554 and a red run.
         #
         # A pin this runner's repository does not offer is a different fault from a truncated
-        # download: "Failed to find package" is not a network problem, it is a pin that cannot
-        # resolve, and run 48112573422 died exactly that way. This used to fall back to the channel
-        # default and keep going - which installed an emulator, then compared it to the pin, then
-        # failed as a mismatch. Two wrong answers for one fault, and the second one read as a gate
-        # verdict. A pin that cannot resolve now stops here and names the two repairs: pin the runner
-        # image that offers this emulator, or move the pin and say why in the commit.
+        # download: "Failed to find package" is not a network problem, it is a pin this listing cannot
+        # resolve, and run 48112573422 died exactly that way. sdkmanager on these runners answers
+        # "Failed to find package 'emulator;37.3.10'" even though the same repository serves 37.3.10 as
+        # its stable channel and the bare package name installs exactly that build - measured on run
+        # 48728409943 at 06:28Z. So the fallback stays: install the package name, then hold the
+        # version comparison below. That is not a loosened pin - the run still fails unless the build
+        # that lands is the one the pin names - and it is the only path that resolves here at all.
         for attempt in 1 2 3; do
           echo "emulator install attempt $attempt of 3: $EMU_PKG"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
@@ -223,12 +225,13 @@ runs:
             exit 0
           fi
           if grep -q "Failed to find package" "/tmp/emulator-install-$attempt.log"; then
-            echo "FAIL: the pinned emulator $EMU_PKG is not offered by this runner's repository:"
+            echo "the versioned spec $EMU_PKG is not offered by this runner's sdkmanager listing:"
             grep "Failed to find package" "/tmp/emulator-install-$attempt.log" | tail -1
-            echo "      Nothing was measured, and this is not a product verdict. Pin the runner image that"
-            echo "      offers $want, or move the pin to a version this repository does serve and say why in"
-            echo "      the commit. The stable channel's version is in Google's repository2-3.xml."
-            exit 1
+            if [ "$EMU_PKG" != "$PKG_NAME" ]; then
+              echo "falling back to the package name $PKG_NAME; the version that installs is still compared to the pin $want, so this cannot pass on a different build"
+              EMU_PKG="$PKG_NAME"
+              continue
+            fi
           fi
           echo "attempt $attempt did not produce $EMU:"
           grep -v '^\[' "/tmp/emulator-install-$attempt.log" | tail -6 || true
