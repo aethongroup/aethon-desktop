@@ -1,6 +1,17 @@
 name: PRISM source on main check
 on:
   workflow_dispatch:
+    inputs:
+      expected_index_md5:
+        # Optional, and it says so in its own description: when a person gives it, the built
+        # work/app/index.html must hash to it; when it is empty the pin is skipped. It was read by the
+        # step but never declared here, so `inputs.expected_index_md5` was always empty and the pin
+        # could not apply - a check whose name promised coverage it never had. Declared rather than
+        # deleted: the guard already reads as "pin if given", and deleting the capability would be a
+        # decision for the lane that built it.
+        description: 'Optional: the md5 the built app index.html must have. Leave empty to skip the pin.'
+        required: false
+        default: ''
 permissions:
   contents: read
 env:
