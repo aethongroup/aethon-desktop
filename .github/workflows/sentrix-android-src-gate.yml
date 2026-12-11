@@ -31,6 +31,9 @@ env:
 
 jobs:
   gate:
+    # Signs from the `signing` environment: a job that has not declared it cannot read a keystore. The
+    # environment allows main only and has no required reviewer, so a dispatch still signs without a person.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

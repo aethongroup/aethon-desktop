@@ -47,6 +47,9 @@ on:
 
 jobs:
   android:
+    # Signs from the `signing` environment: a job that has not declared it cannot read a keystore. The
+    # environment allows main only and has no required reviewer, so a dispatch still signs without a person.
+    environment: signing
     # Pinned to 24.04, not ubuntu-latest. On 9 Dec ubuntu-latest resolved to 26.04, and the emulator
     # (37.3.10, SwiftShader) died silently while the page was loading in three consecutive runs: its last
     # output was the boot line, it left no crash record, and run 48266922473 measured the host at 10.8 GB

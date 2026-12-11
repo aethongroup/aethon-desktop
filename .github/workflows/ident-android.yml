@@ -52,6 +52,9 @@ env:
 
 jobs:
   build:
+    # Signs from the `signing` environment: a job that has not declared it cannot read a keystore. The
+    # environment allows main only and has no required reviewer, so a dispatch still signs without a person.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The tag the guard decided lives in this job's environment, and an environment does not cross a job
