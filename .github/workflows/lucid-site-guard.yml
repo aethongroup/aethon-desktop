@@ -20,6 +20,8 @@ on:
 
 permissions:
   contents: read
+  # actions: read so the guard can ask whether a deploy was ever dispatched for this tree
+  actions: read
 
 jobs:
   guard:
@@ -46,6 +48,30 @@ jobs:
           set -e
           node tools/release/site-zip.mjs --web lucid-web --out "$RUNNER_TEMP/lucid-site.zip"
           echo "upload this file: $RUNNER_TEMP/lucid-site.zip"
+      # A red guard that means "nobody pressed the button" and a red guard that means "the deployed
+      # bytes are wrong" need different actions from whoever reads it, and for eight runs this one
+      # implied the second while being the first. The deploy is workflow_dispatch only, so the history
+      # of dispatches is the fact that separates them.
+      - name: Which kind of drift this is - never dispatched, or deployed and wrong
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          NEWEST_SITE_COMMIT=$(git log -1 --format=%H -- lucid-web tools/release/site-zip.mjs tools/release/verify-site.mjs)
+          echo "site commit in this tree: $NEWEST_SITE_COMMIT"
+          LAST=$(gh api "repos/${{ github.repository }}/actions/workflows/lucid-web-deploy.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.head_sha) \(.created_at) \(.conclusion)"' 2>/dev/null || true)
+          echo "last web deploy run: ${LAST:-unreadable}"
+          DEPLOY_SHA=$(printf '%s' "${LAST:-}" | awk '{print $2}')
+          if [ -z "$DEPLOY_SHA" ]; then
+            echo "NOT MEASURED: the deploy history could not be read, so this run cannot say whether a deploy was dispatched"
+            exit 0
+          fi
+          if [ "$DEPLOY_SHA" != "$NEWEST_SITE_COMMIT" ]; then
+            echo "::warning::THE DEPLOY WAS NEVER DISPATCHED for this tree. The newest site commit is $NEWEST_SITE_COMMIT and the last web deploy ran on $DEPLOY_SHA (run $LAST). A push deploys nothing unless the deploy workflow triggers on it."
+            { echo "**The deploy was never dispatched** for $NEWEST_SITE_COMMIT."; echo; echo "Last web deploy run: $LAST"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "a deploy HAS been dispatched for this tree ($DEPLOY_SHA); if the live bytes disagree with it, read that run"
+          fi
       - name: Prove the live site is the whole site
         run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
 
@@ -74,4 +100,7 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
+          # pre-push-consistency.sh cannot catch this: its own last line is "Nothing here needs the network",
+          # and a live-site drift is a network fact. Naming it here sent the next person to a file that
+          # could not have helped, so the notice names what actually covers the site instead.
+          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web. tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."

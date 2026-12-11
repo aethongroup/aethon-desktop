@@ -5,6 +5,18 @@ name: LUCID web deploy - the site is the tree, and the tree is the site
 # runs the gates deploy-lucid.sh runs, writes the build stamp from the service worker, deploys, and then
 # proves the live bytes against the tree it just deployed. It publishes nothing else and cuts no payload.
 on:
+  # A push that changes the site deploys the site. Until 2026-12-11 this was workflow_dispatch only, and
+  # the consequence was measured: every commit after 01:53Z sat undeployed while LUCID site guard went red
+  # eight consecutive runs telling the exact truth. A deploy that happens only when someone remembers
+  # makes "every new version is live" true only on the days someone remembered. A person who wants to
+  # assert something specific still dispatches, with expect_present and expect_absent required.
+  push:
+    branches: [main]
+    paths:
+      - 'lucid-web/**'
+      - 'tools/release/site-zip.mjs'
+      - 'tools/release/verify-site.mjs'
+      - 'tools/release/lucid-build-line.mjs'
   workflow_dispatch:
     inputs:
       expect_absent:
@@ -121,8 +133,8 @@ jobs:
 
       - name: What this deploy is supposed to change
         env:
-          EXPECT_ABSENT: ${{ inputs.expect_absent }}
-          EXPECT_PRESENT: ${{ inputs.expect_present }}
+          EXPECT_ABSENT: ${{ inputs.expect_absent || 'none' }}
+          EXPECT_PRESENT: ${{ inputs.expect_present || 'none' }}
         run: |
           set -e
           GOT=$(python3 tools/release/build-id.py lucid lucid-web/sw.js)
@@ -220,8 +232,8 @@ jobs:
 
       - name: Prove it against the change itself
         env:
-          EXPECT_ABSENT: ${{ inputs.expect_absent }}
-          EXPECT_PRESENT: ${{ inputs.expect_present }}
+          EXPECT_ABSENT: ${{ inputs.expect_absent || 'none' }}
+          EXPECT_PRESENT: ${{ inputs.expect_present || 'none' }}
         run: |
           set -e
           fail=0
