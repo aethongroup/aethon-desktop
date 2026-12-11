@@ -57,6 +57,13 @@ const credit = /^none$/i.test(creditRaw) ? '' : creditRaw;
 // a wrong address in package metadata is invisible until someone writes to it.
 const authorEmailArg = (arg('author-email', false) || '').trim();
 const authorEmail = authorEmailArg || (credit ? 'hello@datumhq.pages.dev' : '');
+// The .deb's Maintainer field. electron-builder's FpmTarget reads build.linux.maintainer first and
+// only demands author.email when it is absent (app-builder-lib 25.1.8, FpmTarget.js: "if (author ==
+// null) { ... a.email == null -> authorEmailIsMissed }"), and dpkg-deb accepts a name with no address
+// - measured, not assumed. So the field is always written here: a name and an address when the product
+// publishes one, and the name alone when it publishes none. A package that has no contact to give
+// declines to claim one, which is honest and is a lintian warning rather than an error.
+const maintainer = authorEmail ? `${credit || product} <${authorEmail}>` : (credit || product);
 const description = arg('description', false) || (credit ? `${product} by ${credit}.` : `${product}.`);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
@@ -84,6 +91,7 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__DESCRIPTION__', description)
   .replaceAll('__AUTHOR__', credit || product)
   .replaceAll('__AUTHOR_EMAIL__', authorEmail)
+  .replaceAll('__MAINTAINER__', maintainer)
   .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
   .replaceAll('__SITE__', homepage);
 const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON

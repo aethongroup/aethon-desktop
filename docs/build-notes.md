@@ -639,6 +639,14 @@ Rule: name a row after the measurement it took, not the feature it sits near. Th
 kept with the run's evidence, because pid alive plus focus naming our window is what let the two
 readings be told apart at all.
 
+## A running GitHub job has no log to read (11 Dec)
+
+While a job is in progress its log is not served: the logs endpoint answers BlobNotFound with an XML
+body, not a 404 and not an empty log. So during a long step - the Nur emulator step takes 8-9 minutes -
+the step-level view from the jobs endpoint is the whole instrument there is, and the sub-step cannot be
+named until the job finishes. Written down so the next person does not spend a turn looking for a log
+that does not exist yet, and does not mistake BlobNotFound for a failed download.
+
 ## Two DATUM traces in the Al-Hayat desktop package that are not credit (11 Dec, 2.6.12)
 
 Both were found while checking the built package for the credit rule. Neither is a breach, and the
