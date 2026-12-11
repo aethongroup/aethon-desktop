@@ -1642,6 +1642,7 @@ FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2
 # no-fail: a blank count is renamed UNREADABLE on the next line, and the spread is only computed when it is a number above 1
 FADE_STEPS=$(grep -c "cover alpha=" /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 [ -n "$FADE_STEPS" ] || FADE_STEPS=UNREADABLE
+# no-fail: only its first and last entries are read, and the spread is computed only when both are non-empty and the count is a number
 FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 FADE_STEP_FIRST=$(printf '%s\n' "$FADE_STEP_TIMES" | sed -n '1p')
 FADE_STEP_LAST=$(printf '%s\n' "$FADE_STEP_TIMES" | tail -1)
@@ -1672,10 +1673,14 @@ esac
 # What the burst found when it looked at SurfaceFlinger's layer list, and how long after the app asked
 # for its reveal it looked. That is a bound on the system's own transition, and on this machine it is
 # the only thing that can be said about it.
+# no-fail: printed as ${BURST_COST:-UNREADABLE} in the row that names it
 BURST_COST=$(sed -n 's/^burst: [a-z]* costs \([^ ]*\) here, so .*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+# no-fail: an empty value is refused by name a few dozen lines down, where the SurfaceFlinger row checks both it and the layer before judging
 SF_CHECK_MS=$(sed -n 's/^fadeburst: the splash check ran \([0-9][0-9]*\) ms after.*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+# no-fail: printed as ${SF_LAYER:-...} in the row that reads it, and an empty value there is what the refusal above is for
 SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 echo "--- the splash layer, as SurfaceFlinger saw it"
+# no-fail: a diagnostic printed for the record; the rows judge SF_CHECK_MS and SF_LAYER, not the layer list
 SF_LIST=$(adb shell "dumpsys SurfaceFlinger --list" 2>/dev/null | tr -d '\r' || true)
 printf '%s\n' "$SF_LIST" | grep -iE 'splash|almahdy' | head -20 | sed 's/^/sf: /' || true
 # The burst reads the splash layer's timeline at the instant the app asks for its reveal, which is the
@@ -1723,6 +1728,7 @@ echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch fra
 # microphone again. Run 48444087140 left a GrantPermissionsActivity owning the screen and all 40 frames
 # of this strip were refused for it. The grants are already held, so the harness re-asserts them
 # non-interactively and clears any window left over, and says what it found and what it did.
+# no-fail: printed as ${FOCUS2:-UNREADABLE} and then read by a case that has its own refusal arm
 FOCUS2=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
 echo "strip: focus before the second launch: ${FOCUS2:-UNREADABLE}"
 case "$FOCUS2" in
@@ -1747,18 +1753,23 @@ case "$FOCUS2" in
     esac
     ;;
 esac
+# no-fail: printed as ${STRIP2_T0:-UNREADABLE}; the second strip's window is reported, not compared
 STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
 ACT="$ACT" PKG="$PKG" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
+# no-fail: printed as ${STRIP2_T1:-UNREADABLE}; the second strip's window is reported, not compared
 STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
+# no-fail: printed as ${SECOND_RATE:-UNREADABLE} and passed to the judge, which refuses to judge a launch at a rate it could not read
 SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "strip: second launch sampled at ${SECOND_RATE:-UNREADABLE} ms/frame"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-second-log.txt 2>/dev/null || true
 # The cover's fade window on this launch, from the app's own two lines. The strip is judged
 # against it so a frame taken while the cover was fading is read as the cover fading and not as a
 # mark that moved (run 48310741995 failed f05 for exactly that).
+# no-fail: only used when both ends of the cover window came back non-empty, and the row below refuses otherwise
 COVER_FADE2=$(sed -n 's/.*cover fade starts .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+# no-fail: only used when both ends of the cover window came back non-empty, and the row below refuses otherwise
 COVER_GONE2=$(sed -n 's/.*cover gone .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
 if [ -n "${COVER_FADE2:-}" ] && [ -n "${COVER_GONE2:-}" ]; then
   echo "cover window for the second strip: $COVER_FADE2 .. $COVER_GONE2 on the device clock, $((COVER_GONE2 - COVER_FADE2)) ms"
@@ -1782,7 +1793,9 @@ FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-
 # What ended this launch's opening, and when. A launch the cap ended is judged on the gap between
 # the splash's release and the page's arrival, because that gap is what the cap produces; a launch
 # the page ended is judged by the normal rule.
+# no-fail: passed to the judge as ${SECOND_REVEAL}, which reports a launch with no reveal as not measured
 SECOND_REVEAL=$(sed -n 's/.*platform splash is released ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+# no-fail: printed as ${SHELL_CARD2:-not printed by this page} and passed on empty, which the ink probe reports as no card box
 SHELL_CARD2=$(sed -n 's/.*shell card at \([-0-9][0-9-]*,[0-9-]*,[0-9-]*,[0-9-]*\) vw=\([0-9][0-9]*\) vh=\([0-9][0-9]*\).*/\1 \2 \3/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
 echo "the page's own card box on the second launch, for the ink probe: ${SHELL_CARD2:-not printed by this page}"
 # Not defaulted to 0. Which of the two ended this launch's opening decides which rule judges it, so a
@@ -1828,6 +1841,7 @@ if [ -z "${OPENING_DECLARED_DP:-}" ] && [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_
   # measure this" was the branch that could never run. Proven on a page with no such rule: before,
   # exit 1 and no line; after, the line below and exit 0, and frames.py then reports the missing
   # declaration as could-not-measure (exit 3) instead of the run dying on it.
+# no-fail: an empty read falls to the elif below, which prints NOT READ and leaves the mark's row to say could-not-measure
   DECL_RULE=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null || true)
   OPENING_DECLARED_DP=$(printf '%s' "$DECL_RULE" | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1 || true)
   echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
@@ -2201,6 +2215,7 @@ if ! grep -qE 'page permission granted after the dialog|page permission granted:
   fail "the page was never granted the microphone"
 else
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
+# no-fail: only used when non-empty, and the row says a byte count that was never in the log is not a recording of zero bytes
   BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
   # Not "${BYTES:-0}": a byte count that was never in the log is not a recording of zero bytes.
   if [ -n "${BYTES:-}" ]; then
@@ -2286,7 +2301,9 @@ else
   CAM_TAP_OK=0
   fail "the store's capture sheet has no camera button for the gate to tap"
 fi
+# no-fail: printed before the tap, and the camera row's own evidence shows whether the page answered the press
 X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
+# no-fail: printed before the tap, and the camera row's own evidence shows whether the page answered the press
 Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
 echo "tapping the page's camera button at $X,$Y"
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
@@ -2356,9 +2373,11 @@ else
     # a check that can never fail, and it would make "still analysing" a
     # conclusion the run cannot actually reach.
     adb shell rm -f /sdcard/review.xml >/dev/null 2>&1 || true
+# no-fail: the dump is only used when it carries a hierarchy, and the poll below says how long it waited when it does not
     DUMP=$(adb shell uiautomator dump /sdcard/review.xml 2>&1 | tr -d '\r' | tail -1 || true)
     adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
     if grep -q 'hierarchy' /tmp/review.xml 2>/dev/null; then
+# no-fail: accumulated for the printed record; an empty page contributes no text and the poll prints what it got
       TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | tr '\n' ' ' || true)
       ALL_TEXT="$ALL_TEXT $TXT"
       echo "poll +$((i*10))s: $TXT"
@@ -2404,6 +2423,7 @@ else
   else
     echo "NOTE: the page did not report its visibility after the camera"
   fi
+# no-fail: printed as ${TKF:-none} and ${TKL:-none}, so a timer that never ticked reads as none rather than as zero
   TK=$(adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
   TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
   echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
@@ -2425,6 +2445,7 @@ echo "--- safe area proof"
 # second line. Take the last size on screen, or the arithmetic below breaks.
 SIZE_SETTLE=0
 SIZE_DUMP=$(settled_screen) || SIZE_SETTLE=$?
+# no-fail: settled_screen's own status is kept in SIZE_SETTLE, and every crop that depends on this prints 'no crop: the screen size never settled'
 SIZE=$(printf '%s\n' "$SIZE_DUMP" | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
@@ -2455,16 +2476,16 @@ grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
 CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
 PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
-echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
-if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
-  row PASS "$(inp "insets line:read")" "a ${CT}px notch is emulated and the window reserves it above the page"
+echo "cutout reserved at the top: ${CT:-unread}px, reserved at the bottom: ${PB:-unread}px"
+# A default of 0 here was a row that could not fail: an insets line that was never read, or a log that
+# could not be opened, came out as "0 px reserved", which reads exactly like a launch where the app
+# reserved nothing. Unread and zero are different facts and this says which one it has.
+if [ -z "${CT:-}" ] || [ -z "${PB:-}" ]; then
+  row COULD-NOT-MEASURE "$(inp "insets line:refused")" "the safe area: this launch's log carried no insets line (top='${CT:-nothing}', bottom='${PB:-nothing}'), so whether the window reserves the emulated notch and the gesture bar was not measured. The crops are kept in ev/"
+elif [ "$CT" -gt 0 ] 2>/dev/null; then
+  row PASS "$(inp "insets line:read")" "a ${CT}px notch is emulated and the window reserves it above the page, and the gesture bar area is reserved below it (${PB}px)"
 else
-  echo "NOTE: no cutout inset was reported; the top crop shows whether the header sits clear"
-fi
-if [ "${PB:-0}" -gt 0 ] 2>/dev/null; then
-  row PASS "$(inp "insets line:read")" "the gesture bar area is reserved below the page (${PB}px)"
-else
-  echo "NOTE: no bottom inset was reported"
+  echo "NOTE: the insets line was read and reports no cutout inset (top=${CT}px); the top crop shows whether the header sits clear"
 fi
 ls -l ev/almahdy-2[0-4]-*.png 2>/dev/null || true
 
@@ -2479,11 +2500,13 @@ if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-23-keyboard.png -crop "${W}
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
-echo "keyboard inset: ${IME:-0}px"
-if [ "${IME:-0}" -gt 0 ] 2>/dev/null; then
+echo "keyboard inset: ${IME:-unread}px"
+if [ -z "${IME:-}" ]; then
+  row COULD-NOT-MEASURE "$(inp "insets line:refused")" "the keyboard safe area: this launch's log carried no insets line, so whether the keyboard lifts the page was not measured. The crop is kept in ev/"
+elif [ "$IME" -gt 0 ] 2>/dev/null; then
   row PASS "$(inp "insets line:read")" "the keyboard takes the bottom of the screen and the page is lifted above it"
 else
-  echo "NOTE: no keyboard inset was reported; the picture shows whether the page moved"
+  echo "NOTE: the insets line was read and reports no keyboard inset (ime=${IME}px); the picture shows whether the page moved"
 fi
 if [ -n "$CUT" ]; then
   adb shell cmd overlay disable "$CUT" >/dev/null 2>&1 || true
@@ -2604,6 +2627,7 @@ fi
 # path that failed - a fresh install, the first launch, the permission dialogs up - on a box whose own
 # strip is at or under the frame time where this app last passed that path clean. Clean re-run, and the
 # original is quarantined as contention. ANR again, and it is a hard red whatever the timing rows say.
+# no-fail: only used when non-empty, where the ANR row prints the stamps it has and the row that reads them refuses otherwise
 # No comparable box, and it stays unmeasured and stays in the way - it does not become a pass by
 # exhaustion.
 ANR_OUTSIDE=$(sort -u /tmp/gate-anr-outside.txt 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true)
