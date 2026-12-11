@@ -387,9 +387,18 @@ for f in "$@"; do
         # dmgs reported as "neither in this upload nor on the release", after the dmgs had built and
         # been verified. The upload is the list of files given to this script; that is where a name is
         # resolved, and the sidecar's own directory is only the last place to look.
+        # Neither side of this comparison may be empty: a sidecar line with no name and an empty
+        # argument are equal to each other, and the loop would resolve a file that does not exist and
+        # then verify it against a hash from a line that named nothing. Asserted, not assumed.
         local_file=""
         for cand in "$@"; do
-          if [ "$(basename "$cand")" = "$(basename "$n")" ]; then local_file=$cand; break; fi
+          [ -n "$cand" ] || continue
+          [ -n "$n" ] || break
+          cand_name=$(basename "$cand")
+          side_name=$(basename "$n")
+          [ -n "$cand_name" ] || continue
+          [ -n "$side_name" ] || break
+          if [ "$cand_name" = "$side_name" ]; then local_file=$cand; break; fi
         done
         [ -n "$local_file" ] || local_file="$(dirname "$f")/$(basename "$n")"
         rel_want=$(printf '%s' "$release" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
