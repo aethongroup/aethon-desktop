@@ -33,6 +33,7 @@ const arg = (name, dflt = '') => { const i = argv.indexOf('--' + name); return i
 const args = (name) => { const out = []; argv.forEach((a, i) => { if (a === '--' + name) out.push(argv[i + 1]); }); return out; };
 
 const URL_ = arg('url');
+const TARGETS = arg('targets');
 const LOCALE = arg('locale', 'en');
 const PACK = arg('pack');
 const PROBES = args('probe');
@@ -41,8 +42,8 @@ const WAIT = parseInt(arg('wait', '2500'), 10);
 const CHROME = arg('chrome', process.env.CHROME_BIN || '/usr/bin/google-chrome');
 const PORT = parseInt(arg('port', String(9400 + Math.floor(Math.random() * 400))), 10);
 
-if (!URL_) { console.error('COULD-NOT-RUN: --url is required'); process.exit(3); }
-if (!existsSync(CHROME)) { console.error('COULD-NOT-RUN: no chrome at ' + CHROME + ' (set --chrome or CHROME_BIN)'); process.exit(3); }
+if (!URL_ && !TARGETS) { console.error('COULD-NOT-RUN: --url (or --targets) is required'); process.exit(3); }
+if (!TARGETS && !existsSync(CHROME)) { console.error('COULD-NOT-RUN: no chrome at ' + CHROME + ' (set --chrome or CHROME_BIN)'); process.exit(3); }
 
 const profile = mkdtempSync(join(tmpdir(), 'reach-'));
 const chrome = spawn(CHROME, [
@@ -82,7 +83,44 @@ function cdp(ws) {
    collapsed so a value split across elements still matches. */
 const norm = (s) => String(s || '').replace(/[\u200e\u200f\u2066-\u2069\u00a0]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/* A deployment cannot be measured before it exists, so this gate runs after a deploy, not before a push.
+   Its targets are a list of products with one probe key each -- a key whose translation is on the first
+   screen. Without a probe the run would only produce numbers, and a gate that cannot go red is decoration,
+   so a target with no probe is refused rather than quietly passed. */
+async function targetsMode(file) {
+  const fs = await import('node:fs');
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { spawnSync } = await import('node:child_process');
+  let worst = 0; const rows = [];
+  for (const t of list) {
+    if (!t.url || !t.locale || !t.pack || !(t.probes || []).length) {
+      console.error('COULD-NOT-RUN: target ' + (t.product || t.url || '?') + ' needs url, locale, pack and at least one probe');
+      worst = 3; continue;
+    }
+    const args = ['--url', t.url, '--locale', t.locale, '--pack', t.pack, '--chrome', CHROME];
+    for (const pr of t.probes) args.push('--probe', pr);
+    for (const st of (t.storage || [])) args.push('--storage', st);
+    const r = spawnSync(process.execPath, [process.argv[1], ...args], { encoding: 'utf8' });
+    let j = null; try { j = JSON.parse(r.stdout); } catch { /* it printed a refusal, not a reading */ }
+    const want = t.expect || 'applied';
+    const state = r.status === 3 ? 'COULD-NOT-RUN'
+      : (want === 'applied' ? (r.status === 0 ? 'ok' : 'NOT APPLIED') : (r.status === 1 ? 'ok (control: not applied, as expected)' : 'CONTROL DID NOT GO RED'));
+    rows.push({ product: t.product || t.url, url: t.url, state, applied: j ? j.probes.map((x) => x.applied) : null,
+      valuesOnPage: j ? j.valuesOnPage : null, notApplied: j ? j.notApplied : null, noKey: j ? j.noKey : null });
+    if (r.status === 3) worst = 3;
+    else if (want === 'applied' && r.status === 1 && worst === 0) worst = 1;
+    else if (want === 'not-applied' && r.status !== 1 && worst === 0) worst = 1;
+  }
+  console.table(rows);
+  const bad = rows.filter((r) => r.state !== 'ok').map((r) => r.product);
+  if (worst === 3) { console.error('RESULT: at least one deployment could not be measured; nothing was proven about it'); return 3; }
+  if (worst === 1) { console.error('RESULT: a pack is not applied where it should be: ' + bad.join(', ')); return 1; }
+  console.log('RESULT: every measured product loads the pack for the language it offers, and shows it');
+  return 0;
+}
+
 async function main() {
+  if (TARGETS) return targetsMode(TARGETS);
   const url = await wsUrl();
   if (!url) { console.error('COULD-NOT-RUN: chrome never opened a debug port. ' + chromeErr.split('\n').slice(-2).join(' ')); return 3; }
   const ws = new WebSocket(url);
@@ -118,11 +156,34 @@ async function main() {
   });
   const page = JSON.parse(dom.result.value);
   const body = norm(page.text);
+  /* A page that did not arrive is not a product defect and not a pass. The rate-limited deploy earlier
+     tonight is how this mistake gets made: a check that reads a blank document as "every key is missing"
+     reports a translation failure for a network one, and one that reads it as "nothing to check" reports
+     green for a page that never loaded. Neither may happen, so this exits 3 and says so. */
+  if (/^chrome-error:/.test(page.url) || !body) {
+    console.error('COULD-NOT-RUN: ' + URL_ + ' did not render a page (' + (page.url || 'no url') + '), so nothing was measured');
+    ws.close(); return 3;
+  }
   const nodes = page.nodes.map(norm).filter(Boolean);
 
   let pack = null;
   if (PACK) {
-    try { const r = await fetch(PACK); if (!r.ok) throw new Error('HTTP ' + r.status); pack = await r.json(); }
+    try {
+      const r = await fetch(PACK); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const text = await r.text();
+      if (/\.js(\?|$)/.test(PACK) || /^\s*(window\.|var\s|const\s)/.test(text)) {
+        /* A .js pack is a global assignment, not JSON: LUCID and EON ship window.LUCIDTR["ja"] = {...}.
+           Read it the way the page does rather than converting it, so the check measures what ships. */
+        const sandbox = { window: {} };
+        new Function('window', text)(sandbox.window);
+        const g = sandbox.window;
+        let first = Object.values(g).find((v) => v && typeof v === 'object');
+        /* window.LUCIDTR["ja"] = {...}: the global is keyed by locale, so the map is one level in. */
+        if (first) { const inner = Object.values(first); if (inner.length && inner.every((v) => v && typeof v === 'object')) first = inner[0]; }
+        pack = first || null;
+        if (!pack) throw new Error('the .js pack defined no object on window');
+      } else { pack = JSON.parse(text); }
+    }
     catch (e) { console.error('COULD-NOT-RUN: the pack at ' + PACK + ' did not read: ' + e.message); ws.close(); return 3; }
   }
   const values = pack ? Object.values(pack).map(norm).filter((v) => v && v.length > 1) : [];
@@ -158,11 +219,12 @@ async function main() {
     noKey.push(n);
   }
 
+  /* A probe the pack does not carry proves nothing: matching the English key on the page would read as
+     applied on a product that never loads a pack at all. That is a broken probe, not a pass. */
   const probeResults = PROBES.map((p) => {
     const key = norm(p);
     const val = pack ? norm(pack[p] || pack[key] || '') : '';
-    const shown = val ? body.includes(val) : body.includes(key);
-    return { probe: p, packValue: val, applied: shown };
+    return { probe: p, packValue: val, applied: val ? body.includes(val) : null, invalid: !val };
   });
 
   console.log(JSON.stringify({
@@ -170,6 +232,7 @@ async function main() {
     pack: PACK || null, packKeys: pack ? Object.keys(pack).length : 0,
     valuesOnPage, valuesInPack: values.length,
     probes: probeResults,
+    appliedKeys: (pack ? Object.entries(pack).filter(([, v]) => { const val = norm(v); return val.length > 1 && body.includes(val); }).map(([k]) => k) : []).slice(0, parseInt(arg('list-applied', '0'), 10) || 0),
     notApplied: notApplied.length,
     notAppliedSample: notApplied.slice(0, 8),
     noKey: noKey.length,
@@ -177,6 +240,8 @@ async function main() {
   }, null, 2));
 
   ws.close();
+  const invalidProbe = probeResults.some((p) => p.invalid);
+  if (invalidProbe) { console.error('COULD-NOT-RUN: a probe key is not in this pack, so it could not prove anything: ' + probeResults.filter((p) => p.invalid).map((p) => JSON.stringify(p.probe)).join(', ')); return 3; }
   const failedProbe = probeResults.some((p) => !p.applied);
   return failedProbe ? 1 : 0;
 }

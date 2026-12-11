@@ -1,0 +1,40 @@
+[
+  {
+    "product": "Nur (nur-web-v197, the fixed cut)",
+    "url": "https://9f5f4d24.nur-bpc.pages.dev",
+    "locale": "fr",
+    "pack": "https://9f5f4d24.nur-bpc.pages.dev/lang/fr.json",
+    "storage": ["mk-lang=fr"],
+    "probes": ["Stories"],
+    "expect": "applied",
+    "note": "The path is still lang/ on this cut; the convention is i18n/<locale>.json and the move is open in the Nur lane. When it lands, change this line and the pack must stay readable, or the deploy broke the convention."
+  },
+  {
+    "product": "Nur (nur-web-v196, the pre-fix cut -- the control)",
+    "url": "https://c94f5538.nur-bpc.pages.dev",
+    "locale": "fr",
+    "pack": "https://c94f5538.nur-bpc.pages.dev/lang/fr.json",
+    "storage": ["mk-lang=fr"],
+    "probes": ["Stories"],
+    "expect": "not-applied",
+    "note": "This cut ships the pack and never applies it. It must keep reading as not applied: the day it reads applied, the instrument has stopped discriminating and the rest of this file means nothing."
+  },
+  {
+    "product": "LUCID",
+    "url": "https://lucid-aethon.pages.dev",
+    "locale": "de-DE",
+    "pack": "https://lucid-aethon.pages.dev/i18n/de-DE.js",
+    "storage": ["lucid.v1={\"lang\":\"de-DE\"}"],
+    "probes": ["New chat"],
+    "expect": "applied"
+  },
+  {
+    "product": "EON",
+    "url": "https://aethon-eon.pages.dev",
+    "locale": "de",
+    "pack": "https://aethon-eon.pages.dev/i18n/de.js",
+    "storage": ["eon_lang=de"],
+    "probes": ["Home"],
+    "expect": "applied"
+  }
+]
