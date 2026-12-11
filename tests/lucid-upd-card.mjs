@@ -67,7 +67,7 @@ const BRIDGE = `(() => {
     platform: 'linux',
     update: {
       state: function () { return Promise.resolve(state); },
-      check: function () { return Promise.resolve(state); },
+      check: function () { return Promise.resolve(window.__nextCheck || state); },
       download: function () { return Promise.resolve(window.__nextDownload || state); },
       onState: function (cb) { window.__updCbs.push(cb); }
     }
@@ -146,9 +146,21 @@ try {
   check(failed && failed.shown && failed.txt === 'Could not install the update.', 'a failed install keeps its own sentence: ' + JSON.stringify(failed && failed.txt));
   check(failed && failed.why === 'LUCID.Setup.1.10.13.exe', 'a failed install still names the file: ' + JSON.stringify(failed && failed.why));
 
-  /* 4. put away stays away: a background check every six hours must not nag about it. */
+  /* 4. silence is only a lie when the person asked: a background check that could not reach the
+     route says nothing about updates, so it says nothing. */
+  const quiet = await push({ status: 'unknown', errorKind: 'network', error: 'route 503', current: '1.10.12' });
+  check(quiet && !quiet.shown, 'a background check that never reached the route stays quiet: ' + JSON.stringify(quiet && quiet.shown));
+
+  /* 5. the same failure on a check the person asked for speaks. */
+  await ev(`window.__nextCheck = { status: 'unknown', errorKind: 'network', error: 'route 503', current: '1.10.12' }`);
+  await ev('window.__lucidOta.check()');
+  await sleep(600);
+  const asked = await card();
+  check(asked && asked.shown, 'the same failure on a manual check puts the card up: ' + JSON.stringify(asked && asked.shown));
+
+  /* 6. put away stays away: a background check every six hours must not nag about it. */
   await ev('window.__lucidOta.dismiss()');
-  const again = await push({ status: 'unknown', errorKind: 'network', error: 'route 503', current: '1.10.12' });
+  const again = await push({ status: 'unknown', errorKind: 'withheld', error: 'x', current: '1.10.12' });
   check(again && !again.shown, 'a dismissed could-not-check card does not come back on the next push: ' + JSON.stringify(again && again.shown));
 
   /* 5. Arabic: the sentence is the pack's, not the English key. */

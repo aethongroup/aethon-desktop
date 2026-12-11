@@ -387,6 +387,16 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      button. Kept as a function of the status alone so a gate can ask the shipped page which shape
      each status paints, instead of reading this block and believing it. */
   function cardMode(st){return st==='unknown'?'unknown':(st==='error'?'failed':'available')}
+  /* Silence is only a lie when the person asked. A plain network failure on a background check says
+     nothing about updates and cannot be acted on, so it stays quiet - a card on every offline launch
+     is a nag about something nobody can fix. A withheld answer, or an answer that arrived and does not
+     hold together, speaks, because something is known and not being told. And a check the person asked
+     for always speaks, whatever it found. */
+  function cardSpeaks(status,errorKind,manual){
+    if(manual)return true;
+    if(status!=='unknown')return true;
+    return errorKind!=='network';
+  }
   function snap(){return JSON.parse(JSON.stringify(state))}
   function paint(){
     var w=word();
@@ -483,7 +493,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     /* whether the failure being reported came from an install the user asked for, or from a
        background check. A check that fails while an update is known stays quiet; an install that
        fails keeps the card up with the reason and a retry. */
-    var wasApplying=false;
+    var wasApplying=false, manual=false;
     var adopt=function(s){
       if(!s)return snap();
       state.current=s.current||state.current;state.error=s.error||null;state.target=s.target||null;state.file=s.file||null;
@@ -496,9 +506,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       if(s.status==='available'){pending=true;wasApplying=false;show('desktop',s.version)}
       else if(s.status==='unknown'){
         /* A check nobody could answer keeps the card up in its own shape, unless the person has
-           already put it away this session: a background check every six hours must not nag. */
+           already put it away this session, or it is a background check that failed for a reason
+           that is not a fact about updates. */
         wasApplying=false;
-        if(state.dismissed)hide();else paint();
+        if(state.dismissed||!cardSpeaks('unknown',s.errorKind,manual))hide();else paint();
       }
       else if(s.status==='error'){if(wasApplying&&state.version)paint();else hide()}
       else if(s.status==='current'||s.status==='idle'){wasApplying=false;hide()}
@@ -506,12 +517,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       return snap();
     };
     api.adopt=adopt;
-    api.check=function(){state.checks++;state.lastCheck=Date.now();state.status='checking';return D.check().then(adopt).catch(function(){state.status='error';return snap()})};
+    api.check=function(){manual=true;state.checks++;state.lastCheck=Date.now();state.status='checking';return D.check().then(function(s){var r=adopt(s);manual=false;return r}).catch(function(){manual=false;state.status='error';return snap()})};
     api.apply=function(){
       wasApplying=true;
       /* On "could not check" the button says Try again, so it asks the route again rather than
          asking for a download that was never offered. */
-      if(state.status==='unknown'){return D.check().then(adopt).catch(function(){return snap()})}
+      if(state.status==='unknown'){manual=true;return D.check().then(function(s){var r=adopt(s);manual=false;return r}).catch(function(){manual=false;return snap()})}
       if(state.status==='error'){state.status='applying';return D.check().then(function(s){return (s&&s.status==='available')?D.download():s}).then(adopt).catch(function(){state.status='error';return snap()})}
       state.status='applying';return D.download().then(adopt).catch(function(){state.status='error';return snap()})};
     D.onState(adopt);

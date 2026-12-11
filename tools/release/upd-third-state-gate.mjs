@@ -107,7 +107,7 @@ function cardFrom(src) {
       new Function('window', fs.readFileSync(p, 'utf8'))(win);
     }
     const ls = { getItem: () => JSON.stringify({ lang: code }) };
-    const f = new Function('window', 'localStorage', slice + '\nreturn {word:word, cardMode:cardMode};');
+    const f = new Function('window', 'localStorage', slice + '\nreturn {word:word, cardMode:cardMode, cardSpeaks:cardSpeaks};');
     return f(win, ls);
   };
 }
@@ -122,6 +122,22 @@ function runCard(cardFor, label) {
     const got = any.cardMode(status);
     if (got !== want) bad('cardMode(' + status + ') returned ' + JSON.stringify(got) + ', wanted ' + JSON.stringify(want));
     else ok('a ' + status + ' check paints the ' + want + ' card');
+  }
+  /* When the card speaks at all. Silence is only a lie when the person asked: a background check
+     that failed for a network reason says nothing about updates, and everything else - a withheld
+     answer, an answer that does not hold together, any check the person asked for - speaks. */
+  const SPEAKS = [
+    ['unknown', 'network', false, false, 'a background check that could not reach the route stays quiet'],
+    ['unknown', 'network', true, true, 'the same failure on a check the person asked for speaks'],
+    ['unknown', 'withheld', false, true, 'a withheld answer speaks on a background check'],
+    ['unknown', 'no_build', false, true, 'a product with no build speaks on a background check'],
+    ['unknown', 'check', false, true, 'an answer that does not hold together speaks on a background check'],
+    ['available', null, false, true, 'an offer always speaks'],
+  ];
+  for (const [status, kind, manual, want, why] of SPEAKS) {
+    const got = any.cardSpeaks(status, kind, manual);
+    if (got !== want) bad('cardSpeaks(' + status + ',' + JSON.stringify(kind) + ',' + manual + ') returned ' + JSON.stringify(got) + ', wanted ' + want + ' - ' + why);
+    else ok(why);
   }
   /* The three shapes have to be three shapes: the could-not-tell sentence must not be the install
      failure sentence, or the card says "could not install" about a check that never installed. */
@@ -183,6 +199,20 @@ if (mainSrc && read && htmlSrc && cardFor) {
     try { plantedFindings = runReader(plantedRead, '  (planted)'); } finally { console.log = log; }
     if (plantedFindings > 0) { console.log('  ok   the gate went red on the two-state reader (' + plantedFindings + ' finding(s))'); failures -= plantedFindings; }
     else bad('the gate stayed green on the two-state reader, so it cannot be trusted');
+  }
+
+  console.log('\nplanted fault: a card that speaks on every background failure');
+  const loudCard = htmlSrc.replace("    if(manual)return true;\n    if(status!=='unknown')return true;\n    return errorKind!=='network';",
+    "    return true;");
+  if (loudCard === htmlSrc) bad('the planted silence rule did not apply, so this gate has not been proved able to fail');
+  else {
+    const plantedLoud = cardFrom(loudCard);
+    const log2 = console.log;
+    console.log = () => {};
+    let loudFindings = 0;
+    try { loudFindings = runCard(plantedLoud, '  (planted)'); } finally { console.log = log2; }
+    if (loudFindings > 0) { console.log('  ok   the gate went red on a card that never stays quiet (' + loudFindings + ' finding(s))'); failures -= loudFindings; }
+    else bad('the gate stayed green on a card that never stays quiet, so it cannot be trusted');
   }
 
   console.log('\nplanted fault: a card that paints every status as an offer');
