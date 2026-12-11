@@ -4,16 +4,18 @@
  * Why this exists: a red is reported by a job that lists the jobs it waits for, and a job that is not in
  * that list can go red without anybody being told. The list is therefore a copy of the job ids, and a copy
  * drifts the first time someone adds a job - which is exactly the failure the reporter exists to prevent,
- * moved one level up. This reads both sides out of the file and fails when they disagree, naming the job
- * that is missing.
+ * moved one level up. This reads both sides out of the file and fails when they disagree, naming the job.
  *
  * It also refuses the reverse: a name in `needs` that is not a job in the file, because a typo there makes
- * GitHub refuse the whole workflow and a red gate then looks like a broken file rather than a red gate.
+ * GitHub refuse the whole workflow, and a red gate then looks like a broken file rather than a red gate.
  *
- * Usage: node tools/ci/check-reporter-needs.mjs [file ...]
- *   exit 0  every job is covered and every name exists
- *   exit 1  a verdict: these jobs are not covered, or these names are not jobs
- *   exit 3  could not check: a file has no `jobs:` block or no `report-red:` job
+ * Usage:
+ *   node tools/ci/check-reporter-needs.mjs [file ...]
+ *   node tools/ci/check-reporter-needs.mjs --self-test      (proves the two verdicts it can reach)
+ *
+ * exit 0  every reporter covers every job, and every name it waits for exists
+ * exit 1  a verdict: a job is not covered, or a name is not a job
+ * exit 3  could not check: a file has no jobs block or no reporter job, so nothing is known
  */
 import { readFileSync } from 'node:fs';
 
@@ -22,11 +24,105 @@ const DEFAULT = [
   '.github/workflows/workflow-hygiene-push.yml',
   '.github/workflows/gate-rules.yml',
 ];
-const files = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT;
+const REPORTERS = ['report-red', 'report-cancelled'];
 
+/* One implementation, used by the real files and by the self-test. A self-test that re-implements the rule
+   proves the copy, not the rule. */
+export function analyse(text) {
+  // A file may begin with the jobs block - a fixture does - and indexOf would then answer -1 and this
+  // would say COULD-NOT-RUN about a file it can read perfectly well.
+  const jobsAt = text.startsWith('jobs:') ? 0 : text.indexOf('\njobs:');
+  if (jobsAt < 0) return { couldNotRun: 'no jobs: block' };
+  const body = text.slice(jobsAt + 1);
+  const jobIds = [...body.matchAll(/^  ([a-z0-9][a-z0-9_-]*):$/gm)].map((m) => m[1]);
+  const present = REPORTERS.filter((r) => body.includes('\n  ' + r + ':'));
+  if (!present.length) return { couldNotRun: 'no report-red or report-cancelled job' };
+  const expected = jobIds.filter((j) => !REPORTERS.includes(j));
+  const perReporter = [];
+  for (const r of present) {
+    const report = body.slice(body.indexOf('\n  ' + r + ':'));
+    const needsLine = /^    needs: \[([^\]]*)\]$/m.exec(report);
+    if (!needsLine) return { couldNotRun: `${r} has no "needs: [...]" line` };
+    const needs = needsLine[1].split(',').map((x) => x.trim()).filter(Boolean);
+    perReporter.push({
+      reporter: r,
+      missing: expected.filter((j) => !needs.includes(j)),
+      extra: needs.filter((n) => !expected.includes(n)),
+    });
+  }
+  return { expected, perReporter };
+}
+
+function report(file, res) {
+  if (res.couldNotRun) {
+    console.log(`COULD-NOT-RUN: ${file} ${res.couldNotRun}`);
+    return 'couldNotRun';
+  }
+  let failed = false;
+  for (const r of res.perReporter) {
+    if (r.missing.length) {
+      console.log(`FAIL: ${file} ${r.reporter} does not wait for ${r.missing.length} job(s): ${r.missing.join(', ')} - a red there would be reported to nobody`);
+      failed = true;
+    }
+    if (r.extra.length) {
+      console.log(`FAIL: ${file} ${r.reporter} waits for ${r.extra.length} name(s) that are not jobs in this file: ${r.extra.join(', ')} - GitHub refuses the workflow over a name that does not exist`);
+      failed = true;
+    }
+    if (!r.missing.length && !r.extra.length) {
+      console.log(`PASS ${file}: ${r.reporter} covers all ${res.expected.length} job(s), and every name it waits for exists`);
+    }
+  }
+  return failed ? 'failed' : 'passed';
+}
+
+/* Two cases, no runner, no files on disk. The first is the shape that must pass; the second is the planted
+   disagreement that must be named. A check whose only known behaviour is "quiet" has not been proved. */
+function selfTest() {
+  const covered = `jobs:
+  alpha:
+    runs-on: ubuntu-latest
+  beta:
+    runs-on: ubuntu-latest
+  report-red:
+    needs: [alpha, beta]
+  report-cancelled:
+    needs: [alpha, beta]
+`;
+  const planted = `jobs:
+  alpha:
+    runs-on: ubuntu-latest
+  gamma:
+    runs-on: ubuntu-latest
+  report-red:
+    needs: [alpha]
+  report-cancelled:
+    needs: [alpha]
+`;
+  let bad = 0;
+  const ok = (cond, msg) => { console.log((cond ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + msg); if (!cond) bad++; };
+
+  const a = analyse(covered);
+  ok(!a.couldNotRun && a.perReporter.every((r) => !r.missing.length && !r.extra.length),
+    'a workflow whose two reporters cover every job passes with no missing and no extra name');
+
+  const b = analyse(planted);
+  ok(!b.couldNotRun && b.perReporter.every((r) => r.missing.length === 1 && r.missing[0] === 'gamma'),
+    'a planted job neither reporter waits for is reported as missing by both, named gamma');
+
+  const c = analyse('on: push\n');
+  ok(!!c.couldNotRun, 'a file with no jobs block says COULD-NOT-RUN rather than passing');
+
+  if (bad) { console.log(`self-test: ${bad} case(s) failed`); process.exit(1); }
+  console.log('self-test: 3 cases, both verdicts reachable');
+  process.exit(0);
+}
+
+const argv = process.argv.slice(2);
+if (argv.includes('--self-test')) selfTest();
+
+const files = argv.length ? argv : DEFAULT;
 let failed = 0;
 let couldNotRun = 0;
-
 for (const file of files) {
   let text;
   try {
@@ -36,53 +132,9 @@ for (const file of files) {
     couldNotRun++;
     continue;
   }
-  const jobsAt = text.indexOf('\njobs:');
-  if (jobsAt < 0) {
-    console.log(`COULD-NOT-RUN: ${file} has no jobs: block`);
-    couldNotRun++;
-    continue;
-  }
-  const body = text.slice(jobsAt + 1);
-  // Job ids sit at exactly two spaces of indentation and are the only lines that do in this shape.
-  const jobIds = [...body.matchAll(/^  ([a-z0-9][a-z0-9_-]*):$/gm)].map((m) => m[1]);
-  // Two reporters, one per conclusion: report-red for a failure, report-cancelled for a cancel. They are
-  // siblings, not steps of one another, so neither may appear in the other's needs - and both must cover
-  // every job that is not a reporter.
-  const REPORTERS = ['report-red', 'report-cancelled'];
-  const present = REPORTERS.filter((r) => body.includes('\n  ' + r + ':'));
-  if (!present.length) {
-    console.log(`COULD-NOT-RUN: ${file} has no report-red or report-cancelled job, so there is no list to check`);
-    couldNotRun++;
-    continue;
-  }
-  const expected = jobIds.filter((j) => !REPORTERS.includes(j));
-  for (const r of present) {
-    const reportAt = body.indexOf('\n  ' + r + ':');
-    const report = body.slice(reportAt);
-    const needsLine = /^    needs: \[([^\]]*)\]$/m.exec(report);
-    if (!needsLine) {
-      console.log(`FAIL: ${file} ${r} has no "needs: [...]" line this can read`);
-      failed++;
-      continue;
-    }
-    checkOne(file, r, needsLine[1].split(',').map((x) => x.trim()).filter(Boolean), expected);
-  }
-}
-
-function checkOne(file, job, needs, expected) {
-  const missing = expected.filter((j) => !needs.includes(j));
-  const extra = needs.filter((n) => !expected.includes(n));
-  if (missing.length) {
-    console.log(`FAIL: ${file} ${job} does not wait for ${missing.length} job(s): ${missing.join(', ')} - a red there would be reported to nobody`);
-    failed++;
-  }
-  if (extra.length) {
-    console.log(`FAIL: ${file} ${job} waits for ${extra.length} name(s) that are not jobs in this file: ${extra.join(', ')} - GitHub refuses the workflow over a name that does not exist`);
-    failed++;
-  }
-  if (!missing.length && !extra.length) {
-    console.log(`PASS ${file}: ${job} covers all ${expected.length} job(s), and every name it waits for exists`);
-  }
+  const verdict = report(file, analyse(text));
+  if (verdict === 'failed') failed++;
+  if (verdict === 'couldNotRun') couldNotRun++;
 }
 
 if (failed) {
