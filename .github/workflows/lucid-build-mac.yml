@@ -223,12 +223,36 @@ jobs:
           TAG="${{ inputs.tag }}"
           node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
-          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-            echo "release $TAG already exists; uploading to it"
-          else
-            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
-            echo "created $TAG as a draft"
-          fi
+          # Create-if-absent, and only on a real absence. On 1.10.16 this step ran `gh release view`
+          # against an exhausted API budget, read the 403 as "no such release", and created a SECOND
+          # draft carrying the same tag - which then refused the publish ("2 releases carry the tag
+          # lucid-desktop-v1.10.16"). A lookup that could not be read is not an absence.
+          _exists=unknown
+          _err=""
+          for _try in 1 2 3 4 5; do
+            if _err="$(gh release view "$TAG" --repo aethongroup/aethon-desktop 2>&1 >/dev/null)"; then
+              _exists=yes; break
+            fi
+            if printf '%s' "$_err" | grep -qiE 'release not found|HTTP 404|Not Found'; then
+              _exists=no; break
+            fi
+            echo "the release lookup could not be read (attempt $_try/5): $_err"
+            sleep $((_try * 10))
+          done
+          case "$_exists" in
+            yes)
+              echo "release $TAG already exists; uploading to it"
+              ;;
+            no)
+              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+              echo "created $TAG as a draft"
+              ;;
+            *)
+              echo "COULD-NOT-RUN: could not read whether $TAG exists, so creating it could make a second release carrying the same tag"
+              echo "               last answer: $_err"
+              exit 3
+              ;;
+          esac
           # A gate must never validate one build and ship another: if this release already carries a
           # .dmg, it is from an earlier attempt and may already have been downloaded and tested.
           node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" *.dmg *.dmg.sha256
