@@ -193,6 +193,21 @@ to: eon's i18n-gate (20), bench-alhayat's alhayat-deploy (12), and aethon-deskto
 (5). The rest are either a single repo nobody has touched since 2026-12-10 (overdrive accounts for
 six of the nineteen) or a dispatch-only workflow that only goes red when somebody asks it to.
 
+## What the reds of 11 December actually were
+
+Counted by reading the failed job's log for every failure created after 06:10Z that day, 32 runs, and
+classifying the named cause:
+
+    19  "Gate red reaches a person" turning a cancelled subject run into a red of its own
+     3  a spent API quota: "x-ratelimit-remaining=0", in derive-downloads.mjs and the workflows that
+        call it (fixed in 80f00ec: a quota that resets more than a minute away is now could-not-run
+        and prints the reset time)
+    10  a product or gate red, which is the only group that is a finding about the product
+
+The lesson is not that the fleet is broken. It is that two of the three largest groups are the
+instruments talking about themselves, and a reader who treats the red count as a product signal is
+reading mostly noise. Before believing a red in this repo, find out which of the three it is.
+
 ## Never green, and red since a given afternoon
 
 A red is two different things depending on whether the check has ever passed. One that has never
