@@ -16,6 +16,39 @@ $script:checks = @()
 # from an earlier attempt cannot match this attempt's id and be counted as its answer.
 $script:attempt = [guid]::NewGuid().ToString('N').Substring(0, 8)
 
+# --- the declaration, written before anything is measured ---------------------
+# The workflow refuses a results.json that does not account for every check the run declared, and it is
+# right to: a green file that skipped a check says nothing about that check. So the run declares its
+# checks here, before the first one runs, and the reconciliation at the end of the file turns any
+# declared check that never recorded a verdict into a could-not-run row that names it.
+#
+# The list is the checks that record a verdict on every run, taken from the results.json of run
+# 48728969533 (14 names, 28 rows). It is deliberately not every name Add-Check is ever called with:
+# 'pipe', 'agent', 'focus.keystroke', 'agent.card.wraps' and 'agent.card.growsPanel' are recorded only on
+# the path that reaches them, so promising them up front would make a good run red - the same defect as
+# a check that passes without looking, pointed the other way. The scale names are built from the same
+# list the loop below uses, so the two cannot drift.
+$script:scales = @(1, 1.5)
+$script:expected = @(
+  'harness.reader'
+  'window.transparency'
+  'pipe.handshake'
+  'pipe.state'
+  'pipe.notify'
+  'pipe.view'
+  'agent.handshake'
+  'agent.timer'
+  'agent.card.rendered'
+  'media.bridge'
+  'media.command'
+  'focus.unchanged'
+) + @($script:scales | ForEach-Object { "scale.$($_.ToString('0.0'))" })
+Set-Content -Path (Join-Path $OutDir 'expected.json') -Encoding UTF8 -Value ([ordered]@{
+  app    = 'lucid-island'
+  at     = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  checks = $script:expected
+} | ConvertTo-Json -Depth 4)
+
 # --- results are written the moment there is a verdict -----------------------
 # Written once at the end, a run killed by the job timeout leaves no results.json
 # at all: on 2026-12-10 that run printed three passes, blocked for nineteen
@@ -922,7 +955,7 @@ try {
 # ===========================================================================
 # 4. Display scale: 100% and 150%
 # ===========================================================================
-foreach ($scale in @(1, 1.5)) {
+foreach ($scale in $script:scales) {
   $name = "scale.$($scale.ToString('0.0'))"
   Set-Check-Name 'scale'
   try {
@@ -971,6 +1004,15 @@ foreach ($scale in @(1, 1.5)) {
 # results
 # ===========================================================================
 Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
+# --- what was declared and what was measured must be the same list ----------
+# A declared check that never recorded a verdict is named here as could-not-run rather than left absent:
+# an absent row is what a reader cannot tell apart from a check that passed quietly.
+$seen = @($script:checks | ForEach-Object { $_.name } | Sort-Object -Unique)
+$never = @($script:expected | Where-Object { $seen -notcontains $_ })
+if ($never.Count -gt 0) {
+  foreach ($n in $never) { Add-Check $n 'could-not-run' 'declared in expected.json and never recorded a verdict' '' }
+  Write-Host ("declared {0} check(s); {1} never ran: {2}" -f $script:expected.Count, $never.Count, ($never -join ', '))
+}
 $script:current = 'done'
 $summary = Write-Results
 Disarm-Kill $selfJob
