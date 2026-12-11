@@ -23,13 +23,24 @@ on:
         description: 'Comma-separated product keys to limit the sweep (blank = every product with a Windows row)'
         required: false
         default: ''
+      image:
+        description: 'The runner image to measure on. windows-2022 or windows-2025. Named, not inherited: a crash rate measured on one family says nothing about the other, and windows-latest silently becomes whichever family GitHub rolls out.'
+        required: false
+        default: 'windows-2022'
 permissions:
   contents: read
 jobs:
   sweep:
-    runs-on: windows-latest
+    # The image is an input, not a label: the installer crashes on win25 and not on win22, so a rate without
+    # the image beside it is a rate about an unknown population. The job prints which image it got.
+    runs-on: ${{ inputs.image || 'windows-2022' }}
     timeout-minutes: 180
     steps:
+      - name: Which image this is measuring on
+        shell: pwsh
+        run: |
+          Write-Host ("Image: " + $env:ImageOS + " / " + $env:ImageVersion)
+          Write-Host ("requested: " + "${{ inputs.image }}")
       - name: Read the feed and name what will be tested
         shell: pwsh
         run: |
