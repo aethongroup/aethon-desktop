@@ -42,6 +42,11 @@ EXEMPT = 'release-guard-ok:'
 SAME_LINE = re.compile(r'release\s+view[^\n]*\|\|[^\n]*release\s+create')
 # A view used as an existence TEST: its output is thrown away, so the guard is the exit status. A view
 # that reads --json is being used for its data and is not this rule's subject.
+# An existence test that reads the EXIT STATUS of the view, with the answer in the exit code alone. 200 exists,
+# 404 does not, and anything else means this run cannot tell - but exit 1 covers 404 and 403 alike, so a guard
+# written this way treats "I was refused" as "there is nothing there". The status code is the answer; the exit
+# status is not. Sentrix's 7241676f is the reference implementation of reading it.
+EXIT_STATUS_GUARD = re.compile(r'^\s*(?:if|while|elif)\s+gh\s+release\s+view(?![^\n]*2>)', re.M)
 NEXT_LINES = re.compile(r'release\s+view(?![^\n]*--json)[^\n]*/dev/null[^\n]*\n(?:[^\n]*\n){0,3}?[^\n]*release\s+create')
 # The helper is the answer, so a file that calls it is not judged on its guard shape.
 HELPER = 'release-exists.sh'
@@ -61,6 +66,12 @@ def findings_for(rel, text):
             continue
         if SAME_LINE.search(line):
             out.append((rel, i, line.strip()[:160]))
+    for m in EXIT_STATUS_GUARD.finditer(text):
+        line = text[:m.start()].count('\n') + 1
+        if EXEMPT in lines[line - 1] or any(EXEMPT in lines[j] for j in range(max(0, line - 3), line - 1)):
+            continue
+        if not any(f[1] == line for f in out):
+            out.append((rel, line, lines[line - 1].strip()[:160]))
     for m in NEXT_LINES.finditer(text):
         line = text[:m.start()].count('\n') + 1
         if EXEMPT in lines[line - 1] or any(EXEMPT in lines[j] for j in range(max(0, line - 3), line - 1)):
@@ -117,11 +128,22 @@ def self_test():
         ('if-then-create', 'run: |\n  if gh release view "$T" >/dev/null 2>&1; then\n    echo yes\n  else\n    gh release create "$T"\n  fi\n', 1),
         ('through the helper', 'run: |\n  bash tools/release/release-exists.sh "$T" && rc=0 || rc=$?\n  [ "$rc" = 4 ] && gh release create "$T"\n', 0),
         ('view only, no create', 'run: |\n  gh release view "$T" --json assets\n', 0),
+        ('release write on github.token', 'jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n'
+         '        env:\n          GH_TOKEN: ${{ github.token }}\n', 1),
+        ('release write on RELEASE_TOKEN', 'jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n'
+         '        env:\n          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n', 0),
+        ('a read on github.token', 'jobs:\n  look:\n    steps:\n      - run: gh release view "$T"\n'
+         '        env:\n          GH_TOKEN: ${{ github.token }}\n', 0),
+        ('an existence test on the exit status', 'jobs:\n  pub:\n    steps:\n      - run: |\n'
+         '          if gh release view "$T"; then echo exists; else echo absent; fi\n', 1),
+        ('an existence test that reads the status code', 'jobs:\n  pub:\n    steps:\n      - run: |\n'
+         '          code=$(gh release view "$T" -i 2>/dev/null | head -1)\n'
+         '          case "$code" in *200*) echo exists ;; *404*) echo absent ;; *) exit 3 ;; esac\n', 0),
         ('excused in place', 'run: |\n  # release-guard-ok: this repository has one release per tag by construction\n  gh release view "$T" >/dev/null 2>&1 || gh release create "$T"\n', 0),
     ]
     bad = 0
     for name, body, want in cases:
-        got = len(findings_for('w.yml', body))
+        got = len(findings_for('w.yml', body)) + len(token_findings('w.yml', body))
         ok = got == want
         print('  %-22s %-3s %s' % (name, got, 'ok' if ok else 'FAILED (wanted %d)' % want))
         if not ok:
@@ -160,6 +182,46 @@ def tags_by_job(text):
             continue
         jobs.setdefault(m.group(1).strip('"'), set()).add(job)
     return {t: sorted(j) for t, j in jobs.items()}
+
+
+WRITE = re.compile(r'gh release (create|upload|edit|delete)|gh api[^\n]*releases[^\n]*(--method\s+(POST|PATCH|PUT|DELETE)|-X\s*(POST|PATCH|PUT|DELETE))', re.I)
+DEFAULT_TOKEN = re.compile(r'\$\{\{\s*(github\.token|secrets\.GITHUB_TOKEN)\s*\}\}')
+
+
+def jobs_of(text):
+    """[(job name, job text)] so a token can be judged against the job that uses it."""
+    m = re.search(r'^jobs:\s*$', text, re.M)
+    if not m:
+        return []
+    body = text[m.end():]
+    starts = [(mm.start(), mm.group(1)) for mm in re.finditer(r'^  ([A-Za-z0-9_-]+):\s*$', body, re.M)]
+    out = []
+    for i, (pos, name) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else len(body)
+        out.append((name, body[pos:end]))
+    return out
+
+
+def token_findings(rel, text):
+    """A job that writes a release with the default token cannot do it.
+
+    gh release create asks whether the release already exists before it creates anything, and github.token is
+    refused on that read - so the command stops before creating, and the failure reads like a publish failure
+    when it is a token-scope failure. Three lanes lost a run to this on 11 December, one of them after having
+    the lesson in hand. RELEASE_TOKEN is the token with the scope; github.token is fine for reads and checkouts.
+    """
+    out = []
+    for name, job in jobs_of(text):
+        if not WRITE.search(job):
+            continue
+        for i, line in enumerate(job.split('\n')):
+            if EXEMPT in line:
+                continue
+            m = DEFAULT_TOKEN.search(line)
+            if m:
+                out.append((rel, name, m.group(1), line.strip()[:120]))
+                break
+    return out
 
 
 def same_tag_creators(text):
@@ -212,8 +274,40 @@ def main(argv):
             continue
         judged_n += 1
         found.extend(findings_for(rel, text))
-    print('release-guard: %d file(s) read, %d judged to create or read a release, %d two-state guard(s)'
-          % (len(files), judged_n, len(found)))
+    token_bad = []
+    for rel in files:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        token_bad.extend(token_findings(rel, text))
+    print('release-guard: %d file(s) read, %d judged to create or read a release, %d two-state guard(s), '
+          '%d release-writing job(s) on the default token'
+          % (len(files), judged_n, len(found), len(token_bad)))
+    for rel, job, tok, line in token_bad:
+        print('FAIL: %s job %s writes a release with %s :: %s' % (rel, job, tok, line))
+    # 200 release-writing jobs use the default token today. That is a sweep, not a fix, so the count is
+    # recorded in the baseline beside the ask-then-create one and may only shrink: a new release-writing job on
+    # github.token fails the build the day it is written. Recording is not excusing - the count is printed on
+    # every run with the reason, and the reason is the 403 that reads like a publish failure.
+    import json as _json2
+    base_token = _json2.load(open(os.path.join(HERE, 'release-create-baseline.json'), encoding='utf-8')).get('release_writes_on_default_token', 0)
+    print('release writes on the default token: %d, recorded: %d (may only shrink)' % (len(token_bad), base_token))
+    if len(token_bad) > base_token:
+        for rel, job, tok, line in token_bad[:20]:
+            print('  %s job %s :: %s' % (rel, job, line))
+        print('FAIL: %d release-writing job(s) on the default token, %d more than the %d recorded. A new one '
+              'must use secrets.RELEASE_TOKEN: gh release create asks whether the release already exists before '
+              'it creates anything, github.token is refused on that read, and the red then reads like a publish '
+              'failure when it is a token-scope failure.'
+              % (len(token_bad), len(token_bad) - base_token, base_token))
+        return 1
+    if len(token_bad) < base_token:
+        print('note: %d release-writing job(s) on the default token, %d fewer than recorded - lower the baseline '
+              'in the same commit' % (len(token_bad), base_token - len(token_bad)))
     for rel, line, snippet in found:
         print('FAIL: %s:%d creates a release from a guard that cannot tell absent from unreadable :: %s' % (rel, line, snippet))
     if found:
