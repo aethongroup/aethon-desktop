@@ -438,17 +438,46 @@ adb shell am start -n "$ACT" --ez nur_player_probe true >/dev/null 2>&1 || true
 sleep 6
 dump_ui ev/quran-home.xml
 QT=$(python3 nur-android-src/gate/screen.py --quran-tile ev/quran-home.xml 2>/dev/null)
-if [ -z "$QT" ]; then
-  if [ -n "$(python3 nur-android-src/gate/screen.py --anr ev/quran-home.xml 2>/dev/null)" ]; then
-    echo "NOT MEASURED: the app was showing Android's 'not responding' dialog instead of its home screen, so no surah was opened and no ayah was pressed"
-  else
-    echo "NOT MEASURED: the Quran tile was not on the home screen, so no surah was opened and no ayah was pressed"
-  fi
-else
+# The page is asked before the tree decides anything, because its two answers are different facts. "No
+# Quran tile is in the page right now" is a product answer and a red; "I could not be asked" is
+# COULD-NOT-RUN. A row that cannot tell those apart swaps a silent NOT MEASURED for a silent absence -
+# the same hole with a better instrument in front of it - so this row prints which reader answered.
+QJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-quran 2>/dev/null); QRC=$?
+QSTATE=$(printf '%s' "$QJ" | python3 -c 'import json,sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    d = {}
+print("opened" if isinstance(d, dict) and d.get("opened") else ("absent" if isinstance(d, dict) and d else "noanswer"))' 2>/dev/null)
+QROUTE=0
+if [ "$QRC" = 0 ] && [ "$QSTATE" = "opened" ]; then
+  echo "    quran reader: the page's own tile - it found the tile and opened the index itself"
+  echo "    the page said: $(printf '%s' "$QJ" | head -c 160)"
+  sleep 4
+  QROUTE=1
+elif [ "$QRC" = 0 ] && [ "$QSTATE" = "absent" ]; then
+  echo "    quran reader: the page's own tile"
+  echo "FAIL: the page answered and has no Quran tile on its home screen, so there is nothing to open."
+  echo "      its own words: $(printf '%s' "$QJ" | head -c 200)"
+  fail "the home screen has no Quran tile"
+elif [ -n "$QT" ]; then
+  echo "    quran reader: the accessibility tree - the page could not be asked (page-probe exit $QRC)"
   set -- $QT
   echo "    opening the Quran at $1,$2 (\"${3:-no label}\")"
   adb shell input tap "$1" "$2"
   sleep 4
+  QROUTE=1
+else
+  if [ -n "$(python3 nur-android-src/gate/screen.py --anr ev/quran-home.xml 2>/dev/null)" ]; then
+    echo "NOT MEASURED: the app was showing Android's 'not responding' dialog instead of its home screen, so no surah was opened and no ayah was pressed"
+  else
+    echo "COULD-NOT-RUN: the page could not be asked (page-probe exit $QRC) and the accessibility tree has no"
+    echo "               Quran tile, so whether the home screen has one was not measured. This is not a"
+    echo "               verdict about the app."
+    NM=1
+  fi
+fi
+if [ "$QROUTE" = 1 ]; then
   dump_ui ev/quran-index.xml
   SR=$(python3 nur-android-src/gate/screen.py --surah-row ev/quran-index.xml 2>/dev/null)
   if [ -z "$SR" ]; then
@@ -1118,20 +1147,61 @@ echo "--- languages: the switch changes the page, survives a relaunch, and goes 
 # The language button's own label changes with the language, so the row finds it by its opening label and
 # then taps the same place; what it asserts is the page, not the label: the Arabic and Latin text counts
 # have to move, and they have to move back.
-if ! dump_page ev/lang-before.xml; then
-  echo "NOT MEASURED: the page did not draw, so the language was not switched or read"
-else
-  LB=$(python3 nur-android-src/gate/screen.py --labelled ev/lang-before.xml "English" 2>/dev/null)
-  if [ -z "$LB" ]; then
-    echo "NOT MEASURED: the language control was not on the page under the label the app uses for it (English), so nothing was switched"
+# The page is asked first, and the accessibility tree is the fallback that says it is the fallback. The
+# two answers are different facts: the page can say the language control is not there (a product answer)
+# as distinct from "I could not be asked" (COULD-NOT-RUN), and a row that cannot tell them apart turns a
+# silent absence into a silent NOT MEASURED.
+LANG_READER=""
+A0=""
+LPJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-counts 2>/dev/null); LPRC=$?
+if [ "$LPRC" = 0 ] && [ -n "$LPJ" ]; then
+  A0=$(printf '%s' "$LPJ" | tr -d '"')
+  [ -n "$A0" ] && LANG_READER="the page's own text"
+fi
+lang_counts() {  # <dump-file> -> arabic=N latin=M, read by whichever reader answered this run
+  if [ "$LANG_READER" = "the page's own text" ]; then
+    python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-counts 2>/dev/null | tr -d '"'
   else
+    dump_page "$1" >/dev/null 2>&1 || true
+    python3 nur-android-src/gate/screen.py --script-count "$1" 2>/dev/null
+  fi
+}
+if [ -z "$LANG_READER" ]; then
+  if ! dump_page ev/lang-before.xml; then
+    echo "COULD-NOT-RUN: neither the page (page-probe exit $LPRC) nor the accessibility tree could be read,"
+    echo "               so the language was not switched or read. This is not a verdict about the app."
+    NM=1
+  else
+    LANG_READER="the accessibility tree"
     A0=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-before.xml 2>/dev/null)
-    set -- $LB
-    LANG_X=$1; LANG_Y=$2
-    adb shell input tap "$LANG_X" "$LANG_Y"
+  fi
+fi
+if [ -n "$LANG_READER" ]; then
+  echo "    language reader: $LANG_READER"
+  LB=$(python3 nur-android-src/gate/screen.py --labelled ev/lang-before.xml "English" 2>/dev/null)
+  LANG_X=""; LANG_Y=""
+  if [ -n "$LB" ]; then set -- $LB; LANG_X=$1; LANG_Y=$2; fi
+  if [ -z "$LB" ] && [ "$LANG_READER" != "the page's own text" ]; then
+    echo "NOT MEASURED: the language control was not in the accessibility tree under the label the app uses for it (English), so nothing was switched"
+  else
+    if [ "$LANG_READER" = "the page's own text" ]; then
+      SW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-switch 2>/dev/null); SWRC=$?
+      case $SW in
+        *'"clicked": true'*|*'"clicked":true'*) echo "    switched by the page's own control: $(printf '%s' "$SW" | head -c 120)" ;;
+        *) if [ -n "$LANG_X" ]; then
+             echo "    the page named no language control (page-probe exit $SWRC), so the tap uses the tree's coordinates"
+             adb shell input tap "$LANG_X" "$LANG_Y"
+           else
+             echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
+             echo "               so the switch was not pressed. This is not a verdict about the app."
+             NM=1
+           fi ;;
+      esac
+    else
+      adb shell input tap "$LANG_X" "$LANG_Y"
+    fi
     sleep 4
-    dump_page ev/lang-en.xml || true
-    A1=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-en.xml 2>/dev/null)
+    A1=$(lang_counts ev/lang-en.xml)
     echo "    text nodes before: ${A0:-unread}; after the switch: ${A1:-unread}"
     AR0=$(printf '%s' "$A0" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA0=$(printf '%s' "$A0" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
     AR1=$(printf '%s' "$A1" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA1=$(printf '%s' "$A1" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
@@ -1146,7 +1216,7 @@ else
       adb shell am start -n "$ACT" >/dev/null 2>&1 || true
       sleep 8
       dump_page ev/lang-relaunch.xml || true
-      A2=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-relaunch.xml 2>/dev/null)
+      A2=$(lang_counts ev/lang-relaunch.xml)
       LA2=$(printf '%s' "$A2" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
       if [ -z "$LA2" ]; then
         echo "    NOT MEASURED: the Latin count could not be read after the relaunch, so whether the choice survived was not measured"
@@ -1159,7 +1229,7 @@ else
       adb shell input tap "$LANG_X" "$LANG_Y"
       sleep 4
       dump_page ev/lang-back.xml || true
-      A3=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-back.xml 2>/dev/null)
+      A3=$(lang_counts ev/lang-back.xml)
       AR3=$(printf '%s' "$A3" | sed -n 's/arabic=\([0-9]*\).*/\1/p')
       if [ -z "$AR3" ]; then
         echo "    NOT MEASURED: the Arabic count could not be read after the second tap, so the way back was not measured"

@@ -18,6 +18,8 @@ Exit codes are the contract:
     page-probe.py --pkg com.aethon.nur open-story
     page-probe.py --pkg com.aethon.nur open-quran
     page-probe.py --pkg com.aethon.nur read
+    page-probe.py --pkg com.aethon.nur lang-counts
+    page-probe.py --pkg com.aethon.nur lang-switch
     page-probe.py --pkg com.aethon.nur eval "document.title"
 """
 # A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
@@ -191,6 +193,30 @@ READ = r"""
 }))()
 """
 
+# The language row's two questions, asked of the page instead of the accessibility tree. Both return the
+# same shape whatever the answer, so the caller can tell "the page says X" from "the page could not be
+# asked" (exit 3) without reading a sentence.
+LANG_COUNTS = r"""
+(() => {
+  const t = document.body.innerText || '';
+  const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
+  const latin = (t.match(/[A-Za-z]/g) || []).length;
+  return 'arabic=' + arabic + ' latin=' + latin;
+})()
+"""
+
+LANG_SWITCH = r"""
+(() => {
+  const wanted = /^(English|EN|English\s*\(EN\)|العربية|AR)$/;
+  const el = Array.from(document.querySelectorAll('a,button'))
+    .filter(e => e.offsetParent !== null)
+    .find(e => wanted.test((e.innerText || '').trim().slice(0, 20)));
+  if (!el) return { clicked: false, why: 'no language control in the page under its own label' };
+  el.click();
+  return { clicked: true, label: (el.innerText || '').trim().slice(0, 40) };
+})()
+"""
+
 
 def main():
     args = sys.argv[1:]
@@ -200,7 +226,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|lang-counts|lang-switch|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -222,6 +248,10 @@ def main():
         out = page.ev(OPEN_QURAN)
     elif cmd == "read":
         out = page.ev(READ)
+    elif cmd == "lang-counts":
+        out = page.ev(LANG_COUNTS)
+    elif cmd == "lang-switch":
+        out = page.ev(LANG_SWITCH)
     elif cmd == "eval":
         out = page.ev(" ".join(args[1:]))
     else:
