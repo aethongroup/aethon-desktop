@@ -75,6 +75,21 @@ jobs:
         # tree in about four seconds, so it is not scoped to the changed files: a file that stops
         # naming the host is as much a violation as one that starts.
         run: node .github/scripts/no-literal-worker-host.mjs .
+      - name: Install actionlint, pinned by version and checksum
+        shell: bash
+        run: |
+          set -e
+          curl -sSL -o /tmp/actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/actionlint.tgz -C /usr/local/bin actionlint
+          actionlint --version
+      - name: The parse check still catches a workflow GitHub would refuse to load
+        run: node tools/ci/lint-workflow-parse.mjs --self-test
+      - name: Every workflow file parses, and uses only the contexts its position allows
+        # 2026-12-11: a job-level `env: X: ${{ runner.temp }}` made desktop-assemble-smoke.yml stop
+        # loading. Nothing went red - each push created a run with zero jobs and the file path as its
+        # name, which reads as queue depth. This is the check that would have refused it before the push.
+        run: node tools/ci/lint-workflow-parse.mjs
       - name: The fixture-coverage check still catches a rule added without a fixture
         run: python3 tools/ci/lint-fixture-coverage.py --self-test
       - name: No gate gained a rule without a fixture that must fail it
