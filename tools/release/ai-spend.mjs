@@ -81,9 +81,17 @@ export function neuronsFor(model, usage = {}) {
 /* The ledger is not a repo file: it grows with every call, it belongs to the machine that made the
    calls, and committing it would put a data file in the way of every lane. It lives beside the
    checkout instead, and AI_SPEND_LEDGER moves it. */
+/* One ledger for the fleet, in its own private repo: aethongroup/ai-spend, ai-spend.jsonl at the root,
+   booked through ledger/book.mjs there. The home-directory default below is a fallback for a machine with
+   no checkout, and it is a fork of the ledger the moment one exists -- a lane that books to its own home
+   has spent the account without saying so in the place anyone reads. So the default is only used when
+   AI_SPEND_LEDGER is unset AND no checkout is found, and every tool that prints its ledger path prints
+   this one. */
+const CHECKOUT = process.env.AI_SPEND_REPO ? path.join(path.resolve(process.env.AI_SPEND_REPO), 'ai-spend.jsonl') : null;
 export const LEDGER = process.env.AI_SPEND_LEDGER
   ? path.resolve(process.env.AI_SPEND_LEDGER)
-  : path.join(os.homedir(), '.aethon', 'ai-spend.jsonl');
+  : (CHECKOUT && fs.existsSync(path.dirname(CHECKOUT)) ? CHECKOUT : path.join(os.homedir(), '.aethon', 'ai-spend.jsonl'));
+export const LEDGER_IS_FLEET = !!(process.env.AI_SPEND_LEDGER || CHECKOUT);
 
 /* Compute the row for one call, without writing it anywhere. A Worker cannot touch a file, so the row
    is built by the same code everywhere and only the sink differs: a file here, a D1 insert there. */
