@@ -146,6 +146,7 @@ else
 fi
 [ -s "$LOG" ] || { echo "FAIL: the app printed no log lines at all, so the origin check has nothing to read"; exit 1; }
 OWN=$(grep -cE 'loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html' "$LOG")
+# no-fail: the count is printed beside the origin line and the row decides on OWN, the app-origin line count
 REMOTE=$(grep -oE '(loaded|url)=https?://[^ ]+' "$LOG" | grep -v 'appassets\.androidplatform\.net' | sort -u || true)
 REMOTE_N=$(printf '%s\n' "$REMOTE" | grep -c .)
 note "origin check: $OWN app-origin line(s), $REMOTE_N other-origin load line(s)"
@@ -248,8 +249,11 @@ else
   adb logcat -d --pid="$PID" > /tmp/nur-pid.log 2>/dev/null || true
   LINES=$(grep -c . /tmp/nur-pid.log 2>/dev/null || echo 0)
   note "log lines from that pid since the launch: $LINES"
+# no-fail: printed for the record; the row decides on LINES and refuses when the buffer was empty
   RED=$(grep -E '^[0-9]{2}-[0-9]{2} [0-9:.]+ +[0-9]+ +[0-9]+ [EF] ' /tmp/nur-pid.log 2>/dev/null || true)
+# no-fail: printed as part of the red-line evidence; the row decides on LINES
   OWN_RED=$(printf '%s\n' "$RED" | grep -E ' [EF] (NUR|AndroidRuntime|ActivityManager) *:' | grep -v '^$' || true)
+# no-fail: printed as part of the red-line evidence; the row decides on LINES
   OTHER_RED=$(printf '%s\n' "$RED" | grep -vE ' [EF] (NUR|AndroidRuntime|ActivityManager) *:' | grep -v '^$' || true)
   if [ "$LINES" -eq 0 ]; then
     unmeasured "the process printed nothing that logcat kept, so the absence of red is not a measurement"
@@ -283,6 +287,7 @@ adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1 || true
 sleep 3
 AIR=$(adb shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r')
+# no-fail: printed with a default that names itself; the row decides on AIR and refuses when the device did not report it
 WIFI=$(adb shell dumpsys wifi 2>/dev/null | grep -m1 -oE 'Wi-Fi is [a-z]+' || true)
 note "airplane_mode_on=${AIR:-the device did not say}; ${WIFI:-the device did not report the wifi state}"
 if [ -z "$AIR" ]; then
@@ -314,6 +319,7 @@ else
   fi
   # The app prints what the page believes about its own cache. In the APK the page is served from
   # appassets://, so this line is the evidence for what a service worker does or does not do here.
+# no-fail: printed as ${SW:-none printed}; the row that reads the cache is the page's own line, not this one
   SW=$(grep -o 'page build "[^"]*"' "$LOG" | tail -1 || true)
   note "the app's own line about the page's cache: ${SW:-none printed}"
   shot 02-airplane-cold-start
@@ -333,6 +339,7 @@ for _i in $(seq 1 20); do
   if grep -q 'probe=audio t1=' "$LOG" 2>/dev/null; then break; fi
   sleep 2
 done
+# no-fail: printed as none when absent; the audio row refuses when either end of the window is missing
 POS=$(grep -E 'probe=audio t0=|probe=audio t1=' "$LOG" 2>/dev/null | tail -2 || true)
 T0L=$(printf '%s\n' "$POS" | grep 't0=' | tail -1)
 T1L=$(printf '%s\n' "$POS" | grep 't1=' | tail -1)
@@ -398,6 +405,7 @@ else
     [ -n "$GONE" ] && break
     adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
     sleep 2
+# no-fail: an unread count is 'unread', never 0, so the loop cannot read a failed read as the task being gone
     STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
     note "after swipe $_try: ${STILL:-unread} line(s) naming task $TASKID in recents"
     if [ "${STILL:-unread}" = "0" ]; then GONE=1; break; fi
