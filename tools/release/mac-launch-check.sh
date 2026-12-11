@@ -41,6 +41,19 @@ for BUNDLE in $ORDER; do
   echo "  frameworks: $(ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | wc -l | tr -d ' ') found"
   ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | head -5
   codesign -dv "$BUNDLE" 2>&1 | head -3
+  # Run it in the FOREGROUND first, with a timeout, and print the exit code. A background launch that
+  # writes nothing leaves two possibilities that look identical from outside - it died at once, or it is
+  # sitting there doing nothing - and an exit code separates them in twenty seconds. 124 is the timeout,
+  # which means it was alive and silent; anything else is the app's own ending.
+  _probe_out=$(timeout 20 "$BUNDLE/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr 2>&1)
+  _probe_rc=$?
+  echo "FOREGROUND PROBE $BUNDLE: exit=$_probe_rc, $(printf '%s' "$_probe_out" | wc -c | tr -d ' ') bytes of output"
+  printf '%s\n' "$_probe_out" | head -20
+  # A lock left behind by a previous attempt is one way an app exits instantly and silently: main.js
+  # calls app.quit() when requestSingleInstanceLock() fails, before any window or port exists.
+  echo "  single-instance lock: $(ls -l "$HOME/Library/Application Support/LUCID/SingletonLock" 2>/dev/null || echo none)"
+  pkill -f 'LUCID.app/Contents/MacOS/LUCID' 2>/dev/null || true
+  sleep 1
   : > "$LOG"
   : > "$TARGETS"
   ( ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging=stderr > "$LOG" 2>&1 & )
