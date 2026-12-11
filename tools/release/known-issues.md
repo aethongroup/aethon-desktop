@@ -725,3 +725,17 @@ The first fix is not a guard: a publish path should not be spending the installa
 the shared publish steps in desktop-release.yml now use RELEASE_TOKEN for gh writes for that reason. The
 reset-time refusal belongs behind it, for the case where even the user token is spent - it is the second
 line, not the fix.
+
+## The deployed download router can be read, and this is how (opened 2026-12-11)
+
+For most of 2026-12-11 the download router was treated as unreadable from inside the fleet: the Cloudflare
+Worker's script was assumed to be visible only in the dashboard. It is not. `sentrix-live-snapshot.yml`
+dispatches `dl-worker-readback`, which fetches the live script and uploads it as an artifact, and it prints
+whether the deployed bytes carry the repo copy's string literals in the same order. Read the artifact, not the
+green tick.
+
+Use it for any question of the form "is the deployed thing the repo thing". What it proves: the deployed
+script is the same program as the repo copy at that revision. What it does not prove: that a prefix present in
+the router's family list actually resolves, because a prefix with no matching tag resolves to nothing and looks
+exactly like a prefix that is not in the list. A prefix change needs one tag cut with the new prefix and a read
+of `/version/ident/<os>` afterwards.
