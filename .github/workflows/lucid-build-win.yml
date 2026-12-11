@@ -287,6 +287,16 @@ jobs:
             echo "the body now names $IMG"
           fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
+          # A leg that has published must stay verifiable after the run is gone. On 1.10.17 the Windows leg
+          # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
+          # release whose proof is a run that says "cancelled". The run id and the tree go into the body,
+          # which a cancel cannot reach, so a reader can always name what published these bytes.
+          _body=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json body -q .body 2>/dev/null || echo "")
+          _prov="Published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} from ${GITHUB_SHA}"
+          case "$_body" in
+            *"$_prov"*) : ;;
+            *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
+          esac
           echo "$TAG is published"
       - name: Ask the download feed to rebuild
         shell: bash
