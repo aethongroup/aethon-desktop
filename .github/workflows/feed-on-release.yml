@@ -21,6 +21,22 @@ name: Refresh the feeds when a release is published
 # listed. For those the fifteen-minute cron in feed-freshness.yml stays as the backstop, and a
 # publishing step that can ask directly does (lucid-web-deploy.yml dispatches this feed itself).
 #
+# Two of those eighteen were removed on 2026-12-11, because they ask the feed themselves and the
+# workflow_run entry only made them ask twice. Measured over the 24 hours to 09:35Z that day: this
+# workflow fired 481 times, the eighteen listed workflows completed 439 times between them, and
+# "LUCID web deploy" alone was 212 of those 439 with "PRISM web release" another 25 - 54% of the
+# trigger, for two lanes that already dispatch feed-freshness.yml from their own publish job
+# (lucid-web-deploy.yml, unconditionally, at the end of its publish step; prism-web-release.yml when
+# its zip step succeeded). Removing them takes the trigger from 439 to 202 completions a day without
+# losing a publish, because the publish is what asks. If either lane's own dispatch ever fails, the
+# fifteen-minute cron in feed-freshness.yml is the backstop that was always there for the lanes this
+# list cannot name.
+#
+# What this does not fix: 121 releases were published in those same 24 hours against 439 completions,
+# so roughly three firings in four were runs that published nothing. A workflow_run event carries no
+# "did this run publish" field, so that ratio cannot be cut at the trigger - it is what the feed-hash
+# guard in the job below is for, and the two changes are measured separately for that reason.
+#
 # Not a path filter and not a schedule: a release is the event, and there is exactly one of
 # them per publish. The feed workflow has its own concurrency group, so a release and the
 # cron landing together still produce one deploy.
@@ -30,8 +46,6 @@ on:
     types: [published]
   workflow_run:
     workflows:
-      - "LUCID web deploy - the site is the tree, and the tree is the site"
-      - "PRISM web release (the file behind prism/web)"
       - "Almahdy Android build, gate and publish"
       - "CORTEX Android build (rebuild over the installed app)"
       - "EON Android build and gate"
