@@ -182,6 +182,30 @@ def main():
     if not os.path.exists(index):
         print('FAIL no index.html in %s' % DEST)
         sys.exit(1)
+    # The fetch record: what this fetcher fetched, from which address, and the hash of every file it
+    # wrote. The desktop readback checks the package against this record rather than against the live
+    # alias, so a deploy that lands between the fetch and the release cannot turn the row red for a
+    # reason that is not the package's fault. Al-Hayat's fetcher has written one of these since its
+    # first release; without it a product's packages cannot be checked against what was fetched at all,
+    # which is what the readback says in so many words when the file is missing.
+    page_body = open(index, 'rb').read()
+    page_entry = {'path': 'index.html', 'bytes': len(page_body),
+                  'sha256': hashlib.sha256(page_body).hexdigest()}
+    # The stamp's value, not the tag: the record is read by a person and compared by a machine, and
+    # alhayat-web-2.6.8 is the same fact in one line as <meta name="build" content="..."> is in three.
+    stamp_value = re.search(rb'<meta name="build" content="([^"]+)"', page_body)
+    identity = {
+        'product': 'Nur',
+        'shellStamp': (stamp_value.group(1).decode('utf-8', 'replace') if stamp_value else ''),
+        'fetchedFrom': SITE + '/',
+        'page': page_entry,
+        'files': [dict(f) for f in files],
+    }
+    with open(os.path.join(DEST, 'build-identity.json'), 'w', encoding='utf-8') as fh:
+        json.dump(identity, fh, indent=2, sort_keys=True)
+        fh.write('\n')
+    print('fetch record: %d file(s) from %s -> %s' % (len(identity['files']), identity['fetchedFrom'],
+                                                      os.path.join(DEST, 'build-identity.json')))
     print('ok: %d files, %d bytes (%.1f MiB), every one matching the manifest' % (len(files), got, got / 1048576))
 
 
