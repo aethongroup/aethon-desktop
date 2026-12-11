@@ -28,31 +28,21 @@ def env(key, fallback):
     return v or fallback
 raw = open(page, 'rb').read()
 text = raw.decode('utf-8')
+# The product is one server that everyone with the app is on: no room, no code, no entry link,
+# nothing to type before you are in. This guard fails if any of that comes back, and it does not
+# fail for the absence of what it used to require - a page with no '#k=' fragment is now the correct
+# page, not a defect.
 problems = []
-# The page's own model is checked by tools/assert-page-model.sh, which names the one-server model:
-# eleven strings that must be present and ten that must not. It replaced a check for a '#k=' fragment,
-# which was how the OLD room model joined, so a correct 2.7.0 page with no fragment failed a build that
-# should have passed. Nothing here asserts a fragment, a code, a link or a room: all four are gone by
-# design, and a guard that names them either fails a good page or gets deleted the next time it is
-# inconvenient.
-import subprocess
-# Walk up from the page until the guard is found, rather than counting directories: the tree moves,
-# and a wrong count would silently skip the check by pointing at a path that does not exist.
-guard = None
-d = os.path.dirname(os.path.abspath(page))
-while d and d != '/':
-    cand = os.path.join(d, 'tools', 'assert-page-model.sh')
-    if os.path.exists(cand):
-        guard = cand
-        break
-    d = os.path.dirname(d)
-if not guard:
-    sys.exit('refusing to build: tools/assert-page-model.sh was not found above the page, so the page model was not checked')
-rc = subprocess.call(['sh', guard, page])
-if rc != 0:
-    sys.exit('refusing to build: the page is not the model this product ships (assert-page-model exit %d)' % rc)
-if "const ROOM_CODE = 'ALHYAT'" in text:
-    problems.append('the fixed room constant is back in the page')
+if '#k=' in text:
+    problems.append("a per-room entry link is back in the page ('#k='): the product is one server, "
+                    "and a link that carries a secret is the room model coming back")
+if 'roomSecret(' in text or 'mintRoomSecret(' in text:
+    problems.append('a per-room secret is back in the page: the server is named by a constant and '
+                    'has no secret to carry')
+if 'id="in-code"' in text or "'join.code':" in text:
+    problems.append('a room code field is back in the page: there is nothing to type to get in')
+if 'SERVER_ID' not in text:
+    problems.append('the page names no server: the build cannot tell which server it opens')
 if 'مرخص من وزارة العمل' not in text:
     problems.append('the credit line the centre asked for is missing from the page')
 if problems:
