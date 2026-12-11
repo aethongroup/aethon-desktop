@@ -193,21 +193,36 @@ if (process.argv.includes('--self-test')) {
     behind: async () => ({ status: 302, location: 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.16/EON-Android-1.12.16.apk' }),
   };
   const edgeCases = [
-    ['agrees', 0, null],
-    ['unpublished', 1, 'has not published this route yet'],
-    ['noLocation', 1, 'with no Location'],
-    ['behind', 1, 'One of the two layers is behind'],
+    ['agrees', 0, null, null],
+    ['unpublished', 1, 'route_not_published', 'has not published'],
+    ['noLocation', 1, 'route_not_published', 'with no Location'],
+    ['behind', 1, 'layers_disagree', 'One of the two layers is behind'],
   ];
-  for (const [name, wantThrow, needle] of edgeCases) {
-    let wrote = null; let threw = null;
-    try { wrote = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers[name]); }
+  for (const [name, wantCount, wantCode, needle] of edgeCases) {
+    let got = null; let threw = null;
+    try { got = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers[name]); }
     catch (e) { threw = e.message; }
-    if (wantThrow === 0) {
-      if (!wrote || wrote.length !== 1 || wrote[0] !== ruleLine) failures.push(`edge rule: the agreeing Worker did not produce the rule from its own Location: ${JSON.stringify({ wrote, threw })}`);
-    } else {
-      if (!threw) failures.push(`edge rule: the ${name} Worker was accepted and a rule written: ${JSON.stringify(wrote)}`);
-      else if (needle && !threw.includes(needle)) failures.push(`edge rule: the ${name} Worker failed with a message that does not name the reason (${needle}): ${threw}`);
+    if (threw) { failures.push(`edge rule: the ${name} Worker threw instead of answering with a row: ${threw}`); continue; }
+    if (got.disagreements.length !== wantCount) {
+      failures.push(`edge rule: the ${name} Worker produced ${got.disagreements.length} disagreement(s), expected ${wantCount}`);
+      continue;
     }
+    if (wantCount === 0) {
+      if (got.rules.length !== 1 || got.rules[0] !== ruleLine) failures.push(`edge rule: the agreeing Worker did not produce the rule from its own Location: ${JSON.stringify(got)}`);
+    } else {
+      const d = got.disagreements[0];
+      if (d.code !== wantCode) failures.push(`edge rule: the ${name} Worker was classified ${d.code}, expected ${wantCode}`);
+      if (needle && !d.reason.includes(needle)) failures.push(`edge rule: the ${name} Worker's reason does not name it (${needle}): ${d.reason}`);
+      if (got.rules.length !== 0) failures.push(`edge rule: the ${name} Worker still produced a rule: ${JSON.stringify(got.rules)}`);
+    }
+  }
+  // The one case that still stops the run: every route disagreeing at once.
+  {
+    const one = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
+    if (edgeRefusal(one.disagreements, 1) === null) failures.push('edge refusal: a single disagreed route stopped the whole run');
+    const many = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
+    if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
+    if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
   }
   // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
   // dropped every /latest rule, and went green because there was then nothing to compare with the
@@ -1608,7 +1623,8 @@ async function workerLatest(base, route) {
 }
 
 export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest) {
-  const out = [];
+  const rules = [];
+  const disagreements = [];
   for (const line of latestLines) {
     const m = /^\/latest\/([^/]+)\/([^ ]+) +(\S+) 302$/.exec(line);
     if (!m) throw new Error(`a /latest rule is not in the shape this reads: ${line}`);
@@ -1616,21 +1632,45 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     const route = `/latest/${product}/${shapeOs}`;
     const { status, location } = await ask(base, route);
     if (![301, 302, 307, 308].includes(status) || !location) {
-      throw new Error(
-        `${route}: the Worker has not published this route yet - it answered ${status}${location ? ' with ' + location : ' with no Location'}. ` +
-        'The edge rule is the Worker\'s answer, so nothing is written until the Worker answers with the release. ' +
-        'The router deploy runs before this one; if it has, read the Worker\'s own route table.'
-      );
+      // The Worker has not published this route yet. One product's route being behind is that row's
+      // problem, not every other product's: the row is withheld with a reason and the page is written
+      // without it. The whole-family case is refused below, because a Worker that answers this for
+      // every route is a Worker that is down or was never deployed, and publishing an empty page is
+      // not a per-row decision.
+      disagreements.push({
+        product, os: shapeOs, route, worker: null, feed: feedTarget, code: 'route_not_published',
+        reason: `The router has not published ${route} yet - it answered ${status}${location ? ' with ' + location : ' with no Location'}. `
+          + `The release list resolves ${feedTarget}, and the route is not offered until the router answers with it.`
+      });
+      continue;
     }
     if (location !== feedTarget) {
-      throw new Error(
-        `${route}: the Worker answers ${location} and the release feed resolves ${feedTarget}. One of the two layers is behind, ` +
-        'so nothing is written: an edge rule that disagrees with the router is the 1.12.17 defect.'
-      );
+      disagreements.push({
+        product, os: shapeOs, route, worker: location, feed: feedTarget, code: 'layers_disagree',
+        reason: `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind, `
+          + 'so this row is withheld rather than offering a file the router does not name.'
+      });
+      continue;
     }
-    out.push(`${route} ${location} 302`);
+    rules.push(`${route} ${location} 302`);
   }
-  return out;
+  return { rules, disagreements };
+}
+
+/* The blast radius of a disagreement is the row it is on. Every other product publishes, and the
+   disagreed row publishes a reason instead of a file - the same shape the availability table uses for
+   a platform that has no build, because it is the same thing: this platform has no trustworthy
+   download right now, and the feed says why instead of going silent.
+
+   What is still a stop for the whole run: every route disagreeing at once. That is not one lane
+   drifting, it is the Worker being down or never deployed, and a page published in that state would
+   offer nothing at all while looking like a decision about each product. */
+export function edgeRefusal(disagreements, total) {
+  if (total > 0 && disagreements.length === total) {
+    return `all ${total} /latest route(s) disagree with the release list (${disagreements[0] && disagreements[0].code}); `
+      + 'that is the router being unavailable or not deployed, not one product drifting, so nothing is written';
+  }
+  return null;
 }
 
 const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
@@ -1674,16 +1714,60 @@ if (ASSETS_OUT) {
 } else if (!EDGE_FROM_WORKER) {
   console.log(`edge /latest rules: ${latestInFeed.length}, computed from the release feed (this generation is a probe, not a publish)`);
 } else if (latestInFeed.length) {
+  // A release URL carries its tag as the path segment after /download/, and the row names the tag
+  // rather than the URL: the two layers disagree about which tag is true, and the tag is the thing a
+  // person can look up.
+  const tagOf = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
   const edge = await deriveEdgeRules(latestInFeed);
-  const byRoute = new Map(edge.map((r) => [r.split(' ')[0], r]));
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith('/latest/')) continue;
-    const route = lines[i].split(' ')[0];
-    const derived = byRoute.get(route);
-    if (!derived) throw new Error(`no edge rule was derived for ${route}, so the page would answer a route the Worker never named`);
-    lines[i] = derived;
+  const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
+  if (refusal) throw new Error(refusal);
+  /* A route the two layers disagree about loses its static rule and keeps its feed row as a reason.
+     Dropping the rule is the safe direction: /latest falls through to the Worker, which answers with
+     whatever it actually serves, so the edge cannot be made to point somewhere the router does not.
+     The feed row loses its download and gains unavailable[os] with code layers_disagree, so the page,
+     the hub and the client all read "withheld, here is why" instead of a file nobody can vouch for. */
+  if (edge.disagreements.length) {
+    for (const d of edge.disagreements) {
+      const body = all[d.product];
+      if (!body) continue;
+      if (body.platforms && body.platforms[d.os]) delete body.platforms[d.os];
+      body.unavailable = body.unavailable || {};
+      body.unavailable[d.os] = {
+        status: 'not_available',
+        code: d.code,
+        kind: 'release_defect',
+        reason: d.reason,
+        route_error: d.code,
+        ...(d.worker ? { worker_tag: tagOf(d.worker) } : {}),
+        feed_tag: tagOf(d.feed)
+      };
+      writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
+      writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
+      writeFileSync(join(versionDir, d.product, `${d.os}.json`), JSON.stringify({
+        product: d.product, os: d.os, available: false, unavailable: body.unavailable[d.os], generated, generator: GENERATOR
+      }, null, 2) + '\n');
+      console.error(`WITHHELD: ${d.product}/${d.os} - ${d.reason}`);
+    }
+    // versions.json was written before the Worker was asked. It is written again here rather than
+    // moved, because the edge read is the last thing that can change a row and the earlier write is
+    // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
+    // one generation.
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, generator: GENERATOR, products: all }, null, 2) + '\n');
   }
-  console.log(`edge /latest rules: ${edge.length}, each one the Worker's own Location`);
+  const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
+  const kept = [];
+  for (const line of lines) {
+    if (!line.startsWith('/latest/')) { kept.push(line); continue; }
+    const route = line.split(' ')[0];
+    const derived = byRoute.get(route);
+    if (!derived) {
+      if (edge.disagreements.some((d) => d.route === route)) continue;   // falls through to the Worker
+      throw new Error(`no edge rule was derived for ${route}, so the page would answer a route the Worker never named`);
+    }
+    kept.push(derived);
+  }
+  lines.splice(0, lines.length, ...kept);
+  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location; ${edge.disagreements.length} row(s) withheld with a reason and left to the Worker`);
 }
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
