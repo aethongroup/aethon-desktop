@@ -784,6 +784,12 @@ function heldFor(rels, prefixes, rel, os) {
 // published in the feed points at it any more.
 const PROXY_OF = new Map();
 
+/* What the page links to. The row names the release asset so an updater costs no Worker bytes, but a
+   public page must not hand a person a raw github.com path: that link dies if the repository's
+   visibility ever changes, which is the reason downloads-page.yml refuses one on the page. The door's
+   /gh address is the same bytes under our own name, and it is already in PROXY_OF for every row. */
+const doorHref = (row) => (row && PROXY_OF.get(row.url)) || (row && row.url) || '';
+
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
@@ -1146,7 +1152,7 @@ function productSection(product) {
     // A platform left out of a newer release says so here, in the release's own words, rather than showing a
     // bare older version that reads like a product which has not shipped.
     const heldNote = r.held ? `<span class="held">${esc(r.held.reason)}</span>` : '';
-    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    return `<li><a href="${esc(doorHref(r))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -1220,7 +1226,7 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
   const os = PAGE_PLATFORMS.find((o) => r[o].ok);
   if (!os) return '';
   const note = HIDDEN_NOTE[p] ? `<span class="note">${esc(HIDDEN_NOTE[p])}</span>` : '';
-  return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a>${note}</li>`;
+  return `<li><a href="${esc(doorHref(r[os]))}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a>${note}</li>`;
 }).join('')}</ul></section>` : ''}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
