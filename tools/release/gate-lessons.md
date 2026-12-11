@@ -1115,3 +1115,22 @@ Its own first version measured nothing: the job block was matched with a `$`-anc
 could never match and the rule was quietly clean on every file. The self-test's second case caught it - a planted
 400-second wait against a five-minute timeout went unreported - which is the whole reason a rule carries a fixture
 that must fail it.
+
+## A check must be able to produce a positive before its silence counts as a negative
+
+LUCID's self-update proof read `update.log`, found none, and reported "the app never reached the update code". But
+LUCID's desktop shell does not write `update.log` at all - the shared shell does. The instrument was absent for
+that subject, and the absence was reported as a finding about the product: exit 1 where it should have been exit 3.
+
+The rule: before an empty file, a missing log or a silent grep is a verdict, the check has to be able to produce a
+positive for this subject. If the artifact a proof depends on cannot exist here - a different shell, a different
+log path, a different output format - the answer is COULD-NOT-MEASURE naming why, not a conclusion drawn from the
+empty file.
+
+The same shape is in `tools/release/gate/migration.sh`: it fails with "the update logged no migration line" when the
+log carries no line, and nothing in this tree writes that log for that product. That is a check reporting on an
+instrument that is not there.
+
+So when auditing a product's checks: for each one that reads an artifact the product produces, ask whether this
+product can produce it. The ones that cannot are reporting green or red on nothing, and their colour is noise in
+both directions.
