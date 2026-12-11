@@ -1105,8 +1105,24 @@ public class MainActivity extends Activity {
                     // The page's own capture sheet and its own camera button:
                     // the gate taps the real button, so the chooser it opens
                     // is the one the store asks for.
+                    //
+                    // Where that tap lands was assumed before it was measured.
+                    // The page reports a device pixel inside the WebView, and the
+                    // WebView itself can start below a reserved inset (the gate
+                    // emulates a 126px notch). Run 48773937545 tapped 541,1284 and
+                    // the wrapper's onShowFileChooser never ran, so the origin is
+                    // logged here and the gate adds it before it taps.
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
                     web.evaluateJavascript(
                             "(function(){try{"
+                          // Every click the page receives, so a tap that lands on
+                          // nothing and a handler that opens nothing stop looking
+                          // like the same red row.
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
                           + "if(typeof capPick==='function'){capPick('pf','auto','');}"
                           + "var b=document.querySelector('.capb.cam');"
                           + "if(!b){AlmahdyProbe.report('capbtn=none');return 'none';}"
@@ -1114,7 +1130,33 @@ public class MainActivity extends Activity {
                           + "AlmahdyProbe.report('capbtn=x='+Math.round((r.left+r.width/2)*d)"
                           + "+' y='+Math.round((r.top+r.height/2)*d)+' dpr='+d"
                           + "+' text='+(b.textContent||'').trim());"
+                          // What the DOM holds at that point: the capture input,
+                          // whether it carries capture, and how many file inputs
+                          // the page has at all.
+                          + "var f=document.getElementById('pfC');"
+                          + "AlmahdyProbe.report('dom input='+(f?1:0)"
+                          + "+' capture='+(f?(f.getAttribute('capture')||'none'):'-')"
+                          + "+' count='+document.querySelectorAll('input[type=file]').length);"
                           + "return 'ok';}catch(e){AlmahdyProbe.report('capbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
+        final boolean directClick = intent.getBooleanExtra("almahdy_directclick_probe", false);
+        if (directClick) {
+            // The third instrument: press the capture input from the app side, with
+            // no tap in the way. A chooser here and not from the tap means the page's
+            // own handler is what is missing; a chooser from neither means the input
+            // or the WebView is.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{var f=document.getElementById('pfC');"
+                          + "if(!f){AlmahdyProbe.report('directclick input=none');return 'none';}"
+                          + "AlmahdyProbe.report('directclick input=pfC capture='+(f.getAttribute('capture')||'none'));"
+                          + "f.click();return 'clicked';}catch(e){"
+                          + "AlmahdyProbe.report('directclick err='+e);return 'err';}})()",
                             null);
                 }
             }, 4000);

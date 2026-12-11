@@ -2365,21 +2365,60 @@ fi
 X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
 # no-fail: printed before the tap, and the camera row's own evidence shows whether the page answered the press
 Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
-echo "tapping the page's camera button at $X,$Y"
+# Where the WebView starts on the screen. The page reports a device pixel inside the
+# WebView, and the WebView can start below a reserved inset (this gate emulates a
+# 126px notch), so the screen point is the WebView's origin plus that rect. Run
+# 48773937545 tapped the rect alone, 541,1284, and no chooser was ever requested:
+# the origin was the one term nobody had read.
+OX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.*x=//' || true)
+OY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
+TX=$(( ${X:-0} + ${OX:-0} ))
+TY=$(( ${Y:-0} + ${OY:-0} ))
+echo "the page put the button at ${X:-?},${Y:-?} inside the WebView, which starts at ${OX:-0},${OY:-0}: tapping the screen at $TX,$TY"
+# What the page held at that point, before any tap: the capture input and its
+# capture attribute. Without this row a tap on nothing and a page with no input
+# are the same reading.
+DOM=$(grep -o 'probe=dom input=.*' /tmp/almahdy-cam-log.txt | tail -1 || true)
+echo "the DOM before the tap: ${DOM:-nothing logged}"
+case "$DOM" in
+  *"input=1"*"capture=environment"*) row PASS "$(inp "page DOM:read")" "the capture input is in the page before the tap ($DOM)" ;;
+  "") fail "the page logged no DOM report before the tap, so what the tap could hit is unknown" ;;
+  *) fail "the capture input is not in the page before the tap ($DOM)" ;;
+esac
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
 if [ "$CAM_TAP_OK" = "1" ]; then
-  adb shell input tap "$X" "$Y"
+  adb shell input tap "$TX" "$TY"
 else
   echo "not tapping: there was no camera button to tap"
 fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
-grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
+grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | tail -8 || true
+# Did the press reach the page, and what did it hit? Two candidates that one red row
+# could not tell apart on 48773937545: the tap landed somewhere else, or the page's
+# own handler did not open the chooser.
+if grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
+  row PASS "$(inp "page click log:read")" "the tap reached the page: $(grep -o 'probe=click tag=.*' /tmp/almahdy-cam-log2.txt | tail -1)"
+else
+  fail "the tap never reached the page: no click was logged after it"
+fi
 if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "camera log:read")" "the camera input reached the wrapper with capture=true"
 else
   fail "the camera input never reached onShowFileChooser with capture enabled"
+  # The third instrument: press the capture input from the app side, with no tap in
+  # the way. A chooser here and not from the tap means the page's own handler is what
+  # is missing; a chooser from neither means the input or the WebView is.
+  adb shell am start -n "$ACT" --ez almahdy_directclick_probe true >/dev/null 2>&1 || true
+  sleep 8
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-direct-log.txt 2>/dev/null || true
+  grep -E "directclick|filechooser" /tmp/almahdy-direct-log.txt | tail -4 || true
+  if grep -q "filechooser capture=true" /tmp/almahdy-direct-log.txt; then
+    row PASS "$(inp "direct click log:read")" "pressing the capture input from the app side raises the chooser, so the input and the WebView are fine and the tap or the page's handler is what is missing"
+  else
+    fail "pressing the capture input from the app side raised no chooser either, so the input or the WebView is what is missing, not the tap"
+  fi
 fi
 if [ -z "$CAM" ]; then
   echo "NOTE: this emulator has no camera app at all, so no camera could open."
