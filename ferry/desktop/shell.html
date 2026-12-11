@@ -36,7 +36,7 @@
 <iframe id="frame" title="FERRY"></iframe>
 <script>
   var port = new URLSearchParams(location.search).get('port') || '8080';
-  document.getElementById('frame').src = 'http://127.0.0.1:' + port + '/';
+  document.getElementById('frame').src = 'http://127.0.0.1:' + port + '/?shell=1';
   document.getElementById('bClose').onclick = function () { window.FerryNative && window.FerryNative.window('close'); };
   document.getElementById('bMin').onclick = function () { window.FerryNative && window.FerryNative.window('min'); };
   document.getElementById('bMax').onclick = function () { window.FerryNative && window.FerryNative.window('max'); };

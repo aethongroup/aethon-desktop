@@ -557,6 +557,11 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
   .addr-actions { margin-top: 10px; }
 }
 
+/* Desktop shell: the window's traffic lights are top-left, so the product name sits on the far
+ * side of the page bar instead of under them. Same elements, same colours, other side. */
+html[dir="ltr"].in-shell .bar { flex-direction: row-reverse; }
+html.in-shell .bar { padding-top: 10px; }
+
 /* RTL: the whole layout mirrors, the numbers do not */
 html[dir="rtl"] .bar, html[dir="rtl"] .row, html[dir="rtl"] .item { direction: rtl; }
 html[dir="rtl"] .addr { direction: ltr; text-align: right; }

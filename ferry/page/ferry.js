@@ -176,7 +176,10 @@
       (mode === 'system' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches));
     root.setAttribute('data-mode', mode);
     root.setAttribute('data-theme', dark ? 'dark' : 'light');
-    root.className = dark ? 'theme-dark' : 'theme-light';
+    // keep every other class the page put on <html> - overwriting className here is how the
+    // desktop shell's in-shell marker disappeared the moment the theme was applied
+    var others = String(root.className || '').replace(/\btheme-(dark|light)\b/g, '').replace(/\s+/g, ' ').trim();
+    root.className = (others ? others + ' ' : '') + (dark ? 'theme-dark' : 'theme-light');
     var mt = $('metaTheme');
     if (mt) mt.setAttribute('content', dark ? '#071018' : '#eaf1f3');
     try { localStorage.setItem('ferry.mode', mode); } catch (e) {}
@@ -862,6 +865,13 @@
   }
 
   function boot() {
+    // In the desktop window the traffic lights are at the top left, so the product's own name
+    // moves to the other side of the page bar. Placement only: nothing is removed or restyled.
+    try {
+      var inShell = location.search.indexOf('shell=1') > -1;
+      if (!inShell && window.FerryNative && window.FerryNative.platform && window.FerryNative.platform() === 'desktop') inShell = true;
+      if (inShell) document.documentElement.className += ' in-shell';
+    } catch (e) {}
     wire();
     var saved = 'en';
     try { saved = localStorage.getItem('ferry.lang') || 'en'; } catch (e) {}
