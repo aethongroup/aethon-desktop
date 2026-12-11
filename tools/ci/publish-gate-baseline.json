@@ -16,11 +16,6 @@
       "where": "finalize :: Publish only when every platform's assets are on the release"
     },
     {
-      "file": ".github/workflows/downloads-page.yml",
-      "rule": "a step that can exit 0 without a verdict",
-      "where": "site :: Wait for it, and fail when it fails"
-    },
-    {
       "file": ".github/workflows/feed-freshness.yml",
       "rule": "a step that can exit 0 without a verdict",
       "where": "fresh :: Is the edge serving the newest release at all?"
