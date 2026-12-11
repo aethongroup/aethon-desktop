@@ -50,12 +50,16 @@ jobs:
       - name: Install, open, and photograph it
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          # The settings the fleet's own gate uses. The first FERRY run passed a custom
+          # emulator-options list and the runner booted with "Disabling Linux hardware
+          # acceleration" - -accel off - and never came up in ten minutes. The action's own
+          # defaults are the ones known to boot here.
+          api-level: 30
           target: google_apis
           arch: x86_64
-          profile: pixel_5
+          profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
           script: |
             set -x
             mkdir -p ev
