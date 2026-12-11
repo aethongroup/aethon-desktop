@@ -1,8 +1,9 @@
-# EON in Arabic: the discovery pass printed the Arabic home on an ar-EG device. Same shape as the English
-# walk: the empty state is photographed only as the before, and the entity the walk creates is the after.
+# EON in Arabic: the discovery pass printed the Arabic home on an ar-EG device. Same path as the English
+# walk: the empty state is the before, and a starter entity is the after, because that is one tap.
 shot eon-ar-01|لا يوجد أي كيان بعد|الصفحة الرئيسية في EON قبل إنشاء أي كيان
-tap إنشاء
-sleep 4
-type Northwind
+swipe up 400
 sleep 2
-shot eon-ar-02|Northwind|الكيان بعد ما اتسمّى في نموذج الإنشاء
+shot eon-ar-02|EON|قوالب الكيانات الجاهزة في EON، بعد التمرير
+tap Scout
+sleep 8
+shot eon-ar-03|Scout|الكيان اللي EON عمله من قالب جاهز، بهويته
