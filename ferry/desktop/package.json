@@ -1,7 +1,7 @@
 {
-  "name": "ferry-desktop",
+  "name": "ferry",
   "productName": "FERRY",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "FERRY by DATUM - move files between this computer and any browser on the same network",
   "main": "main.js",
   "private": true,
@@ -9,6 +9,47 @@
     "start": "electron ."
   },
   "devDependencies": {
-    "electron": "^33.4.11"
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "author": {
+    "name": "DATUM"
+  },
+  "build": {
+    "appId": "com.datum.ferry",
+    "productName": "FERRY",
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../engine",
+        "to": "ferry/engine"
+      },
+      {
+        "from": "../page",
+        "to": "ferry/page"
+      },
+      {
+        "from": "../VERSION",
+        "to": "ferry/VERSION"
+      }
+    ],
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "artifactName": "FERRY-${env.FERRY_BUILD}-linux-x86_64.${ext}"
+    },
+    "executableName": "ferry"
   }
 }

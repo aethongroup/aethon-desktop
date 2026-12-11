@@ -1,5 +1,6 @@
 node_modules/
 out/
+dist/
 android/assets/
 android/out/
 *.apk

@@ -67,8 +67,12 @@ the tests themselves.
 
 ## What is not done
 
-- The APK has not been built in this tree yet: it needs a JDK and the Android SDK (build-tools
-  34, platform android-34). `android/build.sh` does the whole build and signs it.
-- No real phone has run it, so "survives the screen going off" is designed for (foreground
-  service, partial wake lock, wifi lock) but not measured on hardware.
-- macOS and Windows installers are not built here.
+- The APK builds and signs here (`android/build.sh`, JDK 17 + build-tools 34 + platform 34) and
+  the packaged app was launched from `dist/linux-unpacked` with the engine serving the page out of
+  `resources/ferry`. No real phone has run it, so "survives the screen going off" is designed for
+  (foreground service, partial wake lock, wifi lock) but not measured on hardware.
+- The desktop installer that exists is the Linux AppImage
+  (`dist/FERRY-<content id>-linux-x86_64.AppImage`, ~108 MB). No macOS build exists - that needs a
+  Mac - and no Windows build was attempted because this host has no wine.
+- The 98 language packs are machine output, marked as such in each file's `_meta`. They are gated
+  for key coverage, script and placeholders, not read by a native speaker.

@@ -13,7 +13,10 @@ const path = require('path');
 const fs = require('fs');
 const net = require('net');
 
-const ROOT = path.resolve(__dirname, '..');
+// packaged, the engine and the page live in resources/ferry; unpackaged they are the parent tree
+const ROOT = require('electron').app.isPackaged
+  ? path.join(process.resourcesPath, 'ferry')
+  : path.resolve(__dirname, '..');
 
 function freePort(start) {
   return new Promise((resolve) => {
