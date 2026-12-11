@@ -74,8 +74,19 @@ jobs:
           else
             echo "a deploy HAS been dispatched for this tree ($DEPLOY_SHA); if the live bytes disagree with it, read that run"
           fi
+      - name: The id to compare against is derived from this tree, not read from sw.js
+        # sw.js's const C is a placeholder the deploy overwrites with the id the tree hashes to, so reading
+        # it here compared the live site against a number no deploy serves and the guard failed on every
+        # commit. The id is derived here exactly as the deploy derives it.
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) || {
+            echo "COULD NOT MEASURE: the tree's build id could not be derived"; exit 3; }
+          test -n "$B" || { echo "COULD NOT MEASURE: the derived build id is empty"; exit 3; }
+          echo "this tree hashes to $B"
+          echo "BUILD=$B" >> "$GITHUB_ENV"
       - name: Prove the live site is the whole site
-        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
+        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web --expect "$BUILD"
 
       # The build line a person reads inside the app comes from <meta name="lucid-build">, and the build's
       # own version is the CACHE constant in sw.js. If those two drift, the app tells him a build number
@@ -105,4 +116,4 @@ jobs:
           # pre-push-consistency.sh cannot catch this: its own last line is "Nothing here needs the network",
           # and a live-site drift is a network fact. Naming it here sent the next person to a file that
           # could not have helped, so the notice names what actually covers the site instead.
-          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web. tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."
+          echo "::notice::A live-site failure is caught before it is public by running the guard's own checks in your clone: node tools/release/site-zip.mjs --web lucid-web --out /tmp/site.zip and B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web) && node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --expect "$B". tools/ci/pre-push-consistency.sh cannot catch this - it needs no network and checks i18n, brand names, page integrity, build ids, routes and console bytes."

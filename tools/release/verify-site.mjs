@@ -18,11 +18,21 @@ const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 const BASE = (args.url || 'https://lucid-aethon.pages.dev').replace(/\/$/, '');
 
+/* The expected id comes from the tree, derived the way the deploy derives it - never from the checked-in
+   sw.js. That file's `const C` is a pre-stamp placeholder: the deploy overwrites it with the id the tree
+   hashes to, so reading it here made the guard compare the live site against a number that no deploy ever
+   serves. It failed on every commit, and the temptation with a check that always fails is to relax it. */
 let expect = args.expect || null;
-if (!expect && args.web) {
-  const sw = fs.readFileSync(path.join(path.resolve(args.web), 'sw.js'), 'utf8');
-  const m = /const C = "([^"]+)"/.exec(sw);
-  if (m) expect = m[1];
+if (!expect) {
+  console.error('COULD NOT MEASURE: no --expect given. Derive the id from the tree first:');
+  console.error('  B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)');
+  console.error('  node tools/release/verify-site.mjs --url <site> --expect "$B"');
+  console.error('The checked-in sw.js is not a source for this: its const C is a placeholder the deploy replaces.');
+  process.exit(3);
+}
+if (args.web && !fs.existsSync(path.join(path.resolve(args.web), 'sw.js'))) {
+  console.error(`COULD NOT MEASURE: --web ${args.web} has no sw.js, so there is no tree to compare against`);
+  process.exit(3);
 }
 
 const results = [];
