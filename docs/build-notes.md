@@ -654,13 +654,22 @@ as "Nur is recoverable" and stops looking.
 | SENTRIX, IDENT | `SENTRIX_KEYSTORE_BASE64` | no | no |
 | STASH | `STASH_KEYSTORE_BASE64` | no | no |
 | ALMAHDY | `ALMAHDY_KEYSTORE_BASE64` | no | no |
+| Al-Hayat | the project key, `AH_KEYSTORE_B64` / `AH_KEYSTORE_PASSWORD` - held in **bench-alhayat's** secrets, not in this repository | no | no |
 
 Two facts that belong beside the table, not in someone's head:
 
 - **Nur and MISHKAT share one signing identity.** A rotation, a leak or a Play App Signing move on either
   is a fact about both. It also means Nur cannot be rotated on its own.
 - **The local MISHKAT file has never been proved to be the key in the secret.** Its digest is recorded
-  above so whoever holds the password can compare; until then it is bytes of unknown identity.
+  above so whoever holds the password can compare; until then it is bytes of unknown identity. Record it
+  as **unknown-or-Mishkat**, never as a product key: `MISHKAT_KEYSTORE_BASE64` in this repository fits the
+  name and that is all anyone knows. It is not Al-Hayat's key, and the Al-Hayat APK on the site is signed
+  by a certificate whose CN is `DATUM Al-Hayat`.
+- **aethon-desktop holds no `AH_*` secrets at all**, so `alhayat-android-publish.yml` here stops at
+  NOT MEASURED, exit 3, on every dispatch - measured 11 Dec on run 48707481591, which failed in sixteen
+  seconds. That is the workflow working, not failing. The key is in bench-alhayat's secrets and
+  `alhayat-apk.yml` there is the only path that can sign; a second copy of a signing key in a second
+  repository is the same class of mistake as a second publisher.
 
 Build paths, which is what decides what can ship while private repositories cannot run Actions:
 
@@ -677,8 +686,7 @@ Build paths, which is what decides what can ship while private repositories cann
 | IDENT | `ident-android.yml` | aethon-desktop | public | yes |
 | STASH | `stash-build.yml` | aethon-desktop | public | yes |
 | ALMAHDY | `almahdy-android.yml` | aethon-desktop | public | yes (private `almahdy` also has `apk.yml`, which cannot run) |
-| Al-Hayat | `alhayat-apk.yml` | bench-alhayat | **private** | **no** - blocked |
-| MISHKAT | none found | - | - | no build path at all |
+| Al-Hayat | `alhayat-apk.yml` | bench-alhayat | **private** | **no** - blocked || MISHKAT | none found | - | - | no build path at all |
 | REDLINE | `redline-android-capture.yml` | aethon-desktop | public | capture only; no APK build path found |
 
 ## Nur desktop 0.1.5: the two dmgs removed from the draft, 10 December 2026
