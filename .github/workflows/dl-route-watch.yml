@@ -128,17 +128,45 @@ jobs:
           RULES=$(wc -l < /tmp/rules.txt)
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
           echo "checking $(wc -l < /tmp/rules.txt) routes"
+          # Three answers are all correct, and only three.
+          #
+          # The rule this replaced required a 302 straight to the release asset. That is what the
+          # WORKER does, and this check runs against the MIRROR, which does something else on purpose:
+          # /dl streams the file itself so the address bar and the download manager keep our name
+          # (downloads/_worker.js, job 1), and /latest answers one hop into the Worker, which then
+          # resolves. Written against one host's shape and pointed at the other, the check called two
+          # correct behaviours broken on 2026-12-11 and would have gone red on every push.
+          #
+          # So a route passes if it (a) 302s to the asset the feed names, (b) 302s into the Worker for
+          # this same path, or (c) answers 200 with a non-HTML body over a megabyte - the mirror
+          # streaming the installer, checked by HEAD so nothing is downloaded to prove it. Anything
+          # else fails and is named: a 404, a 200 that is a page, a redirect somewhere else.
           check_route() {
             path="$1"; want="$2"
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
             code=${out%% *}; got=${out#* }
-            if [ "$code" = "302" ] && [ "$got" = "$want" ]; then
+            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$got" = "https://aethon-dl.aethongroup.workers.dev$path" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
-            else
-              # Name the route, what it answered, and what it should have answered. A bare red run
-              # says nothing about which link a person would have found broken.
-              echo "$path answered $code ${got:-nothing} (expected 302 $want)" >> /tmp/route-failures.txt
+              return 0
             fi
+            if [ "$code" = "200" ]; then
+              h=$(curl -sS -I --max-time 20 "$SITE$path" 2>/dev/null | tr -d '\r')
+              ct=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-type:"{print $2; exit}')
+              len=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-length:"{print $2; exit}')
+              case "$ct" in
+                text/html*|"") : ;;
+                *)
+                  if [ "${len:-0}" -gt 1000000 ] 2>/dev/null; then
+                    echo "ok $path" >> /tmp/route-checked.txt
+                    return 0
+                  fi ;;
+              esac
+              echo "$path answered 200 ${ct:-no content-type} ${len:-no length} - a page or too small to be the installer (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+              return 0
+            fi
+            # Name the route, what it answered, and what it should have answered. A bare red run
+            # says nothing about which link a person would have found broken.
+            echo "$path answered $code ${got:-nothing} (expected 302 $want)" >> /tmp/route-failures.txt
           }
           export -f check_route
           export SITE
