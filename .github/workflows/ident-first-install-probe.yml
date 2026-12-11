@@ -1,0 +1,150 @@
+name: IDENT first-install probe (diagnostic)
+# Why this exists: the payload died at 0xC0000005 in System.dll+0x1581, which is the NSIS template's
+# fixed-size read of the per-user Programs path in multiUser.nsh. That block runs only when HKCU has no
+# InstallLocation, so only a FIRST install can hit it. A loop that leaves the previous install behind
+# measures updates, which is why the five-run crash probe could not answer this question: runs 2-5 there
+# skip the crashing block entirely. This removes the install, the registry keys the installer writes and
+# its uninstall entry before every attempt, so every attempt is a true first install, and it counts them.
+#
+# It runs the payload directly when the artifact carries one, and otherwise the styled host with /S,
+# reading the payload's own exit code out of the host log. The host mode exists so the probe can be run
+# against an installer built before the fix as a control: a probe that has never been seen to fail is not
+# a measurement.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id whose setup-IDENT artifact holds the installer to probe'
+        required: true
+      attempts:
+        description: 'How many first installs to run'
+        required: false
+        default: '20'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Take the installer from the run that built it
+        uses: actions/download-artifact@v4
+        with:
+          name: setup-IDENT
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: probe
+      - name: Turn on local crash dumps so a fault leaves the module and offset behind
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name DumpFolder -Value "C:\dumps" -Type ExpandString
+          Set-ItemProperty -Path $k -Name DumpType -Value 2 -Type DWord
+          New-Item -ItemType Directory -Force C:\dumps | Out-Null
+          Get-ItemProperty $k | Select-Object DumpFolder,DumpType | Format-List
+      - name: First installs, counted
+        shell: pwsh
+        run: |
+          $attempts = [int]"${{ inputs.attempts }}"
+          $payload = Get-ChildItem -Path probe -Recurse -Filter 'IDENT-Payload.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $hostExe = Get-ChildItem -Path probe -Recurse -Filter 'IDENT-Setup.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $payload -and -not $hostExe) {
+            Get-ChildItem probe -Recurse | Select-Object -First 20 FullName,Length | Format-Table | Out-String | Write-Host
+            throw "the artifact holds neither IDENT-Payload.exe nor IDENT-Setup.exe, so this probe has nothing to run - that is a missing instrument, not a pass"
+          }
+          if ($payload) {
+            $target = $payload.FullName; $mode = 'payload'
+          } else {
+            $target = $hostExe.FullName; $mode = 'host'
+          }
+          Write-Host ("probe target: {0} ({1}) {2} bytes sha256 {3}" -f $target, $mode, (Get-Item $target).Length, (Get-FileHash $target -Algorithm SHA256).Hash)
+
+          # The installer records its install root under HKCU\Software\<APP_GUID>; rather than guess that
+          # GUID, snapshot the keys that exist now and delete anything new before each attempt. A wrong
+          # guess here would silently turn every attempt after the first into an update.
+          $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $uninstallRoots = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          )
+
+          function Clear-AppState {
+            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($root in $uninstallRoots) {
+              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+                if ($e.DisplayName -like 'IDENT*') { Remove-Item $e.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+              }
+            }
+            foreach ($d in @("$env:LOCALAPPDATA\Programs\IDENT", "$env:ProgramFiles\IDENT", "${env:ProgramFiles(x86)}\IDENT")) {
+              if ($d -and (Test-Path $d)) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+          }
+
+          $rows = @()
+          for ($n = 1; $n -le $attempts; $n++) {
+            Clear-AppState
+            Start-Sleep -Seconds 1
+            $dir = "$env:RUNNER_TEMP\fi$n"
+            if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
+            $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
+
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            if ($mode -eq 'payload') {
+              $p = Start-Process -FilePath $target -ArgumentList '/S', "/D=$dir" -PassThru
+            } else {
+              $p = Start-Process -FilePath $target -ArgumentList '/S' -PassThru
+            }
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "attempt $n never ended: still running after 180 s" }
+            $sw.Stop()
+            Start-Sleep -Seconds 2
+
+            $payloadExit = $null
+            $hlog = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "" }
+            if ($hlog -match 'payload exit\s+(-?\d+)') { $payloadExit = [int]$Matches[1] }
+            $installed = (Test-Path "$dir\IDENT.exe") -or (Test-Path "$env:LOCALAPPDATA\Programs\IDENT\IDENT.exe") -or (Test-Path "$env:ProgramFiles\IDENT\IDENT.exe")
+            $newDumps = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count - $dumpsBefore
+
+            $fault = ''
+            $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
+            if ($ev) {
+              $m = ($ev | Select-Object -First 1).Message -replace '\s+', ' '
+              if ($m -match 'Faulting module name: ([^,]+), version[^,]*, time stamp[^,]*, exception code: (0x[0-9a-fA-F]+), fault offset: (0x[0-9a-fA-F]+)') {
+                $fault = "$($Matches[1]) $($Matches[2]) at $($Matches[3])"
+              }
+            }
+
+            # A crash is the payload's own non-zero code, or the host reporting one, or a fault logged for it.
+            $code = $p.ExitCode
+            $crashed = ($code -ne 0) -or ($payloadExit -ne $null -and $payloadExit -ne 0) -or ($fault -ne '')
+            $rows += [pscustomobject]@{
+              attempt = $n; hostExit = $code; payloadExit = $payloadExit; seconds = [math]::Round($sw.Elapsed.TotalSeconds,1)
+              installed = $installed; dumps = $newDumps; fault = $fault; crashed = $crashed
+            }
+            Write-Host ("attempt {0}: host exit {1}, payload exit {2}, {3} s, installed {4}, new dumps {5}{6}" -f $n, $code, ($(if ($null -eq $payloadExit) {'-'} else {$payloadExit})), [math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $newDumps, $(if ($fault) { ", fault $fault" } else { '' }))
+          }
+
+          Write-Host ''
+          Write-Host "--- every attempt"
+          $rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          $crashed = @($rows | Where-Object { $_.crashed })
+          $notInstalled = @($rows | Where-Object { -not $_.installed })
+          $modes = ($rows | Where-Object { $_.fault } | ForEach-Object { $_.fault } | Sort-Object -Unique)
+          Write-Host ("attempts {0}, crashed {1}, did not install {2}" -f $rows.Count, $crashed.Count, $notInstalled.Count)
+          if ($modes) { Write-Host ("faults seen: " + ($modes -join ' | ')) }
+          if ($crashed.Count -gt 0) {
+            throw ("{0} of {1} first installs failed; the first was attempt {2} ({3})" -f $crashed.Count, $rows.Count, $crashed[0].attempt, $(if ($crashed[0].fault) { $crashed[0].fault } else { "exit $($crashed[0].hostExit)" }))
+          }
+          if ($notInstalled.Count -gt 0) {
+            throw ("{0} of {1} attempts exited cleanly but left no IDENT.exe - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count)
+          }
+          Write-Host ("all {0} first installs exited 0 and placed IDENT.exe" -f $rows.Count)

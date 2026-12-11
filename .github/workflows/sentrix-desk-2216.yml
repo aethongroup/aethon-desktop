@@ -1164,6 +1164,9 @@ jobs:
           name: setup-${{ matrix.p }}
           path: |
             ${{ matrix.p }}-Setup.exe
+            # The payload is what crashed, and the first-install probe has to run it directly to count
+            # installs rather than host runs. Without it the probe can only drive the styled host.
+            work/dist/${{ matrix.p }}-Payload.exe
             evidence
             !evidence/**/*.png
             !evidence/**/*.jpg
