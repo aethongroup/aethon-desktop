@@ -433,6 +433,32 @@ jobs:
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
         run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
 
+  emulator-provenance:
+    # A publish must carry the measurement it was allowed on. The rule is enforced where it bites - the
+    # provenance job in forge-android.yml reads that run's own log and fails a publish whose emulator
+    # never installed or measured a different build than the pin - and this runs the check's planted
+    # cases so a change to it cannot quietly stop catching the shape. The jobs API cannot answer the
+    # question at all: a composite action's internal steps are not in it, so a scan of step conclusions
+    # says "the emulator did not fail" for every job, including one whose emulator never installed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a publish with no measurement behind it
+        run: bash tools/release/emulator-provenance-gate.sh --self-test
+
   lost-reason:
     # The same defect one word over: the status is checked and the reason is thrown away, so the log says
     # a row could not read the screen and nothing says the adb server was not running. The class is large

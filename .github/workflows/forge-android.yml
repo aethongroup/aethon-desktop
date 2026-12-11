@@ -512,3 +512,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/ask-feed-rebuild.sh
+  provenance:
+    # The publish in the job above is only allowed to stand on a measurement, and the measurement is in
+    # that job's own log. The jobs API cannot show a composite action's internal steps, so asking it
+    # "did the emulator step fail" answers no for every job - including one whose emulator never
+    # installed - which is the shape that would let a gate pass because it could not run. This reads
+    # the log instead: the install PASS line and both EMULATOR_ variables, and it fails when a job that
+    # published has neither.
+    #
+    # The reference case is run 48728965616 on 11 December, which published on emulator 37.3.10 with
+    # EMULATOR_INSTALLED and EMULATOR_PINNED both 37.3.10 in the job env. That is the shape every
+    # publish that rides an emulator should have.
+    #
+    # A log that cannot be read exits 3 and fails this job, on purpose: a publish nobody can check is
+    # not a publish that passed.
+    needs: android
+    if: needs.android.result == 'success' && inputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read    # to read the job log this gate judges
+      contents: read   # to check out the script that reads it
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The publish carries the emulator it measured on
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          bash tools/release/emulator-provenance-gate.sh --run "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" --job android
