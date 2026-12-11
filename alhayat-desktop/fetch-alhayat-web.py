@@ -78,6 +78,13 @@ def _paths(text, site):
         u = m.group(1).strip()
         if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
             continue
+        # A path is ASCII and has no whitespace. Anything else is prose that happens to start like a
+        # reference, and asking the site for it produces a 404 that is not about the build. The
+        # script-body split above is the real fix for the lessons' samples; this is the belt to its
+        # braces, because a sample can also be typed into markup by mistake and the answer must not be
+        # a missing file on the site.
+        if any(c.isspace() or ord(c) > 126 for c in u):
+            continue
         p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
         if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
             continue
