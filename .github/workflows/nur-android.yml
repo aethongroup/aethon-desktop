@@ -82,8 +82,18 @@ jobs:
           WANT="${{ inputs.version }}"
           CODE="${{ inputs.version_code }}"
           case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
-          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
-            --jq '[.[].tagName | select(startswith("nur-android-v")) | ltrimstr("nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          # Anchored on the tag refs, not on the releases list. The releases list is a page of the newest
+          # releases whatever their state, and on 11 Dec the newest thirty in this repo were drafts from
+          # other lanes: a published Nur release could sit past the page and this row would read "nothing
+          # published", which lets a downgrade pass. A tag only exists once a release is published, so the
+          # tags answer the question that was actually asked. If the refs cannot be read, that is not
+          # "nothing published" either - it is a refusal, and it says so.
+          if ! REFS=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nur-android-v" --paginate --slurp 2>/tmp/refs.err); then
+            echo "FAIL: the tag refs for nur-android-v could not be read ($(head -1 /tmp/refs.err)), so whether"
+            echo "      this version is a downgrade is unknown. Not a pass: the row that decides it never ran."
+            exit 1
+          fi
+          newest=$(printf '%s' "$REFS" | jq -r 'add | [.[].ref | ltrimstr("refs/tags/nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
           echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
           if [ -n "$newest" ]; then
             higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
@@ -657,23 +667,45 @@ jobs:
           # exactly like "no release exists" - the silent pass this check exists to prevent. It asks
           # the REST API with a token now, prints the HTTP code, and keeps "the API could not be
           # read" apart from "there is genuinely no release".
-          RESP=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
-                   -H "Accept: application/vnd.github+json" \
-                   "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" || true)
-          CODE=$(printf '%s' "$RESP" | tail -1)
-          BODY=$(printf '%s' "$RESP" | sed '$d')
-          if [ "$CODE" != "200" ]; then
-            echo "NOT MEASURED: the release API answered HTTP ${CODE:-nothing}, so whether a published"
+          # The baseline is found through the tag, not through a page of the releases list. The list holds
+          # the newest releases whatever their state, so on a repo where other lanes keep thirty drafts in
+          # front, a published Nur release can be past the page: the list version of this row then said "no
+          # published release exists" while one was live. A tag exists only for a published release, and
+          # /releases/tags/<tag> answers for that one release directly.
+          if ! REFS=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                 "https://api.github.com/repos/${{ github.repository }}/git/matching-refs/tags/nur-android-v?per_page=100" -w '\n%{http_code}' || true); then
+            echo "NOT MEASURED: the tag refs could not be read, so whether a published Nur build exists is"
+            echo "              unknown. Not a pass, not a failure of this build."
+            exit 0
+          fi
+          RCODE=$(printf '%s' "$REFS" | tail -1)
+          RBODY=$(printf '%s' "$REFS" | sed '$d')
+          if [ "$RCODE" != "200" ]; then
+            echo "NOT MEASURED: the tag refs answered HTTP ${RCODE:-nothing}, so whether a published"
             echo "              Nur build exists is unknown. Not a pass, not a failure of this build."
             exit 0
           fi
-          TAG=$(printf '%s' "$BODY" | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("nur-android-v"))] | sort_by(.published_at) | last | .tag_name // empty' || true)
-          if [ -z "$TAG" ]; then
-            echo "NOT MEASURED: no published nur-android-v* release exists, so there is no installed build to compare permissions against"
+          TAG="nur-android-v$(printf '%s' "$RBODY" | jq -r '[.[].ref | ltrimstr("refs/tags/nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')"
+          if [ "$TAG" = "nur-android-v" ]; then
+            echo "NOT MEASURED: no nur-android-v* tag exists, so there is no published build to compare permissions against"
+            exit 0
+          fi
+          RESP=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
+                   -H "Accept: application/vnd.github+json" \
+                   "https://api.github.com/repos/${{ github.repository }}/releases/tags/$TAG" || true)
+          CODE=$(printf '%s' "$RESP" | tail -1)
+          BODY=$(printf '%s' "$RESP" | sed '$d')
+          if [ "$CODE" != "200" ]; then
+            echo "NOT MEASURED: the release for $TAG answered HTTP ${CODE:-nothing}, so its assets cannot be"
+            echo "              read. Not a pass, not a failure of this build."
+            exit 0
+          fi
+          if [ "$(printf '%s' "$BODY" | jq -r '.draft // false')" = "true" ]; then
+            echo "NOT MEASURED: $TAG exists only as a draft release, so there is no published build to compare against"
             exit 0
           fi
           echo "baseline: the newest published Nur release is $TAG"
-          URL=$(printf '%s' "$BODY" | jq -r --arg t "$TAG" '.[] | select(.tag_name == $t) | .assets[] | select(.name | endswith(".apk")) | .url' | head -1 || true)
+          URL=$(printf '%s' "$BODY" | jq -r '.assets[]? | select(.name | endswith(".apk")) | .url' | head -1 || true)
           test -n "$URL" || { echo "FAIL: the release $TAG carries no APK asset to compare against"; exit 1; }
           BASE="$RUNNER_TEMP/baseline.apk"
           ok=0
