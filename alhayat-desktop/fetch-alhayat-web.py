@@ -78,13 +78,6 @@ def _paths(text, site):
         u = m.group(1).strip()
         if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
             continue
-        # A path is ASCII and has no whitespace. Anything else is prose that happens to start like a
-        # reference, and asking the site for it produces a 404 that is not about the build. The
-        # script-body split above is the real fix for the lessons' samples; this is the belt to its
-        # braces, because a sample can also be typed into markup by mistake and the answer must not be
-        # a missing file on the site.
-        if any(c.isspace() or ord(c) > 126 for c in u):
-            continue
         p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
         if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
             continue
@@ -152,6 +145,15 @@ def main():
     print('references: %d from markup, %d skipped inside script text' % (len(refs), len(skipped)))
     for p in skipped:
         print('  skipped %-40s inside script text, not markup' % p)
+    # A path is ASCII and has no whitespace. A candidate that is not is prose that happens to start
+    # like a reference - a sample typed into markup by mistake - and asking the site for it produces a
+    # 404 that reads as a missing file on the site rather than as a sample in a lesson. It is named
+    # here rather than filtered out of the list above, because a count that quietly drops a candidate
+    # is a count that lies about what the page said.
+    prose = [p for p in refs if any(c.isspace() or ord(c) > 126 for c in p)]
+    for p in prose:
+        print('  not fetched %-35s is not a path (prose), so it was not asked for' % p)
+    refs = [p for p in refs if p not in prose]
 
     files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
     open(os.path.join(dest, 'index.html'), 'wb').write(page)
