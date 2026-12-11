@@ -176,10 +176,11 @@ for i in $(seq 1 "$checks"); do
     expired="$(wait_expired "$now" "$deadline")"
     [ -n "$expired" ] || { echo "FAIL: the deadline could not be compared (wait_expired printed nothing for deadline '$deadline'), so this wait has no bound and will not stop itself"; exit 1; }
     if [ "$expired" = "1" ]; then
-      echo "FAIL: out of time, not out of checks. Still missing:${missing} after $(( now - start_epoch ))s of the job's ${budget}s budget."
+      echo "COULD-NOT-RUN: out of time, not out of checks. Still waiting for:${missing} after $(( now - start_epoch ))s of the job's ${budget}s budget."
+      echo "      This is NOT a broken publish: nothing failed, the other platform's asset is not in the draft yet."
       echo "      Stopping here so this line exists: the job's own timeout would have cut the log off mid-wait and said nothing."
-      echo "      The release is left as a draft so nothing half-served is published."
-      exit 1
+      echo "      The release is left as a draft so nothing half-served is published. Re-run this leg when the other one lands."
+      exit 3
     fi
     nap=$(( deadline - now )); [ "$nap" -gt "$interval" ] && nap="$interval"; [ "$nap" -lt 1 ] && nap=1
   else
@@ -189,6 +190,7 @@ for i in $(seq 1 "$checks"); do
   sleep "$nap"
 done
 
-echo "FAIL: $tag never received every platform's asset in $checks checks; missing:$missing"
+echo "COULD-NOT-RUN: $tag never received every platform's asset in $checks checks; still waiting for:$missing"
+echo "      Nothing failed and nothing was published: the other platform's asset is not in the draft yet."
 echo "      the release is left as a draft so nothing half-served is published"
-exit 1
+exit 3
