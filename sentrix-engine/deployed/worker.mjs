@@ -4745,14 +4745,38 @@ var cmp = /* @__PURE__ */ __name2((a, b) => {
 }, "cmp");
 async function checkUpdate(env, { force } = {}) {
   const repo = env.SENTRIX_REPO || "";
-  const feed = env.SENTRIX_UPDATE_URL || (repo ? `https://api.github.com/repos/${repo}/releases/latest` : "");
-  if (!feed)
+  const explicit = env.SENTRIX_UPDATE_URL || "";
+  const listUrl = repo ? `https://api.github.com/repos/${repo}/releases?per_page=30` : "";
+  if (!explicit && !listUrl)
     return { configured: false, current: VERSION };
+  // /releases/latest is whatever landed last, not the newest SENTRIX release. An audio pack, a docs bundle
+  // or a test artifact published into the same repository takes that slot, and the check then either
+  // offers its tag as a version or refuses with "no version" and hides the real one - which reads as a
+  // broken update check, not as a bad tag. So the list is read and the product's own tag prefix is picked
+  // out of it, and a list with no such release is an error naming the prefix rather than a quiet "you are
+  // on the latest". The comparison and the version test below are untouched.
+  const PREFIX = "sentrix-v";
+  const pick = (r) => {
+    let t = String(r.tag_name || r.version || "");
+    if (t.startsWith(PREFIX)) t = t.slice(PREFIX.length);
+    return t.replace(/^v/, "");
+  };
   try {
-    const res = await fetch(feed, { headers: { accept: "application/json", "user-agent": "sentrix-update-check" }, signal: AbortSignal.timeout(8e3) });
+    const res = await fetch(explicit || listUrl, { headers: { accept: "application/json", "user-agent": "sentrix-update-check" }, signal: AbortSignal.timeout(8e3) });
     if (!res.ok)
       throw new Error(`the update feed answered ${res.status}`);
-    const j = await res.json(), latest = String(j.tag_name || j.version || "").replace(/^v/, "");
+    const body = await res.json();
+    let j;
+    if (explicit) {
+      j = body;
+    } else {
+      if (!Array.isArray(body))
+        throw new Error("the update feed did not return a release list");
+      j = body.find((r) => String(r.tag_name || "").startsWith(PREFIX));
+      if (!j)
+        throw new Error(`no release in ${repo} carries the ${PREFIX} prefix, so which version is newest was not measured`);
+    }
+    const latest = pick(j);
     if (!/^\d+\.\d+\.\d+/.test(latest))
       throw new Error("the update feed has no version");
     return { configured: true, current: VERSION, latest, updateAvailable: cmp(latest, VERSION) > 0, url: j.html_url || j.url || "", notes: String(j.body || j.notes || "").slice(0, 2e3), checkedAt: (/* @__PURE__ */ new Date()).toISOString() };

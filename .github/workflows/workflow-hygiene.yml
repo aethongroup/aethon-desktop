@@ -139,6 +139,12 @@ jobs:
       # by an instrument that could not look inside them.
       - name: A packed app's version is read from its archive, and anything unreadable is exit 3
         run: node tools/release/read-asar-version.mjs --self-test
+      # The update check reads the product's own release, not whatever landed last in the repository. Three
+      # cases: a product release newest, a non-product release newest with the product second (which the old
+      # code answered "the update feed has no version" to), and no product release at all, which must be an
+      # error naming the prefix rather than a quiet "you are on the latest".
+      - name: The update check reads the product's own release, and says so when there is none
+        run: node tests/sentrix-update-feed.mjs
 
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
