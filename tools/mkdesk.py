@@ -92,7 +92,12 @@ jobs:
           sleep 3
           (cd work/dist && sha256sum *.AppImage *.deb) | tee LUCID-Linux-{VERSION}.sha256
           cat LUCID-Linux-{VERSION}.sha256
-          gh release view lucid-desktop-v{VERSION} --repo {REPO} >/dev/null 2>&1 || gh release create lucid-desktop-v{VERSION} --repo {REPO} --title "LUCID Desktop {VERSION}" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh lucid-desktop-v{VERSION} {REPO} && rc=0 || rc=$?
+          if [ "$rc" = 4 ]; then
+            gh release create lucid-desktop-v{VERSION} --repo {REPO} --title "LUCID Desktop {VERSION}" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rc" != 0 ]; then
+            exit "$rc"
+          fi
           gh release upload lucid-desktop-v{VERSION} work/dist/*.AppImage work/dist/*.deb LUCID-Linux-{VERSION}.sha256 --repo {REPO} --clobber
       - uses: actions/upload-artifact@v4
         if: always()
@@ -144,7 +149,12 @@ jobs:
           grep -rq DATUM rb/www
           (cd work/dist && sha256sum *.exe) | tee LUCID-Windows-{VERSION}.sha256
           cat LUCID-Windows-{VERSION}.sha256
-          gh release view lucid-desktop-v{VERSION} --repo {REPO} >/dev/null 2>&1 || gh release create lucid-desktop-v{VERSION} --repo {REPO} --title "LUCID Desktop {VERSION}" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh lucid-desktop-v{VERSION} {REPO} && rc=0 || rc=$?
+          if [ "$rc" = 4 ]; then
+            gh release create lucid-desktop-v{VERSION} --repo {REPO} --title "LUCID Desktop {VERSION}" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rc" != 0 ]; then
+            exit "$rc"
+          fi
           gh release upload lucid-desktop-v{VERSION} work/dist/*.exe LUCID-Windows-{VERSION}.sha256 --repo {REPO} --clobber
       - uses: actions/upload-artifact@v4
         if: always()

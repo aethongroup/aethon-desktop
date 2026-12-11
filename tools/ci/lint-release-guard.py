@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""A release guard that cannot tell "absent" from "blind" creates a release when it is blind.
+
+The shape, in about forty places across the fleet until 11 December 2026:
+
+  if gh release view "$TAG" >/dev/null 2>&1; then ...; else gh release create "$TAG" ...; fi
+  gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" ...
+
+On a 403 - which happens every hour the installation's API budget is exhausted - the view fails, stderr
+is swallowed, the guard reads "no such release", and it creates one. LUCID got an empty duplicate draft
+that way; the only sign was a later step refusing because two releases carried one tag.
+
+The rule: a release may only be created from a guard that can distinguish absent from unreadable, which
+means tools/release/release-exists.sh (exit 0 exists, 4 absent, 3 could-not-read). Any line that creates
+a release in the same breath as a `gh release view` is a finding.
+
+Usage:
+  python3 tools/ci/lint-release-guard.py              # report, exit 1 on findings
+  python3 tools/ci/lint-release-guard.py --self-test
+Exit: 0 clean, 1 findings, 3 could not run.
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+EXEMPT = 'release-guard-ok:'
+
+# The two-state shapes, on one line: `view ... || create`, or a `view` whose failure branch creates.
+SAME_LINE = re.compile(r'release\s+view[^\n]*\|\|[^\n]*release\s+create')
+# A view used as an existence TEST: its output is thrown away, so the guard is the exit status. A view
+# that reads --json is being used for its data and is not this rule's subject.
+NEXT_LINES = re.compile(r'release\s+view(?![^\n]*--json)[^\n]*/dev/null[^\n]*\n(?:[^\n]*\n){0,3}?[^\n]*release\s+create')
+# The helper is the answer, so a file that calls it is not judged on its guard shape.
+HELPER = 'release-exists.sh'
+
+
+def judged(text):
+    if HELPER in text:
+        return False
+    return bool(re.search(r'release\s+(create|view)', text))
+
+
+def findings_for(rel, text):
+    out = []
+    lines = text.split('\n')
+    for i, line in enumerate(lines, 1):
+        if EXEMPT in line or any(EXEMPT in lines[j] for j in range(max(0, i - 3), i - 1)):
+            continue
+        if SAME_LINE.search(line):
+            out.append((rel, i, line.strip()[:160]))
+    for m in NEXT_LINES.finditer(text):
+        line = text[:m.start()].count('\n') + 1
+        if EXEMPT in lines[line - 1] or any(EXEMPT in lines[j] for j in range(max(0, line - 3), line - 1)):
+            continue
+        snippet = m.group(0).strip().split('\n')[0][:160]
+        if not any(f[1] == line for f in out):
+            out.append((rel, line, snippet))
+    return out
+
+
+def self_test():
+    cases = [
+        ('one-line or-create', 'run: |\n  gh release view "$T" >/dev/null 2>&1 || gh release create "$T"\n', 1),
+        ('if-then-create', 'run: |\n  if gh release view "$T" >/dev/null 2>&1; then\n    echo yes\n  else\n    gh release create "$T"\n  fi\n', 1),
+        ('through the helper', 'run: |\n  bash tools/release/release-exists.sh "$T" && rc=0 || rc=$?\n  [ "$rc" = 4 ] && gh release create "$T"\n', 0),
+        ('view only, no create', 'run: |\n  gh release view "$T" --json assets\n', 0),
+        ('excused in place', 'run: |\n  # release-guard-ok: this repository has one release per tag by construction\n  gh release view "$T" >/dev/null 2>&1 || gh release create "$T"\n', 0),
+    ]
+    bad = 0
+    for name, body, want in cases:
+        got = len(findings_for('w.yml', body))
+        ok = got == want
+        print('  %-22s %-3s %s' % (name, got, 'ok' if ok else 'FAILED (wanted %d)' % want))
+        if not ok:
+            bad += 1
+    if bad:
+        print('self-test: FAILED on %d case(s)' % bad)
+        return 1
+    print('self-test: all cases behaved - both two-state shapes fail, the helper passes, a view with no '
+          'create passes, and a recorded reason in place passes')
+    return 0
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    try:
+        listed = subprocess.run(['git', '-C', ROOT, 'ls-files'], capture_output=True, text=True, check=True).stdout
+    except (subprocess.CalledProcessError, OSError):
+        print('COULD-NOT-RUN: git ls-files could not be read, so which files hold a release guard is unknown')
+        return 3
+    files = [f for f in listed.split('\n')
+             if f.endswith(('.sh', '.py', '.mjs', '.yml', '.yaml')) and not f.startswith('tools/ci/lint-')]
+    found, judged_n = [], 0
+    for rel in files:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        if not judged(text):
+            continue
+        judged_n += 1
+        found.extend(findings_for(rel, text))
+    print('release-guard: %d file(s) read, %d judged to create or read a release, %d two-state guard(s)'
+          % (len(files), judged_n, len(found)))
+    for rel, line, snippet in found:
+        print('FAIL: %s:%d creates a release from a guard that cannot tell absent from unreadable :: %s' % (rel, line, snippet))
+    if found:
+        print('FAIL: call tools/release/release-exists.sh instead - exit 0 exists, 4 absent, 3 could-not-read - '
+              'and create only on 4. A 403 read as "absent" is how a tag ends up carrying two releases.')
+        return 1
+    print('PASS: every release guard can tell "absent" from "could not read", and only a literal not-found creates')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

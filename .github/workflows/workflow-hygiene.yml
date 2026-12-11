@@ -1337,6 +1337,25 @@ jobs:
       - name: Every workflow that builds or ships pins the tree it builds, or says why not
         run: python3 tools/ci/lint-build-checkout-pin.py
 
+  release-guard:
+    name: A release guard can tell absent from unreadable
+    # On 11 December a 403 from the API was read as "no such release" by a two-state guard, and LUCID got
+    # an empty duplicate draft. Only a literal not-found may create; everything else is could-not-run.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The shared helper answers three ways, and a 403 is not "absent"
+        run: bash tools/release/release-exists.sh --self-test
+      - name: The rule still catches a planted two-state guard
+        run: python3 tools/ci/lint-release-guard.py --self-test
+      - name: No release is created from a guard that cannot tell absent from unreadable
+        run: python3 tools/ci/lint-release-guard.py
+
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
     # The property no diff can trigger: on 2026-12-11 the hygiene workflow split in two and two readers

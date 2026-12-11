@@ -114,9 +114,17 @@ stamp_of() (
 )
 
 ensure_release() {
-  local tag product version
+  local tag product version rel helper
   tag="$1"; product="$2"; version="$3"
-  gh release view "$tag" >/dev/null 2>&1 && return 0
+  # Three states, not two. `gh release view` failing is not "no release": a 403 reads the same way, and
+  # creating on a 403 is how a tag ends up carrying two releases.
+  helper="$(dirname "$0")/../tools/release/release-exists.sh"
+  bash "$helper" "$tag" && rel=0 || rel=$?
+  case "$rel" in
+    0) return 0 ;;
+    4) ;;   # the only state that may create
+    *) echo "COULD-NOT-RUN: could not read whether $tag exists, so nothing was created - creating it could make a second release carrying the same tag" >&2; return 3 ;;
+  esac
   # A draft with no body: the body is written from the payload once the payload is on it.
   gh release create "$tag" --draft --title "$product Desktop $version"
 }
