@@ -780,3 +780,30 @@ change, and the evidence is a scroll away. It reads as a dead button, and it has
 The fix is a console change (edit, rebuild, deploy, record provenance), not a desktop cut. Order it as:
 re-fetch the runs after a run and prepend the new one, and put the run result above the list or scroll it
 into view.
+
+## A shared NSIS include that does not compile breaks every product's installer, not just the one that changed it
+
+2026-12-11. A marker was added to tools/desktop/shell/nsis/installer-check.nsh on main (46781d0) that
+interpolated `${Silent}` into a FileWrite string. `${Silent}` is a LogicLib compile-time test and cannot
+appear inside a string, so makensis refused the whole script - "Error in macro customInit on macroline
+7" - for every product that builds from the shared shell. It was fixed 12 minutes later (312e3fb).
+
+The audit of that window, because "did anything publish from a broken shell" is the question that
+matters and not "did the file look wrong":
+
+- runs on main between 46781d0 and 312e3fb: 12 hygiene/gate, 12 LUCID web deploy, 6 of the
+  desktop-assemble-smoke workflow file (its own parse bug at that sha, fixed separately at 4351884),
+  3 Desktop assemble smoke, 2 Desktop opening screen, 2 CORTEX Android, 1 Windows self-update.
+- no Desktop release and no product desktop build ran inside the window, so no installer was built
+  from the broken include and nothing published from one.
+- the two runs pinned to 46781d0 that would have built it (Desktop assemble smoke 48791754474,
+  Desktop opening screen 48791754581) were still queued and were cancelled rather than left to go red
+  on a commit already superseded.
+- the one failure in the window, Windows self-update 48791923313, failed in LUCID's own update path:
+  "no update.log ... the app never reached the update code". It installed the previously published
+  LUCID, so it did not build from the broken include either.
+
+The lesson is about the marker's shape, not about NSIS: a change to a shared build script needs a
+compile of one product before it is pushed, because the blast radius is every product and the failure
+shows up in lanes that never touched the file. A cheap local `makensis` compile of one product's script
+would have caught this before the push.
