@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: The tree rebuilds the deployed script
+      - name: The tree joins its sources into the script the deploy bundles
         shell: bash
         run: |
           set -euo pipefail
@@ -78,10 +78,11 @@ jobs:
           d=json.load(open('provenance.json'))['worker']
           b,s=int(sys.argv[1]),sys.argv[2]
           if d['bytes']==b and d['sha256']==s:
-              print('the record already names these bytes')
+              print('note: the record already names these join bytes')
           else:
-              print('STALE RECORD: provenance says %s / %s, this build is %s / %s' % (d['bytes'], d['sha256'], b, s))
-              print('this run moves the record to these bytes after the deploy, and fails if it cannot')
+              # A note, not a refusal: a tree change legitimately moves the join. The refusal belongs to the
+              # bundle check below, where the number is comparable to what production serves.
+              print('note: the join is %s / %s and the record names %s / %s - expected when the tree changed; the bundle check decides' % (b, s, d['bytes'], d['sha256']))
           PY
 
       - name: The bundle this run would upload is the one the record names
@@ -89,6 +90,8 @@ jobs:
         # record therefore holds the BUNDLE's sha, and the only honest comparison is bundle to bundle - the
         # same command the deploy runs, with --dry-run so nothing is uploaded.
         shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
           rm -rf bundlecheck && mkdir -p bundlecheck
@@ -101,16 +104,40 @@ jobs:
           echo "bundle this run would upload: $bytes bytes, sha256 $sha"
           echo "BUNDLE_BYTES=$bytes" >> "$GITHUB_ENV"
           echo "BUNDLE_SHA=$sha" >> "$GITHUB_ENV"
-          python3 - "$bytes" "$sha" <<'PY'
-          import json,sys
-          b,s=int(sys.argv[1]),sys.argv[2]
-          d=json.load(open('../ident-console/provenance.json'))['worker']
-          if d.get('bytes')==b and d.get('sha256')==s:
-              print('the record already names this bundle')
-          else:
-              print('STALE RECORD: provenance says %s / %s, this bundle is %s / %s' % (d.get('bytes'), d.get('sha256'), b, s))
-              print('this run moves the record to these bytes after the deploy, and fails if it cannot')
-          print('built_by:', d.get('built_by','(not recorded)'))
+          # Three numbers, and only one comparison is a verdict. The record must equal what the provider
+          # SERVES: a record that disagrees with production is a lie about production, and this run cannot
+          # account for the bytes it would replace. The tree's bundle differing from the record is normal -
+          # that is what a deploy changes - so that one is printed and not refused.
+          CF="$CF" python3 - "$bytes" "$sha" "$ACCOUNT" "$WORKER" <<'PY'
+          import json, os, sys, hashlib, urllib.request
+          b, s = int(sys.argv[1]), sys.argv[2]
+          account, worker = sys.argv[3], sys.argv[4]
+          d = json.load(open('../ident-console/provenance.json'))['worker']
+          req = urllib.request.Request(
+              'https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/%s' % (account, worker),
+              headers={'Authorization': 'Bearer %s' % os.environ['CF']})
+          try:
+              raw = urllib.request.urlopen(req, timeout=30).read()
+          except Exception as e:
+              print('COULD-NOT-RUN: the live %s script could not be read (%s), so the record was not checked against production' % (worker, e))
+              raise SystemExit(3)
+          # The endpoint answers multipart: headers, a blank line, then the script.
+          i = raw.find(b'\r\n\r\n')
+          live = raw[i + 4:] if i >= 0 else raw
+          j = raw.find(b'\n\n')
+          if i < 0 and j >= 0:
+              live = raw[j + 2:]
+          served_bytes, served_sha = len(live), hashlib.sha256(live).hexdigest()
+          print('record:  %s bytes, %s  (built_by: %s)' % (d.get('bytes'), d.get('sha256'), d.get('built_by', '(not recorded)')))
+          print('served:  %d bytes, %s' % (served_bytes, served_sha))
+          print('this run:%d bytes, %s' % (b, s))
+          if (d.get('bytes'), d.get('sha256')) != (served_bytes, served_sha):
+              print('FAIL: the provenance record does not describe what production serves. record %s / %s, served %d / %s. '
+                    'Nothing is deployed on a record that disagrees with the provider: either the record is stale, or '
+                    'something deployed outside this workflow, and neither can be told apart from here.'
+                    % (d.get('bytes'), d.get('sha256'), served_bytes, served_sha))
+              raise SystemExit(3)
+          print('the record describes production; this run would replace it with %d / %s' % (b, s))
           PY
 
       - name: The live script and its bindings, before
