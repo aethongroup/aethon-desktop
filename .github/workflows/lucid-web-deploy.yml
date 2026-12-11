@@ -12,79 +12,17 @@ on:
   # assert something specific still dispatches, with expect_present and expect_absent required.
   push:
     branches: [main]
-    # A push that changes the site deploys the site. Until 2026-12-11 this was workflow_dispatch only, and
-    # the consequence was measured: every commit after 01:53Z sat undeployed while LUCID site guard went red
-    # eight consecutive runs telling the exact truth. A deploy that happens only when someone remembers
-    # makes "every new version is live" true only on the days someone remembered. A person who wants to
-    # assert something specific still dispatches, with expect_present and expect_absent required.
+    # No path filter. A push that changes the site deploys the site; a push that only moves the version
+    # label does not, and that decision is made inside the workflow by a step that says what it decided.
     #
-    # The site's files are listed one by one rather than as lucid-web/**, because version.json has to be
-    # out of this trigger and `paths` and `paths-ignore` cannot be used together for one event - using
-    # both made the workflow file invalid, and every push in that window started a run that failed
-    # without running a step (48710335641, 48710382448). A version bump moves version.json and the desk
-    # package together before a build of that version exists, so a deploy at that moment would advertise
-    # a version with no installable release behind it, which the check below refuses, correctly. The
-    # label therefore does not deploy itself: the deploy that carries it is dispatched once the build it
-    # names is published, and until then the site keeps the older label - visible, rather than a claim
-    # about a release nobody has. A new top-level site file has to be added to this list; the deploy's
-    # own per-file comparison is what catches a tree that changed without this list changing.
-    paths:
-      - 'lucid-web/404.html'
-      - 'lucid-web/PARITY.md'
-      - 'lucid-web/README.md'
-      - 'lucid-web/_headers'
-      - 'lucid-web/_redirects'
-      - 'lucid-web/_routes.json'
-      - 'lucid-web/_worker.js'
-      - 'lucid-web/aethon-splash.js'
-      - 'lucid-web/app.js'
-      - 'lucid-web/arabic-tracking.js'
-      - 'lucid-web/core/**'
-      - 'lucid-web/datum-mark-glyph.svg'
-      - 'lucid-web/favicon.ico'
-      - 'lucid-web/fonts.css'
-      - 'lucid-web/i18n/**'
-      - 'lucid-web/i18n-src.json'
-      - 'lucid-web/i18n.js'
-      - 'lucid-web/icon-1024.png'
-      - 'lucid-web/icon-180.png'
-      - 'lucid-web/icon-192.png'
-      - 'lucid-web/icon-32.png'
-      - 'lucid-web/icon-512.png'
-      - 'lucid-web/icon-64.png'
-      - 'lucid-web/icon-96.png'
-      - 'lucid-web/icon-maskable-512.png'
-      - 'lucid-web/icon.svg'
-      - 'lucid-web/index.html'
-      - 'lucid-web/l/**'
-      - 'lucid-web/looks.css'
-      - 'lucid-web/looks.js'
-      - 'lucid-web/lucid-ball.webp'
-      - 'lucid-web/lucid-control.js'
-      - 'lucid-web/lucid-device.js'
-      - 'lucid-web/lucid-extras.js'
-      - 'lucid-web/lucid-open-360.mp4'
-      - 'lucid-web/lucid-open-512.mp4'
-      - 'lucid-web/lucid-open.js'
-      - 'lucid-web/lucid-union.js'
-      - 'lucid-web/manifest.webmanifest'
-      - 'lucid-web/native.js'
-      - 'lucid-web/nunito-latin-500.woff2'
-      - 'lucid-web/nunito-latin-700.woff2'
-      - 'lucid-web/redesign.css'
-      - 'lucid-web/styles.css'
-      - 'lucid-web/sw.js'
-      - 'lucid-web/tajawal-arabic-500.woff2'
-      - 'lucid-web/tajawal-arabic-700.woff2'
-      - 'lucid-web/viewer.html'
-      - 'tools/release/site-zip.mjs'
-      - 'tools/release/verify-site.mjs'
-      - 'tools/release/lucid-build-line.mjs'
-      # The workflow file itself. Every other push trigger in this repository lists its own path, which
-      # is why CORTEX, PRISM and the IDENT console each fired on the very commit that added their
-      # trigger. This one did not list itself, so the commit that added it could not fire it and the
-      # trigger's first real test would have been somebody else's next commit.
-      - '.github/workflows/lucid-web-deploy.yml'
+    # Why not a filter: 291a3913 put `paths-ignore` beside `paths`, which GitHub does not allow on one
+    # event, so the workflow file became invalid and every push started a run that died before a step
+    # (48710335641, 48710382448). The fix listed the site's 48 files by hand, which is a list nobody can
+    # check and would have been wrong within a week - the failure being a deploy that silently does not
+    # happen. A filter cannot tell "only the label moved" from "nothing that matters moved" either. So
+    # the trigger fires on every push and the `scope` job below compares the commit the live site says
+    # it is serving (version.json, stamped by the deploy) with this one. The skip is a line in the run,
+    # not an absence - and when the site cannot name its commit the job deploys and says why.
   workflow_dispatch:
     inputs:
       expect_absent:
@@ -117,7 +55,58 @@ concurrency:
   group: lucid-web-deploy
   cancel-in-progress: false
 jobs:
+  # Does this push change anything the site serves? The deploy stamps the commit it shipped into
+  # version.json, which the site already serves and which the hashed tree excludes, so the comparison is
+  # against what is actually deployed rather than against a remembered commit or a run's head.
+  # baseline. A version bump moves lucid-web/version.json and the desk package together before a build
+  # of that version exists; a deploy at that moment would advertise a version with no installable
+  # release behind it, which the check inside `deploy` refuses, correctly. So the label does not
+  # deploy itself, and this job is where that is decided and printed.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - id: decide
+        name: Does this push change anything the site serves
+        run: |
+          set -euo pipefail
+          yes() { echo "deploy=yes" >> "$GITHUB_OUTPUT"; echo "reason=$1" >> "$GITHUB_OUTPUT"; echo "DEPLOY: $1"; }
+          no()  { echo "deploy=no"  >> "$GITHUB_OUTPUT"; echo "reason=$1" >> "$GITHUB_OUTPUT"; echo "NOT DEPLOYING: $1"; }
+          if [ "${{ github.event_name }}" != "push" ]; then yes "a dispatch always deploys: a person asked for it"; exit 0; fi
+          LIVE=""
+          LIVE=$(curl -sS --max-time 20 https://lucid-aethon.pages.dev/version.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit','') or '')" 2>/dev/null || true)
+          echo "the live site says it is serving commit '$LIVE'"
+          if [ -z "$LIVE" ]; then yes "the live site could not name the commit it serves, so nothing can be compared and this deploys"; exit 0; fi
+          if ! git cat-file -e "${LIVE}^{commit}" 2>/dev/null; then git fetch -q origin "$LIVE" 2>/dev/null || true; fi
+          if ! git cat-file -e "${LIVE}^{commit}" 2>/dev/null; then yes "the commit the live site serves ($LIVE) is not in this clone, so nothing can be compared and this deploys"; exit 0; fi
+          CHANGED=$(git diff --name-only "$LIVE" "${{ github.sha }}" | sed '/^$/d')
+          echo "changed since the deployed commit:"; printf '%s\n' "$CHANGED"
+          # What needs a deploy: anything under lucid-web except the label, the three tools the site is
+          # built and verified with, and this workflow file itself (a trigger edit is exercised here).
+          NEED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | grep -v -E '^lucid-web/version\.json$' || true)
+          TOOLS=$(printf '%s\n' "$CHANGED" | grep -E '^(tools/release/(site-zip|verify-site|lucid-build-line)\.mjs|\.github/workflows/lucid-web-deploy\.yml)$' || true)
+          if [ -n "$NEED$TOOLS" ]; then
+            yes "the push changes what the site serves: $(printf '%s %s' "$NEED" "$TOOLS" | tr '\n' ' ' | cut -c1-300)"
+          else
+            # Two different "nothing to do"s, and the message says which: a label that must wait for its
+            # release, and a push that never touched the site at all.
+            SERVED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | sed '/^$/d' || true)
+            if [ -n "$SERVED" ] && [ "$SERVED" = "lucid-web/version.json" ]; then
+              no "only the version label moved (lucid-web/version.json); nothing else the site serves changed, so the label lands with the release rather than advertising a build nobody has"
+            else
+              no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
+            fi
+          fi
   deploy:
+    needs: [scope]
+    if: needs.scope.outputs.deploy == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -198,6 +187,23 @@ jobs:
           set -e
           V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
+
+      - name: version.json names the commit this deploy ships
+        # The scope job decides whether a push deploys by comparing the commit the live site says it
+        # serves with the one being pushed. Nothing on the site carried that before: build.json does not
+        # exist (404), and version.json's build id is a hash of the tree, not a commit. version.json is
+        # excluded from the hashed tree, so stamping a commit into it moves no build id - which is why it
+        # is the right place for it. Written after every check that reads this file and before the upload.
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os
+          p = 'lucid-web/version.json'
+          d = json.load(open(p))
+          d['commit'] = os.environ['GITHUB_SHA']
+          open(p, 'w').write(json.dumps(d, indent=2) + '\n')
+          print('version.json now names commit', d['commit'])
+          PY
 
       - name: What this deploy is supposed to change
         env:
