@@ -589,9 +589,14 @@ async function main() {
   const treeCells = offeredCells + declaredOnlyCells;
   console.log('\ndebt, offered set   : ' + offeredCells + ' cell(s) short across ' + offeredShort + ' of ' + offeredList.length + ' locale(s) the picker offers');
   console.log('debt, whole tree    : ' + treeCells + ' cell(s) short across ' + (offeredShort + declaredOnly.length) + ' of ' + codes.length + ' declared locale(s), including ' + declaredOnlyCells + ' cells in ' + notOffered.length + ' pack(s) the picker does not offer');
+  /* Named here, detailed once below. This block used to print the same lines the failure list prints
+     again at the end, so a report carried every declared-only pack twice: a reader counting them counted
+     `ar` as two locales, and two lanes could argue 61 against 62 without either being wrong about the
+     packs. The count is what this block is for; the per-locale line belongs in the one list a reader
+     greps. */
   if (declaredOnly.length) {
-    console.log('\ndeclared but not offered, and still shipped (' + declaredOnly.length + '):');
-    for (const d of declaredOnly) console.log('  - ' + d);
+    console.log('\ndeclared but not offered, and still shipped (' + declaredOnly.length + '): '
+      + notOffered.join(', ') + ' - each one appears once, in the list below.');
   }
 
   if (failures.length || declaredOnly.length) {
