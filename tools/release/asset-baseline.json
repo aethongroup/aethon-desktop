@@ -18169,6 +18169,16 @@
       }
     }
   },
+  "setup-kit-bytes-v3": {
+    "published": "2026-12-11T07:42:39Z",
+    "assets": {
+      "aethon-setup-kit-v3.tgz": {
+        "sha256": "a14eed30fedb4cfd035ddf362a221f707d2bf58759eb026c5a3cb30308a8e86f",
+        "size": 70769,
+        "created": "2026-12-11T07:42:42Z"
+      }
+    }
+  },
   "setup-kit-v2": {
     "published": "2026-12-06T01:49:44Z",
     "assets": {
