@@ -562,6 +562,10 @@ svg.ic{stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #appbar b{font-weight:800}#appbar i{font-style:normal;color:var(--muted);font-size:11px}
 #appbar .ab-orb{width:18px;height:18px;border-radius:50%;background:center/cover url(icon-96.png);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 50%,transparent)}
 .plat-darwin #appbar{padding-left:84px}
+#appbar .ab-title{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+  pointer-events:none;white-space:nowrap}
+/* Centred, not beside the traffic lights (his rule, 11 Dec). Nothing else about the bar moves: the dots
+   keep their place, their colours and their size, and the bar keeps its height. */
 #appbar .ab-sp{flex:1}
 #appbar .ab-dots{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;gap:8px;direction:ltr;-webkit-app-region:no-drag}
 #appbar .ab-dot{flex:0 0 12px;width:12px;height:12px;min-width:12px;max-width:12px;align-self:center;border-radius:50%;border:0;padding:0;cursor:pointer;-webkit-app-region:no-drag;transition:filter .15s,transform .1s}
