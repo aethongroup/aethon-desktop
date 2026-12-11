@@ -62,7 +62,13 @@ jobs:
           sed -e "s/__BG__/${{ matrix.background }}/" -e "s/__FG__/$FG/" > /tmp/fx/renderer/index.html <<'HTML'
           <!doctype html><html><head><meta charset="utf-8"><title>fixture</title>
           <style>html,body{margin:0;height:100%;font:16px system-ui;background:__BG__;color:__FG__}
-          #s{height:100%;display:flex;align-items:center;justify-content:center;opacity:0}
+          /* A panel, not one line of text. The page used to be a single 16px line - 0.13% of the window,
+             under the classifier's 0.2% blank floor - so a screen frame that really was showing the page
+             read as blank, and the row could never go green on this renderer whatever the product did.
+             A bordered panel covering most of the window cannot be mistaken for an empty one, and it
+             cannot be mistaken for the splash either: the splash is a compact mark at the centre. */
+          #s{position:absolute;inset:16% 10%;display:flex;align-items:center;justify-content:center;
+             border:3px solid __FG__;font-size:28px;opacity:0}
           </style></head><body><div id="s">the page has arrived</div>
           <script>setTimeout(function(){document.getElementById('s').style.opacity=1},900)</script>
           </body></html>
@@ -82,7 +88,7 @@ jobs:
         run: |
           set -uo pipefail
           sudo apt-get update -qq >/dev/null 2>&1 || true
-          sudo apt-get install -y -qq xvfb ffmpeg >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq xvfb ffmpeg x11-utils >/dev/null 2>&1 || true
           command -v Xvfb >/dev/null || { echo "COULD-NOT-RUN: Xvfb is not on this image, so no display to record"; exit 3; }
           command -v ffmpeg >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is not on this image, so no frames were captured"; exit 3; }
           # Electron is fetched before anything is recorded. On the first run of this workflow the
@@ -111,7 +117,11 @@ jobs:
           ffmpeg -loglevel error -f x11grab -framerate 60 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
           FF=$!
           sleep 1
-          ( cd /tmp/pkg && npx --yes electron@31.0.0 --no-sandbox . >/tmp/app.log 2>&1 ) &
+          # Ask X itself, once a second, whether a window is mapped and at what size. Pixels can only say
+          # "nothing is on the screen"; this says whether the server ever knew about a window, which is the
+          # difference between a window that never mapped and one that mapped and was never presented.
+          ( for i in $(seq 1 12); do sleep 1; { echo "--- t=${i}s"; DISPLAY=:99 xwininfo -root -tree 2>&1 | head -20; } >>/tmp/wintree.txt; done ) &
+          ( cd /tmp/pkg && DATUM_WIN_FRAMES=0 npx --yes electron@31.0.0 --no-sandbox . >/tmp/app.log 2>&1 ) &
           APP=$!
           wait $FF
           kill $APP 2>/dev/null || true
@@ -125,7 +135,7 @@ jobs:
           find "$HOME/.config" /tmp -maxdepth 3 -name '*main-crash.log' 2>/dev/null | while read -r f; do
             echo "== $f"; tail -5 "$f"; done || true
           echo "--- was a window ever mapped"
-          if command -v xwininfo >/dev/null; then DISPLAY=:99 xwininfo -root -tree 2>/dev/null | head -20; else echo "NOTE: xwininfo is not on this image"; fi
+          if command -v xwininfo >/dev/null; then cat /tmp/wintree.txt 2>/dev/null || echo "NOTE: no window tree was sampled"; else echo "NOTE: xwininfo is not on this image"; fi
           echo "--- the app process"
           wait $APP 2>/dev/null || true; echo "app exit status (0 = still running when the capture ended)"
           # Electron's own picture of each window, if it wrote one: the X11 frame and this disagreeing

@@ -189,12 +189,33 @@ function showSplash() {
     console.error('opening screen failed to load: ' + code + ' ' + desc + ' ' + url);
     dropSplash();
   });
-  splash.loadFile(splashPath, { query: { bg: BACKGROUND } })
+  // The product's background is baked into a copy rather than handed over in the query string. A file
+  // URL with a query failed to load in one dispatch out of two - ERR_FAILED (-2) on
+  // splash.html?bg=%2305070f in run 48768113577, EON dark, while LUCID loaded and painted from the same
+  // file in the same run - and the renderer page, which is a plain file URL with no query, loaded every
+  // time. Baking it in leaves the splash loading the same shape as the page that never fails, and it
+  // keeps this file one file.
+  const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(BACKGROUND)) ? BACKGROUND : '#05070f';
+  const runtimeSplash = path.join(__dirname, 'splash-runtime.html');
+  const loadSplash = (file) => splash.loadFile(file);
+  let splashFile = splashPath;
+  try {
+    fs.writeFileSync(runtimeSplash, fs.readFileSync(splashPath, 'utf8')
+      .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg));
+    splashFile = runtimeSplash;
+  } catch (e) {
+    console.error('opening screen: could not prepare the runtime copy, loading the packaged one (' + e.message + ')');
+  }
+  loadSplash(splashFile)
     .catch((e) => {
-      // A splash that cannot load must not sit there as a white rectangle: that is worse than no splash
-      // at all, and it is what shipped in run 48762711168 because assemble.mjs did not copy this file.
-      console.error('opening screen could not be loaded: ' + (e && e.message));
-      dropSplash();
+      // One retry, then gone. A splash that cannot load must not sit there as a white rectangle: that is
+      // worse than no splash at all, and it is what shipped in run 48762711168 because assemble.mjs did
+      // not copy this file.
+      console.error('opening screen could not be loaded: ' + (e && e.message) + ' - retrying once with ' + splashPath);
+      return loadSplash(splashPath).catch((e2) => {
+        console.error('opening screen could not be loaded twice: ' + (e2 && e2.message) + ', so none is shown');
+        dropSplash();
+      });
     });
 }
 
@@ -288,15 +309,19 @@ function create() {
   // A frame-by-frame picture of the window itself, not of the screen: a blank window with a live
   // renderer and a blank window with a dead one look the same in a screen recording, and this is the
   // instrument that tells them apart (LUCID stays blank for twelve seconds and nobody knows which yet).
-  const shots = setInterval(() => {
+  // Switchable, because a capture every 400ms is an instrument that touches the thing it measures.
+  // DATUM_WIN_FRAMES=0 turns it off so a run can ask whether the window reaches the screen without the
+  // capture in the way - the first run that had this series is also the first run where the window
+  // stopped presenting, and one variable at a time is the only way to know which of the two did it.
+  const shots = process.env.DATUM_WIN_FRAMES === '0' ? null : setInterval(() => {
     if (win.isDestroyed()) return;
     const n = String(Math.round((Date.now() - createdMs) / 400)).padStart(2, '0');
     win.webContents.capturePage().then((img) => {
       try { fs.writeFileSync(path.join(__dirname, 'win-' + n + '.png'), img.toPNG()); } catch (e) {}
     }).catch(() => {});
   }, 400);
-  setTimeout(() => clearInterval(shots), 8000);
-  win.on('closed', () => { clearTimeout(cap); clearInterval(shots); dropSplash(); });
+  if (shots) setTimeout(() => clearInterval(shots), 8000);
+  win.on('closed', () => { clearTimeout(cap); if (shots) clearInterval(shots); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
 }

@@ -86,7 +86,14 @@ function classify(img, bg) {
     }
   }
   const frac = off / total;
-  if (frac < 0.002) return { kind: 'blank', frac };
+  // The blank floor: less than 0.2% of the sampled grid differs from the product's background, which
+  // means nothing is drawn at all. The number is a floor for "nothing", not a description of a page, and
+  // it was measured against a fixture page that was one 16px line - 0.13% of the window - so a frame
+  // that was really showing the page read as blank and the row could not go green on this renderer
+  // (run 48768113577). The fixture now draws a bordered panel covering most of the window, and the floor
+  // stays where it is because all it has to separate is nothing from something.
+  const BLANK_FLOOR = 0.002;
+  if (frac < BLANK_FLOOR) return { kind: 'blank', frac };
   // The display around the window is not the product's background, so a frame is also blank when one
   // colour covers all but a sliver of it: that is an empty desktop, which is what a capture sees
   // before the app maps a window, and calling it "page" would hide a real gap.
