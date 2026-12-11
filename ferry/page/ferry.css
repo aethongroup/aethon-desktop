@@ -549,6 +549,22 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
 
 /* On a phone the address gets the whole width: an IP split across two lines is a number nobody
  * can read out loud to the other machine. The QR moves under it instead of squeezing it. */
+/* The smallest phones still sold (320x568) and any language taller than English: the drop zone is
+ * the one block that can lose its illustration and its second line without losing a way to send a
+ * file. Measured 2026-12-11: Arabic at 320x568 was 638px of content in a 568px screen with the
+ * footer entirely below the fold, which is the same silent overflow as the original complaint. */
+@media (max-height: 600px) {
+  .wrap, main { gap: 8px; }
+  .addr-card { padding: 8px 10px; }
+  .drop-icon { display: none; }
+  .drop-sub { display: none; }
+  .drop { padding: 6px 10px; }
+  .drop-title { font-size: 14px; }
+  .drop-btns { margin-top: 4px; }
+  .queue-empty { font-size: 11.5px; }
+  footer { padding-top: 2px; }
+}
+
 @media (max-width: 560px) {
   .addr-card { flex-direction: column; align-items: stretch; padding: 14px; gap: 10px; }
   .addr-qr { align-self: center; width: 128px; height: 128px; padding: 8px; border-radius: 14px; order: 2; }
@@ -556,6 +572,69 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
   .addr-hint { font-size: 12px; }
   .addr-actions { margin-top: 10px; }
 }
+
+/* Short screens: the phone is wide enough for the layout but not tall enough for it. Measured
+ * 2026-12-11 at 360x640: the document was 771px for a 640px screen and the "Choose files" button was
+ * cut in half at the fold - which reads as "the screen is not complete", because it is not. The
+ * vertical rhythm gives way first, then the QR, so the address, the tabs and both buttons stay on
+ * screen. Nothing is hidden: the footer still follows the content, the page still scrolls if a
+ * person's own font size pushes it over. */
+@media (max-height: 720px) {
+  .wrap, main { gap: 10px; }
+  .addr-card { padding: 12px 14px; gap: 8px; }
+  .addr-qr { width: 72px; height: 72px; padding: 5px; }
+  .addr-hint { font-size: 12px; }
+  .addr-actions { margin-top: 8px; }
+  .tabs { margin-top: 2px; }
+  .drop { padding: 14px 16px; }
+  .drop-btns { margin-top: 8px; }
+  footer { padding-top: 6px; }
+}
+
+/* Under 700px the QR goes entirely and the rhythm tightens again: it is the largest thing on a short
+ * screen and the least needed there - a person reading the address off this phone is not scanning it
+ * with the same phone, and the "QR code" button still opens it full size. Everything a person needs
+ * to move a file then fits without scrolling, and the footer sits above the fold instead of below it.
+ * Nothing is hidden that the screen needs: the footer still follows the content, and the page still
+ * scrolls if someone's own font size pushes it over. */
+/* The inline QR gives way first, on one plain rule that does not depend on the language: under
+ * 800px of height it is not drawn, and the "QR code" button still opens it full size. Arabic runs
+ * taller than English in every block below it, so a threshold tuned on English alone left an
+ * Arabic screen 59px over at 360x780 with the footer silently gone. */
+@media (max-height: 800px) {
+  .addr-qr { display: none; }
+}
+
+@media (max-height: 700px) {
+  .addr-hint { display: none; }
+  .addr-card { padding: 10px 12px; gap: 6px; }
+  .addr-actions { margin-top: 6px; }
+  .tabs { padding: 3px; }
+  .drop { padding: 8px 12px; }
+  .drop-icon { width: 26px; height: 26px; }
+  .drop-title { font-size: 15px; }
+  .drop-hint { font-size: 12px; }
+  .drop-btns { margin-top: 6px; }
+  footer { padding-top: 4px; font-size: 11px; }
+}
+
+/* ---- the access sheet: the screen that says what FERRY touches ----
+ * Plain sentences, one idea per block, no permission names dressed up as choices. The state chip is
+ * the only coloured thing: it is the answer the phone actually gave. */
+.perm { display: flex; flex-direction: column; gap: 14px; padding-bottom: 10px; }
+.perm-sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.perm-sec { display: flex; flex-direction: column; gap: 5px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+.perm-h { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+html[dir="rtl"] .perm-h { letter-spacing: 0; }
+.perm-p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+.perm-ask { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--glass-line); background: var(--glass-2); }
+.perm-ask-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.perm-name { font-size: 14px; font-weight: 650; }
+.perm-chip { font-size: 11.5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--ink-dim); }
+.perm-chip.is-ok { color: var(--ok); border-color: rgba(75,224,138,.45); background: rgba(75,224,138,.12); }
+.perm-chip.is-warn { color: var(--accent-2); border-color: rgba(255,196,107,.45); background: rgba(255,196,107,.12); }
+.perm-chip.is-none { color: var(--ink-dim); }
+.perm-ask .btn { align-self: flex-start; }
 
 /* Desktop shell: the window's traffic lights are top-left, so the product name sits on the far
  * side of the page bar instead of under them. Same elements, same colours, other side. */

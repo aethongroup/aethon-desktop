@@ -5,17 +5,38 @@ const PORT = 8796, BASE = 'http://127.0.0.1:' + PORT;
 const s = spawn(process.execPath, ['engine/node/ferry-server.js','--port',String(PORT),'--bind','127.0.0.1','--data','/tmp/flang'], {stdio:'ignore'});
 await new Promise(r=>setTimeout(r,900));
 const idx = JSON.parse(fs.readFileSync('page/i18n/index.json','utf8'));
-let served = 0, bad = [];
+let served = 0, bad = [], short = [];
+const EN_KEYS = (() => {
+  const src = fs.readFileSync('page/ferry.js', 'utf8');
+  const start = src.indexOf('var EN = {');
+  let i = src.indexOf('{', start), depth = 0, end = -1;
+  for (let j = i; j < src.length; j++) {
+    if (src[j] === '{') depth++;
+    else if (src[j] === '}') { depth--; if (!depth) { end = j + 1; break; } }
+  }
+  const block = src.slice(i, end), out = [];
+  const re = /^\s{4}([A-Za-z_][\w]*)\s*:\s*'/gm;
+  let m;
+  while ((m = re.exec(block))) out.push(m[1]);
+  return out;
+})();
 for (const L of idx.languages) {
   if (L.code === 'en') { served++; continue; }
   const res = await fetch(BASE + '/i18n/' + L.code + '.json');
   if (res.status !== 200) { bad.push(L.code + ' HTTP ' + res.status); continue; }
   const pack = await res.json();
-  const missing = Object.keys(pack).filter(k => k !== '_meta' && !pack[k]);
-  if (missing.length) bad.push(L.code + ' missing ' + missing.length);
+  const empty = Object.keys(pack).filter(k => k !== '_meta' && !pack[k]);
+  if (empty.length) bad.push(L.code + ' empty ' + empty.length);
   else served++;
+  /* An empty value is not the only way a pack fails to be a translation: a key the page asks for
+   * and the pack has never heard of falls back to English silently. That is how a screen ships in
+   * 98 languages with one of them in English, so it is counted here. */
+  const gone = EN_KEYS.filter(k => !pack[k]);
+  if (gone.length) short.push(L.code + ' ' + gone.length + ' (' + gone.slice(0, 3).join(',') + ')');
 }
 console.log('packs served by the engine: ' + served + '/' + idx.languages.length + (bad.length ? '  problems: ' + bad.join(', ') : ''));
+if (short.length) console.log('FAIL  ' + short.length + ' packs are short of keys the page asks for: ' + short.join(' | '));
+else console.log('ok    every pack carries every key the page asks for (' + EN_KEYS.length + ')');
 const b = await puppeteer.launch({executablePath:'/opt/google/chrome/google-chrome', headless:true, args:['--no-sandbox','--disable-dev-shm-usage']});
 const p = await b.newPage();
 const errs = [];

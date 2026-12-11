@@ -67,6 +67,28 @@
     clearing: 'Clearing',
     clearShare: 'Stop offering',
     versionLabel: 'Version',
+    permEntry: 'Access',
+    permTitle: 'What FERRY can reach',
+    permSub: 'Everything this app touches, in one place, in plain words.',
+    permReachTitle: 'What it can reach',
+    permReach: 'The files and folders you choose yourself, one transfer at a time, from the picker the phone shows you. It sees only what you chose. A file you offer stays in FERRY until you stop offering it.',
+    permNoReachTitle: 'What it cannot reach',
+    permNoReach: 'Everything else. It cannot open your photos, your Downloads, or the folders of another app, and it cannot list what is on the device. No setting in FERRY widens this: the picker is the only door, and you are the one who opens it.',
+    permAskTitle: 'What it asks you for',
+    permNotifName: 'Notifications',
+    permNotifWhy: 'So a finished transfer or an arriving file can tell you while you are in another app. Without it FERRY still works: you see the result when you come back.',
+    permNotifAskable: 'Not asked yet',
+    permNotifGranted: 'Allowed',
+    permNotifDenied: 'Not allowed',
+    permNotifBlocked: 'Blocked in Android settings',
+    permNotifNotNeeded: 'Not needed on this version of Android',
+    permAskNow: 'Ask now',
+    permOpenSettings: 'Open settings',
+    permNoAsk: 'Nothing to ask here. In a browser, the browser itself asks where a file should be saved.',
+    permNeverTitle: 'What it never asks for',
+    permNever: 'Camera, microphone, contacts, location, phone calls, text messages, calendar. None of them are in the app.',
+    permUsesTitle: 'What it uses without asking',
+    permUses: 'The network, because this phone is the server the other device connects to; and keeping the device awake during a transfer, so a long one survives the screen going off. Neither is a choice FERRY offers you, and neither one reaches the internet.',
     noAddress: 'No network address yet. Turn on the hotspot and try again.',
     themeSystem: 'System',
     themeDark: 'Dark',
@@ -84,6 +106,8 @@
     langs: [],
     queue: [],
     running: false,
+    perm: null,
+    permOpen: false,
     ready: false
   };
 
@@ -212,6 +236,9 @@
     if (chip) chip.textContent = state.lang.split('-')[0].toUpperCase();
     var drop = $('drop');
     if (drop) drop.setAttribute('aria-label', T('chooseFiles'));
+    var pb = $('btnPerm');
+    if (pb) { pb.setAttribute('aria-label', T('permEntry')); pb.setAttribute('title', T('permEntry')); }
+    if (state.permOpen) renderPerm();
     var p = document.querySelector('.foot a[href^="privacy"]');
     var t = document.querySelector('.foot a[href^="terms"]');
     var ar = state.lang.split('-')[0] === 'ar';
@@ -293,7 +320,95 @@
   }
 
   function openSheet() { $('sheet').hidden = false; }
-  function closeSheet() { $('sheet').hidden = true; }
+  function closeSheet() { $('sheet').hidden = true; state.permOpen = false; }
+
+  /* ------------------------------------------------------------------ access
+   *
+   * The screen the phone was missing. It says what FERRY can reach (what you pick), what it cannot
+   * (the rest of the device), and the one thing it may ask for - notifications - with the real
+   * Android prompt behind a button and the real answer shown next to it. Anything the app merely
+   * declares is described for what it is, not dressed up as a choice nobody is making.
+   */
+
+  function permState() {
+    var st = { sdk: 0, notifications: 'notneeded', native: false };
+    try {
+      if (window.FerryNative && window.FerryNative.permState) {
+        var got = JSON.parse(window.FerryNative.permState());
+        if (got && got.notifications) { st = got; st.native = true; }
+      }
+    } catch (e) {}
+    return st;
+  }
+
+  /* The app calls this after the system dialog is answered or the person comes back from settings,
+   * so the chip tells the truth without a reload. */
+  window.FerryPerm = function (p) {
+    if (p && p.notifications) state.perm = p;
+    if (state.permOpen) renderPerm();
+  };
+
+  function permSection(titleKey, bodyKey) {
+    var sec = el('section', 'perm-sec');
+    sec.appendChild(el('h3', 'perm-h', T(titleKey)));
+    sec.appendChild(el('p', 'perm-p', T(bodyKey)));
+    return sec;
+  }
+
+  function renderPerm() {
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var wrap = el('div', 'perm');
+    wrap.appendChild(el('p', 'perm-sub', T('permSub')));
+    wrap.appendChild(permSection('permReachTitle', 'permReach'));
+    wrap.appendChild(permSection('permNoReachTitle', 'permNoReach'));
+
+    var st = state.perm || permState();
+    var ask = el('section', 'perm-sec');
+    ask.appendChild(el('h3', 'perm-h', T('permAskTitle')));
+    if (!st.native) {
+      ask.appendChild(el('p', 'perm-p', T('permNoAsk')));
+    } else {
+      var row = el('div', 'perm-ask');
+      var top = el('div', 'perm-ask-top');
+      top.appendChild(el('span', 'perm-name', T('permNotifName')));
+      var chip = el('span', 'perm-chip');
+      var act = null;
+      var n = st.notifications;
+      if (n === 'granted') { chip.className = 'perm-chip is-ok'; chip.textContent = T('permNotifGranted'); }
+      else if (n === 'blocked') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifBlocked'); act = T('permOpenSettings'); }
+      else if (n === 'denied') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifDenied'); act = T('permAskNow'); }
+      else if (n === 'askable') { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifAskable'); act = T('permAskNow'); }
+      else { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifNotNeeded'); }
+      top.appendChild(chip);
+      row.appendChild(top);
+      row.appendChild(el('p', 'perm-p', T('permNotifWhy')));
+      if (act) {
+        var b = el('button', 'btn tiny', act);
+        b.type = 'button';
+        on(b, 'click', function () {
+          try {
+            if (n === 'blocked' && window.FerryNative.openNotificationSettings) window.FerryNative.openNotificationSettings();
+            else if (window.FerryNative.askNotifications) window.FerryNative.askNotifications();
+          } catch (e) {}
+        });
+        row.appendChild(b);
+      }
+      ask.appendChild(row);
+    }
+    wrap.appendChild(ask);
+    wrap.appendChild(permSection('permNeverTitle', 'permNever'));
+    wrap.appendChild(permSection('permUsesTitle', 'permUses'));
+    body.appendChild(wrap);
+  }
+
+  function openPermSheet() {
+    $('sheetTitle').textContent = T('permTitle');
+    state.permOpen = true;
+    state.perm = permState();
+    renderPerm();
+    openSheet();
+  }
 
   /* ------------------------------------------------------------------ QR */
 
@@ -780,6 +895,7 @@
   function wire() {
     on($('btnTheme'), 'click', cycleMode);
     on($('btnLang'), 'click', openLangSheet);
+    on($('btnPerm'), 'click', openPermSheet);
     on($('sheetClose'), 'click', closeSheet);
     on($('sheetBg'), 'click', closeSheet);
     on($('btnQr'), 'click', showQRSheet);

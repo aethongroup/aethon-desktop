@@ -237,10 +237,37 @@ public class MainActivity extends Activity {
     private void askForNotifications() {
         try {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("notifAsked", true).apply();
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
             }
         } catch (Throwable t) {
             android.util.Log.e("FERRY", "notification permission request failed: " + t, t);
+        }
+    }
+
+    /** The page owns the access screen, so it is told the answer the moment the phone gives one. */
+    private void pushPermState() {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (web == null) return;
+                String json;
+                try {
+                    json = new Bridge().permState();
+                } catch (Throwable t) {
+                    return;
+                }
+                web.evaluateJavascript("window.FerryPerm && window.FerryPerm(" + json + ")", null);
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == 7) {
+            android.util.Log.i("FERRY", "notification permission answer: "
+                    + (results != null && results.length > 0 ? results[0] : -1));
+            pushPermState();
         }
     }
 
@@ -274,6 +301,12 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        pushPermState();
     }
 
     @Override
@@ -366,6 +399,63 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String platform() { return "android"; }
+
+        /* The access screen asks the phone what it actually decided, never what the page assumes.
+         * granted  - the system says yes
+         * askable  - never asked, so the dialog can still appear
+         * denied   - asked and refused, but Android will still show the dialog
+         * blocked  - refused for good: only the system settings can change it now
+         * notneeded- this Android predates the runtime permission, nothing to ask */
+        @JavascriptInterface
+        public String permState() {
+            String n;
+            if (Build.VERSION.SDK_INT < 33) {
+                n = "notneeded";
+            } else if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                n = "granted";
+            } else if (!getPreferences(MODE_PRIVATE).getBoolean("notifAsked", false)) {
+                n = "askable";
+            } else if (shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
+                n = "denied";
+            } else {
+                n = "blocked";
+            }
+            return "{\"sdk\":" + Build.VERSION.SDK_INT + ",\"notifications\":\"" + n + "\"}";
+        }
+
+        /* The one real prompt this app has. The answer comes back through onRequestPermissionsResult. */
+        @JavascriptInterface
+        public void askNotifications() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (Build.VERSION.SDK_INT < 33) { pushPermState(); return; }
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("notifAsked", true).apply();
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                }
+            });
+        }
+
+        /* A permission refused for good cannot be asked again from inside the app: the honest button
+         * is the one that opens the screen where it can be changed. */
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(i);
+                    } catch (Throwable t) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Throwable t2) {
+                            android.util.Log.e("FERRY", "could not open notification settings: " + t2, t2);
+                        }
+                    }
+                }
+            });
+        }
 
         @JavascriptInterface
         public String version() { return FerryService.version(MainActivity.this); }
