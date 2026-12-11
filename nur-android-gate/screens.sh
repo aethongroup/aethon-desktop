@@ -112,16 +112,21 @@ tap_text() {
   adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/w.xml > /tmp/w.xml 2>/dev/null || true
   local CO
-  CO=$(python3 - /tmp/w.xml "$1" <<'PY'
+  CO=$(python3 - /tmp/w.xml "$1" "${2:-sub}" <<'PY'
 import sys, re, xml.etree.ElementTree as ET
 try:
     root = ET.parse(sys.argv[1]).getroot()
 except Exception:
     sys.exit(1)
-want = sys.argv[2].lower(); best = None
+want = sys.argv[2].lower(); mode = sys.argv[3] if len(sys.argv) > 3 else 'sub'; best = None
 for n in root.iter('node'):
     t = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip().lower()
-    if want and want in t:
+    # 'exact' matches a node whose own label IS the word. Run 25's English EON walk tapped "Create" and the
+    # form never opened: the first node containing that word was the sentence "No entities yet. Create the
+    # first one.", not the Create tab. The Arabic walk passed because its nav word (إنشاء) does not appear in
+    # that sentence, which is the sort of accident a walk should not depend on.
+    hit = (t == want) if mode == 'exact' else (bool(want) and want in t)
+    if hit:
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
         if not m: continue
         x1, y1, x2, y2 = map(int, m.groups())
@@ -248,6 +253,12 @@ echo "=== the walk"
 while IFS= read -r step <&3; do
   case "$step" in
     ""|\#*) continue ;;
+    tapexact\ *) # tapexact <text>: the node whose own label is exactly this word, for a nav item whose
+                 # word also appears in a sentence on the same screen.
+                 if tap_text "${step#tapexact }" exact >/dev/null; then sleep 4; else
+                   echo "  MISS: '${step#tapexact }' (exact) is not on this screen. The walk stops here rather than photographing whatever is on the glass next."
+                   WALK_FAILED=1; WALK_MISS="${step#tapexact } (exact)"; break
+                 fi ;;
     tap\ *) # A miss stops the walk. It used to print MISS and carry on, so every step after the miss
             # photographed whatever happened to be on the glass and four frames of the console landing page
             # were captured as evidence of screens that were never opened (IDENT, 10 Dec). A set that is

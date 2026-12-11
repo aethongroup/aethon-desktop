@@ -4,12 +4,11 @@
 swipe up 400
 sleep 2
 shot eon-01|STARTER EONS|EON's ready-made entities, the content it ships with
-tap Create
+# tapexact, not tap: "Create" also appears in the sentence "No entities yet. Create the first one.", and
+# a substring tap found that sentence first and left the form unopened. The nav item's own label is exactly
+# "Create".
+tapexact Create
 sleep 4
-# A diagnostic dump, deliberately not a frame: its marker matches nothing, so it is dropped, but the window
-# dump it writes is what says what the English Create screen actually shows. The Arabic walk reaches the
-# name field and the English one does not, and a guess about why is not worth another blind attempt.
-shot eon-probe|__diagnostic__|what the English Create screen shows, kept only as a dump
 tap Name
 sleep 1
 type Northwind
