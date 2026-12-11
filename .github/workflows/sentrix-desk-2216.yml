@@ -354,7 +354,7 @@ jobs:
           # What the host actually writes, and the only place the wizard's behaviour is visible from outside: it
           # recorded the language it was told to install with, and that is the language the person would get. A
           # wizard that clicked the wrong row, or slept past the row, shows up here as the wrong tag.
-          if ($hlog -notmatch ('wizard lang ' + $want + ' dir ')) { throw "run $i: the host log does not show the wizard reaching Install with language $want - it recorded: $($hlog -replace '\s+',' ')" }
+          if ($hlog -notmatch ('wizard lang ' + $want + ' dir ')) { throw "run ${i}: the host log does not show the wizard reaching Install with language $want - it recorded: $($hlog -replace '\s+',' ')" }
             $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
             if (-not $shots) { throw "run $i has no done screenshot" }
             foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
@@ -393,7 +393,7 @@ jobs:
           Write-Host "--- host log"; Write-Host $hlog
           Write-Host ("exit code " + $p.ExitCode + " after " + [math]::Round($sw.Elapsed.TotalSeconds,1) + " s")
           if ($p.ExitCode -eq 0) { throw "the wizard gave up on the folder check and the process still reported success (exit 0)" }
-          if ($hlog -notmatch 'auto failed: folder') { throw "no 'auto failed: folder' line in the host log" }
+          if ($hlog -notmatch 'AUTO FAILED \(folder\)') { throw "the host log does not carry the wizard's own failure line, 'AUTO FAILED (folder)' - it recorded: $($hlog -replace '\s+',' ')" }
           # "auto wait gave up after N ms" is written by the wizard with console.log, so it lives in the WebView
           # console and never reaches the host log. The deadline is still measured, by the clock: a run that gave
           # up instantly and a run that waited the deadline are different, and only one of them is the behaviour.
