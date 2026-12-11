@@ -1,0 +1,108 @@
+name: Windows installer - what a person actually sees
+
+# Why this exists: /S skips every page by definition, so a silent sweep can prove that an install
+# works and can never prove what the installer SHOWS. On 2026-12-11 the EON installer changed from
+# one-click to the assisted template to make /D work, and the question "does it now show a page we
+# did not have" could only be answered by looking at it. A config reading is not that answer.
+#
+# This launches the installer with NO switches, photographs the screen after every step, and keeps
+# the frames. It never completes an install: it walks the pages and cancels at the end.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: 'The installer: a release asset api url (works for a draft) or a direct download url'
+        required: true
+      asset_sha256:
+        description: 'The sha256 those bytes must have'
+        required: true
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        default: 'EON'
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Download the installer and check its bytes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          $url = "${{ inputs.asset_url }}"
+          $want = "${{ inputs.asset_sha256 }}"
+          $h = @{ 'Accept' = 'application/octet-stream' }
+          if ($env:GH_TOKEN) { $h['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+          $name = ($url.Split('/')[-1])
+          if ($name -notmatch '\.[A-Za-z0-9]+$') {
+            $m = Invoke-RestMethod -Uri $url -Headers @{ 'Accept' = 'application/vnd.github+json'; 'Authorization' = "Bearer $($env:GH_TOKEN)" }
+            $name = $m.name
+          }
+          $out = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
+          if ($got -ne $want.ToLower()) { throw "the bytes are not the bytes this run was told to look at: $got vs $want" }
+          "INSTALLER=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Launch it with no switches and photograph every page
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $dir = Join-Path $env:RUNNER_TEMP 'ui-frames'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          function Shot($n) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $p = Join-Path $dir ("{0:D2}.png" -f $n)
+            $bmp.Save($p, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            Write-Host ("frame {0}: {1} bytes" -f $n, (Get-Item $p).Length)
+          }
+          $p = Start-Process -FilePath $env:INSTALLER -PassThru
+          Start-Sleep -Seconds 6
+          # The window, by title or by the process we started, so the keys go to it and not the desktop.
+          $wsh = New-Object -ComObject WScript.Shell
+          $title = $null
+          for ($i = 0; $i -lt 10 -and -not $title; $i++) {
+            $p.Refresh()
+            if ($p.MainWindowTitle) { $title = $p.MainWindowTitle }
+            if (-not $title) { Start-Sleep -Seconds 2 }
+          }
+          Write-Host ("window title: '{0}'" -f $title)
+          if (-not $title) { throw "the installer opened no window, so there is nothing to photograph - that is could-not-measure, not a pass" }
+          $n = 1
+          Shot $n
+          # Walk it: each ENTER takes the default button, and a frame is taken after every one. Six
+          # steps is more pages than any NSIS template here has; the loop stops as soon as the window
+          # is gone, and ESC at the end means nothing is installed by this run.
+          for ($i = 0; $i -lt 6; $i++) {
+            if ($p.HasExited) { Write-Host "installer exited on its own"; break }
+            [void]$wsh.AppActivate($title)
+            Start-Sleep -Milliseconds 600
+            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+            Start-Sleep -Seconds 2
+            $n++
+            Shot $n
+          }
+          if (-not $p.HasExited) {
+            [void]$wsh.AppActivate($title)
+            [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+            Start-Sleep -Seconds 2
+            Shot ($n + 1)
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+          }
+          Write-Host ("frames: " + (@(Get-ChildItem $dir -Filter *.png).Count))
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-ui-${{ inputs.label }}
+          path: ${{ runner.temp }}/ui-frames
+          if-no-files-found: warn
