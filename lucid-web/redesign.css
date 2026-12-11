@@ -183,9 +183,20 @@ html[data-theme="light"] .composer{
 .composer textarea::placeholder{color:var(--doc-muted)}
 .composer .icon-btn{width:38px;height:38px;border-radius:50%;border-color:transparent !important;background:transparent !important;box-shadow:none !important;color:var(--doc-muted)}
 /* 40px, the same as send: it sits in the same row now, and 38 beside 40 is visible as a step. */
-.composer .call-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--card-line) !important;background:rgba(255,255,255,.05) !important}
-html[data-theme="light"] .composer .call-btn{background:#fff !important;border-color:rgba(20,20,40,.12) !important}
-.composer .send-btn{width:40px;height:40px;border-radius:50%;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important}
+/* One capsule holding both controls, and the call control is the primary one at rest - he opens this app to
+   talk to it, so a filled "send" sitting there while the box is empty was pointing at the wrong action. The
+   group is the container; inside it the call button wears the fill and send is quiet until there is text,
+   at which point they swap. Both are always present, both 40px, 3px apart inside one rim. */
+.send-group{display:flex;align-items:center;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10)}
+.composer .call-btn{width:40px;height:40px;border-radius:50%;border:0 !important;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
+.composer.has-text .call-btn{background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
+/* Recording is still red: the fill above is !important, so the live state needs the same weight or the
+   control would keep its violet while it is listening. */
+.composer .call-btn.live{background:var(--danger) !important;box-shadow:0 8px 22px rgba(220,38,38,.4) !important;color:#fff !important}
+html[data-theme="light"] .send-group{background:rgba(20,20,40,.04);border-color:rgba(20,20,40,.08)}
+html[data-theme="light"] .composer.has-text .call-btn{background:#fff !important;color:var(--doc-muted) !important}
+.composer .send-btn{width:40px;height:40px;border-radius:50%;background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
+.composer.has-text .send-btn{background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .daily-line{max-width:760px;margin:0 auto 6px;font-size:11px;color:var(--doc-muted);text-align:center}
 
 /* ---------- the welcome screen ---------- */

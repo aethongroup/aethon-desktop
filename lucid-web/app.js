@@ -1034,33 +1034,17 @@ function msgNode(m, c) {
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
   if (m.role !== 'user') {
-    /* Where the answer came from. The search already ran for a sentence like "سعر الدولار النهاردة" and
-       the results were attached to this message and never drawn, so an answer that had read the web looked
-       exactly like one that had not. One line per source, title and domain, tappable; no heading over them,
-       because a heading above four links is furniture and the links are obvious without it. */
-    const srcs = m.sources && m.sources.length ? m.sources : null;
-    if (srcs) {
-      const list = el('div', 'srcs');
-      list.setAttribute('dir', 'auto');
-      srcs.slice(0, 6).forEach(function (r) {
-        if (!r || !r.url) return;
-        let host = '';
-        try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
-        const a = el('a', 'src');
-        a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        const title = el('span', 'src-t'); title.textContent = r.title || host || r.url;
-        const dom = el('span', 'src-d'); dom.textContent = host;
-        a.appendChild(title); if (host) a.appendChild(dom);
-        list.appendChild(a);
-      });
-      const bb = wrap.querySelector('.bubble');
-      if (list.children.length) bb.insertBefore(list, wrap.querySelector('.msg-meta'));
-    }
+    /* No visible source block. He asked for it gone, twice and plainly: «مش عايز الحاجات دي تكون موجودة» -
+       neither the numbered chips inside the reply nor the list of links under it. Both are removed rather
+       than collapsed, because a tap-to-expand version is the same thing in a smaller shape and he did not
+       ask for one. What stays is the grounding itself: m.sources is still attached to the message, still
+       read by the thin-answer check below, and still available to anything internal that needs it. Only the
+       drawing is gone. */
     const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); }
   }
   return wrap;
