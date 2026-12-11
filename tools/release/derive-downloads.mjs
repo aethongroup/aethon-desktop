@@ -788,17 +788,19 @@ const PROXY_OF = new Map();
    public page must not hand a person a raw github.com path: that link dies if the repository's
    visibility ever changes, which is the reason downloads-page.yml refuses one on the page. The door's
    /gh address is the same bytes under our own name, and it is already in PROXY_OF for every row. */
-const doorHref = (row) => {
-  if (!row) return '';
-  const known = PROXY_OF.get(row.url);
+/* The same bytes under our own name. A row names the release asset so an updater costs no Worker
+   bytes, but every address a person clicks - the page's links and the site's /dl rules - has to be
+   ours: a raw github path dies if the repository's visibility ever changes, and the page's own check
+   refuses it by name. The asset path says which repo, tag and file it is, so the door address is
+   derived from the url, with the map of resolved rows asked first. */
+const doorFromUrl = (u) => {
+  const known = PROXY_OF.get(u);
   if (known) return known;
-  // Rows built outside resolveOne (the per-product list, a row read back from the previous feed) are not
-  // in the map, and a github url that fell through here is exactly the raw link the page refuses. The
-  // asset path says which repo, tag and file it is, so the door address is built from the url itself.
-  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(row.url || ''));
-  if (!m) return row.url || '';
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''));
+  if (!m) return u || '';
   return PUBLIC_BASE + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
 };
+const doorHref = (row) => (row ? doorFromUrl(row.url) : '');
 
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
@@ -2309,7 +2311,14 @@ if (ASSETS_OUT) {
   lines.splice(0, lines.length, ...kept);
   console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the a witness that predated the row; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the witness was written before the row existed`);
 }
-writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
+// The site's rules answer a person's click, so their targets are our address, not github's - the same
+// reason the page's links are. The rows above keep the asset url; this is the layer a browser lands on.
+const doorLine = (line) => {
+  const parts = line.split(' ');
+  if (parts.length >= 2 && /^https:\/\/github\.com\/.+\/releases\/download\//.test(parts[1])) parts[1] = doorFromUrl(parts[1]);
+  return parts.join(' ');
+};
+writeFileSync(join(OUT, '_redirects'), lines.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
 // /latest is a redirect and nothing else: the Worker reads the feed, resolves the newest asset and
