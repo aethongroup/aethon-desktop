@@ -13,6 +13,11 @@ name: CORTEX Android build (rebuild over the installed app)
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
+    inputs:
       version:
         description: versionName the APK must carry
         required: true
@@ -430,6 +435,20 @@ jobs:
           fi
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
             --label "CORTEX $EDITION $VERSION" $ALLOW
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by CORTEX's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
       - name: Publish the release, when this build was asked to
         # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift

@@ -25,6 +25,11 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
+    inputs:
       version:
         description: 'versionName this APK must carry, e.g. 2.6.1 (the tag becomes alhayat-android-v<version>)'
         required: true
@@ -223,6 +228,20 @@ jobs:
           # A tag that names a later commit labels a range, and a range cannot prove what was built.
           # tag-exact.sh creates the ref at the built commit and refuses to move one that names another.
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$AH_COMMIT" --create
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by ALHAYAT's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || '1bd0ecc5018714e5be4de4c0655d4ca6b873071bc11ad132bea0b987fb69d697' }}
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
       - name: Publish the APK and its digest to the release
         shell: bash

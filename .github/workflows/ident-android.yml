@@ -14,6 +14,11 @@ name: IDENT Android build, verify and publish
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
+    inputs:
       # No defaults, on purpose. A workflow_dispatch default is a static literal, so it cannot read the
       # published version: it can only be a number somebody typed once, and on 2026-12-11 these said 2.2.18 and
       # 2.2.19 while 2.2.29 had shipped. A dispatch that trusted them would have tried to publish a downgrade.
@@ -60,6 +65,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by IDENT's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
       - name: This dispatch publishes a version above the one that shipped
         id: tags
