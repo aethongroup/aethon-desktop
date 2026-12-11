@@ -1,13 +1,22 @@
 <!doctype html><meta charset=utf-8><style>
 html,body{margin:0;height:100%;background:#070b16;overflow:hidden;font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:#dbeeff;user-select:none}
-#bar{display:flex;align-items:stretch;height:36px;direction:ltr;background:#070b16;border-bottom:1px solid rgba(0,212,255,.14);-webkit-app-region:drag;position:relative}
+#bar{display:flex;align-items:stretch;justify-content:center;height:36px;direction:ltr;background:#070b16;border-bottom:1px solid rgba(0,212,255,.14);-webkit-app-region:drag;position:relative}
 #bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,212,255,.32) 18%,rgba(0,212,255,.32) 82%,transparent)}
-.t{flex:1;padding:0 13px;display:flex;align-items:center;gap:9px;min-width:0;letter-spacing:.3px}
+/* The product name and "by DATUM" sit in the middle of the bar, never beside the window controls. He
+   said it plainly: no program on the computer puts its name or the company name next to the green,
+   yellow and red dots - that belongs on the other side. The title is centred in the whole bar, and the
+   inset on each side is what keeps it off both corners at any window width, so it does not drift back
+   toward the dots when the window is narrow. */
+.t{flex:1;padding:0 13px;display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;letter-spacing:.3px}
+html[data-os="darwin"] .t{padding-inline:96px}
+html:not([data-os="darwin"]) .t{padding-inline-start:96px}
 .t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px rgba(0,212,255,.40)}
 .t .b{font-weight:700;letter-spacing:.14em;white-space:nowrap}
 .t small{letter-spacing:.2em;color:#7fa8cc;font-size:9px;font-weight:400;white-space:nowrap}
 .t .tick{width:3px;height:14px;border-radius:2px;background:#00d4ff}
-.wcs{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag}
+/* The dots are taken out of the flow so they cannot push the title: it is the controls that move to the
+   edge, not the name that gets shoved aside by however wide the controls happen to be. */
+.wcs{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;gap:8px;-webkit-app-region:no-drag}
 /* The dot is the control. Nothing is drawn inside it in any state: no x, no minus, no box, and
    nothing that appears on hover, on focus or on a touch-hold. Hover lightens the dot and gives it a
    faint ring, pressing dims it. Colour and position carry the meaning. */
