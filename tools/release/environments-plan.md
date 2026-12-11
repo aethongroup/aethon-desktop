@@ -17,6 +17,22 @@ workflow files in this repo; nothing is estimated.
   that every job in this repository runs with the authority of the one account that owns every private repo, so
   a bad commit on main, or one leaked write-capable token, reaches all 29 at once.
 
+### Required status checks on main: deliberately off
+
+Measured 2026-12-11 03:40 EET: `GET /branches/main/protection` answers 404, and ruleset 29236781 carries
+`deletion`, `non_fast_forward` and `required_linear_history` only. No required status check exists on main.
+
+Ruling, the account owner, 11 Dec 2026 03:35 EET: it stays that way, and this is a decision rather than an
+oversight. Required checks on a branch force a pull-request flow, because a push to a branch that requires
+checks is refused; every lane here pushes straight to main after a rebase, so turning them on at once would
+stop every lane at once. It would also enforce in the wrong place: the enforcement that matters is at the
+deploy, where a gate that refuses has already been proven, and a bad commit that cannot reach production is
+a bounded problem while a broken push flow is not.
+
+So: gates are authoritative on the deploy path, main stays pushable, and linear history stays enforced.
+Revisit when the fleet moves to pull requests. That is a workflow change rather than a ruleset edit, and it
+needs its own decision.
+
 ## 2. What an environment buys, and what it does not
 
 Buys: a secret stored on an environment is readable only by a job that declares `environment: <name>`. A

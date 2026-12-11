@@ -64,3 +64,13 @@ sentrix-apk-221.yml:gate
 sentrix-offline-test.yml:test
 stash-share-twice.yml:probe
 styled-lucid-flow.yml:test
+#
+# Retired and version-pinned one-offs, classified 2026-12-11 03:40 EET: the job name is wrong, the write is
+# legitimate, and the workflow will not run again, so a rename would churn a file for nothing. Last run, or
+# none at all: retired-eon-android-1125-gate:gate, retired-eon-apk-1100:test and retired-eon-apk-1110:test
+# never ran; android-icons-1:test last ran 2026-12-04, cortex-apk-511:test 12-02, cortex-apk-512:test 12-02,
+# cortex-apk-5121:test 12-03, cortex-apk-5150:test 12-03, eon-apk-160:test 12-02.
+#
+# Still running, so each gets a rename in the lane that owns it rather than a place in this list:
+# orion-android.yml release-gate (last run 2026-12-11 01:19Z, ORION lane), prism-android-1060-gate.yml gate
+# (last run 2026-12-06 04:54Z, PRISM lane), forge-apk-103.yml test (last run 2026-12-10 23:52Z, FORGE lane).
