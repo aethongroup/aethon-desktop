@@ -9,15 +9,34 @@ that ships has to be checked against the fingerprint recorded here.
 Measured 2026-12-11 by downloading the shipped files from datum-dl and reading the certificate out of
 them with `apksigner verify --print-certs`.
 
-## One key, three products
+## One key, six products
 
 | product | shipped file | bytes | certificate DN | SHA-256 |
 |---|---|---|---|---|
 | EON | https://datum-dl.pages.dev/dl/eon/android | 5622311 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
 | PRISM | https://datum-dl.pages.dev/dl/prism/android | 6463190 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
 | FORGE | https://datum-dl.pages.dev/dl/forge/android | 3287663 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
+| CORTEX | https://datum-dl.pages.dev/dl/cortex/android | 5308121 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
+| SENTRIX | https://datum-dl.pages.dev/dl/sentrix/android | 1404860 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
+| IDENT | https://datum-dl.pages.dev/dl/ident/android | 1404860 | CN=Sentrix, O=Aethon Group, C=EG | fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76 |
 
-So the three products really do ship under one key, and that key's certificate names a fourth product:
+Measured the same day, the rest of the products:
+
+| product | shipped file | bytes | certificate DN | SHA-256 |
+|---|---|---|---|---|
+| NUR | https://datum-dl.pages.dev/dl/nur/android | 96473808 | CN=Aethon Mishkat, OU=Aethon, O=Aethon, C=EG | a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d |
+| ALMAHDY | https://datum-dl.pages.dev/dl/almahdy/android | 1270209 | CN=AlMahdy, O=Al-Mahdy Yard, L=Cairo, C=EG | c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda |
+| LUCID | https://datum-dl.pages.dev/dl/lucid/android | 7803237 | CN=DATUM, OU=LUCID, O=DATUM, C=EG | e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f |
+| ORION | https://datum-dl.pages.dev/dl/orion/android | 18364025 | CN=DATUM, OU=ORION, O=DATUM, C=EG | d7794091de8f72e505f37b35fe34bda79b5b9316fdc68990a611ed2c01a8e180 |
+| ALHAYAT | https://datum-dl.pages.dev/dl/alhayat/android | 1254303 | CN=DATUM Al-Hayat, O=DATUM | 1bd0ecc5018714e5be4de4c0655d4ca6b873071bc11ad132bea0b987fb69d697 |
+| FERRY | release ferry-v3ef9d64 | 246480 | CN=FERRY by DATUM, O=DATUM, C=EG | 62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045 |
+
+Two products ship under a key named for another: NUR under the Mishkat key, and the six above under the
+Sentrix key. `ident` and `sentrix` serve byte-identical files (sha256 522d9dab9c468da3b931...), so
+`/dl/ident/android` is a second download path for the SENTRIX app rather than a separate product -
+worth knowing before anyone treats them as two. 
+
+So the products really do ship under one key, and that key's certificate names a fourth product:
 it is the Sentrix key, stored in this repository as `FORGE_KEYSTORE_B64` / `FORGE_KEYSTORE_PASSWORD` /
 `FORGE_KEY_ALIAS`. The name of the secret and the name on the certificate are not the same product;
 the certificate is the fact.
@@ -33,7 +52,7 @@ the phone. The fallback order is deliberate and the gate above proves which key 
 
 ## What follows from it
 
-- **The blast radius of `FORGE_KEYSTORE_B64` is three products, not one.** It is the most valuable
+- **The blast radius of `FORGE_KEYSTORE_B64` is six products, not one** (EON, PRISM, FORGE, CORTEX, SENTRIX, IDENT - measured, not inferred). It is the most valuable
   secret in the organisation: the one with the shortest rotation window, and the one whose loss has to
   be written down before it happens rather than discovered afterwards.
 - **Do not split the identity to reduce that risk today.** Giving EON or PRISM its own key means every
