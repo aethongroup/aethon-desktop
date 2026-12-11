@@ -305,9 +305,10 @@ async function servedAsked() {
   return { SRC, HAVE, MACHINE, LANGS, dict, asked, notInSrc, declared };
 }
 
-async function checkPack(code, asked) {
-  const src = await getText(BASE + '/i18n/' + code + '.js');
-  const pack = parsePack(src);
+/* The comparison itself, with no network in it: given a pack and the asked keys, what is missing, what is
+   empty, what is in the wrong script. checkPack is this plus the fetch, so the self-check can exercise the
+   comparison on a pack it plants rather than on one the site happens to serve. */
+function comparePack(code, pack, asked) {
   const missing = [];
   const empty = [];
   for (const k of asked) {
@@ -315,6 +316,21 @@ async function checkPack(code, asked) {
     else if (!String(pack[k] || '').trim()) empty.push(k);
   }
   return { code, count: Object.keys(pack).length, missing, empty, pack, wrong: wrongScriptIn(code, pack), reads: readsAsOtherLanguage(code, pack) };
+}
+
+async function checkPack(code, asked) {
+  const src = await getText(BASE + '/i18n/' + code + '.js');
+  return comparePack(code, parsePack(src), asked);
+}
+
+/* The line a short pack prints, built here so the self-check can assert on what a reader actually sees:
+   the locale, how short it is, and which strings. A planted fault that fails for the wrong reason passes a
+   self-test that only looks at the exit code. */
+function shortLine(code, r, askedSize) {
+  const bad = r.missing.length + r.empty.length;
+  return code + ' is short by ' + bad + ' asked string(s) of ' + askedSize + ': '
+    + r.missing.concat(r.empty).slice(0, 6).map(k => JSON.stringify(k)).join(', ')
+    + (bad > 6 ? ' … (+' + (bad - 6) + ')' : '');
 }
 
 /* The self-check runs before a single pack is read, and its failure has its own exit code, because a gate
@@ -395,21 +411,50 @@ async function selftest() {
     ok('the committed debt record states the key set its counts were taken against',
       !!(recNow.asked_keys && recNow.asked_keys.sha256), KNOWN_PATH + ' ' + (recNow.asked_keys ? recNow.asked_keys.count + ' strings' : 'no key set recorded'));
   }
-  /* And the gate must bite on the surface it measures: fetch one served pack, remove an asked key, and require
-     the comparison to name that locale and that key. This reads one pack on purpose - it is the check proving
-     the check works, and it runs before the gate reads the rest. */
+  /* The gate must bite on the surface it measures: plant a pack, remove an asked key, and require the
+     comparison to name that locale and that key in the line a reader sees. This used to fetch a served pack,
+     which made the one self-check that proves the gate works depend on a served tree: the default base is
+     http://127.0.0.1:8788 and nothing starts a server there outside CI, so by hand it died at its first fetch
+     with "fetch failed" - one message covering three different states (nothing serving the base, the site did
+     not answer, the check is broken) and naming none of them. The comparison is pure, so the pack is planted
+     instead and this case runs anywhere. */
+  const asked3 = ['New chat', 'Send', 'Settings'];
+  const plantedPack = { 'New chat': 'Neuer Chat', 'Send': 'Senden', 'Settings': 'Einstellungen' };
+  const victimCode = 'zz-ZZ';
+  const goneKey = 'Send';
+  const intact = comparePack(victimCode, plantedPack, asked3);
+  const shorted = { ...plantedPack };
+  delete shorted[goneKey];
+  const bitten = comparePack(victimCode, shorted, asked3);
+  const bittenLine = shortLine(victimCode, bitten, asked3.length);
+  ok('a pack that answers every asked key reports nothing missing', intact.missing.length === 0 && intact.empty.length === 0,
+    intact.missing.length + ' missing');
+  ok('a removed asked key is reported, naming the locale and the key in the line a reader sees',
+    bitten.missing.length === 1 && bitten.missing[0] === goneKey
+      && bittenLine.includes(victimCode) && bittenLine.includes(JSON.stringify(goneKey))
+      && /is short by 1 asked string\(s\) of 3/.test(bittenLine),
+    bittenLine);
+  /* And the served-tree read keeps its own case, because it is a different question: is anything serving the
+     base at all. A base nothing is listening on is not a broken check and must not read as one - but only
+     when that base is the local harness this script documents. A remote site that does not answer, or answers
+     with something unreadable, is a real red. */
   try {
     const { asked, HAVE, MACHINE } = await servedAsked();
     const victim = [...new Set(HAVE.concat(MACHINE))].filter((c) => c !== 'en')[0];
     const pack = parsePack(await getText(BASE + '/i18n/' + victim + '.js'));
-    const key = [...asked][0];
-    const planted = { ...pack };
-    delete planted[key];
-    const missing = [...asked].filter((k) => !(k in planted));
-    ok('a removed asked key is reported, naming the locale and the key',
-      missing.length > 0 && missing.includes(key), victim + ' ' + JSON.stringify(key).slice(0, 40));
+    const live = comparePack(victim, pack, asked);
+    ok('the served tree answers and one of its packs parses', live.count > 0, victim + ', ' + live.count + ' keys');
   } catch (e) {
-    ok('the served site answers, so a fault can be planted in it', false, e.message);
+    const msg = String((e && e.message) || e);
+    const code = String((e && e.cause && e.cause.code) || '');
+    const noServer = /ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENOTFOUND/i.test(msg + ' ' + code);
+    if (LOCAL_BASE && noServer) {
+      console.log('SELFTEST SKIP: the served-tree case was not run - nothing is serving ' + BASE + ' (' + msg + (code ? ', ' + code : '') + '). '
+        + 'This case needs a served tree; CI starts one, a hand run needs: python3 -m http.server 8788 --directory lucid-web &  '
+        + 'The comparison was proved on a planted pack above; the served read is not proved here.');
+    } else {
+      ok('the served tree answers', false, msg + (code ? ' (' + code + ')' : ''));
+    }
   }
   if (bad) { console.log('SELFTEST FAILED: ' + bad + ' self-check(s) failed, so nothing this gate reports tonight can be trusted'); process.exit(EXIT_SELFTEST_BROKEN); }
   console.log('SELFTEST PASS: the script check discriminates, and the gate names a removed asked key');
@@ -486,9 +531,7 @@ async function main() {
           + r.reads.slice(0, 4).map(x => JSON.stringify(x.key.slice(0, 40)) + ' -> ' + JSON.stringify(x.val.slice(0, 30))).join(', '));
       }
       if (bad) {
-        const line = code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
-          + r.missing.concat(r.empty).slice(0, 6).map(k => JSON.stringify(k)).join(', ')
-          + (bad > 6 ? ' … (+' + (bad - 6) + ')' : '');
+        const line = shortLine(code, r, asked.size);
         if (offered.includes(code)) { failures.push(line); offeredCells += bad; offeredShort++; }
         else { declaredOnly.push(line); declaredOnlyCells += bad; }
       }
