@@ -32,11 +32,19 @@ app_frame() {
     inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }'
 }
 # isVisible for a named system bar window: prints true/false, or "absent".
-bar_visible() { # $1 = StatusBar|NavigationBar
-  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v want="$1" '
+bar_visible() { # $1 = StatusBar|NavigationBar -> true|false|absent|unread
+  # Four answers, not two. dumpsys failing, adb dropping the connection, a device that lists no window
+  # for the bar, and a bar that is genuinely not there all used to print nothing, and the caller's
+  # ${v:-absent} turned every one of them into "no window" - the answer a fullscreen gate wants to hear.
+  # A read that produced nothing is now `unread`, which the caller reports as unmeasured, and `absent`
+  # means only what it says: dumpsys answered and no window for this bar was in it.
+  local dump v
+  dump=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
+  [ -n "$dump" ] || { printf 'unread\n'; return 0; }
+  v=$(printf '%s\n' "$dump" | awk -v want="$1" '
     /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ want) }
-    inwin && /isVisible=/ { for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub("isVisible=", "", $i); print $i; exit } }
-    END { }' | head -1
+    inwin && /isVisible=/ { for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub("isVisible=", "", $i); print $i; exit } }')
+  [ -n "$v" ] && printf '%s\n' "$v" || printf 'absent\n'
 }
 ime_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
 ime_top() { # top edge of the keyboard window, in device px, or empty
@@ -264,7 +272,7 @@ for i in $(seq 1 12); do
   case "${one:-absent}" in
     true) v=true; break ;;
     false) [ -z "$v" ] && v=false ;;
-    absent) [ -z "$v" ] && v=absent ;;
+    absent|unread) [ -z "$v" ] && v=absent ;;
   esac
   sleep 0.2
 done
@@ -279,7 +287,7 @@ for i in $(seq 1 12); do
   case "${one:-absent}" in
     true) v2=true; break ;;
     false) [ -z "$v2" ] && v2=false ;;
-    absent) [ -z "$v2" ] && v2=absent ;;
+    absent|unread) [ -z "$v2" ] && v2=absent ;;
   esac
   sleep 0.2
 done
