@@ -21,6 +21,7 @@ Exit codes are the contract:
     page-probe.py --pkg com.aethon.nur eval "document.title"
 """
 import json
+import re
 import subprocess
 import sys
 import time
@@ -81,6 +82,35 @@ def attach(pkg):
             continue
         return ws, pages[0].get("url", "")
     return None, last or "the WebView debugging channel did not attach"
+
+
+PAINT = re.compile(r"probe home-painted .*?cards=(\d+)")
+
+
+def wait_for_paint(timeout=90, poll=3):
+    """Wait until the page says it painted, and hand back its own line.
+
+    Asked too early, a page honestly answers "no card" - and a row built on that answer goes red
+    against an app that was about to draw ninety of them. So the probe does not ask until the page has
+    said it painted. The signal is the page's own, not ours: it prints `probe home-painted ms=... cards=90`
+    once it has rendered. No paint line within the timeout is could-not-ask, never a verdict.
+    """
+    deadline = time.time() + timeout
+    last = ""
+    while time.time() < deadline:
+        r = adb("logcat", "-d", "-s", "NUR:I")
+        text = r.stdout or ""
+        if "probe home-painted" not in text:
+            r = adb("logcat", "-d")
+            text = r.stdout or ""
+        hits = [ln for ln in text.splitlines() if "probe home-painted" in ln]
+        if hits:
+            last = hits[-1].strip()
+            m = PAINT.search(last)
+            if m and int(m.group(1)) > 0:
+                return last, int(m.group(1))
+        time.sleep(poll)
+    return "", 0
 
 
 class Page:
@@ -169,6 +199,12 @@ def main():
         return COULD_NOT_ASK
     page = Page(ws)
     cmd = args[0]
+    if cmd in ("home", "open-story", "open-quran"):
+        line, cards = wait_for_paint()
+        if not cards:
+            print("COULD-NOT-ASK: the page never said it painted (no probe home-painted line with cards above zero within 90s), so asking it for a card would have produced an answer about a page that had not drawn yet")
+            return COULD_NOT_ASK
+        sys.stderr.write("page painted: " + line[-160:] + "\n")
     if cmd == "home":
         out = page.ev(FIND_CARDS)
     elif cmd == "open-story":
