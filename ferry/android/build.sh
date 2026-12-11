@@ -29,7 +29,16 @@ case "$VN" in ''|*[!0-9A-Za-z.]*) echo "FAIL: VN='$VN' is not a version id"; exi
 case "$VC" in ''|*[!0-9]*) echo "FAIL: VC='$VC' is not a whole number"; exit 1;; esac
 
 if [ ! -f "$KS" ]; then
-  echo "no keystore at $KS: creating this app's identity"
+  # An app's identity is the key, and Android installs an update only when the key matches. A build
+  # machine that mints a key because it could not find one produces an APK nobody who has the app can
+  # install: measured on FERRY 2026-12-11, three builds, three certificates, every update refused.
+  # So minting is an explicit first-build act, never something a runner does by accident.
+  if [ "${FERRY_ALLOW_NEW_KEY:-0}" != "1" ]; then
+    echo "FAIL: no keystore at $KS. The app's identity is this key: restore it, or set"
+    echo "      FERRY_ALLOW_NEW_KEY=1 if this really is the first build of a new app."
+    exit 1
+  fi
+  echo "no keystore at $KS and FERRY_ALLOW_NEW_KEY=1: creating this app's identity, once"
   mkdir -p "$(dirname "$KS_PASS_FILE")"
   if [ ! -f "$KS_PASS_FILE" ]; then
     head -c 32 /dev/urandom | base64 | tr -d '\n=+/' | cut -c1-24 > "$KS_PASS_FILE"

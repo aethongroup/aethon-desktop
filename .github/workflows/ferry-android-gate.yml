@@ -34,6 +34,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Restore the app's signing identity
+        env:
+          FERRY_KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
+          FERRY_KS_PASS: ${{ secrets.FERRY_KS_PASS }}
+        run: |
+          # The key is the app's identity: a build signed with another key cannot install over the
+          # app already on the phone, and the phone says "App not installed" while the old app stays.
+          # It is never minted here - build.sh refuses to mint unless FERRY_ALLOW_NEW_KEY=1.
+          test -n "$FERRY_KEYSTORE_B64" || { echo "FAIL: FERRY_KEYSTORE_B64 is not set"; exit 1; }
+          printf '%s' "$FERRY_KEYSTORE_B64" | base64 -d > "$HOME/ferry-release.jks"
+          printf '%s' "$FERRY_KS_PASS" > "$HOME/.ferry-ks-pass"
+          chmod 600 "$HOME/ferry-release.jks" "$HOME/.ferry-ks-pass"
+          FP=$(keytool -list -v -keystore "$HOME/ferry-release.jks" -storepass "$(cat "$HOME/.ferry-ks-pass")" -alias ferry 2>/dev/null | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-Z' 'a-z')
+          echo "keystore fingerprint: $FP"
+          WANT=62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045
+          test "$FP" = "$WANT" || { echo "FAIL: the restored keystore is $FP, the app's identity is $WANT"; exit 1; }
+          echo "the identity is the one the app already has on his phone"
+
       - name: Build the APK the way the app is built
         shell: bash
         run: |
@@ -102,6 +120,16 @@ jobs:
             echo "--- done"; cat ev/done.json || true
             echo "--- inbox"; cat ev/inbox.json || true
             grep -q "page finished" ev/logcat-ferry.txt
+
+      - name: The APK that was built and proven carries that identity
+        run: |
+          APK=$(ls "$PWD"/ferry/android/FERRY-*.apk | head -1)
+          FP=$(apksigner verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "apk: $APK"
+          echo "apk certificate: $FP"
+          WANT=62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045
+          test "$FP" = "$WANT" || { echo "FAIL: this APK is signed with $FP; it cannot install over the app on his phone"; exit 1; }
+          echo "PASS: the proven APK installs over the app already on his phone"
 
       - uses: actions/upload-artifact@v4
         if: always()
