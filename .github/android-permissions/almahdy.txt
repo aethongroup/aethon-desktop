@@ -7,6 +7,11 @@
 # baseline: almahdy-android-v1.0.21, Almahdy-Android-1.0.21-release.apk, 1,270,208 bytes, published 2026-12-08
 # package: com.aethon.almahdy
 
+# 11 Dec 2026, product decision: the position of a sale. The page asks when it saves one, the
+# wrapper answers only once Android has granted it, and a refusal or no fix saves the sale without a
+# stamp - so these two are asked for and never required.
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.ACCESS_FINE_LOCATION
 android.permission.CAMERA
 android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
