@@ -1001,12 +1001,13 @@ echo "--- themes: dark and light are both reachable, and the choice survives a r
 # of the page area, from a screenshot. A theme that cannot be reached is not a theme, and a theme that
 # resets on relaunch is a setting that lies. ImageMagick is on the runner because the icon step needs it.
 shot() { adb shell screencap -p /sdcard/nur-shot.png >/dev/null 2>&1 || true; adb pull /sdcard/nur-shot.png "$1" >/dev/null 2>&1 || true; }
-mean_grey() {  # <png> <crop WxH+X+Y> -> 0-255, or nothing when the image or the tool is not there
-  local out
+mean_grey() {  # <png> [crop WxH+X+Y] -> 0-255, or nothing when the image or the tool is not there
+  local out crop=()
+  [ -n "${2:-}" ] && crop=(-crop "$2" +repage)   # no crop given means the whole frame, not a failed crop
   if command -v magick >/dev/null 2>&1; then
-    out=$(magick "$1" -crop "$2" +repage -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
+    out=$(magick "$1" "${crop[@]}" -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
   else
-    out=$(convert "$1" -crop "$2" +repage -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
+    out=$(convert "$1" "${crop[@]}" -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
   fi
   case $out in ''|*[!0-9.]*) echo "" ;; *) printf '%.0f' "$out" ;; esac
 }
@@ -1017,13 +1018,17 @@ mean_grey() {  # <png> <crop WxH+X+Y> -> 0-255, or nothing when the image or the
 # puts the page back at the top first, and says which reader did it.
 scroll_top() {
   local pj
-  pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "window.scrollTo(0,0), (window.scrollY||0)" 2>/dev/null) || true
-  case $pj in
-    ''|*'"__error"'*) adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
-                       adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
-                       echo "    scroll to top: by swipe - the page could not be asked" ;;
-    *) echo "    scroll to top: by the page (scrollY now $(printf '%s' "$pj" | tr -d '"'))" ;;
-  esac
+  # The probe's exit code is kept: a page probe whose failure is discarded is worse than one that is
+  # absent, because the row it feeds still reports. With a non-zero exit the swipe is the reader, and the
+  # line says so with the code.
+  pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "window.scrollTo(0,0), (window.scrollY||0)" 2>/dev/null); STRC=$?
+  if [ "$STRC" != 0 ] || [ -z "$pj" ] || [ "${pj#*__error}" != "$pj" ]; then
+    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+    echo "    scroll to top: by swipe - the page could not be asked (page-probe exit $STRC)"
+  else
+    echo "    scroll to top: by the page (scrollY now $(printf '%s' "$pj" | tr -d '"'))"
+  fi
 }
 theme_button() {  # the control the page itself labels, in whichever language it is showing
   local d=ev/theme-home.xml out
@@ -1048,9 +1053,18 @@ else
   fi
   SIZE=$S2
   W=${SIZE%x*}; H=${SIZE#*x}
-  case $W in ''|*[!0-9]*) W=1080; H=1920 ;; esac
-  # The middle band of the page: away from the bars, and the part a person reads.
-  CROP="${W}x$((H * 6 / 10))+0+$((H * 2 / 10))"
+  # The crop is the pixel proxy's instrument, so a guessed resolution is a guess about which part of the
+  # page was measured. When `wm size` cannot be read, measure the whole frame and say so, rather than
+  # cropping a 1080x1920 band out of a screen that is not 1080x1920 and reporting the number as the page.
+  case $W in ''|*[!0-9]*) W="" ;; esac
+  case $H in ''|*[!0-9]*) H="" ;; esac
+  if [ -n "$W" ] && [ -n "$H" ]; then
+    # The middle band of the page: away from the bars, and the part a person reads.
+    CROP="${W}x$((H * 6 / 10))+0+$((H * 2 / 10))"
+  else
+    CROP=""
+    echo "    the screen size could not be read (wm size said '$S2'), so the mean grey is of the whole frame, not the page band"
+  fi
   shot ev/theme-0.png
   M0=$(mean_grey ev/theme-0.png "$CROP")
   # The state the app exposes is the truth; a pixel is a proxy. On a three-state cycle (auto -> dark ->
@@ -1059,7 +1073,9 @@ else
   # row that cannot name its reader has not measured anything.
   page_theme() {
     local pj
-    pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "document.documentElement.dataset.theme||''" 2>/dev/null) || return 0
+    # The exit code is kept: `|| return 0` made a probe that failed indistinguishable from one that
+    # answered "no theme", and the line the row prints then blamed the channel without a number.
+    pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "document.documentElement.dataset.theme||''" 2>/dev/null); THEME_PRC=$?
     printf '%s' "$pj" | python3 -c 'import json,sys
 try:
     v = json.load(sys.stdin)
@@ -1071,7 +1087,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
   if [ -n "$T0" ]; then
     echo "    theme reader: the app's own dataset.theme (it says '$T0' before any tap)"
   else
-    echo "    theme reader: pixels only - the page did not answer over the devtools channel"
+    echo "    theme reader: pixels only - the page answered nothing over the devtools channel (page-probe exit ${THEME_PRC:-not run})"
   fi
   DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"
   THEME_PRESSED_BY=""
@@ -1198,7 +1214,12 @@ if [ "$LPRC" = 0 ] && [ -n "$LPJ" ]; then
 fi
 lang_counts() {  # <dump-file> -> arabic=N latin=M, read by whichever reader answered this run
   if [ "$LANG_READER" = "the page's own text" ]; then
-    python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-counts 2>/dev/null | tr -d '"'
+    # Read into a variable first: piping the probe into tr gives the pipeline tr's exit code, so a probe
+    # that failed would have looked like an empty answer instead of a failed read.
+    local pv prc
+    pv=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-counts 2>/dev/null); prc=$?
+    [ "$prc" = 0 ] || { echo "    NOT MEASURED: the page stopped answering (page-probe exit $prc)" >&2; return 3; }
+    printf '%s' "$pv" | tr -d '"'
   else
     dump_page "$1" >/dev/null 2>&1 || true
     python3 nur-android-src/gate/screen.py --script-count "$1" 2>/dev/null
