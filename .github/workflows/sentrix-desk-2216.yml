@@ -345,6 +345,10 @@ jobs:
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
       - name: The wizard's failure branch - a folder check that cannot answer ends the run, it does not hang
+        # Runs even when an earlier step failed, as long as the setup host was built. This is the branch nobody has
+        # watched execute: it was skipped in every run so far because the three-run loop failed first, and a branch
+        # nobody has seen run does not exist. It needs nothing but IDENT-Setup.exe, so it does not wait its turn.
+        if: always() && hashFiles('IDENT-Setup.exe') != ''
         shell: pwsh
         run: |
           # The kit was rebuilt because a wizard whose folder check never answered clicked nothing and sat there

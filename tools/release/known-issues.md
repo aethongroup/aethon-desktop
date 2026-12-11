@@ -135,7 +135,22 @@ precedes the error, or compare the packaged `app/` tree against the references t
 - Fix in the next Sentrix version (the Setup host kit, not the app). Test to add to the Setup gate: run the
   installer with a bad folder (a missing drive, and a read-only folder) and require an error message on screen
   (screenshot plus the host log line "fail ...") within 20 seconds and a non-zero exit, in place of the timeout path.
-- Not fixed yet.
+- Fixed in setup-kit-v8 (release asset 862971365, sha256 eb2680b05b94e7b8c9174da616319fc34356eb80b13c0b22d801c04946e99d91).
+  Two changes: the wizard waits for the folder check with a 15 s deadline and, when it expires, shows a localized
+  sentence, disables Next and tells the host (ui/wizard.js, autoFail); and the host takes that message as its own
+  failure - exit code 1, the sentence written to %TEMP%\aethon-setup-ui-error.txt, an x-error screenshot, and a
+  close when AETHON_SETUP_AUTOCLOSE=1 (host/SetupForm.cs, UiFailed). Before that the host logged the message and
+  exited 0, which is an error path that reports success.
+- The gate step is in sentrix-desk-2216.yml ("The wizard's failure branch - a folder check that cannot answer ends
+  the run, it does not hang"): default folder on a drive that does not exist, wizard driven in Arabic, requiring a
+  non-zero exit inside 60 s, "auto wait gave up", "auto failed: folder", "fail ui", the Arabic sentence on disk,
+  an x-error screenshot, and no "install start". An unreachable drive cannot answer, so the deadline is the only
+  way out and the proof is deterministic rather than timing-dependent.
+- v7 of the kit shipped a wait whose condition was caused by the action that came after it, so the branch fired six
+  seconds in, for the wrong reason and with the wrong message (run 48678639575). A wait whose condition is caused by
+  the action that comes after it is a timeout with a good excuse.
+- Status: fixed and gated. The gate step has not yet been seen green in a completed job - it was skipped in every run
+  so far because the three-run loop failed first - so treat the fix as designed and measured in parts, not as proven.
 
 ## aethon-dl: every /latest check is a Worker invocation, and a static rule would not be
 
