@@ -56,7 +56,12 @@ html[data-theme="light"] .orb{
 }
 
 /* ---------- header: orb, wordmark, one status line ---------- */
-.topbar{background:transparent !important;border-bottom:0 !important;backdrop-filter:none !important;padding:10px 14px 4px;gap:10px}
+/* The header is not see-through any more. It was transparent, so the conversation scrolled under it and the
+   top line of a message showed through, cut mid-word by the header's edge - a half-rendered fragment sitting
+   directly under the login pill, which is the first thing anyone sees. It now carries the page's own colour
+   at 82% with a blur, so what passes under it is a soft wash instead of legible text cut in half. */
+.topbar{background:color-mix(in srgb,var(--bg) 82%,transparent) !important;border-bottom:0 !important;backdrop-filter:blur(20px) saturate(1.3) !important;-webkit-backdrop-filter:blur(20px) saturate(1.3) !important;padding:10px 14px 4px;gap:10px}
+html[data-theme="light"] .topbar{background:color-mix(in srgb,#FFFFFF 84%,transparent) !important}
 .top-brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0;order:0}
 .top-brand b{font-size:15px;letter-spacing:.16em;font-weight:800}
 .top-on{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--doc-muted);white-space:nowrap}
