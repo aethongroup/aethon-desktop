@@ -2017,7 +2017,7 @@ window.forgeStyle=function(v){try{v?localStorage.setItem("forge-style",v):localS
    The page at /auth is the registered redirect URI for this origin and it owns the code exchange;
    the token lands in localStorage["aethon_token"], which is the key this app already reads. Nothing
    is written twice: https://datumhq.pages.dev/datum-oauth.v1.js holds the one copy of the exchange. */
-(function(){var SRC="https://datumhq.pages.dev/datum-oauth.v1.js",top=document.querySelector("#cxtop > span"),b=document.createElement("button");b.className="chip";b.id="cxacct";b.style.cssText="max-width:120px;overflow:hidden;text-overflow:ellipsis";top.insertBefore(b,top.firstChild);
+(function(){var SRC="https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044",top=document.querySelector("#cxtop > span"),b=document.createElement("button");b.className="chip";b.id="cxacct";b.style.cssText="max-width:120px;overflow:hidden;text-overflow:ellipsis";top.insertBefore(b,top.firstChild);
 var em=null,ready=null;
 function tok(){try{return localStorage.getItem("aethon_token")}catch(e){return null}}
 function draw(){b.innerHTML=ICON.person+"<span id='cxacctl'></span>";document.getElementById('cxacctl').textContent=em?em.split("@")[0]:T2("Sign in","دخول");b.title=em?em+" ("+T2("tap to sign out","دوس للخروج")+")":T2("Optional DATUM account","حساب DATUM (اختياري)")}

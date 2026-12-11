@@ -116,6 +116,24 @@ function walk(dir, out = []) {
    src, or a script element's src, with the value captured whole, so a comment that mentions the file
    name is not a load and a load is never mistaken for a comment. */
 const LOAD_RE = /(?:src\s*=\s*"|src\s*=\s*'|\.src\s*=\s*"|\.src\s*=\s*')([^"']*datum-oauth[^"']*)/g;
+/* The same load written as a value: `var SRC="https://datumhq.pages.dev/datum-oauth.v1.js"`, then
+   `s.src = SRC`. FORGE's page loads the handler that way, and LOAD_RE above only saw attribute forms,
+   so the tree check was green while the live page asked for the file with no query at all - which is
+   the state a browser or an intermediary can answer with the copy whose check() signs people out.
+   Matched here, and skipped when the match sits in a comment, because a comment naming the handler is
+   not a load. */
+const VAR_RE = /([A-Za-z_$][A-Za-z0-9_$.]*)\s*=\s*(["'])([^"']*datum-oauth[^"']*)\2/g;
+function loadsIn(text) {
+  const out = [...text.matchAll(LOAD_RE)].map(m => ({ url: m[1], at: m.index, form: 'attribute' }));
+  for (const m of text.matchAll(VAR_RE)) {
+    const lineStart = text.lastIndexOf('\n', m.index) + 1;
+    const prefix = text.slice(lineStart, m.index);
+    if (/^\s*(?:\/\/|\*|\/\*|<!--)/.test(prefix)) continue;
+    if (/\bsrc\s*=\s*$/.test(prefix)) continue;          // already counted as an attribute above
+    out.push({ url: m[3], at: m.index, form: 'value' });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
 
 /* A load of the handler, wherever it is written: the canonical absolute URL, or the same-origin path
    the canonical host uses for its own copy. Anything else is some other file. */
@@ -142,8 +160,7 @@ export function checkPinsEverywhere(root, pin, label) {
     if (path.resolve(file) === self) continue; /* this file's own fixtures are the only bare loads it may hold */
     if (/^datum-oauth.*\.js$/.test(path.basename(file).toLowerCase())) continue; /* R1's job */
     const text = fs.readFileSync(file, 'utf8');
-    for (const m of text.matchAll(LOAD_RE)) {
-      const url = m[1];
+    for (const { url } of loadsIn(text)) {
       if (!isHandlerLoad(url, pin)) continue;
       if (!isPinned(url, pin)) {
         fail.push(`R8 ${label}:${rel}: loads ${url}, which is not pinned to ?v=${pin.v} (the first eight hex of the handler's sha256); a bare name or an old pin can be answered with a stale handler`);
@@ -165,7 +182,7 @@ function checkExternalRoot(dir, pin) {
     const file = path.join(dir, e.file);
     if (!fs.existsSync(file)) { fail.push(`R9 ${e.name}: ${e.file} does not exist in this checkout`); continue; }
     const text = fs.readFileSync(file, 'utf8');
-    const loads = [...text.matchAll(LOAD_RE)].map(m => m[1]).filter(u => isHandlerLoad(u, pin));
+    const loads = loadsIn(text).map(m => m.url).filter(u => isHandlerLoad(u, pin));
     if (!loads.length) fail.push(`R9 ${e.name}: ${e.file} never loads the handler`);
     for (const u of loads) if (!isPinned(u, pin)) fail.push(`R9 ${e.name}: ${e.file} loads ${u}, not pinned to ?v=${pin.v}`);
     checked.push(e.name);
@@ -202,9 +219,10 @@ export function checkTree(root, surfaces, pin, templatePath) {
         fail.push(`R1 ${rel}: a copy of the handler is in this tree; the handler lives on datumhq only`);
       }
 
-      /* R2 - every load of the handler is the canonical URL, query included. */
-      for (const m of text.matchAll(LOAD_RE)) {
-        if (m[1] !== canon) fail.push(`R2 ${rel}: loads ${m[1]} instead of ${canon}`);
+      /* R2 - every load of the handler is the canonical URL, query included. Both forms count: an
+         attribute, and a value the page hands to .src later (FORGE loads it that way). */
+      for (const m of loadsIn(text)) {
+        if (m.url !== canon) fail.push(`R2 ${rel}: loads ${m.url} instead of ${canon}`);
       }
 
       /* R3 - a page that finishes its own callback sets the flag, and the flag comes first. */
@@ -250,10 +268,19 @@ export function checkTree(root, surfaces, pin, templatePath) {
 /* The page template is not inside a surface directory, and it is the copy the other copies are held
    to, so it is stamped with the surfaces. A template left on an old query would make every surface
    that follows it fail R2 on the next pin. */
+/* Stamp every load in either form, so a page that hands the URL to .src later is pinned too. */
+function stampText(text, pin) {
+  return text.replace(/(["'])([^"']*datum-oauth[^"']*)\1/g, (m0, q, url) => {
+    const bare = url.split('?')[0];
+    if (bare === pin.url || bare === '/datum-oauth.v1.js') return q + (url.indexOf('/') === 0 ? '/datum-oauth.v1.js' : pin.url) + '?v=' + pin.v + q;
+    return m0;
+  });
+}
+
 function stampTemplate(pin) {
   if (!fs.existsSync(TEMPLATE_PATH)) return 0;
   const text = fs.readFileSync(TEMPLATE_PATH, 'utf8');
-  const next = text.replace(LOAD_RE, (m0, url) => (url.split('?')[0] === pin.url ? m0.replace(url, pinUrl(pin)) : m0));
+  const next = stampText(text, pin);
   if (next === text) return 0;
   fs.writeFileSync(TEMPLATE_PATH, next);
   console.log('stamped ' + path.relative(ROOT, TEMPLATE_PATH));
@@ -453,7 +480,12 @@ function selfTest() {
     ['stale', '<script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=deadbeef"></script>', false],
     ['pinned', `<script src="${pinUrl(pin)}"></script>`, true],
     ['relative-pinned', `<script src="/datum-oauth.v1.js?v=${pin.v}"></script>`, true],
-    ['relative-bare', '<script src="/datum-oauth.v1.js"></script>', false]
+    ['relative-bare', '<script src="/datum-oauth.v1.js"></script>', false],
+    // The form that got past this check and reached production: FORGE's page hands the URL to .src
+    // later, so there is no src="..." to match. A bare value has to be refused like a bare attribute.
+    ['value-bare', '<script>(function(){var SRC="https://datumhq.pages.dev/datum-oauth.v1.js";s.src=SRC})()</script>', false],
+    ['value-pinned', `<script>(function(){var SRC="${pinUrl(pin)}";s.src=SRC})()</script>`, true],
+    ['comment-only', '<script>/* https://datumhq.pages.dev/datum-oauth.v1.js is the one copy */</script>', true]
   ];
   let r8ok = 0;
   for (const [label, html, wantPass] of r8cases) {
@@ -533,11 +565,7 @@ if (has('--fix')) {
       if (path.resolve(file) === path.resolve(fileURLToPath(import.meta.url))) continue;
       if (/^datum-oauth.*\.js$/.test(path.basename(file).toLowerCase())) continue;
       const text = fs.readFileSync(file, 'utf8');
-      const next = text.replace(LOAD_RE, (m0, url) => {
-        const bare = url.split('?')[0];
-        if (bare === pin.url) return m0.replace(url, pinUrl(pin));
-        return m0;
-      });
+      const next = stampText(text, pin);
       if (next !== text) { fs.writeFileSync(file, next); console.log(`stamped ${path.relative(r, file)}`); }
     }
   }
