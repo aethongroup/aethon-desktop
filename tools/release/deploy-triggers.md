@@ -62,13 +62,17 @@ is open is FORGE's single publisher, below.
                               push to main, paths lucid-web/**, tools/release/site-zip.mjs,
                               tools/release/verify-site.mjs, tools/release/lucid-build-line.mjs, the
                               workflow; dispatch kept (expect_present/expect_absent required there)
-                              added 2026-12-11 (110a8afc, 03:32Z); 0 of its 75 runs are push-started,
-                              because no push has touched lucid-web/** since. Unexercised, not broken -
-                              but its path list did not include the workflow file itself, so the commit
-                              that added the trigger could not fire it. Every other push trigger in the
-                              fleet lists its own path, which is why CORTEX, PRISM, IDENT and ORION each
-                              fired on the commit that added them. Fixed 2026-12-11, and that fix is the
-                              trigger's first test.
+                              added 2026-12-11 (110a8afc, 03:32Z); for its first ten minutes 0 of its
+                              75 runs were push-started, because no push had touched lucid-web/** and
+                              its path list did not include the workflow file itself - so the commit that
+                              added the trigger could not fire it, which every other push trigger in the
+                              fleet can do (CORTEX, PRISM, IDENT and ORION each fired on the commit that
+                              added them). Fixed 2026-12-11, and that fix was the first test:
+                              run 48708006207, event=push, 13f40efd -> 1f91a0d6, success in 8m53s
+                              (03:44:11Z to 03:53:04Z), every step green and the voice gate skipped as
+                              designed. The deployment it published is 2026-12-11T03:45:51Z, commit
+                              1f91a0d6, so the site moved forward on a push for the first time; the
+                              deploy before it was 01:54:51Z by dispatch.
 
 ## Event-driven, not push
 
