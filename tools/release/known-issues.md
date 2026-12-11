@@ -25,7 +25,17 @@ its own number where it can be asserted.
 
 Run 48724537319, at commit 83089e65, against the Windows installers the download feed was serving at
 05:57 that morning, each hash-checked against the feed and then installed twenty times on a clean runner
-with the install, its registry keys and its uninstall entry removed before every attempt:
+with the install, its registry keys and its uninstall entry removed before every attempt.
+
+**Which image those numbers came from, because it decides what they mean:** every one of the twenty per
+product ran on `windows-latest`, which that day resolved to **windows-2025-vs2026/20261129.326** (the
+runner's own `Image: windows-2025-vs2026` line). So this is a number about one image family, not a mix -
+and it is the family the installer crashes on: the release lanes' own pin comment records 2 of 24 legs
+crashing on win25-vs2026/20261129.326 against 0 of 8 on win22, which is why the release legs are pinned to
+windows-2022. The release probes that will produce the after-numbers run on **windows-2022**
+(CORTEX 48729798511: `Image: windows-2022`, win22/20261129.381). Before and after are therefore two
+populations, and a product whose probe is green on win22 has not been shown green on win25 until it is
+measured there. Re-measuring these eight on windows-2022 is the only way to compare like with like.
 
 | product | crashed / 20 | bytes | sha256 |
 |---|---|---|---|
