@@ -1010,6 +1010,21 @@ mean_grey() {  # <png> <crop WxH+X+Y> -> 0-255, or nothing when the image or the
   fi
   case $out in ''|*[!0-9.]*) echo "" ;; *) printf '%.0f' "$out" ;; esac
 }
+# The header controls - نور, الإعدادات, المظهر, English - live at the top of the page. The core loop
+# before this scrolls the page eight times looking for a story card, and after a relaunch the page comes
+# back at that scroll position: run 48701203777's theme-home.xml has 25 labels and none of them is a header
+# label, while the same run's earlier home.xml has 31 and all of them. So a row that reads a header control
+# puts the page back at the top first, and says which reader did it.
+scroll_top() {
+  local pj
+  pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "window.scrollTo(0,0), (window.scrollY||0)" 2>/dev/null) || true
+  case $pj in
+    ''|*'"__error"'*) adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+                       adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+                       echo "    scroll to top: by swipe - the page could not be asked" ;;
+    *) echo "    scroll to top: by the page (scrollY now $(printf '%s' "$pj" | tr -d '"'))" ;;
+  esac
+}
 theme_button() {  # the control the page itself labels, in whichever language it is showing
   local d=ev/theme-home.xml out
   out=$(python3 nur-android-src/gate/screen.py --labelled "$d" "المظهر" 2>/dev/null)
@@ -1020,6 +1035,7 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
+scroll_top
 if ! dump_page ev/theme-home.xml; then
   echo "NOT MEASURED: the page did not draw, so no theme could be switched or read"
 else
@@ -1213,6 +1229,8 @@ if [ -z "$LANG_READER" ]; then
 fi
 if [ -n "$LANG_READER" ]; then
   echo "    language reader: $LANG_READER"
+  scroll_top
+  dump_page ev/lang-before.xml >/dev/null 2>&1 || true
   LB=$(python3 nur-android-src/gate/screen.py --labelled ev/lang-before.xml "English" 2>/dev/null)
   LANG_X=""; LANG_Y=""
   if [ -n "$LB" ]; then set -- $LB; LANG_X=$1; LANG_Y=$2; fi
