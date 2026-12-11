@@ -1,0 +1,234 @@
+{
+  "why": "Publishers that today ship an APK with no install evidence and no statement that it was not measured. This list may only shrink: fixing a lane means removing its row in the same commit, and a new silent publisher fails tools/ci/lint-apk-install-evidence.py the day it is written. Measured from the workflows themselves, not from memory.",
+  "measured_at": "2026-12-11",
+  "silent": [
+    {
+      "workflow": "alhayat-android-publish.yml",
+      "job": "android"
+    },
+    {
+      "workflow": "cortex-android-build.yml",
+      "job": "android"
+    },
+    {
+      "workflow": "forge-apk1.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "forge-v101.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "forge-v102.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "ident-android.yml",
+      "job": "build"
+    },
+    {
+      "workflow": "lucid-build-android.yml",
+      "job": "android"
+    },
+    {
+      "workflow": "omniverse-apk.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk10.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk11.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk12.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk13.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk14.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk15.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk16.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk17.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "omniverse-apk18.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk19.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk2.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk20.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk21.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk22.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk3.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk4.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk5.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk6.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk7.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk8.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-apk9.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-pub461.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "omniverse-v330.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "omniverse-v340.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "omniverse-v370.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "omniverse-v380.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism-apk.yml",
+      "job": "apk"
+    },
+    {
+      "workflow": "prism-v1014.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism-v1015.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism-v1016.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism10.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism11.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism13.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism14.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism15.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism16.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism17.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism18.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism5.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism6.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism7.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism8.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "prism9.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "pub-eon-android.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "pub-sentrix-android.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "stash-release.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1018.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1019.yml",
+      "job": "publish"
+    }
+  ]
+}
