@@ -750,9 +750,9 @@ function toastAction(msg, label, fn, ms) {
    else to ask for here. */
 function openFolderSheet() {
   const sheet = el('div', 'sheet');
-  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('newFolder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <label class="row"><span>${esc(t('folderName'))}</span><input id="folderName" type="text" maxlength="40" autocomplete="off"></label>
-    <div class="row"><button class="ghost-btn" id="folderSave">${esc(t('save'))}</button></div></div>`;
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('folder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="row"><span>${esc(t('folder'))}</span><input id="folderName" type="text" maxlength="40" autocomplete="off"></label>
+    <div class="row"><button class="ghost-btn" id="folderSave">${esc(t('Save'))}</button></div></div>`;
   const input = sheet.querySelector('#folderName');
   const close = () => sheet.remove();
   const commit = () => {
@@ -781,7 +781,7 @@ function deleteFolder(f) {
   moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = null; });
   if (filterFolder === f.id) filterFolder = null;
   save(); renderAll();
-  toastAction(trText(t('deleteFolder')) + ' · ' + label, trText(t('undo')), () => {
+  toastAction(trText(t('del')) + ' · ' + label, trText(t('Undo')), () => {
     S.folders.splice(Math.min(idx, S.folders.length), 0, snapshot);
     moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = snapshot.id; });
     save(); renderAll();
@@ -797,8 +797,11 @@ function renderChats() {
   }
   /* The add control sits at the end of the row, as a chip, so it is found by the same look that finds the
      folders. No long-press: a hidden gesture is a feature nobody finds. */
-  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+'), {
-    title: t('newFolder'), 'aria-label': t('newFolder'),
+  /* "+ Folder", built from two things every pack already has: a plus sign and the translated word for
+     Folder. A new string would have meant waiting on 102 packs to catch up; this reads as "new folder" in
+     any language the moment the row ships. */
+  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+ ' + esc(trText(t('folder')))), {
+    title: t('folder'), 'aria-label': t('folder'),
     onclick: () => openFolderSheet()
   }));
 
@@ -1652,7 +1655,7 @@ function openChatMenu(id) {
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('rename'))}" aria-label="${esc(t('rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('deleteFolder'))}" aria-label="${esc(t('deleteFolder'))}">✕</button></span>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('rename'))}" aria-label="${esc(t('rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('del'))}" aria-label="${esc(t('del'))}">✕</button></span>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
