@@ -165,7 +165,7 @@ function showSplash() {
   // showing a white surface while the window is dark", and those have different fixes.
   splash.webContents.on('did-finish-load', () => {
     splash.webContents.capturePage().then((img) => {
-      try { fs.writeFileSync(process.env.DATUM_SPLASH_PNG || '/tmp/splash-window.png', img.toPNG()); } catch (e) {}
+      try { fs.writeFileSync(path.join(__dirname, 'splash-window.png'), img.toPNG()); } catch (e) {}
     }).catch(() => {});
     splash.webContents.executeJavaScript(
       "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
@@ -254,7 +254,7 @@ function create() {
   };
   win.once('ready-to-show', () => {
     win.webContents.capturePage().then((img) => {
-      try { fs.writeFileSync('/tmp/main-window-first.png', img.toPNG()); } catch (e) {}
+      try { fs.writeFileSync(path.join(__dirname, 'main-window-first.png'), img.toPNG()); } catch (e) {}
     }).catch(() => {});
     handover();
   });

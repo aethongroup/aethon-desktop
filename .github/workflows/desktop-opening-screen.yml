@@ -117,6 +117,9 @@ jobs:
           if command -v xwininfo >/dev/null; then DISPLAY=:99 xwininfo -root -tree 2>/dev/null | head -20; else echo "NOTE: xwininfo is not on this image"; fi
           echo "--- the app process"
           wait $APP 2>/dev/null || true; echo "app exit status (0 = still running when the capture ended)"
+          # Electron's own picture of each window, if it wrote one: the X11 frame and this disagreeing
+          # is the difference between a white window and a white surface over a dark one.
+          mkdir -p ev && cp /tmp/pkg/splash-window.png /tmp/pkg/main-window-first.png ev/ 2>/dev/null || true
           node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
           echo "splash-frames exit $rc"
           exit $rc
@@ -128,7 +131,6 @@ jobs:
           name: opening-screen-${{ matrix.slug }}-${{ matrix.theme }}
           path: |
             frames
-            /tmp/splash-window.png
-            /tmp/main-window-first.png
+            ev
           if-no-files-found: warn
           retention-days: 7
