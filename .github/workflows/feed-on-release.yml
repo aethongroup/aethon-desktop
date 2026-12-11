@@ -199,6 +199,17 @@ jobs:
             still-running)
               echo "IN FLIGHT: run $id is still deploying after 20 minutes; the route update exists and has not finished, so this is not a stale route nobody noticed"
               ;;
+            completed/cancelled)
+              # A deploy cancelled by the concurrency group was superseded, not failed: the newer run is the
+              # one that will move the route, and this step measured nothing about it. Treating a
+              # cancellation as a bad ending printed the stale-route sentence about a route nothing had
+              # looked at - which is the claim this step exists to prevent, and on 2026-12-11 it would have
+              # been false as well: run 48719156496 was cancelled because a newer deploy took its place.
+              echo "NOT MEASURED: the router deploy run $id was cancelled, so a newer deploy superseded it."
+              echo "  Nothing here read /latest. The superseding run is the one that moves the route, and this"
+              echo "  step does not claim the Worker is stale on a cancellation it did not look behind."
+              exit 1
+              ;;
             could-not-read|never-started|no-run)
               # Nothing was measured about the route, so nothing may be said about it. These three
               # verdicts mean the step never got an answer, and the stale-route sentence below is a
