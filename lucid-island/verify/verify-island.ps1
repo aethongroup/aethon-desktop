@@ -31,6 +31,7 @@ $script:attempt = [guid]::NewGuid().ToString('N').Substring(0, 8)
 $script:scales = @(1, 1.5)
 $script:expected = @(
   'harness.reader'
+  'harness.writer'
   'banner.pid'
   'window.transparency'
   'pipe.handshake'
@@ -444,9 +445,19 @@ function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 
   $json = ($obj | ConvertTo-Json -Compress -Depth 6)
   $bytes = [System.Text.Encoding]::UTF8.GetBytes($json + "`n")
 
+  # The write is issued as BeginWrite and waited on through its own AsyncWaitHandle. WriteAsync on a
+  # NamedPipeClientStream whose handle was opened without PipeOptions.Asynchronous does not complete: on
+  # 2026-12-11 every state, notify and view write on the pipe check blocked for the full 3000ms while the
+  # app's own diag showed it listening, heartbeating at 0-14ms and answering a write that arrived through
+  # a StreamWriter on the same pipe. The handles are now opened asynchronous, and the wait is on the
+  # IAsyncResult rather than on a Task, so the deadline holds whatever the handle is.
   $writeClock = [System.Diagnostics.Stopwatch]::StartNew()
-  $task = $client.WriteAsync($bytes, 0, $bytes.Length)
-  if (-not $task.Wait($writeTimeoutMs)) {
+  $ar = $client.BeginWrite($bytes, 0, $bytes.Length, $null, $null)
+  $finished = $ar.AsyncWaitHandle.WaitOne($writeTimeoutMs)
+  if ($finished) {
+    try { $client.EndWrite($ar) } catch { $finished = $false; $writeErr = $_.Exception.Message }
+  }
+  if (-not $finished) {
     Write-Host ("[pipe] op={0} write=BLOCKED(>{1}ms) reply=- window={2}ms" -f $obj.id, $writeTimeoutMs, $timeoutMs)
     # Every silence in this script passes through here, so this is where the cause is measured rather
     # than in each caller. $script:inCauseProbe stops the probe's own write from probing again: the probe
@@ -541,6 +552,51 @@ try {
   Add-Check 'harness.reader' 'fail' "line reader self-test threw: $($_.Exception.Message)" ''
 }
 
+# --- the write path, measured before an app is involved ----------------------
+# Every state, notify and view write in the pipe check blocked for its full 3000ms on 2026-12-11 while the
+# app's own diag showed it listening and heartbeating. One suspect is the client's handle: a
+# NamedPipeClientStream opened without PipeOptions.Asynchronous is a synchronous handle, and an async write
+# on one need not complete. This case measures both handles on a pipe pair that has nothing to do with the
+# app: the asynchronous one must deliver the line, and the synchronous one is measured and reported rather
+# than asserted, because what it does on this runner is the evidence for or against that suspect.
+function Invoke-SelfWrite($async) {
+  $name = "lucid-island-selftest-w-$([guid]::NewGuid().ToString('N').Substring(0,8))"
+  $opts = if ($async) { [System.IO.Pipes.PipeOptions]::Asynchronous } else { [System.IO.Pipes.PipeOptions]::None }
+  $server = New-Object System.IO.Pipes.NamedPipeServerStream($name, [System.IO.Pipes.PipeDirection]::InOut, 1, [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::Asynchronous)
+  $wait = $server.WaitForConnectionAsync()
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut, $opts)
+  $client.Connect(3000)
+  $null = $wait.Wait(3000)
+  $sreader = New-Object System.IO.StreamReader($server)
+  $spump = New-Object LinePump($sreader)
+  $creader = New-Object LinePump($client)
+  $clock = [System.Diagnostics.Stopwatch]::StartNew()
+  $r = Invoke-Pipe $client $creader ([ordered]@{ v = 1; id = 'selfwrite'; op = 'state' }) 500 2000
+  $ms = [int]$clock.ElapsedMilliseconds
+  $blocked = [bool]($r -and $r.__writeBlocked)
+  $line = $null
+  $landed = $spump.TryRead(2000, [ref]$line)
+  try { $client.Dispose(); $server.Dispose() } catch { }
+  return @{ blocked = $blocked; landed = $landed; line = $line; ms = $ms }
+}
+try {
+  $a = Invoke-SelfWrite $true
+  $syncNote = ''
+  try {
+    $sy = Invoke-SelfWrite $false
+    $syncNote = if ($sy.blocked) { "a client opened WITHOUT PipeOptions.Asynchronous blocked its write (>2000ms) and the line never landed - the suspect is confirmed on this runner" } else { ("a client opened WITHOUT PipeOptions.Asynchronous wrote in {0}ms and the line landed, so the handle kind is not the cause and the block is elsewhere" -f $sy.ms) }
+  } catch {
+    $syncNote = "the synchronous-handle case could not be run: $($_.Exception.Message)"
+  }
+  if ($a.blocked -or (-not $a.landed)) {
+    Add-Check 'harness.writer' 'fail' ("the asynchronous client's write did not reach the other end: blocked={0} landed={1} in {2}ms; {3}" -f $a.blocked, $a.landed, $a.ms, $syncNote) ''
+  } else {
+    Add-Check 'harness.writer' 'pass' ("an asynchronous client's write landed on the other end in {0}ms; {1}" -f $a.ms, $syncNote) ''
+  }
+} catch {
+  Add-Check 'harness.writer' 'could-not-run' "the write-path self-test could not run: $($_.Exception.Message)" ''
+}
+
 # --- the pid assertion, driven against the banner it replaces -----------------
 # A check that has only ever passed is the same shape as an artifact nobody read. These four cases are
 # the old banner (no pid), the wrong process's banner, the right one, and a banner that is not this app's.
@@ -594,7 +650,7 @@ try {
   $otherIds = if ($others.Count -gt 0) { ($others | ForEach-Object { $_.Id }) -join ',' } else { 'none' }
   Write-Host ("[pipe] harness pid {0} connecting to \\.\pipe\{1}; app pid {2}; other 'LUCID Island' processes running: {3}" -f $PID, $pipeName, $app.Id, $otherIds)
 
-  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(20000)
   $reader = New-Object LinePump($client)
   # Later sections share this writer; Invoke-Pipe writes through its BaseStream so the write can be
@@ -669,7 +725,7 @@ try {
 Set-Check-Name 'agent'
 $agentPipe = 'lucid-agent-v1'
 try {
-  $ac = New-Object System.IO.Pipes.NamedPipeClientStream('.', $agentPipe, [System.IO.Pipes.PipeDirection]::InOut)
+  $ac = New-Object System.IO.Pipes.NamedPipeClientStream('.', $agentPipe, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $ac.Connect(20000)
   $areader = New-Object LinePump($ac)
   $awriter = New-Object System.IO.StreamWriter($ac)
@@ -802,7 +858,7 @@ try {
     throw ("notepad would not come to the foreground (foreground={0}, notepad={1}), so focus delivery cannot be measured here" -f $before, $hwnd)
   }
 
-  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(10000)
   $reader = New-Object LinePump($client)
   Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'f1'; op = 'show' }) | Out-Null
@@ -874,7 +930,7 @@ try {
   Start-Sleep -Milliseconds 800
   $p = Start-Process -FilePath $AppPath -PassThru
   Start-Sleep -Seconds 8
-  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
   $null = Read-PipeLine $reader 3000
@@ -940,7 +996,7 @@ try {
   Start-Sleep -Milliseconds 800
   $p = Start-Process -FilePath $AppPath -PassThru
   Start-Sleep -Seconds 8
-  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
   $null = Read-PipeLine $reader 3000
@@ -1013,7 +1069,7 @@ foreach ($scale in $script:scales) {
     Start-Sleep -Milliseconds 800
     $p = Start-Process -FilePath $AppPath -ArgumentList "--force-device-scale-factor=$scale" -PassThru
     Start-Sleep -Seconds 8
-    $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+    $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
     $client.Connect(15000)
     $reader = New-Object LinePump($client)
     $writer = New-Object System.IO.StreamWriter($client)
