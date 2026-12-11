@@ -13,8 +13,10 @@ name: Published Windows installers - silent install (diagnostic)
 #
 # Two sources, because the bytes we are replacing are not the bytes worth measuring:
 #   published - every Windows installer the download feed serves, hash-checked against the feed.
-#   next      - for each product, the newest release asset named *Setup.exe, drafts included: the installer
-#               that product will actually ship next.
+#   tags      - exactly the release tags named in the `tags` input. This is the one to quote a number from.
+#   survey    - for each product, the newest release asset named *Setup.exe, drafts included. It picks by
+#               recency, so it answers "what is out there" and never "what will this product ship": two
+#               releases existing at once is exactly when a recency pick is wrong. Survey only.
 #
 # Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
 # folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
@@ -27,9 +29,13 @@ on:
         required: false
         default: ''
       source:
-        description: 'published (the feed) or next (each product''s newest *Setup.exe release asset, drafts included)'
+        description: 'published (the feed), tags (the tags named in `tags`), or survey (each product''s newest *Setup.exe, drafts included - a survey only, it picks by recency)'
         required: false
         default: 'published'
+      tags:
+        description: 'For source=tags: comma-separated release tags to measure, e.g. forge-desktop-v1.0.28,ident-v2.2.24. A named tag with no *Setup.exe is NOT MEASURED, not a pass.'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -74,6 +80,7 @@ jobs:
 
           # product -> @{ version; path; sha }
           $targets = @{}
+          $unmeasured = @()
           if ($source -eq 'published') {
             $feed = Get-Content feed.json -Raw | ConvertFrom-Json
             foreach ($p in $feed.products.PSObject.Properties) {
@@ -93,9 +100,32 @@ jobs:
                 Write-Host ("  {0}: could not download - {1}" -f $p.Name, $_.Exception.Message)
               }
             }
+          } elseif ($source -eq 'tags') {
+            # Exactly the tags named, because a number worth quoting has to name its bytes. A tag with no
+            # *Setup.exe is recorded as not measured and the run exits 3 - an installer that was never
+            # downloaded must not read as one that passed.
+            foreach ($t in @("${{ inputs.tags }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+              $product = ($t -split '-')[0]
+              if ($only.Count -gt 0 -and $only -notcontains $product) { continue }
+              $assets = gh release view $t --repo $env:GITHUB_REPOSITORY --json assets 2>$null | ConvertFrom-Json
+              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' } | Select-Object -First 1)
+              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $t carries no *Setup.exe"); $unmeasured += $t; continue }
+              $path = Join-Path $work "$product-tag.exe"
+              try {
+                gh release download $t --repo $env:GITHUB_REPOSITORY --pattern $exe[0].name --dir $work --clobber
+                Move-Item (Join-Path $work $exe[0].name) $path -Force
+                $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+                $targets[$product] = @{ version = $t; path = $path; sha = $sha; tag = $t }
+              } catch {
+                Write-Host ("  NOT MEASURED: $t could not be downloaded - " + $_.Exception.Message)
+                $unmeasured += $t
+              }
+            }
           } else {
-            # The newest release asset named *Setup.exe, per product. Drafts count: a draft is exactly the
-            # installer a product will ship next, and the one nobody has installed yet.
+            # A SURVEY, not a measurement of what a product will ship. The newest release asset named
+            # *Setup.exe, per product, drafts included - picked by recency, which is wrong exactly when two
+            # releases exist at once. Use source=tags to quote a number.
+            Write-Host "SURVEY: picking each product's newest *Setup.exe by recency. Quote a number from source=tags, not from this."
             $rels = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json
             foreach ($r in ($rels | Sort-Object createdAt -Descending)) {
               $product = ($r.tagName -split '-')[0]
@@ -193,6 +223,7 @@ jobs:
           $neither = @($results | Where-Object { $_.state -eq 'neither' })
           Write-Host ("measured {0}: installs both ways {1}, silent no-op unless a folder is named {2}, installs neither way {3}" -f $results.Count, $both.Count, $onlyD.Count, $neither.Count)
           if ($onlyD.Count -gt 0) { Write-Host ("only /D: " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($unmeasured.Count -gt 0) { Write-Host ("NOT MEASURED: " + ($unmeasured -join ', ') + " - no installer was read for these, so nothing about their silent install is known"); exit 3 }
           if ($results.Count -eq 0) { Write-Host "NOT MEASURED: no installer was downloaded, so nothing about silent install was read here"; exit 3 }
           if ($neither.Count -gt 0) {
             throw ("these installers exit without installing anything even when told where to go: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
