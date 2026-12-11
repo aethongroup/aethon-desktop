@@ -657,6 +657,28 @@ for a file that was never the desktop's to carry; the fix carries a self-test th
 states over real HTTP, with a port that nothing listens on as the transport failure, because `file://`
 has no status codes to distinguish them.
 
+## 44. A sentence the product says about itself is guarded by the build, the same way a page is guarded against moving past its pin
+
+The Al-Hayat app tells a vocational centre, in both languages, that there is no certificate, no
+attendance record and no server-side progress, and that the English course is not there yet. That
+sentence is a promise to a third party, and a later cut can drop it by accident while every other
+check stays green - the page builds, the contracts pass, the pin matches, and the claim is gone.
+
+So the build refuses to produce a page without it: build.mjs stops with "the build lost the English
+honesty line: a page without it overclaims the product" if either language disappears, or if the
+page stops naming the missing course. It is the same shape as the pin guard, in the other
+direction: the pin stops a page moving past its proof, and this stops a page moving past its
+claims.
+
+A guard that has not been seen to fail is a wish, so it is tested the way rule 1 asks: delete the
+sentence, watch the build stop, restore it, and confirm the rebuilt page is byte-identical to the
+one that was live (507183a5, 897099 bytes) so the guard costs nothing and invalidates no pin.
+
+**Earned by:** Al-Hayat 2.6.8, 2026-12-11, where the honesty line first shipped; the guard landed
+in bench-alhayat 04271ce and was proved by removing the sentence and watching the build refuse.
+
+---
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
