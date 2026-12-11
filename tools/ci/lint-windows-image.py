@@ -285,6 +285,19 @@ def main(argv):
           f"reaching the installer path, {len(violations)} of those on a crashing label "
           f"({len(violations) - len(new)} known, {len(new)} new), {len(quiet_ids)} quiet")
     if new or stale:
+        # The rule this gate is held to: a red exit says why in a line a person can act on, and the print
+        # and the exit live in the same function. Until 11 December this returned 1 after printing
+        # VIOLATION and STALE lines and no FAIL line, so the job's log ended with "exit code 1" and nothing
+        # a reader could act on - red-says-why caught it in this tree, which is the check working.
+        parts = []
+        if new:
+            parts.append('%d Windows job(s) run on an image family the installer crashes on with 0xC0000005 '
+                         '- each VIOLATION above names the job and the label to use (windows-2022 is the one '
+                         'measured clean)' % len(new))
+        if stale:
+            parts.append('%d baseline line(s) match no job any more - each STALE line above is an entry to '
+                         'delete, because that list may only shrink' % len(stale))
+        print('FAIL: ' + '; '.join(parts) + '.')
         return 1
     return 0
 
