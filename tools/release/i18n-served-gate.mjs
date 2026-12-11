@@ -580,6 +580,35 @@ async function main() {
     }
   }
 
+  /* The fill job for problems the record has never carried. Written as a file because a list that lives
+     only in a message is a list somebody has to retype: one row per locale, the kind of repair, the count,
+     and every key that needs it. Only the never_recorded entries are written - the recorded debt is already
+     carried with a count and an owner, and a fill job is for what has no home yet. */
+  const fillPath = opt('filljob', null);
+  if (fillPath) {
+    const nr = (knownDebt() && knownDebt().never_recorded) || {};
+    const rows = [['locale', 'kind', 'count', 'repair', 'keys']];
+    for (const id of Object.keys(nr)) {
+      const [code, kind] = id.split(' ');
+      const r = results.find((x) => x.code === code);
+      if (!r) { rows.push([code, kind, String(nr[id]), 'pack not readable in this run', '']); continue; }
+      if (kind === 'short') {
+        const keys = r.missing.concat(r.empty);
+        /* A key with a newline in it would split the row across lines in any reader that is not a CSV
+           parser, and this file is meant to be read by a person as well as by a script. */
+        rows.push([code, 'short', String(keys.length), 'translate the key into this locale',
+          keys.map((k) => k.replace(/\n/g, '\\n')).join(' | ')]);
+      } else if (kind === 'wrong-script') {
+        rows.push([code, 'wrong-script', String(r.wrong.length),
+          'replace the value with one in this locale\'s own script',
+          r.wrong.map((w) => w.key + ' = ' + JSON.stringify(w.val) + ' [' + w.script + ']').join(' | ')]);
+      }
+    }
+    const csv = rows.map((row) => row.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
+    writeFileSync(fillPath, csv);
+    console.log('\nfill job written to ' + fillPath + ': ' + (rows.length - 1) + ' row(s), the problems no record entry carries');
+  }
+
   const ms = Date.now() - t0;
   /* Both numbers, labelled. A count that prints a subset becomes the quoted number downstream, so the
      offered set and the whole tree are printed as separate lines and the exit code comes from the tree:
