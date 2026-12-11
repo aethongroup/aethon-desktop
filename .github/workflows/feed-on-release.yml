@@ -86,11 +86,97 @@ jobs:
       # was current at the last router deploy, and a published release reaches versions.json but not
       # /latest until somebody pushes to tools/release/datum-dl-worker. Asking for the router deploy
       # here is what makes the rule and the feed come from the same release.
-      - name: Ask the router deploy to run now
+      #
+      # Asking is not enough, which is what 2026-12-11 measured. forge-android-v1.0.27 was published at
+      # 01:16:20Z and this workflow asked for the router deploy seven seconds later - and the deploy did
+      # not start until 01:19:19Z, because three earlier attempts in the same concurrency group had to
+      # clear first, two of them failures. /latest/forge/android answered 1.0.13 for that whole window,
+      # and the page deploy that ran in the middle of it refused, correctly, because the Worker and the
+      # feed disagreed. A dispatch nobody waits for is a hope, not an ordering: so this waits for the
+      # deploy to land, asks once more if it failed, and goes red naming it if it still has not landed.
+      # What it must not do is stay quiet, because the state it leaves behind is a published release
+      # whose route serves the file before it, with nothing red anywhere to say so.
+      - name: Ask the router deploy to run now, and do not go green until it landed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          W=dl-worker-deploy.yml
+          before=$(gh run list --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
           echo "dispatching the router deploy so the static /latest rules are regenerated from the same feed"
-          gh workflow run dl-worker-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "dispatched dl-worker-deploy.yml at $(date -u +%H:%M:%SZ)"
+
+          # The run this step started, found the way the sidecar step in dl-worker-deploy.yml finds the
+          # page run it dispatches: the newest id that is not the one that was there before. A dispatch
+          # answers with nothing, and `gh workflow run` has no --json to give an id back. Two agents
+          # dispatching at once can make this latch onto the other one's run; the group that serialises
+          # those deploys makes that harmless, and the parity step at the end of the deploy is what proves
+          # the routes, not this step.
+          start() {
+            gh workflow run "$W" --repo "$GITHUB_REPOSITORY" --ref main || return 1
+            echo "dispatched $W at $(date -u +%H:%M:%SZ)" >&2
+            local i id
+            for i in $(seq 1 30); do
+              sleep 6
+              id=$(gh run list --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              if [ -n "$id" ] && [ "$id" != "0" ] && [ "$id" != "$before" ]; then echo "$id"; return 0; fi
+            done
+            echo "0"
+          }
+
+          # completed/success, completed/<anything else>, still-running when the budget runs out, or
+          # could-not-read when the API stopped answering. A run still going at the bound is not a
+          # failure: the route update is in flight, and saying so is the honest answer. A run that ended
+          # badly, or a read that never answered, is retried once and then named.
+          wait_for() {
+            local id=$1 i s fails=0
+            for i in $(seq 1 80); do
+              s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null)
+              if [ -z "$s" ]; then
+                fails=$((fails+1))
+                if [ "$fails" -ge 3 ]; then echo "could-not-read"; return 0; fi
+                sleep 15; continue
+              fi
+              fails=0
+              case "$s" in
+                completed/success) echo "success"; return 0;;
+                completed/*) echo "$s"; return 0;;
+              esac
+              sleep 15
+            done
+            echo "still-running"
+          }
+
+          attempt=0
+          verdict="no-run"
+          id=0
+          for attempt in 1 2; do
+            id=$(start)
+            if [ -z "$id" ] || [ "$id" = "0" ]; then
+              verdict="never-started"
+              echo "attempt $attempt: the router deploy never appeared in the run list"
+              continue
+            fi
+            echo "attempt $attempt: router deploy run $id"
+            verdict=$(wait_for "$id")
+            echo "attempt $attempt: $verdict"
+            if [ "$verdict" = "success" ] || [ "$verdict" = "still-running" ]; then break; fi
+          done
+
+          case "$verdict" in
+            success)
+              echo "PASS: the router deploy landed (run $id), so /latest names the build this release published"
+              ;;
+            still-running)
+              echo "IN FLIGHT: run $id is still deploying after 20 minutes; the route update exists and has not finished, so this is not a stale route nobody noticed"
+              ;;
+            *)
+              case "$id" in
+                ''|0) where="no run at all";;
+                *) where="run $id";;
+              esac
+              echo "FAIL: the router deploy did not land after $attempt attempt(s) ($verdict, $where)."
+              echo "  The release that triggered this is published and the Worker still answers the build before it, so /latest serves the older file until a deploy lands."
+              echo "  Read $where; this run is red so the stale route is named somewhere instead of being found by a person with the old installer."
+              exit 1
+              ;;
+          esac
