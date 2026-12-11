@@ -71,6 +71,23 @@ def judge(tag, key, source, out):
     return out, None
 
 
+def preflight():
+    """One real model call before any write. If the route will not answer, stop here.
+
+    A run that carries on through a refusal writes the English source into every locale, and a file full of
+    English looks exactly like a finished block. That is a success report on top of the wrong thing, which is
+    the one failure this lane exists to prevent. So the route has to prove itself on one short string first."""
+    try:
+        r = post(['ok'], 'fr')
+    except Exception as e:                                        # noqa: BLE001 - reported, never hidden
+        return False, str(e)[:200]
+    usable = [x for x in r if x.get('out') and not x.get('rejected')]
+    if not usable:
+        first = r[0] if r else {}
+        return False, str(first.get('message') or first.get('rejected') or 'no results')[:200]
+    return True, usable[0].get('out')
+
+
 def main():
     dry = '--dry' in sys.argv
     spec = json.load(open(SRC, encoding='utf-8'))
@@ -81,7 +98,14 @@ def main():
     if dry:
         print('dry run: would translate %s into %s' % (', '.join(keys), ' '.join(tags)))
         return 0
-    out, refused = {}, {}
+    ok, detail = preflight()
+    if not ok:
+        print('PREFLIGHT FAILED: the route would not answer - %s' % detail)
+        print('Nothing was written. A fill that runs through a refusal writes English into every locale and '
+              'still finishes looking clean.')
+        return 2
+    print('preflight ok: the route answered with %r' % detail)
+    out, refused, route_refused = {}, {}, {}
     for tag in tags:
         src = [spec['keys'][k]['en'] for k in keys]
         try:
@@ -96,6 +120,11 @@ def main():
         except Exception as e:                                    # noqa: BLE001 - reported, never hidden
             print('%-7s ERROR %s' % (tag, str(e)[:160]))
             refused[tag] = {k: 'error' for k in keys}
+            continue
+        if not results or all(x.get('rejected') for x in results):
+            why = (results[0].get('rejected') or 'no_results') if results else 'no_results'
+            print('%-7s route refused (%s) - no cells written' % (tag, why))
+            route_refused[tag] = why
             continue
         got = {}
         for x in results:
@@ -112,8 +141,14 @@ def main():
         marks = ','.join(sorted(set((refused.get(tag) or {}).values()))) or 'ok'
         print('%-7s %s' % (tag, marks))
     # ar is included in the answer as the lane wrote it, so the block the kit drops in is complete
+    if not [t for t in out if t != 'ar']:
+        print('\nNothing written: the route refused every tag. An English block is not a translated block.')
+        return 2
     out['ar'] = {k: spec['keys'][k]['ar'] for k in keys}
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
+    if route_refused:
+        print('\n%d tag(s) refused by the route and left unwritten: %s'
+              % (len(route_refused), ', '.join(sorted(route_refused))))
     n_ref = sum(len(v) for v in refused.values())
     print('\nwrote %s: %d tag(s) x %d key(s), %d refusal(s) left in English'
           % (OUT, len(out), len(keys), n_ref))
