@@ -137,6 +137,40 @@ jobs:
           test -f "$OUT" || { echo "FAIL: gradle finished but there is no release APK at $OUT"; exit 1; }
           cp "$OUT" "$ASSET"
 
+      - name: The APK is signed by the key this run decoded, not by anything else
+        # The rule this enforces: a publish path may not ship a debug-signed APK. The key step above already
+        # refuses to run without AH_KEYSTORE_B64, but that protects the build by the exit code of a step that
+        # runs before it - and the artifact is what reaches a person. Android installs an update only over an
+        # APK with the same key, so a build signed by any other key is an APK nobody can install over the one
+        # they have, published as an update.
+        shell: bash
+        env:
+          # AH_KEYSTORE_PATH is already in the environment: the key step writes it to $GITHUB_ENV.
+          AH_KEYSTORE_PASSWORD: ${{ secrets.AH_KEYSTORE_PASSWORD }}
+          AH_KEY_ALIAS: ${{ secrets.AH_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          ASSET=alhayat-android-src/app/build/outputs/apk/release/app-release.apk
+          test -f "$ASSET" || { echo "COULD-NOT-RUN: no release APK at $ASSET to read a signer from"; exit 3; }
+          KS="${AH_KEYSTORE_PATH:-$GITHUB_WORKSPACE/alhayat-android-src/keystore/ah.keystore}"
+          test -s "$KS" || { echo "COULD-NOT-RUN: the decoded keystore is not at $KS, so there is nothing to compare the APK's signer against"; exit 3; }
+          WANT=$(keytool -list -v -keystore "$KS" -storepass "$AH_KEYSTORE_PASSWORD" -alias "${AH_KEY_ALIAS:-alhayat}" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: the keystore has no SHA256 fingerprint for alias ${AH_KEY_ALIAS:-alhayat}, so nothing was compared"; exit 3; }
+          GOT=$(keytool -printcert -jarfile "$ASSET" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          if [ -z "$GOT" ]; then
+            echo "FAIL: the APK carries no readable signature certificate, so it is not signed with the app's key"
+            exit 1
+          fi
+          echo "apk signer sha256:  $GOT"
+          echo "keystore sha256:    $WANT"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the APK is signed by a key that is not the one this run decoded (alias ${AH_KEY_ALIAS:-alhayat})."
+            echo "      A build signed by any other key - a debug key above all - cannot install over the published app."
+            echo "      Not publishing. Check that AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS name the app's own key."
+            exit 1
+          fi
+          echo "the APK is signed by the app's own key"
+
       - name: The APK says which page and which commit it carries
         id: verify
         shell: bash
