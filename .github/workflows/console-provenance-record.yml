@@ -39,6 +39,12 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          # A guard that tests one variable and not the other turns a missing secret into a request with no
+          # account, which reads as a provider error rather than as a missing secret. Both are named here.
+          if [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            echo "NOT MEASURED: this repository has no CF_ACCOUNT_ID secret, so the Cloudflare account was not named and nothing was read. Add CF_ACCOUNT_ID, or set it to the same value as CLOUDFLARE_ACCOUNT_ID if that is the same account, then re-run."
+            exit 3
+          fi
           node tools/release/console-drift.mjs --write /tmp/live.mjs
           bytes=$(stat -c%s /tmp/live.mjs)
           sha=$(sha256sum /tmp/live.mjs | cut -d' ' -f1)

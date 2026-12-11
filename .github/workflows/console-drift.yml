@@ -42,6 +42,12 @@ jobs:
             echo "NOT MEASURED: this repository has no CF_API_TOKEN secret, so the live script was not read and nothing was compared. Add a Cloudflare token with Workers Scripts:Read to make this gate real."
             exit 1
           fi
+          # A guard that tests one variable and not the other turns a missing secret into a request with no
+          # account, which reads as a provider error rather than as a missing secret. Both are named here.
+          if [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            echo "NOT MEASURED: this repository has no CF_ACCOUNT_ID secret, so the Cloudflare account was not named and nothing was read. Add CF_ACCOUNT_ID, or set it to the same value as CLOUDFLARE_ACCOUNT_ID if that is the same account, then re-run."
+            exit 3
+          fi
           node tools/release/console-deployment.test.mjs
           node tools/release/console-drift.mjs sentrix-engine/deployed/worker.mjs
 
