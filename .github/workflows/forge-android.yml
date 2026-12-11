@@ -203,7 +203,21 @@ jobs:
           test -n "$TAG" || { echo "FAIL: no forge-payload- release exists, so there is no pinned page to build from"; exit 1; }
           echo "newest payload: $TAG"
           mkdir -p "$RUNNER_TEMP/payload"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern payload.json --dir "$RUNNER_TEMP/payload" --clobber
+          # A payload cut seconds ago can be listed by gh and still answer "release not found" to the
+          # download: run 48731088116 failed exactly that way, on the tag it had just read out of the list.
+          # Three attempts with a pause, and if all three fail the run says which tag and why, rather than
+          # reporting a missing payload for what may be a moment of lag.
+          fetch_asset() {
+            local pat="$1" i
+            for i in 1 2 3; do
+              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$pat" --dir "$RUNNER_TEMP/payload" --clobber 2>/tmp/ghdl.err; then return 0; fi
+              echo "download of $pat from $TAG did not answer (attempt $i): $(tr '\n' ' ' < /tmp/ghdl.err)"
+              sleep 8
+            done
+            echo "FAIL: could not download $pat from release $TAG after three attempts. The tag was read from gh release list a moment earlier, so this is either lag or a permissions problem, not a missing payload."
+            return 1
+          }
+          fetch_asset payload.json
           PJ="$RUNNER_TEMP/payload/payload.json"
           PV=$(jq -r .version "$PJ"); PB=$(jq -r .web_build "$PJ"); PS=$(jq -r .site_build_at_pack "$PJ")
           ASSET=$(jq -r '.assets.web.name' "$PJ"); WANT_SHA=$(jq -r '.assets.web.sha256' "$PJ")
@@ -216,7 +230,7 @@ jobs:
           # the leading v of the id with it and leave "ab8b440" against "vab8b440".
           PS_NORM="${PS#forge-}"; LIVE_NORM="${LIVE#forge-}"
           test "$PS_NORM" = "$LIVE_NORM" || { echo "FAIL: the payload was packed from site build $PS and the site now serves $LIVE. Cut a payload from the live build, then build the APK."; exit 1; }
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/payload" --clobber
+          fetch_asset "$ASSET"
           GOT_SHA=$(sha256sum "$RUNNER_TEMP/payload/$ASSET" | cut -d' ' -f1)
           test "$GOT_SHA" = "$WANT_SHA" || { echo "FAIL: $ASSET hashes to $GOT_SHA and the payload record says $WANT_SHA, so these are not the bytes that were packed"; exit 1; }
           echo "web asset verified: $ASSET sha256 $GOT_SHA"
