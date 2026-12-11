@@ -50,6 +50,39 @@
       "icon": "build/icon.png",
       "artifactName": "FERRY-${env.FERRY_BUILD}-linux-x86_64.${ext}"
     },
-    "executableName": "ferry"
+    "executableName": "ferry",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "FERRY-${env.FERRY_BUILD}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "ar_SA"
+      ],
+      "shortcutName": "FERRY",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

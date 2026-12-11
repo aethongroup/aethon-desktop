@@ -74,45 +74,68 @@ public class FerryService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        createChannel();
-        startForeground(NOTIFICATION_ID, buildNotification("Starting the engine"));
+        // Nothing in here is allowed to throw: a crash in a service's onCreate kills the process,
+        // and the visible symptom is an app that installs and then never opens. Every step is
+        // logged, and every step that can fail is caught.
+        try {
+            createChannel();
+            startForeground(NOTIFICATION_ID, buildNotification("Starting the engine"));
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "startForeground failed: " + t, t);
+            // a service that cannot go foreground can still run the engine for this process
+        }
 
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ferry:transfer");
-        wake.setReferenceCounted(false);
-        wake.acquire();
-
-        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wm != null) {
-            wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "ferry:hotspot");
-            wifi.setReferenceCounted(false);
-            wifi.acquire();
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ferry:transfer");
+            wake.setReferenceCounted(false);
+            wake.acquire();
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "wake lock failed: " + t, t);
+        }
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "ferry:hotspot");
+                wifi.setReferenceCounted(false);
+                wifi.acquire();
+            }
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "wifi lock failed: " + t, t);
         }
 
         File data = dataDir(this);
         File page = new File(data, "page");
         // The page ships inside the APK; it is unpacked once so the engine can serve it with the
         // same code path the desktop engine uses.
-        AssetUnpack.unpack(this, "www", page);
+        try {
+            AssetUnpack.unpack(this, "www", page);
+            android.util.Log.i("FERRY", "assets unpacked to " + page.getAbsolutePath());
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "asset unpack failed: " + t, t);
+        }
 
         try {
             engine = new FerryEngine(data, page, version(this), deviceName(), 8080, new FerryEngine.Log() {
-                public void line(String s) { }
+                public void line(String s) { android.util.Log.i("FERRY", s); }
             });
             engine.start();
             port = engine.getPort();
+            android.util.Log.i("FERRY", "engine listening on " + port);
             updateNotification();
-        } catch (IOException e) {
+        } catch (Throwable e) {
+            android.util.Log.e("FERRY", "port 8080 unavailable: " + e, e);
             // 8080 taken: try the next few ports rather than failing to start
             for (int p = 8081; p < 8090 && port == 0; p++) {
                 try {
                     engine = new FerryEngine(data, page, version(this), deviceName(), p, new FerryEngine.Log() {
-                        public void line(String s) { }
+                        public void line(String s) { android.util.Log.i("FERRY", s); }
                     });
                     engine.start();
                     port = engine.getPort();
+                    android.util.Log.i("FERRY", "engine listening on " + port);
                     updateNotification();
-                } catch (IOException e2) { /* next */ }
+                } catch (Throwable e2) { android.util.Log.e("FERRY", "port " + p + " unavailable: " + e2, e2); }
             }
         }
     }
@@ -142,7 +165,7 @@ public class FerryService extends Service {
                 : new Notification.Builder(this);
         b.setContentTitle("FERRY")
                 .setContentText(text)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notify)
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true);

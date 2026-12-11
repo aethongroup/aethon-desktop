@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
 
     private static final int PICK_SHARE = 41;
     private WebView web;
+    private FerryEngine localEngine;
     private FrameLayout root;
     private TextView splash;
     private int port = 8080;
@@ -48,6 +49,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        android.util.Log.i("FERRY", "activity onCreate");
+        try {
+            buildUi();
+        } catch (Throwable t) {
+            // Whatever went wrong, it gets a screen with the reason on it. "It installs and never
+            // opens" is the one failure a person cannot report usefully; a message on the glass is
+            // something he can read out loud.
+            android.util.Log.e("FERRY", "startup failed: " + t, t);
+            android.widget.ScrollView sc = new android.widget.ScrollView(this);
+            TextView tv = new TextView(this);
+            tv.setText("FERRY could not start.\n\n" + t + "\n\n" + android.util.Log.getStackTraceString(t));
+            tv.setTextColor(0xFFEAF6F7);
+            tv.setBackgroundColor(0xFF071018);
+            tv.setPadding(40, 120, 40, 40);
+            tv.setTextSize(13);
+            sc.addView(tv);
+            setContentView(sc);
+        }
+    }
+
+    private void buildUi() {
 
         // the window is the app's own colour from the first frame: no white flash, no default blue
         Window w = getWindow();
@@ -93,7 +115,17 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
+                android.util.Log.i("FERRY", "page finished: " + url);
                 hideSplash();
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r != null && r.isForMainFrame()) {
+                    android.util.Log.e("FERRY", "page error: " + e.getErrorCode() + " " + e.getDescription() + " for " + r.getUrl());
+                    showProblem("FERRY could not open its own page.\n\n" + e.getDescription()
+                            + " (" + e.getErrorCode() + ")\n" + r.getUrl());
+                }
             }
         });
         web.addJavascriptInterface(new Bridge(), "FerryNative");
@@ -109,8 +141,14 @@ public class MainActivity extends Activity {
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
 
         // the engine lives in the service so it survives this activity
-        Intent svc = new Intent(this, FerryService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
+        try {
+            Intent svc = new Intent(this, FerryService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
+            android.util.Log.i("FERRY", "service start requested");
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "could not start the service: " + t, t);
+        }
+        askForNotifications();
 
         applyInsets();
         loadWhenReady();
@@ -143,16 +181,67 @@ public class MainActivity extends Activity {
     private void loadWhenReady() {
         new Thread(new Runnable() {
             public void run() {
-                for (int i = 0; i < 100; i++) {
+                // 3 seconds for the service; after that this process starts the engine itself, so a
+                // service that failed for any reason costs the background behaviour, not the app.
+                for (int i = 0; i < 30; i++) {
                     int p = FerryService.getPort();
                     if (p > 0) { port = p; break; }
                     try { Thread.sleep(100); } catch (InterruptedException e) {}
                 }
+                if (FerryService.getPort() <= 0) {
+                    android.util.Log.w("FERRY", "no port from the service after 3s, starting the engine in the activity");
+                    for (int p = 8090; p < 8100 && port == 0; p++) {
+                        try {
+                            final FerryEngine e = new FerryEngine(FerryService.dataDir(MainActivity.this),
+                                    new File(FerryService.dataDir(MainActivity.this), "page"),
+                                    FerryService.version(MainActivity.this), Build.MODEL, p,
+                                    new FerryEngine.Log() { public void line(String s) { android.util.Log.i("FERRY", s); } });
+                            e.start();
+                            port = p;
+                            localEngine = e;
+                            android.util.Log.i("FERRY", "engine listening on " + p + " (activity fallback)");
+                        } catch (Throwable t) {
+                            android.util.Log.e("FERRY", "fallback port " + p + " failed: " + t, t);
+                        }
+                    }
+                }
+                final int p = port;
                 runOnUiThread(new Runnable() {
-                    public void run() { web.loadUrl("http://127.0.0.1:" + port + "/"); }
+                    public void run() {
+                        android.util.Log.i("FERRY", "loading http://127.0.0.1:" + p + "/");
+                        web.loadUrl("http://127.0.0.1:" + p + "/");
+                    }
                 });
             }
         }).start();
+    }
+
+    /** API 33 and later hide a notification the app has not been granted; ask, and carry on either way. */
+    private void askForNotifications() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+            }
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "notification permission request failed: " + t, t);
+        }
+    }
+
+    /** A failure has to be visible on the screen, never a blank frame over a splash. */
+    private void showProblem(final String text) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (splash != null && splash.getParent() != null) root.removeView(splash);
+                splash = null;
+                TextView t = new TextView(MainActivity.this);
+                t.setText(text);
+                t.setTextColor(getResources().getColor(R.color.ferry_ink));
+                t.setBackgroundColor(getResources().getColor(R.color.ferry_bg));
+                t.setPadding(48, 120, 48, 48);
+                t.setTextSize(14);
+                root.addView(t, new FrameLayout.LayoutParams(-1, -1));
+            }
+        });
     }
 
     private void hideSplash() {
@@ -216,6 +305,7 @@ public class MainActivity extends Activity {
             web.destroy();
             web = null;
         }
+        if (localEngine != null) { localEngine.stop(); localEngine = null; }
         super.onDestroy();
     }
 
