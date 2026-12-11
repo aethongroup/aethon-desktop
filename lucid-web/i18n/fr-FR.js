@@ -204,6 +204,7 @@ window.LUCIDTR["fr-FR"] = {
  "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": "Voix : un appel en direct. Votre micro est transmis à notre service vocal gratuit et la réponse est lue à haute voix. Ce n'est pas un appel téléphonique.",
  "Update": "Mettre à jour",
  "Could not install the update.": "Impossible d'installer la mise à jour.",
+ "Could not check for updates.": "Impossible de vérifier les mises à jour.",
  "Games": "Jeux",
  "3D": "3D",
  "Projects": "Projets",

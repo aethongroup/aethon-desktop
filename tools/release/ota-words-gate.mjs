@@ -17,7 +17,7 @@ import path from 'node:path';
 
 const ROOT = process.argv[2] || '.';
 const HTML = path.join(ROOT, 'lucid-web/index.html');
-const KEYS = ['Update', 'Refresh', 'Close', 'Try again', 'Could not install the update.'];
+const KEYS = ['Update', 'Refresh', 'Close', 'Try again', 'Could not install the update.', 'Could not check for updates.'];
 const ARABIC = /[\u0600-\u06FF]/;
 
 let failures = 0;
@@ -74,7 +74,7 @@ function checkBlock(html, label) {
     const missing = Object.keys(w).filter((k) => !w[k] || typeof w[k] !== 'string');
     if (missing.length) { bad(code + ': the card has no word for ' + missing.join(', ')); continue; }
     if (code === 'en') {
-      const wrong = Object.entries(w).filter(([k, v]) => v !== ({ go: 'Refresh', x: 'Close', again: 'Try again', fail: 'Could not install the update.' })[k]);
+      const wrong = Object.entries(w).filter(([k, v]) => v !== ({ go: 'Refresh', x: 'Close', again: 'Try again', fail: 'Could not install the update.', cant: 'Could not check for updates.' })[k]);
       if (wrong.length) bad('en: ' + wrong.map(([k, v]) => k + '="' + v + '"').join(', ') + ' is not the English key');
       else ok('en: the card says the English keys');
       continue;

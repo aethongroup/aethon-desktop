@@ -200,6 +200,33 @@ function updPush() { if (win && !win.isDestroyed()) { try { win.webContents.send
 function verParts(v) { return String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0); }
 function verNewer(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; }
 
+/* One route answer, read in three states and not two.
+   A row that carries a build is either newer than what is running (offer it) or not (say current).
+   A row that carries no build but a reason is NOT "nothing available": it is the feed saying it
+   cannot vouch for the bytes it has, and until now this function threw "no version in route" for
+   it, so the card could only render a plain failure - and a quiet one on a background check. The
+   difference between "you are current" and "I could not check" is the difference between a user
+   who trusts the updater and one who stops looking, so the answer is read here and rendered as
+   its own state, never folded into either of the other two. */
+function updReadRoute(j, current) {
+  const state = String((j && j.state) || '');
+  const reason = (j && j.unavailable) || null;
+  const code = (reason && (reason.code || reason.kind || reason.status)) || null;
+  const said = (kind, err) => ({ status: 'unknown', version: null, url: null, sha256Url: null, errorKind: kind, error: err });
+  /* A withheld row is recognised by its own state field, and also by the shape every feed before
+     that field used, so an older generation cannot be read as an offer. */
+  if (state === 'withheld' || reason || (j && j.available === false)) {
+    return said('withheld', code ? ('the feed withheld this route: ' + code) : 'the feed withheld this route');
+  }
+  if (j && j.version) {
+    const version = String(j.version);
+    return { status: verNewer(version, current) ? 'available' : 'current', version,
+      url: j.url || null, sha256Url: j.sha256 || null, errorKind: null, error: null };
+  }
+  if (j && j.no_builds) return said('no_build', 'no build is published for this platform');
+  return said('check', 'the route answered nothing this app can read');
+}
+
 async function updCheck() {
   upd.checks++; upd.lastCheck = new Date().toISOString(); upd.status = 'checking'; upd.error = null; updPush();
   try {
@@ -207,11 +234,14 @@ async function updCheck() {
     if (!r.ok) throw new Error('route ' + r.status);
     const j = await r.json();
     upd.os = updOS(); upd.current = app.getVersion();
-    if (!j || !j.version) throw new Error('no version in route');
-    upd.version = String(j.version); upd.url = j.url || null; upd.sha256Url = j.sha256 || null;
-    /* same or newer must never offer an update: only strictly newer does */
-    upd.status = verNewer(upd.version, upd.current) ? 'available' : 'current';
-  } catch (e) { upd.status = 'error'; upd.errorKind = upd.errorKind || 'check'; upd.error = String((e && e.message) || e); }
+    const a = updReadRoute(j, upd.current);
+    upd.status = a.status; upd.version = a.version; upd.url = a.url; upd.sha256Url = a.sha256Url;
+    upd.errorKind = a.errorKind; upd.error = a.error;
+  } catch (e) {
+    /* The request never produced an answer: that is "could not check", not "nothing to install".
+       error stays 'unknown' and the reason is named, so the card can say so instead of going quiet. */
+    upd.status = 'unknown'; upd.errorKind = 'network'; upd.error = String((e && e.message) || e);
+  }
   updPush(); return Object.assign({}, upd);
 }
 

@@ -148,6 +148,15 @@ function applyPrevious(resolvedMap, previousFeed) {
   return report;
 }
 
+// Which generator produced these files, as a hash of this file's own bytes. `generated` says when and
+// `commit` says from which tree, but neither says with which code - and on 10 Dec that gap shipped a
+// green run that deployed nothing. This generator learned to write checkedAt/checkedSha256 onto every
+// row it checked, downloads-page.yml was dispatched, its decide job compared the live feed to a fresh
+// one on the seven fields it had always compared, saw them agree, and skipped the deploy. The live feed
+// never received the fields and the run went green. A hash of the writer's own source is the one field
+// that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
+// comparison in decide now sees a generator change it could never see before.
+const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
   // Three planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
@@ -314,11 +323,29 @@ if (process.argv.includes('--self-test')) {
     if (stops !== wantStop) failures.push(`familyRefusal(${JSON.stringify(args)}) returned ${JSON.stringify(got)}, wanted ${wantStop ? 'a reason to stop' : 'null'}`);
     else if (wantStop && needle && !String(got).includes(needle)) failures.push(`familyRefusal stopped with a reason that does not name it (${needle}): ${got}`);
   }
+
+  // 10. the route answer, driven directly: a build says build, a withheld row says withheld, and a
+  // row that is both or neither is refused rather than written. This is the field the client reads to
+  // tell "you are current" from "I could not check", so it is asserted at the writer, not at a reader.
+  const tBody = { product: 'lucid' };
+  const rBuild = routeAnswer('lucid', 'windows', { version: '1.10.12', file: 'LUCID.Setup.1.10.12.exe' }, null, tBody, 'gen');
+  if (!(rBuild && rBuild.state === 'build' && rBuild.available === undefined && rBuild.version === '1.10.12' && rBuild.generator === GENERATOR)) {
+    failures.push('a route carrying a build did not say state "build": ' + JSON.stringify(rBuild));
+  }
+  const rHeld = routeAnswer('lucid', 'windows', null, { status: 'not_available', code: 'layers_disagree', reason: 'x' }, tBody, 'gen');
+  if (!(rHeld && rHeld.state === 'withheld' && rHeld.available === false && rHeld.version === undefined && rHeld.unavailable && rHeld.unavailable.code === 'layers_disagree')) {
+    failures.push('a withheld route did not say state "withheld" with its reason: ' + JSON.stringify(rHeld));
+  }
+  const rBoth = routeAnswer('lucid', 'windows', { version: '1' }, { code: 'x' }, tBody, 'gen');
+  const rNeither = routeAnswer('lucid', 'windows', null, null, tBody, 'gen');
+  if (rBoth !== null || rNeither !== null) {
+    failures.push('a route with both answers or neither was not refused: ' + JSON.stringify({ both: rBoth, neither: rNeither }));
+  }
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written');
   process.exit(0);
 }
 
@@ -819,15 +846,6 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// Which generator produced these files, as a hash of this file's own bytes. `generated` says when and
-// `commit` says from which tree, but neither says with which code - and on 10 Dec that gap shipped a
-// green run that deployed nothing. This generator learned to write checkedAt/checkedSha256 onto every
-// row it checked, downloads-page.yml was dispatched, its decide job compared the live feed to a fresh
-// one on the seven fields it had always compared, saw them agree, and skipped the deploy. The live feed
-// never received the fields and the run went green. A hash of the writer's own source is the one field
-// that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
-// comparison in decide now sees a generator change it could never see before.
-const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 const generated = new Date().toISOString();
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
@@ -1212,7 +1230,12 @@ for (const product of Object.keys(PRODUCTS)) {
     const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
       && previousFeed.products[product].platforms) || {})[os] || null;
     if (r.ok) {
-      platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      // Which answer this row is, said out loud. Until 2026-12-11 a client could only tell a build
+      // from a withheld row by the absence of a version, and "no version" is exactly what "nothing
+      // newer than yours" looks like once it has been compared - so a route that could not be
+      // vouched for reached the person as "you are up to date". state is that distinction, in the
+      // row and in the route, so no reader has to infer it from a missing field.
+      platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
       // Why this row is not the newest release of its product, when a newer one published without it. Absent
       // on a normal row, so a consumer that ignores the field sees exactly what it saw before.
       if (r.held) platforms[os].held = r.held;
@@ -1279,7 +1302,7 @@ for (const product of Object.keys(PRODUCTS)) {
     } else if (entry && !String(entry.reason || '').trim()) {
       availabilityGaps.push(`${product}/${os}: a reason with no words`);
     }
-    if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = entry;
+    if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = { state: 'withheld', ...entry };
   }
   for (const os of Object.keys(reasons)) {
     if (!PLATFORMS.includes(os)) availabilityGaps.push(`${product}/${os}: a reason for a platform the router does not have`);
@@ -1412,6 +1435,24 @@ if (droppedFields.length) {
 // A product or platform the router does not know is still a 404: "this platform does not exist" and
 // "this platform exists and has no build" are different answers, and turning every unknown path into
 // available:false would make a typo in a product name look like a deliberate decision.
+/* One route, one answer, and the answer says which answer it is. Two states, not three: a route
+   carries either a build or the reason there is not one, and the third state a person needs -
+   "I could not check" - is the client reading the second one as what it is instead of as nothing.
+   The self-test below drives this function directly with both shapes and with the refusal, so the
+   field cannot be dropped without a red. */
+function routeAnswer(product, os, asset, reason, body, generated) {
+  if (Boolean(asset) === Boolean(reason)) return null;
+  if (asset) return { product, os, ...asset, state: 'build', generated, generator: GENERATOR };
+  return {
+    product, os, state: 'withheld', available: false,
+    ...(reason ? { unavailable: reason } : {}),
+    // A product with no build at all keeps the marker it has always carried: a consumer that reads
+    // no_builds keeps working, and the per-platform reason sits beside it rather than replacing it.
+    ...(body.no_builds ? { no_builds: body.no_builds } : {}),
+    generated, generator: GENERATOR
+  };
+}
+
 const routeGaps = [];
 const pendingRoutes = [];
 for (const [product, body] of Object.entries(all)) {
@@ -1431,23 +1472,21 @@ for (const [product, body] of Object.entries(all)) {
     // The same gate as versions.json, applied to the file a client actually reads. A route with both
     // is a row that says "not published" while pointing at a build; a route with neither is the
     // silence, moved down a level.
-    if (Boolean(asset) === Boolean(reason)) {
+    const routeBody = routeAnswer(product, os, asset, reason, body, generated);
+    if (!routeBody) {
       routeGaps.push(`${product}/${os}.json: ` + (asset
         ? `a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
         : 'neither a download nor a reason'));
       continue;
     }
-    const routeBody = asset
-      ? { product, os, ...asset, generated, generator: GENERATOR }
-      : {
-        product, os, available: false,
-        ...(reason ? { unavailable: reason } : {}),
-        // A product with no build at all keeps the marker it has always carried: a consumer that
-        // reads no_builds keeps working, and the per-platform reason sits beside it rather than
-        // replacing it.
-        ...(body.no_builds ? { no_builds: body.no_builds } : {}),
-        generated, generator: GENERATOR
-      };
+    // The field and the branch have to agree, in both directions: a route that says "here is a
+    // build" while carrying no download, or "I cannot vouch for one" while carrying one, is the
+    // same lie the shape check above refuses, moved into a field the client switches on.
+    const wantState = asset ? 'build' : 'withheld';
+    if (routeBody.state !== wantState) {
+      routeGaps.push(`${product}/${os}.json: says state "${routeBody.state}" for a ${wantState} route`);
+      continue;
+    }
     pendingRoutes.push([join(d, `${os}.json`), JSON.stringify(routeBody, null, 2) + '\n']);
   }
 }

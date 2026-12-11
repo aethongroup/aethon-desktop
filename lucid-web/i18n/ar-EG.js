@@ -203,6 +203,7 @@ window.LUCIDTR["ar-EG"] = {
  "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": "الصوت: مكالمة مباشرة. المايك بيروح لخدمة الكلام المجانية والرد بيتقال. مش مكالمة تليفون.",
  "Update": "تحديث",
  "Could not install the update.": "مقدرتش أثبّت التحديث.",
+ "Could not check for updates.": "مقدرتش أتأكد من التحديث.",
  "Games": "ألعاب",
  "3D": "ثلاثي الأبعاد",
  "Projects": "مشاريع",

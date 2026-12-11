@@ -15,6 +15,13 @@ on:
     paths:
       - 'lucid-android-src/gate/**'
       - 'tests/lucid-*.sh'
+      - 'tests/lucid-upd-card.mjs'
+      - 'lucid-web/index.html'
+      - 'lucid-web/i18n/**'
+      - 'lucid-web/i18n-src.json'
+      - 'lucid-desk-src/main.js'
+      - 'tools/release/upd-third-state-gate.mjs'
+      - 'tools/release/ota-words-gate.mjs'
       - '.github/workflows/lucid-gate-tests.yml'
 
 jobs:
@@ -40,6 +47,16 @@ jobs:
         run: bash tests/lucid-panel-midtask-read.sh
       - name: Start is found below the fold, and never tapped for on the wrong screen
         run: bash tests/lucid-panel-start.sh
+      # The updater has three answers, and the card can show all three. Two of the three files this
+      # reads are shipped text, so the gates lift the functions out of them rather than copying them;
+      # each proves it can go red by planting the old two-state shape back in. Wired here because a
+      # gate nothing runs is a file, and this workflow is what runs the gates that read shipped text.
+      - name: The updater answers in three states, and the card paints three shapes
+        run: |
+          node tools/release/upd-third-state-gate.mjs .
+          node tools/release/ota-words-gate.mjs .
+      - name: The update card's three shapes, in a real page at phone width
+        run: node tests/lucid-upd-card.mjs .
       - name: "The bound-service reader, both spellings"
         run: bash tests/lucid-require-service.sh
       - name: "A11y bound: the label and the package are told apart"

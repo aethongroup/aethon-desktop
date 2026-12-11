@@ -80,11 +80,11 @@ html[data-theme="light"] #otacard .ota-go{background:rgba(124,92,255,.12);color:
 #otacard .ota-why{-webkit-box-flex:1 0 100%;flex:1 0 100%;min-width:0;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#FFB0B0;white-space:normal;overflow-wrap:anywhere;word-break:break-all;direction:ltr;unicode-bidi:isolate;text-align:left;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 /* a failure gets its own row: squeezed beside the version it was cut to "could ..." and said nothing */
-#otacard.up.ota-failed{-webkit-box-lines:multiple;flex-wrap:wrap}
+#otacard.up.ota-failed,#otacard.up.ota-unknown{-webkit-box-lines:multiple;flex-wrap:wrap}
 /* the failure sentence is a sentence: at a narrow width it wraps to two lines instead of being cut */
 /* the card's title styling is for a short English label; a translated sentence must not inherit the
    caps and letter-spacing (Turkish loses its dotted i, German shouts, caseless scripts gain nothing) */
-#otacard.up.ota-failed .ota-txt{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:clip;text-transform:none;letter-spacing:0}
+#otacard.up.ota-failed .ota-txt,#otacard.up.ota-unknown .ota-txt{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:clip;text-transform:none;letter-spacing:0}
 @keyframes ota-in{from{opacity:0;-webkit-transform:translateY(14px) scale(.97);transform:translateY(14px) scale(.97)}to{opacity:1;-webkit-transform:translateY(0) scale(1);transform:translateY(0) scale(1)}}
 @media (prefers-reduced-motion: reduce){#otacard.up{animation:none}}
 </style>
@@ -357,7 +357,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      an update, and the release workflows that read this value saw a web build 680 releases old. */
   var bm=document.querySelector('meta[name=lucid-build]');
   var BUILD=(bm&&bm.content)?bm.content:"v73";
-  var state=window.__lucidOtaState={app:'lucid',build:BUILD,status:'idle',visible:false,dismissed:false,version:null,checks:0,lastCheck:null,source:null,supported:false};
+  var state=window.__lucidOtaState={app:'lucid',build:BUILD,status:'idle',visible:false,dismissed:false,version:null,checks:0,lastCheck:null,source:null,supported:false,errorKind:null};
   window.__aethonOtaState=state;
   var node=null,pending=false,reg=null,auto=null;
   function lang(){var l='en';try{l=(JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang)||'en'}catch(e){}return l}
@@ -380,8 +380,13 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      about the platform and never about the language. The name field went with the Arabic branch: it
      held a third Arabic sentence that nothing in this file ever read. */
   function word(){
-    return {go:tr((window.aethonDesktop&&window.aethonDesktop.update)?'Update':'Refresh'),x:tr('Close'),again:tr('Try again'),fail:tr('Could not install the update.')};
+    return {go:tr((window.aethonDesktop&&window.aethonDesktop.update)?'Update':'Refresh'),x:tr('Close'),again:tr('Try again'),fail:tr('Could not install the update.'),cant:tr('Could not check for updates.')};
   }
+  /* Three card shapes, and the third is the one that was missing. A check nobody could answer is
+     not a failed install and it is not "you are up to date": it gets its own sentence and its own
+     button. Kept as a function of the status alone so a gate can ask the shipped page which shape
+     each status paints, instead of reading this block and believing it. */
+  function cardMode(st){return st==='unknown'?'unknown':(st==='error'?'failed':'available')}
   function snap(){return JSON.parse(JSON.stringify(state))}
   function paint(){
     var w=word();
@@ -407,23 +412,26 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       if(wrap&&wrap.firstChild){wrap.insertBefore(node,wrap.firstChild);}else{document.body.appendChild(node);}
     }
     var txt=node.querySelector('.ota-txt');
-    var err=(state.status==='error'&&state.error)?true:false;
+    var mode=cardMode(state.status);
+    var err=(mode==='failed'&&state.error)?true:false;
     /* The sentence is ours and in the interface language. The OS or bridge string is never the
        user-facing text: it stays in the state for a report, and the card shows the file's own name
        because that is the part a person can recognise. */
     if(err){txt.textContent=w.fail}
+    else if(mode==='unknown'){txt.textContent=w.cant}
     else{txt.innerHTML='LUCID <b></b>';txt.querySelector('b').textContent=state.version||''}
     var go=node.querySelector('.ota-go'),why=node.querySelector('.ota-why');
     if(!why){why=document.createElement('span');why.className='ota-why';node.insertBefore(why,txt.nextSibling)}
+    var retry=(err||mode==='unknown');
     var name=err?String(state.target||state.file||'').split(/[\\/]/).pop():'';
     why.textContent=name;why.style.display=name?'':'none';
-    go.textContent=err?w.again:w.go;
-    go.setAttribute('aria-label',err?w.again:w.go);
+    go.textContent=retry?w.again:w.go;
+    go.setAttribute('aria-label',retry?w.again:w.go);
     /* nothing to press while the download is running or the installer is starting: a second press
        would download and launch the same artifact again */
     go.style.display=(state.status==='applying')?'none':'';
     var x=node.querySelector('.ota-x');x.innerHTML='<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.setAttribute('aria-label',w.x);
-    node.className=err?'up ota-failed':'up';
+    node.className=err?'up ota-failed':(mode==='unknown'?'up ota-unknown':'up');
     state.visible=true;
   }
   function hide(){if(node)node.className='';state.visible=false}
@@ -483,8 +491,15 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       /* handed is terminal: the installer or the new AppImage is already running, so the card goes
          away and its button cannot be pressed a second time */
       if(s.status==='handed'){state.status='applied';wasApplying=false;hide();return snap()}
+      state.errorKind=s.errorKind||null;
       state.status=(s.status==='available')?'available':((s.status==='downloading'||s.status==='ready')?'applying':s.status);
       if(s.status==='available'){pending=true;wasApplying=false;show('desktop',s.version)}
+      else if(s.status==='unknown'){
+        /* A check nobody could answer keeps the card up in its own shape, unless the person has
+           already put it away this session: a background check every six hours must not nag. */
+        wasApplying=false;
+        if(state.dismissed)hide();else paint();
+      }
       else if(s.status==='error'){if(wasApplying&&state.version)paint();else hide()}
       else if(s.status==='current'||s.status==='idle'){wasApplying=false;hide()}
       else {paint()}
@@ -494,6 +509,9 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     api.check=function(){state.checks++;state.lastCheck=Date.now();state.status='checking';return D.check().then(adopt).catch(function(){state.status='error';return snap()})};
     api.apply=function(){
       wasApplying=true;
+      /* On "could not check" the button says Try again, so it asks the route again rather than
+         asking for a download that was never offered. */
+      if(state.status==='unknown'){return D.check().then(adopt).catch(function(){return snap()})}
       if(state.status==='error'){state.status='applying';return D.check().then(function(s){return (s&&s.status==='available')?D.download():s}).then(adopt).catch(function(){state.status='error';return snap()})}
       state.status='applying';return D.download().then(adopt).catch(function(){state.status='error';return snap()})};
     D.onState(adopt);
