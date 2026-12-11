@@ -923,6 +923,14 @@ jobs:
     if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # This job deploys the datumhq Pages project, and so does datumhq-deploy.yml. Until 11 Dec they had
+    # different groups - a per-run one here, deploy-datumhq there - so two deploys of the same project could
+    # interleave: a header fix went live and was reverted minutes later by this job deploying its own
+    # checkout of the same site. The group is keyed on the project, not on this workflow, and
+    # cancel-in-progress is false so a deploy that has started is never killed; a second arrival waits.
+    concurrency:
+      group: deploy-datumhq
+      cancel-in-progress: false
     steps:
       # Full history: the build's clock comes from the newest commit that changed source, so a
       # shallow clone would date every build from the tip and the deploy would disagree with the

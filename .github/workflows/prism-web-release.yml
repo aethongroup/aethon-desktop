@@ -32,7 +32,11 @@ permissions:
   # of waiting for a cron or for another workflow to notice it.
   actions: write
 concurrency:
-  group: prism-web-release-${{ inputs.build }}
+  # Keyed on the Pages project, not on this workflow and not on the build: prism-web-deploy.yml deploys the
+  # same project, and two groups meant two deploys could interleave and the later one revert the earlier. A
+  # release and a deploy now serialise, and cancel-in-progress stays false so a running deploy is never
+  # killed - the second arrival waits.
+  group: prism-site-deploy
   cancel-in-progress: false
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}

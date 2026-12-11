@@ -19,6 +19,12 @@ on:
         type: string
 permissions:
   contents: read
+# Keyed on the Pages project this workflow deploys, with cancel-in-progress false: two dispatches used to be
+# able to run at once and race each other's upload, and the later one would revert the earlier. Nothing else
+# deploys this project today, so this is the whole rule rather than a shared group.
+concurrency:
+  group: datum-policies-site
+  cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-policies
