@@ -698,3 +698,37 @@ Removed from `nur-desktop-v0.1.5` before the labelled partial publish, and nothi
 They carried the previous shell while the rest of the tag carries `nur-web-v191`. Removing them is what
 keeps the macOS-missing sentence honest: the note says macOS is missing, and a dmg on the tag would make
 that a lie. The macOS leg still lands on this same tag when a runner frees.
+
+## A platform a release left out looks exactly like a product that has not shipped
+
+Symptom, 2026-12-11: EON desktop 1.12.16 published with `allow_missing=mac`. The release body said "The
+macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14", the run said so in its own output,
+and the feed row for macOS said `1.12.14` with the 1.12.14 note. Nothing was wrong with any of those
+sentences. The fault was that a download page and an in-app updater read the feed and never read a release
+body, so the one place that explained the gap was a place neither of them consults.
+
+What now carries it: the publisher writes a machine-readable line into the release body it already edits,
+beside the sentence a person reads,
+
+```
+<!-- aethon-held {"mac":{"version":"1.12.16","reason":"The macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14."}} -->
+```
+
+and `tools/release/derive-downloads.mjs` reads it back from the release list it already fetches, for the
+platform's own family only, and puts `held: {version, reason}` on the feed row, on `version/<product>.json`,
+on `versions.json`, on the `/latest` rule (which keeps serving the older file) and on the page row. The
+field is generic on purpose: `ROWS_FOR_GROUP` names the rows a waived platform group covers, so a Linux
+waiver would say so for `linux` and `linux-deb` without a second vocabulary.
+
+Both directions are planted in `derive-downloads.mjs --self-test`, and the second one is the point: a
+release published with the waiver must mark the platform, and one published without it must not. A marker
+written unconditionally is a field that lies six weeks later, when the platform is shipping again and the
+row still says it is not.
+
+**A draft that looks pending is a trap.** `eon-desktop-v1.12.15` was left as a draft holding the only
+1.12.15 dmgs - a complete set for a version macOS users never got, because 1.12.16 and 1.12.17 came after
+it. Nobody would ever publish it, and the next person to read the releases page would have to work that
+out. Deleted on 2026-12-11, with its six assets: `EON-1.12.15-arm64.dmg`, `EON-1.12.15-x64.dmg`,
+`EON-1.12.15-amd64.deb`, `EON-1.12.15-x86_64.AppImage`, `EON-1.12.15-mac.sha256`,
+`EON-1.12.15-linux.sha256`. The version is reproducible from its commit if it is ever wanted; the
+ambiguity is not. The 1.12.16 release body already carries the 1.12.15 history in its own words.
