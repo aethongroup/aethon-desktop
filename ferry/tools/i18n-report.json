@@ -1,0 +1,210 @@
+{
+ "de": {
+  "ok": true,
+  "strings": 59
+ },
+ "ar": {
+  "ok": true,
+  "strings": 59
+ },
+ "es": {
+  "ok": true,
+  "strings": 59
+ },
+ "fr": {
+  "ok": true,
+  "strings": 59
+ },
+ "pt": {
+  "ok": true,
+  "strings": 59
+ },
+ "it": {
+  "ok": true,
+  "strings": 59
+ },
+ "nl": {
+  "ok": true,
+  "strings": 59
+ },
+ "sv": {
+  "ok": true,
+  "strings": 59
+ },
+ "da": {
+  "ok": true,
+  "strings": 59
+ },
+ "no": {
+  "ok": true,
+  "strings": 59
+ },
+ "fi": {
+  "ok": true,
+  "strings": 59
+ },
+ "pl": {
+  "ok": true,
+  "strings": 59
+ },
+ "cs": {
+  "ok": true,
+  "strings": 59
+ },
+ "sk": {
+  "ok": true,
+  "strings": 59
+ },
+ "hu": {
+  "ok": true,
+  "strings": 59
+ },
+ "ro": {
+  "ok": true,
+  "strings": 59
+ },
+ "bg": {
+  "ok": true,
+  "strings": 59
+ },
+ "el": {
+  "ok": true,
+  "strings": 59
+ },
+ "hr": {
+  "ok": true,
+  "strings": 59
+ },
+ "sr": {
+  "ok": true,
+  "strings": 59
+ },
+ "sl": {
+  "ok": true,
+  "strings": 59
+ },
+ "uk": {
+  "ok": true,
+  "strings": 59
+ },
+ "ru": {
+  "ok": true,
+  "strings": 59
+ },
+ "be": {
+  "ok": true,
+  "strings": 59
+ },
+ "lt": {
+  "ok": true,
+  "strings": 59
+ },
+ "lv": {
+  "ok": true,
+  "strings": 59
+ },
+ "et": {
+  "ok": true,
+  "strings": 59
+ },
+ "tr": {
+  "ok": true,
+  "strings": 59
+ },
+ "az": {
+  "ok": true,
+  "strings": 59
+ },
+ "ka": {
+  "ok": true,
+  "strings": 59
+ },
+ "hy": {
+  "ok": true,
+  "strings": 59
+ },
+ "he": {
+  "ok": true,
+  "strings": 59
+ },
+ "fa": {
+  "ok": true,
+  "strings": 59
+ },
+ "ur": {
+  "ok": true,
+  "strings": 59
+ },
+ "ps": {
+  "ok": true,
+  "strings": 59
+ },
+ "ku": {
+  "ok": true,
+  "strings": 59
+ },
+ "hi": {
+  "ok": true,
+  "strings": 59
+ },
+ "bn": {
+  "ok": true,
+  "strings": 59
+ },
+ "pa": {
+  "ok": true,
+  "strings": 59
+ },
+ "gu": {
+  "ok": true,
+  "strings": 59
+ },
+ "my": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "km": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "lo": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "mn": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "kk": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "uz": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "ky": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ },
+ "tg": {
+  "ok": false,
+  "problems": [
+   "HTTP 429"
+  ]
+ }
+}

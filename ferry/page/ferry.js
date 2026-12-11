@@ -1,0 +1,885 @@
+/* FERRY by DATUM - the page.
+ *
+ * This file is the product on every surface: served by the Node engine on a computer, served by
+ * the Java engine inside the Android app, and loaded by the desktop shell. So it is written for
+ * the worst browser in the room - plain ES5, XMLHttpRequest, no fetch, no promises, no framework,
+ * no build step, no external request of any kind. If the other machine is a 2012 Windows laptop on
+ * a phone hotspot, this still runs.
+ *
+ * English strings live in EN below. Every other language is a pack in i18n/<code>.json, fetched
+ * from this same origin, so the page is fully offline either way.
+ */
+(function () {
+  'use strict';
+
+  var CHUNK = 8 * 1024 * 1024;
+  var RTL = /^(ar|he|fa|ur|ps|sd|ug|yi|ckb)$/;
+
+  var EN = {
+    thisDevice: 'This device',
+    addrHint: 'Open this address on the other device. Same network, no internet needed.',
+    copy: 'Copy address',
+    showQr: 'QR code',
+    send: 'Send',
+    fromDevice: 'From device',
+    received: 'Received',
+    dropTitle: 'Drop files here',
+    dropSub: 'or choose them from this device. Folders work too.',
+    chooseFiles: 'Choose files',
+    chooseFolder: 'Choose folder',
+    queueEmpty: 'Nothing in the queue yet.',
+    fromDeviceTitle: 'Offered by this device',
+    refresh: 'Refresh',
+    fromDeviceHint: 'Files chosen on the device itself. Pick one to pull it to this browser.',
+    shareEmpty: 'The device is not offering any files right now.',
+    receivedTitle: 'Arrived on this device',
+    receivedHint: 'Files this device received from the browser.',
+    inboxEmpty: 'Nothing has arrived yet.',
+    privacy: 'Privacy',
+    terms: 'Terms',
+    copied: 'Address copied',
+    copyFailed: 'Could not copy. Select the address and copy it.',
+    qrTitle: 'Scan to open',
+    langTitle: 'Language',
+    searchLang: 'Search languages',
+    waiting: 'Waiting',
+    sending: 'Sending',
+    done: 'Arrived',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+    retry: 'Retry',
+    cancel: 'Cancel',
+    resuming: 'Continuing {name} from where it stopped',
+    saved: 'Saved {name}',
+    saving: 'Saving',
+    handed: 'Handed to the browser - it will ask where to save',
+    rate: '{rate}/s',
+    eta: '{eta} left',
+    remaining: '{n} left',
+    seconds: '{n}s',
+    minutes: '{n}m',
+    hours: '{n}h',
+    sha: 'SHA-256 {hash}',
+    networkError: 'Connection lost. Retry to continue from where it stopped.',
+    serverError: 'The device answered {code}.',
+    pickOnDevice: 'Choose on this device',
+    pickHint: 'Pick files on the device itself; they appear here for the browser to pull.',
+    clearing: 'Clearing',
+    clearShare: 'Stop offering',
+    versionLabel: 'Version',
+    noAddress: 'No network address yet. Turn on the hotspot and try again.',
+    themeSystem: 'System',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeNow: 'Theme: {name}',
+    upTo: 'Up to {size}',
+    filesN: '{n} files',
+    oneFile: '1 file'
+  };
+
+  var state = {
+    info: null,
+    lang: 'en',
+    S: EN,
+    langs: [],
+    queue: [],
+    running: false,
+    ready: false
+  };
+
+  /* ------------------------------------------------------------------ helpers */
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function on(node, ev, fn) {
+    if (!node) return;
+    if (node.addEventListener) node.addEventListener(ev, fn, false);
+    else if (node.attachEvent) node.attachEvent('on' + ev, fn);
+  }
+
+  function T(key, vars) {
+    var s = (state.S && state.S[key] != null) ? state.S[key] : EN[key];
+    if (s == null) s = key;
+    if (!vars) return s;
+    return String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return vars[k] != null ? vars[k] : m;
+    });
+  }
+
+  function fmtBytes(n) {
+    if (n == null || isNaN(n)) return '0 B';
+    if (n < 1024) return Math.round(n) + ' B';
+    var units = ['KB', 'MB', 'GB', 'TB'];
+    var v = n / 1024, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 0 : 1)) + ' ' + units[i];
+  }
+
+  function fmtDuration(sec) {
+    if (!isFinite(sec) || sec < 0) return '';
+    if (sec < 60) return T('seconds', { n: Math.ceil(sec) });
+    if (sec < 3600) return T('minutes', { n: Math.round(sec / 60) });
+    return T('hours', { n: (sec / 3600).toFixed(1) });
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  function ajax(method, url, body, cb) {
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    xhr.onload = function () {
+      var data = null;
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) { data = null; }
+      if (xhr.status >= 200 && xhr.status < 300) cb(null, data);
+      else cb({ code: xhr.status, message: (data && data.error) || ('HTTP ' + xhr.status) }, data);
+    };
+    xhr.onerror = function () { cb({ code: 0, message: 'network' }); };
+    if (body && typeof body === 'object' && !(body instanceof Blob)) {
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(body));
+    } else {
+      xhr.send(body || null);
+    }
+    return xhr;
+  }
+
+  function getJSON(url, cb) { ajax('GET', url, null, cb); }
+  function postJSON(url, body, cb) { ajax('POST', url, body, cb); }
+
+  function fileURL(kind, rel) {
+    return '/api/' + kind + '/' + rel.split('/').map(encodeURIComponent).join('/');
+  }
+
+  /* ------------------------------------------------------------------ theme */
+
+  function currentMode() {
+    try { return localStorage.getItem('ferry.mode') || 'system'; } catch (e) { return 'system'; }
+  }
+
+  function applyMode(mode) {
+    var root = document.documentElement;
+    var dark = mode === 'dark' ||
+      (mode === 'system' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches));
+    root.setAttribute('data-mode', mode);
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    root.className = dark ? 'theme-dark' : 'theme-light';
+    var mt = $('metaTheme');
+    if (mt) mt.setAttribute('content', dark ? '#071018' : '#eaf1f3');
+    try { localStorage.setItem('ferry.mode', mode); } catch (e) {}
+    var btn = $('btnTheme');
+    if (btn) btn.setAttribute('title', T('themeNow', {
+      name: T(mode === 'dark' ? 'themeDark' : mode === 'light' ? 'themeLight' : 'themeSystem')
+    }));
+  }
+
+  function cycleMode() {
+    var order = ['system', 'dark', 'light'];
+    var now = currentMode();
+    var next = order[(order.indexOf(now) + 1) % order.length];
+    applyMode(next);
+    toast(T('themeNow', { name: T(next === 'dark' ? 'themeDark' : next === 'light' ? 'themeLight' : 'themeSystem') }));
+  }
+
+  /* ------------------------------------------------------------------ i18n */
+
+  function applyStrings() {
+    var nodes = document.querySelectorAll('[data-t]');
+    for (var i = 0; i < nodes.length; i++) {
+      var k = nodes[i].getAttribute('data-t');
+      var txt = T(k);
+      if (nodes[i].tagName === 'INPUT' || nodes[i].tagName === 'TEXTAREA') nodes[i].setAttribute('placeholder', txt);
+      else nodes[i].textContent = txt;
+    }
+    var chip = $('langChip');
+    if (chip) chip.textContent = state.lang.split('-')[0].toUpperCase();
+    var drop = $('drop');
+    if (drop) drop.setAttribute('aria-label', T('chooseFiles'));
+    var p = document.querySelector('.foot a[href^="privacy"]');
+    var t = document.querySelector('.foot a[href^="terms"]');
+    var ar = state.lang.split('-')[0] === 'ar';
+    if (p) p.setAttribute('href', ar ? 'privacy.ar.html' : 'privacy.html');
+    if (t) t.setAttribute('href', ar ? 'terms.ar.html' : 'terms.html');
+    applyMode(currentMode());
+  }
+
+  function setLang(code, cb) {
+    state.lang = code;
+    var base = code.split('-')[0];
+    var root = document.documentElement;
+    root.setAttribute('lang', code);
+    root.setAttribute('dir', RTL.test(base) ? 'rtl' : 'ltr');
+    try { localStorage.setItem('ferry.lang', code); } catch (e) {}
+    if (base === 'en') {
+      state.S = EN;
+      applyStrings();
+      if (cb) cb();
+      return;
+    }
+    getJSON('i18n/' + encodeURIComponent(code) + '.json', function (err, pack) {
+      if (err || !pack || typeof pack !== 'object') {
+        state.S = EN;
+        state.lang = 'en';
+        root.setAttribute('lang', 'en');
+        root.setAttribute('dir', 'ltr');
+      } else {
+        var merged = {};
+        for (var k in EN) if (EN.hasOwnProperty(k)) merged[k] = EN[k];
+        for (var j in pack) if (pack.hasOwnProperty(j) && j !== '_meta') merged[j] = pack[j];
+        state.S = merged;
+      }
+      applyStrings();
+      if (cb) cb();
+    });
+  }
+
+  function openLangSheet() {
+    var body = $('sheetBody');
+    $('sheetTitle').textContent = T('langTitle');
+    body.innerHTML = '';
+    var search = el('input', 'lang-search');
+    search.type = 'search';
+    search.setAttribute('placeholder', T('searchLang'));
+    search.setAttribute('aria-label', T('searchLang'));
+    var list = el('div', 'lang-list');
+    body.appendChild(search);
+    body.appendChild(list);
+
+    function draw(q) {
+      list.innerHTML = '';
+      var ql = (q || '').toLowerCase();
+      var shown = 0;
+      for (var i = 0; i < state.langs.length; i++) {
+        var L = state.langs[i];
+        if (ql && L.native.toLowerCase().indexOf(ql) < 0 && L.english.toLowerCase().indexOf(ql) < 0 &&
+            L.code.toLowerCase().indexOf(ql) < 0) continue;
+        var b = el('button', 'lang-item' + (L.code === state.lang ? ' is-on' : ''));
+        b.type = 'button';
+        var left = el('span', null, L.native);
+        var right = el('span', 'lang-native', L.code === 'en' ? 'EN' : L.english);
+        b.appendChild(left);
+        b.appendChild(right);
+        (function (code) {
+          on(b, 'click', function () {
+            setLang(code, function () { closeSheet(); });
+          });
+        })(L.code);
+        list.appendChild(b);
+        shown++;
+      }
+      if (!shown) list.appendChild(el('div', 'empty', '—'));
+    }
+    draw('');
+    on(search, 'input', function () { draw(search.value); });
+    openSheet();
+    try { search.focus(); } catch (e) {}
+  }
+
+  function openSheet() { $('sheet').hidden = false; }
+  function closeSheet() { $('sheet').hidden = true; }
+
+  /* ------------------------------------------------------------------ QR */
+
+  function drawQR(target, text, size) {
+    target.innerHTML = '';
+    if (!window.FerryQR) return false;
+    var m = window.FerryQR.encode(text);
+    if (!m) return false;
+    var n = m.length;
+    var quiet = 4;
+    var total = n + quiet * 2;
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + total + ' ' + total);
+    svg.setAttribute('width', String(size || total));
+    svg.setAttribute('height', String(size || total));
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    var bg = document.createElementNS(svgNS, 'rect');
+    bg.setAttribute('width', String(total));
+    bg.setAttribute('height', String(total));
+    bg.setAttribute('fill', '#ffffff');
+    svg.appendChild(bg);
+    var d = '';
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        if (m[y][x]) d += 'M' + (x + quiet) + ' ' + (y + quiet) + 'h1v1h-1z';
+      }
+    }
+    var path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', '#071018');
+    svg.appendChild(path);
+    target.appendChild(svg);
+    return true;
+  }
+
+  function showQRSheet() {
+    var info = state.info || {};
+    var url = info.addresses && info.addresses.length ? info.addresses[0].url : location.href;
+    $('sheetTitle').textContent = T('qrTitle');
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var wrap = el('div', 'qr-big');
+    var frame = el('div', 'frame');
+    wrap.appendChild(frame);
+    var u = el('div', 'qr-url', url);
+    wrap.appendChild(u);
+    body.appendChild(wrap);
+    if (!drawQR(frame, url, 300)) frame.appendChild(el('div', null, url));
+    openSheet();
+  }
+
+  /* ------------------------------------------------------------------ info */
+
+  function renderInfo() {
+    var info = state.info;
+    if (!info) return;
+    var url = info.addresses && info.addresses.length ? info.addresses[0].url : '';
+    $('addr').textContent = url ? url.replace(/\/$/, '') : T('noAddress');
+    $('deviceName').textContent = info.device || '—';
+    $('verChip').textContent = info.version || '—';
+    $('footVer').textContent = 'FERRY ' + (info.version || '') + ' · by DATUM';
+    drawQR($('qrBox'), url || location.href, 108);
+    var p = document.querySelector('.foot a[href^="privacy"]');
+    if (p) p.setAttribute('title', T('privacy'));
+  }
+
+  function loadInfo(cb) {
+    getJSON('/api/info', function (err, data) {
+      if (!err && data) state.info = data;
+      renderInfo();
+      if (cb) cb();
+    });
+  }
+
+  /* ------------------------------------------------------------------ tabs */
+
+  function showPane(name) {
+    var panes = ['send', 'from', 'in'];
+    for (var i = 0; i < panes.length; i++) {
+      var p = $('pane-' + panes[i]);
+      var t = $('tab-' + panes[i]);
+      if (p) p.hidden = panes[i] !== name;
+      if (t) {
+        t.className = 'tab' + (panes[i] === name ? ' is-on' : '');
+        t.setAttribute('aria-selected', panes[i] === name ? 'true' : 'false');
+      }
+    }
+    if (name === 'from') loadShare();
+    if (name === 'in') loadInbox();
+  }
+
+  /* ------------------------------------------------------------------ queue */
+
+  function addFiles(files) {
+    if (!files || !files.length) return;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var rel = f.webkitRelativePath || f.relPath || '';
+      // a dropped folder keeps its shape; the engine recreates it inside the inbox
+      var item = {
+        file: f,
+        name: f.name,
+        rel: rel ? rel.split('/').slice(0, -1).join('/') : '',
+        size: f.size,
+        sent: 0,
+        status: 'waiting',
+        rate: 0,
+        t0: 0,
+        lastT: 0,
+        lastBytes: 0
+      };
+      state.queue.push(item);
+      renderQueueItem(item);
+    }
+    $('queueEmpty').hidden = state.queue.length > 0;
+    pump();
+  }
+
+  function renderQueueItem(item) {
+    if (item.node) return item.node;
+    var row = el('div', 'row');
+    var name = el('div', 'row-name', item.rel ? item.rel + '/' + item.name : item.name);
+    name.title = item.name;
+    var meta = el('div', 'row-meta', T('waiting'));
+    var acts = el('div', 'row-act');
+    var track = el('div', 'bar-track');
+    var fill = el('div', 'bar-fill');
+    track.appendChild(fill);
+    var x = el('button', 'x-btn');
+    x.type = 'button';
+    x.setAttribute('aria-label', T('cancel'));
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    acts.appendChild(x);
+    row.appendChild(name);
+    row.appendChild(acts);
+    row.appendChild(meta);
+    row.appendChild(track);
+    $('queue').appendChild(row);
+    item.node = { row: row, meta: meta, fill: fill, x: x, name: name };
+    on(x, 'click', function () {
+      if (item.status === 'sending') {
+        cancelItem(item);
+      } else if (item.status === 'failed' || item.status === 'cancelled') {
+        item.status = 'waiting';
+        item.err = null;
+        paint(item);
+        pump();
+      } else if (item.status === 'done') {
+        row.parentNode && row.parentNode.removeChild(row);
+        for (var i = 0; i < state.queue.length; i++) {
+          if (state.queue[i] === item) { state.queue.splice(i, 1); break; }
+        }
+        $('queueEmpty').hidden = state.queue.length > 0;
+      }
+    });
+    return row;
+  }
+
+  function paint(item) {
+    if (!item.node) return;
+    var pct = item.size ? Math.min(100, (item.sent / item.size) * 100) : (item.status === 'done' ? 100 : 0);
+    item.node.fill.style.width = pct.toFixed(2) + '%';
+    item.node.row.className = 'row' +
+      (item.status === 'done' ? ' is-done' : item.status === 'failed' ? ' is-failed' : '');
+    var label = fmtBytes(item.sent) + ' / ' + fmtBytes(item.size);
+    if (item.status === 'sending') {
+      var extra = T('sending');
+      if (item.rate > 0) extra += ' · ' + T('rate', { rate: fmtBytes(item.rate) });
+      if (item.rate > 0 && item.size > item.sent) {
+        extra += ' · ' + T('eta', { eta: fmtDuration((item.size - item.sent) / item.rate) });
+      }
+      item.node.meta.textContent = label + ' · ' + extra;
+    } else if (item.status === 'done') {
+      item.node.meta.innerHTML = '';
+      item.node.meta.appendChild(document.createTextNode(label + ' · '));
+      var ok = el('span', 'ok', T('done'));
+      item.node.meta.appendChild(ok);
+      if (item.sha) {
+        var h = el('span', 'row-meta', ' · ' + T('sha', { hash: item.sha.slice(0, 16) + '…' }));
+        h.style.display = 'block';
+        h.style.opacity = '.75';
+        item.node.meta.appendChild(h);
+      }
+    } else if (item.status === 'failed') {
+      item.node.meta.innerHTML = '';
+      item.node.meta.appendChild(document.createTextNode(label + ' · '));
+      item.node.meta.appendChild(el('span', 'bad', T('failed')));
+      if (item.err) {
+        var e = el('div', 'row-meta', item.err);
+        e.style.display = 'block';
+        e.style.opacity = '.8';
+        item.node.meta.appendChild(e);
+      }
+      item.node.x.setAttribute('aria-label', T('retry'));
+    } else if (item.status === 'cancelled') {
+      item.node.meta.textContent = label + ' · ' + T('cancelled');
+    } else {
+      item.node.meta.textContent = label + ' · ' + T('waiting');
+    }
+  }
+
+  function cancelItem(item) {
+    item.status = 'cancelled';
+    if (item.xhr) { try { item.xhr.abort(); } catch (e) {} item.xhr = null; }
+    if (item.id) ajax('DELETE', '/api/upload/' + item.id, null, function () {});
+    paint(item);
+    state.running = false;
+    pump();
+  }
+
+  function failItem(item, err) {
+    item.status = 'failed';
+    item.err = err && err.code === 0 ? T('networkError') : (err && err.code ? T('serverError', { code: err.code }) : String(err));
+    paint(item);
+    state.running = false;
+    pump();
+  }
+
+  function pump() {
+    if (state.running) return;
+    var next = null;
+    for (var i = 0; i < state.queue.length; i++) {
+      if (state.queue[i].status === 'waiting') { next = state.queue[i]; break; }
+    }
+    if (!next) return;
+    state.running = true;
+    beginUpload(next);
+  }
+
+  function beginUpload(item) {
+    item.status = 'sending';
+    item.t0 = item.lastT = Date.now();
+    item.lastBytes = 0;
+    paint(item);
+    postJSON('/api/upload/init', {
+      name: item.name, rel: item.rel, size: item.size, lastModified: item.file.lastModified || 0
+    }, function (err, res) {
+      if (err) return failItem(item, err);
+      item.id = res.id;
+      item.sent = res.offset || 0;
+      item.lastBytes = item.sent;
+      if (item.sent > 0) toast(T('resuming', { name: item.name }));
+      paint(item);
+      sendChunk(item);
+    });
+  }
+
+  function sendChunk(item) {
+    if (item.status !== 'sending') return;
+    if (item.sent >= item.size) return finishUpload(item);
+    var start = item.sent;
+    var end = Math.min(start + CHUNK, item.size);
+    var blob = item.file.slice ? item.file.slice(start, end) : item.file;
+    var xhr = new XMLHttpRequest();
+    item.xhr = xhr;
+    xhr.open('PUT', '/api/upload/' + item.id + '?offset=' + start, true);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      var now = Date.now();
+      var done = start + e.loaded;
+      if (now - item.lastT > 400) {
+        var inst = ((done - item.lastBytes) * 1000) / (now - item.lastT);
+        item.rate = item.rate ? item.rate * 0.6 + inst * 0.4 : inst;
+        item.lastT = now;
+        item.lastBytes = done;
+      }
+      item.sent = done;
+      paint(item);
+    };
+    xhr.onload = function () {
+      item.xhr = null;
+      if (xhr.status === 200) {
+        item.sent = end;
+        paint(item);
+        sendChunk(item);
+      } else if (xhr.status === 409) {
+        var j = null;
+        try { j = JSON.parse(xhr.responseText); } catch (e) {}
+        item.sent = (j && j.received) || 0;
+        sendChunk(item);
+      } else {
+        failItem(item, { code: xhr.status });
+      }
+    };
+    xhr.onerror = function () { item.xhr = null; failItem(item, { code: 0 }); };
+    xhr.send(blob);
+  }
+
+  function finishUpload(item) {
+    item.rate = 0;
+    paint(item);
+    postJSON('/api/upload/' + item.id + '/done', {}, function (err, res) {
+      state.running = false;
+      if (err) return failItem(item, err);
+      item.status = 'done';
+      item.sha = res && res.sha256;
+      item.id = null;
+      paint(item);
+      loadInbox();
+      loadInfo();
+      pump();
+    });
+  }
+
+  /* ------------------------------------------------------------------ lists */
+
+  function fileIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+      '<path d="M6 3h7l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>' +
+      '<path d="M13 3v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  }
+
+  function goIcon() {
+    return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
+      '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function renderList(container, empty, files, kind) {
+    container.innerHTML = '';
+    if (!files || !files.length) {
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    for (var i = 0; i < files.length; i++) {
+      (function (f) {
+        var a = el('a', 'item');
+        a.href = fileURL(kind, f.rel);
+        a.setAttribute('download', f.name);
+        var ic = el('span', 'item-icon');
+        ic.innerHTML = fileIcon();
+        var body = el('span', 'item-body');
+        var nm = el('div', 'item-name', f.rel);
+        var sub = el('div', 'item-sub', fmtBytes(f.size) + ' · ' + new Date(f.mtime).toLocaleString());
+        body.appendChild(nm);
+        body.appendChild(sub);
+        var go = el('span', 'item-go');
+        go.innerHTML = goIcon();
+        a.appendChild(ic);
+        a.appendChild(body);
+        a.appendChild(go);
+        on(a, 'click', function (ev) {
+          if (window.showSaveFilePicker) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            streamSave(a.href, f.name);
+          }
+        });
+        container.appendChild(a);
+      })(files[i]);
+    }
+  }
+
+  function loadShare() {
+    getJSON('/api/share', function (err, data) {
+      var files = (!err && data && data.files) || [];
+      renderList($('shareList'), $('shareEmpty'), files, 'share');
+      $('shareCount').textContent = files.length ? String(files.length) : '';
+      var pick = $('btnSharePick');
+      if (pick) pick.hidden = !(window.FerryNative && window.FerryNative.pickShare);
+    });
+  }
+
+  function loadInbox() {
+    getJSON('/api/inbox', function (err, data) {
+      var files = (!err && data && data.files) || [];
+      renderList($('inboxList'), $('inboxEmpty'), files, 'inbox');
+      $('inboxCount').textContent = files.length ? String(files.length) : '';
+    });
+  }
+
+  /* Stream a download to disk when the browser can, so a 2 GB file is written as it arrives
+   * instead of being held in memory. Old browsers get the plain link, which their own download
+   * manager streams anyway. */
+  function streamSave(url, name) {
+    var row = el('div', 'row');
+    var nm = el('div', 'row-name', T('saving') + ' · ' + name);
+    var meta = el('div', 'row-meta', '');
+    var track = el('div', 'bar-track');
+    var fill = el('div', 'bar-fill');
+    track.appendChild(fill);
+    row.appendChild(nm);
+    row.appendChild(meta);
+    row.appendChild(track);
+    $('queue').appendChild(row);
+    $('queueEmpty').hidden = true;
+
+    window.showSaveFilePicker({ suggestedName: name }).then(function (handle) {
+      return handle.createWritable();
+    }).then(function (writable) {
+      return fetch(url).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var total = parseInt(res.headers.get('content-length') || '0', 10);
+        var got = 0;
+        var t0 = Date.now();
+        var reader = res.body.getReader();
+        function step() {
+          return reader.read().then(function (r) {
+            if (r.done) return writable.close();
+            got += r.value.byteLength;
+            fill.style.width = (total ? Math.min(100, (got / total) * 100) : 0).toFixed(2) + '%';
+            var rate = got / Math.max(0.001, (Date.now() - t0) / 1000);
+            meta.textContent = fmtBytes(got) + (total ? ' / ' + fmtBytes(total) : '') +
+              ' · ' + T('rate', { rate: fmtBytes(rate) });
+            return writable.write(r.value).then(step);
+          });
+        }
+        return step();
+      });
+    }).then(function () {
+      row.className = 'row is-done';
+      fill.style.width = '100%';
+      meta.textContent = T('saved', { name: name });
+      toast(T('saved', { name: name }));
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') { row.parentNode && row.parentNode.removeChild(row); return; }
+      row.className = 'row is-failed';
+      meta.textContent = String(e && e.message || e);
+    });
+  }
+
+  /* ------------------------------------------------------------------ folders */
+
+  function walkEntry(entry, path, out, done) {
+    if (!entry) return done();
+    if (entry.isFile) {
+      entry.file(function (f) {
+        f.relPath = path ? path + '/' + f.name : f.name;
+        out.push(f);
+        done();
+      }, function () { done(); });
+    } else if (entry.isDirectory) {
+      var reader = entry.createReader();
+      var all = [];
+      function readBatch() {
+        reader.readEntries(function (batch) {
+          if (!batch || !batch.length) {
+            var i = 0;
+            (function next() {
+              if (i >= all.length) return done();
+              var e2 = all[i++];
+              walkEntry(e2, path ? path + '/' + entry.name : entry.name, out, next);
+            })();
+            return;
+          }
+          for (var k = 0; k < batch.length; k++) all.push(batch[k]);
+          readBatch();
+        }, function () { done(); });
+      }
+      readBatch();
+    } else {
+      done();
+    }
+  }
+
+  function collectFromDrop(dt, cb) {
+    var out = [];
+    var items = dt.items;
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      var entries = [];
+      for (var i = 0; i < items.length; i++) {
+        var e = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+        if (e) entries.push(e);
+      }
+      if (entries.length) {
+        var idx = 0;
+        (function next() {
+          if (idx >= entries.length) return cb(out);
+          var e = entries[idx++];
+          var base = e.isDirectory ? '' : '';
+          walkEntry(e, base, out, next);
+        })();
+        return;
+      }
+    }
+    var files = dt.files;
+    for (var j = 0; j < (files ? files.length : 0); j++) out.push(files[j]);
+    cb(out);
+  }
+
+  /* ------------------------------------------------------------------ boot */
+
+  function wire() {
+    on($('btnTheme'), 'click', cycleMode);
+    on($('btnLang'), 'click', openLangSheet);
+    on($('sheetClose'), 'click', closeSheet);
+    on($('sheetBg'), 'click', closeSheet);
+    on($('btnQr'), 'click', showQRSheet);
+    on($('btnCopy'), 'click', function () {
+      var txt = ($('addr').textContent || '').trim();
+      if (!txt || txt === T('noAddress')) return;
+      var done = function () { toast(T('copied')); };
+      var bad = function () { toast(T('copyFailed')); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done, bad);
+      } else {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = txt;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          done();
+        } catch (e) { bad(); }
+      }
+    });
+    on($('tab-send'), 'click', function () { showPane('send'); });
+    on($('tab-from'), 'click', function () { showPane('from'); });
+    on($('tab-in'), 'click', function () { showPane('in'); });
+    on($('btnFiles'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('inFiles').click(); });
+    on($('btnFolder'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('inFolder').click(); });
+    on($('inFiles'), 'change', function () { addFiles(this.files); this.value = ''; });
+    on($('inFolder'), 'change', function () { addFiles(this.files); this.value = ''; });
+    on($('btnShareRefresh'), 'click', loadShare);
+    on($('btnInRefresh'), 'click', loadInbox);
+
+    var drop = $('drop');
+    on(drop, 'click', function (e) {
+      if (e && (e.target === $('btnFiles') || e.target === $('btnFolder'))) return;
+      $('inFiles').click();
+    });
+    on(drop, 'keydown', function (e) {
+      var k = e.key || e.keyCode;
+      if (k === 'Enter' || k === ' ' || k === 13 || k === 32) { $('inFiles').click(); }
+    });
+    on(drop, 'dragenter', function (e) { e.preventDefault(); drop.className = 'drop is-over'; });
+    on(drop, 'dragover', function (e) { e.preventDefault(); drop.className = 'drop is-over'; });
+    on(drop, 'dragleave', function (e) { e.preventDefault(); drop.className = 'drop'; });
+    on(drop, 'drop', function (e) {
+      e.preventDefault();
+      drop.className = 'drop';
+      if (!e.dataTransfer) return;
+      collectFromDrop(e.dataTransfer, addFiles);
+    });
+    on(window, 'dragover', function (e) { e.preventDefault(); });
+    on(window, 'drop', function (e) {
+      if (e.target === drop || (drop.contains && drop.contains(e.target))) return;
+      e.preventDefault();
+      if (!e.dataTransfer) return;
+      collectFromDrop(e.dataTransfer, addFiles);
+    });
+
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: light)');
+      var onMQ = function () { if (currentMode() === 'system') applyMode('system'); };
+      if (mq.addEventListener) mq.addEventListener('change', onMQ);
+      else if (mq.addListener) mq.addListener(onMQ);
+    }
+  }
+
+  function ready() {
+    // The opening screen leaves when the chrome is actually on screen, not on a timer: the app
+    // sets this after its own render, and the cover waits four frames on top of that.
+    var splash = $('splash');
+    if (!splash) return;
+    var frames = 0;
+    function tick() {
+      frames++;
+      if (frames < 4) return requestAnimationFrame(tick);
+      splash.className = 'is-gone';
+      setTimeout(function () {
+        if (splash.parentNode) splash.parentNode.removeChild(splash);
+      }, 500);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function boot() {
+    wire();
+    var saved = 'en';
+    try { saved = localStorage.getItem('ferry.lang') || 'en'; } catch (e) {}
+    state.lang = saved;
+    getJSON('i18n/index.json', function (err, idx) {
+      state.langs = (!err && idx && idx.languages) || [{ code: 'en', native: 'English', english: 'English' }];
+      setLang(saved, function () {
+        loadInfo(function () {
+          loadShare();
+          loadInbox();
+          showPane('send');
+          state.ready = true;
+          ready();
+        });
+      });
+    });
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(boot, 0);
+  else on(document, 'DOMContentLoaded', boot);
+})();

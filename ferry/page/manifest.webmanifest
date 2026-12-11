@@ -1,0 +1,12 @@
+{
+  "name": "FERRY by DATUM",
+  "short_name": "FERRY",
+  "description": "Move files between this device and any browser on the same network. No internet, no account, no cable.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071018",
+  "theme_color": "#071018",
+  "icons": [
+    { "src": "mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

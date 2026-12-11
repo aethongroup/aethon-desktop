@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/* FERRY's version, derived from the product itself.
+ *
+ * There is no hand-bumped number anywhere. The id is the first seven hex characters of a SHA-256
+ * over every source file that ends up in a build - the page, both engines, the desktop shell, the
+ * Android sources, the locale packs, the documents - taken with the build placeholder still in
+ * place, so stamping the page does not change the id it stamps.
+ *
+ *   node tools/stamp-build.mjs            write VERSION and stamp the page
+ *   node tools/stamp-build.mjs --print    print the id and change nothing
+ *   node tools/stamp-build.mjs --verify   exit 1 if VERSION disagrees with the tree
+ *
+ * Two builds with the same id are the same build. A file edited without re-stamping is caught by
+ * --verify, which is what the release step runs before it names anything.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(here, '..');
+const PLACEHOLDER = '__BUILD__';
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'build', 'dist', 'tests', '.gradle']);
+const SKIP_FILES = new Set(['VERSION', '.DS_Store', 'i18n-report.json', 'package-lock.json']);
+
+function walk(dir, acc) {
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (name.startsWith('.') && name !== '.well-known') continue;
+    const abs = path.join(dir, name);
+    const st = fs.lstatSync(abs);
+    if (st.isDirectory()) {
+      if (SKIP_DIRS.has(name)) continue;
+      walk(abs, acc);
+    } else if (st.isFile()) {
+      if (SKIP_FILES.has(name)) continue;
+      if (/\.(apk|jks|keystore|part|png|jpg|webp|mp4|zip|bundle)$/i.test(name)) continue;
+      acc.push(path.relative(ROOT, abs).split(path.sep).join('/'));
+    }
+  }
+  return acc;
+}
+
+export function computeId() {
+  const files = walk(ROOT, []);
+  const h = crypto.createHash('sha256');
+  for (const rel of files) {
+    const buf = fs.readFileSync(path.join(ROOT, rel));
+    h.update(rel);
+    h.update('\0');
+    h.update(String(buf.length));
+    h.update('\0');
+    h.update(buf);
+    h.update('\0');
+  }
+  return 'v' + h.digest('hex').slice(0, 7);
+}
+
+const targets = [
+  'page/index.html',
+  'android/assets/index.html'
+];
+
+function stamp(id, write) {
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    let src = fs.readFileSync(abs, 'utf8');
+    const re = /<meta name="build" content="[^"]*">/;
+    if (!re.test(src)) continue;
+    const next = src.replace(re, '<meta name="build" content="' + id + '">');
+    if (write && next !== src) fs.writeFileSync(abs, next);
+  }
+}
+
+const id = computeId();
+
+if (process.argv.includes('--print')) {
+  console.log(id);
+} else if (process.argv.includes('--verify')) {
+  const cur = fs.existsSync(path.join(ROOT, 'VERSION')) ? fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim() : '';
+  if (cur !== id) { console.log('FAIL: VERSION says ' + (cur || 'nothing') + ' and the tree hashes to ' + id); process.exit(1); }
+  const page = fs.readFileSync(path.join(ROOT, 'page/index.html'), 'utf8');
+  const m = /<meta name="build" content="([^"]*)">/.exec(page);
+  if (!m || m[1] !== id) { console.log('FAIL: the page carries ' + (m ? m[1] : 'no build') + ' and the tree hashes to ' + id); process.exit(1); }
+  console.log('ok: ' + id + ' matches VERSION and the page');
+} else {
+  // blank the placeholder back out before hashing so the id is stable across stampings
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, 'utf8');
+    const blank = src.replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="' + PLACEHOLDER + '">');
+    if (blank !== src) fs.writeFileSync(abs, blank);
+  }
+  const stable = computeId();
+  fs.writeFileSync(path.join(ROOT, 'VERSION'), stable + '\n');
+  stamp(stable, true);
+  console.log('stamped ' + stable);
+}

@@ -1,0 +1,69 @@
+#!/bin/sh
+# Builds FERRY's Android app and signs it.
+#
+#   VC=1 VN=0.1.0 ./build.sh
+#
+# Nothing is downloaded here: the whole app is the Java in src/, the page in ../page, and the
+# Android SDK. Set SDK, KS and KS_PASS_FILE if they are not in the usual places. The keystore is
+# this app's identity for life: Android only installs an update over itself with the same package
+# id and the same key, so the first key generated here is the one every later build must use.
+set -e
+JAVA_HOME=${JAVA_HOME:-$HOME/jdk}
+[ -x "$JAVA_HOME/bin/javac" ] || { echo "FAIL: no JDK at $JAVA_HOME, set JAVA_HOME to a JDK 17"; exit 1; }
+export JAVA_HOME; export PATH=$JAVA_HOME/bin:$PATH
+SDK=${SDK:-${ANDROID_HOME:-$HOME/sdk}}
+BT=${BT:-$SDK/build-tools/34.0.0}
+AJ=$SDK/platforms/android-34/android.jar
+KS=${KS:-$HOME/ferry-release.jks}
+KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.ferry-ks-pass}
+[ -d "$BT" ] || { echo "FAIL: no build-tools at $BT"; exit 1; }
+[ -f "$AJ" ] || { echo "FAIL: no android-34 platform at $AJ"; exit 1; }
+
+# The version is the product's content hash, not a number somebody remembered to bump.
+VN=${VN:-$(cat ../VERSION | sed 's/^v//')}
+VC=${VC:-$(date +%y%m%d)}
+# the version is the content id (a hash), so the shape is hex or dotted digits, never empty
+case "$VN" in ''|*[!0-9A-Za-z.]*) echo "FAIL: VN='$VN' is not a version id"; exit 1;; esac
+case "$VC" in ''|*[!0-9]*) echo "FAIL: VC='$VC' is not a whole number"; exit 1;; esac
+
+if [ ! -f "$KS" ]; then
+  echo "no keystore at $KS: creating this app's identity"
+  mkdir -p "$(dirname "$KS_PASS_FILE")"
+  if [ ! -f "$KS_PASS_FILE" ]; then
+    head -c 32 /dev/urandom | base64 | tr -d '\n=+/' | cut -c1-24 > "$KS_PASS_FILE"
+    chmod 600 "$KS_PASS_FILE"
+  fi
+  keytool -genkeypair -keystore "$KS" -alias ferry -keyalg RSA -keysize 2048 -validity 10000 \
+    -storepass "$(cat "$KS_PASS_FILE")" -keypass "$(cat "$KS_PASS_FILE")" \
+    -dname "CN=FERRY by DATUM, O=DATUM, C=EG" >/dev/null 2>&1
+fi
+[ -f "$KS_PASS_FILE" ] || { echo "FAIL: no keystore password at $KS_PASS_FILE"; exit 1; }
+
+echo "building FERRY versionName=$VN versionCode=$VC"
+OUT=${OUT:-FERRY-$VN.apk}
+
+# the page goes in as assets/www, byte for byte, and assets/VERSION is what the app reports
+rm -rf assets && mkdir -p assets
+cp -r ../page assets/www
+rm -rf assets/www/_cache assets/www/node_modules
+cp ../VERSION assets/VERSION
+[ -f assets/www/index.html ] || { echo "FAIL: assets/www/index.html is missing"; exit 1; }
+grep -q "<meta name=\"build\" content=\"v$VN\"" assets/www/index.html || {
+  echo "FAIL: the page carries $(grep -o 'content="v[^"]*"' assets/www/index.html | head -1) but VERSION says $VN - run tools/stamp-build.mjs"; exit 1; }
+
+rm -rf out && mkdir -p out/compiled out/classes out/gen
+# the two attributes are on their own lines in this manifest; set each where it is
+sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$VC\"/" AndroidManifest.xml
+sed -i -E "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VN\"/" AndroidManifest.xml
+$BT/aapt2 compile --dir res -o out/compiled
+$BT/aapt2 link -o out/base.apk -I "$AJ" --manifest AndroidManifest.xml -A assets --java out/gen \
+  --min-sdk-version 23 --target-sdk-version 34 --version-code "$VC" --version-name "$VN" out/compiled/*.flat
+javac -source 8 -target 8 -bootclasspath "$AJ" -d out/classes $(find out/gen -name '*.java') src/app/ferry/*.java 2>&1 | grep -v "^Note:" || true
+[ -f out/classes/app/ferry/MainActivity.class ] || { echo "FAIL: javac produced no classes"; exit 1; }
+$BT/d8 --lib "$AJ" --min-api 23 --output out $(ls out/classes/app/ferry/*.class | tr '\n' ' ')
+cd out && cp base.apk unsigned.apk && zip -q -j unsigned.apk classes.dex && cd ..
+$BT/zipalign -f -p 4 out/unsigned.apk out/aligned.apk
+$BT/apksigner sign --ks "$KS" --ks-pass "file:$KS_PASS_FILE" --out "$OUT" out/aligned.apk
+$BT/apksigner verify --verbose "$OUT" | head -4
+sha256sum "$OUT" | tee "$OUT.sha256"
+echo "built $OUT"

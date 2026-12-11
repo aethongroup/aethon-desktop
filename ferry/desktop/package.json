@@ -1,0 +1,14 @@
+{
+  "name": "ferry-desktop",
+  "productName": "FERRY",
+  "version": "0.0.0",
+  "description": "FERRY by DATUM - move files between this computer and any browser on the same network",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.4.11"
+  }
+}

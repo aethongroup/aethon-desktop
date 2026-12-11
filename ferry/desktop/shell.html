@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>FERRY by DATUM</title>
+<style>
+  :root { --bg: #071018; --ink: #9fb6bd; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  #bar {
+    height: 34px; display: flex; align-items: center; gap: 12px;
+    padding: 0 12px; background: #050b11; color: var(--ink);
+    font: 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-app-region: drag; user-select: none; border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .dots { display: flex; gap: 8px; -webkit-app-region: no-drag; }
+  /* Mac order and Mac colours, and colour only: no glyph inside a dot, ever */
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; }
+  .dot.red { background: #ff5f57; }
+  .dot.yellow { background: #febc2e; }
+  .dot.green { background: #28c840; }
+  .title { flex: 1 1 auto; text-align: center; letter-spacing: .16em; font-size: 11px; opacity: .75; }
+  iframe { width: 100%; height: calc(100% - 34px); border: 0; display: block; background: var(--bg); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="dots">
+    <button class="dot red" id="bClose" aria-label="Close"></button>
+    <button class="dot yellow" id="bMin" aria-label="Minimize"></button>
+    <button class="dot green" id="bMax" aria-label="Maximize"></button>
+  </div>
+  <div class="title">FERRY by DATUM</div>
+  <div style="width:52px"></div>
+</div>
+<iframe id="frame" title="FERRY"></iframe>
+<script>
+  var port = new URLSearchParams(location.search).get('port') || '8080';
+  document.getElementById('frame').src = 'http://127.0.0.1:' + port + '/';
+  document.getElementById('bClose').onclick = function () { window.FerryNative && window.FerryNative.window('close'); };
+  document.getElementById('bMin').onclick = function () { window.FerryNative && window.FerryNative.window('min'); };
+  document.getElementById('bMax').onclick = function () { window.FerryNative && window.FerryNative.window('max'); };
+</script>
+</body>
+</html>

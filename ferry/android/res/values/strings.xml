@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">FERRY</string>
+  <string name="offered">%1$s is offered to the browser</string>
+  <string name="offer_failed">That file could not be read</string>
+</resources>

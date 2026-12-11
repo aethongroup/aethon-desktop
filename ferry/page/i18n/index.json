@@ -1,0 +1,281 @@
+{
+ "count": 46,
+ "languages": [
+  {
+   "code": "en",
+   "native": "English",
+   "english": "English",
+   "rtl": false
+  },
+  {
+   "code": "ar",
+   "native": "العربية",
+   "english": "Arabic",
+   "rtl": true
+  },
+  {
+   "code": "es",
+   "native": "español",
+   "english": "Spanish",
+   "rtl": false
+  },
+  {
+   "code": "fr",
+   "native": "français",
+   "english": "French",
+   "rtl": false
+  },
+  {
+   "code": "de",
+   "native": "Deutsch",
+   "english": "German",
+   "rtl": false
+  },
+  {
+   "code": "pt",
+   "native": "português",
+   "english": "Portuguese",
+   "rtl": false
+  },
+  {
+   "code": "it",
+   "native": "italiano",
+   "english": "Italian",
+   "rtl": false
+  },
+  {
+   "code": "nl",
+   "native": "Nederlands",
+   "english": "Dutch",
+   "rtl": false
+  },
+  {
+   "code": "sv",
+   "native": "svenska",
+   "english": "Swedish",
+   "rtl": false
+  },
+  {
+   "code": "da",
+   "native": "dansk",
+   "english": "Danish",
+   "rtl": false
+  },
+  {
+   "code": "no",
+   "native": "norsk",
+   "english": "Norwegian",
+   "rtl": false
+  },
+  {
+   "code": "fi",
+   "native": "suomi",
+   "english": "Finnish",
+   "rtl": false
+  },
+  {
+   "code": "pl",
+   "native": "polski",
+   "english": "Polish",
+   "rtl": false
+  },
+  {
+   "code": "cs",
+   "native": "čeština",
+   "english": "Czech",
+   "rtl": false
+  },
+  {
+   "code": "sk",
+   "native": "slovenčina",
+   "english": "Slovak",
+   "rtl": false
+  },
+  {
+   "code": "hu",
+   "native": "magyar",
+   "english": "Hungarian",
+   "rtl": false
+  },
+  {
+   "code": "ro",
+   "native": "română",
+   "english": "Romanian",
+   "rtl": false
+  },
+  {
+   "code": "bg",
+   "native": "български",
+   "english": "Bulgarian",
+   "rtl": false
+  },
+  {
+   "code": "el",
+   "native": "Ελληνικά",
+   "english": "Greek",
+   "rtl": false
+  },
+  {
+   "code": "hr",
+   "native": "hrvatski",
+   "english": "Croatian",
+   "rtl": false
+  },
+  {
+   "code": "sr",
+   "native": "српски",
+   "english": "Serbian",
+   "rtl": false
+  },
+  {
+   "code": "sl",
+   "native": "slovenščina",
+   "english": "Slovenian",
+   "rtl": false
+  },
+  {
+   "code": "uk",
+   "native": "українська",
+   "english": "Ukrainian",
+   "rtl": false
+  },
+  {
+   "code": "ru",
+   "native": "русский",
+   "english": "Russian",
+   "rtl": false
+  },
+  {
+   "code": "be",
+   "native": "беларуская",
+   "english": "Belarusian",
+   "rtl": false
+  },
+  {
+   "code": "lt",
+   "native": "lietuvių",
+   "english": "Lithuanian",
+   "rtl": false
+  },
+  {
+   "code": "lv",
+   "native": "latviešu",
+   "english": "Latvian",
+   "rtl": false
+  },
+  {
+   "code": "et",
+   "native": "eesti",
+   "english": "Estonian",
+   "rtl": false
+  },
+  {
+   "code": "tr",
+   "native": "Türkçe",
+   "english": "Turkish",
+   "rtl": false
+  },
+  {
+   "code": "az",
+   "native": "azərbaycan",
+   "english": "Azerbaijani",
+   "rtl": false
+  },
+  {
+   "code": "ka",
+   "native": "ქართული",
+   "english": "Georgian",
+   "rtl": false
+  },
+  {
+   "code": "hy",
+   "native": "հայերեն",
+   "english": "Armenian",
+   "rtl": false
+  },
+  {
+   "code": "he",
+   "native": "עברית",
+   "english": "Hebrew",
+   "rtl": true
+  },
+  {
+   "code": "fa",
+   "native": "فارسی",
+   "english": "Persian",
+   "rtl": true
+  },
+  {
+   "code": "ur",
+   "native": "اردو",
+   "english": "Urdu",
+   "rtl": true
+  },
+  {
+   "code": "ps",
+   "native": "پښتو",
+   "english": "Pashto",
+   "rtl": true
+  },
+  {
+   "code": "ku",
+   "native": "kurdî (kurmancî)",
+   "english": "Kurdish",
+   "rtl": false
+  },
+  {
+   "code": "hi",
+   "native": "हिन्दी",
+   "english": "Hindi",
+   "rtl": false
+  },
+  {
+   "code": "bn",
+   "native": "বাংলা",
+   "english": "Bangla",
+   "rtl": false
+  },
+  {
+   "code": "pa",
+   "native": "ਪੰਜਾਬੀ",
+   "english": "Punjabi",
+   "rtl": false
+  },
+  {
+   "code": "gu",
+   "native": "ગુજરાતી",
+   "english": "Gujarati",
+   "rtl": false
+  },
+  {
+   "code": "mr",
+   "native": "मराठी",
+   "english": "Marathi",
+   "rtl": false
+  },
+  {
+   "code": "ta",
+   "native": "தமிழ்",
+   "english": "Tamil",
+   "rtl": false
+  },
+  {
+   "code": "te",
+   "native": "తెలుగు",
+   "english": "Telugu",
+   "rtl": false
+  },
+  {
+   "code": "kn",
+   "native": "ಕನ್ನಡ",
+   "english": "Kannada",
+   "rtl": false
+  },
+  {
+   "code": "ml",
+   "native": "മലയാളം",
+   "english": "Malayalam",
+   "rtl": false
+  }
+ ]
+}
