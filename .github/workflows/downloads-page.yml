@@ -690,14 +690,23 @@ jobs:
           done
           printf '%s' "$BODY" | grep -q "generated ($STAMP)" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
 
-          # The feed has to come back as JSON, not as the page with a 200.
-          CT=$(curl -sS -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
-          echo "content-type: $CT"
+          # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-11 the mirror
+          # answers these paths with a redirect to the Worker, so the proof has two parts: the mirror's
+          # own answer must be that redirect, and the body it lands on must be JSON. Reading hop one and
+          # calling it the feed is how a check passes while the thing it describes has moved - the same
+          # mistake the EON lane's page check made an hour before this one.
+          HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/version/cortex")
+          echo "/version/cortex -> $HOP"
+          case "$HOP" in 302\ https://aethon-dl.aethongroup.workers.dev/version/cortex) ;; *) echo "FAIL: /version/cortex answered '$HOP', not a redirect to the Worker - the mirror is answering from its own files again, which is the second surface this redirect exists to remove"; exit 1;; esac
+          CT=$(curl -sSL -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
+          echo "content-type after following the redirect: $CT"
           case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
           python3 -c "import json;d=json.load(open('/tmp/live-cortex.json'));print('cortex feed:', d.get('version'), 'platforms:', ','.join(sorted(d.get('platforms') or {})))"
 
           # The cache lifetime is read back from the live response, not from the file we deployed:
-          # a header that never reached the edge is a request every installed app pays for.
+          # a header that never reached the edge is a request every installed app pays for. What this
+          # reads is the mirror's own 302 header, because that is what the mirror now answers with; the
+          # lifetime of the row itself belongs to the Worker, and dl-worker-deploy proves that one.
           # The edge takes a few seconds to serve the deployment that was just uploaded, and the
           # first read after a deploy is the previous deployment's header. Retry rather than judge
           # the new one by the old one's answer.
@@ -724,7 +733,7 @@ jobs:
           # with a better number. Both bodies are printed, and the reason is compared to the feed's.
           NB=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));print(' '.join(k for k,v in d['products'].items() if v.get('no_builds')) or 'none')")
           echo "products with no build in this generation: $NB"
-          curl -sS --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
+          curl -sSL --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
           echo "build route /version/cortex/windows body:"; cat /tmp/build-row.json; echo
           # No assertion here. This step reads the row and prints it; whether the route is serving the
           # bytes the release names is decided in one place - the served-bytes step, which hashes what
@@ -734,7 +743,7 @@ jobs:
           # reason) now lives in served-bytes.mjs, where the waiting already is. One fact, one decider.
           for P in $NB; do
             [ "$P" = "none" ] && break
-            curl -sS -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type}\n" --max-time 20 "$SITE/version/$P/windows" || true
+            curl -sSL -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type} after following the redirect\n" --max-time 20 "$SITE/version/$P/windows" || true
             echo "no-build route body:"; cat /tmp/nb.json; echo
             python3 - "$P" <<'PYNB'
           import json, sys
@@ -744,12 +753,20 @@ jobs:
               d = json.loads(raw)
           except Exception:
               raise SystemExit('FAIL: /version/%s/windows is not JSON: %r' % (p, raw[:80]))
-          if d.get('available') is not False:
-              raise SystemExit('FAIL: /version/%s/windows does not say available:false' % p)
-          feed = json.load(open('downloads/versions.json'))['products'][p]['no_builds']
-          if (d.get('no_builds') or {}).get('reason') != feed.get('reason'):
-              raise SystemExit('FAIL: /version/%s/windows carries a different reason than the feed marker' % p)
-          print('no-build route OK:', p, 'available:false, reason matches the feed marker')
+          # Two shapes are correct and they are both answers, not absences. The generated row said
+          # available:false and carried the curated reason; the Worker, which answers this path now,
+          # says not_available with the tags it refused. The reason a person reads lives in the page,
+          # which renders the same feed file, so the route is not asked to reproduce it - it is asked
+          # to say, as data, that there is nothing to download here.
+          if d.get('available') is False:
+              feed = json.load(open('downloads/versions.json'))['products'][p]['no_builds']
+              if (d.get('no_builds') or {}).get('reason') != feed.get('reason'):
+                  raise SystemExit('FAIL: /version/%s/windows carries a different reason than the feed marker' % p)
+              print('no-build route OK:', p, 'available:false, reason matches the feed marker')
+          elif d.get('error') == 'not_available':
+              print('no-build route OK:', p, 'answered not_available as JSON, with', len(d.get('unpublished') or []), 'refused tag(s) named')
+          else:
+              raise SystemExit('FAIL: /version/%s/windows neither says available:false nor not_available: %r' % (p, raw[:200]))
           PYNB
           done
           
@@ -766,15 +783,19 @@ jobs:
           # deployment, which answered this path with the page. Retry, then judge.
           SHA=""
           for i in $(seq 1 12); do
-            SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
+            SHA=$(curl -sSL --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
             case "$SHA" in
               *'<html'*|'') echo "sha256 route not the new one yet ($i)"; sleep 5;;
               *) break;;
             esac
           done
           echo "sha256/eon/windows: $SHA"
-          printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: /sha256/eon/windows is not a 64-character hex digest"; exit 1; }
-          SHACODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
+          # The body is the Worker's now, and the Worker answers sha256sum's format - the digest, two
+          # spaces, the file name - where the mirror's own file carried the bare digest. Both are read
+          # correctly by the one consumer that parses this (LUCID takes the first field), so the check
+          # accepts either rather than forcing the Worker to imitate a file that no longer answers.
+          printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
+          SHACODE=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
 
