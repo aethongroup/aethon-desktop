@@ -14,8 +14,24 @@ jobs:
       - name: Fetch the current setup kit
         shell: bash
         run: |
-          set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855070575" -o kit.tgz
+          set -euo pipefail
+          # The status code is kept and printed. `curl -f` turned every refusal into exit 22, so a 403,
+          # a 404 and a broken handshake read the same - which is how this job went red twice on
+          # 11 December with nothing in the log saying why. A transport failure is 000, distinct from
+          # any answer the server gave.
+          url="https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855070575"
+          code=$(curl -sS -o kit.tgz -w '%{http_code}' \
+                   -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+                   -H "Accept: application/octet-stream" "$url") || code="000"
+          echo "fetch: HTTP $code from $url, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
+          if [ "$code" != "200" ]; then
+            echo "FAIL: the kit fetch answered HTTP $code, not 200, so there is no kit to check"
+            echo "--- the first 400 bytes of the answer, which is where the API says why:"
+            head -c 400 kit.tgz || true
+            echo
+            exit 1
+          fi
+          sha256sum kit.tgz
           tar -xzf kit.tgz
           ls -l
           echo "--- silent mode present:"
