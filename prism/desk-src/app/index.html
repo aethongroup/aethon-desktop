@@ -539,6 +539,11 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
 #morePop .mlegal{padding:7px 2px 0;border-top:1px solid var(--line);font-size:12px;text-align:center}
 #morePop .mlegal a{color:var(--acc1);text-decoration:none;padding:2px 5px;display:inline-block}
 #morePop .mlegal a:hover,#morePop .mlegal a:focus-visible{text-decoration:underline}
+/* [hidden] is a browser default, not a guarantee: any class rule that sets display outranks it, so an
+   element marked hidden can be laid out, focusable and invisible. Measured on another product: a banner
+   marked hidden rendered as a 188x122 box holding two live buttons above the viewport. One rule makes the
+   attribute mean what it says; the two exceptions below already say the same thing and still agree. */
+[hidden]{display:none!important}
 #morePop .mlegal[hidden]{display:none}
 /* The policy row on the page itself: same slot, same shared filler, at the end of the Projects panel,
    which is the last surface the page has, and the surface a WebView shows without any dialog open. A store reviewer looking for a privacy policy on the product
