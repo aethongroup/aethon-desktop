@@ -159,26 +159,16 @@ jobs:
           WANT="${{ inputs.version }}"
           if [ "$HAVE" = "$WANT" ]; then echo "$DESKDIR/package.json already says $WANT"; exit 0; fi
           echo "$DESKDIR/package.json says $HAVE; this release is $WANT, so the chain bumps it"
+          # The file is written here and COMMITTED ONLY AFTER THE PAYLOAD IS PUBLISHED AND READS BACK, in the
+          # step at the end. It used to be committed and pushed from here, before anything was packed, and
+          # run 48892392251 showed what that costs: the pack refused (the site was behind the tree) and the
+          # label stayed at a version with no payload behind it, so the web deploy could no longer serve it
+          # and a person had to put the label back by hand. A failed run must leave main exactly as it found it.
           jq --arg v "$WANT" '.version = $v' "$DESKDIR/package.json" > /tmp/pkg.json
           mv /tmp/pkg.json "$DESKDIR/package.json"
           git config user.email "ci@aethongroup.dev"
           git config user.name "aethon-ci-agent"
-          git add "$DESKDIR/package.json"
-          git commit -q -m "automated: $DESKDIR/package.json -> $WANT for payload ${{ inputs.tag }}" \
-            -m "Written by the release chain, which owns this line: make-payload refuses to pack a payload whose desktop package disagrees with the version being released."
-          for i in 1 2 3; do
-            git fetch -q origin main
-            git rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
-            # This push carries GITHUB_TOKEN, so GitHub starts no run for it and every push-triggered
-            # gate is skipped for the commit. Ask whether the commit touches a path one of them watches;
-            # if it does, stop here rather than land a change no gate will ever look at. Passes on the
-            # version bump this chain actually writes - the guard is proved both ways in its own header.
-            # Not yet proved inside Actions (2026-12-10, no token to dispatch with): the first real run of
-            # this workflow closes it, and the pass line below names the 27 gates it read.
-            python3 tools/release/push-gate-paths.py --diff origin/main
-            if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; break; fi
-            echo "push rejected by a concurrent push, retrying"; sleep 3
-          done
+          echo "the version bump is written into the working tree and is not committed yet"
 
       # After the bump step, not before it: the chain still owns writing a version into the tree for a
       # product that declares nothing, and this proves the tree now carries the version being packed, so a
@@ -203,22 +193,25 @@ jobs:
           # every comparison below compares ids rather than names. A site really serving another id still differs.
           LIVE=$(printf '%s' "$LIVE" | sed -E 's/^[A-Za-z0-9_]+-//')
           if [ "$PRODUCT" = "lucid" ]; then
-            # LUCID's build id is derived from the commit (build-id.py --from-commit), so a payload must
-            # be packed from the commit the site is actually serving. The version bump this chain just
-            # pushed is a new commit and its deploy takes minutes, so wait for the edge to serve it
-            # rather than pack a shell that is not live yet. Strict on purpose: no override, and no
-            # warning path that packs a build nobody is serving.
-            WANT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
-            echo "the web tree in this checkout hashes to $WANT (commit $(git rev-parse --short HEAD), which does not have to match it)"
-            for i in $(seq 1 60); do
-              [ "$LIVE" = "$WANT" ] && break
-              echo "the site serves ${LIVE:-nothing}; waiting for $WANT (attempt $i of 60)"
-              sleep 15
-              LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" || true)
-              LIVE=$(printf '%s' "$LIVE" | sed -E 's/^[A-Za-z0-9_]+-//')
-            done
-            test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this tree hashes to $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
-            REPO="$WANT"
+            # LUCID used to be special here: it waited up to fifteen minutes for the edge to serve the tree
+            # in this checkout, and failed if it did not. That inverted the dependency and deadlocked the
+            # chain - the site is deployed FROM the payload, so it cannot serve the tree until the payload
+            # exists, and the payload could not be packed until the site served it. One failed run anywhere
+            # left both sides waiting forever with nothing able to move. LUCID now packs from its own
+            # checkout like every other product, records the build it carries and the build the site was
+            # serving at pack time, and the equality is asserted where the fact exists: the deploy from this
+            # payload reads /version.json back after the upload and refuses unless the site answers the
+            # build and version it just deployed.
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            echo "the web tree in this checkout derives $REPO (commit $(git rev-parse --short HEAD))"
+            test -n "$REPO" || { echo "COULD NOT MEASURE: the tree's build id could not be derived, so nothing was packed"; exit 3; }
+            if [ "$LIVE" = "$REPO" ]; then
+              echo "the site already serves this tree: $REPO"
+            else
+              echo "packing ahead of the site: this payload carries $REPO and the site serves ${LIVE:-nothing} right now."
+              echo "  That is the normal order - the site is deployed from this payload, and the deploy refuses unless"
+              echo "  the site then answers $REPO. site_build_at_pack records what was live at pack time."
+            fi
           else
             # The tree's id is DERIVED from its bytes, not read out of the sw.js field a person wrote.
             # On 10 Dec at 03:05 this line read the carried value and told the operator "this tree hashes
@@ -421,6 +414,34 @@ jobs:
           # 1 is a measured failure, 3 is a run that measured nothing - an unreachable release, a manifest
           # that is not there - and 0 only when every asset the manifest names reads back with its hash.
           bash tools/release/payload-readback.sh "${{ inputs.tag }}" "$MANIFEST"
+
+      # The label moves LAST, and only for a payload that exists and reads back. It used to move before
+      # anything was packed, so a pack that refused left the tree advertising a version with no payload
+      # behind it - which then blocked the web deploy, which blocked the next pack.
+      - name: The version bump is committed only now, after the payload reads back
+        if: ${{ inputs.site == '' }}
+        shell: bash
+        run: |
+          set -e
+          WANT="${{ inputs.version }}"
+          HAVE=$(jq -r .version "$DESKDIR/package.json")
+          test "$HAVE" = "$WANT" || { echo "COULD NOT MEASURE: the working tree says $HAVE and this release is $WANT"; exit 3; }
+          if git diff --quiet -- "$DESKDIR/package.json"; then
+            echo "$DESKDIR/package.json already carries $WANT on main; nothing to commit"
+            exit 0
+          fi
+          git add "$DESKDIR/package.json"
+          git commit -q -m "automated: $DESKDIR/package.json -> $WANT for payload ${{ inputs.tag }}" \
+            -m "Written by the release chain after ${{ inputs.tag }} was published and its assets read back, never before: make-payload refuses to pack a payload whose desktop package disagrees with the version being released, so the bump is a prerequisite of the pack but a commit only once the pack exists."
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
+            python3 tools/release/push-gate-paths.py --diff origin/main
+            if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; exit 0; fi
+            echo "push rejected by a concurrent push, retrying"; sleep 3
+          done
+          echo "FAIL: the version bump could not be pushed after three attempts"
+          exit 1
 
       # PRISM's desktop installers follow a payload. prism-build-desktop.yml listens for the payload
       # release, but a release can start no run (made by a workflow with GITHUB_TOKEN, measured 9 Dec), and

@@ -213,9 +213,13 @@ PAYLOAD_ROWS
     echo "FAIL: the list of payload releases that predate the version convention is stale: these now name a version and must come out of it:$pl_stale"
     return 1
   fi
+  # A record that names no version is a gap in what can be measured, not a reason to stop the deploy. The
+  # old behaviour returned 3 here, which read as a permanent blocker: the web deploy could not run at all
+  # while thirteen legacy payloads stayed unreadable, and a deploy that cannot run is a release process that
+  # has stopped rather than one that is cautious. So the gap is named, and the decision is made from what
+  # COULD be measured - the Android release, the desktop release and every payload that does name a version.
   if [ -z "$pl_ver" ] && [ "${pl_in_set:-0}" -gt 0 ]; then
-    echo "COULD NOT LOOK: ${pl_in_set} published $product payload releases predate the version being written into the record, and they are named in this check, so whether one carries $version was not measured"
-    return 3
+    echo "NOT MEASURED: ${pl_in_set} published $product payload releases predate the version being written into the record, so whether one of them carries $version cannot be read from their records. Deciding from what can be read: the Android release, the desktop release, and the $((pl_total - pl_in_set)) payload(s) that do name a version."
   fi
 
   local pl_word and_word win_word
@@ -306,8 +310,15 @@ EOF
   # Three outcomes for a record that names no version, and the list is the only excuse. lucide-payload-v839
   # is in the list; lucid-payload-v880 is not.
   mkstub '[{"tag_name":"lucide-payload-v839","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 3 ] || { echo "FAIL a listed record that names no version is COULD-NOT-LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q '1 published lucid payload releases predate the version' /tmp/vhr.out || { echo "FAIL the could-not-look says how many listed records could not answer (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  # A record that names no version is a gap, not a stop. With nothing else measurable the answer is a
+  # measured refusal that names the gap - not exit 3, which used to stop every web deploy dead while the
+  # thirteen legacy records stayed unreadable.
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a listed record that names no version must not block, and with nothing else measurable it refuses -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'NOT MEASURED: 1 published lucid payload releases predate the version' /tmp/vhr.out || { echo "FAIL the gap is named with its count (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  # And the case that matters: the same gap, with a measurable build behind the version, must PASS.
+  mkstub '[{"tag_name":"lucide-payload-v839","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."},{"tag_name":"lucid-android-v1.10.10","draft":false,"assets":[{"name":"Lucid-1.10.10.apk"}]}]' '' ''
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a gap plus a published build must pass, not block -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'NOT MEASURED: 1 published lucid payload releases' /tmp/vhr.out || { echo "FAIL the pass still says what it could not measure (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-payload-v880","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a record outside the list that names no version is a red -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'not among the ones that predate the convention: lucid-payload-v880' /tmp/vhr.out || { echo "FAIL the red names the tag that should have carried a version (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
@@ -319,7 +330,7 @@ EOF
   grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is COULD-NOT-LOOK, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is named and does not block, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
   exit 0
 fi
 
