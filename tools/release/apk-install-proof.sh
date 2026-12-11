@@ -33,11 +33,15 @@ proof() {
   [ -f "$apk" ] || cannot "the APK $apk does not exist, so nothing was installed"
   command -v "${ADB%% *}" >/dev/null 2>&1 || cannot "no adb on this machine, so the APK was not installed anywhere"
 
-  local pkg
-  pkg=$($MANIFEST "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
+  local pkg vname vcode
+  local manifest_out
+  manifest_out=$($MANIFEST "$apk" 2>/dev/null)
+  pkg=$(echo "$manifest_out" | awk '$1=="package"{print $2}')
+  vname=$(echo "$manifest_out" | awk '$1=="versionName"{print $2}')
+  vcode=$(echo "$manifest_out" | awk '$1=="versionCode"{print $2}')
   [ -n "$pkg" ] || fail "could not read a package name out of $apk, so there is nothing to look for on the device"
   echo "apk: $apk"
-  echo "package read from the APK's own manifest: $pkg"
+  echo "package read from the APK's own manifest: $pkg  versionName $vname  versionCode $vcode"
 
   local out
   out=$($ADB install -r "$apk" 2>&1)
@@ -61,7 +65,9 @@ proof() {
   echo "foreground: $focus"
   echo "$focus" | grep -q "$pkg" || fail "$pkg started but is not the window on screen - the app is not what the person sees"
 
-  echo "PASS: $pkg installed, started, and is the foreground window on this device"
+  # A pass carries what it measured. Six months from now the question will be which build was proven
+  # where, and "ok" answers none of it.
+  echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device"
   return 0
 }
 
@@ -70,6 +76,8 @@ self_test() {
   cat > "$dir/manifest" <<'EOF'
 #!/usr/bin/env bash
 echo "  package            app.sentrix"
+echo "  versionName        2.2.31"
+echo "  versionCode        20231"
 EOF
   chmod +x "$dir/manifest"
   local ok=0 total=0
