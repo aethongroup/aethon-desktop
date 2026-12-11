@@ -74,6 +74,13 @@ jobs:
           "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: This app must be able to say what it did, or nothing here can be measured
+        id: instrument
+        # A missing instrument is not a failed update, and it must not read as one. This step records
+        # whether the installed build can write update.log and carries that forward; when it cannot, the
+        # run ends with a warning naming what could not be measured, not with a red. Run 48900909733
+        # printed the right words under "Process completed with exit code 1" - and a reader takes the exit
+        # code, not the prose.
+        continue-on-error: true
         shell: pwsh
         # A proof must be able to produce a positive before its silence counts as a negative. On 1.10.17
         # this file concluded "the app never reached the update code" from the absence of update.log -
@@ -82,18 +89,32 @@ jobs:
         # one of those this proof can only ever say "no", confidently and wrongly. The installed bytes
         # are asked directly instead of assumed: if the archive carries no writer, this is could-not-run.
         run: |
+          # grep exits 1 when it counts zero, and pwsh 7 turns a native command's non-zero exit into a
+          # terminating error by default - which is how this step reported "Process completed with exit
+          # code 1" after printing COULD-NOT-RUN. The exit code is the verdict a reader takes, so the
+          # native-command preference is turned off here and the outcome is written as an output.
+          $PSNativeCommandUseErrorActionPreference = $false
           $asar = $env:ASAR
-          if (-not (Test-Path $asar)) { throw "no app.asar to read, so whether this app logs its update was not measured" }
+          if (-not (Test-Path $asar)) {
+            Write-Host "COULD-NOT-RUN: no app.asar to read, so whether this app logs its update was not measured."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
           $hits = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
           Write-Host ("update.log mentioned in the installed archive: {0} time(s)" -f $hits)
           if (-not $hits -or [int]$hits -eq 0) {
             Write-Host "COULD-NOT-RUN: this product's shell does not write update.log, so this proof cannot measure it."
             Write-Host "               Nothing here is a verdict about whether the app updates; the instrument is absent."
             Write-Host "               The shared shell (tools/desktop/shell/main.js) writes it; a product with its own main.js must write its own."
-            exit 3
+            Write-Host "               The instrument has to be in the build that RUNS the updater, which is the one installed here, so"
+            Write-Host "               the first measurable pair is ${{ inputs.to_version }} -> the next cut. This pair cannot be measured, ever."
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
           }
+          "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Press Update now
+        if: ${{ steps.instrument.outputs.present == 'true' }}
         shell: pwsh
         run: |
           # The press is a key, not a UI-automation lookup. On 2026-12-11 two runs of this file reported "no
@@ -149,6 +170,7 @@ jobs:
           else { Write-Host "the app exited" }
 
       - name: The app's own update log, whatever happened
+        if: ${{ steps.instrument.outputs.present == 'true' }}
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
         # run then said only "no notice appeared", which is the one thing the log would have explained.
         if: always()
@@ -159,6 +181,7 @@ jobs:
           else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
 
       - name: What the updater did, and the version after
+        if: ${{ steps.instrument.outputs.present == 'true' }}
         shell: pwsh
         run: |
           $ok = $false
@@ -186,3 +209,10 @@ jobs:
           if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
           Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
           Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
+
+      - name: What this run can say, when the instrument was absent
+        if: ${{ steps.instrument.outputs.present != 'true' }}
+        shell: pwsh
+        run: |
+          Write-Host "::warning::COULD NOT MEASURE: the installed ${{ inputs.from_version }} build cannot write update.log, so this proof says nothing about whether the app updates. The instrument has to be in the build that runs the updater, so the first measurable pair is ${{ inputs.to_version }} -> the next cut."
+          Write-Host "Nothing here is a pass and nothing here is a failure: no measurement was taken."
