@@ -7,7 +7,20 @@ name: IDENT console - build from source and deploy
 # deployed script byte for byte, and this workflow refuses to finish unless the deployed page starts.
 #
 # It shares a concurrency group with sentrix-console-dl so the two can never deploy at the same time.
+#
+# It deploys a Worker, not a Pages project: the console is sentrix.aethongroup.workers.dev and there is
+# no Pages project called sentrix. Anyone looking for a project to find or fix will not find one, and
+# that is not a missing project - it is the wrong place to look.
+#
+# It deploys on a push to ident-console/, path-filtered so a commit that does not touch the console costs
+# no run, and on a dispatch. It was dispatch-only until 2026-12-11, when the survey of deploy triggers
+# found it four hours behind its tree with nothing wrong except that nobody had pressed the button.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'ident-console/**'
+      - '.github/workflows/ident-console-deploy.yml'
   workflow_dispatch:
     inputs:
       expect_sha:
