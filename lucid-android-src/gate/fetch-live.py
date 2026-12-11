@@ -153,14 +153,27 @@ def payload():
         man_path = os.path.join(work, 'lucid-payload-manifest.json')
         tar_path = tar_path or os.path.join(work, 'lucid-web.tar.gz')
         if not os.path.exists(man_path) or not os.path.exists(tar_path):
+            # gh's own words go into the refusal. A capture that keeps only the exception turns "the API
+            # refused me" into "the release does not exist": on 2026-12-11 a guard run read
+            # "release not found" for a payload release that was published and readable, because the
+            # installation's API budget was exhausted and gh was answering 403. The two are different
+            # sentences about different things and only one of them is about the release.
             try:
-                subprocess.run(['gh', 'release', 'download', tag, '--repo', 'aethongroup/aethon-desktop',
-                                '--pattern', 'lucid-payload-manifest.json',
-                                '--pattern', '*-web.tar.gz', '--dir', work, '--clobber'],
-                               check=True, capture_output=True)
+                proc = subprocess.run(['gh', 'release', 'download', tag, '--repo', 'aethongroup/aethon-desktop',
+                                       '--pattern', 'lucid-payload-manifest.json',
+                                       '--pattern', '*-web.tar.gz', '--dir', work, '--clobber'],
+                                      capture_output=True, text=True)
             except Exception as exc:
-                raise CouldNotMeasure('the payload release %s could not be read (%s), so there is no '
+                raise CouldNotMeasure('the payload release %s could not be asked for (%s), so there is no '
                                       'manifest to compare the site against' % (tag, Stringish(exc)))
+            if proc.returncode != 0:
+                said = ((proc.stderr or '') + (proc.stdout or '')).strip().replace('\n', ' | ')[:400]
+                hint = ''
+                if '403' in said or 'rate limit' in said.lower() or 'API rate' in said:
+                    hint = (' - and that is the API refusing to look, not the release being absent: '
+                            'check the installation budget before reading this as a missing payload')
+                raise CouldNotMeasure('the payload release %s could not be read: gh exited %d saying "%s"%s'
+                                      % (tag, proc.returncode, said, hint))
             if not os.path.exists(man_path):
                 raise CouldNotMeasure('the payload release %s carries no manifest' % tag)
             if not os.path.exists(tar_path):

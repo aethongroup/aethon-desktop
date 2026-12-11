@@ -263,6 +263,35 @@ def main():
             print(out)
         bad += 0 if ok else 1
         srv.shutdown()
+
+        # 12. gh refuses to look. The message must carry gh's own words and must say that this is the API
+        # refusing, not the release being absent: on 2026-12-11 a guard run reported "release not found"
+        # for a payload release that was published, because the installation's API budget was exhausted
+        # and gh was answering 403. A fetcher that cannot repeat what its tool said turns "not allowed to
+        # look" into "does not exist", and the second is a fact about the payload.
+        bindir = os.path.join(tmp, 'fakebin')
+        os.makedirs(bindir, exist_ok=True)
+        fake = os.path.join(bindir, 'gh')
+        with open(fake, 'w') as f:
+            f.write('#!/bin/sh\necho "HTTP 403: API rate limit exceeded for installation" >&2\nexit 1\n')
+        os.chmod(fake, 0o755)
+        good = os.path.join(tmp, 'good12')
+        write_tree(good, tree())
+        srv2, site2 = serve(good)
+        temp12 = os.path.join(tmp, 'temp12')
+        os.makedirs(temp12, exist_ok=True)
+        rc, out = run(site2, os.path.join(tmp, 'out12'), extra_env={
+            'LUCID_PAYLOAD_TAG': 'lucide-payload-v889',
+            'PATH': bindir + os.pathsep + os.environ.get('PATH', ''),
+            'RUNNER_TEMP': temp12,
+        })
+        ok = (rc == 3 and '403' in out and 'rate limit' in out.lower()
+              and 'refusing to look' in out)
+        print('  %-46s exit %d %s' % ("gh refused: the message carries gh's words", rc, 'ok' if ok else 'WRONG'))
+        if not ok:
+            print(out)
+        bad += 0 if ok else 1
+        srv2.shutdown()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if bad:
