@@ -32,6 +32,7 @@ const KEY = opt('key', '');
 const DIR = path.resolve(opt('packs', 'prism/desk-src/app/i18n'));
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const WRITE = args.includes('--write');
+const PREFLIGHT_ONLY = args.includes('--preflight-only');
 const VERIFY = args.includes('--verify');
 const WORKER = 'https://datum-tr.aethongroup.workers.dev';
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
@@ -147,11 +148,28 @@ const codes = pending.map((f) => f.replace(/\.json$/, ''));
 const baseOf = (code) => code.split('-')[0];
 const bases = [...new Set(codes.map(baseOf))];
 console.log(`${bases.length} target language(s) for ${codes.length} locale(s); asking in groups of ${GROUP}`);
+/* One real model call before any write. A spent allocation answers every locale with no value, and this run
+   would then write the English string into all of them as a "declared fallback": a fill that finishes looking
+   clean while having put English where translations belong. The route has to prove itself on one language first.
+   --preflight-only runs this and stops, so the guard can be shown working without a write in the way. */
+if (WRITE || PREFLIGHT_ONLY) {
+  const probeBase = bases[0];
+  const probe = await ask('en', probeBase, KEY);
+  if (!probe || !probe.out) {
+    console.error(`PREFLIGHT FAILED: the route would not answer for ${probeBase} - ${(probe && probe.why) || 'no reply'}`);
+    console.error('Nothing was written. English in every pack, labelled a declared fallback, is a run that');
+    console.error('finishes looking clean; the fill waits for one real answer.');
+    process.exit(2);
+  }
+  console.log(`preflight ok: ${probeBase} -> ${probe.out}`);
+  if (PREFLIGHT_ONLY) process.exit(0);
+}
 const byTarget = await askMany('en', bases, KEY);
 for (const code of codes) results.push({ code, ...(byTarget.get(baseOf(code)) || { out: '', why: 'no reply for this language' }) });
 
 let filled = 0, refused = 0;
 const refusedList = [];
+const fallbacks = [];
 for (const r of results) {
   const file = path.join(DIR, r.code + '.json');
   const text = fs.readFileSync(file, 'utf8');
@@ -160,14 +178,21 @@ for (const r of results) {
     filled++;
     console.log(`${r.code.padEnd(7)} ${r.out}`);
   } else {
-    /* The English string, declared, with the reason the worker gave. A wrong phrase is worse. */
-    if (WRITE) {
-      fs.writeFileSync(file, writeValue(text, KEY, KEY));
-      sidecar[r.code] = { ...(sidecar[r.code] || {}), [KEY]: { source: 'fallback', reason: `the worker produced no value after three attempts (${r.why})`, at: AT } };
-    }
+    /* The English string, declared, with the reason the worker gave. A wrong phrase is worse. Collected here and
+       written after the loop, so a run where the route answered nothing at all can refuse to write anything. */
+    fallbacks.push(r);
     refused++; refusedList.push(`${r.code}:${r.why}`);
     console.log(`${r.code.padEnd(7)} no value (${r.why}) -> ${WRITE ? 'declared English fallback' : 'would be a declared English fallback'}`);
   }
+}
+if (WRITE && !filled && fallbacks.length) {
+  console.log('\nNothing written: the route produced no value for any locale. An English block is not a translation.');
+  process.exit(2);
+}
+for (const r of fallbacks) {
+  if (!WRITE) continue;
+  fs.writeFileSync(path.join(DIR, r.code + '.json'), writeValue(fs.readFileSync(path.join(DIR, r.code + '.json'), 'utf8'), KEY, KEY));
+  sidecar[r.code] = { ...(sidecar[r.code] || {}), [KEY]: { source: 'fallback', reason: `the worker produced no value after three attempts (${r.why})`, at: AT } };
 }
 if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n');
 console.log(`\nasked ${pending.length} in ${requests} request(s): ${filled} filled, ${refused} declared fallback` + (refusedList.length ? `\n  ${refusedList.join(' | ')}` : ''));
