@@ -764,3 +764,18 @@ The fix was `tools gate-common` in both workflows that do this, but the durable 
 workflow takes part of another ref's tree, the set is named in one place and the workflows read that
 place. A list of directories written into each workflow drifts the moment a gate lands in a directory
 nobody thought to add, and the drift reads as a failed check rather than a missing file.
+
+## A gate that fetches its own rules at runtime fails when the network does
+
+11 December. The red-reporter read `tools/ci/run-verdict.sh` from main on every cancelled subject run,
+so the rule it applied was always the current one - and every report depended on a network read. When
+the App installation's API budget was exhausted at 06:44Z, that fetch failed, and the reporter turned
+the failure into a red of its own: 19 of the 40 reds it produced in an hour were a quota blip wearing a
+gate's badge. The path that paid for it was the commonest one it has - the push path cancels most of its
+own runs, so cancelled subjects arrive constantly - which means the reporter did the most reads on the
+path that mattered least, and spent the budget the publish steps needed twenty minutes later.
+
+A reporter may not manufacture a red out of not being able to read something. The rule now lives in the
+workflow as ten inlined lines, the tool keeps the full mapping and its planted self-test for the sweep
+and the local gates, and the only ways the reporter ends non-green are a real red in the subject run or
+a named inability to read that run's jobs.
