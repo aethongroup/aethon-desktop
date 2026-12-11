@@ -96,7 +96,12 @@ to be resolved before those jobs can move.
 
 ## 5. Per workflow
 
-`environment today` is "none" for every row: no workflow in this repository declares one.
+`environment today` is the environment the job actually declares, as measured rather than as remembered.
+That sentence used to read "none for every row: no workflow in this repository declares one", which was true
+when it was written and stopped being true when the signing environments landed. Measured 2026-12-11 with
+`tools/ci/lint-keystore-environment.py`: 13 jobs read a signing keystore, all 13 declare
+`environment: signing`, and 0 are carried with a reason (426 workflow files read). If this line and the lint
+ever disagree again, the lint is the measurement and this line is the thing that has not been re-read.
 
 ### Cloudflare key consumers
 
