@@ -1061,6 +1061,31 @@ jobs:
           if ($bFolders.Count -ne 1 -or $bFolders[0] -ne "IDENT") { throw "layout B: folders $($bFolders -join ',')" }
           if (-not (Test-Path "$dirB\IDENT.exe")) { throw "layout B: IDENT.exe missing in $dirB" }
           if (Test-Path "$dirA\Sentrix.exe") { throw "layout B: the old Sentrix.exe is still installed in $dirA" }
+      - name: Install the shipping setup into the folder the app tests read
+        shell: pwsh
+        run: |
+          # The rename step installs into %TEMP%\upd and every app test after it reads that folder. Layout B
+          # then installs the same app into a second folder, and electron-builder's installer retires the
+          # previous install of the same app before writing the new one - so by the time the app tests ran,
+          # %TEMP%\upd was gone and the network-off test threw "installed exe missing" (run 48702806927).
+          # Rather than let the tests depend on which install happened to survive, this puts one back through
+          # the wizard, which is also what writes setup-language.txt for the 98-language check.
+          $dir = "$env:RUNNER_TEMP\upd"
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
+          $env:AETHON_SETUP_DIR = $dir
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_SHOTS = "$PWD\evidence\app-install"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "the app-test install never ended: still running after 180 s" }
+          if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw | Write-Host }
+          if ($p.ExitCode -ne 0) { throw "the app-test install exited $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\${{ matrix.p }}.exe")) { throw "the app-test install left no ${{ matrix.p }}.exe in $dir" }
+          if (-not (Test-Path "$dir\setup-language.txt")) { throw "the app-test install wrote no setup-language.txt in $dir, which the 98-language check reads" }
+          Write-Host "app tests will run against $dir"
+
       - name: Write the IDENT app test
         shell: pwsh
         run: |
