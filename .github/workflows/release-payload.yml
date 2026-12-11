@@ -78,7 +78,10 @@ jobs:
             echo "FAIL: products.json has no $P entry, so the chain does not know this product's site, tree or build id"; exit 1; }
           echo "PRODUCT=$P" >> "$GITHUB_ENV"
           echo "SITE=$(jq -r --arg p "$P" '.[$p].site' tools/release/products.json)" >> "$GITHUB_ENV"
-          echo "WEBDIR=$(jq -r --arg p "$P" '.[$p].web.dir' tools/release/products.json)" >> "$GITHUB_ENV"
+          # `// empty`, not a bare read: a product whose page comes from another repository has no dir
+          # here any more, and `jq -r` would write the string "null" into WEBDIR before the clone below
+          # replaces it. Empty is the honest value for "this tree holds no copy of that page".
+          echo "WEBDIR=$(jq -r --arg p "$P" '.[$p].web.dir // empty' tools/release/products.json)" >> "$GITHUB_ENV"
           echo "DESKDIR=$(jq -r --arg p "$P" '.[$p].desktop.dir' tools/release/products.json)" >> "$GITHUB_ENV"
           echo "MANIFEST=$(jq -r --arg p "$P" '.[$p].manifest' tools/release/products.json)" >> "$GITHUB_ENV"
           source "$GITHUB_ENV"

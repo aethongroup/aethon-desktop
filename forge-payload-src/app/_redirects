@@ -1,9 +1,0 @@
-# No /auth rewrite here, and that is deliberate.
-#
-# This file used to carry "/auth /auth.html 200". The project drops the .html extension at the edge:
-# /index.html 308s to /, /404.html 308s to /404, /auth.html 308s to /auth. So the rewrite served the
-# file internally, the edge then redirected /auth.html back to /auth, and /auth answered 308 to itself
-# forever. Sign-in could not complete: the registered OAuth redirect URI is /auth and that URL looped.
-#
-# Nothing is needed here for /auth to work. Pages serves the file at the extensionless path by itself,
-# which /404 already proves live (200, the 404 page, with no rule of ours involved).

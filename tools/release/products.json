@@ -385,8 +385,7 @@
     "repo": "aethongroup/forge",
     "ref": "main",
     "path": "public"
-   },
-   "dir": "forge-payload-src/app"
+   }
   },
   "desktop": {
    "dir": "forge-desk-src",

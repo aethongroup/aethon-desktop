@@ -61,8 +61,28 @@ jobs:
       - name: Each rule refuses the fixture it is built to catch
         run: node tools/release/datum-oauth-single-source.mjs --self-test
 
+      # FORGE's page lives in aethongroup/forge, not in this repository. Until 2026-12-11 this tree held a
+      # vendored copy of it (forge-payload-src/app) and forge-web-tree-fresh.yml kept the two in step; the
+      # copy is gone because a copy drifts in silence, and the first time this rule was pointed at the real
+      # tree it found a bare handler load in it that the copy had been hiding. So the owner repository is
+      # checked out at the ref products.json names and passed with --root, which is what R8/R9 read.
+      - name: The page FORGE serves, at the ref products.json names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -e
+          REPO=$(jq -r '.forge.web.from.repo // empty' tools/release/products.json)
+          REF=$(jq -r '.forge.web.from.ref // "main"' tools/release/products.json)
+          [ -n "$REPO" ] || { echo "FAIL: products.json names no page source for forge, so the tree the site serves was not checked out and R8/R9 would have measured nothing"; exit 1; }
+          rm -rf "$RUNNER_TEMP/forge"
+          git -c advice.detachedHead=false clone -q --depth 1 --branch "$REF" \
+            "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" "$RUNNER_TEMP/forge" \
+            || { echo "FAIL: could not clone $REPO at $REF, so the tree that serves aethonforge.pages.dev/auth was not measured"; exit 1; }
+          echo "page source: $REPO@$REF at $(git -C "$RUNNER_TEMP/forge" rev-parse HEAD)"
+
       - name: One handler, one file, one origin
-        run: node tools/release/datum-oauth-single-source.mjs
+        run: node tools/release/datum-oauth-single-source.mjs --root "$RUNNER_TEMP/forge"
 
   live:
     name: the served origins

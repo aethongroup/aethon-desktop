@@ -1,8 +1,0 @@
-# FORGE keeps its own robots file rather than inheriting a platform default: the site is one page and the
-# stores people publish live on the worker host, so nothing here should be crawled as a directory tree.
-User-agent: *
-Allow: /
-Disallow: /auth
-Disallow: /auth.html
-
-Sitemap: https://aethonforge.pages.dev/sitemap.xml

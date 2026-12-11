@@ -79,7 +79,13 @@ const HANDLER_MARKERS = [
 const UNMEASURED = [];
 
 const TEXT_EXT = new Set(['.html', '.htm', '.js', '.mjs', '.cjs', '.json', '.txt', '.webmanifest']);
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.cache']);
+/* Directories that never ship, so a handler URL inside them is not a load a person's browser makes.
+   `tests` and `test` were added on 2026-12-11 for a specific reason: aethongroup/forge holds
+   tests/check-oauth-pin.js, a checker whose whole job is to FETCH the handler and hash it to derive the
+   pin, so the URL appears in it as a constant. Read as a load it failed R8 three times the first time
+   this rule was pointed at the real forge tree - a false positive that the vendored copy had been
+   hiding. A test tree does not ship, so the rule says it is out of scope and prints that it did. */
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.cache', 'tests', 'test']);
 
 function readPin() {
   const raw = fs.readFileSync(PIN_PATH, 'utf8');
@@ -297,9 +303,14 @@ const TEST_PATHS = [/(^|\/)tests?\//];
 /* R7's third answer: a mirror. A mirror is a copy of a tree the site already serves, packed by the release
    chain; no page is built in it and nobody signs in through it, so it is not a surface and registering it as
    one would make R2, R4, R5 and R6 grade a copy as if it were the source - and R1 would then report the
-   handler copy that a payload legitimately carries. The copy is covered by the surface it mirrors:
-   forge-payload-src/app holds the bytes https://aethonforge.pages.dev serves, whose sign-in page is
-   aethongroup/forge public/auth.html, registered above as forge-site.
+   handler copy that a payload legitimately carries. The copy is covered by the surface it mirrors, and
+   the surface itself is in EXTERNAL_SURFACES: https://aethonforge.pages.dev's sign-in page is
+   aethongroup/forge public/auth.html, registered there as forge-site and checked when that checkout is
+   passed with --root.
+   FORGE's mirror was deleted on 2026-12-11 (forge-payload-src/app, with forge-web-tree-fresh.yml that kept
+   it in step). The rule is unchanged and still handles a mirror if a product declares one; forge simply
+   declares none now, because the first time this rule was pointed at the real forge tree it found a bare
+   handler load in it that the copy had been hiding.
    The list is NOT hand-written, and that is the whole point: it is products.json's web.dir for every product,
    which the payload lane reads to find the tree it packs and fails on when the directory is absent ("the web
    tree $WEBDIR does not exist in this checkout", release-payload.yml). A mirror cannot enter this repository
@@ -586,6 +597,7 @@ if (!treeFails.length) {
   const unchecked = EXTERNAL_SURFACES.filter(e => !extraRoots.some(r => path.basename(path.resolve(r)) === e.repo.split('/')[1]));
   console.log(`tree: ${SURFACES.length} surfaces, one handler, ${pinUrl(pin)}`);
   console.log(`pins: every handler load in this tree${extraRoots.length ? ' and in ' + extraRoots.length + ' extra checkout(s)' : ''} carries ?v=${pin.v}`);
+  console.log(`not scanned, because these directories do not ship: ${[...SKIP_DIRS].join(', ')}`);
   if (unchecked.length) console.log(`external surfaces NOT checked here (pass --root with their checkout): ${unchecked.map(e => e.name).join(', ')}`);
 }
 
