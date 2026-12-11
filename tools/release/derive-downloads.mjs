@@ -788,7 +788,17 @@ const PROXY_OF = new Map();
    public page must not hand a person a raw github.com path: that link dies if the repository's
    visibility ever changes, which is the reason downloads-page.yml refuses one on the page. The door's
    /gh address is the same bytes under our own name, and it is already in PROXY_OF for every row. */
-const doorHref = (row) => (row && PROXY_OF.get(row.url)) || (row && row.url) || '';
+const doorHref = (row) => {
+  if (!row) return '';
+  const known = PROXY_OF.get(row.url);
+  if (known) return known;
+  // Rows built outside resolveOne (the per-product list, a row read back from the previous feed) are not
+  // in the map, and a github url that fell through here is exactly the raw link the page refuses. The
+  // asset path says which repo, tag and file it is, so the door address is built from the url itself.
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(row.url || ''));
+  if (!m) return row.url || '';
+  return PUBLIC_BASE + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
+};
 
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
