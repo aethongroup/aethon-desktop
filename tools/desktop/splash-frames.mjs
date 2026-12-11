@@ -68,6 +68,14 @@ function decodePng(buf) {
 
 const rgbAt = (img, x, y) => { const i = (y * img.width + x) * img.ch; return [img.px[i], img.px[i + 1], img.px[i + 2]]; };
 const dist = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+// How far a pixel has to be from the product's background to count as something drawn on it. This was 18,
+// and the product background #05070f is only 15 away from the black of an empty desktop (5,7,15), so a
+// window showing its own background and a display showing nothing were the same frame to this reader:
+// xwininfo proved the window was mapped at 1280x820 from four seconds (run 48768685244) while the frames
+// were still being read as blank. These are lossless PNGs with no compression noise, so the tolerance
+// only has to absorb anti-aliasing: 8 separates the background from black and from the desktop, and it
+// is written down here so the next person does not have to rediscover why it is not 18.
+const TOL = 8;
 
 function classify(img, bg) {
   // Sample a grid: enough to tell flat from busy, cheap enough for a few hundred frames.
@@ -78,7 +86,7 @@ function classify(img, bg) {
   for (let y = 0; y < img.height; y += stepY) {
     for (let x = 0; x < img.width; x += stepX) {
       total++;
-      if (dist(rgbAt(img, x, y), bg) > 18) {
+      if (dist(rgbAt(img, x, y), bg) > TOL) {
         off++;
         if (x < minX) minX = x; if (x > maxX) maxX = x;
         if (y < minY) minY = y; if (y > maxY) maxY = y;
