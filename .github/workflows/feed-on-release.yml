@@ -96,8 +96,21 @@ jobs:
           set -euo pipefail
           # A hash of the whole feed, not of one product: any release in any lane moving must count, and
           # this workflow is deliberately not limited to the publishers it knows about.
+          #
+          # A feed that cannot be read here does NOT fail the job. The two costs are not symmetric:
+          # dispatching the router unnecessarily costs one refresh run, while going red costs the router
+          # deploy and tells the reader something is broken when what happened is that a file could not
+          # be read. So an unreadable before-read leaves the hash empty, the comparison in the router step
+          # then cannot be made, and that step dispatches and says why - the same fail-open shape as the
+          # guard itself. (This differs from the language lane's bundle, which ran this read under set -e
+          # with no fallback; main ruled the code moves and the comment stands.)
           url="https://datum-dl.pages.dev/versions.json?t=$(date +%s)"
-          body=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url")
+          body=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" || true)
+          if [ -z "${body:-}" ]; then
+            echo "hash=" >> "$GITHUB_OUTPUT"
+            echo "feed before: unreadable, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           hash=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
           echo "feed before: sha256 $hash, $(printf '%s' "$body" | wc -c) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
