@@ -1,4 +1,61 @@
 #!/usr/bin/env bash
+# The verdicts, as a function of two files and the focus line, so the self-test can feed them without a
+# device: the device is what the gate measures, not what it decides.
+#   console_verdict <pid-console-lines file> <focus line> <pkg>
+# prints the verdict and returns 0 (a console line arrived from this app), 1 (nothing arrived, or the app was
+# not in front), 2 (lines arrived but not the probe line - a note, not a pass).
+console_verdict() {
+  _lines="$1"; _focus="$2"; _pkg="$3"
+  _n=$(grep -ci "console" "$_lines" 2>/dev/null)
+  _n=${_n:-0}
+  if ! printf '%s' "$_focus" | grep -q "$_pkg"; then
+    echo "FAIL: the app is not the focused window at the capture - nothing here is evidence"
+    return 1
+  fi
+  if [ "$_n" -lt 1 ]; then
+    echo "FAIL: no console line from $_pkg reached logcat in ${SECS}s of a real launch"
+    return 1
+  fi
+  if grep -qi "console-gate probe" "$_lines"; then
+    echo "PASS: the page's own console.log, asked for by the wrapper, reached logcat from a real launch"
+    return 0
+  fi
+  echo "NOTE: $_n console line(s) arrived but none is the probe line"
+  return 2
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  focus_ok='  mCurrentFocus=Window{abc u0 com.aethon.x/com.aethon.x.MainActivity}'
+  focus_bad='  mCurrentFocus=Window{abc u0 com.android.launcher/com.android.launcher.Launcher}'
+  printf 'Capacitor/Console: console-gate probe reached the page\n' > "$st/probe.txt"
+  printf 'Capacitor/Console: a preload warning\n' > "$st/other.txt"
+  : > "$st/empty.txt"
+  bad=0
+  ck() { # name want-rc lines focus
+    out=$(console_verdict "$3" "$4" com.aethon.x 2>&1); rc=$?
+    if [ "$rc" = "$2" ]; then echo "PASS self-test: $1 -> exit $2 ($out)"
+    else bad=$((bad+1)); echo "SELF-TEST FAIL: $1 -> exit $rc, wanted $2 :: $out"; fi
+  }
+  ck "the probe line arrived" 0 "$st/probe.txt" "$focus_ok"
+  ck "console lines but no probe" 2 "$st/other.txt" "$focus_ok"
+  ck "nothing arrived" 1 "$st/empty.txt" "$focus_ok"
+  # The case that went green measuring nothing: lines arrived, but another app was in front.
+  ck "the app was not in front" 1 "$st/probe.txt" "$focus_bad"
+  # And the bug this gate was written for: `grep -c || echo 0` made the count the string "0\n0", so
+  # `[ "$N" -lt 1 ]` errored and the gate printed PASS: 0. An empty file must be 1, never 0.
+  out=$(console_verdict "$st/empty.txt" "$focus_ok" com.aethon.x 2>&1)
+  if printf '%s' "$out" | grep -q '^PASS'; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL: an empty log produced a PASS"
+  fi
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: the probe line passes, lines without the probe are a note, an empty log fails, and an app that is not in front fails whatever the log says"
+  exit 0
+fi
+
+# The device prelude comes after the self-test: a fixture that needs adb cannot run in CI, and a fixture
+# that never runs is the thing this exercise is about.
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
   || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Does the page's console reach logcat? Installed, launched, read.
@@ -75,23 +132,8 @@ echo "--- console lines anywhere in the log: $(grep -ci "console" /tmp/all-log.t
 grep -i "console" /tmp/all-log.txt 2>/dev/null | grep -v "^---------" | head -8
 
 # A capture only counts once the app is the thing in front (main's rule, 17:09).
-if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
-  echo "PASS: the app is the focused window at the capture"
-else
-  echo "FAIL: the app is not the focused window at the capture - nothing here is evidence"
-  adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2
-  exit 1
-fi
-if [ "$N" -lt 1 ]; then
-  echo "FAIL: no console line from $PKG reached logcat in ${SECS}s of a real launch"
-  exit 1
-fi
-# The probe line is the one that proves the path: the wrapper asked the page to log, and the page's
-# console arrived here. Lines that only the renderer emits (a preload warning) are reported beside it.
-if grep -qi "console-gate probe" /tmp/console.txt; then
-  echo "PASS: the page's own console.log, asked for by the wrapper, reached logcat from a real launch"
-  grep -i "console-gate probe" /tmp/console.txt | head -2
-else
-  echo "NOTE: $N console line(s) arrived but none is the probe line; the page's own logging is shown above"
-fi
-echo "PASS: $N console line(s) from a real launch reached logcat (tag $CTAG or the framework's own)"
+FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
+console_verdict /tmp/console.txt "$FOCUS" "$PKG"
+rc=$?
+[ "$rc" = 2 ] && { grep -i "console" /tmp/console.txt | head -4; echo "PASS: $N console line(s) from a real launch reached logcat (tag $CTAG or the framework's own)"; exit 0; }
+exit "$rc"
