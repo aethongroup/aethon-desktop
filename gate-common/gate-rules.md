@@ -629,6 +629,34 @@ pass, then removes the live copy and expects the line to say it could not be rea
 
 ---
 
+## 43. A site may carry two version surfaces, and the gate names which one it read
+
+A release gate that compares a package with the live site is comparing it with a *surface*, and a site
+can legitimately have more than one. `alhayat-789.pages.dev` answers `/version.json` with its Android
+updater's file (`versionCode`, `versionName`, `apk`, `sha256`, `size`) and keeps the web stamp the
+desktop package wraps in the page's own `<meta name="build">`. Asking the first for a desktop build
+stamp is asking the wrong surface, and on 2026-12-11 that failed the Al-Hayat 2.6.3 finalise with
+"version.json names no build" while the page was serving `alhayat-web-2.6.7` all along.
+
+The read has four states and they are kept apart, because collapsing any two of them is how a site
+that is down passes a release gate:
+
+- **200 with a build** - the answer; the version is compared and the build is printed.
+- **200 without a build** - the file exists and belongs to another surface. Read the page's build meta
+  and say which source answered and what `version.json` did carry.
+- **404** - the site answers and publishes no `version.json`. Read the page's build meta and say so.
+  This is a shape, not a failure: Nur's site is one.
+- **anything else** - a timeout, a 5xx, a transport error. Fail closed. The fallback must never become
+  the way an unreachable site passes.
+
+Two sources tried and both silent is not a pass. A green that does not name the source it read and the
+value it compared is a green nobody can check.
+
+**Earned by:** alhayat-desktop run 48689373041, 2026-12-11, which left `alhayat-desktop-v2.6.3` a draft
+for a file that was never the desktop's to carry; the fix carries a self-test that serves all four
+states over real HTTP, with a port that nothing listens on as the transport failure, because `file://`
+has no status codes to distinguish them.
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.

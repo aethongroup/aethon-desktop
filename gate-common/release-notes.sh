@@ -139,31 +139,59 @@ body_shell_of() {
 # consistent and wrong, and it passes. This is the other half - the site is the only thing that knows
 # which shell a given version is supposed to carry - and it fails closed when the site cannot be read,
 # because a comparison that did not happen is not a pass.
+#
+# A site may carry two version surfaces with different shapes, and that is a shape rather than a bug:
+# alhayat-789.pages.dev answers /version.json with its ANDROID updater's file (versionCode, versionName,
+# apk, sha256, size) and keeps its web stamp in the page's own <meta name="build">. Asking that file for
+# a desktop build stamp is asking the wrong surface. So the read has four states and they are kept
+# apart, because collapsing any two of them is how a site that is down passes a release gate:
+#
+#   200 with a build      the answer. The version is compared and the build is printed.
+#   200 without a build   the file exists and is another surface's. Read the page's build meta, and say
+#                         which source answered and what version.json did carry.
+#   404                   the site answers and publishes no version.json at all. Read the page's build
+#                         meta, and say so. This is a shape too, not a failure.
+#   anything else         a timeout, a 5xx, a transport error. That is a site that could not be read,
+#                         and it fails closed: the fallback must never become the way an unreachable
+#                         site passes.
+#
+# If neither surface names a build, the gate fails. Two sources tried and both silent is not a pass.
 site_shell() {
-  local version site vj sv sb
+  local version site vj sv sb code page pcode keys
   version="${1:-}"; site="${2:-}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
   site="${site%/}"
-  if ! vj=$(curl -fsS -m 30 "$site/version.json" 2>/dev/null); then
-    # A site that publishes no version.json has no version of its own to compare. Nur's is one: its site
-    # is a single live page that never names a desktop version, so the version equality below asks it for
-    # something it does not have, and the whole check failed on a file the site never published - which
-    # left a release that was otherwise complete unable to go public at all. The shell is still comparable
-    # and the page's own build tag is where the site says which shell it serves, so that is read instead
-    # and the run says plainly that only the shell was compared.
-    page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
-    sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
-    [ -n "$sb" ] || {
-      echo "FAIL: $site serves no version.json and its page names no build, so the shell $version is supposed to carry was not measured" >&2; return 1; }
-    echo "NOTE: $site publishes no version.json, so the site names no version; the shell was read from the page's own build tag ($sb) and only the shell was compared" >&2
-    printf '%s\n' "$sb"
-    return 0
+  code=$(curl -sS -m 30 -o /tmp/site-shell.$$.json -w '%{http_code}' "$site/version.json" 2>/dev/null) || code="000"
+  case "$code" in
+    200) vj=$(cat /tmp/site-shell.$$.json 2>/dev/null); rm -f /tmp/site-shell.$$.json ;;
+    404) vj=""; rm -f /tmp/site-shell.$$.json ;;
+    *) rm -f /tmp/site-shell.$$.json
+       echo "FAIL: $site/version.json answered $code, and a site that cannot answer is not a site that has no version file - the release gate fails closed" >&2
+       return 1 ;;
+  esac
+  if [ -n "$vj" ]; then
+    sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
+    sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
+    if [ -n "$sb" ]; then
+      [ "$sv" = "$version" ] || {
+        echo "FAIL: $site serves version ${sv:-<unreadable>}, and this release names $version - the site and the release do not describe the same build" >&2; return 1; }
+      printf '%s\n' "$sb"
+      return 0
+    fi
+    # 200 and no build: another surface's file. Name what it does carry, so the note is evidence.
+    keys=$(printf '%s' "$vj" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(", ".join(list(d)[:6]) if isinstance(d,dict) else type(d).__name__)' 2>/dev/null) || keys="unreadable"
+    echo "NOTE: $site/version.json names no build; it carries $keys, so it is another surface's file (the app updater's, for this product)" >&2
+  else
+    echo "NOTE: $site publishes no version.json, so the site names no version" >&2
   fi
-  sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
-  sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
-  [ -n "$sb" ] || { echo "FAIL: $site/version.json names no build, so there is nothing to compare the release against" >&2; return 1; }
-  [ "$sv" = "$version" ] || {
-    echo "FAIL: $site serves version ${sv:-<unreadable>}, and this release names $version - the site and the release do not describe the same build" >&2; return 1; }
+  # The page is the site's own statement of which shell it serves, and it is the only other surface
+  # that has one. A page that does not answer, or answers without a build, is not a pass.
+  page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
+  [ -n "$page" ] || { echo "FAIL: $site did not answer, so the shell $version is supposed to carry was not measured" >&2; return 1; }
+  sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
+  [ -n "$sb" ] || {
+    echo "FAIL: $site names no build in version.json and none in the page's build meta, so the shell $version is supposed to carry was not measured" >&2; return 1; }
+  echo "NOTE: the shell was read from the page's own build meta ($sb) and only the shell was compared" >&2
   printf '%s\n' "$sb"
 }
 
@@ -311,10 +339,21 @@ if [ "${1:-}" = "--self-test" ]; then
   # The site half: the shell a version is supposed to carry, read once, and refused when the site
   # cannot be read or is serving a different version. A site that serves a different shell is the case
   # that a payload-only check cannot see.
-  mkdir -p "$st/site" "$st/site-nobuild" "$st/site-old"
+  mkdir -p "$st/site" "$st/site-nobuild" "$st/site-old" "$st/site-two-surfaces" "$st/site-silent" "$st/nofile"
   printf '{"version":"1.12.16","build":"0.89"}\n' > "$st/site/version.json"
   printf '{"version":"1.12.16"}\n' > "$st/site-nobuild/version.json"
   printf '{"version":"1.12.15","build":"0.88"}\n' > "$st/site-old/version.json"
+  # A site whose version.json is another surface's file (the Al-Hayat shape: the Android updater's
+  # versionCode/versionName/apk) and whose web stamp lives in the page. The gate must read the page and
+  # say which source answered; it must not refuse, and it must not pass silently.
+  printf '{"versionCode":16,"versionName":"2.5","apk":"x","sha256":"y","size":1}\n' > "$st/site-two-surfaces/version.json"
+  printf '<html><head><meta name="build" content="alhayat-web-2.6.7"></head><body></body></html>\n' > "$st/site-two-surfaces/index.html"
+  # Two surfaces tried and both silent is not a pass.
+  printf '{"versionCode":16,"versionName":"2.5"}\n' > "$st/site-silent/version.json"
+  printf '<html><head></head><body></body></html>\n' > "$st/site-silent/index.html"
+  printf '<html><head><meta name="build" content="0.89"></head></html>\n' > "$st/site-nobuild/index.html"
+  # The Nur shape: the site publishes no version.json at all and keeps its stamp in the page.
+  printf '<html><head><meta name="build" content="0.89"></head></html>\n' > "$st/nofile/index.html"
   ss_run() { # <name> <version> <site> <expect rc> <expect text>
     local name=$1 ver=$2 site=$3 want_rc=$4 want_text=$5 out rc
     out=$(bash "$0" site-shell "$ver" "$site" 2>&1) && rc=0 || rc=$?
@@ -323,10 +362,28 @@ if [ "${1:-}" = "--self-test" ]; then
     elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
-  ss_run site-shell-agrees 1.12.16 "file://$st/site" 0 '0.89'
-  ss_run site-shell-version-differs 1.12.15 "file://$st/site" 1 'do not describe the same build'
-  ss_run site-shell-unreadable 1.12.16 "file://$st/empty" 1 'was not measured'
-  ss_run site-shell-no-build 1.12.16 "file://$st/site-nobuild" 1 'names no build'
+  # The four states are HTTP states - 200 with a build, 200 without one, 404, and a site that cannot
+  # answer - and file:// has no status codes at all, so these cases are served over real HTTP. A port
+  # with nothing listening is the transport failure; the rest are directories.
+  port=$(( 20000 + RANDOM % 20000 ))
+  ( cd "$st" && exec python3 -m http.server "$port" --bind 127.0.0.1 ) >/dev/null 2>&1 &
+  srv=$!
+  trap 'kill "$srv" 2>/dev/null; rm -rf "$st"' EXIT
+  up=0
+  for i in $(seq 1 50); do
+    if curl -s -o /dev/null -m 2 "http://127.0.0.1:$port/site/version.json"; then up=1; break; fi
+    sleep 0.2
+  done
+  [ "$up" = "1" ] || { echo "SELF-TEST: no local HTTP server, so the site read was never exercised"; exit 3; }
+  H="http://127.0.0.1:$port"
+  ss_run site-shell-agrees 1.12.16 "$H/site" 0 '0.89'
+  ss_run site-shell-version-differs 1.12.15 "$H/site" 1 'do not describe the same build'
+  ss_run site-shell-unreadable 1.12.16 "http://127.0.0.1:1" 1 'cannot answer'
+  ss_run site-shell-no-build 1.12.16 "$H/site-nobuild" 0 "page's own build meta"
+  ss_run site-shell-two-surfaces 2.6.3 "$H/site-two-surfaces" 0 'alhayat-web-2.6.7'
+  ss_run site-shell-two-surfaces-says-what-it-carried 2.6.3 "$H/site-two-surfaces" 0 'carries versionCode'
+  ss_run site-shell-no-build-anywhere 1.12.16 "$H/site-silent" 1 'none in the page'
+  ss_run site-shell-no-version-json 1.12.16 "$H/nofile" 0 'publishes no version.json'
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring
   # the live one.
   n=$((n+1)); out=$(env -u FEED_BASE bash "$0" missing eon 1.12.16 mac 2>&1) && rc=0 || rc=$?
@@ -334,7 +391,7 @@ if [ "${1:-}" = "--self-test" ]; then
     bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once and refused when the site is unreadable, names no build, or serves a different version"
+  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer or serves a different version, read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 
