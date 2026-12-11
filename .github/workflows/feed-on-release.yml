@@ -121,7 +121,13 @@ jobs:
           # those deploys makes that harmless, and the parity step at the end of the deploy is what proves
           # the routes, not this step.
           start() {
-            gh workflow run "$W" --repo "$GITHUB_REPOSITORY" --ref main || return 1
+            # gh's own confirmation goes to stderr, because this function's stdout is a run id and nothing
+            # else. It used to go to stdout: `id=$(start)` then captured "✓ Created workflow_dispatch event
+            # for dl-worker-deploy.yml at main" followed by the id, and every request built from it -
+            # /actions/runs/<that whole string> - answered 404. From run 48727695796 that read as "could not
+            # establish that the router deploy landed", retried three times over the same malformed value,
+            # and was 42 failures in 73 runs. A retry loop over a bad value is three identical questions.
+            gh workflow run "$W" --repo "$GITHUB_REPOSITORY" --ref main >&2 || return 1
             echo "dispatched $W at $(date -u +%H:%M:%SZ)" >&2
             local i id
             for i in $(seq 1 30); do
@@ -186,6 +192,15 @@ jobs:
               echo "attempt $attempt: the router deploy never appeared in the run list"
               continue
             fi
+            # The shape of the value is asserted before it is used, not after the API refuses it: a run id
+            # is digits, and anything else is a caller that built it wrongly. Checking here means the
+            # failure names the value instead of arriving as a 404 that reads like a router problem.
+            case "$id" in
+              *[!0-9]*)
+                verdict="could-not-read"
+                echo "attempt $attempt: COULD-NOT-RUN - the run id read was not an id, so nothing was asked of the API with it: $(printf '%s' "$id" | tr '\n' ' ')"
+                continue ;;
+            esac
             echo "attempt $attempt: router deploy run $id"
             verdict=$(wait_for "$id")
             echo "attempt $attempt: $verdict"
