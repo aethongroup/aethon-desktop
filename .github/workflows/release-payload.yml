@@ -435,7 +435,10 @@ jobs:
             -m "Written by the release chain after ${{ inputs.tag }} was published and its assets read back, never before: make-payload refuses to pack a payload whose desktop package disagrees with the version being released, so the bump is a prerequisite of the pack but a commit only once the pack exists."
           for i in 1 2 3; do
             git fetch -q origin main
-            git rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
+            # --autostash, because by this point the tree carries the pack's own leftovers (the stamped
+            # web tree, dist/): run 48896041192 packed and published the payload and then failed here with
+            # "cannot rebase: You have unstaged changes", leaving a published payload and no label.
+            git -c rebase.autoStash=true rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
             python3 tools/release/push-gate-paths.py --diff origin/main
             if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; exit 0; fi
             echo "push rejected by a concurrent push, retrying"; sleep 3
