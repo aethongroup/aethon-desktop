@@ -766,8 +766,12 @@ jobs:
   # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
   # so even the built-but-not-served gate runs in full.
   site:
+    # Page success, not deploy success. The site job is the one that carries the pin table, and the pins
+    # move on a release even when the generated page is byte-identical to live - which is exactly the run
+    # that skips `deploy`. On 2026-12-11 that made the whole workflow green while the site job, the only
+    # thing that would have caught five pins naming 1.12.16 under a live 1.12.17, never ran at all.
     needs: [decide, page, deploy]
-    if: needs.deploy.result == 'success'
+    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -807,6 +811,33 @@ jobs:
           name: datumhq-deploy-log
           path: ${{ runner.temp }}/deploy-logs
           if-no-files-found: warn
+
+  # A run is green only if the jobs that prove the release actually ran. GitHub reports a skipped job as
+  # nothing at all in the runs list, so five jobs with one skipped reads as success - and on 2026-12-11
+  # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
+  # did not deploy, the run fails, whatever the other jobs did.
+  verdict:
+    needs: [decide, page, deploy, site]
+    if: always() && inputs.skip_deploy != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Green means the site job ran and passed
+        run: |
+          set -euo pipefail
+          echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}"
+          if [ "${{ needs.page.result }}" != "success" ]; then
+            echo "FAIL: the page job did not succeed, so this run proves nothing about the page or the site."
+            exit 1
+          fi
+          if [ "${{ needs.site.result }}" != "success" ]; then
+            echo "FAIL: the site job ended as '${{ needs.site.result }}' - the site was not deployed, or its deploy failed. A run whose site job did not pass is not a green run: the pin table and the page are unproven."
+            exit 1
+          fi
+          if [ "${{ needs.deploy.result }}" = "skipped" ]; then
+            echo "note: the downloads tree was unchanged, so deploy was skipped - and the site job ran anyway, which is the point of this job."
+          fi
+          echo "green: the page was built and the site deployed from it"
 
   # A quarantined row is one product's problem, and it must not become everyone's - but it must not go
   # quiet either. This job is the last thing the workflow does, after the deploy and after the site
