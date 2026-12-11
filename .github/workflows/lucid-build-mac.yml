@@ -27,6 +27,10 @@ on:
         description: Version the release must carry; the run fails if the payload disagrees
         required: true
         type: string
+      source_sha:
+        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        required: true
+        type: string
 jobs:
   mac:
     runs-on: macos-15-intel
@@ -34,7 +38,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v58-desktop
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - name: The tree is the sha this run names, and that sha is on the app branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=gate-lucid-v58-desktop
+          WANT="${{ inputs.source_sha }}"
+          echo "source_sha=$WANT   branch=$BRANCH"
+          if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then
+            echo "FAIL: $WANT is not a commit in this repository, so there is no tree to build."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BRANCH"
+          TIP=$(git rev-parse FETCH_HEAD)
+          if ! git merge-base --is-ancestor "$WANT" "$TIP"; then
+            echo "FAIL: $WANT is not on $BRANCH, so it is not the app tree this workflow builds."
+            echo "      $BRANCH is at $TIP"
+            echo "      Pass a sha from that branch, or move the tree you meant onto it."
+            exit 1
+          fi
+          echo "HEAD is $(git rev-parse HEAD), which is what this run names"
+          echo "tree at HEAD: $(git ls-tree --name-only HEAD | tr '\n' ' ')"
+          echo "branch tip at start: $TIP" 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
