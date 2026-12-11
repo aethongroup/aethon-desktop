@@ -926,3 +926,19 @@ reader does not have to trust the pin: the pin makes the tree right, the asserti
 tools/ci/lint-build-checkout-pin.py holds the first half across the fleet, and a workflow that
 deliberately builds the newest tree says `# builds-main: <reason>` on the checkout so the difference is
 visible rather than accidental.
+
+## A 403 from the installation token is a budget, not a credential problem
+
+On 11 December the supersession step of the hygiene record (run 48765280050) exited 3 with
+
+    gh: API rate limit exceeded for installation. ... (HTTP 403)
+    COULD-NOT-RUN: could not read the hygiene runs on main, so no supersession was recorded
+
+The token was valid. The installation's hourly budget was gone. Every job that reads the API through
+`github.token` answers the same way when that happens, so a red from one of them means "could not read",
+not "found a problem" - and the two send the next person to different places. The step did the right
+thing: it refused instead of writing a record it could not check.
+
+The rule: prefer checks whose evidence is the artifact itself. A guard that fetches the APK and the
+served build.json cannot be starved by an API budget, which is why the newest checks read bytes rather
+than ask the API for a count.

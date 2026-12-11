@@ -8,6 +8,9 @@ name: Hygiene coverage record
 # Measured 2026-12-11: of 98 commits after the last completed sweep, 31 had neither a completed run of
 # their own nor a record naming one.
 #
+# A 403 from the installation token can be its hourly API budget rather than a bad credential: the
+# step below refuses with COULD-NOT-RUN when that happens, and tools/release/gate-lessons.md says how
+# to tell the two apart.
 # So this workflow has one job, no cancel-in-progress, and no concurrency group that a push can empty.
 # It writes one commit status per cancelled commit: context hygiene/superseded, state error (that commit
 # was never measured on its own, and calling it a pass would be the lie this exists to prevent), naming
