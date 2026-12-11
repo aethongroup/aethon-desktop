@@ -211,10 +211,10 @@ jobs:
           test "$PV" = "$VERSION" || { echo "FAIL: the payload is version $PV and this APK is $VERSION. Cut a payload at $VERSION, then build the APK."; exit 1; }
           LIVE=$(curl -sSL -A 'Mozilla/5.0' https://aethonforge.pages.dev/sw.js | grep -o 'const C="[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
           test -n "$LIVE" || { echo "FAIL: the site did not answer sw.js, so whether this payload is current cannot be checked"; exit 1; }
-          # The payload records the site build without the product's prefix ("vab8b440") and sw.js carries it
-          # with it ("forge-vab8b440"), so both are normalised before the comparison - comparing the two
-          # shapes directly would fail every run and read as a stale payload.
-          PS_NORM="${PS#forge-v}"; LIVE_NORM="${LIVE#forge-v}"
+          # The payload records the site build as "vab8b440" and sw.js carries "forge-vab8b440": one id with
+          # the product prefix on one side only. Strip "forge-" from both - not "forge-v", which would take
+          # the leading v of the id with it and leave "ab8b440" against "vab8b440".
+          PS_NORM="${PS#forge-}"; LIVE_NORM="${LIVE#forge-}"
           test "$PS_NORM" = "$LIVE_NORM" || { echo "FAIL: the payload was packed from site build $PS and the site now serves $LIVE. Cut a payload from the live build, then build the APK."; exit 1; }
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/payload" --clobber
           GOT_SHA=$(sha256sum "$RUNNER_TEMP/payload/$ASSET" | cut -d' ' -f1)
