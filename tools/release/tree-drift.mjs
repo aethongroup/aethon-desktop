@@ -44,6 +44,7 @@ const products = JSON.parse(fs.readFileSync('tools/release/products.json', 'utf8
 const rows = [];
 const findings = [];
 let bad = 0;
+let incomparable = 0;
 const record = (name, status, detail) => findings.push({ product: name, status, detail });
 
 const derive = (name, dir, definition) => {
@@ -99,6 +100,16 @@ for (const [name, p] of Object.entries(products)) {
     record(name, 'broken', `the live site could not be reached at ${site}/${file}: ${e.message}`); continue;
   }
 
+  /* Two ids derived under different definitions are not a disagreement about the tree; they are an
+     unanswerable question. On 2026-12-11 the definition moved from 2 to 3 so that a version bump changes
+     the id, which means every live site stamped under 2 is incomparable with a fresh derivation until its
+     next deploy - and calling that "drift" would report a fact nobody measured. It exits 3 instead. */
+  let liveDef = null;
+  try {
+    const vr = await fetch(`${site}/version.json`, { cache: 'no-store' });
+    if (vr.ok) { const vj = await vr.json().catch(() => null); if (vj && vj.id_def != null) liveDef = Number(vj.id_def); }
+  } catch (e) { /* an unreadable version.json leaves the definition unknown, handled below */ }
+
   if (!liveBuild) {
     rows.push(`${name}: NO BUILD ID on the live side (${site}/${file})`);
     bad++;
@@ -107,6 +118,19 @@ for (const [name, p] of Object.entries(products)) {
   }
 
   if (build.content_addressed) {
+    const prodDef = Number(build.id_def || currentDef);
+    if (liveDef === null && prodDef >= 3) {
+      rows.push(`${name}: NOT COMPARABLE - this tree derives under definition ${prodDef} and the live site records no definition, so the two ids answer different questions (live ${liveBuild}, tree ${derivedNow})`);
+      record(name, 'unmeasurable', `the live site does not record which id definition stamped it, so its ${liveBuild} cannot be compared with a definition-${prodDef} derivation`);
+      incomparable++;
+      continue;
+    }
+    if (liveDef !== null && liveDef !== prodDef) {
+      rows.push(`${name}: NOT COMPARABLE - the live site is stamped under id definition ${liveDef}, this tree derives under ${prodDef}; live ${liveBuild}, tree ${derivedNow}`);
+      record(name, 'unmeasurable', `the live site's id is definition ${liveDef} and this tree's derivation is ${prodDef}, so the two ids answer different questions`);
+      incomparable++;
+      continue;
+    }
     if (liveBuild === derivedNow) {
       rows.push(`${name}: live ${liveBuild} is what the tree derives (${dir}; the committed field says ${JSON.stringify(treeBuild)})`);
       record(name, 'clean', `live ${liveBuild} is what the tree's own bytes derive`);
@@ -148,5 +172,6 @@ if (verdictPath) {
   console.log(`\nverdict written to ${verdictPath}: ${JSON.stringify(counts)}`);
 }
 
+if (incomparable) { console.log(`\nCOULD-NOT-RUN: ${incomparable} product(s) carry an id derived under a different definition, so whether they drift was not measured`); process.exit(3); }
 if (bad) { console.log(`\nRED: ${bad} product(s) do not have a live site that matches the committed tree`); process.exit(1); }
 console.log('\nok: every product with a web tree serves the build its own tree names');

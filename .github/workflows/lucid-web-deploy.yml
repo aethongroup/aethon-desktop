@@ -212,6 +212,11 @@ jobs:
           p = 'lucid-web/version.json'
           d = json.load(open(p))
           d['commit'] = os.environ['GITHUB_SHA']
+          # The id definition is part of the id's identity: two ids derived under different definitions are
+          # not a disagreement about the tree, they are an unanswerable question. Recorded here so the live
+          # side can be compared at all - tree-drift refuses to call a definition-3 derivation "drift" against
+          # a site that does not say which definition stamped it.
+          d['id_def'] = 3
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
           print('version.json now names commit', d['commit'])
           PY
