@@ -13,6 +13,14 @@ workflow files in this repo; nothing is estimated.
 - Since 2026-12-11 00:33 there is ruleset 29236781 on the default branch: `deletion`, `non_fast_forward`,
   `required_linear_history`, no bypass actors. It stops history being rewritten or deleted. It does not stop a
   push that adds or changes a workflow file.
+- Since 2026-12-11 03:42Z there is one repository secret on `aethongroup/orion-web`: `CF_API_TOKEN`, the same
+  Pages deploy token as this repository's, set as that repository's own secret rather than borrowed. Two
+  facts to keep with it: it is a **second copy of one credential**, so rotating the Pages token now means
+  rotating it in two repositories, and a rotation that misses orion-web shows up as a red ship there rather
+  than as a silent failure; and it is justified rather than convenient, because a workflow cannot read
+  another repository's secret and ORION now ships from its own tree (`deploy-triggers.md`). The
+  alternative was the dispatch-only publisher in this repository that nobody exercised, which is the thing
+  the change removed.
 - Fork pull requests receive no secrets. So the exposure is not "a stranger opens a PR and reads them". It is
   that every job in this repository runs with the authority of the one account that owns every private repo, so
   a bad commit on main, or one leaked write-capable token, reaches all 29 at once.

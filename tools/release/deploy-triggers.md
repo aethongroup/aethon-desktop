@@ -94,7 +94,8 @@ no run, no log and no gate record. Its header is right about the hazard ("two th
 the same product are two things that can disagree"); what is missing is a single publisher that is also
 the one people actually use. Making forge-ship.yml that publisher, and dropping the sandbox path to a
 local preview, changes how the product is released and needs the owner's agreement rather than a
-commit.
+commit. The proposal is `forge-single-publisher.md`, and it opens with this finding rather than with
+tidiness: a publish nobody can audit is not a publish.
 
 ## No deploy workflow at all - deployed ad hoc from somebody's working copy
 
