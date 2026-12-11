@@ -187,6 +187,13 @@ if (!LIVE_ONLY) {
     /* The update channel manifest for STASH builds that were shipped to him directly. It carries
        update.json and no installer, so no /dl or /latest route can serve it and none should. */
     [/^stash-channel$/, 'STASH: the update-channel manifest for builds shipped to him directly, not a download route (instinct-ci, 2026-12-11)'],
+    /* The Nur recitation payload. It is a channel, not a route: nothing fetches that tarball at
+       runtime - the app streams recitation from everyayah.com and the bundled manifest only names
+       keys - and neither the app nor the APK build reads the release. It is a payload for builds
+       shipped to him directly, the same shape as stash-channel. Classified by its owner on
+       2026-12-12 after the watch failed on every push with "nur-audio-925-v1 matches no family
+       prefix", so the next person reads why rather than a bare exemption. */
+    [/^nur-audio-[\w.-]*$/, 'Nur: a recitation payload for builds shipped to him directly - nothing reads it at runtime, so no route serves it and none should (owner, 2026-12-12)'],
     [/-android-store-v[\d.]+$/, 'store build, deliberately never offered as an update (AppGallery 3.9)'],
     // Classified in writing, not by omission: a release that is deliberately not routed says so here,
     // with who decided and when, so the check keeps failing for everything nobody has classified.
