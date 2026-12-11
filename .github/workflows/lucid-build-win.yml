@@ -120,7 +120,12 @@ jobs:
           VERSION: ${{ inputs.version }}
           TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
-        run: bash tools/release/build-lucid-desktop-win.sh
+        # Teed, not swallowed: the first-install probe prints its target and its verdict to this log, and the
+        # release carries that log as an asset so a reader does not have to sign in to Actions to see what was
+        # installed twenty times. pipefail is set so a failing build is still a failing step.
+        run: |
+          set -o pipefail
+          bash tools/release/build-lucid-desktop-win.sh 2>&1 | tee /tmp/win-build.log
       - name: The published sidecar must name the published file
         shell: bash
         env:
@@ -178,6 +183,34 @@ jobs:
           WEBV=$(grep -oE 'const C = "[^"]+"' /tmp/p/www/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the payload has no sw.js cache version to compare the site against"; exit 1; }
           node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60
+      - name: The release carries the first-install probe's own log
+        # A release that says "twenty first installs passed" without the log beside it asks a reader to sign in
+        # and take it on trust, and a run that expires takes the evidence with it. This is the asset name the
+        # shared gate looks for, so LUCID's proof sits in the same place and shape as the other products'.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          NAME="LUCID-${VERSION}-windows-probe.log"
+          OUT="/tmp/$NAME"
+          # The probe's evidence starts at its own target line, which names the installer and its sha256, and
+          # runs to the end of the build log - the probe is the last thing the build measures.
+          awk '/^probe target: /{on=1} on{print}' /tmp/win-build.log > "$OUT" || true
+          if [ ! -s "$OUT" ]; then
+            echo "FAIL: the build log carries no first-install probe evidence (no 'probe target:' line), so this release cannot say what was installed twenty times. Not publishing."
+            exit 1
+          fi
+          grep -q 'sha256 ' "$OUT" || { echo "FAIL: the probe log does not name the installer's sha256, so the evidence does not say which bytes were installed"; exit 1; }
+          echo "probe evidence for $NAME, $(wc -l < "$OUT") line(s):"
+          tail -6 "$OUT"
+          gh release upload "$TAG" "$OUT" --repo "$REPO" --clobber
+          gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' | grep -qx "$NAME" || { echo "FAIL: $NAME is not among the release's assets after the upload"; exit 1; }
+          echo "$NAME is on $TAG"
+
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:
