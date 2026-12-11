@@ -3,6 +3,29 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## The SENTRIX src gate could not test its own update path (2026-12-10 to 2026-12-11)
+
+`tools/device/sentrix_src_gate_run.sh` proves the in-app update by building a fixture build, installing it,
+and then installing the artifact over it. From `d8f3af65` (2026-12-10, when the device run became a script)
+the fixture was pinned at `VC=20 VN=2.2.12`, while the artifact is whatever the dispatch asked for (default
+vc=17; vc=18 in the run that found this). Installing the artifact over that fixture is a **downgrade**, and
+Android refused it:
+
+    adb: failed to install apk/sentrix.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected: Update version code 18 is older than current 20]
+
+Run 48798041942 (2026-12-11T14:02Z) is the only run that executed this gate in that window. It went red at
+step 9, so steps 10-16 - the paint check, the inset check, the keyboard and landscape shots, the opening
+sequence, the signing check and the update path itself - never ran.
+
+**Anything citing this gate's update-path results between `d8f3af65` and `b8a7cfb5` is citing a gate that
+could not test, not a product that could not update.** The red row means the fixture was the wrong way
+round.
+
+Fixed in `b8a7cfb5`: the fixture is built at `versionCode VC-1`, so fixture to artifact is a real upgrade
+for any vc the lane is dispatched with, and a vc with no lower number is NOT MEASURED with both numbers
+named rather than a downgrade attempt. The downgrade refusal stays as the backstop for the case where two
+builds of the lane genuinely disagree.
+
 ## Release numbers that are checked against nothing (opened 2026-12-11)
 
 `tools/release/tree-version.sh` compares a release's dispatched version with the version in the product's

@@ -5,6 +5,12 @@ name: Sentrix Android gate - build the wrapper from source, then measure it on a
 #     and pads by the real insets);
 #  2. opening a program shows exactly ONE screen before the app, with no white flash.
 # This gate shoots the same emulator before and after, and records the opening sequence frame by frame.
+#
+# WHAT A RED ROW HERE MEANS BEFORE 2026-12-11 16:22 EET: nothing about the product. The update-path fixture
+# was pinned at versionCode 20 while the artifact is whatever the dispatch asked for, so "install the
+# artifact over the older build" was a downgrade, Android refused it (INSTALL_FAILED_VERSION_DOWNGRADE), and
+# steps 10-16 never ran. Run 48798041942 is that run. The fixture is built at versionCode VC-1 since
+# b8a7cfb5, and tools/release/known-issues.md carries the window and what it voids.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
