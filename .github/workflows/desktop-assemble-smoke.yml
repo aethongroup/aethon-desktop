@@ -132,3 +132,48 @@ jobs:
             console.log('nsis.include is ' + JSON.stringify(inc) + ', resolves to ' + abs + ', and refuses with exit 3');
           "
           echo "ASSEMBLE SMOKE (windows): PASS"
+
+      - name: The plant - the fault this job exists for, put back on purpose, and it has to be caught
+        shell: bash
+        # A check that has only ever been seen to pass has not been tested, and this one guards a fault that
+        # is invisible on the platform we usually look from. So the fault is planted on every run: a copy of
+        # the shell whose template carries an ABSOLUTE PATH as JSON text, which is exactly what killed
+        # alhayat 2.6.14's Windows build. The assembler must refuse it with the same JSON error. On Linux the
+        # same plant parses cleanly, because the path has no backslashes there - that difference is the
+        # reason this job is on windows-2022 and not on the runner above.
+        run: |
+          set -e
+          rm -rf /tmp/planted-shell /tmp/planted-app
+          mkdir -p /tmp/planted-shell
+          cp -r tools/desktop/shell/. /tmp/planted-shell/
+          python3 - <<'PY'
+          import os
+          p = '/tmp/planted-shell/package.json.tmpl'
+          s = open(p, encoding='utf-8').read()
+          old = '"shortcutName": "__PRODUCT__"'
+          assert old in s, 'the template no longer carries the nsis block this plant targets'
+          planted = os.path.abspath('/tmp/planted/inc.nsh')
+          if '\\' not in planted:
+            # The plant only reproduces the fault where a path carries backslashes. If that ever stops being
+            # true the step is measuring nothing, and saying so is better than a green that proves nothing.
+            raise SystemExit('FAIL: the planted path is ' + planted + ', which carries no backslash, so the plant cannot reproduce the fault on this platform')
+          s = s.replace(old, '"shortcutName": "__PRODUCT__", "include": "' + planted + '"', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('planted ' + planted + ' into the template as JSON text')
+          PY
+          set +e
+          out=$(node tools/desktop/assemble.mjs --template /tmp/planted-shell --renderer /tmp/fx/renderer \
+            --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
+            --site https://example.invalid --icon /tmp/fx/icon.png --out /tmp/planted-app 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$out" | tail -4
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: the planted fault assembled cleanly on windows - this job no longer covers the thing it was built for"
+            exit 1
+          fi
+          printf '%s\n' "$out" | grep -q 'Bad escaped character' \
+            || { echo "FAIL: the planted fault was refused, but not with the JSON error this job exists to catch"; exit 1; }
+          test ! -f /tmp/planted-app/package.json \
+            || { echo "FAIL: the planted fault was refused and still wrote a package.json"; exit 1; }
+          echo "PLANT CAUGHT: an absolute path in the template is refused with the JSON error, and nothing was written"
