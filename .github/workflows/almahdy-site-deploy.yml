@@ -29,8 +29,14 @@ on:
         type: boolean
 
 concurrency:
+  # The newest build supersedes the older ones. With cancel-in-progress false this workflow was
+  # starved on 11 Dec: four other lanes pushed to main every 20 to 30 seconds, each push queued a run
+  # in this group, and GitHub keeps only one pending run per group - so each new push cancelled the
+  # run ahead of it (48774852642, 48774831408 and the preview dispatch 48774727890 all cancelled
+  # without a step running). A Pages deploy is atomic: a cancelled upload leaves the previous
+  # deployment serving, so the newest run winning is the safe reading of this group.
   group: mahdy-site-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
