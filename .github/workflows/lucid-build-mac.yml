@@ -260,17 +260,9 @@ jobs:
           # The wait is 60 checks rather than the Windows path's 90 because this job's own limit is 35
           # minutes; a release left as a draft by a timeout is the safe direction, a half-served one is not.
           DMG=0; EXE=0; APP=0; DEB=0
-          for i in $(seq 1 60); do
-            NAMES=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' 2>/dev/null || true)
-            echo "$NAMES" | grep -q '\.dmg$' && DMG=1 || DMG=0
-            echo "$NAMES" | grep -q '\.exe$' && EXE=1 || EXE=0
-            echo "$NAMES" | grep -q '\.AppImage$' && APP=1 || APP=0
-            echo "$NAMES" | grep -q '\.deb$' && DEB=1 || DEB=0
-            if [ "$DMG$EXE$APP$DEB" = "1111" ]; then echo "every platform is in the release after $i checks"; break; fi
-            echo "waiting for the other platforms: dmg=$DMG exe=$EXE appimage=$APP deb=$DEB (check $i/60)"
-            sleep 30
-          done
-          if [ "$DMG$EXE$APP$DEB" != "1111" ]; then echo "FAIL: the release never received every platform's assets; leaving it as a draft so nothing half-served is published"; exit 1; fi
+          # The wait is a script so that a sibling that has already failed stops it at once instead of
+          # being polled for 45 minutes: a failed job does not un-fail (tools/release/publish-wait.sh).
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .dmg,.exe,.AppImage,.deb --checks 60 --siblings lucid-build-win.yml,lucid-build-linux.yml || exit 1
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           echo "$TAG is published"
       - name: Ask the download feed to rebuild
