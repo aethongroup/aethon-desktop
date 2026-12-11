@@ -242,6 +242,13 @@ def check_repo():
     stale = [k for k in baseline if k not in {key(f) for f in findings}]
     print(f'publish-gate: examined {len(paths)} workflow file(s) for a publish a gate cannot stop; '
           f'{len(findings)} site(s) found, {len(findings) - len(fresh)} of them recorded in the baseline')
+    # Which reader produced this. Both sides are read as files - the head from the checkout on disk, the
+    # base from git objects - so no service worker, page cache or CDN sits between the check and the bytes.
+    # A check that reads a deployed surface instead has to say so in its own output, and has to fetch it
+    # with the worker bypassed: a page that reloads after an edit can serve the worker's precached copy
+    # and ignoreCache does not reach a worker, so such a check can measure the previous deployment and
+    # call it green or red on bytes it never fetched.
+    print('  read: workflow files from the tree on disk and from git objects, no service worker in the path')
     for f in fresh:
         print(f'  FAIL: {f["file"]}: {f["rule"]}: {f["where"]}')
     for k in stale:
