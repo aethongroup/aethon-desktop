@@ -20858,9 +20858,9 @@
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   },
   "Glad you are here": {
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
@@ -21214,9 +21214,9 @@
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   }
  },
  "ko": {
@@ -23100,9 +23100,9 @@
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   }
  },
  "la": {
@@ -29682,27 +29682,27 @@
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   },
   "PRISM asks when a feature needs access, and your browser remembers your answer.": {
    "source": "hand",
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   },
   "PRISM asks when a feature needs access. Status below is what the device reports right now.": {
    "source": "hand",
    "note": "written by hand on 2026-12-11 for this cell, because the fill left English here and the script gate found it; not natively reviewed",
    "stamped_at": "2026-12-11",
    "back_translation": null,
-   "back_translation_model": null,
+   "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-11",
-   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (fetch failed)"
+   "back_translation_note": "back-translation attempted 2026-12-11 and not made: the translation worker did not answer (account_quota: the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings)"
   }
  },
  "ne": {

@@ -11,7 +11,11 @@
  * Exit: 0 every cell answered or was recorded as unanswered, 3 the worker did not answer at all.
  */
 import fs from 'node:fs';
-const WORKER = 'https://datum-tr-aethongroup.workers.dev';
+/* The host is required, never defaulted: a default here was a name I mistyped once (datum-tr-aethongroup, no
+   dot), and the run then reported "fetch failed" as if the worker were down when the request never left for a
+   host that exists. A caller has to say which host it means. */
+const WORKER = process.env.PRISM_TRANSLATE_URL;
+if (!WORKER) { console.error('FAIL: PRISM_TRANSLATE_URL is not set - name the translation worker host, this tool will not guess one'); process.exit(3); }
 const dir = 'prism/desk-src/app/i18n';
 const cells = {
   my: ["Account / Sign in","PRISM asks when a feature needs access, and your browser remembers your answer.","PRISM asks when a feature needs access. Status below is what the device reports right now."],
@@ -29,7 +33,9 @@ for (const [code, keys] of Object.entries(cells)) {
       body: JSON.stringify({ source: code, target: 'en', strings }), signal: AbortSignal.timeout(30000) });
     if (!r.ok) err = 'http ' + r.status;
     else { const j = await r.json(); model = j.model || null;
-      (j.results || []).forEach((res, i) => { const v = res && typeof res.out === 'string' ? res.out.trim() : ''; if (v) out[strings[i]] = v; else err = (res && res.rejected) || 'empty'; }); }
+      const quota = (j.results || []).find((res) => res && res.rejected === 'account_quota');
+      if (quota) err = 'account_quota: ' + (quota.message || 'the Workers AI allocation is spent');
+      (j.results || []).forEach((res, i) => { const v = res && typeof res.out === 'string' ? res.out.trim() : ''; if (v) out[strings[i]] = v; else if (!quota) err = (res && res.rejected) || 'empty'; }); }
   } catch (e) { err = String(e.message || e); }
   for (const k of keys) {
     const rec = prov[code][k];
