@@ -17,8 +17,21 @@ on:
   # It only deploys when the Worker is not already serving what the release feed resolves, so a quiet
   # run costs one generation and 94 HEADs and changes nothing. The decide job prints both digests, so a
   # green line is evidence rather than silence.
+  #
+  # The cadence is hourly, and it is hourly because of what GitHub cron can promise, not because an
+  # hour is the right window. Measured on 2026-12-11: this schedule went in at 01:33Z with a five-minute
+  # cron, and at 02:03Z - thirty minutes later - the workflow listed thirty runs and not one of them
+  # was a schedule run, while the repo processed other work normally in the same window. GitHub's cron
+  # is best-effort, a delayed fire is common at peak and a skipped one leaves no record that it was
+  # owed, so a five-minute promise here was a claim the trigger could not keep. Minute 7 rather than
+  # minute 0 for the same reason: the top of the hour is the busiest minute there is.
+  #
+  # The real fix is to stop asking GitHub to hold minutes: a Cloudflare Worker cron trigger fires on
+  # the minute, is visible in the Workers dashboard and logs its invocations, and this workflow stays
+  # as the manual dispatch path. Until that exists, this record says hourly, and the daily measurement
+  # of the worst stale window is the number that says whether hourly is adequate.
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7 * * * *'
 # The same group the push deploy uses, so a hand dispatch cannot race a push deploy of the same worker.
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
