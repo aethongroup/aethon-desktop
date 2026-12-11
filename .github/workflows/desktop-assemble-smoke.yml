@@ -8,6 +8,13 @@ name: Desktop assemble smoke
 # This runs assemble the way a caller with no scheme does, twice: once with the flag absent and once with
 # it passed empty, which is what desktop-release.yml actually does. It needs no network, no electron and
 # no emulator, so it is cheap enough to run on every change to the shared desktop tooling.
+#
+# THE SECOND JOB IS ON WINDOWS ON PURPOSE. On 11 Dec an absolute path was substituted into the package
+# template and every Windows assembly died with "Bad escaped character in JSON" while the same code
+# assembled cleanly here, because a /tmp path carries no backslashes. A check that runs on a different
+# platform than the thing it checks is measuring a different thing, so the platform that ships the
+# installer gets its own dry assembly. It never packages anything: no electron download, no NSIS, no
+# signing - just assemble and read what it wrote.
 on:
   workflow_dispatch:
   push:
@@ -84,3 +91,44 @@ jobs:
               || { echo "FAIL: $d is missing the shell's main.js or preload.js"; exit 1; }
           done
           echo "ASSEMBLE SMOKE: PASS - no scheme, empty scheme and a set scheme all assemble"
+
+  assemble-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Assemble on the platform that ships the installer, and read back what it wrote
+        shell: bash
+        run: |
+          set -e
+          mkdir -p /tmp/fx/renderer
+          printf '<html><head><meta name="build" content="fixture-web-v1"></head><body>fixture</body></html>' \
+            > /tmp/fx/renderer/index.html
+          python3 - <<'PY'
+          import base64
+          open('/tmp/fx/icon.png','wb').write(base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+          PY
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer /tmp/fx/renderer \
+            --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
+            --site https://example.invalid --icon /tmp/fx/icon.png --out /tmp/fx/app-win --serve-scheme ""
+          echo "assembled on windows; reading the package back"
+          node -e "
+            const fs = require('fs'), path = require('path');
+            const dir = '/tmp/fx/app-win';
+            // require() parses the JSON, so an invalid escape in a spliced path fails here as it failed in
+            // the release build.
+            const pkg = require(path.join(dir, 'package.json'));
+            const inc = pkg.build && pkg.build.nsis && pkg.build.nsis.include;
+            if (!inc) { console.error('FAIL: the package names no nsis include, so a silent install keeps exiting 0 when it cannot write where it was told'); process.exit(1); }
+            const abs = path.resolve(dir, inc);
+            if (!fs.existsSync(abs)) { console.error('FAIL: nsis.include is ' + JSON.stringify(inc) + ' and nothing is at ' + abs + ' - electron-builder would fail the build, or worse, not use it'); process.exit(1); }
+            const body = fs.readFileSync(abs, 'utf8');
+            if (!/customInit/.test(body) || !/SetErrorLevel 3/.test(body)) { console.error('FAIL: the include at ' + abs + ' is not the one that refuses an unwritable folder'); process.exit(1); }
+            console.log('nsis.include is ' + JSON.stringify(inc) + ', resolves to ' + abs + ', and refuses with exit 3');
+          "
+          echo "ASSEMBLE SMOKE (windows): PASS"

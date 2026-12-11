@@ -108,9 +108,14 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__AUTHOR_EMAIL__', authorEmail)
   .replaceAll('__MAINTAINER__', maintainer)
   .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
-  .replaceAll('__SITE__', homepage)
-  .replaceAll('__NSIS_INCLUDE__', 'build/installer-check.nsh');
+  .replaceAll('__SITE__', homepage);
 const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON
+// A path is never spliced into JSON text. The first version of this substituted an absolute path into the
+// template and on Windows its backslashes were invalid escapes, so assembly died with "Bad escaped
+// character in JSON" (alhayat 2.6.14, run 48781100614) while the same code assembled fine on Linux, where
+// the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
+// platform on which a path can be a syntax error.
+pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
 if (pkgJson.author && !pkgJson.author.email) {
   // No address published, so no address written. electron-builder needs one for a .deb unless
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
