@@ -316,5 +316,7 @@ window.LUCIDTR["zh-TW"] = {
  "The preview did not open.": "預覽未能開啟。",
  "Mini games": "小游戏",
  "Small offline games that run inside the app.": "在应用程序内运行的小型离线游戏。",
- "The preview did not open. Try again.": "预览没有打开。再试一次。"
+ "The preview did not open. Try again.": "预览没有打开。再试一次。",
+ "Project name": "項目名稱",
+ "Preparing…": "正在準備…"
 };

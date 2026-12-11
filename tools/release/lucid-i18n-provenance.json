@@ -332,6 +332,18 @@
    "source": "fallback",
    "reason": "the machine value is one word repeated, not a sentence",
    "at": "2026-12-10"
+  },
+  "Project name": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/yi.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "Preparing…": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/yi.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
   }
  },
  "ug-CN": {
@@ -480,6 +492,153 @@
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "hi-IN": {
@@ -488,6 +647,160 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "bn-BD": {
@@ -496,6 +809,160 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "gu-IN": {
@@ -516,6 +983,160 @@
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
   }
  },
  "mr-IN": {
@@ -686,6 +1307,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "hy-AM": {
@@ -816,6 +1591,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "sd-PK": {
@@ -888,6 +1817,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
   }
  },
  "ur-PK": {
@@ -928,6 +2011,18 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Project name": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/zh-CN.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "Preparing…": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/zh-CN.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
   }
  },
  "zh-TW": {
@@ -936,6 +2031,18 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Project name": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/zh-TW.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "Preparing…": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/zh-TW.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
   }
  },
  "ja-JP": {
@@ -944,6 +2051,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "my-MM": {
@@ -980,6 +2241,160 @@
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "el-GR": {
@@ -988,6 +2403,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "be-BY": {
@@ -1002,6 +2571,160 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
   }
  },
  "am-ET": {
@@ -1055,6 +2778,3294 @@
    "source": "fallback",
    "reason": "the machine value dropped the name and truncated the sentence (\"boud út de nûmer\"), so the English stands",
    "at": "2026-12-10"
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "de-DE": {
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "fr-FR": {
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "es-ES": {
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "af-ZA": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "az-AZ": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "bs-BA": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "ca-ES": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "ceb-PH": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "cs-CZ": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "ga-IE": {
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "gl-ES": {
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "{n} chats": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "ha-NG": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "haw-US": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "hr-HR": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "is-IS": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "it-IT": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "jv-ID": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "eo": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  }
+ },
+ "et-EE": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "eu-ES": {
+  "{n} chats": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Attachments not ready": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Audio saved ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Could not add the photo": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Full backup exported ✓": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No conversation": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No projects yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved attachments yet": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Not a valid backup": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Nothing to read": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Popup blocked": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Removed; chats kept": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Restored — reloading": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Save audio": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "Saved to codes": {
+   "source": "machine",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "added": true
+  },
+  "code": {
+   "source": "english-copy",
+   "route": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "at": "2026-12-11",
+   "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  }
+ },
+ "la": {
+  "Project name": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/la.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "Preparing…": {
+   "source": "transplant",
+   "from": "prism/desk-src/app/i18n/la.json",
+   "at": "2026-12-11",
+   "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
   }
  }
 }

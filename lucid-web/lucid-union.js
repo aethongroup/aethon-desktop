@@ -602,7 +602,11 @@
         var row = document.createElement('div'); row.className = 'un-row';
         var box = document.createElement('div'); box.className = 'un-t';
         var b = document.createElement('b'); b.textContent = f.name;
-        var sm = document.createElement('small'); sm.textContent = n + t(' محادثة', ' chats');
+        /* The count and the word are one sentence, not a number glued to a fragment: a translator who
+           only ever sees " chats" cannot put the number where their language wants it. One key with a
+           placeholder puts that choice where it belongs, and the placeholder-parity check in
+           tools/release/i18n_pack_add_missing.mjs refuses any answer that drops it. */
+        var sm = document.createElement('small'); sm.textContent = t('{n} محادثة', '{n} chats').replace('{n}', n);
         box.appendChild(b); box.appendChild(sm);
         var rn = document.createElement('button'); rn.className = 'un-btn'; rn.textContent = t('تسمية', 'Rename');
         rn.onclick = function () {
