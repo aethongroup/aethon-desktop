@@ -48,6 +48,13 @@ for (let page = 1; page <= MAX_PAGES; page++) {
   const batch = await api(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`);
   releases.push(...batch);
   if (batch.length < 100) break;
+  /* A cap that stops on a full page is a baseline built from part of the releases, and it reads as
+     complete: the same shape that made the feed rows on 9 Dec say "all N releases classify" while one
+     sat unread. The newest 30 releases in this repo are drafts from other lanes, so the page count only
+     grows. Hitting the cap is an error, not a quiet truncation. */
+  if (page === MAX_PAGES) {
+    throw new Error(`the release listing hit the ${MAX_PAGES}-page cap with a full page, so this baseline would be built from part of the releases (raise ASSET_BASELINE_PAGES)`);
+  }
 }
 
 const live = {};

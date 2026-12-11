@@ -54,10 +54,15 @@ command -v jq >/dev/null 2>&1 || gate_could_not_run "no jq here, so the release 
 T=$(mktemp -d) || gate_could_not_run "no temp dir, so the published floor cannot be read"
 trap 'rm -rf "$T"' EXIT
 
-gh release list --repo "$REPO" --limit 200 --exclude-drafts --json tagName > "$T/rel.json" 2>"$T/gh.err" \
-  || gate_could_not_run "the release list could not be read, so the versionCode floor is unknown and this run measured nothing: $(tail -1 "$T/gh.err")"
-jq -r '.[].tagName' "$T/rel.json" > "$T/tags.txt" 2>"$T/jq.err" \
-  || gate_could_not_run "the release list came back in a shape this cannot read, so the floor is unknown: $(tail -1 "$T/jq.err")"
+# Found through the tag refs, not through a page of the releases list. `gh release list --limit 200
+# --exclude-drafts` fetches 200 releases and drops the drafts out of those 200, so the newest 30 being
+# drafts (they are, on 11 Dec) pushes the published tags further down the page every day; once the
+# published ones fall past it this row says "no published $PREFIX release exists yet" and PASSES without
+# comparing anything. A tag exists once a release is published, so the refs answer the question asked.
+gh api "repos/$REPO/git/matching-refs/tags/${PREFIX}" --paginate --slurp > "$T/refs.json" 2>"$T/gh.err" \
+  || gate_could_not_run "the tag refs could not be read, so the versionCode floor is unknown and this run measured nothing: $(tail -1 "$T/gh.err")"
+jq -r 'add | .[].ref | ltrimstr("refs/tags/")' "$T/refs.json" > "$T/tags.txt" 2>"$T/jq.err" \
+  || gate_could_not_run "the tag refs came back in a shape this cannot read, so the floor is unknown: $(tail -1 "$T/jq.err")"
 TAG=$(grep -E "^${PREFIX}[0-9]" "$T/tags.txt" | sort -V | tail -1 || true)
 if [ -z "$TAG" ]; then
   echo "PASS: no published $PREFIX release exists yet, so there is no versionCode floor for $WANT to clear - nothing to compare, and this says so rather than passing quietly"
