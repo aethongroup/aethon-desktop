@@ -18,8 +18,8 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
-      probe_only:
-        description: 'Build and test everything, publish nothing. The publish step prints what it would have published and refuses; the run then checks that no release or tag appeared.'
+      publish:
+        description: 'Publish the release. False by default, and it has to be said out loud: a dispatch that names nothing builds, tests, prints what it would have published and then proves nothing was published. On 2026-12-11 this input was the other way round (probe_only, default false) and a dispatch that said nothing published IDENT 2.2.24 before its probe had run.'
         type: boolean
         default: false
       expect_payload_sha:
@@ -1465,7 +1465,7 @@ jobs:
           name: linux-${{ matrix.p }}
           path: lin
       - name: Probe - record the release state this run starts from
-        if: ${{ inputs.probe_only }}
+        if: ${{ !inputs.publish }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1479,7 +1479,7 @@ jobs:
             echo "note: ${{ matrix.tag }} does not exist yet, and this run must not create it."
           fi
       - name: Probe - say what this run would have published
-        if: ${{ inputs.probe_only }}
+        if: ${{ !inputs.publish }}
         run: |
           set -e
           ls -lR win lin | head -30
@@ -1493,15 +1493,15 @@ jobs:
           echo "    gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title \"${{ matrix.p }} Desktop v${{ matrix.ver }}\""
           echo "PROBE ONLY: nothing above was published."
       - name: Publish release
-        if: ${{ !inputs.probe_only }}
+        if: ${{ inputs.publish }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          # Fail closed, in the step itself rather than only in its condition: if probe_only is set and
-          # this step is reached anyway, it refuses instead of publishing quietly.
-          if [ "${{ inputs.probe_only }}" = "true" ]; then
-            echo "REFUSING: probe_only is set and this step would create release ${{ matrix.tag }}. Nothing was published."
+          # Fail closed, in the step itself rather than only in its condition: unless publish was asked
+          # for in so many words, this refuses instead of publishing quietly.
+          if [ "${{ inputs.publish }}" != "true" ]; then
+            echo "REFUSING: publish was not asked for (got [${{ inputs.publish }}]) and this step would create release ${{ matrix.tag }}. Nothing was published."
             exit 1
           fi
           ls -lR win lin | head -30
@@ -1510,9 +1510,22 @@ jobs:
           # test an install over the last Sentrix build, and a re-run of this workflow needs it to exist.
           for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v2.2.24: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine."
+          printf '%s\n' 'IDENT desktop app v2.2.24: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine.' > notes.md
+          if gh release view ${{ matrix.tag }} --repo ${{ github.repository }} >/dev/null 2>&1; then
+            # The tag already has a release: replace its assets by name instead of deleting it, so the
+            # download never goes dark for the length of a rebuild. This is logged loudly because two
+            # different binaries under one version number is the kind of quiet difference that makes a
+            # support question unanswerable. It exists for one case: this tag was published by accident
+            # on 2026-12-11 before its first-install probe had run, and the re-cut replaces it.
+            echo "REPLACING: ${{ matrix.tag }} already exists - uploading this build's assets over it and rewriting the notes"
+            gh release upload ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --clobber
+            gh release edit ${{ matrix.tag }} --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file notes.md
+            echo "replaced the assets of ${{ matrix.tag }} with this build"
+          else
+            gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file notes.md
+          fi
       - name: Probe - prove this run published nothing
-        if: ${{ inputs.probe_only }}
+        if: ${{ !inputs.publish }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
