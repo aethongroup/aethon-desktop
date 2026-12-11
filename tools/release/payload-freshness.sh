@@ -149,7 +149,10 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
     echo "FAIL: $differ file(s) differ and $missing are not served, under the same build id $idl"
     return 1
   fi
-  echo "PASS: the tree packs $idl and every one of its $checked file(s) is what the deployment serves"
+  # The tree is named in the PASS. "The tree packs X and every file is what the deployment serves" is a
+  # sentence about a tree nobody wrote down: on a run with two trees in play - a product's and a preview's -
+  # a reader cannot tell which one passed, and neither can a later log review.
+  echo "PASS: the tree at $tree packs $idl and every one of its $checked file(s) is what the deployment serves ($site)"
   return 0
 }
 
@@ -165,6 +168,11 @@ self_test() {
   mkdir -p "$d/tree-old"; printf 'const C="forge-v57";\n' > "$d/tree-old/sw.js"
   out=$(compare "$d/tree-ok" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a tree identical to the deployment was refused (rc=$rc)"; fails=$((fails+1)); }
+  # The passing case names the tree it compared and how many files it read. A PASS about "the tree" is a
+  # sentence with no subject: this self-test has four trees in the same run, and a reader of the log cannot
+  # tell which one the sentence is about.
+  printf '%s' "$out" | grep -qF "$d/tree-ok" || { echo "self-test FAILED: the passing line does not name the tree it compared: $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '2 file(s)' || { echo "self-test FAILED: the passing line does not say how many files it read: $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
   out=$(compare "$d/tree-old" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a tree a hundred versions behind was not refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'forge-v57' || { echo "self-test FAILED: the refusal does not print the tree's id"; fails=$((fails+1)); }
