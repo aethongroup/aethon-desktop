@@ -1,215 +1,190 @@
 {
-  "why": "Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one is a decision still owed by the tree that owns it: stop and say the input is missing, or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an entry that no longer matches anything.",
-  "entries": [
-    {
-      "file": "almahdy-android-src/gate/capture.sh",
-      "var": "AM_EXTRA",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/cutout.sh",
-      "var": "APK",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/opening.sh",
-      "var": "ACT",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/opening.sh",
-      "var": "APK",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/opening.sh",
-      "var": "D",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/opening.sh",
-      "var": "MARK_TIMEOUT_S",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/opening.sh",
-      "var": "PKG",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/run.sh",
-      "var": "DUMP_BYTES",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/run.sh",
-      "var": "EVENTS_LINES",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "almahdy-android-src/gate/run.sh",
-      "var": "PAD",
-      "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-    },
-    {
-      "file": "android/sentrix/build.sh",
-      "var": "STORE",
-      "reason": "frozen 2026-12-09: android owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/capture.sh",
-      "var": "AM_EXTRA",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/cortex-checks.sh",
-      "var": "ACT",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/cortex-checks.sh",
-      "var": "one",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/cutout.sh",
-      "var": "APK",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/cutout.sh",
-      "var": "LOG_TAG",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/run.sh",
-      "var": "CORTEX_FAST",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/run.sh",
-      "var": "DIALOG_SHOTS",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate-port/run.sh",
-      "var": "LOG_TAG",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate/fullscreen.sh",
-      "var": "one",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate/fullscreen.sh",
-      "var": "v",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate/perms.sh",
-      "var": "NL",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate/perms.sh",
-      "var": "NODES",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex-android-src/gate/perms.sh",
-      "var": "RS",
-      "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-    },
-    {
-      "file": "cortex/desk-src/app/app.js",
-      "var": "E",
-      "reason": "frozen 2026-12-09: cortex owns this file and decides"
-    },
-    {
-      "file": "cortex/desk-src/app/app.js",
-      "var": "b",
-      "reason": "frozen 2026-12-09: cortex owns this file and decides"
-    },
-    {
-      "file": "cortex/desk-src/app/app.js",
-      "var": "r",
-      "reason": "frozen 2026-12-09: cortex owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "APK",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "ENDED_AFTER",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "ENDED_BEFORE",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "FG",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "HARNESS_FG",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "STEP_AFTER",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "STEP_BEFORE",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "SVC_ON",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/control-gate.sh",
-      "var": "TXT",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/device-gate.sh",
-      "var": "EXPECT_VERSION",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "lucid-android-src/gate/qa-gate.sh",
-      "var": "SRC",
-      "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-    },
-    {
-      "file": "nur-android-src/gate/capture.sh",
-      "var": "AM_EXTRA",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
-      "file": "nur-android-src/gate/cutout.sh",
-      "var": "APK",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
-      "file": "nur-android-src/gate/gate.sh",
-      "var": "GITHUB_WORKSPACE",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
-      "file": "orion-android-src/gate/run.sh",
-      "var": "D",
-      "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
-    }
-  ]
+ "why": "Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one is a decision still owed by the tree that owns it: stop and say the input is missing, or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an entry that no longer matches anything.",
+ "entries": [
+  {
+   "file": "almahdy-android-src/gate/capture.sh",
+   "var": "AM_EXTRA",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/cutout.sh",
+   "var": "APK",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/opening.sh",
+   "var": "ACT",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/opening.sh",
+   "var": "APK",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/opening.sh",
+   "var": "D",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/opening.sh",
+   "var": "MARK_TIMEOUT_S",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/opening.sh",
+   "var": "PKG",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/run.sh",
+   "var": "DUMP_BYTES",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/run.sh",
+   "var": "EVENTS_LINES",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
+  },
+  {
+   "file": "android/sentrix/build.sh",
+   "var": "STORE",
+   "reason": "frozen 2026-12-09: android owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/capture.sh",
+   "var": "AM_EXTRA",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/cortex-checks.sh",
+   "var": "ACT",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/cortex-checks.sh",
+   "var": "one",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/cutout.sh",
+   "var": "APK",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/cutout.sh",
+   "var": "LOG_TAG",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/run.sh",
+   "var": "CORTEX_FAST",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/run.sh",
+   "var": "DIALOG_SHOTS",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate-port/run.sh",
+   "var": "LOG_TAG",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate/fullscreen.sh",
+   "var": "v",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate/perms.sh",
+   "var": "NL",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex-android-src/gate/perms.sh",
+   "var": "NODES",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
+  },
+  {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "E",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "b",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "r",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "APK",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "ENDED_AFTER",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "ENDED_BEFORE",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "HARNESS_FG",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "STEP_AFTER",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "STEP_BEFORE",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "SVC_ON",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/device-gate.sh",
+   "var": "EXPECT_VERSION",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "lucid-android-src/gate/qa-gate.sh",
+   "var": "SRC",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
+  },
+  {
+   "file": "nur-android-src/gate/capture.sh",
+   "var": "AM_EXTRA",
+   "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
+  },
+  {
+   "file": "nur-android-src/gate/cutout.sh",
+   "var": "APK",
+   "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
+  },
+  {
+   "file": "nur-android-src/gate/gate.sh",
+   "var": "GITHUB_WORKSPACE",
+   "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
+  },
+  {
+   "file": "orion-android-src/gate/run.sh",
+   "var": "D",
+   "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
+  }
+ ]
 }

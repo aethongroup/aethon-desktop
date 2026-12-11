@@ -374,14 +374,62 @@ def excused(lines, idx):
     return None
 
 
+# Three outcomes and no fourth. A default is either this check's defect, exempt by a rule written here, or
+# out of scope because it sits in a program in another language that a line scanner cannot judge. The
+# out-of-scope count is printed on every run: a scope that is declared and counted is bounded, and a scope
+# that is silent grows.
+EMBEDDED = re.compile(r'(?:^|[\s;&|(])(?:node|nodejs)\s+(?:-e|--eval)\s|'
+                      r'(?:^|[\s;&|(])python[0-9.]*\s+-c\s|'
+                      r'(?:^|[\s;&|(])perl\s+-e\s|'
+                      r'(?:^|[\s;&|(])ruby\s+-e\s')
+HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+# A sentinel whose own text says the input is absent. It cannot pass a comparison by looking like a value.
+ABSENT = re.compile(r'^(?:missing|none(?:\s+recorded)?|nothing|absent|unknown|not\s+set|unreadable)$', re.I)
+# A plain reference to another variable: the value is not written down here, so there is nothing to be
+# plausible about. A command substitution is NOT this - it invents a value, and that is a finding.
+REFERENCE = re.compile(r'^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$')
+
+
+def embedded_lines(lines):
+    """Line indexes that sit inside a program in another language: a quoted -e/-c program, or a heredoc."""
+    inside, tag = set(), None
+    for i, line in enumerate(lines):
+        if tag:
+            inside.add(i)
+            if line.strip() == tag:
+                tag = None
+            continue
+        if line.lstrip().startswith('#'):
+            continue
+        m = HEREDOC.search(line)
+        if m:
+            tag = m.group(1)
+            inside.add(i)
+            continue
+        if EMBEDDED.search(line):
+            inside.add(i)
+    return inside
+
+
+def exemption_rule(default):
+    """The rule that exempts this default, or '' when it is this check's defect."""
+    if REFERENCE.match(default):
+        return 'another variable, so the value is not written down here'
+    if ABSENT.match(default):
+        return 'a sentinel that says the input is absent'
+    return ''
+
+
 def scan(path):
     rel = os.path.relpath(path, ROOT)
     try:
         lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
     except OSError:
-        return []
+        return [], {'exempt': 0, 'out_of_scope': 0}
     hits = []
+    stats = {'exempt': 0, 'out_of_scope': 0}
     guarded = emptiness_tested(lines)
+    embedded = embedded_lines(lines)
     for i, line in enumerate(lines):
         if line.lstrip().startswith('#') or line.lstrip().startswith('//'):
             continue
@@ -399,12 +447,22 @@ def scan(path):
         for m in matches:
             var, default = m.group(1), m.group(3) if m.re is SH else m.group(2)
             default = default.strip().strip('\'"')
+            if i in embedded:
+                # A default inside node -e, python -c or a heredoc body is that language's code. A line
+                # scanner cannot judge it, and pretending to produced six findings that were the rest of a
+                # JSON literal. Not judged, and counted in the result line.
+                stats['out_of_scope'] += 1
+                continue
             if default == '' and var in guarded:
                 # the file asks whether this input arrived and says what it does when it did not
                 continue
             if default == '' and re.search(r'-[nz]\s+"?\$\{?' + re.escape(var), line):
                 # [ -n "${X:-}" ] is how a script under set -u asks "is this set?" - the empty default
                 # is the point, and the test is the guard.
+                continue
+            rule = exemption_rule(default)
+            if rule:
+                stats['exempt'] += 1
                 continue
             host = host_of(default)
             if host == 'local':
@@ -445,6 +503,10 @@ def scan(path):
             head = line[:line.find('then')] if 'then' in line else line[:m.start()]
             cond = condition_of(head.strip()) if head.strip().startswith('if') else head
             cands.append((m.group(1), m.group(2), cond))
+        if i in embedded:
+            if cands:
+                stats['out_of_scope'] += len(cands)
+            continue
         for var, rhs, cond in cands:
             # Only a branch that exists because THIS input may be missing stands in for it. An ordinary
             # variable assigned in a loop or a counter incremented in a branch is not an input at all, and
@@ -453,6 +515,10 @@ def scan(path):
                 continue
             val = invented(rhs)
             if val is None:
+                continue
+            rule = exemption_rule(val)
+            if rule:
+                stats['exempt'] += 1
                 continue
             host = host_of(val)
             if host == 'local':
@@ -473,7 +539,7 @@ def scan(path):
                 continue
             hits.append((rel, i + 1, var, val[:40], why, reason == ''))
     hits.sort(key=lambda h: h[1])
-    return hits
+    return hits, stats
 
 
 def report(hits, stream=sys.stdout):
@@ -485,6 +551,26 @@ def report(hits, stream=sys.stdout):
 def self_test():
     import tempfile
     cases = [
+        # The three outcomes, each planted: a literal that can pass a comparison is a finding, another
+        # variable and a sentinel that says absent are exempt by rule, and a program in another language
+        # is not judged at all. These are the rules added on 11 December, after 36 findings in .github
+        # turned out to be 1 defect and 35 cases this scanner could not honestly call either way.
+        ('a literal that can pass a comparison is still a finding', '''LIMIT=${LIMIT:-45}
+if [ "$ACTUAL" -gt "$LIMIT" ]; then exit 1; fi
+''', True),
+        ('a default that is another variable is exempt by rule', '''SITE=${SITE:-$PROD_SITE}
+curl -fsS "$SITE/version.json"
+''', False),
+        ('a sentinel that says the input is absent is exempt by rule', '''LAST=${LAST:-missing}
+if [ "$LAST" = "missing" ]; then echo "NOT MEASURED: no run"; exit 3; fi
+''', False),
+        ('a default inside a node -e program is out of scope, not judged', '''node -e "const u=process.env.BASE||'https://prod.example';fetch(u)"
+''', False),
+        ('a default written into a heredoc body is out of scope, not judged', '''cat > /tmp/run.sh <<'EOF'
+BASE=${BASE:-https://prod.example}
+EOF
+bash /tmp/run.sh
+''', False),
         # (name, body, must-flag the line that sets the variable)
         ('a blanked namespace filter inverts the comparison', '''set -u
 NS=${NS:-com.aethon.eon.}
@@ -573,12 +659,12 @@ echo "$NOTE"
         for n, (name, body, want) in enumerate(cases):
             path = os.path.join(tmp, 'case%d.sh' % n)
             open(path, 'w').write(body)
-            got = bool(scan(path))
+            got = bool(scan(path)[0])
             if got == want:
                 print('ok   %-52s %s' % (name, 'flagged' if want else 'left alone'))
             else:
                 print('FAIL %-52s expected %s' % (name, 'flagged' if want else 'left alone'))
-                report(scan(path))
+                report(scan(path)[0])
                 bad += 1
     finally:
         ROOT = keep
@@ -587,7 +673,7 @@ echo "$NOTE"
     frozen_ok = 0
     path = os.path.join(tmp, 'case2.sh')
     open(path, 'w').write('set -u\nWANT=${WANT:-2.0}\nif [ "$WANT" != "$GOT" ]; then exit 1; fi\n')
-    hits = scan(path)
+    hits = scan(path)[0]
     if hits:
         keep2, ROOT = ROOT, tmp
         try:
@@ -633,7 +719,7 @@ def prove():
             print('FAIL %-34s fixture missing at %s' % (name, path))
             bad += 1
             continue
-        hits = scan(path)
+        hits = scan(path)[0]
         got = [(h[1], h[2]) for h in hits]
         if (line, var) in got:
             print('ok   %-34s %s flagged on line %d, the line that was wrong' % (name, var, line))
@@ -704,8 +790,16 @@ def main(argv):
               'defaulted-inputs: COULD-NOT-RUN - this run could not read the whole tree, so it has no verdict')
         return 3
     hits = []
+    exempt = out_of_scope = 0
     for path in paths:
-        hits.extend(scan(path))
+        got, stats = scan(path)
+        hits.extend(got)
+        exempt += stats['exempt']
+        out_of_scope += stats['out_of_scope']
+    print('defaulted-inputs: %d default(s) exempt by rule (another variable, a sentinel that says the input '
+          'is absent, an empty default the file asks about), %d inside an embedded program (node -e, '
+          'python -c, a heredoc body) and NOT JUDGED - out of scope by rule, counted so the number stays '
+          'visible and cannot grow quietly' % (exempt, out_of_scope))
     if '--freeze' in argv:
         n = write_exceptions(hits)
         print('defaulted-inputs: %d entr%s frozen in %s'
