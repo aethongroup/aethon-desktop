@@ -1231,7 +1231,18 @@ async function handle(request, env) {
       // kept handing back the same relative /gh path the commit said it had removed - a fix that could
       // not run, reading as done.
       var latestTarget = githubAssetUrl(repoFor(product2), body.tag, body.file);
-      var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
+      // The redirect must never outlive the answer it was computed from. This was a hard-coded 300 s
+      // while the row it derives from is cached for 60 s, so for up to four minutes after a release
+      // /latest could hand out the previous build while /version already named the new one - the
+      // "the build he opened is not the app he had" complaint with a clock on it. The lifetime is
+      // taken from the row's own header rather than written here, so the two cannot drift apart
+      // again when one of them is changed.
+      var rowCache = "public, max-age=60";
+      try {
+        var fromRow = resolved.headers.get("cache-control");
+        if (fromRow) rowCache = fromRow;
+      } catch (e) { /* a response without headers keeps the row's default */ }
+      var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
       return new Response(null, { status: 302, headers: headers });
     }
 
