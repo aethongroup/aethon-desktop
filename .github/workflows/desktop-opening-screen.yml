@@ -1,0 +1,114 @@
+name: Desktop opening screen
+# The opening screen has one job: cover the moment between the window appearing and the page painting.
+# It has one way to be wrong that matters - a blank frame between the two - and no log line can tell you
+# whether that happened. So this launches a real package on a virtual display, records the display from
+# before the launch until well after the page arrives, and reads the frames back.
+#
+# Two products and both themes, because the splash is drawn on the product's own background: a dark
+# background can hide a gap that a light one shows.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/desktop/shell/**'
+      - 'tools/desktop/splash-frames.mjs'
+      - '.github/workflows/desktop-opening-screen.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: EON
+            slug: eon
+            icon: eon-web/icon-512.png
+            background: '#05070f'
+            theme: dark
+          - product: EON
+            slug: eon
+            icon: eon-web/icon-512.png
+            background: '#f4efe8'
+            theme: light
+          - product: LUCID
+            slug: lucid
+            icon: lucid-web/icon-512.png
+            background: '#05070f'
+            theme: dark
+          - product: LUCID
+            slug: lucid
+            icon: lucid-web/icon-512.png
+            background: '#f4efe8'
+            theme: light
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Assemble a package with a page that takes a moment to paint
+        # A page that paints instantly would never show a splash, and the handover - the thing being
+        # proved - would never be exercised. This one paints its content after 900ms, so the splash has
+        # to cover that gap and the capture has to show it doing so without a blank frame in between.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/fx/renderer
+          cat > /tmp/fx/renderer/index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><title>fixture</title>
+          <style>html,body{margin:0;height:100%;font:16px system-ui}
+          #s{height:100%;display:flex;align-items:center;justify-content:center;opacity:0}
+          </style></head><body><div id="s">the page has arrived</div>
+          <script>setTimeout(function(){document.getElementById('s').style.opacity=1},900)</script>
+          </body></html>
+          HTML
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer /tmp/fx/renderer \
+            --out /tmp/pkg --product "${{ matrix.product }}" --slug "${{ matrix.slug }}" \
+            --appid "com.example.${{ matrix.slug }}capture" --version 0.0.1 \
+            --site https://example.invalid --icon "${{ matrix.icon }}" \
+            --background "${{ matrix.background }}"
+          ls -l /tmp/pkg | head
+          test -f /tmp/pkg/icon.png || { echo "FAIL: the package carries no icon.png, so the splash has nothing to draw"; exit 1; }
+
+      - name: Record the launch and read the frames back
+        shell: bash
+        env:
+          BG: ${{ matrix.background }}
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq >/dev/null 2>&1 || true
+          sudo apt-get install -y -qq xvfb ffmpeg >/dev/null 2>&1 || true
+          command -v Xvfb >/dev/null || { echo "COULD-NOT-RUN: Xvfb is not on this image, so no display to record"; exit 3; }
+          command -v ffmpeg >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is not on this image, so no frames were captured"; exit 3; }
+          mkdir -p frames
+          Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
+          XPID=$!
+          sleep 2
+          export DISPLAY=:99
+          # Record first, launch second: a capture that starts after the launch can miss the splash
+          # entirely and then report "no splash", which is the instrument lying about the product.
+          ffmpeg -loglevel error -f x11grab -framerate 20 -video_size 1280x900 -i :99 -t 9 frames/%05d.png &
+          FF=$!
+          sleep 1
+          ( cd /tmp/pkg && npx --yes electron@31.0.0 . >/tmp/app.log 2>&1 ) &
+          APP=$!
+          wait $FF
+          kill $APP 2>/dev/null || true
+          kill $XPID 2>/dev/null || true
+          echo "frames captured: $(ls frames/*.png 2>/dev/null | wc -l)"
+          echo "--- what the app printed"
+          tail -20 /tmp/app.log || true
+          node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
+          echo "splash-frames exit $rc"
+          exit $rc
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opening-screen-${{ matrix.slug }}-${{ matrix.theme }}
+          path: frames
+          if-no-files-found: warn
+          retention-days: 7
