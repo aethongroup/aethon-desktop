@@ -76,6 +76,20 @@ jobs:
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
           # taken from a default that cannot know it. Nothing is built if this refuses.
           bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$WANTED"
+          # The product's number is one number, and it lives in the desktop tree. A dispatch that types a
+          # different versionName is how 2.2.31, 2.2.24 and 2.2.16 existed at once: the counter that was
+          # ahead was the hand-typed one. Refusing here means the Android build cannot disagree with the
+          # other two lanes, and the operator is told both numbers.
+          PRODUCT_VN=$(jq -r '.ident.version_from' tools/release/products.json | xargs cat | jq -r .version)
+          for v in "$STORE_VN" "$WANTED"; do
+            if [ "$v" != "$PRODUCT_VN" ]; then
+              echo "FAIL: this dispatch says versionName $v and IDENT's own number is $PRODUCT_VN (from $(jq -r '.ident.version_from' tools/release/products.json))."
+              echo "      One product, one number: bump the tree, commit it, then release - a versionName cannot be walked back once it ships."
+              exit 1
+            fi
+          done
+          echo "versionName $PRODUCT_VN agrees with the product's own number"
+
           # The tags are derived, so a tag cannot name a different version from the build under it.
           TAG_STORE="${GIVEN_STORE_TAG:-ident-android-store-v$STORE_VN}"
           TAG_FULL="${GIVEN_FULL_TAG:-ident-android-v$WANTED}"

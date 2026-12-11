@@ -1,7 +1,7 @@
 {
   "name": "sentrix-desktop",
   "productName": "IDENT",
-  "version": "2.2.24",
+  "version": "2.2.31",
   "main": "main.js",
   "description": "IDENT automation engine, server edition",
   "author": {
