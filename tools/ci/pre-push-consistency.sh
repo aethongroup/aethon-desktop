@@ -147,6 +147,9 @@ if [ "${SCOPED:-0}" = "1" ]; then
   fi
 fi
 # The rules run through bash -c, so the path list has to be in their environment, not just this shell's.
+# Without this export every rule silently measures the whole repo while the summary says the run was
+# scoped -- a scoped runner that quietly is not scoped looks exactly like a clean one. If you add a rule
+# that reads the list, read $CHANGED, and if you add a way to run rules, keep this export.
 export CHANGED
 # Does any path this push touches start with one of a rule's prefixes?
 scope_hit() {
