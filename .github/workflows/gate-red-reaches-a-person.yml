@@ -109,99 +109,79 @@ jobs:
             echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, so the run as a whole measured nothing - the red above is the only verdict in it, and the commit has none of its own"
           fi
 
-          OPEN=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[0].number // empty')
-
+          # One issue per defect, not one per cycle. The identity of a defect is the failing check's
+          # job name: it is stable across a renamed message and across a sha, and a sha is a new
+          # instance of the same defect rather than a new defect. Measured 2026-12-11: 33 closed
+          # "[hygiene] the gate is red" issues, one per red-after-green cycle, for a handful of real
+          # defects. A list where one recurring defect fills thirty rows teaches people to stop reading
+          # the list, which is worse than having none.
+          #
+          # The count lives in the comments - one per occurrence - so "seen N times" is the number of
+          # them and the newest sha is in the newest one. Nothing is rewritten in place, so two runs
+          # cannot race each other over a body.
           if [ "$CONCLUSION" = success ]; then
-            if [ -n "${OPEN:-}" ]; then
-              gh issue comment "$OPEN" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
-              gh issue close "$OPEN" --repo "$REPO"
-              echo "green: closed #$OPEN"
-            else
-              echo "green, and no open issue to close"
-            fi
+            OPEN_ALL=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[].number')
+            if [ -z "${OPEN_ALL:-}" ]; then echo "green, and no open issue to close"; exit 0; fi
+            for n in $OPEN_ALL; do
+              gh issue comment "$n" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
+              gh issue close "$n" --repo "$REPO"
+              echo "green: closed #$n"
+            done
             exit 0
           fi
 
-          # The streak: consecutive failures, newest first, stopping at the first green. A cancelled
-          # run neither extends the streak nor breaks it, because it measured nothing.
-          gh run list --repo "$REPO" --workflow "$WF_FILE" --limit 60 --json conclusion -q '.[].conclusion' > /tmp/conclusions.txt
-          STREAK=0
-          while read -r c; do
-            if [ "$c" = failure ]; then
-              STREAK=$((STREAK + 1))
-            elif [ "$c" = success ]; then
-              break
+          # Which checks failed, one per line: the same list the promotion clause above used, and the
+          # identity the issues are keyed on.
+          gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .name' > /tmp/jobs.txt
+          if [ ! -s /tmp/jobs.txt ]; then
+            echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and no failed job could be named, so nothing was filed"; exit 3
+          fi
+
+          FILED=0
+          while read -r job; do
+            [ -n "$job" ] || continue
+            TITLE="[$TAG] $job"
+            NUM=$(gh issue list --repo "$REPO" --state all --search "$TITLE in:title" --json number,title \
+              -q "[.[] | select(.title == \"$TITLE\")] | sort_by(.number) | last | .number // empty")
+            if [ -z "${NUM:-}" ]; then
+              {
+                echo "**\`$job\` is red.**"
+                echo
+                echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
+                echo
+                echo "## Files the check names"
+                echo
+                gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null \
+                  | grep -aoE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|yml|mjs|js|py):[0-9]+' \
+                  | sort -u | head -40 | sed 's/^/- /' || echo "- the failed log could not be read; open the run above"
+                echo
+                echo "## What this means"
+                echo
+                echo "Each line above is a file and a line the check will not pass. Fix the file. If the"
+                echo "check is wrong, fix the check: a check that is wrong is the same defect wearing a"
+                echo "badge, and switching it off is how the next one gets through."
+                echo
+                echo "One issue per failing check, reopened and counted rather than refiled. It closes"
+                echo "itself on the next green run."
+              } > /tmp/body.md
+              gh issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
+              echo "opened an issue for: $job"
+              FILED=$((FILED + 1)); continue
             fi
-          done < /tmp/conclusions.txt
-          echo "consecutive red runs: $STREAK"
-
-          # One issue with a running count, not a notification per push: post on the first red after
-          # a green, and again on every tenth consecutive red. Both are read off the count itself, so
-          # there is no arithmetic on a number that came from somewhere unchecked - this file's first
-          # version did that and the gate flagged it on the run of 2026-12-10 08:40, which is the gate
-          # naming its own reporter.
-          POST=no
-          case "$STREAK" in
-            1) POST=yes ;;        # the first red after a green
-            *[1-9]0) POST=yes ;;  # every tenth consecutive red
-          esac
-          # Nothing has ever reached a person for this streak: an issue that does not exist is the
-          # loudest case there is, so post whatever the streak count says.
-          if [ -z "${OPEN:-}" ]; then POST=yes; fi
-
-          if [ "$POST" = no ]; then
-            echo "red #$STREAK of a streak already reported on issue #$OPEN; not posting again"
-            exit 0
-          fi
-
-          # One report per push. This workflow fires on every completed run of two gates, and main
-          # pushes about a hundred times an hour - measured 2026-12-11, 100 runs of this reporter in 64
-          # minutes, four issues opened for the same path. A report that arrives a hundred times is not
-          # a report, so before anything is written: has this commit already been named on the open
-          # issue? The comment is the record, so the comment is what is read.
-          # Read lazily: with no open issue there is nothing to dedupe against, and asking anyway is a
-          # call that buys nothing on the commonest red path there is - the first red after a green.
-          ALREADY=0
-          if [ -n "${OPEN:-}" ]; then
-            ALREADY=$(gh issue view "$OPEN" --repo "$REPO" --json comments \
-              -q "[.comments[].body | select(contains(\"${SHA:-no-sha}\"))] | length" 2>/dev/null) || ALREADY=0
-          fi
-          if [ "${ALREADY:-0}" != "0" ]; then
-            echo "already reported: the open issue #$OPEN already names ${SHA:0:9}, so this run writes nothing"
-            exit 0
-          fi
-
-          {
-            echo "**Workflow hygiene is red. $STREAK consecutive runs have failed.**"
-            echo
-            if [ "${RED_IN_CANCELLED:-no}" = yes ]; then
-              echo "**This run concluded \`$CONCLUSION\`, so it measured nothing as a whole. The red below is a job that completed and failed inside it, promoted rather than buried.**"
-              echo
+            CJ=$(gh issue view "$NUM" --repo "$REPO" --json comments -q '.comments')
+            SEEN=$(printf '%s' "$CJ" | jq 'length')
+            DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
+            if [ "${DUP:-0}" != "0" ]; then
+              echo "already reported: #$NUM already names ${SHA:0:9} for: $job"
+              continue
             fi
-            echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
-            echo
-            echo "## Checks that failed"
-            gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "failure") | "- `\(.name)`"' || echo "- the job list could not be read; open the run above"
-            echo
-            echo "## Files the checks name"
-            echo
-            gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null \
-              | grep -aoE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|yml|mjs|js|py):[0-9]+' \
-              | sort -u | head -40 | sed 's/^/- /' || echo "- the failed log could not be read; open the run above"
-            echo
-            echo "## What this means"
-            echo
-            echo "Each line above is a check naming a file and a line it will not pass. Fix the file. If"
-            echo "the check is wrong, fix the check: a check that is wrong is the same defect wearing a"
-            echo "badge, and switching it off is how the next one gets through."
-            echo
-            echo "This issue closes itself on the next green run, and is commented again on every tenth"
-            echo "consecutive red, so the count stays here rather than in a run list nobody opens."
-          } > /tmp/body.md
+            gh issue reopen "$NUM" --repo "$REPO" >/dev/null 2>&1 || true
+            gh issue comment "$NUM" --repo "$REPO" \
+              --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((SEEN + 1)) time(s)."
+            echo "commented on #$NUM for: $job (seen $((SEEN + 1)))"
+            FILED=$((FILED + 1))
+          done < /tmp/jobs.txt
 
-          if [ -n "${OPEN:-}" ]; then
-            gh issue comment "$OPEN" --repo "$REPO" --body-file /tmp/body.md
-            echo "commented on #$OPEN (red #$STREAK)"
-          else
-            gh issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md
-          fi
+          echo "red: $FILED defect(s) filed or updated for run $RUN"
+          if [ "$FILED" -eq 0 ]; then echo "nothing new: every failing check was already reported for this commit"; fi
