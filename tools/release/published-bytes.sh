@@ -48,14 +48,35 @@ self_test() {
   jq -n --arg n "$ASSET" --arg s "$WANT_REAL" '{assets:[{name:$n,size:12,digest:$s}]}' > "$d/rel.json"
   judge "$d/$ASSET" "$WANT_REAL" "$d/rel.json"; rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: the served bytes were not recognised as this run's build (rc=$rc)"; fails=$((fails+1)); }
-  judge "$d/other.bin" "$WANT_REAL" "$d/rel.json"; rc=$?
+  # The effect, not the return value. The PASS line reports SERVED_SHA and SERVED_SIZE, so those two must
+  # be the digest and size of the bytes that were hashed: a judge that returned 0 and filled them from the
+  # digest it was handed, or never filled them at all, passes every code check above and then prints
+  # "sha256  - the bytes a gate reads are this run's build" with a hole where the evidence should be.
+  want_size=$(stat -c%s "$d/$ASSET" 2>/dev/null || echo "?")
+  [ "${SERVED_SHA:-}" = "$WANT_REAL" ] || { echo "self-test FAILED: judge passed and SERVED_SHA is '${SERVED_SHA:-<unset>}', not the digest of the bytes it hashed"; fails=$((fails+1)); }
+  [ "${SERVED_SIZE:-}" = "$want_size" ] || { echo "self-test FAILED: judge passed and SERVED_SIZE is '${SERVED_SIZE:-<unset>}', not the $want_size bytes the release carries"; fails=$((fails+1)); }
+  judge "$d/other.bin" "$WANT_REAL" "$d/rel.json" >/dev/null; rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a different file passed as the built bytes (rc=$rc)"; fails=$((fails+1)); }
+  # The absent answer is the sentence the operator reads, not only the code: a release that does not carry
+  # the asset has to say so, and an asset the release names but the download did not produce is a different
+  # sentence again.
   jq -n '{assets:[]}' > "$d/empty.json"
-  judge "$d/$ASSET" "$WANT_REAL" "$d/empty.json"; rc=$?
+  absent=$(judge "$d/$ASSET" "$WANT_REAL" "$d/empty.json" 2>&1); rc=$?
   [ $rc -eq 2 ] || { echo "self-test FAILED: a release without the asset did not report it absent (rc=$rc)"; fails=$((fails+1)); }
+  case "$absent" in *"does not carry it"*) ;; *) echo "self-test FAILED: an absent asset was reported as '$absent', which does not say the release does not carry it"; fails=$((fails+1));; esac
+  # A release whose size field describes bytes other than the ones it serves: the digest matches, so a
+  # check that only hashed would pass, and the PASS line would report the release's number rather than the
+  # one it measured.
+  jq -n --arg n "$ASSET" --arg s "$WANT_REAL" '{assets:[{name:$n,size:999,digest:$s}]}' > "$d/wrongsize.json"
+  wrongsize=$(judge "$d/$ASSET" "$WANT_REAL" "$d/wrongsize.json" 2>&1); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a release whose size field is not the size of the bytes it serves passed (rc=$rc)"; fails=$((fails+1)); }
+  case "$wrongsize" in *"says it is 999 bytes"*) ;; *) echo "self-test FAILED: a wrong size was reported as '$wrongsize'"; fails=$((fails+1));; esac
+  missing=$(judge "$d/not-downloaded.bin" "$WANT_REAL" "$d/rel.json" 2>&1); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: an asset the release names but the download did not produce did not fail (rc=$rc)"; fails=$((fails+1)); }
+  case "$missing" in *"did not produce it"*) ;; *) echo "self-test FAILED: a missing download was reported as '$missing', which does not say the download produced nothing"; fails=$((fails+1));; esac
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: this run's bytes pass, another file of the same size fails naming both digests, a release without the asset reports it absent"
+  echo "self-test passed: this run's bytes pass and the digest reported is the one hashed from them, another file of the same size fails naming both digests, a release without the asset says it does not carry it, and an asset that did not download says so in its own words"
   return 0
 }
 
@@ -66,10 +87,18 @@ judge() {
   case "$size" in ''|null) echo "  $ASSET: the release does not carry it"; return 2 ;; esac
   if [ ! -f "$f" ]; then echo "  $ASSET: the release says it is there at $size bytes, and the download did not produce it"; return 1; fi
   got=$(sha256sum "$f" | cut -d' ' -f1)
+  got_size=$(stat -c%s "$f" 2>/dev/null || echo '?')
   if [ "$got" != "$want" ]; then
     echo "  $ASSET: the bytes at the release are not this run's build"; echo "    published: $got"; echo "    built:     $want"; return 1
   fi
-  SERVED_SIZE=$size; SERVED_SHA=$got
+  # The release's own size field is metadata about the asset, and metadata is not the bytes. Reporting it as
+  # the served size would put a number in the PASS line that nothing measured: on 2026-12-11 this line read
+  # the size out of the release and the digest out of the file, so the sentence mixed a claim with a
+  # measurement. When the two disagree the asset the release describes is not the asset it serves.
+  if [ "$got_size" != "$size" ]; then
+    echo "  $ASSET: the release says it is $size bytes and the bytes it serves are $got_size"; return 1
+  fi
+  SERVED_SIZE=$got_size; SERVED_SHA=$got
   return 0
 }
 
