@@ -173,4 +173,7 @@ async function main() {
   return (by.drift || 0) > 0 ? 1 : 0;
 }
 
-main().then((rc) => process.exit(rc)).catch((e) => { console.error('COULD-NOT-RUN: ' + e.message); process.exit(3); });
+/* Importable: the fill calls verdict() to decide whether a cell may be written, so this file must not
+   run a measurement when it is imported. */
+const invokedDirectly = process.argv[1] && /i18n_roundtrip_prover\.mjs$/.test(process.argv[1]);
+if (invokedDirectly) main().then((rc) => process.exit(rc)).catch((e) => { console.error('COULD-NOT-RUN: ' + e.message); process.exit(3); });

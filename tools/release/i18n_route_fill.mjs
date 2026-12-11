@@ -2,6 +2,7 @@ import fs from 'fs'; import vm from 'vm';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
+import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -13,7 +14,7 @@ const [,, name, dir, kind, budgetMin] = process.argv;
 /* Read before anything uses it: the route label in the record below asks for --route. */
 const opt = (k) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : undefined; };
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
-const log = { product: name, date: '2026-12-10', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
+const log = { product: name, date: '2026-12-10', proven: process.argv.includes('--no-prove') ? 'OFF: every written cell is unproven (--no-prove)' : 'back-translation per batch', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
   if (!fs.existsSync(p)) return null;
   if (kind === 'json') { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
@@ -23,6 +24,38 @@ const load = (p) => {
   const k = Object.keys(T || {})[0];
   return k ? T[k] : null;
 };
+/* May this answer be written? The plain route has no back-translation gate, so the fill asks for one and
+   this decides. It is a separate function because the decision is what a self-test can prove offline:
+   a refusal and a drift both keep the English, a short label is written but never recorded as proven, and
+   only a proven cell is recorded as machine-translated. --no-prove turns the back-translation off, says so
+   in the record, and leaves every written cell unproven; it exists so a run can be stopped, not so a lane
+   can skip the proof by saying nothing. */
+const PROVE = !process.argv.includes('--no-prove');
+function admit(source, out, back, rejected) {
+  if (rejected || out == null || String(out).trim() === '') return { state: 'refused' };
+  const v = proofVerdict(source, 'x', { out }, back ? { out: back } : null);
+  if (v.state === 'drift') return { state: 'drift', back: v.back };
+  if (v.state === 'skipped') return { state: 'short-label', out: v.out };
+  if (v.state === 'refused') return { state: 'refused' };
+  return { state: 'proven', out: v.out, back: v.back };
+}
+/* Prove the door offline, before any run can lean on it. Every branch that keeps the English is proved
+   here with the answer that would have been written, so a fill cannot quietly write a cell the prover
+   refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
+if (process.argv.includes('--selftest')) {
+  const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
+  ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
+  ok(admit('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'x', null, 'account_quota').state === 'refused', 'a quota refusal must keep the English');
+  ok(admit('Amount due', 'x', null, 'model_error').state === 'refused', 'a model error must keep the English');
+  ok(admit('Calls left today: {n}', 'x', null).state === 'refused', 'an answer with no back-translation must keep the English');
+  ok(admit('Calls left today: {n}', 'x', 'Calls left today: {n}').state === 'proven', 'a faithful round trip must be writable');
+  ok(admit('Photo', 'x', 'Photo').state === 'short-label', 'a short label is written but never recorded as proven');
+  ok(admit('Paid', 'x', 'Paid').state === 'short-label', 'a one-word source is written but never recorded as proven');
+  if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
+  console.log('self-test passed: drift, a quota refusal, a model error and a missing back-translation all keep the English; '
+    + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven');
+  process.exit(0);
+}
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
 // Two routes, chosen per locale rather than per product, because they fail differently. The instruct
@@ -125,6 +158,22 @@ for (const code of (list.length ? list : codes)) {
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
     if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${target}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
+    /* The proof: one extra request per batch, the answers translated back to English. A batch whose
+       back-translation count does not match is not a proof, so every cell in it keeps its English. */
+    let backs = [];
+    if (PROVE) {
+      const asked = (j.results || []).filter((x) => x.out && String(x.out).trim() !== '');
+      if (asked.length) {
+        const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
+          method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+          body: JSON.stringify({ strings: asked.map((x) => String(x.out)), source: target, target: 'en' }),
+        });
+        const bj = await br.json().catch(() => ({}));
+        backs = (bj.results || []).length === asked.length ? bj.results : [];
+        if (!backs.length) console.error(`${code}: the back-translation did not come back for ${asked.length} cell(s); they keep their English this batch`);
+      }
+    }
+    let bi = 0;
     for (const x of j.results || []) {
       /* Every refusal is kept English and recorded, model_error included. Dropping model_error silently made
          a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
@@ -134,6 +183,13 @@ for (const code of (list.length ? list : codes)) {
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
       if (fragmentCheck(x.in, x.out) || brandCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
+      const back = PROVE ? (backs[bi++] || null) : null;
+      const adm = PROVE ? admit(x.in, x.out, back && back.out, x.rejected) : { state: 'unproven', out: x.out };
+      if (adm.state === 'drift' || adm.state === 'refused') {
+        kept.push(x.in);
+        log.drift = log.drift || {}; (log.drift[code] = log.drift[code] || []).push([x.in, x.out, adm.back || adm.state]);
+        continue;
+      }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
       /* A key the pack does not carry is not a kept-English cell, it is a cell the reader gets in English
          because the pack has no entry. The gate counts it, so the fill has to be able to write it. It is
@@ -144,7 +200,9 @@ for (const code of (list.length ? list : codes)) {
       filled++;
       if (prov) {
         prov[code] = prov[code] || {};
-        prov[code][x.in] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
+        prov[code][x.in] = adm.state === 'proven'
+          ? { source: 'machine', proven: 'back-translation kept the sense', back: adm.back, route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) }
+          : { source: 'machine', proven: adm.state === 'short-label' ? 'short label: no back-translation can prove it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
       }
     }
     for (const s of j.short_label_path || []) slp.push(s);
