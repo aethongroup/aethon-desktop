@@ -107,6 +107,16 @@ STUB
   case_run published-empty-names-nothing "$st/rel-pub-empty.json" 1 "neither in this upload nor on" \
     "$st/pub-empty-nothing/app.bin.sha256"
 
+  # 9. the shape a build uses when it hashes in a subdirectory: the dmgs are in dist/ and the sidecar
+  #    sits in the parent, naming them by basename. CORTEX's 5.87.1 mac job did exactly this and every
+  #    dmg was reported as "neither in this upload nor on the release" after both had built, been
+  #    verified and been hashed - the release was left with no macOS build at all.
+  mkdir -p "$st/mac-shape/dist"
+  printf 'B' > "$st/mac-shape/dist/CORTEX-macOS-arm64.dmg"
+  printf '%s  CORTEX-macOS-arm64.dmg\n' "$newbin" > "$st/mac-shape/CORTEX-5.87.1-mac.sha256"
+  case_run mac-sidecar-in-parent "$st/rel-pub-empty.json" 0 "goes up with them" \
+    "$st/mac-shape/dist/CORTEX-macOS-arm64.dmg" "$st/mac-shape/CORTEX-5.87.1-mac.sha256"
+
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
   echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, and a release created published and empty takes its first pair"
   exit 0
@@ -193,7 +203,17 @@ for f in "$@"; do
         #                              release had just been created, the APK was in the upload and not
         #                              yet on the release, and the sidecar was refused for describing
         #                              nothing - after the release had already gone public with no APK.
-        local_file="$(dirname "$f")/$(basename "$n")"
+        # The file a sidecar names is looked for among the files in this upload, not only beside the
+        # sidecar. A build that hashes in a subdirectory and publishes from the parent - which is what
+        # CORTEX's mac job does, dist/*.dmg beside a sidecar written to work/ - had every one of its
+        # dmgs reported as "neither in this upload nor on the release", after the dmgs had built and
+        # been verified. The upload is the list of files given to this script; that is where a name is
+        # resolved, and the sidecar's own directory is only the last place to look.
+        local_file=""
+        for cand in "$@"; do
+          if [ "$(basename "$cand")" = "$(basename "$n")" ]; then local_file=$cand; break; fi
+        done
+        [ -n "$local_file" ] || local_file="$(dirname "$f")/$(basename "$n")"
         rel_want=$(printf '%s' "$release" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
         rel_want=${rel_want#sha256:}
         if [ -n "$rel_want" ] && [ "$draft" = "false" ]; then
