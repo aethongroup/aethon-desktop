@@ -69,6 +69,56 @@ def findings_for(rel, text):
     return out
 
 
+# Generators: scripts that emit workflows. A defect in one is every workflow that comes out of it, and no
+# sweep of the emitted files fixes the next product created from it. tools/mkdesk.py emitted a LUCID cut
+# whose linux and win legs both created lucid-desktop-v<VERSION> - two legs of one cut, one tag - and the
+# files it writes are not in the tree until someone runs it, so reading only committed workflows was
+# reading yesterday's mistake. Each entry: path, the argv that makes it emit, where it emits.
+GENERATORS = [
+    ('tools/mkdesk.py', ['9.9.9', '999999', 'main', 'aethon/aethon-desktop'], '.github/workflows'),
+]
+
+
+def cross_file_tags(gen_files):
+    """Tags that two workflows from one generator run can each create - one cut, two legs, one tag."""
+    per_tag = {}
+    for name, text in gen_files:
+        for tag in tags_by_job(text):
+            per_tag.setdefault(tag, set()).add(name)
+    return {t: sorted(n) for t, n in per_tag.items() if len(n) > 1}
+
+
+def generator_output(root):
+    """Run each generator in a scratch dir and read back the workflows it writes.
+
+    Returns (files, error): files is [(name, text)] over every emitted workflow, error is a sentence when a
+    generator could not be run or emitted nothing. A generator the lint cannot read is blindness, not a
+    pass, so the caller reports it as could-not-run rather than skipping it.
+    """
+    out = []
+    for rel, argv, subdir in GENERATORS:
+        script = os.path.join(root, rel)
+        if not os.path.exists(script):
+            return [], '%s is listed as a workflow generator but is not in the tree' % rel
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, subdir), exist_ok=True)
+            try:
+                r = subprocess.run([sys.executable, script] + argv, cwd=tmp,
+                                   capture_output=True, text=True, timeout=120)
+            except (OSError, subprocess.SubprocessError) as e:
+                return [], '%s could not be run (%s)' % (rel, e.__class__.__name__)
+            if r.returncode != 0:
+                return [], ('%s exited %d, so what it would emit is unknown :: %s'
+                            % (rel, r.returncode, (r.stderr or r.stdout).strip().split('\n')[-1][:160]))
+            wrote = [w for w in sorted(os.listdir(os.path.join(tmp, subdir))) if w.endswith(('.yml', '.yaml'))]
+            if not wrote:
+                return [], '%s emitted no workflow, so the check on its output proves nothing' % rel
+            for w in wrote:
+                with open(os.path.join(tmp, subdir, w), encoding='utf-8', errors='replace') as fh:
+                    out.append(('%s -> %s' % (rel, w), fh.read()))
+    return out, None
+
+
 def self_test():
     cases = [
         ('one-line or-create', 'run: |\n  gh release view "$T" >/dev/null 2>&1 || gh release create "$T"\n', 1),
@@ -84,6 +134,16 @@ def self_test():
         print('  %-22s %-3s %s' % (name, got, 'ok' if ok else 'FAILED (wanted %d)' % want))
         if not ok:
             bad += 1
+    emitted = [
+        ('gen.py -> a.yml', 'jobs:\n  linux:\n    steps:\n      - run: gh release create lucid-desktop-v1 x\n'),
+        ('gen.py -> b.yml', 'jobs:\n  win:\n    steps:\n      - run: gh release create lucid-desktop-v1 x\n'),
+        ('gen.py -> c.yml', 'jobs:\n  mac:\n    steps:\n      - run: gh release create lucid-desktop-v2 x\n'),
+    ]
+    got = cross_file_tags(emitted)
+    ok = list(got) == ['lucid-desktop-v1']
+    print('  %-22s %-3s %s' % ('one cut, two files', len(got), 'ok' if ok else 'FAILED (wanted the shared tag only)'))
+    if not ok:
+        bad += 1
     if bad:
         print('self-test: FAILED on %d case(s)' % bad)
         return 1
@@ -92,8 +152,8 @@ def self_test():
     return 0
 
 
-def same_tag_creators(text):
-    """Tags that two or more jobs in one workflow can create - the shape that actually races."""
+def tags_by_job(text):
+    """{tag: [job, ...]} for every `gh release create` in one workflow text."""
     jobs = {}
     job = None
     for line in text.split('\n'):
@@ -106,9 +166,13 @@ def same_tag_creators(text):
         m = re.search(r'gh release create\s+("[^"]+"|\S+)', line)
         if not m:
             continue
-        tag = m.group(1).strip('"')
-        jobs.setdefault(tag, set()).add(job)
-    return {t: sorted(j) for t, j in jobs.items() if len(j) > 1}
+        jobs.setdefault(m.group(1).strip('"'), set()).add(job)
+    return {t: sorted(j) for t, j in jobs.items()}
+
+
+def same_tag_creators(text):
+    """Tags that two or more jobs in one workflow can create - the shape that actually races."""
+    return {t: j for t, j in tags_by_job(text).items() if len(j) > 1}
 
 
 def ask_then_create(root, files):
@@ -197,6 +261,32 @@ def main(argv):
               'others upload, or call tools/release/ensure-release.sh from every leg so a lost race is not '
               'a second release.' % len(racing))
 
+    # Read the generators' output too: a defect in a generator is every workflow it will ever emit.
+    gen_files, gen_error = generator_output(ROOT)
+    if gen_error:
+        print('COULD-NOT-RUN: %s. A generator whose output cannot be read may emit a two-leg cut that '
+              'creates one tag twice, and this run would not have seen it.' % gen_error)
+        return 3
+    gen_racing, gen_found = [], []
+    for name, text in gen_files:
+        for tag, jobs in same_tag_creators(text).items():
+            gen_racing.append((name, tag, jobs))
+        for finding in findings_for(name, text):
+            gen_found.append(finding)
+    # Two workflows from one generator run are one cut: if two of them can create the same tag, the
+    # emitted pair races exactly like two jobs in one file.
+    for tag, names in sorted(cross_file_tags(gen_files).items()):
+        gen_racing.append((', '.join(names), tag, ['one cut']))
+    for name, tag, jobs in gen_racing:
+        print('FAIL: generator output %s lets %s each create %s - two legs of one cut, one tag'
+              % (name, ' and '.join(jobs), tag))
+    for name, line, snippet in gen_found:
+        print('FAIL: generator output %s:%d creates a release from a guard that cannot tell absent from '
+              'unreadable :: %s' % (name, line, snippet))
+    print('generators: %d workflow(s) read back from %d generator(s), %d finding(s)'
+          % (len(gen_files), len(GENERATORS), len(gen_racing) + len(gen_found)))
+    racing = racing + gen_racing
+
     sites = ask_then_create(ROOT, files)
     print('ask-then-create: %d create site(s) that are not idempotent, baseline %d (may only shrink)'
           % (len(sites), baseline))
@@ -211,7 +301,7 @@ def main(argv):
     elif len(sites) < baseline:
         print('note: %d site(s) converted since the baseline; lower it to %d in the same commit'
               % (baseline - len(sites), len(sites)))
-    return 1 if racing else 0
+    return 1 if (racing or gen_found) else 0
 
 
 if __name__ == '__main__':
