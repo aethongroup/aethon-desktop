@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
-  "bytes": 1276873,
-  "fetched_at": "2026-12-11T10:22:48Z",
-  "fetched_by": "read from the Cloudflare API by console-provenance-record.yml after deploy run 48760708554; this is the script production serves, not the build output, which is a different artifact",
+  "sha256": "2ce891e637df25b6094d5d3c9ae0db52efbea9b76090c9a8ac4a31bde8dfc9c9",
+  "bytes": 1284109,
+  "fetched_at": "2026-12-11T14:11:57Z",
+  "fetched_by": "read from the Cloudflare API by console-provenance-record.yml after deploy run 48794864324; this is the script production serves, not the build output, which is a different artifact",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -94,6 +94,12 @@
    "bytes": 1276873,
    "sha256": "18e73f78bc84b83e6f7b1a7fbaac727131e3a433a27ba072b0e3c0ff13d102e5",
    "note": "recorded from the live script after deploy run 48760708554"
+  },
+  {
+   "at": "2026-12-11T14:11:57Z",
+   "bytes": 1284109,
+   "sha256": "2ce891e637df25b6094d5d3c9ae0db52efbea9b76090c9a8ac4a31bde8dfc9c9",
+   "note": "recorded from the live script after deploy run 48794864324"
   }
  ]
 }
