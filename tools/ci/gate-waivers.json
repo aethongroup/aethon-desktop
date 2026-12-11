@@ -1,3 +1,9 @@
 {
-  "waivers": []
+  "waivers": [
+    {
+      "row": "nur-android/audio-probe",
+      "reason": "No audio device in this environment: an emulator with no audio driver cannot prove that a person hears the recitation, and a real phone is the only proof.",
+      "date": "2026-12-11"
+    }
+  ]
 }

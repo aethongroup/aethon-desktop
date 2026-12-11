@@ -385,10 +385,39 @@ if [ -n "$AUDIO" ]; then
     fail "the audio element exists but did not play from the app's own origin"
   fi
 else
-  echo "NOT MEASURED: no probe=audio line was printed even after a story was opened and play was"
-  echo "             pressed, so nothing here proves the sound. What the page said instead:"
-  grep -E "console|page build|loaded=" "$LOG" | tail -5 || true
+  if W=$(waived nur-android/audio-probe); then
+    echo "NOT MEASURED (waived $W): no probe=audio line was printed even after a story was opened and"
+    echo "             play was pressed, so nothing here proves the sound, and this run is not green on it."
+  else
+    echo "NOT MEASURED: no probe=audio line was printed even after a story was opened and play was"
+    echo "             pressed, so nothing here proves the sound. What the page said instead:"
+    grep -E "console|page build|loaded=" "$LOG" | tail -5 || true
+    echo "             this blocks the run: if no device in this environment can measure it, add a line to"
+    echo "             tools/ci/gate-waivers.json naming nur-android/audio-probe, the reason, and the date."
+    NM=1
+  fi
 fi
+
+# A row this runner cannot measure has one way through, and it is a reviewed line in the repository:
+# tools/ci/gate-waivers.json names the row, why it cannot be measured here, and the date. A waiver is
+# printed beside the row so nobody reads a waivered run as green, and it never covers a red.
+waived() {  # <row> -> the waiver's date and reason on stdout, exit 0; exit 1 when there is none
+  local row=$1
+  [ -f tools/ci/gate-waivers.json ] || return 1
+  python3 - "$row" <<'PYW'
+import json, sys
+row = sys.argv[1]
+try:
+    d = json.load(open('tools/ci/gate-waivers.json', encoding='utf-8'))
+except Exception:
+    raise SystemExit(1)
+for w in d.get('waivers', []):
+    if w.get('row') == row and (w.get('reason') or '').strip() and (w.get('date') or '').strip():
+        print(w['date'] + ': ' + w['reason'].strip())
+        raise SystemExit(0)
+raise SystemExit(1)
+PYW
+}
 
 echo "--- quran: the page's own player, one ayah pressed, its clock against wall time"
 # What a green here means, and what it does not: the player's clock advanced while wall time passed, so
