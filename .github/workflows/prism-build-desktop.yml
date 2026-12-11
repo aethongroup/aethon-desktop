@@ -634,7 +634,7 @@ jobs:
             # flipped at 05:05:29Z, driven by a workflow_run chain that only fires once the release job has
             # ended. A wait for something that cannot happen until you finish is a timeout with extra steps,
             # so the dispatch goes inside the wait.
-            gh workflow run dl-worker-deploy.yml --repo ${{ github.repository }} ||               echo "WARN: could not dispatch dl-worker-deploy; the pointer will move only on the release-event chain, ~10 min"
+            bash tools/release/ask-router-deploy.sh || echo "WARN: could not dispatch dl-worker-deploy; the pointer will move only on the release-event chain, ~10 min"
             # A release asset is readable a moment before it settles, so the read is retried rather than
             # called wrong on the first look. The 10 minutes below is a bound on a worker deploy that
             # normally takes 2-4 minutes, not a guarantee about propagation: if the router is slower than

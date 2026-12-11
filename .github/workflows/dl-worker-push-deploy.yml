@@ -37,7 +37,10 @@ permissions:
   issues: write
 
 concurrency:
-  group: dl-worker-deploy-${{ github.ref }}
+  # The same group dl-worker-deploy.yml uses: one worker, one deploy at a time. Keyed on the worker rather
+  # than the ref, because a hand dispatch and a push deploy of the same worker are the same resource even
+  # when they come from different refs.
+  group: dl-worker-aethon-dl
   cancel-in-progress: false
 
 env:

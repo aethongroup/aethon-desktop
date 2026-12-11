@@ -36,24 +36,21 @@ on:
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
 concurrency:
-  # Per run, not per ref. A shared group does not serialise this workflow, it loses runs: GitHub keeps one
-  # in-progress and one pending run per group and an arrival cancels the pending one, so a dispatch per
-  # release inside a busy morning means most releases are never deployed. Measured 2026-12-11: between
-  # 08:52Z and 09:00Z this workflow was dispatched nine times, six came back cancelled with no job ever
-  # assigned, and two products ended up withheld on the live download page because the router still named
-  # the build before them. A deploy is idempotent - it only writes when the Worker is not serving what the
-  # release feed resolves - so two of them running at once is a wasted minute, while one of them being
-  # cancelled is a release nobody serves. The same shape as downloads-page.yml, for the same reason.
-  group: dl-worker-deploy-${{ github.run_id }}
+  # Keyed on the worker, and shared with dl-worker-push-deploy.yml, so no two deploys of aethon-dl can run at
+  # once - a hand dispatch, a cron run and a push deploy all queue behind each other. The comment above used
+  # to claim this group was already shared with the push deploy; it was not, and that sentence is why nobody
+  # looked. cancel-in-progress stays false so a running deploy is never killed.
+  #
+  # The cost is real and it is the reason the per-run group was tried: GitHub keeps one in-progress and one
+  # pending run per group, so a third arrival cancels the pending one. That was measured on 11 Dec as nine
+  # dispatches in eight minutes, six of them cancelled - and the measurement underneath it shows the
+  # dispatches were the problem, not the group: fourteen runs in sixteen minutes carried only six distinct
+  # SHAs, with one SHA dispatched four times in 37 seconds. Five lanes each ask for the same regeneration of
+  # the same static rules from the same feed. The duplicate asks are cut at the call sites instead, by
+  # tools/release/ask-router-deploy.sh, which does not ask when a deploy for the same commit is already in
+  # flight.
+  group: dl-worker-aethon-dl
   cancel-in-progress: false
-permissions:
-  # actions: write, to dispatch the page and feed regeneration this deploy depends on. The page at
-  # datum-dl.pages.dev serves /version/*.json generated from the same resolver in worker.js, so a worker
-  # deploy that leaves it alone publishes two answers that disagree - it did: the worker named
-  # lucid-web-ve1ddae1 while the page still named v6a2df01. Regenerating it here, and refusing to go
-  # green until both agree, is what removes the step somebody has to remember.
-  actions: write
-  contents: read
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9

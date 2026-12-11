@@ -200,7 +200,7 @@ jobs:
           # 2026-12-10 on build v1685484: published 04:55:34Z, feed deployed by 04:56:31Z, pointer flipped
           # only at 05:05 - after this job ended and feed-on-release.yml dispatched the router. That loop
           # cannot be waited out, because the router is only asked once this job finishes. So ask here.
-          gh workflow run dl-worker-deploy.yml --repo ${{ github.repository }} \
+          bash tools/release/ask-router-deploy.sh \
             || echo "note: the router deploy refused the dispatch; feed-on-release.yml asks for it again when this run completes"
           # 20 minutes, not the 8 it used to be: the measured window is about ten (see the note at the top of
           # this file), and a job that gives up before the route can flip turns a healthy publish into a red

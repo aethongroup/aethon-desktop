@@ -36,6 +36,12 @@ mkdir -p "$TMP/bin"
 cat > "$TMP/bin/gh" <<'EOF'
 #!/bin/sh
 echo "GH $*" >> "$CALLS"
+# `gh run list` is what tools/release/ask-router-deploy.sh reads before it asks. Answering "no deploy is in
+# flight for this commit" keeps this test on the path production takes; answering nothing would exercise the
+# script's fail-open branch instead, and the ordering this test is about would go unmeasured.
+case "$1 $2" in
+  "run list") echo 0; exit 0;;
+esac
 exit 0
 EOF
 cat > "$TMP/bin/sleep" <<'EOF'

@@ -506,7 +506,7 @@ jobs:
           # the feed was asked before the router had answered.
           if [ "${NEW_BUILD:-0}" = 1 ]; then
             echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
-            gh workflow run dl-worker-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+            bash tools/release/ask-router-deploy.sh || echo "note: the router deploy was not asked for; the feed is dispatched regardless"
             # Bounded, and honest either way: a router that has not caught up is evidence about a queue
             # and not about this deploy, so the feed is dispatched regardless - the page job will then
             # refuse loudly and name the layer that is behind, which is a red somebody can read.

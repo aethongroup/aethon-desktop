@@ -276,7 +276,10 @@ jobs:
           # 9m55s, driven by a chain that only fires after the release job ends. Dispatch the router, then
           # wait. The 10 minutes is a bound on a worker deploy that normally takes 2-4 minutes, not a
           # guarantee about propagation: slower than that fails loudly rather than passing on a stale rule.
-          gh workflow run dl-worker-deploy.yml --repo aethongroup/aethon-desktop || \
+          # One ask per commit, not one per lane: tools/release/ask-router-deploy.sh skips when a router
+          # deploy for this commit is already queued or running, which is what four lanes asking at once for
+          # the same regeneration looked like on 11 Dec.
+          bash tools/release/ask-router-deploy.sh || \
             echo "WARN: could not dispatch dl-worker-deploy; the static rules move only on the release-event chain"
           for R in /latest/cortex/linux /latest/cortex/linux-deb; do
             CODE=; URL=
