@@ -1,0 +1,1 @@
+var fromB64u = /* @__PURE__ */ __name22222222222((s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "fromB64u");

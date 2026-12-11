@@ -1,0 +1,10 @@
+function versionsBox(w,id,say,reload){const out=el('div',{});const vs=(w.versions||[]).slice().reverse();
+ const pretty=v=>v===undefined?'(none)':typeof v==='string'?JSON.stringify(v):JSON.stringify(v);
+ const show=async v=>{try{const d=await api('GET',\`/api/workflows/\${id}/diff?from=\${v}&to=\${w.version}\`);const ch=[];
+  d.nodes.added.forEach(n=>ch.push(el('div',{class:'ok'},'+ node '+n.id+' ('+n.type+')')));d.nodes.removed.forEach(n=>ch.push(el('div',{class:'failed'},'- node '+n.id+' ('+n.type+')')));
+  d.nodes.changed.forEach(n=>{ch.push(el('div',{},el('b',{},'~ '+n.id),el('span',{class:'mut'},' '+n.type)));n.changes.forEach(c=>ch.push(el('div',{class:'mut',style:'margin-left:14px;word-break:break-all'},c.path+': '+pretty(c.from)+' \u2192 '+pretty(c.to))))});
+  if(d.nodes.moved.length)ch.push(el('div',{class:'mut'},'moved: '+d.nodes.moved.join(', ')));
+  d.edges.added.forEach(e=>ch.push(el('div',{class:'ok'},'+ link '+e)));d.edges.removed.forEach(e=>ch.push(el('div',{class:'failed'},'- link '+e)));
+  out.replaceChildren(el('div',{class:'card'},el('b',{},'v'+d.from+' \u2192 v'+d.to),d.identical&&!d.nodes.moved.length?el('div',{class:'mut'},'No difference.'):'',...ch))}catch(e){say(e.message,1)}};
+ const restore=async v=>{if(!confirm('Restore v'+v+' as a new version? History is kept.'))return;try{const u=await api('POST',\`/api/workflows/\${id}/restore\`,{version:v});say('Restored, now v'+u.version);reload()}catch(e){say(e.message,1)}};
+ return el('div',{},el('h3',{style:'margin-top:12px'},'Version history'),...vs.map(x=>el('div',{class:'row wf'},el('b',{},'v'+x.v+(x.v===w.version?' (current)':'')),el('span',{class:'mut'},new Date(x.createdAt).toLocaleString()),x.v===w.version?'':el('button',{class:'g',onclick:()=>show(x.v)},'Compare with current'),x.v===w.version?'':el('button',{class:'g',onclick:()=>restore(x.v)},'Restore'))),out)}

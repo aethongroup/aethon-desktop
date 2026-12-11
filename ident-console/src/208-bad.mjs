@@ -1,0 +1,1 @@
+var bad = /* @__PURE__ */ __name22222222222((m, status = 400) => Object.assign(new Error(m), { status }), "bad");

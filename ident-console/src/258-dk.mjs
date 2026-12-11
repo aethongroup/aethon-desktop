@@ -1,0 +1,1 @@
+var dk = /* @__PURE__ */ __name22222222222((ws, name) => ws === "main" ? name : "ws:" + ws + ":" + name, "dk");

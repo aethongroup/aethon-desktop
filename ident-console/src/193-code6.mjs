@@ -1,0 +1,1 @@
+var code6 = /* @__PURE__ */ __name22222222222(() => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"), "code6");

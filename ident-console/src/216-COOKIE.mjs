@@ -1,0 +1,1 @@
+var COOKIE = "sx_oauth";

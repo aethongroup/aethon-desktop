@@ -1,0 +1,3 @@
+function T(s){if(LANG!=='ar'||typeof s!=='string'||!s)return s;if(AR[s]!==undefined)return AR[s];for(const[r,t]of RX){if(r.test(s))return s.replace(r,t)}for(const k in PRE){if(s.startsWith(k))return PRE[k]+s.slice(k.length)}return s}
+if(LANG==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';
+ const _a=window.alert,_c=window.confirm,_p=window.prompt;window.alert=m=>_a(T(String(m)));window.confirm=m=>_c(T(String(m)));window.prompt=(m,d)=>_p(T(String(m)),d)}

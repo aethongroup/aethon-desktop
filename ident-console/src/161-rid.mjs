@@ -1,0 +1,1 @@
+var rid = /* @__PURE__ */ __name22222222222((n = 6) => hex(crypto.getRandomValues(new Uint8Array(n))), "rid");

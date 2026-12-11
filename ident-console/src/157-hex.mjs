@@ -1,0 +1,1 @@
+var hex = /* @__PURE__ */ __name22222222222((u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join(""), "hex");

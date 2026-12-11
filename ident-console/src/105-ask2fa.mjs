@@ -1,0 +1,3 @@
+const ask2fa=(ch)=>{const code=el('input',{placeholder:'6-digit code, or a recovery code',autocomplete:'one-time-code'}),msg=el('div',{class:'mut'});let close;
+ const go=el('button',{onclick:async()=>{try{const r=await api('POST','/api/login/2fa',{challenge:ch,code:code.value});KEY=r.token;sessionStorage.setItem('sx-key',KEY);location.reload()}catch(e){msg.textContent=T(e.message)}}},'Continue');
+ close=sxModal('Two-factor authentication',el('div',{class:'mut'},'Open your authenticator app and enter the code for IDENT.'),code,msg,el('div',{class:'row'},go,el('button',{class:'g',onclick:()=>close()},'Cancel')))};

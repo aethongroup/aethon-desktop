@@ -1,0 +1,1 @@
+const sxShow=(title,text)=>{let close;const box=el('textarea',{rows:10,readonly:true,style:'width:100%;font-family:monospace'});box.value=text;close=sxModal(title,box,el('div',{class:'row'},el('button',{onclick:()=>{box.select();try{document.execCommand('copy')}catch(e){}}},'Copy'),el('button',{class:'g',onclick:()=>close()},'Close')))};

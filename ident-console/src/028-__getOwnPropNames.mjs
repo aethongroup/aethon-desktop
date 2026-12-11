@@ -1,0 +1,1 @@
+var __getOwnPropNames = Object.getOwnPropertyNames;

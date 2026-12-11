@@ -1,0 +1,1 @@
+var DROP_HEADERS = /* @__PURE__ */ new Set(["authorization", "cookie", "x-api-key", "proxy-authorization"]);

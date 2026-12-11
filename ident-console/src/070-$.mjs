@@ -1,0 +1,1 @@
+const $=s=>document.querySelector(s);let KEY=(()=>{const m=location.hash.match(/sso=([^&]+)/);if(m){sessionStorage.setItem('sx-key',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname)}return sessionStorage.getItem('sx-key')||''})(),WS=localStorage.getItem('sx-ws')||'',cur=null;$('#key').value=KEY;

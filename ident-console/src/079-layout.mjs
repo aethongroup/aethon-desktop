@@ -1,0 +1,2 @@
+function layout(g){const d={};const inc={};g.nodes.forEach(n=>{d[n.id]=0;inc[n.id]=[]});g.edges.forEach(e=>inc[e.to]&&inc[e.to].push(e.from));
+ for(let i=0;i<g.nodes.length;i++)g.nodes.forEach(n=>{for(const f of inc[n.id])d[n.id]=Math.max(d[n.id],d[f]+1)});const cols={};g.nodes.forEach(n=>(cols[d[n.id]]??=[]).push(n));return{d,cols}}

@@ -1,0 +1,1 @@
+const pick=c=>{if(c==='en'||c==='ar'){localStorage.setItem('sx-lang',c);localStorage.removeItem('sx-tl')}else{localStorage.setItem('sx-lang','en');localStorage.setItem('sx-tl',c)}location.reload()};

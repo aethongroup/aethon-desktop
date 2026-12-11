@@ -1,0 +1,1 @@
+var SENDING = ["discord.webhook", "teams.webhook", "telegram.send", "whatsapp.cloud", "twilio.sms", "sendgrid.email", "resend.email", "ntfy.push", "gmail.send", "slack.webhook", "email.smtp"];
