@@ -18,6 +18,13 @@
 #   1  FAIL: this gate cannot pass, or publishing would put a lie on the page
 set -euo pipefail
 
+# --self-test: the gate's own verdicts, reached against a stub gh. Nothing is read from a repository and
+# nothing is written, so it runs anywhere, including on a machine with no token. Every refusal below is
+# proved here rather than by the next release that trips over it.
+if [ "${1:-}" = "--self-test" ]; then
+  exec bash "$(cd "$(dirname "$0")" && pwd)/../ci/publish-gate-selftest.sh"
+fi
+
 TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
 # VERIFY_ONLY=true: run every check and write nothing. For proving the gate against a release that is already
 # public: it reports what the note check wanted instead of writing it.
