@@ -29,6 +29,9 @@ const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: '
 
 function fakeDb(seed) {
   const trday = new Map(Object.entries((seed && seed.trday) || {}));
+  /* aibudget is keyed by day + route, shared with the vision route: 'translate' and 'vision' are two
+     rows, and a seed names them that way. */
+  const aibudget = new Map(Object.entries((seed && seed.aibudget) || {}));
   const trcache = new Map(Object.entries((seed && seed.trcache) || {}));
   const log = [];
   const st = (sql) => ({
@@ -41,6 +44,7 @@ function fakeDb(seed) {
       return {
         async first() {
           if (/INSERT INTO trday/.test(sql)) { const n = (trday.get(args[0]) || 0) + 1; trday.set(args[0], n); return { n }; }
+          if (/INSERT INTO aibudget/.test(sql)) { const k = args[0] + ':' + args[1]; const n = (aibudget.get(k) || 0) + 1; aibudget.set(k, n); return { n }; }
           return null;
         },
         async run() {
@@ -59,7 +63,7 @@ function fakeDb(seed) {
       };
     }
   });
-  return { prepare: (sql) => st(sql), _trday: trday, _trcache: trcache, _log: log };
+  return { prepare: (sql) => st(sql), _trday: trday, _trcache: trcache, _aibudget: aibudget, _log: log };
 }
 
 async function drive(modPath, { cells, locale = 'ar-EG', env = {}, db, reply, delay = 0, method = 'POST' }) {
@@ -150,6 +154,33 @@ async function run(label, modPath, { planted }) {
   else if (r5.calls.length) bad(`[${label}] without the second key it still called ${r5.calls.length} model(s)`);
   else ok(`[${label}] no second key is no request, not a borrow of the chat key`);
 
+  /* 8: the model-call allowance is shared with the vision route and stops the fill before the call */
+  const dbB = fakeDb({ aibudget: { [day + ':translate']: 450 } });
+  const rB = await drive(modPath, { db: dbB, cells: [{ k: 'a', s: 'Save' }], reply: jreply([{ i: 1, t: 'حفظ' }]) });
+  const skippedB = (rB.json && rB.json.results || []).every(r => r.ok === false && r.error === 'not_attempted');
+  if (rB.calls.length) bad(`[${label}] a spent model-call allowance still called the model ${rB.calls.length} time(s)`);
+  else if (!skippedB) bad(`[${label}] a spent allowance must mark the cells not_attempted; got ${rB.text.slice(0, 200)}`);
+  else if (!(rB.json && rB.json.stopped === 'budget')) bad(`[${label}] a spent allowance must say stopped:budget; got ${JSON.stringify(rB.json && rB.json.stopped)}`);
+  else ok(`[${label}] a spent model-call allowance stops before the call and marks the cells not_attempted`);
+
+  /* 9: the vision route's row is its own - a vision fill cannot be refused by translate's usage */
+  const dbC = fakeDb({ aibudget: { [day + ':vision']: 40, [day + ':translate']: 0 } });
+  const rC = await drive(modPath, { db: dbC, cells: [{ k: 'a', s: 'Save' }], reply: jreply([{ i: 1, t: 'حفظ' }]) });
+  if (!(rC.json && rC.json.results && rC.json.results[0].ok)) bad(`[${label}] a full vision row must not stop translate: ${rC.text.slice(0, 200)}`);
+  else ok(`[${label}] translate and vision hold separate rows in one shared allowance`);
+
+  /* 10: the caps must sum under the allowance the free tier actually gives */
+  const src = fs.readFileSync('lucid-web/_worker.js', 'utf8');
+  const caps = /const AI_CALLS_PER_DAY = \{([^}]*)\}/.exec(src);
+  const allow = /const AI_ALLOWANCE_PER_DAY = (\d+)/.exec(src);
+  const nums = caps ? [...caps[1].matchAll(/(\w+):\s*(\d+)/g)].map(m => [m[1], Number(m[2])]) : [];
+  const sum = nums.reduce((a, x) => a + x[1], 0);
+  const hasVision = nums.some(x => x[0] === 'vision');
+  if (!caps || !allow) bad(`[${label}] the caps and the allowance must both be declared where a check can read them`);
+  else if (!hasVision) bad(`[${label}] the shared allowance must carry a vision cap, not only translate`);
+  else if (sum > Number(allow[1])) bad(`[${label}] the caps sum to ${sum}, over the ${allow[1]} the allowance gives: ${JSON.stringify(nums)}`);
+  else ok(`[${label}] the caps sum to ${sum} under the ${allow[1]} allowance (${nums.map(x => x.join('=')).join(', ')})`);
+
   /* 7: the second identical fill reads the cache */
   const db6 = fakeDb();
   const cells6 = [{ k: 'a', s: 'Save changes' }];
@@ -195,13 +226,18 @@ async function main() {
     if (r.calls.length || r.status === 200) { red++; console.log('   planted fault caught: the route borrowed the chat key'); }
     else bad('selftest: the chat-key borrow was not caught');
 
+    const noBudget = variant('nobudget', (s) => s.replace('    const bud = await aiBudgetTake(env, day, \'translate\');', '    const bud = { ok: true, used: 1, cap: 450, error: null };'));
+    const rB2 = await drive(noBudget, { db: fakeDb({ aibudget: { [day + ':translate']: 450 } }), cells: [{ k: 'a', s: 'Save' }], reply: jreply([{ i: 1, t: 'حفظ' }]) });
+    if (rB2.calls.length) { red++; console.log('   planted fault caught: the route spent the allowance it had already used'); }
+    else bad('selftest: a route ignoring the shared allowance was not caught');
+
     const english = variant('english', (s) => s.replace("return { k: cell.k, ok: false, error: it.error || 'unparseable' };", "return { k: cell.k, ok: true, t: cell.s };"));
     const r8 = await drive(english, { db: fakeDb(), cells: [{ k: 'a', s: 'Save changes' }], reply: jreply([]) });
     const leaked = (r8.json && r8.json.results || []).some(x => x.ok && x.t === 'Save changes');
     if (leaked) { red++; console.log('   planted fault caught: an unanswered cell came back as English with ok:true'); }
     else bad('selftest: the English-as-success fault was not caught');
-    if (red < 2) { console.log(`SELFTEST FAIL: ${red}/2 planted faults were caught`); failed++; }
-    else console.log(`SELFTEST PASS: ${red}/2 planted faults were caught`);
+    if (red < 3) { console.log(`SELFTEST FAIL: ${red}/3 planted faults were caught`); failed++; }
+    else console.log(`SELFTEST PASS: ${red}/3 planted faults were caught`);
     void before;
   }
   console.log(failed ? `\n${failed} check(s) failed` : '\nall translate-route checks passed');

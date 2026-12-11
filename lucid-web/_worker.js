@@ -989,7 +989,10 @@ const NEVER_SERVED = new Map([
        so when the cap is reached or the second key is dry this route stops and says which.
    Results come back one per cell, in the order asked. One bad cell never fails the batch, and a
    cell with no usable answer never comes back as English wearing a success flag. */
-const TRANSLATE_REQUESTS_PER_DAY = 250;   /* the backlog is 13,163 gap cells plus 89 lists: about 221 requests of 100 */
+const TRANSLATE_REQUESTS_PER_DAY = 250;   /* the backlog is 13,163 gap cells plus 89 lists: about 221 requests of 100.
+                                             This bounds how much traffic the lane throws at the route. It is NOT the
+                                             quota guard: one request can be ten model calls, so a request cap alone
+                                             cannot keep a fill inside an allowance. The guard is AI_CALLS_PER_DAY. */
 const TRANSLATE_CELLS_PER_REQUEST = 100;  /* measured 11 December: 100 cells in one request parses clean */
 const TRANSLATE_MAX_CELLS = 1000;
 const TRANSLATE_DEADLINE = 25000;
@@ -998,12 +1001,39 @@ const TR_PLACEHOLDER = /\{\{[^}]*\}\}|\{[A-Za-z0-9_.:-]+\}|%\{\w+\}|%[sd]|<\/?[a
 const TR_BRAND = /\b(LUCID|DATUM|ORION|PRISM|FORGE|EON|SENTRIX|ALMAHDY|Code Canvas)\b/g;
 const trTally = (s, re) => { const m = String(s == null ? '' : s).match(re) || []; return m.map(x => x.trim()).sort().join('|'); };
 
+/* ---------- One allowance, two routes ----------
+   GEMINI_API_KEY_2 is shared: this route translates with it, and the paper reader's vision route
+   will read with it. The free allowance is per project, so a route that counts only its own traffic
+   believes it owns the whole allowance, and the two of them together is how a fill dies at cell 3,000
+   with nobody able to say why. Both routes draw from this one table, and the caps are set to sum
+   under the allowance rather than each sizing itself: translate 450 model calls a day, vision 40,
+   about 490 under the free tier's ~500. If one route needs more, raise it and lower the other; do
+   not raise the total.
+   A route that spends the second key calls aiBudgetTake(env, day, '<its route name>') once per model
+   call and stops when ok is false. A route name with no cap is refused rather than allowed. */
+const AI_CALLS_PER_DAY = { translate: 450, vision: 40 };
+const AI_ALLOWANCE_PER_DAY = 500;   /* the free tier's own number, so the caps can be checked against it */
+let budgetReady = false;
+async function aiBudgetEnsure(env) {
+  if (budgetReady) return;
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS aibudget (d TEXT NOT NULL, route TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (d, route))').run();
+  budgetReady = true;
+}
+async function aiBudgetTake(env, day, route) {
+  const cap = AI_CALLS_PER_DAY[route];
+  if (!cap) return { ok: false, used: null, cap: 0, error: 'unknown_route' };
+  const row = await env.LUCID_DB.prepare('INSERT INTO aibudget (d, route, n) VALUES (?1, ?2, 1) ON CONFLICT(d, route) DO UPDATE SET n = n + 1 RETURNING n').bind(day, route).first();
+  const n = row && typeof row.n === 'number' ? row.n : null;
+  if (n == null) return { ok: false, used: null, cap, error: 'unavailable' };
+  return { ok: n <= cap, used: n, cap, error: null };
+}
 let trReady = false;
 async function trEnsure(env) {
   if (trReady) return;
   await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trday (d TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
   await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trcache (h TEXT PRIMARY KEY, locale TEXT NOT NULL, src TEXT NOT NULL, t TEXT NOT NULL, model TEXT NOT NULL, ts INTEGER NOT NULL)').run();
   await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trlog (ts INTEGER NOT NULL, locale TEXT NOT NULL, cells INTEGER NOT NULL, ok INTEGER NOT NULL, failed INTEGER NOT NULL, skipped INTEGER NOT NULL, model TEXT NOT NULL, ms INTEGER NOT NULL)').run();
+  await aiBudgetEnsure(env);
   trReady = true;
 }
 /* The cap is one row per day, incremented and read in one statement: a fill cannot spend two
@@ -1083,12 +1113,22 @@ async function handleTranslate(req, env) {
   const pending = items.filter(it => !it.cached && it.s.trim());
   const empty = items.filter(it => !it.s.trim());
   for (const it of empty) it.error = 'empty';
-  let keyDry = null, stopReason = null, model = TRANSLATE_MODEL, okCount = 0;
+  let keyDry = null, stopReason = null, model = TRANSLATE_MODEL, okCount = 0, budgetUsed = null, budgetCap = null;
   const fresh = [];
   for (let i = 0; i < pending.length; i += TRANSLATE_CELLS_PER_REQUEST) {
     const chunk = pending.slice(i, i + TRANSLATE_CELLS_PER_REQUEST);
     const left = TRANSLATE_DEADLINE - (Date.now() - t0);
     if (left < 6000) { for (const it of chunk) it.error = 'not_attempted'; stopReason = stopReason || 'deadline'; continue; }
+    /* The allowance is spent per model call, before the call, so a route that has run out stops with
+       the cells it did not ask marked not_attempted rather than half-answering a batch. */
+    const bud = await aiBudgetTake(env, day, 'translate');
+    if (!bud.ok) {
+      for (const it of pending.slice(i)) it.error = 'not_attempted';
+      stopReason = bud.error === 'unavailable' ? 'budget_unavailable' : 'budget';
+      budgetUsed = bud.used; budgetCap = bud.cap;
+      break;
+    }
+    budgetUsed = bud.used; budgetCap = bud.cap;
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + TRANSLATE_MODEL + ':generateContent?key=' + encodeURIComponent(key);
     let res = null, j = null, fail = null;
     try {
@@ -1154,7 +1194,10 @@ async function handleTranslate(req, env) {
     await env.LUCID_DB.prepare('INSERT INTO trlog (ts, locale, cells, ok, failed, skipped, model, ms) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)')
       .bind(Date.now(), locale, cells.length, okCount, failed, results.filter(r => r.error === 'not_attempted').length, model, ms).run();
   } catch (e) {}
-  const payload = { locale, model, results, ok: okCount, failed, requests_used: used, requests_limit: TRANSLATE_REQUESTS_PER_DAY };
+  const payload = { locale, model, results, ok: okCount, failed,
+    requests_used: used, requests_limit: TRANSLATE_REQUESTS_PER_DAY,
+    calls_used: budgetUsed, calls_limit: budgetCap === null ? AI_CALLS_PER_DAY.translate : budgetCap,
+    allowance_per_day: AI_ALLOWANCE_PER_DAY };
   if (stopReason) payload.stopped = stopReason;
   if (keyDry) payload.key_dry = keyDry;
   return out(payload, keyDry ? 429 : 200);
