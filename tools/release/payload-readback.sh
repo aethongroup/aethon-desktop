@@ -69,9 +69,46 @@ self_test() {
   jq -n '{assets:{}}' > "$d/empty.json"
   out=$(readback "$d" "$d/empty.json"); rc=$?
   [ $rc -eq 2 ] || { echo "self-test FAILED: a manifest naming no assets did not report 'nothing to read' (rc=$rc)"; fails=$((fails+1)); }
+  # The count the PASS line reports. readback sets READBACK_COUNT to the number of assets it actually
+  # hashed, and the sentence reads "($READBACK_COUNT of them)": a readback that hashed nothing and returned
+  # 0 would print a PASS naming a number no file was read for.
+  readback "$d" "$d/good.json" >/dev/null
+  [ "${READBACK_COUNT:-}" = 2 ] || { echo "self-test FAILED: two assets were read and READBACK_COUNT is '${READBACK_COUNT:-<unset>}'"; fails=$((fails+1)); }
+  readback "$d" "$d/gone.json" >/dev/null
+  [ "${READBACK_COUNT:-}" = 1 ] || { echo "self-test FAILED: one asset was read and READBACK_COUNT is '${READBACK_COUNT:-<unset>}'"; fails=$((fails+1)); }
+
+  # The download path, end to end, against a gh that records what it was asked for. Without this the
+  # self-test only ever handed readback() a directory it had filled itself, so the whole first half of the
+  # script - download, retry, the PASS that follows them - was never exercised, and "it passed" said nothing
+  # about whether a release is read at all.
+  mkdir -p "$d/bin" "$d/fix"
+  cat > "$d/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUB_CALLS"
+if [ "${1:-} ${2:-}" = "release download" ]; then
+  dir=""
+  while [ $# -gt 0 ]; do case "$1" in --dir) dir=${2:-}; shift 2 ;; *) shift ;; esac; done
+  [ -n "$dir" ] && [ -n "${STUB_FIXTURES:-}" ] && cp "$STUB_FIXTURES"/* "$dir"/ 2>/dev/null
+fi
+exit 0
+STUB
+  chmod +x "$d/bin/gh"
+  cp "$d/a.bin" "$d/b.bin" "$d/fix/"
+  cp "$d/good.json" "$d/fix/manifest.json"
+  out=$(STUB_CALLS="$d/calls.log" STUB_FIXTURES="$d/fix" PATH="$d/bin:$PATH" bash "$0" selftest-tag manifest.json --repo o/n --attempts 1 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a release that downloads and matches did not pass (rc=$rc): $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'PASS: every asset' || { echo "self-test FAILED: the passing run did not say PASS: $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
+  grep -q 'release download' "$d/calls.log" 2>/dev/null || { echo "self-test FAILED: the passing run never asked gh to download the release"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '(2 of them)' || { echo "self-test FAILED: the PASS line does not report the two assets it read: $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
+  # The other direction: the same run against a gh that downloads nothing must not reach PASS, or the PASS
+  # would be about the manifest alone rather than about the bytes on the release.
+  out2=$(STUB_CALLS="$d/calls2.log" STUB_FIXTURES="$d/nothing-here" PATH="$d/bin:$PATH" bash "$0" selftest-tag manifest.json --repo o/n --attempts 1 2>&1); rc2=$?
+  [ $rc2 -ne 0 ] || { echo "self-test FAILED: a release that downloaded nothing passed anyway: $(printf '%s' "$out2" | tail -1)"; fails=$((fails+1)); }
+  printf '%s' "$out2" | grep -q 'PASS: every asset' && { echo "self-test FAILED: a release that downloaded nothing printed PASS"; fails=$((fails+1)); }
+
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: matching assets pass, a wrong hash fails naming the asset, an absent asset fails saying why, an empty manifest is 'nothing to read' and never a pass"
+  echo "self-test passed: matching assets pass and the count is the number read, a wrong hash fails naming the asset, an absent asset fails saying why, an empty manifest is 'nothing to read' and never a pass, a real download through gh reaches PASS and a download that produced nothing does not"
   return 0
 }
 
