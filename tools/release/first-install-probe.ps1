@@ -113,6 +113,12 @@ $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | F
 $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
 $baselinePrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 $baselinePf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$script:baselineElsewhere = @(
+  foreach ($root in @("$env:LOCALAPPDATA", "$env:APPDATA", "$env:ProgramData")) {
+    if (-not $root) { continue }
+    foreach ($d in @(Get-ChildItem $root -ErrorAction SilentlyContinue | Where-Object { $_.PSIsContainer })) { $d.FullName }
+  }
+)
 $uninstallRoots = @(
   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -139,13 +145,25 @@ function Get-InstallDiff {
       foreach ($lab in $labels) { if ($e.DisplayName -like "*$lab*") { $newUninst += $e.DisplayName; break } }
     }
   }
+  # The verdict above is deliberately narrow - an executable in a program folder - but the listing is not:
+  # an installer that writes somewhere else and puts no program in a program folder is exactly the case this
+  # probe has to be able to describe, and on 11 December it could only say "installed False".
+  $elsewhere = @()
+  foreach ($root in @("$env:LOCALAPPDATA", "$env:APPDATA", "$env:ProgramData")) {
+    if (-not $root) { continue }
+    foreach ($d in @(Get-ChildItem $root -ErrorAction SilentlyContinue | Where-Object { $_.PSIsContainer })) {
+      if ($d.FullName -eq $programsRoot) { continue }
+      if ($script:baselineElsewhere -notcontains $d.FullName) { $elsewhere += $d.FullName }
+    }
+  }
   $what = @()
   if ($newPrograms.Count) { $what += "new folder(s) under Programs: $($newPrograms.Name -join ', ')" }
   if ($newPf.Count) { $what += "new folder(s) under Program Files: $($newPf.Name -join ', ')" }
   if ($exes.Count) { $what += "new .exe: $($exes.Name -join ', ')" }
   if ($namedKeys.Count) { $what += "new registry key: $($namedKeys -join ', ')" }
   if ($newUninst.Count) { $what += "uninstall entry naming the product: $($newUninst -join ', ')" }
-  if (-not $what.Count) { $what += "nothing new under $($programsRoot) or $env:ProgramFiles, no new Software key naming the product, no uninstall entry naming it" }
+  if ($elsewhere.Count) { $what += "new folder(s) elsewhere: $($elsewhere -join ', ')" }
+  if (-not $what.Count) { $what += "nothing new under $($programsRoot) or $env:ProgramFiles, no new folder under LOCALAPPDATA, APPDATA or PROGRAMDATA, no new Software key naming the product, no uninstall entry naming it" }
   [pscustomobject]@{ Found = ($null -ne $found); What = ($what -join '; '); FoundPath = $(if ($found) { $found.FullName } else { '' }); NewDirs = $newDirs }
 }
 
@@ -274,7 +292,8 @@ for ($n = 1; $n -le $Attempts; $n++) {
   $crashed = ($code -ne 0) -or ($fault -ne '') -or ($dumps -gt 0)
   $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; settle = $settled.Waited; version = $gotVersion; versionUnreadable = $versionUnreadable; found = $foundPath; dumps = $dumps; fault = $fault; crashed = $crashed }
   Say ("attempt {0}: exit {1}, {2} s, installed {3} after {4} s{5}, new dumps {6}{7}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $settled.Waited, $(if ($ExpectVersion) { " (version '$gotVersion', wanted '$ExpectVersion')" } else { '' }), $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
-  if (-not $installed) { Say ("  what was seen: " + $settled.Evidence.What) }
+  if ($settled.Evidence.FoundPath) { Say ("  install path: " + $settled.Evidence.FoundPath) }
+  Say ("  what was seen: " + $settled.Evidence.What)
 }
 Clear-AppState
 
