@@ -35,6 +35,89 @@ command -v jq >/dev/null 2>&1 || { echo "version-has-release: jq is not on PATH,
 
 TAG="${PRODUCT}-android-v${VERSION}"
 
+# The payload releases published before the version was written into the record, enumerated rather than
+# counted. A count is a number that is right the day it is written and drifts upward, which is exactly how
+# the 60-release bound got here: it was correct when it was chosen, and it turned a deploy into a permanent
+# could-not-look when LUCID passed it. This list is the only excuse for a record that names no version, it
+# only ever shrinks, and it is data about the past rather than a rule about the future.
+#
+# Read on 2026-12-11 from every published payload release in aethongroup/aethon-desktop: 183 published
+# payloads, 103 of them naming no version. Thirty-three LUCID ones were then backfilled from their own
+# manifests, which leaves 70 here: the thirteen LUCID records whose manifest carries a build counter or no
+# manifest at all, and the older records of the other products, which this change does not touch.
+UNREADABLE_PAYLOADS='
+lucid-android-payload-v63
+lucid-android-payload-v64
+lucid-android-payload-v65
+lucid-android-payload-v67
+lucid-android-payload-v70
+lucid-android-payload-v71
+lucid-android-payload-v72
+lucid-payload-v62
+lucid-payload-v63
+lucid-payload-v64
+lucid-payload-v65
+lucid-payload-v67
+lucid-payload-v70
+lucid-payload-v71
+lucid-payload-v72
+lucid-payload-v72b
+lucid-payload-v73
+lucide-payload-v834
+lucide-payload-v838
+lucide-payload-v839
+cortex-payload-v3162aca
+cortex-payload-v49dde92
+prism-payload-v100
+prism-payload-v101
+prism-payload-v102
+prism-payload-v103
+prism-payload-v104
+prism-payload-v105
+prism-payload-v106
+prism-payload-v107
+prism-payload-v108
+prism-payload-v109
+prism-payload-v110
+prism-payload-v111
+prism-payload-v112
+prism-payload-v114
+prism-payload-v115
+prism-payload-v116
+prism-payload-v117
+prism-payload-v118
+prism-payload-v119
+prism-payload-v120
+prism-payload-v121
+prism-payload-v122
+prism-payload-v125
+prism-payload-v126
+prism-payload-v127
+prism-payload-v128
+prism-payload-v129
+prism-payload-v130
+prism-payload-v133
+prism-payload-v134
+prism-payload-v138
+prism-payload-v139
+prism-payload-v140
+prism-payload-v141
+prism-payload-v154
+prism-payload-v155
+prism-payload-v156
+prism-payload-v159
+prism-payload-v160
+prism-payload-v161
+prism-payload-v89
+prism-payload-v93
+prism-payload-v94
+prism-payload-v95
+prism-payload-v96
+prism-payload-v97
+prism-payload-v98
+prism-payload-v99
+'
+
 # Which platforms carry a build at this version. Three separate facts, printed on every run whether the
 # verdict is pass or refuse: a version with a payload and no APK is a real state, and the 9 December
 # failure was a state nobody could see rather than a state nobody had.
@@ -82,20 +165,40 @@ judge() { # version tag repo product
   # published payloads and every call became COULD NOT LOOK, so the LUCID web deploy could not answer its
   # own question. The version is in the record, so one list call answers it and there is no bound left to
   # outgrow.
-  local pl_ver="" pl_total pl_unread pl_versions
-  pl_versions=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-payload-v" '
+  local pl_ver="" pl_rows pl_total pl_in_set=0 pl_outside="" pl_stale="" pl_tag pl_v
+  pl_rows=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-payload-v" '
     [ .[] | select(.draft==false) | select(.tag_name|test($p))
-      | ( (.body // "")
+      | [ .tag_name, ( (.body // "")
           | ( (try (capture("version (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
               // (try (capture("Payload for [A-Za-z]+ (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
-              // "unknown" ) ) ] | .[]')
-  pl_total=$(printf '%s' "$pl_versions" | grep -c . || true)
-  pl_unread=$(printf '%s' "$pl_versions" | grep -c '^unknown$' || true)
-  if printf '%s\n' "$pl_versions" | grep -qx -- "$version"; then pl_ver="$version"; fi
-  # A record written before the version was in the body cannot answer, and saying so is the only honest
-  # answer: it is not a "no" about the release and it is not a pass.
-  if [ -z "$pl_ver" ] && [ "${pl_unread:-0}" -gt 0 ]; then
-    echo "COULD NOT LOOK: ${pl_unread} of ${pl_total} published $product payload releases do not name a version in their release record, so whether one carries $version was not measured"
+              // "unknown" ) ) ] | @tsv ] | .[]')
+  pl_total=$(printf '%s' "$pl_rows" | grep -c . || true)
+  while IFS=$'\t' read -r pl_tag pl_v; do
+    [ -n "${pl_tag:-}" ] || continue
+    if printf '%s\n' "$UNREADABLE_PAYLOADS" | grep -qx -- "$pl_tag"; then in_set=yes; else in_set=no; fi
+    if [ "$pl_v" = "unknown" ]; then
+      if [ "$in_set" = yes ]; then pl_in_set=$((pl_in_set+1)); else pl_outside="$pl_outside $pl_tag"; fi
+    else
+      [ "$in_set" = yes ] && pl_stale="$pl_stale $pl_tag"
+      [ "$pl_v" = "$version" ] && pl_ver="$version"
+    fi
+  done <<PAYLOAD_ROWS
+$pl_rows
+PAYLOAD_ROWS
+  # A record outside the set that names no version was published by current code, which writes one: that is
+  # a defect in the publish step, not an excuse to widen the set.
+  if [ -n "$pl_outside" ]; then
+    echo "FAIL: published $product payload releases name no version in their record and are not among the ones that predate the convention:$pl_outside. The publish step writes the version into the release body; a record without one means it did not, so fix the record rather than adding it to the list."
+    return 1
+  fi
+  # A set member that now names a version means the list is stale, and a stale excuse is one somebody will
+  # trust for a record that is no longer in the state it describes.
+  if [ -n "$pl_stale" ]; then
+    echo "FAIL: the list of payload releases that predate the version convention is stale: these now name a version and must come out of it:$pl_stale"
+    return 1
+  fi
+  if [ -z "$pl_ver" ] && [ "${pl_in_set:-0}" -gt 0 ]; then
+    echo "COULD NOT LOOK: ${pl_in_set} published $product payload releases predate the version being written into the record, and they are named in this check, so whether one carries $version was not measured"
     return 3
   fi
 
@@ -184,17 +287,23 @@ EOF
   mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"body":"Payload for lucid 1.10.9, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload at a different version is not a pass -> $rc"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload no, android no, windows no' /tmp/vhr.out || { echo "FAIL the refusal names all three platforms as absent (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
-  # A record written before the version was in the body cannot answer, and the honest answer is could-not-look
-  # naming how many of how many, not a silent "no" about the release.
+  # Three outcomes for a record that names no version, and the list is the only excuse. lucide-payload-v839
+  # is in the list; lucid-payload-v880 is not.
+  mkstub '[{"tag_name":"lucide-payload-v839","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 3 ] || { echo "FAIL a listed record that names no version is COULD-NOT-LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q '1 published lucid payload releases predate the version' /tmp/vhr.out || { echo "FAIL the could-not-look says how many listed records could not answer (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-payload-v880","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 3 ] || { echo "FAIL a payload record with no version is COULD-NOT-LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q '1 of 1 published lucid payload releases do not name a version' /tmp/vhr.out || { echo "FAIL the could-not-look names how many records could not answer (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a record outside the list that names no version is a red -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'not among the ones that predate the convention: lucid-payload-v880' /tmp/vhr.out || { echo "FAIL the red names the tag that should have carried a version (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  mkstub '[{"tag_name":"lucide-payload-v839","draft":false,"body":"Payload for lucid 1.10.10, packed from lucid-web in this repo."}]' '' ''
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a listed record that now names a version is a stale-list red -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'stale: these now name a version' /tmp/vhr.out || { echo "FAIL the stale red says the list must shrink (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-desktop-v1.10.10","draft":false,"assets":[{"name":"LUCID-Setup-1.10.10.exe"}]}]' '' ''
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a windows release alone is not a pass -> $rc"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a record with no version is COULD-NOT-LOOK and says how many, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is COULD-NOT-LOOK, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
   exit 0
 fi
 
