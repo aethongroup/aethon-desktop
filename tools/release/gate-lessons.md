@@ -1167,8 +1167,13 @@ survives from one line to the next, and no `set -e` either. The shape that kills
 Run 48806892591 is the certainty, not the suspicion. Its emulator step concluded SUCCESS and its own log carries
 the app-level verdict `FAIL: the tap on the first surah left the Quran index on screen ... That is a finding about
 the app`. Three lines above it the action printed its command: `/usr/bin/sh -c exit $rc`, and the line before that
-printed `reciter-proof exit ` with the value missing. `.github/workflows/nur-reciter-proof.yml` still carries this
-shape at lines 101-102, so a real finding about the app was reported as a pass.
+printed `reciter-proof exit ` with the value missing, so a real finding about the app was reported as a pass.
+
+That file has since been fixed the way this lesson recommends: 0cdbdf82d moved the collection into
+`nur-android-src/gate/reciter-proof-run.sh`, called on one line, so the step's exit code is the proof's own. That
+lane reached the same diagnosis independently and found a second defect underneath it - the selector matched the
+list container rather than a row, so the tap landed at the top of a 9,300px element and the index never changed,
+which is why the proof was printing FAIL in the first place.
 
 The fix is to stop relying on shell state across lines: put the collection in a script file and call it on one
 line, so the step's exit code is the proof's own. If the block must stay inline, one `sh -c` call holding the whole
