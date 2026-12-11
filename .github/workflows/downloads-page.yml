@@ -986,38 +986,19 @@ jobs:
   # rebuild, for two reasons: the generation that quarantined the row is still worth publishing (every
   # other row in it is fresh), and the run still has to end red with the row named.
   #
-  # It also stops the queue. Measured 2026-12-10: three runs failed on one row and four more sat queued
-  # behind them, each of which would have measured the same feed state and failed the same way. One
-  # attempt per feed state is enough, so the runs still queued when this one finishes are cancelled and
-  # named. Nothing that has started is cancelled: it is already measuring.
+  # It used to stop the queue by cancelling every run still queued behind it. That is gone as of
+  # 2026-12-11, and the reason is the measurement: with a queue over a hundred deep, a cancelling run
+  # cleared the pending regenerations and then failed itself, so the feed it was quarantining for was
+  # never written by anyone. Cancelling the queue is not a cap, it is a way to end with no run at all.
+  # Nothing cancels now: runs queue serially and the last one wins, which is the one with the newest
+  # releases anyway. The cap moved to the trigger - feed-freshness.yml does not dispatch when a
+  # regeneration is already queued or running.
   quarantine:
     needs: [decide, page, deploy, site]
     if: always() && needs.page.outputs.quarantined != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: "One attempt per feed state: cancel what is still queued behind this one"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -uo pipefail
-          total=0
-          for status in queued pending waiting; do
-            # pagination-cap-ok: this is a queue, not a history. A hundred queued runs of one workflow is
-            # already the defect this job exists to stop; the first page is the whole of it.
-            ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?status=${status}&per_page=50" \
-              --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" 2>/dev/null || true)
-            for id in $ids; do
-              if gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null 2>&1; then
-                echo "cancelled ${status} run ${id}"
-                total=$((total + 1))
-              else
-                echo "could not cancel ${status} run ${id}; it may have started, and leaving it is safer than guessing"
-              fi
-            done
-          done
-          echo "cancelled ${total} run(s) still queued behind this feed state"
-
       - name: Fail, naming the quarantined rows
         env:
           Q: ${{ needs.page.outputs.quarantined }}
