@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-// Rebuild the console Worker from src/ and prove it is the exact script Cloudflare runs.
+// Join src/ into the Worker the deploy bundles, and say plainly what that join is.
 //
-// src/ is NOT a prettified source tree. The live Worker was bundled by a tool whose source map was never
-// stored, so a reformatted copy could never reproduce the deployed bytes - and a copy that does not
-// reproduce them is another thing that drifts. What src/ holds is the deployed script itself, split at
-// real top-level boundaries (every `function`, `const`, `class` and the sourceMappingURL trailer). The
-// build joins those files back in name order with one newline between them and refuses to write anything
-// unless the result is byte-identical to the provenance record.
+// src/ holds the SOURCES the deploy bundles - not the script Cloudflare serves. The deployed script is
+// wrangler's esbuild bundle of this join, and the bundle is not a function of the split: joining the files
+// back cannot reproduce it, because esbuild renames, wraps and inlines on the way out. An earlier version of
+// this header claimed src/ held "the deployed script itself, split at real top-level boundaries", and that
+// sentence is why a comparison against the served bytes looked sound for weeks while it compared a source
+// join to a bundle. A false claim in a comment is worse than a missing one: it stops the next person
+// checking.
+//
+// So the join is checked against the record only as a note. The comparison that matters is the BUNDLE
+// against what the provider serves, and it lives in the workflow step after this one.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
