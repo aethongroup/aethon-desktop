@@ -104,6 +104,15 @@ jobs:
     if: ${{ github.event_name != 'schedule' || needs.decide.outputs.differs == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The comment above the decide job says the workflow grants actions: write because this job
+    # dispatches the page regeneration. Nothing did: there is no workflow-level permissions block, so
+    # the token arrived read-only and the dispatch answered "HTTP 403: Resource not accessible by
+    # integration" on every run - measured 2026-12-12 on run 48891593773, step "The static sidecar,
+    # regenerated here and made to agree". Granted here, on the one job that dispatches, and nowhere
+    # else.
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
