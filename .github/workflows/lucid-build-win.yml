@@ -191,7 +191,10 @@ jobs:
           EXE=0; APP=0; DEB=0
           # The wait is a script so that a sibling that has already failed stops it at once instead of
           # being polled for 45 minutes: a failed job does not un-fail (tools/release/publish-wait.sh).
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --siblings lucid-build-mac.yml,lucid-build-linux.yml || exit 1
+          # It is also bounded by this job's own timeout-minutes (40) minus two minutes, because a wait
+          # longer than the job is a wait that gets cut off mid-line and reports nothing: run 48667566933
+          # died at 40m13s and the log never said which leg had failed nineteen minutes earlier.
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --job-budget-seconds 2400 --siblings lucid-build-mac.yml,lucid-build-linux.yml || exit 1
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           echo "$TAG is published"
       - name: Ask the download feed to rebuild

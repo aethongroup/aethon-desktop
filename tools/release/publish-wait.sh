@@ -6,18 +6,56 @@
 # already failed is not: a failed job does not un-fail, and the loop then ends in silence after 45 minutes
 # instead of saying what is wrong. Run 48703631714 sat in exactly that shape.
 #
-# Three outcomes, and the message says which:
+# Four outcomes, and the message says which:
 #   all needed assets present      -> exit 0, the caller publishes
 #   a sibling concluded failure    -> exit 1 immediately, naming its run id and conclusion
+#   the job's own budget ran out   -> exit 1, printing what was still missing, before GitHub cuts the log
 #   checks exhausted, nobody red   -> exit 1, printing the asset state and any sibling that never started
 # A sibling with no run since this one started is a different condition from a red one, and it is printed
 # as such ("has not started") rather than being read as a failure.
 #
+# The budget bound exists because of run 48667566933: 90 checks x 30s is 45 minutes of waiting inside a
+# job with timeout-minutes: 40, so the wait could never reach its own FAIL line. GitHub killed the job at
+# 40m13s and the log ended mid-wait, saying nothing about the Linux leg that had failed nineteen minutes
+# earlier. The annotation says "exceeded the maximum execution time"; the runs API says "cancelled", and
+# reading the second as a person cancelling it cost an hour tonight. --job-budget-seconds is the
+# workflow's own timeout-minutes in seconds; the wait stops itself a --reserve-seconds before that, so
+# the reason is printed by this script rather than being cut off with the job.
+#
 # usage: publish-wait.sh --tag TAG --need .exe,.AppImage,.deb [--checks 90] [--interval 30]
 #                        [--siblings lucid-build-mac.yml,lucid-build-linux.yml] [--since ISO8601]
+#                        [--job-budget-seconds 2400] [--reserve-seconds 120]
+#                        publish-wait.sh --self-test
 set -uo pipefail
 
-tag=""; need=""; checks=90; interval=30; siblings=""; since=""
+# The wait's own bound. The deadline is the run's own start plus the job's budget, minus a reserve that
+# leaves room for the lines this script prints and for the caller's publish step: a check that runs out
+# of time must still be able to say so. No budget means no bound, which is what an interactive run wants.
+deadline_for() { # start_epoch budget reserve -> epoch on stdout, empty when there is no bound
+  awk -v s="$1" -v b="$2" -v r="$3" 'BEGIN { if (b == "" || b+0 <= 0) { print ""; exit } d = s + b - r; if (d < s) d = s; printf "%.0f\n", d }'
+}
+wait_expired() { # now deadline -> 0 (keep waiting) or 1 (out of time); no deadline never expires
+  awk -v n="$1" -v d="$2" 'BEGIN { if (d == "") { print 0; exit } print (n+0 >= d+0) ? 1 : 0 }'
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  # Four planted cases, including the one that can only fail: a bound that never expires is the same
+  # defect as a check that cannot fail, so the expired case is asserted to be expired.
+  st=0
+  d="$(deadline_for 1000 2400 120)"
+  [ "$d" = "3280" ] || { echo "self-test FAIL: deadline_for 1000 2400 120 gave '$d', wanted 3280"; st=1; }
+  [ "$(wait_expired 3279 "$d")" = "0" ] || { echo "self-test FAIL: one second before the deadline was treated as expired"; st=1; }
+  [ "$(wait_expired 3280 "$d")" = "1" ] || { echo "self-test FAIL: the deadline itself was not treated as expired"; st=1; }
+  [ "$(wait_expired 999999 "$(deadline_for 1000 "" 120)")" = "0" ] || { echo "self-test FAIL: no budget given, and the wait still expired"; st=1; }
+  d2="$(deadline_for 1000 60 120)"
+  [ "$d2" = "1000" ] || { echo "self-test FAIL: a reserve larger than the budget gave '$d2', wanted the start itself"; st=1; }
+  [ "$(wait_expired 1000 "$d2")" = "1" ] || { echo "self-test FAIL: a reserve larger than the budget did not expire at once"; st=1; }
+  [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), and an unbounded wait never expires"
+  exit "$st"
+fi
+
+
+tag=""; need=""; checks=90; interval=30; siblings=""; since=""; budget=""; reserve=120""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) tag="$2"; shift 2 ;;
@@ -26,6 +64,8 @@ while [ $# -gt 0 ]; do
     --interval) interval="$2"; shift 2 ;;
     --siblings) siblings="$2"; shift 2 ;;
     --since) since="$2"; shift 2 ;;
+    --job-budget-seconds) budget="$2"; shift 2 ;;
+    --reserve-seconds) reserve="$2"; shift 2 ;;
     *) echo "FAIL: unknown argument $1"; exit 1 ;;
   esac
 done
@@ -42,6 +82,23 @@ if [ -z "$since" ]; then
     since="$(gh run view "$GITHUB_RUN_ID" --repo "$repo" --json createdAt --jq .createdAt 2>/dev/null || true)"
   fi
   [ -n "$since" ] || since="1970-01-01T00:00:00Z"
+fi
+start_epoch="$(date -u -d "$since" +%s 2>/dev/null || echo 0)"
+# A bound measured from 1970 is not a bound: when the run's own start could not be read, the wait runs
+# unbounded and says so, rather than failing at once on an arithmetic artefact of an empty read.
+if [ -n "$budget" ] && [ "$start_epoch" -le 0 ]; then
+  echo "publish-wait: no bound, because this run's createdAt could not be read (since=$since); --checks is the only limit"
+  budget=""
+fi
+deadline="$(deadline_for "$start_epoch" "$budget" "$reserve")"
+if [ -n "$deadline" ]; then
+  left=$(( deadline - $(date -u +%s) ))
+  if [ "$left" -le 0 ]; then
+    echo "FAIL: the job's own budget is already spent (start $since, budget ${budget}s, reserve ${reserve}s), so this wait would be cut off with the job and say nothing."
+    echo "      Nothing is published; the release stays a draft. Fix the leg that is slow, or raise timeout-minutes and this budget together."
+    exit 1
+  fi
+  echo "publish-wait: stopping itself by $(( deadline )) (epoch), which is $(( left ))s from now, so the job's own timeout never cuts the log off mid-wait"
 fi
 echo "publish-wait: tag=$tag need=$need watching since $since; siblings=${siblings:-none}"
 
@@ -82,8 +139,20 @@ for i in $(seq 1 "$checks"); do
     done
   fi
 
-  echo "waiting for:$missing (check $i/$checks)"
-  sleep "$interval"
+  if [ -n "$deadline" ]; then
+    now="$(date -u +%s)"
+    if [ "$(wait_expired "$now" "$deadline")" = "1" ]; then
+      echo "FAIL: out of time, not out of checks. Still missing:${missing} after $(( now - start_epoch ))s of the job's ${budget}s budget."
+      echo "      Stopping here so this line exists: the job's own timeout would have cut the log off mid-wait and said nothing."
+      echo "      The release is left as a draft so nothing half-served is published."
+      exit 1
+    fi
+    nap=$(( deadline - now )); [ "$nap" -gt "$interval" ] && nap="$interval"; [ "$nap" -lt 1 ] && nap=1
+  else
+    nap="$interval"
+  fi
+  echo "waiting for:$missing (check $i/$checks${deadline:+, $(( deadline - $(date -u +%s) ))s left in the job})"
+  sleep "$nap"
 done
 
 echo "FAIL: $tag never received every platform's asset in $checks checks; missing:$missing"
