@@ -119,7 +119,16 @@ ipcMain.handle('app:open', (ev, u) => {
 // away and the window is shown anyway, because an opening screen that delays a product is worse than
 // no opening screen.
 const SPLASH_CAP_MS = 2500;
+// The opening screen shows for at least this long, and never delays a product by more than this.
+//
+// The first version dropped it the moment the page had painted, which on a local page is under one
+// frame - so on the path every real product takes, the thing the owner asked for was never seen. A
+// splash that only appears on a slow machine is not a feature. 400ms is below the point where a person
+// feels they are waiting, and long enough that the mark is seen; a slower page keeps it as long as it
+// needs, up to the cap above.
+const SPLASH_MIN_MS = 400;
 let splash = null;
+let splashShownAt = 0;
 
 function showSplash() {
   // A packaged page, not a data: URL. The data URL did not render at all - run 48760922632 captured a
@@ -146,7 +155,9 @@ function showSplash() {
     center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  splash.once('ready-to-show', () => { if (splash && !splash.isDestroyed()) splash.show(); });
+  splash.once('ready-to-show', () => {
+    if (splash && !splash.isDestroyed()) { splash.show(); splashShownAt = Date.now(); }
+  });
   splash.webContents.on('did-finish-load', () => {
     splash.webContents.executeJavaScript(
       "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
@@ -222,7 +233,18 @@ function create() {
     console.log('page console [' + level + '] ' + source + ':' + line + ' ' + message);
   });
   win.webContents.on('did-finish-load', () => console.log('page finished loading'));
-  win.once('ready-to-show', () => { if (!win.isDestroyed()) win.show(); setImmediate(dropSplash); });
+  // The handover waits out the minimum, then shows the page and drops the splash on the next tick, so
+  // the screen goes from the mark to the page with nothing between them.
+  const handover = () => {
+    const held = splashShownAt ? Date.now() - splashShownAt : SPLASH_MIN_MS;
+    const wait = Math.max(0, SPLASH_MIN_MS - held);
+    setTimeout(() => {
+      if (win.isDestroyed()) return;
+      win.show();
+      setImmediate(dropSplash);
+    }, wait);
+  };
+  win.once('ready-to-show', handover);
   // The cap. A page that never paints still gets a window, because a splash that waits forever is a
   // product that never opens.
   const cap = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); setImmediate(dropSplash); }, SPLASH_CAP_MS);
