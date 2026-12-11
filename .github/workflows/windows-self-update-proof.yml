@@ -127,6 +127,16 @@ jobs:
           if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
           else { Write-Host ("the app exited {0} s after the press" -f [int]((Get-Date) - $p.StartTime).TotalSeconds) }
 
+      - name: The app's own update log, whatever happened
+        # The press step can fail before the log is ever read - it did on the first run of this file, and the
+        # run then said only "no notice appeared", which is the one thing the log would have explained.
+        if: always()
+        shell: pwsh
+        run: |
+          $p = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
+          if (Test-Path $p) { Write-Host "--- $p"; Get-Content $p | ForEach-Object { Write-Host ("  " + $_) } }
+          else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
+
       - name: What the updater did, and the version after
         shell: pwsh
         run: |
