@@ -24,6 +24,12 @@ name: Published Windows installers - silent install (diagnostic)
 # not move this job back to windows-latest for tidiness; if the image has to change, measure the installer
 # on the new one first and write the result here.
 #
+# One machine per shape. The first version measured /S and then /S /D on the same machine, cleaning up
+# between them, and run 48775241909 reported four products as "neither" whose own /S column showed three
+# executables appearing - a label contradicted by the numbers beside it. Two shapes measured in sequence
+# are not two clean machines, and a table built that way is a claim about the harness. Each shape now runs
+# on a runner that has never seen the product, and the two are joined only at the end.
+#
 # Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
 # folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
 # the feed's hash.
@@ -50,6 +56,12 @@ jobs:
     # would be a green about an image where the product does not install. See the header.
     runs-on: windows-2022
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # A: /S alone, B: /S /D=<path>. One shape per machine, because the two measured in sequence on one
+        # machine is not the same measurement - see the header.
+        shape: [A, B]
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -205,35 +217,77 @@ jobs:
             $result
           }
 
+          $shape = "${{ matrix.shape }}"
           $results = @()
           foreach ($k in ($targets.Keys | Sort-Object)) {
             $t = $targets[$k]
-            Write-Host ("=== {0} {1}  sha {2}" -f $k, $t.version, $t.sha)
+            Write-Host ("=== {0} {1}  sha {2}  shape {3}" -f $k, $t.version, $t.sha, $shape)
             $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
-            $a = TryInstall $t.path '/S'
-            Write-Host ("  A /S alone:              exit {0}, {1} exe(s) appeared" -f $a.exit, $a.count)
-            $b = TryInstall $t.path "/S /D=$target"
-            Write-Host ("  B /S /D=<path> unquoted: exit {0}, {1} exe(s) appeared" -f $b.exit, $b.count)
-            if ($b.count -gt 0) { Write-Host ("     " + $b.exes) }
-            $state = if ($a.count -gt 0 -and $b.count -gt 0) { 'both' } elseif ($a.count -eq 0 -and $b.count -gt 0) { 'only /D' } else { 'neither' }
-            Write-Host ("  state: {0}" -f $state)
-            $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); state = $state; exitA = $a.exit; countA = $a.count; exitB = $b.exit; countB = $b.count }
+            if ($shape -eq 'A') { $argline = '/S' } else { $argline = "/S /D=$target" }
+            $r = TryInstall $t.path $argline
+            Write-Host ("  {0}: exit {1}, {2} exe(s) appeared" -f $argline, $r.exit, $r.count)
+            if ($r.count -gt 0) { Write-Host ("     " + $r.exes) }
+            $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); shape = $shape; exit = $r.exit; count = $r.count; exes = $r.exes }
             Remove-Item $t.path -Force -ErrorAction SilentlyContinue
           }
-
-          Write-Host ''
-          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exes')
-          foreach ($r in $results) {
-            Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.countB)
-          }
-          $both = @($results | Where-Object { $_.state -eq 'both' })
-          $onlyD = @($results | Where-Object { $_.state -eq 'only /D' })
-          $neither = @($results | Where-Object { $_.state -eq 'neither' })
-          Write-Host ("measured {0}: installs both ways {1}, silent no-op unless a folder is named {2}, installs neither way {3}" -f $results.Count, $both.Count, $onlyD.Count, $neither.Count)
-          if ($onlyD.Count -gt 0) { Write-Host ("only /D: " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          $results | ConvertTo-Json -Depth 4 | Set-Content "silent-$shape.json"
+          Write-Host ("shape {0}: measured {1} installer(s), each on this machine for the first time" -f $shape, $results.Count)
           if ($unmeasured.Count -gt 0) { Write-Host ("NOT MEASURED: " + ($unmeasured -join ', ') + " - no installer was read for these, so nothing about their silent install is known"); exit 3 }
           if ($results.Count -eq 0) { Write-Host "NOT MEASURED: no installer was downloaded, so nothing about silent install was read here"; exit 3 }
-          if ($neither.Count -gt 0) {
-            throw ("these installers exit without installing anything even when told where to go: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
+      - name: Keep this shape's numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: silent-shape-${{ matrix.shape }}
+          path: silent-${{ matrix.shape }}.json
+          if-no-files-found: warn
+
+  # The two shapes are joined here and nowhere else: a state is a fact about both machines, so it is read
+  # once both have reported rather than inferred inside either.
+  join:
+    needs: silent
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: silent-shape-*
+          path: shapes
+      - name: Join the two shapes into one state per product
+        shell: pwsh
+        run: |
+          $rows = @{}
+          foreach ($f in @(Get-ChildItem -Recurse -Filter 'silent-*.json' shapes)) {
+            foreach ($r in @(Get-Content $f.FullName -Raw | ConvertFrom-Json)) {
+              if (-not $rows.ContainsKey($r.product)) {
+                $rows[$r.product] = [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; exitA = ''; countA = ''; exitB = ''; countB = '' }
+              }
+              if ($r.shape -eq 'A') { $rows[$r.product].exitA = $r.exit; $rows[$r.product].countA = $r.count }
+              else { $rows[$r.product].exitB = $r.exit; $rows[$r.product].countB = $r.count }
+            }
           }
+          if ($rows.Count -eq 0) { Write-Host "COULD-NOT-RUN: neither shape reported any product, so no state was read"; exit 3 }
+          $out = @()
+          foreach ($k in ($rows.Keys | Sort-Object)) {
+            $r = $rows[$k]
+            # Four states, because there are four things that can happen. "neither" used to absorb
+            # "installs with /S alone but not when a folder is named", and run 48775241909 reported four
+            # products that way whose own /S column showed three executables appearing.
+            $state = if ($r.countA -gt 0 -and $r.countB -gt 0) { 'both' }
+                     elseif ($r.countA -eq 0 -and $r.countB -gt 0) { 'only /D' }
+                     elseif ($r.countA -gt 0 -and $r.countB -eq 0) { 'only /S' }
+                     else { 'neither' }
+            $out += [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; state = $state; exitA = $r.exitA; countA = $r.countA; exitB = $r.exitB; countB = $r.countB }
+          }
+          Write-Host ''
+          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exit','/D exes')
+          foreach ($r in $out) { Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.exitB, $r.countB) }
+          $both = @($out | Where-Object { $_.state -eq 'both' })
+          $onlyD = @($out | Where-Object { $_.state -eq 'only /D' })
+          $onlyS = @($out | Where-Object { $_.state -eq 'only /S' })
+          $neither = @($out | Where-Object { $_.state -eq 'neither' })
+          Write-Host ("measured {0}: both ways {1}, only /S {2}, only /D {3}, neither {4}" -f $out.Count, $both.Count, $onlyS.Count, $onlyD.Count, $neither.Count)
+          if ($onlyD.Count -gt 0) { Write-Host ("only /D (a silent no-op unless the caller names a folder): " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($onlyS.Count -gt 0) { Write-Host ("only /S (installs unattended, leaves nothing when a folder is named): " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($neither.Count -gt 0) { throw ("these installers leave nothing either way, each measured on a machine that had never seen them: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
           Write-Host "every measured installer installs when its folder is named"
