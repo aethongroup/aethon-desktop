@@ -35,6 +35,13 @@ jobs:
                      "${base}/${id}") || code="000"
             size=$(stat -c%s /tmp/asset.bin 2>/dev/null || echo 0)
             printf '%-52s asset %-10s HTTP %-4s %s bytes\n' "$label" "$id" "$code" "$size"
+            if [ "$code" != "200" ]; then
+              # The body is where the API says what it objected to; a code alone is the defect this
+              # whole check exists to stop repeating.
+              echo "--- answer for ${id}:"
+              head -c 400 /tmp/asset.bin || true
+              echo
+            fi
             ASKED=$code
           }
           ask 824802027 'aethon-setup-kit-v3.tgz, in the draft build-sources release'
