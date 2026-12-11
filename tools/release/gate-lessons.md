@@ -912,3 +912,17 @@ row prints all three replies it compared so the next reader can see the mismatch
 The companion rule for harnesses: a check that opens its own connection writes through a writer for that
 connection. Three checks opened a fresh client and then wrote through the previous check's writer, whose app
 had been restarted, so they failed at Flush with "Cannot access a closed pipe" - a red about the harness.
+
+## A build that takes whatever main is cannot be evidence about the commit it names
+
+11 December. Run 48672252433 was dispatched on cd96c973 and could have shipped a tree committed seconds
+later: its checkout had no ref, so it took main at the moment the job started. It happened to build the
+right tree. Every report in this fleet that says "run N on commit X" leans on the tree being X, and an
+unpinned checkout makes that sentence a hope.
+
+Two things, and both are needed. Pin the checkout - `ref: ${{ github.sha }}`, which for a dispatch is the
+dispatched commit. And make the build say which tree it built, with tools/ci/assert-tree-sha.sh, so a
+reader does not have to trust the pin: the pin makes the tree right, the assertion makes the run say so.
+tools/ci/lint-build-checkout-pin.py holds the first half across the fleet, and a workflow that
+deliberately builds the newest tree says `# builds-main: <reason>` on the checkout so the difference is
+visible rather than accidental.
