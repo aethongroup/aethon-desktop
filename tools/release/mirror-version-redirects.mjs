@@ -1,23 +1,31 @@
 #!/usr/bin/env node
 /* Make datum-dl.pages.dev a mirror instead of a second opinion.
  *
- * Why this exists: the Pages project published its own /version/<product>/<os> and /sha256/... files
- * from the generated tree, so the static copy could disagree with the Worker - and on 2026-12-11 it
- * did: datum-dl answered eon 1.12.17 with a /gh proxy link while the app's own update host answered
- * 1.12.19 with the release asset. A person reading the site's copy was told an older version was
- * current, and the router's own deploy proof read the mirror and failed for it.
+ * Why this exists: the Pages project published its own /version/<product>/<os>, /sha256/... and
+ * /latest/... files from the generated tree, so the static copy could disagree with the Worker - and
+ * on 2026-12-11 it did: datum-dl answered eon 1.12.17 with a /gh proxy link while the app's own
+ * update host answered 1.12.19 with the release asset. A person reading the site's copy was told an
+ * older version was current, and the router's own deploy proof read the mirror and failed for it.
  *
  * The generator (tools/release/derive-downloads.mjs) still emits those files, and that file belongs
- * to another lane. This runs after generation and before the deploy: it puts two rules at the top of
- * the generated _redirects so the host answers those paths with a redirect to the Worker, which is
+ * to another lane. This runs after generation and before the deploy: it puts three rules at the top
+ * of the generated _redirects so the host answers those paths with a redirect to the Worker, which is
  * the only thing that knows what is current.
  *
- * A client that does not follow redirects now gets a 302 where it used to get JSON. Every /version
- * consumer we can read parses a body from a URL it was given, and the Android updaters hand their url
- * to DownloadManager, which follows redirects; the check for that is a real consumer read end to end,
- * not an assumption.
+ * /latest is a splat, not a line per product. The generated set wrote a line only for the products it
+ * happened to enumerate, and on 2026-12-11 the deployed mirror answered 404 for all of nur, orion,
+ * sentrix and stash, and for mac-arm64 and mac-x64 on every product - while the Worker answered 302
+ * for every one of the 94 paths. A missing line is indistinguishable from a broken product to
+ * whoever clicks the link, so the mirror now defers the whole shape to the Worker and keeps no
+ * per-product opinion about it.
  *
- * Usage: node tools/release/mirror-version-redirects.mjs --dir downloads [--worker URL]
+ * A client that does not follow redirects now gets a 302 where it used to get JSON. That was checked
+ * against shipped installers, not the source tree: LUCID 1.10.15 (net.fetch, fetch default follows),
+ * PRISM 1.0.122 and FORGE 1.0.31 (the 30x branch in the packaged main.js), FORGE android 1.0.31
+ * (setInstanceFollowRedirects in the shipped dex). NUR and ORION android poll the Worker directly,
+ * and every shell app gets its updateBase from assemble.mjs, which writes the Worker.
+ *
+ * Usage: node tools/release/mirror-version-redirects.mjs --dir downloads [--worker URL] [--self-test]
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -25,29 +33,78 @@ import path from 'node:path';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg('dir', 'downloads');
 const worker = (arg('worker', 'https://aethon-dl.aethongroup.workers.dev')).replace(/\/+$/, '');
-const file = path.join(dir, '_redirects');
 
+/* Pages answers the first matching rule, so these go first. The splat keeps the path, which is what
+   a mirror does: /version/eon/windows answers the Worker's /version/eon/windows. 302 and not 301,
+   because a permanent redirect in a client's cache would outlive the day the Worker moves. */
+const MARK = '# the mirror answers these from the Worker: it is the only thing that knows what is current';
+const rules = () => [
+  `/version/* ${worker}/version/:splat 302`,
+  `/sha256/* ${worker}/sha256/:splat 302`,
+  `/latest/* ${worker}/latest/:splat 302`,
+];
+const COVERED = /^\/(version|sha256|latest)\//;
+
+/* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
+   rules go in front of everything else. /dl is left alone - the generator's lines there point straight
+   at the release asset, which is the same place the Worker's /dl points. */
+export function applyRedirects(current) {
+  const lines = current.split('\n');
+  const kept = lines.filter((l) => !COVERED.test(l) && l !== MARK);
+  const stale = lines.filter((l) => COVERED.test(l));
+  const body = [MARK, ...rules(), ...kept].join('\n');
+  return { body: body.endsWith('\n') ? body : body + '\n', stale };
+}
+
+function selfTest() {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
+  const fixture = [
+    '# Generated by tools/release/derive-downloads.mjs. Do not edit: the publish step writes this.',
+    '/dl/lucid/windows https://github.com/aethongroup/aethon-desktop/releases/download/x/LUCID.Setup.exe 302',
+    '/latest/lucid/windows https://github.com/aethongroup/aethon-desktop/releases/download/x/LUCID.Setup.exe 302',
+    '/latest/lucid/mac-arm64 https://github.com/aethongroup/aethon-desktop/releases/download/x/LUCID.dmg 302',
+    '/version/lucid/windows /version/lucid/windows.json 200',
+    '/sha256/lucid/windows /sha256/lucid/windows.txt 200',
+    '/lucid/windows /latest/lucid/windows 301',
+  ].join('\n');
+  const { body, stale } = applyRedirects(fixture);
+  const out = body.split('\n');
+  ok(out[0] === MARK, 'the mark is the first line');
+  ok(out[1].startsWith('/version/* ') && out[1].endsWith(' 302'), '/version is a splat to the Worker');
+  ok(out[2].startsWith('/sha256/* '), '/sha256 is a splat to the Worker');
+  ok(out[3].startsWith('/latest/* ') && out[3].endsWith(' 302'), '/latest is a splat to the Worker, not a line per product');
+  ok(!out.some((l) => /^\/latest\/[a-z]/.test(l)), 'no per-product /latest line survives');
+  ok(!out.some((l) => /^\/(version|sha256)\/[a-z]/.test(l)), 'no per-product /version or /sha256 line survives');
+  ok(out.some((l) => l.startsWith('/dl/lucid/windows ')), '/dl is left to the generator');
+  ok(out.some((l) => l.startsWith('/lucid/windows /latest/lucid/windows 301')), 'a legacy 301 shape is not mistaken for a /latest rule');
+  ok(stale.length === 4, 'every covered line is counted as replaced (' + stale.length + ')');
+  const again = applyRedirects(body).body;
+  ok(again === body, 'running twice changes nothing');
+  ok((again.match(new RegExp(MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1, 'the mark appears once');
+  console.log(`\nself-test: ${n} checks passed`);
+}
+
+if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+
+const file = path.join(dir, '_redirects');
 if (!existsSync(file)) {
   console.error(`FAIL: ${file} does not exist, so there is nothing to put the mirror rules in front of. The generator must run first.`);
   process.exit(1);
 }
 
-/* Pages answers the first matching rule, so these go first. `/*` splat keeps the path, which is what
-   a mirror does: /version/eon/windows answers the Worker's /version/eon/windows. 302 and not 301,
-   because a permanent redirect in a client's cache would outlive the day the Worker moves. */
-const RULES = [
-  `/version/* ${worker}/version/:splat 302`,
-  `/sha256/* ${worker}/sha256/:splat 302`,
-];
-const MARK = '# the mirror answers these from the Worker: it is the only thing that knows what is current';
+const { body, stale } = applyRedirects(readFileSync(file, 'utf8'));
+writeFileSync(file, body);
 
-const current = readFileSync(file, 'utf8');
-const lines = current.split('\n');
-const kept = lines.filter((l) => !/^\/(version|sha256)\//.test(l) && l !== MARK);
-const body = [MARK, ...RULES, ...kept].join('\n');
-writeFileSync(file, body.endsWith('\n') ? body : body + '\n');
+/* Read back what was written. A rule that silently failed to land is the failure this whole file
+   exists to prevent, so the check is on the bytes on disk, not on the array we just built. */
+const written = readFileSync(file, 'utf8').split('\n');
+const missing = rules().filter((r) => written[1 + rules().indexOf(r)] !== r);
+if (written[0] !== MARK || missing.length) {
+  console.error('FAIL: the mirror rules did not land at the top of ' + file + (missing.length ? ': missing ' + missing.join(', ') : ''));
+  process.exit(1);
+}
 
 console.log(`mirror rules written to ${file}:`);
-for (const r of RULES) console.log('  ' + r);
-const stale = lines.filter((l) => /^\/(version|sha256)\//.test(l));
-if (stale.length) console.log(`  removed ${stale.length} rule(s) that answered those paths from the static tree`);
+for (const r of rules()) console.log('  ' + r);
+if (stale.length) console.log(`  replaced ${stale.length} generated rule(s) for those paths with the splats above`);
