@@ -196,24 +196,20 @@ jobs:
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PY
           cd ..
-          git config user.name 'Instinct CI'
-          git config user.email 'ci@datum.local'
-          git add ident-console/provenance.json
-          git commit -q -m "ident console: provenance records the bytes deploy run ${{ github.run_id }} shipped"
-          # This push carries GITHUB_TOKEN, so no push-triggered gate runs on the commit it lands. Ask
-          # whether the commit touches a path one of them watches and stop if it does, so a record write
-          # cannot become a way to move a watched file past its gate. Not yet proved inside Actions
-          # (2026-12-10, no token to dispatch with): the first real run of this workflow closes it, and the
-          # pass line names the 27 gates it read.
-          git fetch -q origin main
-          python3 tools/release/push-gate-paths.py --diff origin/main
-          for i in 1 2 3 4 5; do
-            if git push origin HEAD:main; then echo "record pushed: $bytes / $sha"; exit 0; fi
-            git pull --rebase --autostash origin main || true
-            sleep 5
-          done
-          echo "FAIL: the deployed bytes are $bytes / $sha and the record could not be written back; provenance.json on main is stale"
-          exit 1
+          # This job does not push the record itself. A push made with GITHUB_TOKEN starts no workflow run,
+          # so the 27 push-triggered gates would never see the commit that moves provenance.json - and the
+          # guard below, which asks whether the commit touches a path one of them watches, refused the push
+          # on 11 December with the script already uploaded and the record left stale.
+          #
+          # A dispatch is a run the gates can see, and it is triggered by the same credentials that just
+          # deployed. console-provenance-record.yml reads the deployed script from the Cloudflare API - the
+          # live script, not this build output, because they are different artifacts - and writes the record
+          # from what production actually serves.
+          gh workflow run console-provenance-record.yml \
+            --repo "$GITHUB_REPOSITORY" --ref main \
+            -f "deploy_run=${{ github.run_id }}"
+          echo "record write dispatched for deploy run ${{ github.run_id }}: this build is $bytes / $sha, and the dispatch records the live script"
+          exit 0
 
       - name: The record on main and the deployed bytes agree
         shell: bash

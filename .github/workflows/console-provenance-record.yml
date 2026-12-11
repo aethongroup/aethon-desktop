@@ -1,0 +1,83 @@
+name: IDENT console - record the deployed bytes
+# The console deploy cannot write its own provenance: a push made with GITHUB_TOKEN starts no workflow run,
+# so the push-triggered gates would never see the commit that moves provenance.json. On 11 December that
+# stopped a deploy at the last step with the script already uploaded, leaving the record stale.
+#
+# So the deploy dispatches this instead. A dispatch is a run the gates can see, it is triggered by the same
+# credentials that just deployed, and it needs no token with push rights beyond the one the repo already
+# holds. This job reads the deployed script from the Cloudflare API - not the build output, which is a
+# different artifact - and records what production is actually running.
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_run:
+        description: 'The run id of the deploy that shipped these bytes, recorded in provenance history'
+        required: true
+      expect_sha:
+        description: 'Optional sha256 the live script must have; blank records whatever is live'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the deployed script
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node tools/release/console-drift.mjs --write /tmp/live.mjs
+          bytes=$(stat -c%s /tmp/live.mjs)
+          sha=$(sha256sum /tmp/live.mjs | cut -d' ' -f1)
+          echo "live script: $bytes bytes, sha256 $sha"
+          if [ -n "${{ inputs.expect_sha }}" ] && [ "$sha" != "${{ inputs.expect_sha }}" ]; then
+            echo "FAIL: the deployed script is $sha and this run expected ${{ inputs.expect_sha }}; nothing is recorded"
+            exit 1
+          fi
+          echo "bytes=$bytes" >> "$GITHUB_ENV"
+          echo "sha=$sha" >> "$GITHUB_ENV"
+      - name: Write the record and push it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd ident-console
+          python3 - "$bytes" "$sha" "${{ inputs.deploy_run }}" <<'PY'
+          import json,sys,datetime
+          b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+          d=json.load(open('provenance.json'))
+          if d['worker']['bytes']==b and d['worker']['sha256']==s:
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+          d['worker']['bytes']=b
+          d['worker']['sha256']=s
+          d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          d['worker']['fetched_by']=('read from the Cloudflare API by console-provenance-record.yml after deploy run %s; '
+                                     'this is the script production serves, not the build output, which is a different artifact' % run)
+          d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded from the live script after deploy run %s' % run})
+          open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+          PY
+          rc=$?
+          if [ "$rc" = "3" ]; then echo "nothing to do: the record already names the deployed bytes"; exit 0; fi
+          [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
+          cd ..
+          git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'
+          git add ident-console/provenance.json
+          git commit -q -m "ident console: provenance records the live bytes after deploy run ${{ inputs.deploy_run }}"
+          # RELEASE_TOKEN, so this push starts the push-triggered gates - which is the whole reason the
+          # deploy hands the write to a dispatch instead of doing it itself.
+          git fetch -q origin main
+          git rebase origin/main || { echo "FAIL: the record could not be rebased onto main"; exit 1; }
+          git push origin HEAD:main
+          echo "record pushed: $bytes / $sha"
