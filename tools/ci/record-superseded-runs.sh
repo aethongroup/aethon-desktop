@@ -79,6 +79,12 @@ while read -r cid csha _cancelled_conclusion ccreated; do
   if [ "$csha" = "$SHA" ]; then continue; fi
   considered=$((considered + 1))
 
+  # Did that run get as far as starting a job? A run cancelled in the queue measured nothing at all,
+  # and "nothing measured" has to be written down rather than left to be inferred from an empty job
+  # list a week later: an absent record and a record of absence are different facts.
+  njobs=$(api "repos/$REPO/actions/runs/$cid/jobs?per_page=1" --jq '.total_count' 2>/dev/null) || njobs=''
+  [ -n "$njobs" ] || njobs=unknown
+
   # One read decides whether this commit needs anything at all. A record that already names a run which
   # has concluded is left alone: the older completed run still covers this commit, and rewriting it on
   # every push would put dozens of writes on the run for no new fact.
@@ -88,7 +94,7 @@ while read -r cid csha _cancelled_conclusion ccreated; do
     echo "note: could not read the statuses already on ${csha:0:7}, so this record is written without knowing what is there - a second record on one commit is harmless, a missing one is not"
     existing=""
   fi
-  named=$(printf '%s' "$existing" | sed -n 's/^covered by run \([0-9][0-9]*\) .*/\1/p')
+  named=$(printf '%s' "$existing" | sed -n 's/.*covered by run \([0-9][0-9]*\).*/\1/p')
   if [ -n "$named" ] && printf '%s\n' "$completed" | awk '{print $1}' | grep -qx "$named"; then
     echo "already right ${csha:0:7}: $existing"
     already=$((already + 1)); continue
@@ -121,7 +127,14 @@ while read -r cid csha _cancelled_conclusion ccreated; do
     left_over=$((left_over + 1)); continue
   fi
 
-  desc="covered by run $cover on ${cover_sha:0:7}, which concluded $conclusion"
+  if [ "$njobs" = "0" ]; then
+    desc="run $cid was cancelled before any job ran, nothing measured; the tree was covered by run $cover on ${cover_sha:0:7}, which concluded $conclusion"
+  else
+    desc="covered by run $cover on ${cover_sha:0:7}, which concluded $conclusion"
+  fi
+  # A status description is capped at 140 characters by the API, and a description cut in half is a
+  # record that lies by omission, so the long form is trimmed here rather than by the API.
+  if [ "${#desc}" -gt 140 ]; then desc="cancelled before any job ran, nothing measured; tree covered by run $cover on ${cover_sha:0:7} ($conclusion)"; fi
   if [ "$DRY" = "1" ]; then
     echo "would record on ${csha:0:7}: $CONTEXT error - $desc -> https://github.com/$REPO/actions/runs/$cover"
     written=$((written + 1)); continue

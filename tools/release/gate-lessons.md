@@ -639,3 +639,20 @@ twin was deleted, having held no assets, so no download and no link depended on 
 
 The reading rule: `GET /releases/tags/<tag>` answers about one release and cannot see a twin, so
 anything that reasons about "the release for this tag" has to list and count, not resolve and trust.
+
+## The record was the right idea running in the wrong place
+
+11 December. Workflow hygiene runs on every push with `cancel-in-progress`, and the job that wrote the
+supersession record - "this commit's run was cancelled, run N covered its tree" - was the last job in
+that same workflow. So a push that cancelled a run before that job started left the commit with no
+record and no verdict, and nothing said so. Measured with the Actions API: of 98 hygiene runs since
+04:00Z, 54 concluded cancelled and 13 success; of the 98 commits after the last completed sweep, 33 had
+a completed run of their own, 34 had a record naming one, and 31 had neither.
+
+The thing that produces the evidence lived inside the thing that can destroy it. That is the same shape
+as a gate that clears the log before reading it, and as a baseline keyed by a line number: the mechanism
+is correct in isolation and placed where its own subject can remove it. The fix is placement, not
+logic - the record now lives in `hygiene-coverage.yml`, one job, no cancel-in-progress, its own
+concurrency group - and the record says "cancelled before any job ran, nothing measured" when that is
+what happened, because an absent record and a record of absence are different facts and only one of them
+is usable a week later.
