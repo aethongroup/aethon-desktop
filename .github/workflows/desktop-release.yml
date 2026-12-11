@@ -654,10 +654,17 @@ jobs:
           if ($bExes.Count -eq 0) { $problems += "B: naming a writable folder left no executable in it" }
           if ($bElsewhere.Count -gt 0) { $problems += "B: naming $bDir still put $($bElsewhere.Count) executable(s) somewhere else" }
 
-          # C. /S /D=<a machine-wide folder this installer cannot write>. The install must fail out loud.
-          # Exit 0 here is the defect this step exists to keep out of a release: a deployment tool reads it
-          # as "installed" and the machine does not have the app.
-          $cDir = Join-Path $pf ("silent-refuse-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+          # C. /S /D=<a path that cannot become a folder>. The install must fail out loud. Exit 0 here is the
+          # defect this step exists to keep out of a release: a deployment tool reads it as "installed" and
+          # the machine does not have the app.
+          #
+          # The target is a FILE, not a folder under Program Files. GitHub's windows runners are elevated, so
+          # Program Files is writable there and the first version of this shape measured nothing: alhayat
+          # 2.6.14 (run 48795393724) installed all three executables into "C:\Program Files\silent-refuse-..."
+          # and exited 0, correctly, because that folder could be written. A file where a directory must go
+          # cannot be created by any privilege, so the refusal is tested rather than the permissions.
+          $cDir = Join-Path $env:TEMP ("silent-refuse-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+          New-Item -ItemType File -Path $cDir -Force | Out-Null
           $base = Snapshot
           $c = Start-Process -FilePath $exe.FullName -ArgumentList "/S /D=$cDir" -Wait -PassThru
           Start-Sleep -Seconds 3
