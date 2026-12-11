@@ -223,7 +223,7 @@ esac
 
 echo "--- launch, page, sound"
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true --ez webdebug true >/dev/null 2>&1 || true
 SHOWN=""
 for i in $(seq 1 40); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
@@ -434,7 +434,7 @@ echo "--- quran: the page's own player, one ayah pressed, its clock against wall
 QPLAY=""
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez nur_player_probe true >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez nur_player_probe true --ez webdebug true >/dev/null 2>&1 || true
 sleep 6
 dump_ui ev/quran-home.xml
 QT=$(python3 nur-android-src/gate/screen.py --quran-tile ev/quran-home.xml 2>/dev/null)
@@ -553,7 +553,7 @@ echo "--- back: from a story, twice, and then at the root"
 # twice, because a history stack that works once is a defect a single round trip cannot see.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 # Wait for the page to have text in the tree, not for a clock: on 10 Dec a fixed ten-second sleep
 # dumped an empty page and the row reported NOT MEASURED for a wait that had simply expired.
 # The wait has to require the app AND text. The launcher's home screen is full of text, so a dump
@@ -765,7 +765,7 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
     echo "    the window list right after it: $(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 | tr '\n' ' ' | cut -c1-200)"
     left_app "control-other-app-$attempt" 4; CTRL=$?
     [ "$CTRL" = 1 ] && break
-    adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+    adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true; sleep 3
   done
   if [ "$CTRL" = 1 ]; then
     echo "  control: with the launcher in front, the reads say the app left - this row can still go red"
@@ -773,7 +773,7 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
     echo "  control: FAILED - across $attempt attempt(s) the reads never said the app left, so a green here would not mean anything"
     BACK_RC=6
   fi
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true; sleep 3
 fi
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
@@ -810,7 +810,7 @@ echo "--- cold relaunch: the first screen the user would actually get"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 COLD=""
 for i in $(seq 1 20); do
   adb logcat -d -s ${TAG}:I > /tmp/nur-cold.log 2>/dev/null || true
@@ -835,7 +835,7 @@ else
     fail "the first screen after a cold relaunch was blank"
   fi
 fi
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 sleep 8
 
 echo "--- the core loop: leave it on a story, leave it mid-audio, close from recents, reopen"
@@ -877,7 +877,7 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
   echo "  $label:"
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true --ez webdebug true >/dev/null 2>&1 || true
   if ! in_front; then echo "    NOT MEASURED: the app never came to the front"; return; fi
   if ! dump_page "ev/core-$label-home.xml"; then
     echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
@@ -927,7 +927,7 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
   if ! core_close; then echo "    NOT MEASURED: $CLOSE_HOW"; return; fi
   echo "    closed: $CLOSE_HOW"
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   local i
   for i in $(seq 1 15); do
     if in_front && dump_page "ev/core-$label-reopen.xml"; then ok=1; break; fi
@@ -1042,7 +1042,7 @@ theme_button() {  # the control the page itself labels, in whichever language it
 }
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 sleep 8
 scroll_top
 if ! dump_page ev/theme-home.xml; then
@@ -1201,7 +1201,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       DARK_BEFORE=1
     fi
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-    adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+    adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
     sleep 8
     shot ev/theme-after-relaunch.png
     MR=$(mean_grey ev/theme-after-relaunch.png "$CROP")
@@ -1341,7 +1341,7 @@ if [ -n "$LANG_READER" ]; then
     elif [ "$CHRC" -eq 0 ]; then
       echo "PASS: the chrome is English, with no Arabic left in it - text nodes Arabic ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}; the Arabic that remains is content, which this row exempts"
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-      adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+      adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
       sleep 8
       dump_page ev/lang-relaunch.xml || true
       A2=$(lang_counts ev/lang-relaunch.xml)
@@ -1479,7 +1479,7 @@ else
   fail "the adhan did not play"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
 sleep 8
 
 echo "--- evidence"
@@ -1542,7 +1542,7 @@ safe_area_check native || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_
 ORIG=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
 if adb shell wm size 1080x2340 >/dev/null 2>&1; then
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   sleep 8
   safe_area_check tall || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED tall"; }
   [ -n "$ORIG" ] && adb shell wm size "$ORIG" >/dev/null 2>&1 || adb shell wm size reset >/dev/null 2>&1 || true
@@ -1554,7 +1554,7 @@ fi
 if adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 \
    && adb shell cmd overlay list 2>/dev/null | grep -q '\[x\].*cutout.emulation.tall'; then
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
   sleep 8
   safe_area_check notch || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED notch"; }
   adb shell cmd overlay disable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 || true
