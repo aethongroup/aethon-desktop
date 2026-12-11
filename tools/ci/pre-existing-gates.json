@@ -13,5 +13,12 @@
     "empty-verdict-empty-read/lint-empty-verdict.py": 1,
     "shared-gate-scripts/lint-shared-gate-scripts.py": 1
   },
-  "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it."
+  "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it. Every entry also carries a deadline under \"deadlines\", a few days out and never a fortnight: the run goes red on the day it passes, because carried debt without a date is a defect filed where nobody looks again.",
+  "deadlines": {
+    "tool-absence/lint-tool-absence.py": "2026-12-15",
+    "checkout/lint-checkout.py": "2026-12-15",
+    "publish-gate/lint-publish-gate.py": "2026-12-15",
+    "empty-verdict-empty-read/lint-empty-verdict.py": "2026-12-15",
+    "shared-gate-scripts/lint-shared-gate-scripts.py": "2026-12-15"
+  }
 }

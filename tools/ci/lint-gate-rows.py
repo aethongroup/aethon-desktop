@@ -300,8 +300,16 @@ def judge_frozen(bad, path=None):
     stale = frozen - now
     for path_, i, kind, msg in bad:
         k = key(path_, kind, bad_text(path_, kind, i, msg, bad))
-        mark = 'NEW' if k in new else 'frozen'
-        findings.emit(os.path.relpath(path_, ROOT), i, '%s  %s  %s' % (mark, kind, msg))
+        rel = os.path.relpath(path_, ROOT)
+        if k in new:
+            findings.emit(rel, i, '%s  %s' % (kind, msg))
+        else:
+            # Frozen debt is printed as debt, not as a finding. Until 11 December these rows went out in
+            # the finding shape while the gate exited 0 - 61 of them on every run - so the output and the
+            # verdict disagreed, gate-vs-base would have read 61 findings as pre-existing if this gate ever
+            # went red, and tools/ci/lint-finding-shape.py could not tell a debt row from a real one. A
+            # line that is not a finding does not need a reader to know which kind it is.
+            print('  debt %s:%d  %s  %s' % (rel, i, kind, msg))
     for s_ in sorted(stale):
         print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
     if new or stale:

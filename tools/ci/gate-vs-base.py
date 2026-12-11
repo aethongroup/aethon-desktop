@@ -42,6 +42,7 @@ Usage:
   python3 tools/ci/gate-vs-base.py --self-test
 """
 import json
+import datetime
 import os
 import re
 import shlex
@@ -88,6 +89,15 @@ def load_carried(path=BASELINE):
     except (OSError, ValueError):
         return {}
     return {str(k): str(v) for k, v in (data.get('carried') or {}).items()}
+
+
+def load_deadlines(path=BASELINE):
+    """The date each carried count has to be gone by: {label: 'YYYY-MM-DD'}."""
+    try:
+        data = json.load(open(path))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in (data.get('deadlines') or {}).items()}
 
 
 def base_sha():
@@ -174,6 +184,7 @@ def main(argv):
     baseline_path = os.environ.get('GATE_BASELINE', BASELINE)
     recorded = load_baseline(baseline_path).get(label, 0)
     carried = load_carried(baseline_path).get(label, '')
+    deadlines = load_deadlines(baseline_path)
     if recorded and not carried.strip():
         print('FAIL: %s records %d pre-existing finding(s) and carries no reason for them. Write why the '
               'debt is being carried, and whose file it is, under "carried" in '
@@ -256,6 +267,27 @@ def main(argv):
     if carried.strip():
         print('  carried because: %s' % ' '.join(carried.split()))
 
+    # Carried debt needs a date it has to be gone by. Without one an entry is a place to put a defect so
+    # nobody looks at it again, which is the difference between carrying debt and forgetting it.
+    deadline = deadlines.get(label, '').strip()
+    if not deadline:
+        print('FAIL: %s carries %d pre-existing finding(s) and tools/ci/pre-existing-gates.json gives no '
+              'deadline for it. An entry without a date is a defect filed where nobody looks again: add a '
+              '"deadlines" date a few days out, and the run goes red on the day it passes.' % (label, len(pre)))
+        return 1
+    try:
+        due = datetime.date.fromisoformat(deadline)
+    except ValueError:
+        print('FAIL: the deadline for %s is "%s", which is not a date. Use YYYY-MM-DD.' % (label, deadline))
+        return 1
+    left = (due - datetime.date.today()).days
+    print('  deadline: %s (%s)' % (deadline, '%d day(s) left' % left if left >= 0 else
+                                   'PASSED %d day(s) ago' % -left))
+    if left < 0:
+        print('FAIL: the deadline for %s passed on %s. Carried debt is debt with a schedule: fix it, or '
+              'argue for a new date in a commit someone reviews.' % (label, deadline))
+        return 1
+
     if len(pre) > recorded:
         print('FAIL: %d pre-existing finding(s) and %d recorded. A finding that is pre-existing and not '
               'recorded is a defect that landed and was not fixed in the same push: fix it, or record it '
@@ -296,10 +328,10 @@ def self_test():
 
         env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
 
-        def case(name, head_text, baseline, want, carried=None):
+        def case(name, head_text, baseline, want, carried=None, deadlines=None):
             open(os.path.join(tmp, 'findings.txt'), 'w').write(head_text)
             open(os.path.join(tmp, 'baseline.json'), 'w').write(
-                json.dumps({'entries': baseline, 'carried': carried or {}}))
+                json.dumps({'entries': baseline, 'carried': carried or {}, 'deadlines': deadlines or {}}))
             r = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                                 os.path.join(tmp, 'gate.sh')], env=env, cwd=tmp,
                                capture_output=True, text=True)
@@ -310,13 +342,21 @@ def self_test():
         case('a finding this push introduced',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
         reason = {'probe': 'the self-test carries this one, and says so, which is the point'}
+        soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        late = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
         case('the same finding the base already had, recorded',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason)
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason,
+             {'probe': soon})
+        case('recorded, with a deadline that has passed',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', reason,
+             {'probe': late})
+        case('recorded, with no deadline at all',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', reason)
         case('the same finding the base already had, recorded with no reason written down',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red')
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', None, {'probe': soon})
         case('the same finding the base already had, not recorded',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
-        case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason)
+        case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason, {'probe': soon})
         case('a clean gate with nothing recorded', '', {}, 'green')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -327,8 +367,9 @@ def self_test():
             print('  ' + p)
         return 1
     print('SELF-TEST PASS: a finding the base did not have is red, the same finding on both sides is green '
-          'only when it is recorded with a reason written down, an unrecorded one is red, a recorded one '
-          'with no reason is red, and a record left behind after a fix is red')
+          'only when it is recorded with a reason written down and a deadline that has not passed, an '
+          'unrecorded one is red, a recorded one with no reason is red, one with no deadline is red, one '
+          'whose deadline passed is red, and a record left behind after a fix is red')
     return 0
 
 
