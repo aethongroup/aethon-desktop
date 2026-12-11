@@ -34,3 +34,5 @@ echo "=== DIAG reading $LOG and $TARGETS"
 echo "=== DIAG window list:"; osascript -e 'tell application "System Events" to get {name, (count of windows)} of every process whose name contains "LUCID"' 2>&1 | head -5
 screencapture -x ../../mac-screen.png 2>/dev/null || true  # the upload step already carries mac-screen.png; a screenshot that cannot be taken must not fail the DIAG
 echo "=== DIAG screenshot: $(ls -l ../../mac-screen.png 2>/dev/null || echo none)"
+echo "=== DIAG unified log (last 3m, process LUCID):"; log show --last 3m --predicate 'process == "LUCID"' 2>&1 | tail -40
+echo "=== DIAG bundle internals:"; for b in dist/mac/LUCID.app dist/mac-arm64/LUCID.app; do [ -d "$b" ] || continue; echo "  $b: $(file -b "$b/Contents/MacOS/LUCID" 2>&1 | head -1); frameworks=$(ls -d "$b/Contents/Frameworks/"*.framework 2>/dev/null | wc -l | tr -d ' ')"; done

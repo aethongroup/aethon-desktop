@@ -30,9 +30,20 @@ echo "runner arch: $RUNARCH; will try, native first: $ORDER"
 opened=""
 for BUNDLE in $ORDER; do
   if [ ! -d "$BUNDLE" ]; then echo "LAUNCH RESULT $BUNDLE: no bundle at that path"; continue; fi
+  # Look at the bundle before launching it. A native bundle whose Electron Framework is missing, whose
+  # main binary is not executable, or whose signature is broken dies in dyld and writes nothing to
+  # app.log - which is what run 48679413006 showed (0 bytes, process already gone). Those are facts about
+  # the bundle and they are cheaper than another launch.
+  echo "BUNDLE INSPECTION $BUNDLE"
+  echo "  binary: $(ls -l "$BUNDLE/Contents/MacOS/LUCID" 2>&1 | head -1)"
+  if [ -x "$BUNDLE/Contents/MacOS/LUCID" ]; then echo "  executable: yes"; else echo "  executable: NO - the app cannot start"; fi
+  echo "  type: $(file -b "$BUNDLE/Contents/MacOS/LUCID" 2>&1 | head -1)"
+  echo "  frameworks: $(ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | wc -l | tr -d ' ') found"
+  ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | head -5
+  codesign -dv "$BUNDLE" 2>&1 | head -3
   : > "$LOG"
   : > "$TARGETS"
-  ( ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging > "$LOG" 2>&1 & )
+  ( ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging=stderr > "$LOG" 2>&1 & )
   for i in $(seq 1 25); do
     curl -s "http://127.0.0.1:$PORT/json" > "$TARGETS" 2>/dev/null && grep -q 'index.html' "$TARGETS" && break
     sleep 2
