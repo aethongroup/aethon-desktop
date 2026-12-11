@@ -164,7 +164,21 @@ OPEN_STORY = r"""
 (() => {
   const el = Array.from(document.querySelectorAll('a,button,article,li,div'))
     .filter(e => e.offsetParent !== null && /^(قصة|قصة\s|سيرة)/.test((e.innerText||'').trim().slice(0,80)))[0];
-  if (!el) return { opened: false, why: 'no story card is in the page right now' };
+  // A row that says "no card" without saying what is on screen answers the wrong question. On run
+  // 48886920231 this came back twice, in the story leg and the audio leg, while another probe in the
+  // same session counted 90 cards - so the page was somewhere else, and the row could not say where.
+  // The view's own words are returned with the refusal, so the next log names the screen.
+  const view = () => {
+    const vis = Array.from(document.querySelectorAll('h1,h2,h3,header,nav,a,button'))
+      .filter(e => e.offsetParent !== null && (e.innerText||'').trim())
+      .map(e => (e.innerText||'').trim().replace(/\s+/g,' ').slice(0,40));
+    const seen = [];
+    for (const t of vis) if (seen.indexOf(t) < 0) seen.push(t);
+    return { title: document.title || '', hash: location.hash || '',
+             heading: (document.querySelector('h1,h2') || {}).innerText || '',
+             visible: seen.slice(0, 10), visible_count: seen.length };
+  };
+  if (!el) return { opened: false, why: 'no story card is in the page right now', view: view() };
   const label = (el.innerText||'').trim().slice(0,60);
   el.scrollIntoView({block:'center'});
   el.click();

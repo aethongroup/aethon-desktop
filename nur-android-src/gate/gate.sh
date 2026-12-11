@@ -921,9 +921,27 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
     return
   fi
   if ! printf '%s' "$pj" | grep -q '"opened": true'; then
-    echo "    the page answered, with the app in front: $(printf '%s' "$pj" | cut -c1-200)"
-    fail "the page offers no story card to open"
-    return
+    # Asked once more before refusing: this launch is a cold start and the page draws its cards after
+    # its first frame, so a single read taken at the wrong moment is not a statement about the product.
+    # The second read is only taken when the first said no, and both answers are printed.
+    sleep 3
+    pj2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); prc2=$?
+    if [ "$prc2" = 0 ] && printf '%s' "$pj2" | grep -q '"opened": true'; then
+      pj=$pj2
+    else
+      echo "    the page answered, with the app in front, twice: $(printf '%s' "$pj" | cut -c1-400)"
+      echo "    second read: $(printf '%s' "$pj2" | cut -c1-400)"
+      # Which view is on screen, in the page's own words. The row's claim is about the stories view;
+      # if the page is somewhere else, that is what it says here, and the finding is named as the
+      # view it found rather than as a missing card.
+      VIEW=$(printf '%s' "$pj2" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin).get("view") or {}
+except Exception: d={}
+print("title=%r hash=%r heading=%r visible=%s" % (d.get("title",""), d.get("hash",""), (d.get("heading") or "")[:60], " | ".join(d.get("visible") or [])[:400]))' 2>/dev/null)
+      echo "    the view it was on: ${VIEW:-not reported by the page}"
+      fail "the stories view did not offer a card; the page reported the view above"
+      return
+    fi
   fi
   echo "    the page opened a story card itself: $(printf '%s' "$pj" | cut -c1-200)"
   sleep 4
