@@ -33,6 +33,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings  # noqa: E402
+
 SHARED_DIRS = ('tools/ci/', 'tools/release/', 'gate-common/')
 SHARED_EXT = ('.sh', '.py', '.mjs', '.js')
 BASELINE = 'tools/ci/shared-gate-scripts-baseline.json'
@@ -231,10 +234,10 @@ def main(argv):
     frozen = json.load(open(base, encoding='utf-8'))['findings']
     new, gone = compare(found, frozen)
     for f in new:
-        print('NEW   %s:%d  %s\n      %s' % (f['file'], f['line'], f['why'], f['text']))
+        findings.emit(f['file'], f['line'], 'NEW  %s :: %s' % (f['why'], f['text']))
     for f in gone:
-        print('GONE  %s:%d  frozen and no longer there - remove it from the baseline so the list keeps shrinking'
-              % (f['file'], f['line']))
+        findings.emit(f['file'], f['line'],
+                      'GONE  frozen and no longer there - remove it from the baseline so the list keeps shrinking')
     if new or gone:
         print('RESULT: FAIL - %d new, %d stale, %d frozen' % (len(new), len(gone), len(frozen)))
         return 1

@@ -25,6 +25,9 @@ import re
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
@@ -101,7 +104,7 @@ def late_checks(lines, funcs):
     return out
 
 
-def findings(paths):
+def gate_rows_findings(paths):
     bad = []
     for path in paths:
         try:
@@ -216,7 +219,7 @@ row_a
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, 'gate.sh')
             open(p, 'w').write(body)
-            got = {f[2] for f in findings([p])}
+            got = {f[2] for f in gate_rows_findings([p])}
         if want is None:
             good = not got
         else:
@@ -233,7 +236,7 @@ row_a
         gate = os.path.join(d, 'gate.sh')
         open(gate, 'w').write('#!/bin/bash\nverdict_fail() { echo "FAIL: $*"; exit 1; }\n'
                               'row_a() { exit 1; }\n')
-        bad_rows = findings([gate])
+        bad_rows = gate_rows_findings([gate])
         global ROOT
         keep, ROOT = ROOT, d
         try:
@@ -297,8 +300,8 @@ def judge_frozen(bad, path=None):
     stale = frozen - now
     for path_, i, kind, msg in bad:
         k = key(path_, kind, bad_text(path_, kind, i, msg, bad))
-        mark = 'NEW ' if k in new else 'frozen '
-        print('  %s%s:%d  %s  %s' % (mark, os.path.relpath(path_, ROOT), i, kind, msg))
+        mark = 'NEW' if k in new else 'frozen'
+        findings.emit(os.path.relpath(path_, ROOT), i, '%s  %s  %s' % (mark, kind, msg))
     for s_ in sorted(stale):
         print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
     if new or stale:
@@ -319,7 +322,7 @@ def judge_frozen(bad, path=None):
 def main(argv):
     if '--self-test' in argv:
         return self_test()
-    bad = findings(targets())
+    bad = gate_rows_findings(targets())
     if '--freeze' in argv:
         import json
         entries = sorted({key(p, k, bad_text(p, k, i, t, bad)) for p, i, k, t in bad})
