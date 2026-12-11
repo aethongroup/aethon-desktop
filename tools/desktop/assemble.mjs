@@ -50,10 +50,13 @@ const background = arg('background', false) || '#05070f';
 const creditArg = arg('credit', false);
 const creditRaw = String(creditArg === undefined ? 'DATUM' : creditArg).trim();
 const credit = /^none$/i.test(creditRaw) ? '' : creditRaw;
-// The maintainer address a package manager shows. DATUM's own by default; a product that credits
-// nobody passes its own published contact, because a package whose Maintainer field names the
-// company that did not make it is the same mistake as a credit line.
-const authorEmail = (arg('author-email', false) || '').trim() || 'hello@datumhq.pages.dev';
+// The maintainer address a package manager shows. A DATUM product gets DATUM's own; a product that
+// credits nobody gets the address it publishes itself, and no address at all if it publishes none -
+// never ours by default, because a Maintainer field naming the company that did not make the app is
+// the same mistake as a credit line. Filling it with a plausible string is worse than leaving it out:
+// a wrong address in package metadata is invisible until someone writes to it.
+const authorEmailArg = (arg('author-email', false) || '').trim();
+const authorEmail = authorEmailArg || (credit ? 'hello@datumhq.pages.dev' : '');
 const description = arg('description', false) || (credit ? `${product} by ${credit}.` : `${product}.`);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
@@ -83,7 +86,13 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__AUTHOR_EMAIL__', authorEmail)
   .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
   .replaceAll('__SITE__', homepage);
-JSON.parse(pkg); // refuse to write a package.json that is not JSON
+const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON
+if (pkgJson.author && !pkgJson.author.email) {
+  // No address published, so no address written. electron-builder needs one for a .deb unless
+  // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
+  delete pkgJson.author.email;
+}
+const pkgFinal = JSON.stringify(pkgJson, null, 1);
 // The choke point, not each caller: every fact a package manager or a menu shows comes through here, so
 // a product assembled with --credit none cannot carry a DATUM credit even if a template or a caller
 // puts one back. This is the check that would have caught "Comment=Al-Hayat by DATUM." in the published
@@ -105,12 +114,12 @@ JSON.parse(pkg); // refuse to write a package.json that is not JSON
     }
   }
 }
-if (!credit && /DATUM/i.test(pkg)) {
-  const line = pkg.split('\n').find((l) => /DATUM/i.test(l)) || '';
+if (!credit && /DATUM/i.test(pkgFinal)) {
+  const line = pkgFinal.split('\n').find((l) => /DATUM/i.test(l)) || '';
   console.error(`FAIL: this product is assembled with no credit, but its package.json still names DATUM: ${line.trim()}`);
   process.exit(1);
 }
-writeFileSync(join(out, 'package.json'), pkg);
+writeFileSync(join(out, 'package.json'), pkgFinal);
 
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot

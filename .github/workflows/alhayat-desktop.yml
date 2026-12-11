@@ -36,10 +36,12 @@ jobs:
       # Not a DATUM product: a gift to the Sheikh's centre, and he said it does not want anything from
       # DATUM. "none" is what keeps that true in the menu entry and the package metadata.
       # Not a DATUM product: the centre's own, and it wants nothing from us. An empty credit rather
-      # than the word "none", which was a sentinel the assembler had to translate, and the centre's
-      # own published contact as the maintainer address rather than ours.
+      # than the word "none", which was a sentinel the assembler had to translate.
       credit: ''
-      author_email: aethontechgroup@gmail.com
+      # No maintainer address until the centre publishes one on its own pages. aethontechgroup@gmail.com
+      # sat on the terms page and looked like the centre's contact, but it is the retired company's
+      # address, so it is not used here. If the fixed page names a contact, that address goes here; if
+      # it names none, the package carries no address and build.linux.maintainer is the open question.
       app_id: com.aethon.alhayat
       site: https://alhayat-789.pages.dev
       tag: alhayat-desktop-v${{ inputs.version }}
