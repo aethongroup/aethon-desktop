@@ -177,6 +177,25 @@ if (process.argv.includes('--self-test')) {
   if (!(rep3.unparsed === 1 && rep3.kept === 0 && r3.prism.web.version === '92be51a' && r3.prism.web.compare === 'unparsed')) {
     failures.push('a hash tag was not left alone as unparsed: ' + JSON.stringify({ rep: rep3, row: r3.prism.web }));
   }
+  // 3b. the held marker, in both directions: a release published with the waiver must mark the platform it
+  // left out, and a release published without one must not - the second is the one that catches a publisher
+  // that writes the marker unconditionally, which is how a field like this ends up lying six weeks later.
+  {
+    const rels = [
+      { tag_name: 'eon-desktop-v1.12.16', body: 'EON desktop 1.12.16. <!-- aethon-held {"mac":{"version":"1.12.16","reason":"The macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14."},"mac-intel":{"version":"1.12.16","reason":"same"}} -->', assets: [{ name: 'EON-1.12.16-x64.exe' }] },
+      { tag_name: 'eon-desktop-v1.12.14', body: 'EON desktop 1.12.14, built from the shell 0.87.', assets: [{ name: 'EON-1.12.14-arm64.dmg' }] },
+    ];
+    const prefixes = ['eon-desktop-v'];
+    const older = rels[1];
+    const held = heldFor(rels, prefixes, older, 'mac');
+    if (!(held && held.version === '1.12.16' && /did not publish/.test(held.reason))) {
+      failures.push('a platform left out of a newer release was not marked with the release that skipped it: ' + JSON.stringify(held));
+    }
+    const none = heldFor([{ tag_name: 'eon-desktop-v1.12.16', body: 'EON desktop 1.12.16.', assets: [] }, older], prefixes, older, 'mac');
+    if (none) failures.push('a release published without the waiver marked the platform anyway: ' + JSON.stringify(none));
+    const newestItself = heldFor(rels, prefixes, rels[0], 'mac');
+    if (newestItself) failures.push('the release that carries the platform was marked as held: ' + JSON.stringify(newestItself));
+  }
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -269,7 +288,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not');
   process.exit(0);
 }
 
@@ -318,6 +337,7 @@ const NO_BUILD_REASON = {
   'orion-sim': 'ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads'
 };
 const PLATFORMS = R.PLATFORMS;
+import { readHeld } from './held-marker.mjs';
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -446,6 +466,21 @@ function notesOf(body) {
   return t.length > 240 ? t.slice(0, 237).replace(/[ ,.;:-]+$/, '') + '...' : t;
 }
 
+/* A newer release of this platform's family that did not carry it, and why. The publisher records the waiver
+   in the release body (tools/release/held-marker.mjs), and this reads it back from the same release list this
+   generator already has: a platform sitting on an older version because its build did not publish must not look
+   like a product that simply has not shipped. */
+function heldFor(rels, prefixes, rel, os) {
+  const at = rels.indexOf(rel);
+  if (at <= 0) return null;
+  for (const newer of rels.slice(0, at)) {
+    if (!prefixes.some((pre) => R.familyMatch(newer.tag_name, pre))) continue;
+    const h = readHeld(newer.body).held[os];
+    if (h) return h;
+  }
+  return null;
+}
+
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
@@ -465,6 +500,7 @@ function resolveOne(product, os) {
     // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
     if (!url) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
+    const held = heldFor(rels, prefixes, rel, os);
     return {
       ok: true,
       product, os, tag: rel.tag_name, prefix,
@@ -473,7 +509,8 @@ function resolveOne(product, os) {
       size: asset.size || 0,
       published: rel.published_at || rel.created_at,
       sha256: digest,
-      notes: notesOf(rel.body)
+      notes: notesOf(rel.body),
+      ...(held ? { held } : {})
     };
   }
   return { ok: false, why: 'no_asset', message: `${LABEL[product] || product} has no ${OS_LABEL[os] || os} build published yet.` };
@@ -794,7 +831,10 @@ function productSection(product) {
     // A quarantined row is shown, not hidden: the build is real and downloadable, and the one thing this
     // page must never do is present an unverified row as the newest thing we have.
     const staleNote = r.stale ? `<span class="stale">${esc(staleLine(r.stale))}</span>` : '';
-    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}</li>`;
+    // A platform left out of a newer release says so here, in the release's own words, rather than showing a
+    // bare older version that reads like a product which has not shipped.
+    const heldNote = r.held ? `<span class="held">${esc(r.held.reason)}</span>` : '';
+    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -835,6 +875,7 @@ a:hover{border-color:#3d4457;background:#10131a}
 li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:210px;color:#6f7688}
 li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
+.held{display:block;margin-top:4px;color:#fbbf24;font-size:.82em}
 .stale{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#fca5a5}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
@@ -1141,6 +1182,9 @@ for (const product of Object.keys(PRODUCTS)) {
       && previousFeed.products[product].platforms) || {})[os] || null;
     if (r.ok) {
       platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      // Why this row is not the newest release of its product, when a newer one published without it. Absent
+      // on a normal row, so a consumer that ignores the field sees exactly what it saw before.
+      if (r.held) platforms[os].held = r.held;
       // Without this line the guard records a regression that never reaches version/<product>.json or
       // versions.json, which is a guard that reports nothing to anyone.
       if (r.regression) platforms[os].regression = r.regression;

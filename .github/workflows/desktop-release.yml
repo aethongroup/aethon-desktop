@@ -828,14 +828,34 @@ jobs:
           if [ -n "${MAC_UNRUN_NOTE:-}" ]; then
             extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
           fi
-          if [ -n "$extra" ]; then
+          prose="$extra"
+          held=""
+          if [ -n "$ALLOW" ]; then
+            # Beside the sentence a person reads, one line a machine reads: which platform this release does
+            # not carry, which release left it out, and why. The feed generator reads it back and marks the
+            # row, so a download page and an updater can say why instead of showing a bare older version.
+            # It is written for whatever group was waived, not for macOS: the field is the fleet's, the
+            # sentence is this release's. A marker that cannot be built stops the release, because the feed
+            # would then say nothing at all about the platform this note just promised to explain.
+            held=$(node tools/release/held-marker.mjs --line "$ALLOW" "$VERSION" "${prose:-$ALLOW did not publish in this release}") \
+              || { echo "FAIL: the held marker could not be built, so the feed would say nothing about $ALLOW - nothing is published"; exit 1; }
+            echo "held marker: $held"
+          fi
+          if [ -n "$prose$held" ]; then
             body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
             [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
-            case "$body" in
-              *"$extra"*) echo "the note already carries the sentence" ;;
-              *) gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
-                 echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
-            esac
+            # Each piece is added only when it is missing. A body that already carries the sentence - a re-run,
+            # or a release finished by hand - gets the marker and not a second copy of the sentence, and a
+            # body that carries the marker does not collect a second one.
+            add=""
+            if [ -n "$prose" ]; then case "$body" in *"$prose"*) ;; *) add="$prose" ;; esac; fi
+            if [ -n "$held" ]; then case "$body" in *aethon-held*) ;; *) add="${add:+$add }$held" ;; esac; fi
+            if [ -n "$add" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $add"
+              echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body
+            else
+              echo "the note already carries the sentence and the marker"
+            fi
           fi
           # The backstop, not the mechanism: the note is generated from the payload, and this proves it.
           # A body that names a different shell than the assets carry is a release that lies about
