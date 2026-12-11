@@ -102,7 +102,16 @@ jobs:
         run: |
           set -uo pipefail
           W=dl-worker-deploy.yml
-          before=$(gh run list --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          # gh needs to be told which repo when the job has no checkout: it resolves the repo from the
+          # working tree, and without one it fails with "failed to determine base repo: fatal: not a git
+          # repository" before it asks anything. On 2026-12-11 that failure fell through into the
+          # stale-Worker branch below and printed a diagnosis of a route it had never read.
+          if ! before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/tmp/before.err); then
+            echo "COULD-NOT-RUN: the run list could not be read, so this step did not check whether the router deploy landed."
+            echo "  gh said: $(tr '\n' ' ' < /tmp/before.err)"
+            echo "  This is not a stale route: nothing about the route was measured. Fix the read and run again."
+            exit 1
+          fi
           echo "dispatching the router deploy so the static /latest rules are regenerated from the same feed"
 
           # The run this step started, found the way the sidecar step in dl-worker-deploy.yml finds the
@@ -117,7 +126,10 @@ jobs:
             local i id
             for i in $(seq 1 30); do
               sleep 6
-              id=$(gh run list --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              if ! id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null); then
+                # A read that did not answer is not "no run started": the two must not share a branch.
+                echo "unreadable"; return 0
+              fi
               if [ -n "$id" ] && [ "$id" != "0" ] && [ "$id" != "$before" ]; then echo "$id"; return 0; fi
             done
             echo "0"
@@ -130,7 +142,7 @@ jobs:
           wait_for() {
             local id=$1 i s fails=0
             for i in $(seq 1 80); do
-              s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null)
+              s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null)
               if [ -z "$s" ]; then
                 fails=$((fails+1))
                 if [ "$fails" -ge 3 ]; then echo "could-not-read"; return 0; fi
@@ -151,6 +163,11 @@ jobs:
           id=0
           for attempt in 1 2; do
             id=$(start)
+            if [ "$id" = "unreadable" ]; then
+              verdict="could-not-read"
+              echo "attempt $attempt: COULD-NOT-RUN - the run list did not answer, so whether a deploy started is unknown"
+              continue
+            fi
             if [ -z "$id" ] || [ "$id" = "0" ]; then
               verdict="never-started"
               echo "attempt $attempt: the router deploy never appeared in the run list"
@@ -169,14 +186,22 @@ jobs:
             still-running)
               echo "IN FLIGHT: run $id is still deploying after 20 minutes; the route update exists and has not finished, so this is not a stale route nobody noticed"
               ;;
+            could-not-read|never-started|no-run)
+              # Nothing was measured about the route, so nothing may be said about it. These three
+              # verdicts mean the step never got an answer, and the stale-route sentence below is a
+              # claim about a measurement: printing it here is how a missing repo argument reads as a
+              # behind Worker, which is what happened on 2026-12-11 at 01:59:07Z.
+              echo "FAIL: this step could not establish that the router deploy landed ($verdict)."
+              echo "  It did not read the route, so it cannot say the Worker is stale: /latest may be current or behind and this run does not know which."
+              echo "  Nothing is claimed about /latest here. Read the run list by hand before treating this as a stale route."
+              exit 1
+              ;;
             *)
-              case "$id" in
-                ''|0) where="no run at all";;
-                *) where="run $id";;
-              esac
-              echo "FAIL: the router deploy did not land after $attempt attempt(s) ($verdict, $where)."
+              # A run existed and ended badly. Only here is the route sentence a measured claim: the
+              # deploy that would have moved the route ran and did not succeed.
+              echo "FAIL: the router deploy did not land after $attempt attempt(s) ($verdict, run $id)."
               echo "  The release that triggered this is published and the Worker still answers the build before it, so /latest serves the older file until a deploy lands."
-              echo "  Read $where; this run is red so the stale route is named somewhere instead of being found by a person with the old installer."
+              echo "  Read run $id; this run is red so the stale route is named somewhere instead of being found by a person with the old installer."
               exit 1
               ;;
           esac
