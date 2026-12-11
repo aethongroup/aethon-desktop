@@ -38,16 +38,21 @@ inputs:
     default: ''
   emulator-package:
     description: >
-      sdkmanager package spec for the emulator, pinned rather than "latest". A version fetched
-      fresh on every run is a version that can truncate on every run: run 48104551083 died with
-      "An error occurred while preparing SDK package Android Emulator: Premature EOF" and the
-      action then reported a dead emulator on port 5554, which reads like a gate verdict.
-      Channel-0 (stable) in Google's repository2-3.xml on 2026-12-08 is emulator;37.3.10, but this
-      runner's sdkmanager answers "Failed to find package 'emulator;37.3.10'" for it (run
-      48113103019), so the default is the package name and the channel resolves it. The installed
-      version is printed on the success line, so the log still says which build measured the app.
+      sdkmanager package spec for the emulator, and it must carry a version. A spec without one is
+      not a pin: the step below refuses it rather than installing whatever the channel serves, because
+      a run that says it pins an emulator and measures on another has measured something other than the
+      thing it names. A version fetched fresh on every run is also a version that can truncate on every
+      run: run 48104551083 died with "An error occurred while preparing SDK package Android Emulator:
+      Premature EOF" and the action then reported a dead emulator on port 5554, which reads like a gate
+      verdict.
+      Default emulator;37.3.10, read out of Google's repository2-3.xml on 2026-12-11: channel-0 (stable)
+      serves 37.3.10 and channel-2 serves 37.4.3. It is the build these runners were actually installing
+      while this action asked for the bare package name, so the pin now names the machine that was
+      already measuring the app. On 2026-12-08 this same spec answered "Failed to find package
+      'emulator;37.3.10'" (run 48113103019) when the runner's listing did not offer it; a pin that does
+      not resolve now fails and says so, rather than installing an unpinned emulator.
     required: false
-    default: 'emulator'
+    default: 'emulator;37.3.10'
   api-level:
     description: >
       The Android API level the gate runs on. Default 33, not 34, from 9 Dec. On 34 a newly added
@@ -139,6 +144,16 @@ runs:
         fi
         echo "using sdkmanager $SDKMANAGER"
         want="${EMU_PKG##*;}"
+        # A pin is a version. This action's own default was the bare package name for a day, and the
+        # comparison below then read "the emulator that installed is 37.3.10 and this gate pins
+        # emulator" and failed every Android run from 1ade964ca at 05:20Z on 11 December - the gate was
+        # right to refuse, and the pin was the thing that was wrong. Refused here, before the download,
+        # so the next bare name is caught as a bad input rather than as a red run.
+        case "$EMU_PKG" in
+          *';'*';'*) echo "FAIL: emulator-package '$EMU_PKG' carries more than one version separator; it must be exactly <package>;<version>"; exit 1 ;;
+          *';'*) ;;
+          *) echo "FAIL: emulator-package '$EMU_PKG' carries no version, so it is a package name and not a pin. The installed build could not be compared to it, and a run that cannot say which emulator measured the app is not evidence about a pinned one. Give <package>;<version>, e.g. emulator;37.3.10."; exit 1 ;;
+        esac
         # Which emulator build measured the app is provenance, and until now this step printed
         # "emulator reports unknown" and passed: `emulator -version` printed nothing on this runner, so the
         # pinned-version comparison could never be true and the pin was decorative. A pin nobody can read
@@ -169,10 +184,12 @@ runs:
         # gate action cannot turn it into a dead emulator on port 5554 and a red run.
         #
         # A pin this runner's repository does not offer is a different fault from a truncated
-        # download, and it needs a different answer: "Failed to find package 'emulator;37.3.10'"
-        # three times is not a network problem, it is a pin that cannot resolve. Run 48112573422
-        # died exactly that way. When the pin is not offered, fall back to the channel default and
-        # say so, rather than failing the gate for a version nobody can install.
+        # download: "Failed to find package" is not a network problem, it is a pin that cannot
+        # resolve, and run 48112573422 died exactly that way. This used to fall back to the channel
+        # default and keep going - which installed an emulator, then compared it to the pin, then
+        # failed as a mismatch. Two wrong answers for one fault, and the second one read as a gate
+        # verdict. A pin that cannot resolve now stops here and names the two repairs: pin the runner
+        # image that offers this emulator, or move the pin and say why in the commit.
         for attempt in 1 2 3; do
           echo "emulator install attempt $attempt of 3: $EMU_PKG"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
@@ -206,13 +223,12 @@ runs:
             exit 0
           fi
           if grep -q "Failed to find package" "/tmp/emulator-install-$attempt.log"; then
-            echo "the pin $EMU_PKG is not offered by this runner's repository:"
+            echo "FAIL: the pinned emulator $EMU_PKG is not offered by this runner's repository:"
             grep "Failed to find package" "/tmp/emulator-install-$attempt.log" | tail -1
-            if [ "$EMU_PKG" != "emulator" ]; then
-              echo "falling back to the channel default (emulator), unpinned, for the remaining attempts"
-              EMU_PKG="emulator"
-              continue
-            fi
+            echo "      Nothing was measured, and this is not a product verdict. Pin the runner image that"
+            echo "      offers $want, or move the pin to a version this repository does serve and say why in"
+            echo "      the commit. The stable channel's version is in Google's repository2-3.xml."
+            exit 1
           fi
           echo "attempt $attempt did not produce $EMU:"
           grep -v '^\[' "/tmp/emulator-install-$attempt.log" | tail -6 || true
