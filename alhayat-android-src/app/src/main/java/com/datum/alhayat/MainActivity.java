@@ -79,6 +79,20 @@ public class MainActivity extends Activity {
         } catch (IOException e) {
             /* nothing to serve: the WebView below will show its own error page */
         }
+        /* The device probe's gate. Everything worth asserting in this app is page content - does
+           opening it put you in the shared document, is there a code field, does a second device
+           see the edit - and a release WebView with no devtools socket leaves a harness with one
+           blank node and nothing to attach to. `am start ... --ez webdebug true` opens the socket;
+           a launch from the icon never carries the extra, so a release build in a classroom is
+           closed exactly as it was. The same shape Nur and Sentrix proved: an intent extra, not a
+           build flag, because the artifact that needs proving is the release artifact. */
+        if (it != null && it.getBooleanExtra("webdebug", false)) {
+            try {
+                WebView.setWebContentsDebuggingEnabled(true);
+            } catch (Throwable t) {
+                /* an old WebView that refuses the call must not stop the app */
+            }
+        }
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
