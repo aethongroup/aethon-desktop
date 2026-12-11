@@ -1164,7 +1164,12 @@ async function handle(request, env) {
             : latestLast.url.replace(origin, "");
           return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
-        return resolved;
+        // The body was read three lines up to find out why, and a Response whose body has been read
+        // cannot be returned: the second read throws and the visitor gets a 500. That is how three
+        // products answered 500 to a person trying to install them when GitHub rate-limited the shared
+        // token - the "could not ask" path, which exists to keep the door open, was the one that broke
+        // it. Build a new response from the text already in hand instead.
+        return new Response(whyText, { status: resolved.status, headers: resolved.headers });
       }
       var body = await resolved.json();
       if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
