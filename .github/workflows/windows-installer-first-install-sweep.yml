@@ -1,0 +1,191 @@
+name: Published Windows installers - first-install sweep (diagnostic)
+# Why this exists: the payload died at 0xC0000005 in System.dll+0x1581, the NSIS template's fixed-size
+# read of the per-user Programs path. That block runs only when HKCU has no InstallLocation, so only a
+# FIRST install can hit it, and only on a clean machine - which is exactly what a new user has.
+#
+# Which published installers carry it is a measurement, not an inference from which builder version a
+# lane pins. So this takes every Windows installer the download feed says a person can actually get,
+# checks it against the sha256 the feed publishes, and installs it twenty times, removing the install,
+# the registry keys the installer wrote and its uninstall entry before every attempt. Every attempt is
+# therefore a true first install.
+#
+# Exit codes follow the house rule: 0 every installer survived every attempt; 1 at least one installer
+# crashed on a first install (the finding, and the re-cut list); 3 the sweep could not measure - a
+# download failed, a file did not match the feed's hash, or the feed had no Windows row to test.
+on:
+  workflow_dispatch:
+    inputs:
+      attempts:
+        description: 'First installs per installer'
+        required: false
+        default: '20'
+      only:
+        description: 'Comma-separated product keys to limit the sweep (blank = every product with a Windows row)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Read the feed and name what will be tested
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://datum-dl.pages.dev/versions.json' -OutFile feed.json
+          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+          Write-Host ("feed generated " + $feed.generated)
+          foreach ($p in $feed.products.PSObject.Properties) {
+            $w = $p.Value.platforms.windows
+            if (-not $w) { Write-Host ("  {0,-12} no windows row - nothing a person can download" -f $p.Name); continue }
+            Write-Host ("  {0,-12} {1,-14} {2,-28} {3} bytes  sha {4}" -f $p.Name, $w.version, $w.file, $w.size, $w.sha256.Substring(0,16))
+          }
+      - name: Turn on local crash dumps
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name DumpFolder -Value "C:\dumps" -Type ExpandString
+          Set-ItemProperty -Path $k -Name DumpType -Value 2 -Type DWord
+          New-Item -ItemType Directory -Force C:\dumps | Out-Null
+      - name: Every published installer, twenty true first installs each
+        shell: pwsh
+        run: |
+          $attempts = [int]"${{ inputs.attempts }}"
+          $only = @("${{ inputs.only }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+
+          $products = @()
+          foreach ($p in $feed.products.PSObject.Properties) {
+            $w = $p.Value.platforms.windows
+            if (-not $w) { continue }
+            if ($only.Count -gt 0 -and ($only -notcontains $p.Name)) { continue }
+            $products += [pscustomobject]@{ key = $p.Name; label = $p.Value.label; version = $w.version; file = $w.file; url = $w.url; sha = $w.sha256 }
+          }
+          if ($products.Count -eq 0) {
+            throw "the feed has no Windows row for anything this run was told to test, so there is nothing to install - that is could-not-measure, not a pass"
+          }
+          Write-Host ("testing {0} installer(s), {1} first installs each" -f $products.Count, $attempts)
+          $labels = @($products | ForEach-Object { $_.label; $_.key })
+
+          # Anything the installer writes is found by difference against these snapshots, so the sweep never
+          # has to know a product's GUID, install root or uninstall key name in advance. A wrong guess here
+          # would silently turn every attempt after the first into an update, which is the mistake the
+          # five-run probe made.
+          $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $programsRoot = "$env:LOCALAPPDATA\Programs"
+          $baselinePrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $baselinePf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $uninstallRoots = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          )
+
+          function Clear-AppState {
+            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            # Only entries that name one of the products under test: a sweep that deleted every uninstall
+            # entry it did not recognise would be reaching outside what it was asked to measure.
+            foreach ($root in $uninstallRoots) {
+              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+                if (-not $e -or -not ($e.PSObject.Properties.Name -contains 'DisplayName') -or -not $e.DisplayName) { continue }
+                foreach ($lab in $labels) {
+                  if ($e.DisplayName -like "*$lab*") { Remove-Item $e.PSPath -Recurse -Force -ErrorAction SilentlyContinue; break }
+                }
+              }
+            }
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+              if ($baselinePrograms -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
+              if ($baselinePf -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+          }
+
+          $results = @()
+          foreach ($prod in $products) {
+            $path = Join-Path $env:RUNNER_TEMP $prod.file
+            $downloaded = $true
+            try {
+              Invoke-WebRequest $prod.url -OutFile $path -TimeoutSec 300
+            } catch {
+              Write-Host ("{0}: download failed - {1}" -f $prod.key, $_.Exception.Message)
+              $downloaded = $false
+            }
+            $shaOk = $false
+            if ($downloaded -and (Test-Path $path)) {
+              $got = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+              $shaOk = ($got -eq $prod.sha.ToLower())
+              Write-Host ("{0}: {1} bytes, sha256 {2}{3}" -f $prod.key, (Get-Item $path).Length, $got, $(if ($shaOk) { ' (matches the feed)' } else { " (FEED SAYS $($prod.sha))" }))
+            }
+            if (-not $downloaded -or -not $shaOk) {
+              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = 0; crashed = 0; installed = 0; crashSeconds = ''; okSeconds = '' }
+              continue
+            }
+
+            $crashed = 0; $installed = 0; $crashSecs = @(); $okSecs = @()
+            for ($n = 1; $n -le $attempts; $n++) {
+              Clear-AppState
+              Start-Sleep -Seconds 1
+              $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
+              $sw = [Diagnostics.Stopwatch]::StartNew()
+              $p = Start-Process -FilePath $path -ArgumentList '/S' -PassThru
+              if (-not $p.WaitForExit(180000)) { $p.Kill(); throw ("{0} attempt {1} never ended: still running after 180 s" -f $prod.key, $n) }
+              $sw.Stop()
+              Start-Sleep -Seconds 2
+              $code = $p.ExitCode
+              $didInstall = $false
+              foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+                if ($baselinePrograms -notcontains $d.Name) {
+                  if (@(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { $didInstall = $true }
+                }
+              }
+              foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
+                if ($baselinePf -notcontains $d.Name) {
+                  if (@(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { $didInstall = $true }
+                }
+              }
+              $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+              if ($code -ne 0) { $crashed++; $crashSecs += $secs } else { if ($didInstall) { $installed++ ; $okSecs += $secs } }
+              Write-Host ("  {0} attempt {1}: exit {2}, {3} s, installed {4}" -f $prod.key, $n, $code, $secs, $didInstall)
+            }
+            $results += [pscustomobject]@{
+              product = $prod.key; version = $prod.version; measured = $true; attempts = $attempts
+              crashed = $crashed; installed = $installed
+              crashSeconds = $(if ($crashSecs) { "$($crashSecs[0])-$($crashSecs[-1])" } else { '' })
+              okSeconds = $(if ($okSecs) { "$($okSecs[0])-$($okSecs[-1])" } else { '' })
+            }
+            Clear-AppState
+            Remove-Item $path -Force -ErrorAction SilentlyContinue
+          }
+
+          Write-Host ''
+          Write-Host "--- what each published installer did, as a true first install"
+          $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          $unmeasured = @($results | Where-Object { -not $_.measured })
+          $crashers = @($results | Where-Object { $_.measured -and $_.crashed -gt 0 })
+          $clean = @($results | Where-Object { $_.measured -and $_.crashed -eq 0 -and $_.installed -eq $_.attempts })
+          Write-Host ("measured {0}, crashed on a first install {1}, clean {2}, could not measure {3}" -f ($results | Where-Object { $_.measured }).Count, $crashers.Count, $clean.Count, $unmeasured.Count)
+          if ($unmeasured.Count -gt 0) {
+            Write-Host ("could not measure: " + (($unmeasured | ForEach-Object { $_.product }) -join ', '))
+            exit 3
+          }
+          if ($crashers.Count -gt 0) {
+            throw ("these published installers crashed on a first install and need re-cutting: " + (($crashers | ForEach-Object { "$($_.product) $($_.version) ($($_.crashed)/$($_.attempts))" }) -join ', '))
+          }
+          Write-Host "every published Windows installer survived every first install"
+      - name: Keep the crash dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-install-dumps
+          path: C:\dumps
+          if-no-files-found: warn
+          retention-days: 7
