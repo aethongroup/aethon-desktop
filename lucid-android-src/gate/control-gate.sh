@@ -288,8 +288,16 @@ open_panel() {
   for i in 1 2 3 4 5 6; do
     sleep 1
     p1=$(pid_now)
-    if [ "${p1:-none}" = "${p0:-none}" ]; then break; fi
-    note "the app's process is being replaced while the panel is opened: ${p0:-none} -> ${p1:-none}"
+    # A pid that could not be read is not a pid that held still. Two empty reads compared equal through
+    # a 'none' fallback on both sides, so this loop could report a stable process from nothing at all
+    # and open the panel on it. Say the read failed, keep waiting, and let the note below carry it.
+    if [ -z "$p0" ] || [ -z "$p1" ]; then
+      note "the app's pid could not be read (before='${p0}' after='${p1}'), so whether the process was replaced on this pass was not measured"
+      p0="$p1"
+      continue
+    fi
+    if [ "$p1" = "$p0" ]; then break; fi
+    note "the app's process is being replaced while the panel is opened: $p0 -> $p1"
     p0="$p1"
   done
   # defaulted-input-ok: printed in the note below and never compared - the pid is evidence for a reader,

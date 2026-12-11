@@ -178,6 +178,7 @@ jobs:
           # A release younger than this may legitimately still be in the publisher's queue: the measured
           # publish-to-pointer latency is about ten minutes, and a run waits behind other lanes' jobs.
           # Past it, the edge naming the older file is not a slow deploy, it is a pipeline that stopped.
+          # defaulted-input-ok: a tolerance with a right default, not a target that decides what was read - 45 is the measured publish-to-pointer latency plus the queue (see the comment above), the row still prints both timestamps and the gap it compared, and a run without the input should measure against that number rather than refuse to measure at all.
           TOLERANCE_MIN="${TOLERANCE_MIN:-45}"
           test -f downloads/versions.json || { echo "FAIL: this run has no generated feed to compare the edge against, so its freshness was not measured"; exit 1; }
           row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]

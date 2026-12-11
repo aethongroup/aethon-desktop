@@ -293,10 +293,14 @@ shot 02-bars-transient
 v=""
 for i in $(seq 1 12); do
   one=$(bar_visible NavigationBar)
-  case "${one:-absent}" in
+  # An empty read is its own arm: bar_visible prints 'unread' when it could not look, so printing
+  # nothing at all is the function failing, and calling that 'absent' named the app's bar missing on
+  # the strength of a read that never happened.
+  case "$one" in
     true) v=true; break ;;
     false) [ -z "$v" ] && v=false ;;
     absent|unread) [ -z "$v" ] && v=absent ;;
+    "") [ -z "$v" ] && v=unread ;;
   esac
   sleep 0.2
 done
@@ -308,19 +312,22 @@ sleep 1
 v2=""
 for i in $(seq 1 12); do
   one=$(bar_visible StatusBar)
-  case "${one:-absent}" in
+  case "$one" in
     true) v2=true; break ;;
     false) [ -z "$v2" ] && v2=false ;;
     absent|unread) [ -z "$v2" ] && v2=absent ;;
+    "") [ -z "$v2" ] && v2=unread ;;
   esac
   sleep 0.2
 done
 note "after a swipe down from the top edge the status bar's isVisible over 2.5 s: ${v2:-not reported}"
 [ "${v2:-}" = true ] && SWIPE_TOP=true
 [ "$SWIPE_BOTTOM" = true ] && v=true || v=false
-case "${v:-absent}" in
+# An empty v is the loop never producing a reading, which is the same verdict as 'absent' and says
+# so without borrowing a word the device could have reported.
+case "$v" in
   true) note "the navigation bar came back on a swipe, as Android expects" ;;
-  absent) unmeasured "no navigation bar window appeared after the swipe" ;;
+  ""|absent) unmeasured "no navigation bar window appeared after the swipe" ;;
   false) fail "a swipe from the bottom edge did not bring the navigation bar back" ;;
   *) unmeasured "the navigation bar reported isVisible=${v} after the swipe" ;;
 esac

@@ -113,23 +113,16 @@ jobs:
         if: always()
         shell: bash
         run: |
+          # The words are in gate-common/verdict-summary.sh, because the device gate had the same case
+          # with the same 'missing' fallback and both of them turned a gate that never ran into a
+          # FAILED verdict on LUCID. An absent exit code is now its own branch there and exits 3.
+          rc=0
           {
-            case "${GATE_EXIT:-missing}" in
-              0)
-                echo "GATE: PASS on API ${{ inputs.api_level }} (emulator)."
-                case "${GATE_STOP:-}" in
-                  yes) echo "The permission, the task, Stop and the 360 layout all held on that image." ;;
-                  no)  echo "The permission, the task and the 360 layout held. Stop was not exercised: the task finished before the gate could press it, so this run does not say whether Stop stops a running task. The notification carried its Stop action while the task ran, which the gate verified." ;;
-                  *)   echo "The permission, the task and the 360 layout held. The gate did not report whether Stop was exercised." ;;
-                esac ;;
-
-              2) echo "ARGUMENT ERROR (exit 2) - the gate was called with inputs it could not use, so nothing was measured. Per tools/gate/codes.json 2 belongs to the caller, not to a verdict on LUCID: a gate that could not measure now exits 3 and lands in the arm below." ;;
-              3) echo "COULD-NOT-RUN (exit 3) - the build under test was never reached: the control build or the image could not measure phone control, or the panel assertion was never taken. This is not a verdict on LUCID, and nothing may be published on the strength of this run." ;;
-              *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
-            esac
+            bash gate-common/verdict-summary.sh control "$GATE_EXIT" "${{ inputs.api_level }}" "$GATE_STOP" || rc=$?
             echo
             echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate sets that app-op directly, then verifies the service is bound before each check rather than trusting the setting), and any task other than turning Wi-Fi on."
           } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       # The build workflow leaves its release as a draft so nothing can reach the download link before
       # this gate has run. Passing this gate is what makes it the file a person downloads - and only

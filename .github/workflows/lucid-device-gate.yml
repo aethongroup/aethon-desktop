@@ -97,13 +97,14 @@ jobs:
         if: always()
         shell: bash
         run: |
+          # Same words as the control gate's, in the one place both read them. An absent exit code used
+          # to fall into the failure arm and read as a verdict on LUCID; it is its own branch now and
+          # exits 3, because a gate that never ran measured nothing.
+          rc=0
           {
-            case "${GATE_EXIT:-missing}" in
-              0) echo "GATE: clean pass - every check passed and the emulator did not interfere." ;;
-              3) echo "GATE: INFRASTRUCTURE - every check passed, but the emulator's Play Services died mid-run and killed the app; the harness relaunched it and the checks ran on the relaunched app. A valid pass over a broken environment, not a clean one, and not evidence of a build fault." ;;
-              *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
-            esac
+            bash gate-common/verdict-summary.sh device "$GATE_EXIT" || rc=$?
           } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: Keep the evidence, whatever happened
         if: always()

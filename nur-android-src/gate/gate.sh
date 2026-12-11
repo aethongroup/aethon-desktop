@@ -529,11 +529,15 @@ if [ -n "$QPLAY" ]; then
     echo "NOT MEASURED: the player's clock moved ${A}ms in only ${W}ms of wall time, too short a window to judge"
   fi
 else
-  QERR=$(grep -E "probe=player=waiting" "$LOG" | tail -1 | grep -o "err=[^ ]*" | cut -d= -f2-)
-  if [ -n "$(grep -E 'probe=player=waiting' "$LOG" | tail -1)" ] && [ "${QERR:-none}" != "none" ]; then
+  # Read the line once, then ask it two questions. The old form compared QERR against a 'none'
+  # fallback, so a log that carried no err= at all looked like a log that carried an error, and the
+  # run failed a row for a player that had simply not said anything yet.
+  QLINE=$(grep -E "probe=player=waiting" "$LOG" | tail -1)
+  QERR=$(printf '%s' "$QLINE" | grep -o "err=[^ ]*" | cut -d= -f2-)
+  if [ -n "$QLINE" ] && [ -n "$QERR" ]; then
     echo "NOT MEASURED: the ayah was pressed and the player took a source, but it reported err=$QERR before it played, so this run cannot say whether the recitation decodes"
-  elif [ -n "$(grep -E 'probe=player=waiting' "$LOG" | tail -1)" ]; then
-    fail "the ayah's listen button was pressed and the player took a source, but it never started: $(grep -E 'probe=player=waiting' "$LOG" | tail -1)"
+  elif [ -n "$QLINE" ]; then
+    fail "the ayah's listen button was pressed and the player took a source, but it never started: $QLINE"
   else
     echo "NOT MEASURED: the page's player never took a source after an ayah was pressed - on a run with no network that is expected for a surah the APK does not carry - so there was nothing to measure. What the page said instead:"
     grep -E "probe=player|probe=audio" "$LOG" | tail -4 || true

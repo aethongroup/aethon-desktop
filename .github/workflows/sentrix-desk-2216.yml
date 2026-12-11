@@ -35,9 +35,9 @@ on:
         required: false
         default: ''
       builder_override:
-        description: 'Only for proving the NSIS template guard: an electron-builder version to install instead of 26.18.0. 25.1.8 carries the fixed-size read that crashes a first install, so the guard refuses it by name - that is the point of the input.'
+        description: 'Only for proving the NSIS template guard: an electron-builder version to install. 25.1.8 carries the fixed-size read that crashes a first install, so the guard refuses it by name - that is the point of the input. The default is the pin the Windows lanes install; it lives here, in the declaration a person can see on the dispatch form, rather than in a shell branch that invented it when the input arrived empty.'
         required: false
-        default: ''
+        default: '26.18.0'
 permissions:
   contents: write
 jobs:
@@ -137,7 +137,7 @@ jobs:
           # place this code runs. gate-common/nsis-template-guard.sh records why, and the two conditions
           # that would unify the fleet - so the split is a decision, not drift for the next sweep to undo.
           builder="${{ inputs.builder_override }}"
-          if [ -z "$builder" ]; then builder="26.18.0"; fi
+          : "${builder:?builder_override arrived empty even though the input declares 26.18.0 - that is a workflow bug, not a choice, and installing nothing is how the guard ends up unproven}"
           echo "electron-builder this run installs: $builder"
           (cd work && npm install --no-save --no-audit --no-fund "electron-builder@$builder" 2>&1 | tail -2)
           # The guard has to be in the tree this run checked out, and that tree is the payload branch, not

@@ -311,6 +311,31 @@ jobs:
       - name: No fallback turns a missing input into a plausible one
         run: python3 tools/ci/gate-vs-base.py defaulted-inputs/lint-defaulted-inputs.py python3 tools/ci/lint-defaulted-inputs.py
 
+  verdict-summary:
+    # Both LUCID gates published their verdict with `case "${GATE_EXIT:-missing}" in ... *) FAILED`, so a
+    # gate that never wrote its exit code - a step that failed earlier, a job cut off - was reported as a
+    # failed gate, which is a verdict on the product nobody measured. The words now live in one script and
+    # this job plants the six cases that decide whether it says the right thing, including the one that
+    # matters most: no exit code at all is NOT MEASURED and exits 3, never a failure.
+    name: A gate that never wrote its exit code is not a failed gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The six planted verdicts behave, the absent one included
+        run: bash gate-common/verdict-summary.sh --self-test
+
   swallowed-failures:
     # The same defect with a different word for "I do not want this to stop me". Twice tonight: an OCR
     # capability install ended in `|| true`, so a package the mirror did not carry went by unnoticed and

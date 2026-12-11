@@ -825,21 +825,32 @@ jobs:
         run: |
           set -euo pipefail
           URL="repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts"
-          N=0; SZ=0
+          # Each read is one call whose failure is its own fact. `|| echo 0` used to turn a failed API
+          # call into "no artifact", and the two states then read the same: a run whose list could not
+          # be read failed a row about the product's evidence.
+          N=""; SZ=""; UNREAD=""
           for attempt in 1 2 3 4 5 6; do
-            N=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence")] | length' 2>/dev/null || echo 0)
-            SZ=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence") | .size_in_bytes] | add // 0' 2>/dev/null || echo 0)
-            [ "${N:-0}" -ge 1 ] && [ "${SZ:-0}" -gt 0 ] && break
+            if N=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence")] | length'); then
+              SZ=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence") | .size_in_bytes] | add // 0') || SZ=""
+              UNREAD=""
+            else
+              N=""; SZ=""; UNREAD="the artifact list could not be read on attempt $attempt"
+            fi
+            [ -n "$N" ] && [ "$N" -ge 1 ] && [ -n "$SZ" ] && [ "$SZ" -gt 0 ] && break
             sleep 5
           done
-          echo "nur-evidence: ${N:-0} artifact(s), ${SZ:-0} bytes"
-          if [ "${N:-0}" -lt 1 ]; then
+          if [ -z "$N" ] || [ -z "$SZ" ]; then
+            echo "NOT MEASURED: $UNREAD, so whether the nur-evidence artifact exists and how big it is were not measured - this is not a verdict on the build"
+            exit 3
+          fi
+          echo "nur-evidence: $N artifact(s), $SZ bytes"
+          if [ "$N" -lt 1 ]; then
             echo "FAIL: the evidence step reported success and no nur-evidence artifact exists"
             echo "      The gate writes ev/ under the workspace root and refuses to be green with none;"
             echo "      if this fires with a gate that never ran, that is why."
             exit 1
           fi
-          if [ "${SZ:-0}" -le 0 ]; then
+          if [ "$SZ" -le 0 ]; then
             echo "FAIL: the nur-evidence artifact exists and carries 0 bytes"
             exit 1
           fi

@@ -298,7 +298,12 @@ jobs:
           # Anchored, because this step is two directories deep: it ran `cd work` above, and `work` holds the
           # build, not the repo. A relative path here resolves to work/tools/... and the first real publish
           # dies with "No such file or directory" - found 2026-12-10 while proving this step outside CI.
-          bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-release-asset.sh" \
+          # GITHUB_WORKSPACE is set by every Actions run. It used to fall back to `git rev-parse
+          # --show-toplevel` for the local proof of this step, and a fallback is how a wrong directory
+          # becomes a path that resolves to something plausible: require it, and say what to set when
+          # the step is run outside CI.
+          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required - Actions sets it; outside CI export it to the repo root (git rev-parse --show-toplevel)}"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" \
             "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
           # What is inside this dmg, on the page rather than left to whoever rebuilds it.
@@ -331,7 +336,8 @@ jobs:
           # The gate is one script, called here and from cortex-desk-publish.yml, so a release has one
           # publisher rather than one per platform. Exit 0 published, 3 waiting for a leg, 1 this gate
           # cannot pass - never 0 on a refusal.
-          bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-gate.sh" \
+          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required - Actions sets it; outside CI export it to the repo root (git rev-parse --show-toplevel)}"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-gate.sh" \
             "$TAG" "$VERSION" "${{ inputs.allow_missing }}"
 
       - uses: actions/upload-artifact@v4

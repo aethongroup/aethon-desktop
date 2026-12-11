@@ -550,14 +550,16 @@ adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
 # The app names the path on its own reveal line, and an APK that does not name one cannot be credited
 # with a hand-over it never showed.
 REVEAL=$(grep -o 'page shown, opening removed path=[a-z0-9-]*' /tmp/cortex-cold-log.txt 2>/dev/null | tail -1 | sed 's/.*path=//' || true)
-case "${REVEAL:-none}" in
+# No 'none' fallback: an empty REVEAL is the read producing nothing, and it is matched as itself
+# below instead of through a word that also names a state the app could report.
+case "$REVEAL" in
   drawn)
     echo "PASS: the opening was lifted by the WebView's own drawn-frame callback (path=drawn)" ;;
   backstop-700ms|timer-8s)
     fail "the opening came away on a clock (path=$REVEAL), not on a drawn frame" ;;
   no-visual-state-api|callback-refused)
     echo "NOT MEASURED: the drawn-frame callback was unavailable on this device (path=$REVEAL), so the hand-over's signal is unproven" ;;
-  none)
+  "")
     echo "NOTE: this APK logs no reveal path, so which signal lifted the opening is unproven on it"
     not_measured "the APK logs no reveal path, so the hand-over's signal is unproven" ;;
   *)
