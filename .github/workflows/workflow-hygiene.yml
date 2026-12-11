@@ -485,6 +485,11 @@ jobs:
         run: python3 tools/ci/lint-publish-gate.py --self-test
       - name: No publish sits behind a gate that cannot stop it, beyond the frozen list
         run: python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
+      - name: The package read-back still catches a planted case
+        # The read-back compares a built package to the tree its fetcher recorded. One file, renderer/
+        # version.json, is written by tools/desktop/assemble.mjs over the fetched copy, so the exemption
+        # that lets it differ is printed on every run and is proved here rather than trusted.
+        run: python3 tools/release/check-package-carries-fetched-tree.py --self-test
       - name: The verdict keeps its three states
         # A red blocks, a could-not-run blocks, and a waiver is a reviewed line in the repository that
         # names the row, the reason and the date - and never covers a red.
