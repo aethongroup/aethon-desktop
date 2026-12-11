@@ -1019,3 +1019,20 @@ and "the names I can see are unchanged" are both satisfiable by a file that lost
 
 The check belongs with the edit, not after it: the same script that writes the files re-reads the pre-image and
 asserts `set(jobs_after) == set(jobs_before)`, and it fails the run when they differ.
+
+## A check written inside a template literal arrives with its backslashes eaten
+
+11 December. The contrast sweep evaluates a small collector in the page to list every element that carries
+text. Written as a template literal in the Node file, its `\s` became `s` on the way through the outer
+parser, so the colour regex matched nothing, the collector returned an empty list, and every surface
+reported "0 failures". The run looked clean for four surfaces before anyone noticed that a clean result
+with no denominator is not a result.
+
+The fix is structural, not a doubled backslash: the collector now lives in `contrast-sweep-collect.js`,
+plain JavaScript read and evaluated as-is, so nothing between the file and the page can rewrite it. Any
+expression that crosses a language boundary - a regex, a selector, a shell line, a PowerShell argument -
+has the same hazard, and the tell is always the same: it reports zero, or nothing found, or a clean pass,
+on every input.
+
+The rule: when a check reports nothing, prove it can report something before believing the nothing. That is
+the same failure as a self-test that passes because the function under test was never called.
