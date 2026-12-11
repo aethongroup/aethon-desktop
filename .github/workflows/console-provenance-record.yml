@@ -20,7 +20,9 @@ on:
 permissions:
   contents: write
 jobs:
-  record:
+  # `record` said what it produces and not that it writes: this job commits provenance and pushes to main. A name
+  # with no write in it is where a write hides, so the name says it.
+  publish-provenance:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
