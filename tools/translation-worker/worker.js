@@ -27,8 +27,10 @@ const CACHE_TTL = 60 * 60 * 24 * 30;
 
    Three bounds, each with the number it came from:
      - one address may spend 2,000 estimated neurons an hour and make 400 requests an hour. A PRISM
-       fill is about 110 requests and about 825 neurons on this route, so 2,000 is 2.4x one fill and
-       400 is 3.6x one fill: a fill cannot reach either number, and a drive-by cannot pass it;
+       fill is about 110 requests and about 825 neurons on this route - requests counted from the fill
+       script on 2026-12-11, neurons priced at 0.28 a cell from the measured run of that date and the
+       published m2m100 rate read the same day - so 2,000 is 2.4x one fill and 400 is 3.6x one fill: a
+       fill cannot reach either number, and a drive-by cannot pass it;
      - the route may spend 4,000 estimated neurons a day, under half the account's 10,000, because
        the account is shared with every other product. A stranger can then deny us the rest of the
        day - annoying, and visible in the refusal - but cannot take the ration;
@@ -36,7 +38,11 @@ const CACHE_TTL = 60 * 60 * 24 * 30;
        charged before a single model call, so the 5,000-cell amplifier is priced at 2,500 neurons and
        refused rather than served.
    Cells are priced at the top of the measured range per route, 0.5 neurons for an m2m100 cell and 20
-   for an instruct cell, so the cap errs towards refusing early.
+   for an instruct cell, so the cap errs towards refusing early. Those two numbers are the cap's
+   currency, not a measurement: the measured m2m100 cost on 2026-12-11 was 0.28 a cell, from a run that
+   bought 1,100 cells before the day's allocation ran out, and the instruct figure is a prompt-and-answer
+   estimate that has not been measured end to end. When a rate is quoted here it says what it is a rate
+   of and when it was read, because a number with no date is how 10,000 neurons became a plan.
 
    The counters live in the isolate. That makes them per-isolate rather than global, which is the
    honest limit of a Worker with no KV and no Durable Object: the ceiling is real per colo, and a
