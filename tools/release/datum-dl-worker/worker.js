@@ -708,6 +708,17 @@ async function hashLine(env, product, os, refresh) {
   // while the newest tag is 5.84.0) resolved to no_asset here while /version/<product>/<os> resolved it
   // fine. Same call describe() makes, for the same reason.
   var c = await candidateList(env, repo, prefixes, refresh, null, [os]);
+  // A feed that could not be read is not a feed with nothing in it. This route has no last-known-good
+  // of its own, so the honest answer is that the hash could not be read - not no_asset, which tells an
+  // updater that nothing is published and is a claim this request never established.
+  if (c.failures.length && !c.list.length) {
+    return jsonOut({
+      error: "feed_unreadable",
+      product: product,
+      os: os,
+      message: "the release feed could not be read just now (" + c.failures.map(function (f) { return f.message; }).join("; ") + "), so there is no hash to answer with. This is not a statement that nothing is published."
+    }, 503);
+  }
   var r = resolve(c.list, prefixes, os);
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
@@ -831,12 +842,26 @@ function rowFor(origin, repo, prod, pl, c) {
 function lgKey(scope, id) {
   return "https://dl.edge-cache/" + CACHE_VERSION + "/lastgood/" + scope + "/" + encodeURIComponent(id);
 }
-function writeLastGood(scope, id, body) {
+function writeLastGood(env, scope, id, body) {
   var c = edgeCache();
-  if (!c) return Promise.resolve();
+  if (!c) { noteLastGoodMiss(env, scope, id, "no cache binding"); return Promise.resolve(); }
   var copy = Object.assign({}, body, { saved_at: new Date().toISOString() });
   return c.put(lgKey(scope, id), new Response(JSON.stringify(copy), { headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" } }))
-    .catch(function () {});
+    .catch(function (e) { noteLastGoodMiss(env, scope, id, String((e && e.message) || e)); });
+}
+
+// A write that fails used to be swallowed, which meant a route could answer for a week with nothing
+// behind it and nobody knew until the day the feed went down and the fallback was not there. The
+// failure is now a log line and a data point, so "how many answers today had no last-known-good
+// behind them" is a question the dataset can answer instead of a silence.
+function noteLastGoodMiss(env, scope, id, why) {
+  try { console.warn("last-known-good write failed: scope=" + scope + " id=" + id + " why=" + String(why).slice(0, 120)); } catch (e) {}
+  try {
+    var a = env && env.DL_ANALYTICS;
+    if (a && typeof a.writeDataPoint === "function") {
+      a.writeDataPoint({ indexes: ["/lastgood"], blobs: ["/lastgood", scope, String(id).slice(0, 60), String(why).slice(0, 120)] });
+    }
+  } catch (e) {}
 }
 function readLastGood(scope, id) {
   var c = edgeCache();
@@ -979,7 +1004,7 @@ async function handle(request, env) {
             message: "the release feed could not be read for " + unread.join(", ") + ", and no earlier complete answer is cached. This is not an answer about what " + product + " has on those platforms."
           }, 503);
         }
-        await writeLastGood("product", product, { product: product, repo: repoFor(product), platforms: out });
+        await writeLastGood(env, "product", product, { product: product, repo: repoFor(product), platforms: out });
         return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
       }
       var one = await describe(product, os, env, origin, refresh);
@@ -990,7 +1015,7 @@ async function handle(request, env) {
         if (oneLast) return staleJson(oneLast, "the release feed could not be read just now, so this is the last complete answer for " + product + " " + os);
         return one;
       }
-      if (one.ok && oneJson && oneJson.version) await writeLastGood("os", product + "/" + os, oneJson);
+      if (one.ok && oneJson && oneJson.version) await writeLastGood(env, "os", product + "/" + os, oneJson);
       return one;
     }
 
@@ -1125,7 +1150,7 @@ async function handle(request, env) {
           return staleTable;
         }
       } else {
-        await writeLastGood("table", "all", payload);
+        await writeLastGood(env, "table", "all", payload);
       }
       var dvOut = jsonOut(payload, problems.length ? 502 : 200);
       dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=60");
@@ -1193,7 +1218,7 @@ async function handle(request, env) {
       if (!hasTaggedAsset(body)) {
         return jsonOut({ error: "unbound_asset", product: product2, os: os2, message: "Download selection has no release tag and filename; no redirect issued." }, 502);
       }
-      if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
+      if (body && body.version) await writeLastGood(env, "os", product2 + "/" + os2, body);
       // Straight to GitHub, not back through our own /gh path. This used to hand back a relative
       // /gh location, so an install cost a second Worker request to be told an answer this handler
       // already had - about 1,150 requests a day for a redirect we had just computed. The links
