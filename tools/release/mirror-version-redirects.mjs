@@ -12,6 +12,11 @@
  * of the generated _redirects so the host answers those paths with a redirect to the Worker, which is
  * the only thing that knows what is current.
  *
+ * /dl is not a redirect at all any more. A person asked for a download link on our own name and the
+ * 302 put github.com in his address bar and his download manager, so downloads/_worker.js streams the
+ * asset instead and this script drops the generated /dl rules so nothing in front of that worker can
+ * turn the link back into a hop. The splats below are for machines: /version, /sha256 and /latest.
+ *
  * /latest is a splat, not a line per product. The generated set wrote a line only for the products it
  * happened to enumerate, and on 2026-12-11 the deployed mirror answered 404 for all of nur, orion,
  * sentrix and stash, and for mac-arm64 and mac-x64 on every product - while the Worker answered 302
@@ -38,6 +43,9 @@ const worker = (arg('worker', 'https://aethon-dl.aethongroup.workers.dev')).repl
    a mirror does: /version/eon/windows answers the Worker's /version/eon/windows. 302 and not 301,
    because a permanent redirect in a client's cache would outlive the day the Worker moves. */
 const MARK = '# the mirror answers these from the Worker: it is the only thing that knows what is current';
+/* /dl has no rule on purpose: downloads/_worker.js answers it, and a rule in front of the worker would
+   send the person back to the release host that this change exists to keep out of the address bar. */
+const DROPPED = /^\/dl\//;
 const rules = () => [
   `/version/* ${worker}/version/:splat 302`,
   `/sha256/* ${worker}/sha256/:splat 302`,
@@ -50,8 +58,8 @@ const COVERED = /^\/(version|sha256|latest)\//;
    at the release asset, which is the same place the Worker's /dl points. */
 export function applyRedirects(current) {
   const lines = current.split('\n');
-  const kept = lines.filter((l) => !COVERED.test(l) && l !== MARK);
-  const stale = lines.filter((l) => COVERED.test(l));
+  const kept = lines.filter((l) => !COVERED.test(l) && !DROPPED.test(l) && l !== MARK);
+  const stale = lines.filter((l) => COVERED.test(l) || DROPPED.test(l));
   const body = [MARK, ...rules(), ...kept].join('\n');
   return { body: body.endsWith('\n') ? body : body + '\n', stale };
 }
@@ -76,9 +84,10 @@ function selfTest() {
   ok(out[3].startsWith('/latest/* ') && out[3].endsWith(' 302'), '/latest is a splat to the Worker, not a line per product');
   ok(!out.some((l) => /^\/latest\/[a-z]/.test(l)), 'no per-product /latest line survives');
   ok(!out.some((l) => /^\/(version|sha256)\/[a-z]/.test(l)), 'no per-product /version or /sha256 line survives');
-  ok(out.some((l) => l.startsWith('/dl/lucid/windows ')), '/dl is left to the generator');
+  ok(!out.some((l) => l.startsWith('/dl/')), 'no /dl rule survives: the worker answers downloads, and a rule here would send the person to the release host');
+  ok(!out.some((l) => /^\/dl\//.test(l)), '/dl/<product> rollups are dropped too');
   ok(out.some((l) => l.startsWith('/lucid/windows /latest/lucid/windows 301')), 'a legacy 301 shape is not mistaken for a /latest rule');
-  ok(stale.length === 4, 'every covered line is counted as replaced (' + stale.length + ')');
+  ok(stale.length === 5, 'every dropped or replaced line is counted (' + stale.length + ')');
   const again = applyRedirects(body).body;
   ok(again === body, 'running twice changes nothing');
   ok((again.match(new RegExp(MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1, 'the mark appears once');
@@ -107,4 +116,4 @@ if (written[0] !== MARK || missing.length) {
 
 console.log(`mirror rules written to ${file}:`);
 for (const r of rules()) console.log('  ' + r);
-if (stale.length) console.log(`  replaced ${stale.length} generated rule(s) for those paths with the splats above`);
+if (stale.length) console.log(`  replaced or dropped ${stale.length} generated rule(s) for /version, /sha256, /latest and /dl`);

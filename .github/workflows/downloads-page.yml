@@ -586,6 +586,15 @@ jobs:
             || { echo "FAIL: the generated _redirects does not carry the /version rule, so the mirror would answer those paths itself"; exit 1; }
           grep -qE '^/sha256/\* https://aethon-dl\.aethongroup\.workers\.dev/sha256/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the generated _redirects does not carry the /sha256 rule"; exit 1; }
+          grep -qE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' downloads/_redirects \
+            || { echo "FAIL: the generated _redirects does not carry the /latest splat, so the products the generator forgot would answer 404 again"; exit 1; }
+          # /dl has no rule: the worker answers it. A rule here would send the person to the release host,
+          # which is the thing a person asked us to stop doing.
+          if grep -qE '^/dl/' downloads/_redirects; then echo "FAIL: a /dl rule survived, and it would beat the worker that streams the file"; grep -E '^/dl/' downloads/_redirects | head -3; exit 1; fi
+          test -f downloads/_worker.js || { echo "FAIL: downloads/_worker.js is missing, so /dl would have neither a rule nor a worker"; exit 1; }
+          # The worker's own test, before the tree is handed to the deploy job: a worker that cannot
+          # answer a file must not reach the edge, where the only proof left would be a person's click.
+          node tests/dl-stream-worker.mjs
 
       # The tree the deploy job publishes. Uploaded here because the deploy is its own job now: the build
       # and every gate above it stay parallel across runs, and only the upload to the project is serialised.
@@ -803,10 +812,35 @@ jobs:
           test "$ROOT" = "200" || { echo "FAIL: / answered $ROOT after the 404 page was added"; exit 1; }
           echo "unknown path 404s with our page, and / still answers 200"
 
-          # And the redirect shape an installed app calls still lands on a download link of ours.
-          LOC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex/android")
-          echo "/dl/cortex/android -> $LOC"
-          case "$LOC" in 302\ https://aethon-dl.aethongroup.workers.dev/gh/*) ;; *) echo "FAIL: /dl/cortex/android did not redirect to a download link of ours"; exit 1;; esac
+          # The download a person clicks. Since 2026-12-11 /dl/<product>/<os> answers the file itself,
+          # because the 302 put github.com in the address bar and in the download manager of the person
+          # who asked for a link. What is proved here is what he would experience: the URL does not move,
+          # the answer is a file with the release's own name, and nothing in the headers names GitHub.
+          HDR=/tmp/dl-headers.txt
+          DLCODE=$(curl -sS -o /tmp/dl.bin -D "$HDR" -w '%{http_code} %{url_effective}' --max-time 120 "$SITE/dl/orion/android")
+          echo "/dl/orion/android -> $DLCODE"
+          case "$DLCODE" in 200\ "$SITE"/dl/orion/android|206\ "$SITE"/dl/orion/android) ;; *) echo "FAIL: /dl/orion/android answered '$DLCODE' - it must be the file itself from our own URL, not a hop"; exit 1;; esac
+          grep -qi '^content-disposition: attachment; filename="ORION-Android-0.5.1-release.apk"' "$HDR" || { echo "FAIL: /dl/orion/android is not an attachment named after the release"; grep -i '^content-' "$HDR" | head -5; exit 1; }
+          if grep -qi 'github' "$HDR"; then echo "FAIL: /dl/orion/android names GitHub in its headers:"; grep -i github "$HDR" | head -3; exit 1; fi
+          test -s /tmp/dl.bin || { echo "FAIL: /dl/orion/android answered no bytes"; exit 1; }
+          echo "downloaded $(wc -c < /tmp/dl.bin) bytes, content-type $(grep -i '^content-type' "$HDR" | head -1 | cut -d' ' -f2-)"
+
+          # A resumed download must resume: a range request keeps its 206 and its Content-Range.
+          RANGE=$(curl -sS -o /tmp/dl-part.bin -D /tmp/dl-range.txt -w '%{http_code}' -r 0-1023 --max-time 60 "$SITE/dl/orion/android")
+          echo "range request answered $RANGE"
+          test "$RANGE" = "206" || { echo "FAIL: a range request to /dl/orion/android answered $RANGE instead of 206, so a resumed download starts again"; exit 1; }
+          grep -qi '^content-range: bytes 0-1023/' /tmp/dl-range.txt || { echo "FAIL: a 206 came back without a matching Content-Range"; grep -i '^content-' /tmp/dl-range.txt | head -3; exit 1; }
+          test "$(wc -c < /tmp/dl-part.bin)" = "1024" || { echo "FAIL: a 1024-byte range request answered $(wc -c < /tmp/dl-part.bin) bytes"; exit 1; }
+
+          # The big one, by headers only: a 90 MB exe is not fetched to prove a header.
+          WHDR=$(curl -sSI --max-time 60 "$SITE/dl/orion/windows" | tr -d '\r')
+          echo "$WHDR" | head -1
+          echo "$WHDR" | grep -qi '^content-disposition: attachment; filename="ORION-0.5.3-x64.exe"' || { echo "FAIL: /dl/orion/windows is not an attachment named after its release"; echo "$WHDR" | grep -i '^content-' | head -5; exit 1; }
+          echo "the windows download answers $(echo "$WHDR" | head -1) as an attachment"
+
+          # And the product rollup keeps answering data on our own host.
+          RC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
+          echo "/dl/cortex -> $RC"
 
       - name: Which generation published
         run: |

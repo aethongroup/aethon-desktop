@@ -1,0 +1,112 @@
+/* datum-dl.pages.dev: the mirror, and the download a person clicks.
+ *
+ * Two jobs, in this order.
+ *
+ * 1. /dl/<product>/<os> answers the file itself. It used to be a rule in _redirects that sent the
+ *    browser to the release asset, so the address bar and the download manager both named github.com.
+ *    A person asked for a download link on our own name and noticed both hops, so this route now
+ *    fetches the asset server-side and streams it back: the URL stays datum-dl.pages.dev, the browser
+ *    saves a file because the response says attachment, and nothing the person sees names GitHub.
+ *
+ *    The bytes cost one request against the Workers free allowance and no egress charge - Cloudflare
+ *    bills no data transfer or bandwidth on any plan - so a 100 MB download is 1 request of the
+ *    100,000 a day and zero metered bytes. The row lookup is a subrequest to our own Worker, which is
+ *    not billed, and the asset fetch is one more.
+ *
+ *    Range requests are passed through unchanged and the answer keeps its 206 and Content-Range, so a
+ *    resumable download resumes instead of starting again.
+ *
+ * 2. Everything else keeps the behaviour the site already had. /version, /sha256 and /latest answer
+ *    from the Worker, which is the only thing that knows what is current; everything else is the
+ *    static site. Those three are written here as well as in _redirects on purpose: this file assumes
+ *    full control of every request in advanced mode, and a rule file that stopped being applied
+ *    would otherwise turn the mirror back into a second opinion without anything failing.
+ */
+const WORKER = 'https://aethon-dl.aethongroup.workers.dev';
+
+/* Only these shapes are downloads. Anything else under /dl is a metadata shape the Worker owns. */
+const DOWNLOAD = /^\/dl\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/?$/;
+const ROLLUP = /^\/dl\/([a-z0-9][a-z0-9-]*)\/?$/;
+const METADATA = /^\/(version|sha256|latest)\//;
+
+const passThrough = (path, url) => Response.redirect(WORKER + path + url.search, 302);
+
+async function rowFor(product, os) {
+  const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': 'datum-dl-download' } });
+  let body = null;
+  try { body = await r.json(); } catch (e) { body = null; }
+  return { status: r.status, ok: r.ok, body };
+}
+
+/* The name the saved file carries. The row names the file the release publishes, which is the name a
+   person expects to see on their disk; anything that could break the header is stripped. */
+function attachmentName(name, product, os) {
+  const clean = String(name || '').replace(/[^A-Za-z0-9._+-]/g, '');
+  return clean || `${product}-${os}`;
+}
+
+async function serveDownload(request, product, os, url) {
+  const { status, ok, body } = await rowFor(product, os);
+  if (!ok || !body || body.error) {
+    /* A product with no build is not a broken link: say which it is, in the same words the route
+       used. 404 for "nothing published", 502 for "we could not read the feed" - a person who sees
+       502 knows to try again, and one who sees 404 knows there is nothing there. */
+    const nothing = status === 404 || (body && (body.error === 'not_available' || body.available === false));
+    const why = (body && (body.message || body.error)) || `the feed answered ${status}`;
+    return new Response(`no download for ${product} ${os}: ${why}\n`, {
+      status: nothing ? 404 : 502,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+  const target = String(body.url || '');
+  if (!/^https:\/\//.test(target)) {
+    return new Response(`no download for ${product} ${os}: the row names no https asset\n`, {
+      status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  const range = request.headers.get('range');
+  const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+  const asset = await fetch(target, { method, redirect: 'follow', headers: range ? { range } : {} });
+  if (!asset.ok && asset.status !== 206) {
+    return new Response(`no download for ${product} ${os}: the asset answered ${asset.status}\n`, {
+      status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  const h = new Headers();
+  h.set('content-type', asset.headers.get('content-type') || 'application/octet-stream');
+  const len = asset.headers.get('content-length');
+  if (len) h.set('content-length', len);
+  const cr = asset.headers.get('content-range');
+  if (cr) h.set('content-range', cr);
+  h.set('accept-ranges', 'bytes');
+  h.set('content-disposition', `attachment; filename="${attachmentName(body.file, product, os)}"`);
+  /* A download is not a page: no cache of the bytes, but the row that produced it is already cached
+     by the Worker for a minute, so a second click costs the same lookup and no extra GitHub read. */
+  h.set('cache-control', 'no-store');
+  h.set('x-dl-version', String(body.version || ''));
+  h.set('x-dl-file', String(body.file || ''));
+
+  return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers: h });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    const dl = path.match(DOWNLOAD);
+    if (dl) return serveDownload(request, dl[1], dl[2], url);
+
+    /* /dl/<product> used to be a static copy of the product's rollup. It is a question about the
+       releases, so it goes to the Worker that answers those - not to a file that can go stale. */
+    const rollup = path.match(ROLLUP);
+    if (rollup) return Response.redirect(`${WORKER}/version/${rollup[1]}`, 302);
+
+    if (/^\/dl\/(version|sha256)\//.test(path)) return passThrough(path.replace(/^\/dl\//, '/'), url);
+    if (METADATA.test(path)) return passThrough(path, url);
+
+    return env.ASSETS.fetch(request);
+  },
+};
