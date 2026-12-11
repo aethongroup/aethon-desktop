@@ -203,6 +203,11 @@ function dropSplash() {
 }
 
 function create() {
+  // When the main window was created. The window-frame series and the handover line measure from this,
+  // and they were written against a name that did not exist: a ReferenceError inside the capture timer
+  // killed the main process, so the window never mapped and every product looked like it painted
+  // nothing. The start marker and the crash log named it in one run.
+  const createdMs = Date.now();
   showSplash();
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 420, minHeight: 600,
