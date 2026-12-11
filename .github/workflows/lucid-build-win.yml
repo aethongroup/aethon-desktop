@@ -51,7 +51,12 @@ jobs:
           # Take the whole tools tree, not a list of files: a list has to be edited every time a gate is
           # added, and when it is forgotten the step fails to find the script and reads as a failed
           # check rather than a missing one.
-          git checkout origin/main -- tools
+          # gate-common comes with tools: the NSIS template guard lives there, and the build refuses to
+          # proceed when it is missing (run 48729348774 stopped exactly there - "gate-common/
+          # nsis-template-guard.sh is not in the tree this run checked out"). Taking only tools is the same
+          # edited-list problem this step already fixed once: the list has to name every directory a gate
+          # is read from, and when it forgets one the build reads it as a missing check.
+          git checkout origin/main -- tools gate-common
           ls -l tools/release/
       # Arabic OCR is an optional Windows feature and this image does not carry it, so on run 48665627264 the
       # screenshot step captured the screen and read nothing: "حزمة OCR العربي مش متسطبة على الجهاز ده".
