@@ -310,6 +310,16 @@ JS = {
             "return {present:true,visible:vis,rect:[Math.round(r3.left),Math.round(r3.top),Math.round(r3.width),Math.round(r3.height)],"
             "bitmap:[cv.width,cv.height],luma:lum,samples:n,why:why};})();"
             "out.chip=chipNote;"
+            # #homegrid is the DESKTOP ICON GRID - the pinned set, four tiles on a phone and five at
+            # desktop width, because pins() drops System Monitor below 430 px. The launcher, the full app
+            # list, is a different element (#shelf .lgrid2 .lapp) that only exists while the shelf is
+            # open, so it is counted LAST, after every other reading, and the shelf is closed again.
+            # Without this the probe called the desktop icon grid "the launcher" and judged a correct
+            # desktop by a launcher's floor: 5 tiles against a floor of 8, on a page with 39 apps.
+            "try{if(typeof openShelf==='function'){openShelf();await frame();await frame();"
+            "out.launcherTiles=document.querySelectorAll('#shelf .lgrid2 .lapp').length;"
+            "if(typeof closeShelf==='function')closeShelf();}else{out.launcherTiles=-1;}}"
+            "catch(e){out.launcherTiles=-1;out.launcherWhy=''+e;}"
             "return JSON.stringify(out);})()"),
     # A cheap count, for watching the launcher appear without scrolling anything: the fit
     # probe scrolls the grid to its bottom and back, which is not what a timing sample wants.

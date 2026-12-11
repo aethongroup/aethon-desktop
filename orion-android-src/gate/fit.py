@@ -2,9 +2,15 @@
 """Judge the fit probe against the rule the ORION shell agent set on 2026-12-08.
 
 A Chrome reading is a check of the instrument, and only the emulator reading is a
-check of the page. The launcher grid is #homegrid, built by the page's own JS, and a
-plain browser does not build it: in Chrome at both phone sizes the probe reports no
-#homegrid at all, while the same probe on the emulator measures 21 tiles.
+check of the page. #homegrid is the DESKTOP ICON GRID, built by the page's own JS, and a plain browser does not
+build it: in Chrome at both phone sizes the probe reports no #homegrid at all, while the same
+probe on the emulator measures it.
+
+#homegrid carries the pinned set - four tiles on a phone, five at desktop width, because pins()
+drops System Monitor below 430 px. The launcher, the full app list, is #shelf .lgrid2 .lapp, and
+the probe now counts it as launcherTiles (39 apps at both sizes when this was written). The tile
+floor below used to be eight against #homegrid, which is a launcher's floor applied to a desktop
+that correctly carries its own icons, so it failed a correct tree.
 
 Two ways a probe can look like it is working while measuring nothing, both seen on
 2026-12-08: an id that no longer matches an element (reported as not measured, which
@@ -78,9 +84,20 @@ if not d.get('gridFound'):
 else:
     if not d.get('gridId'):
         bad.append('the probe found a grid but did not record which element it measured')
-    if d.get('tiles', 0) < 8:
-        bad.append('only %s tiles in the grid, so the probe did not measure a launcher'
+    # The desktop icon grid carries its pinned set, so its floor is that set and not a launcher's.
+    if d.get('tiles', 0) < 4:
+        bad.append('only %s tile(s) in #homegrid, so the desktop icon grid is not carrying its pinned set'
                    % d.get('tiles'))
+    # The app list is a separate element and a separate question: a launcher that lost most of its apps
+    # still shows a full desktop, so it needs its own floor. 20 is well under the 39 measured on a
+    # correct tree and well over what a short or half-built list produces.
+    lt = d.get('launcherTiles')
+    if lt is None:
+        bad.append('the probe did not report the launcher app count, so whether the app list is whole '
+                   'was not measured')
+    elif lt >= 0 and lt < 20:
+        bad.append('the launcher carries %s app(s), so the app list is short (%s)'
+                   % (lt, d.get('launcherWhy') or 'measured from #shelf .lgrid2 .lapp'))
     # The top scan must have been taken at scroll top, and at scroll top the first row
     # must be whole. A reading taken mid-scroll measures the fold and calls it a cut.
     if d.get('scrollTopAtTop') is None:
