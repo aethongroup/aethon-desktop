@@ -127,11 +127,14 @@ def guarded_read(lines, i):
     if not m:
         return False
     v = re.escape(m.group(1))
+    # ${VAR}, ${VAR:-}, ${VAR:-default} and bare $VAR all name the same value, and the scripts use all
+    # four spellings; a guard that only matched one of them excused the reads written the other way.
+    val = rf'\$(?:\{{{v}(?::-?[^}}]*)?\}}|{v}\b)'
     pats = (
-        rf'\[\s*-z\s+"\$\{{?{v}\}}?"\s*\]',
-        rf'\[\s*"\$\{{?{v}\}}?"\s*=\s*(""|\'\')\s*\]',
-        rf'case\s+"?\$\{{?{v}\}}?"?\s+in',
-        rf'\[\s*-n\s+"\$\{{?{v}\}}?"\s*\]\s*\|\|',
+        rf'\[\s*-z\s+"{val}"\s*\]',
+        rf'\[\s*"({val})"\s*=\s*(""|\'\')\s*\]',
+        rf'case\s+"?{val}"?\s+in',
+        rf'\[\s*-n\s+"{val}"\s*\]\s*\|\|',
     )
     # A test is not a refusal. The guard only counts when the lines right after it actually refuse the
     # value - exit, fail, stop, return, or a row that says COULD-NOT-RUN / NOT MEASURED - so
