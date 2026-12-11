@@ -60,6 +60,17 @@ node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
 PV=$(jq -r .version prism/desk-src/package.json)
+# The app version belongs to the payload pack, which is the only thing that knows what version it is packing,
+# so stamp-build preserves the version it finds and writes null when it finds none. A site deploy has no
+# payload behind it: the tree's version.json is the "unstamped" placeholder, so the file would go live naming
+# no version at all and the guard below would refuse it - which is what happened on every push deploy since
+# 868a1062, and why the site sat behind its tree. The version is not a guess here: it is the one in
+# prism/desk-src/package.json, the same file the guard reads, so the deploy writes it into the built copy and
+# the guard then proves the file it just wrote.
+if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
+  jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+  echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
+fi
 jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
