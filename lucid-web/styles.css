@@ -373,6 +373,10 @@ html[data-theme="light"] .code-block{background:rgba(0,0,0,.045)}
 
 /* Toasts */
 .toasts{position:fixed;bottom:calc(18px + var(--sab));inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:90;pointer-events:none}
+.folder-save{display:flex;justify-content:flex-start}
+/* The field's own word, at a contrast that reads as a field waiting for input rather than one that failed
+   to load: the default placeholder sat a shade above the sheet. */
+.sheet-card input::placeholder,.modal-card input::placeholder{color:var(--doc-muted);opacity:.85}
 .folder-edit{display:inline-flex;align-items:center;gap:2px}
 .icon-btn.xs{width:26px;height:26px;min-width:26px;padding:0;font-size:12px;line-height:1;opacity:.75}
 .icon-btn.xs:hover{opacity:1}
