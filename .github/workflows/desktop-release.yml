@@ -19,9 +19,14 @@ on:
         required: true
         type: string
       credit:
-        description: 'Who the app credits as its maker: the menu entry reads "<PRODUCT> by <credit>". Default DATUM, which is what every DATUM product carries. Pass none for a product that is not DATUM-owned, and then no DATUM credit appears anywhere a user sees it: not the menu entry, not the copyright, not the package author.'
+        description: 'Who the app credits as its maker: the menu entry reads "<PRODUCT> by <credit>". Default DATUM, which is what every DATUM product carries. Pass an empty value for a product that is not DATUM-owned, and then no DATUM credit appears anywhere a user sees it: not the menu entry, not the copyright, not the package author. The word "none" used to mean this; it is still accepted, and the assembler refuses to write a package that carries it.'
         required: false
         default: 'DATUM'
+        type: string
+      author_email:
+        description: "The maintainer address a package manager shows. Defaults to DATUM's own. A product that credits nobody passes its own published contact instead, so the Maintainer field does not name the company that did not make the app."
+        required: false
+        default: ''
         type: string
       slug:
         description: Lower-case package name (orion)
@@ -99,6 +104,7 @@ on:
       # with 'credit is not defined in the referenced workflow', which is a startup_failure and not a
       # build, and run 48682674732 died that way before doing anything.
       credit: { required: false, type: string, default: 'DATUM' }
+      author_email: { required: false, type: string, default: '' }
       product: { required: true, type: string }
       slug: { required: true, type: string }
       app_id: { required: true, type: string }
@@ -127,6 +133,7 @@ env:
   PRODUCT: ${{ inputs.product }}
   SLUG: ${{ inputs.slug }}
   CREDIT: ${{ inputs.credit }}
+  AUTHOR_EMAIL: ${{ inputs.author_email }}
   APP_ID: ${{ inputs.app_id }}
   SITE: ${{ inputs.site }}
   TAG: ${{ inputs.tag }}
@@ -221,7 +228,7 @@ jobs:
           # moving alias as the place it came from names something that may never have served these bytes.
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
           # The site is the source of truth for which shell this package carries: whatever it served when
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
           # only be a stale copy of this fact that blocks a good build or passes a bad one.
@@ -429,7 +436,7 @@ jobs:
           echo "package records its origin as ${FETCHED_FROM:-$SITE}"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -607,7 +614,7 @@ jobs:
           echo "package records its origin as ${FETCHED_FROM:-$SITE}"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
       - name: Build the macOS images
         run: |
           set -e

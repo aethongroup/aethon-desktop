@@ -44,8 +44,16 @@ const background = arg('background', false) || '#05070f';
 // appears anywhere a user sees it: not the description (electron-builder writes it into the .deb's
 // desktop entry as Comment=), not the copyright, not the package author. Al-Hayat and Al-Mahdi are
 // gifts to other people's centres and their owner said plainly that neither is a DATUM product.
+// A sentinel is not a value. "none" means "this product credits nobody", and mapping it to empty here
+// is a translation a consumer has to remember; the guard below refuses the word if it ever survives.
+// An absent flag still means the default, DATUM, because that is what every DATUM product carries.
 const creditArg = arg('credit', false);
-const credit = creditArg === undefined ? 'DATUM' : (creditArg === 'none' ? '' : creditArg);
+const creditRaw = String(creditArg === undefined ? 'DATUM' : creditArg).trim();
+const credit = /^none$/i.test(creditRaw) ? '' : creditRaw;
+// The maintainer address a package manager shows. DATUM's own by default; a product that credits
+// nobody passes its own published contact, because a package whose Maintainer field names the
+// company that did not make it is the same mistake as a credit line.
+const authorEmail = (arg('author-email', false) || '').trim() || 'hello@datumhq.pages.dev';
 const description = arg('description', false) || (credit ? `${product} by ${credit}.` : `${product}.`);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
@@ -72,6 +80,7 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__VERSION__', version)
   .replaceAll('__DESCRIPTION__', description)
   .replaceAll('__AUTHOR__', credit || product)
+  .replaceAll('__AUTHOR_EMAIL__', authorEmail)
   .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
   .replaceAll('__SITE__', homepage);
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
@@ -79,6 +88,23 @@ JSON.parse(pkg); // refuse to write a package.json that is not JSON
 // a product assembled with --credit none cannot carry a DATUM credit even if a template or a caller
 // puts one back. This is the check that would have caught "Comment=Al-Hayat by DATUM." in the published
 // 2.6.2 .deb, which nothing in this repository read.
+// The sentinel must never reach a package. A caller that passes "none" and a template that writes it
+// are two different places, and the word would ship as the maker's name if either changed; so the
+// word is refused here rather than trusted to have been translated upstream.
+{
+  const shown = {
+    description,
+    author: credit || product,
+    copyright: credit ? `${credit} Technology Group` : product,
+    'author email': authorEmail,
+  };
+  for (const [field, value] of Object.entries(shown)) {
+    if (/\bnone\b/i.test(String(value))) {
+      console.error(`FAIL: the package's ${field} would read "${value}", which contains the word "none" - a sentinel reached the package instead of being absent. Pass no credit at all rather than the word.`);
+      process.exit(1);
+    }
+  }
+}
 if (!credit && /DATUM/i.test(pkg)) {
   const line = pkg.split('\n').find((l) => /DATUM/i.test(l)) || '';
   console.error(`FAIL: this product is assembled with no credit, but its package.json still names DATUM: ${line.trim()}`);
