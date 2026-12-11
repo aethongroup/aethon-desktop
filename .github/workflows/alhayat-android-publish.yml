@@ -134,6 +134,34 @@ jobs:
           test -f "$OUT" || { echo "FAIL: gradle finished but there is no release APK at $OUT"; exit 1; }
           cp "$OUT" "$ASSET"
 
+      # The page probe is the instrument for everything the open proof asserts, and asking it means a
+      # WebSocket to the WebView's devtools socket. websocket-client is not in the runner image, so a
+      # missing package would read as every assertion failing rather than as the dependency it is.
+      - name: The page probe's one dependency
+        shell: bash
+        run: |
+          set -e
+          python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
+      # Installed on a device before it is called built. His rule: nothing reaches him until it has been
+      # run on the thing it will run on. The step asserts the gate closed and open, the page in three
+      # launches, nothing in the shade while backgrounded, and the pill reading Connected again.
+      - name: Install, open, and prove what the page says
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash tools/release/alhayat-open-proof.sh
+          target: default
+          memory: '4096'
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-open-proof
+          path: ev/
+          if-no-files-found: warn
+
       - name: The APK says which page and which commit it carries
         id: verify
         shell: bash
