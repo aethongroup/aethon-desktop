@@ -116,7 +116,19 @@ jobs:
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json written for '+v)"
-          (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+          # Windows only: 25.1.8 carries a fixed-size read of the per-user Programs path in
+          # templates/nsis/multiUser.nsh, which only a first install reaches, and what it does is die at
+          # 0xC0000005 in System.dll+0x1581 before the app is written. Upstream fixed it in 26.12.0. The
+          # Linux leg keeps the builder it had: this defect is the Windows NSIS template, and a version bump
+          # nobody measured is a change nobody can attribute.
+          if [ "${{ matrix.flag }}" = "--win" ]; then
+            (cd work && npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2)
+            test -f "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
+            bash "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+            (cd work && npx --no-install electron-builder ${{ matrix.flag }} --publish never)
+          else
+            (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+          fi
           ls -l work/dist
           # The package has to carry the bytes that were fetched, not the ones the tree held: prove it by
           # reading the page back out of the asar and comparing it to the fetch, and print both numbers.
@@ -245,6 +257,18 @@ jobs:
               sys.exit(1)
           print('PASS: %d locales and %d app packs inside the app, Arabic and English the same size (%d keys)' % (len(packs), appn, len(en)))
           PY
+      # The installer is never run before it is published. A first install is the only kind that runs the
+      # block that crashed for new users, so this installs twenty times, each time after removing what the
+      # last one wrote. The loop lives in tools/release/first-install-probe.ps1.
+      - name: Twenty first installs, each on a machine with nothing installed
+        if: matrix.name == 'win'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem out -Filter *.exe | Select-Object -First 1
+          if (-not $setup) { Write-Host "FAIL: no installer in out/ to probe"; exit 1 }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer $setup.FullName -Attempts 20 -ProductName FORGE
+          exit $LASTEXITCODE
+
       - uses: actions/upload-artifact@v4
         with:
           name: forge2-${{ matrix.name }}
