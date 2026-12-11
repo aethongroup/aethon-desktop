@@ -125,7 +125,37 @@ jobs:
           echo "payload version: $PV"
           echo "payload_version=$PV" >> "$GITHUB_OUTPUT"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
-          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
+          # electron-builder 25.1.8 carries a fixed-size read of the per-user Programs path in
+          # templates/nsis/multiUser.nsh. That block runs only when HKCU has no InstallLocation, so only a
+          # first install can hit it, and what it does is die at 0xC0000005 in System.dll+0x1581 before the
+          # app is written - which is what a new user got. Upstream fixed it in 26.12.0; this lane pins a
+          # version past the fix and guards the template it actually resolved, not the version string.
+          (cd work && npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2)
+          test -f gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out ($(git rev-parse HEAD)), so the NSIS template is unguarded and this build must not proceed"; exit 1; }
+          bash gate-common/nsis-template-guard.sh work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+          # Which /D form this payload parses, written into the payload as a version key so the setup host can
+          # read it back before it installs. The value comes from the template this run resolved, not from the
+          # version npm was asked for: 26.12.0 copies everything after /D= to end of line, quotes included, so
+          # a quoted path installs nothing and exits 0. A template carrying neither form fails here.
+          form=$(bash gate-common/nsis-template-guard.sh --classify work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh) || {
+            echo "FAIL: the guard could not say which /D form this payload parses, so this payload must not be built with a form nobody established"; exit 1; }
+          echo "payload /D form: $form"
+          mkdir -p work/build
+          printf 'VIAddVersionKey /LANG=1033 "Comments" "aethon-dform=%s"\r\n' "$form" > work/build/dform.nsh
+          cat work/build/dform.nsh
+          ok=0
+          for a in 1 2 3; do if (cd work && npx --no-install electron-builder --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
+          if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
+          # The host refuses a payload that does not declare its /D form, so a payload built without the marker
+          # would fail at the person's install instead of here. Read the built file, not the plan.
+          comments=$(powershell.exe -NoProfile -Command "(Get-Item 'work/dist/CORTEX-Payload.exe').VersionInfo.Comments" | tr -d '\r')
+          echo "payload version Comments: [$comments]"
+          case "$comments" in
+            *aethon-dform=$form*) echo "payload declares aethon-dform=$form" ;;
+            *) echo "FAIL: the payload's version Comments do not declare aethon-dform=$form (got [$comments]) - the setup host would refuse this installer by name"; exit 1 ;;
+          esac
+          test -f work/dist/CORTEX-Payload.exe || { echo "no payload at work/dist/CORTEX-Payload.exe"; exit 1; }
+          echo "payload sha256: $(sha256sum work/dist/CORTEX-Payload.exe | cut -d' ' -f1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
@@ -133,24 +163,35 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          # The kit is pinned twice - the id says which file was asked for, the hash says what arrived - and
+          # this line used to point at setup-kit-v2 (asset 839052604) while v3..v9 existed. v9 is the kit that
+          # reads the payload's aethon-dform= key and passes the /D form that payload actually parses, so a
+          # build made here cannot install with a form the payload would misread.
+          KIT_ASSET=863448804
+          KIT_SHA=6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          echo "kit asset $KIT_ASSET sha256 $got"
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: kit asset $KIT_ASSET is $got, this workflow pins $KIT_SHA"; exit 1; fi
           tar -xzf kit.tgz
+          # The hash pins the file; this pins the thing the file is for. A kit whose host does not read
+          # aethon-dform would install the payload with a form it may not parse, and every install check
+          # below would then be measuring the wrong build.
+          if ! grep -q 'aethon-dform' host/SetupForm.cs; then echo "FAIL: the kit's host does not read the payload's aethon-dform key - this is not the kit that passes the right /D form"; exit 1; fi
+          if ! grep -q 'prevExe' host/SetupForm.cs; then echo "FAIL: the kit's host has no prevExe - an update over an OMNIVERSE folder would be refused by the folder check"; exit 1; fi
+          echo "kit checked out: host $(wc -c < host/SetupForm.cs) bytes, styles $(ls ui/styles | grep -v index.json | wc -l)"
+          # Branding, on the files v9 actually carries. The environment variables and the %LOCALAPPDATA%
+          # folder keep the name AETHON: renaming those would break the automation this workflow drives and
+          # move every existing install's settings folder.
           sed -i 's#<title>AETHON Setup</title>#<title>DATUM Setup</title>#' ui/index.html
           sed -i 's#<b>AETHON</b>#<b>DATUM</b>#g' ui/styles/bold-type/template.html
           sed -i 's#AETHON // SETUP#DATUM // SETUP#' ui/styles/neon-cyber/style.json
-          sed -i 's#<small>{{tagline}} Technology Group</small>#<small>{{tagline}}</small>#' ui/styles/windows-fluent/template.html
           sed -i 's#<Product>AETHON Setup</Product>#<Product>CORTEX Setup</Product>#; s#<Company>AETHON Technology Group</Company>#<Company>DATUM</Company>#' host/SetupHost.csproj
           sed -i "s#'AETHON Setup host not found.'#'Setup host not found.'#" ui/engine.js
-          python3 - <<'KPEOF'
-          p = 'host/SetupForm.cs'
-          s = open(p).read()
-          old = '!File.Exists(Path.Combine(dir, M("exe")))'
-          new = '!(File.Exists(Path.Combine(dir, M("exe"))) || (meta.ContainsKey("oldExe") && File.Exists(Path.Combine(dir, Convert.ToString(meta["oldExe"])))))'
-          assert old in s, 'kit dir-check line not found'
-          open(p, 'w').write(s.replace(old, new))
-          print('kit patched: oldExe accepted for renamed-product updates')
-          KPEOF
-          python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
+          # The old line rewrote ui/styles/index.json to six names, which on v9 would have silently dropped
+          # aurora, blueprint, liquid-light and soft-clay from the pool this product installs with. The pool
+          # is the kit's, and it is printed here so the run says what it shipped.
+          echo "SETUP STYLE POOL: $(cat ui/styles/index.json)"
           # The four fields a right-click shows. The sed above sets Product and Company; it never set
           # AssemblyTitle or Version, so every CORTEX installer published so far says FileDescription
           # "AethonSetup" and FileVersion 1.0.0.0 on a file whose release is 5.87.0. Command-line
@@ -171,7 +212,11 @@ jobs:
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/CORTEX-Payload.exe res/payload.exe
           SIZE=$(cat ../unpacked.size)
-          printf '{"product":"CORTEX","tagline":"by DATUM","publisher":"DATUM","descriptor":"","exe":"CORTEX.exe","dir":"OMNIVERSE","oldExe":"OMNIVERSE.exe","size":%s}' "$SIZE" > res/meta.json
+          # prevExe, not oldExe: the v9 host reads prevExe to recognise a folder holding the earlier OMNIVERSE
+          # build as this app under another name, which is what lets an existing user update in place. The old
+          # line patched the kit's folder check to accept an "oldExe" key of its own naming, so the kit and the
+          # meta file disagreed about the word and only the patch kept them together.
+          printf '{"product":"CORTEX","tagline":"by DATUM","publisher":"DATUM","descriptor":"","exe":"CORTEX.exe","dir":"OMNIVERSE","prevExe":"OMNIVERSE.exe","size":%s}' "$SIZE" > res/meta.json
           python -c "
           import zipfile,os
           z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
@@ -248,6 +293,80 @@ jobs:
           Write-Host ("entries after silent: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
           if (-not $e) { throw "silent install registered nothing in Apps" }
           Write-Host "silent install ok"
+      # The five-run probe above is a wizard probe: it installs, so it is an update by the second run, and an
+      # update never touches the block that crashed a new user. This one is twenty TRUE first installs - the
+      # install, the registry keys the installer wrote and its uninstall entry are removed before every attempt,
+      # by difference against a snapshot rather than by guessing a GUID - because the defect lives in the branch
+      # that only runs when HKCU has no InstallLocation.
+      - name: Twenty first installs, each on a machine with nothing installed
+        shell: pwsh
+        run: |
+          $setup = "$PWD\CORTEX-Setup.exe"
+          if (-not (Test-Path $setup)) { Write-Host "FAIL: no CORTEX-Setup.exe to probe"; exit 1 }
+          Write-Host ("probe target: {0} {1} bytes sha256 {2}" -f $setup, (Get-Item $setup).Length, (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())
+          $labels = @("CORTEX","OMNIVERSE")
+          $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $programsRoot = "$env:LOCALAPPDATA\Programs"
+          $baselinePrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $baselinePf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $uninstallRoots = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          )
+          function Clear-AppState {
+            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($root in $uninstallRoots) {
+              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+                if (-not $e -or -not ($e.PSObject.Properties.Name -contains 'DisplayName') -or -not $e.DisplayName) { continue }
+                foreach ($lab in $labels) { if ($e.DisplayName -like "*$lab*") { Remove-Item $e.PSPath -Recurse -Force -ErrorAction SilentlyContinue; break } }
+              }
+            }
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+              if ($baselinePrograms -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
+              if ($baselinePf -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+          }
+          $rows = @()
+          $unmeasured = $false
+          for ($n = 1; $n -le 20; $n++) {
+            Clear-AppState
+            Start-Sleep -Seconds 1
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(180000)) {
+              $p.Kill()
+              Write-Host ("attempt {0}: still running after 180 s and was killed - unmeasured, not a pass" -f $n)
+              $unmeasured = $true
+              break
+            }
+            $sw.Stop()
+            Start-Sleep -Seconds 1
+            $code = $p.ExitCode
+            $installed = @(Get-ChildItem $programsRoot -Recurse -Filter "CORTEX.exe" -ErrorAction SilentlyContinue).Count -gt 0
+            if (-not $installed) { $installed = @(Get-ChildItem $env:ProgramFiles -Recurse -Filter "CORTEX.exe" -ErrorAction SilentlyContinue).Count -gt 0 }
+            $fault = ''
+            $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
+            if ($ev) { foreach ($x in $ev) { if ($x.Message -match 'CORTEX|Payload|AethonSetup') { $fault = ($x.Message -split "`n")[0]; break } } }
+            $crashed = ($code -ne 0) -or ($fault -ne '')
+            $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; fault = $fault; crashed = $crashed }
+            Write-Host ("attempt {0}: exit {1}, {2} s, installed {3}{4}" -f $n, $code, [math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($fault) { ", fault $fault" } else { '' }))
+          }
+          Clear-AppState
+          $crashed = @($rows | Where-Object { $_.crashed })
+          $notInstalled = @($rows | Where-Object { -not $_.installed })
+          Write-Host ("attempts {0}, crashed {1}, did not install {2}" -f $rows.Count, $crashed.Count, $notInstalled.Count)
+          if ($unmeasured) { Write-Host "COULD-NOT-MEASURE: an attempt never finished, so these numbers are partial"; exit 3 }
+          if ($crashed.Count -gt 0) { Write-Host ("FAIL: {0} of {1} first installs failed; the first was attempt {2}" -f $crashed.Count, $rows.Count, $crashed[0].attempt); exit 1 }
+          if ($notInstalled.Count -gt 0) { Write-Host ("FAIL: {0} of {1} attempts exited cleanly but left no CORTEX.exe - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count); exit 1 }
       - name: GPU rescue (a dead GPU process restarts the app in software mode)
         uses: ./.github/actions/gpu-rescue
         with:
