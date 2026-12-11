@@ -54,6 +54,24 @@ const BRANDS = ['Lucid', 'LUCID', 'Code Canvas', 'DATUM', 'Aethon', 'Prism', 'Co
 
 const targetFor = (code) => /^zh-TW$/i.test(code) ? 'zh-TW' : (code.includes('-') ? code.split('-')[0] : code);
 const routeFor = (code) => ROUTE_ONLY.has(targetFor(code).toLowerCase()) ? 'instruct' : 'm2m';
+
+/* Short cells in a language that has to choose an article, a case or an ending with no sentence around it
+   are where the plain route slips: ar-EG "Total" came back "الجمالي" for "الإجمالي", the same word with the
+   wrong form. The instruct route carries a label path for exactly that shape. This is a routing decision
+   measured on the route, not a preference, so it is off unless --short-instruct names the languages. */
+const shortInstruct = new Set((opt('short-instruct', '') || '').split(',').filter(Boolean).map((x) => x.trim().toLowerCase()));
+const isShortCell = (s) => String(s).trim().split(/\s+/).length <= 2 && !/\{\w+\}/.test(String(s));
+function splitByRoute(item) {
+  const base = routeFor(item.code);
+  const lang = targetFor(item.code).toLowerCase();
+  if (!shortInstruct.has(lang)) return [{ route: base, keys: item.missing }];
+  const long = [], short = [];
+  for (const k of item.missing) (isShortCell(k) ? short : long).push(k);
+  const out = [];
+  if (long.length) out.push({ route: base, keys: long });
+  if (short.length) out.push({ route: 'instruct', keys: short });
+  return out;
+}
 const tokens = (s) => (String(s).match(/\{\w+\}|%[sd]|<\/?[a-z]+>/gi) || []).sort().join(',');
 
 /* ---------- packs ---------- */
@@ -114,7 +132,13 @@ async function callRoute(base, route, target, strings) {
   let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
   return { status: r.status, ms: Date.now() - t0, body: j, text };
 }
-const allocationSpent = (x) => x && x.rejected === 'model_error' && /4006|daily free allocation/i.test(String(x.message || ''));
+/* Two shapes, because the deployed worker is not the copy in this repo: the older build answers 4006 inside a
+   model_error, the newer one answers rejected:'account_quota' with its own message. A tool that knows only the
+   first shape walks the whole fleet counting 1,993 quota refusals as if they were cells it had judged, and
+   exits 0 saying nothing was written - a spent allocation reported as a finished run. */
+const allocationSpent = (x) => !!x && (x.rejected === 'account_quota'
+  || (x.rejected === 'model_error' && /4006|daily free allocation/i.test(String(x.message || '')))
+  || /daily Workers AI allocation is spent/i.test(String(x.message || '')));
 
 /* ---------- provenance ---------- */
 function provFile(web) { return path.join(ROOT, 'tools', 'release', 'lucid-i18n-provenance.json'); }
@@ -160,9 +184,11 @@ async function run() {
   let written = 0, kept = 0, requests = 0;
   for (const item of plan) {
     if (state.done[item.code] && state.done[item.code] >= declared.length) continue;
-    const route = routeFor(item.code), target = targetFor(item.code);
-    for (let i = 0; i < item.missing.length; i += batchSize) {
-      const batch = item.missing.slice(i, i + batchSize);
+    const target = targetFor(item.code);
+    for (const group of splitByRoute(item)) {
+    const route = group.route;
+    for (let i = 0; i < group.keys.length; i += batchSize) {
+      const batch = group.keys.slice(i, i + batchSize);
       const r = await callRoute(BASE(), route, target, batch);
       requests++;
       if (r.status === 429) { console.log('STOP: 429 on ' + item.code + ', the day\'s request cap is spent'); return 3; }
@@ -194,6 +220,7 @@ async function run() {
       }
       state.log.push({ at: new Date().toISOString(), code: item.code, route, target, batch: batch.length, status: r.status, ms: r.ms });
       fs.writeFileSync(statePath, JSON.stringify(state, null, 1));
+    }
     }
     /* Done means every declared key is in the pack now, not that the loop finished: a locale whose cells were
        refused is exactly the one a later run must come back to, and marking it done on loop completion hides
@@ -298,6 +325,7 @@ async function selftest() {
       const b = JSON.parse(body || '{}');
       const results = (b.strings || []).map((s) => {
         if (mode === 'dry') return { in: s, out: null, rejected: 'model_error', message: '4006: you have used up your daily free allocation of 10,000 neurons' };
+        if (mode === 'quota') return { in: s, out: null, rejected: 'account_quota', message: "the account's daily Workers AI allocation is spent, so nothing can be translated until it resets; this is the account's quota, not a problem with the strings" };
         if (s === 'Project name') return { in: s, out: 'Projektname' };
         if (s === 'Audio saved ✓') return { in: s, out: 'Audio gespeichert' };      /* glyph dropped */
         if (s === ' chats') return { in: s, out: 'Chats' };                          /* leading space lost */
@@ -336,6 +364,14 @@ async function selftest() {
      missing and would pass by doing nothing, which is not what this case is about. */
   const rc2 = await runWith({ web: 'web', src: path.join('web', 'i18n-src.json'), url, locales: 'de-DE', batch: '100' });
   ok('an exhausted allocation stops the run with its own exit code', rc2 === 3, 'exit ' + rc2);
+
+  /* The deployed worker is not the copy in this repo: it answers rejected 'account_quota' with its own
+     sentence rather than 4006 inside a model_error. A tool that knows only the first shape walks every pack,
+     counts each quota refusal as a cell it judged, writes nothing and exits 0 - a spent allocation reported
+     as a finished run. This case is the one that proves the second shape stops it too. */
+  mode = 'quota';
+  const rc3 = await runWith({ web: 'web', src: path.join('web', 'i18n-src.json'), url, locales: 'de-DE', batch: '100' });
+  ok('the deployed quota shape stops the run as well', rc3 === 3, 'exit ' + rc3);
   server.close();
   fs.rmSync(dir, { recursive: true, force: true });
   if (bad) { console.log(bad + ' self-check(s) failed'); return 1; }
