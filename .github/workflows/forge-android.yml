@@ -258,15 +258,24 @@ jobs:
           PJ="$RUNNER_TEMP/payload/payload.json"
           PV=$(jq -r .version "$PJ"); PB=$(jq -r .web_build "$PJ"); PS=$(jq -r .site_build_at_pack "$PJ")
           ASSET=$(jq -r '.assets.web.name' "$PJ"); WANT_SHA=$(jq -r '.assets.web.sha256' "$PJ")
-          echo "payload $TAG: version $PV, web build $PB, packed from site build $PS"
+          echo "payload $TAG: version $PV, web build $PB (the site served $PS when it was packed)"
           test "$PV" = "$VERSION" || { echo "FAIL: the payload is version $PV and this APK is $VERSION. Cut a payload at $VERSION, then build the APK."; exit 1; }
           LIVE=$(curl -sSL -A 'Mozilla/5.0' https://aethonforge.pages.dev/sw.js | grep -o 'const C="[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
           test -n "$LIVE" || { echo "FAIL: the site did not answer sw.js, so whether this payload is current cannot be checked"; exit 1; }
-          # The payload records the site build as "vab8b440" and sw.js carries "forge-vab8b440": one id with
-          # the product prefix on one side only. Strip "forge-" from both - not "forge-v", which would take
-          # the leading v of the id with it and leave "ab8b440" against "vab8b440".
-          PS_NORM="${PS#forge-}"; LIVE_NORM="${LIVE#forge-}"
-          test "$PS_NORM" = "$LIVE_NORM" || { echo "FAIL: the payload was packed from site build $PS and the site now serves $LIVE. Cut a payload from the live build, then build the APK."; exit 1; }
+          # The question this asks is "is this payload the page the site is serving", because an APK built from
+          # a page the site has moved past ships a page nobody can update. The first version of this check
+          # compared site_build_at_pack, the build the site served WHEN the payload was packed, and that number
+          # can never equal the live build for a fresh payload: packing happens before the deploy that makes the
+          # payload live, so the field always names the build it replaced. Run 48776958176 refused 1.0.32 with
+          # "packed from site build vab8b440 and the site now serves forge-v2a21e11" while the payload's own
+          # page WAS v2a21e11 - a guard whose message asked for something the pipeline cannot produce, and
+          # which would have refused every APK from then on. The payload's own web_build is the right side of
+          # the comparison; site_build_at_pack stays in the echo above as context, never as the test.
+          # The payload records the build as "vab8b440" and sw.js carries "forge-vab8b440": one id with the
+          # product prefix on one side only. Strip "forge-" from both - not "forge-v", which would take the
+          # leading v of the id with it and leave "ab8b440" against "vab8b440".
+          PB_NORM="${PB#forge-}"; LIVE_NORM="${LIVE#forge-}"
+          test "$PB_NORM" = "$LIVE_NORM" || { echo "FAIL: this payload carries page build $PB and the site serves $LIVE, so it is not the page that is live. Deploy this payload (or build from the one the site serves), then build the APK."; exit 1; }
           fetch_asset "$ASSET"
           GOT_SHA=$(sha256sum "$RUNNER_TEMP/payload/$ASSET" | cut -d' ' -f1)
           test "$GOT_SHA" = "$WANT_SHA" || { echo "FAIL: $ASSET hashes to $GOT_SHA and the payload record says $WANT_SHA, so these are not the bytes that were packed"; exit 1; }
