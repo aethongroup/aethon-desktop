@@ -14,6 +14,11 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
+    inputs:
       version:
         # No default on purpose. A required input that pre-fills 1.0.0 is a silent downgrade: the run
         # builds 1.0.0/10000, the update check refuses it because it is older than what is published,
@@ -70,6 +75,20 @@ jobs:
       # deployment it is sitting inside, so neither build keeps one: this job installs the deployment's own
       # manifest for the run (nur-manifest-from-deploy.sh), and the desktop fetcher asks the site for it.
       # The copy that used to be committed here was deleted and gitignored on 10 Dec for that reason.
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by NUR's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d' }}
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
+
       - name: The version this run would carry is newer than the newest published one
         shell: bash
         env:

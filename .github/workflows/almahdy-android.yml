@@ -19,6 +19,11 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      expect_sha:
+        description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
+        required: false
+        default: ''
+    inputs:
       version:
         description: versionName the APK must carry
         required: true
@@ -588,6 +593,20 @@ jobs:
       # anyone with a GitHub account. That was never ours to publish. The gate's own assertions decide
       # pass or fail, the frames stay on the runner, and this step says what was captured and how big
       # each one was so a reader can tell the strip was real without being shown the shop.
+      # The certificate is the app's identity: Android installs an update only when the key
+      # matches, so a build signed by another key cannot install over the app on the phone - the
+      # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
+      # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
+      - name: The APK is signed by ALMAHDY's recorded key
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda' }}
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
+
       - name: Say what was captured, without publishing it
         if: always()
         shell: bash
