@@ -31,21 +31,24 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# alhayat-web-2.6.10, and the evidence behind these three numbers, because a pin without it is just a
+# alhayat-web-2.6.13, and the evidence behind these three numbers, because a pin without it is just a
 # number someone typed:
-#   2.6.10 adds the sticky lesson row: the next lesson as the primary action, the lessons list beside
-#   it, verified inside the viewport at the bottom of the longest lesson in each of the three courses.
-#   It supersedes 2.6.9, which was pinned for about four minutes and never shipped in a package.
-#   Measured here at 05:34 EET on 11 December: https://alhayat-789.pages.dev/ answered HTTP 200,
-#   909,941 bytes, sha256 61f5769ecd63de93c129a9d938b83f18125056a03cc590e2de9e03f815667d13, and the
-#   page's own stamp reads alhayat-web-2.6.10 - the three values below, all three of them.
-#   Its artifact name matches its stamp, so the guard added in 378336f passed its first real cut.
-# The previous pins were alhayat-web-2.6.8 (897,099 bytes, 507183a5...) and alhayat-web-2.6.9 (907,609
-# bytes, 5d02d3ef...), each correct for its cut. The site has moved twice tonight, and each time this
-# fetcher refused the tree until the pin moved, which is the guard working rather than an obstacle.
-PINNED_SHA256 = 'bb15f2c01692e24fbe6986c04135199cd57d6a255d8495a23e7cc82b754d4083'
+#   2.6.13 removes the DATUM credit and the old company address from the privacy and terms pages. A
+#   package built on 2.6.12 carries those two pages inside its privacy and terms screens, so the pin
+#   moves before any desktop cut goes public rather than after.
+#   Measured here at 05:49 EET on 11 December: https://alhayat-789.pages.dev/ answered HTTP 200,
+#   911,174 bytes, sha256 f1d44e3fbd83588c4f12c78ac2c992187e608af7d9d5c98574dc290cd44574e0, and the
+#   page's own stamp reads alhayat-web-2.6.13 - the three values below, all three of them. Its privacy
+#   page is 4,836 bytes and its terms page 4,092, and neither contains "DATUM" or "aethongroup".
+# The previous pins tonight were 2.6.10 (909,941 bytes, 61f5769e...), 2.6.11 (910,424, ccf5a8a2...) and
+# 2.6.12 (911,174, bb15f2c0...), each correct for its cut. The site has moved four times tonight, and
+# each time this fetcher refused the tree until the pin moved, which is the guard working rather than
+# an obstacle. The 2.6.12 run packaged clean; its pages were the reason the cut moved on.
+
+
+PINNED_SHA256 = 'f1d44e3fbd83588c4f12c78ac2c992187e608af7d9d5c98574dc290cd44574e0'
 PINNED_BYTES = 911174
-PINNED_STAMP = 'alhayat-web-2.6.12'
+PINNED_STAMP = 'alhayat-web-2.6.13'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
