@@ -46,6 +46,13 @@ jobs:
           set -e
           mkdir -p work
           cp -r forge-desk-src/. work/
+          # The uninstall cleanup is shared: one file under tools/release/nsis that forge-desk-src's
+          # build/installer.nsh includes, so the fix lands once and not per product. An include is
+          # resolved next to the script, so the copy is what makes it resolvable - without it NSIS
+          # refuses line 11 and this job dies five minutes into a forty-minute build, which is exactly
+          # what run 48738685730 did at 07:46 on 2026-12-11.
+          test -f tools/release/nsis/uninstall-cleanup.nsh || { echo 'the shared uninstall cleanup is missing from this checkout'; exit 1; }
+          cp tools/release/nsis/uninstall-cleanup.nsh work/build/uninstall-cleanup.nsh
           (cd work && npm install)
           node -e "const fs=require('fs');const f='work/package.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@datumhq.pages.dev'};j.build.linux.maintainer='DATUM <hello@datumhq.pages.dev>';fs.writeFileSync(f,JSON.stringify(j,null,2));if(!j.version){console.error('FAIL: the payload carries no version, so this build has nothing to assert against');process.exit(1)};fs.writeFileSync('payload-version.txt','payload_version='+j.version+'\n');console.log('payload version: '+j.version)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
