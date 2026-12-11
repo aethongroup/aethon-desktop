@@ -1105,8 +1105,24 @@ public class MainActivity extends Activity {
                     // The page's own capture sheet and its own camera button:
                     // the gate taps the real button, so the chooser it opens
                     // is the one the store asks for.
+                    //
+                    // Where that tap lands was assumed before it was measured.
+                    // The page reports a device pixel inside the WebView, and the
+                    // WebView itself can start below a reserved inset (the gate
+                    // emulates a 126px notch). Run 48773937545 tapped 541,1284 and
+                    // the wrapper's onShowFileChooser never ran, so the origin is
+                    // logged here and the gate adds it before it taps.
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
                     web.evaluateJavascript(
                             "(function(){try{"
+                          // Every click the page receives, so a tap that lands on
+                          // nothing and a handler that opens nothing stop looking
+                          // like the same red row.
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
                           + "if(typeof capPick==='function'){capPick('pf','auto','');}"
                           + "var b=document.querySelector('.capb.cam');"
                           + "if(!b){AlmahdyProbe.report('capbtn=none');return 'none';}"
@@ -1114,7 +1130,89 @@ public class MainActivity extends Activity {
                           + "AlmahdyProbe.report('capbtn=x='+Math.round((r.left+r.width/2)*d)"
                           + "+' y='+Math.round((r.top+r.height/2)*d)+' dpr='+d"
                           + "+' text='+(b.textContent||'').trim());"
+                          // What the DOM holds at that point: the capture input,
+                          // whether it carries capture, and how many file inputs
+                          // the page has at all.
+                          + "var f=document.getElementById('pfC');"
+                          + "AlmahdyProbe.report('dom input='+(f?1:0)"
+                          + "+' capture='+(f?(f.getAttribute('capture')||'none'):'-')"
+                          + "+' count='+document.querySelectorAll('input[type=file]').length);"
                           + "return 'ok';}catch(e){AlmahdyProbe.report('capbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
+        final boolean navProbe = intent.getBooleanExtra("almahdy_navprobe", false);
+        if (navProbe) {
+            // The control: does a synthetic tap reach this WebView at all? It asks the same question
+            // the camera asks, on a control that is known to work, before anything else is judged.
+            // Run 48791917049 proved the camera button sits exactly at the tap point and still logged
+            // no click, so the remaining candidate is that no synthetic tap arrives - and that is a
+            // fact about this box, not about the app.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
+                          + "var b=document.querySelector('#nav button');"
+                          + "if(!b){AlmahdyProbe.report('navbtn=none');return 'none';}"
+                          + "var r=b.getBoundingClientRect(),d=window.devicePixelRatio||1;"
+                          + "AlmahdyProbe.report('navbtn=x='+Math.round((r.left+r.width/2)*d)"
+                          + "+' y='+Math.round((r.top+r.height/2)*d)+' text='+(b.textContent||'').trim());"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('navbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
+        final boolean hitProbe = intent.getBooleanExtra("almahdy_hit_probe", false);
+        if (hitProbe) {
+            // What is actually at the point the gate is about to tap. Two failures look identical
+            // from a missing click: the tap landed somewhere else, or it landed right and the event
+            // was eaten. elementFromPoint at that exact point tells them apart, and when it names
+            // something other than the button it names what moved into the way.
+            final int hx = intent.getIntExtra("almahdy_hit_x", -1);
+            final int hy = intent.getIntExtra("almahdy_hit_y", -1);
+            // Said out loud before anything is asked of the page, so the gate can tell three states
+            // apart: an app that never armed this (an old wrapper ignoring the intent), an app that
+            // armed it and got no answer from the page, and an answer. Without this line the first
+            // and second look identical, and the first is a fact about the instrument.
+            Log.i(TAG, "probe=hitprobe armed x=" + hx + " y=" + hy);
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{var d=window.devicePixelRatio||1;"
+                          + "var x=Math.round(" + hx + "/d),y=Math.round(" + hy + "/d);"
+                          + "var e=document.elementFromPoint(x,y);"
+                          + "if(!e){AlmahdyProbe.report('hit none at='+x+','+y);return 'none';}"
+                          + "AlmahdyProbe.report('hit tag='+e.tagName+' cls='+(e.className||'')"
+                          + "+' text='+((e.textContent||'').trim().slice(0,40))+' at='+x+','+y);"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('hit err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 1500);
+        }
+        final boolean directClick = intent.getBooleanExtra("almahdy_directclick_probe", false);
+        if (directClick) {
+            // The third instrument: press the capture input from the app side, with
+            // no tap in the way. A chooser here and not from the tap means the page's
+            // own handler is what is missing; a chooser from neither means the input
+            // or the WebView is.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{var f=document.getElementById('pfC');"
+                          + "if(!f){AlmahdyProbe.report('directclick input=none');return 'none';}"
+                          + "AlmahdyProbe.report('directclick input=pfC capture='+(f.getAttribute('capture')||'none'));"
+                          + "f.click();return 'clicked';}catch(e){"
+                          + "AlmahdyProbe.report('directclick err='+e);return 'err';}})()",
                             null);
                 }
             }, 4000);
@@ -1269,6 +1367,11 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("almahdy_back_probe", false) && web != null) {
             backProbePushed = false;
             runBackProbe(web.getUrl());
+        }
+        // The hit test asks the page what is at a point without disturbing it, so it arrives as a
+        // second intent on the running instance rather than as a new launch.
+        if (intent != null && intent.getBooleanExtra("almahdy_hit_probe", false) && web != null) {
+            runGateProbe();
         }
     }
 

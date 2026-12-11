@@ -390,6 +390,37 @@ verdict() {  # verdict [state] [exit code]
       state=PASS
     fi
   fi
+  # A run whose rows contradict each other has no verdict, and saying FAILED over the top of that is
+  # the same disease as a false green: run 48776323182 printed "an ANR dialog is on screen at launch"
+  # and, eight rows later, "no ANR on cold start and no ANR dialog on screen", and still reported
+  # FAILED. A reader cannot act on that, so a contradiction makes this run COULD-NOT-MEASURE and names
+  # itself. The pairs are named rather than inferred: "opposite" is a fact about what two rows mean,
+  # and a machine cannot derive it from their text. A contradiction can only ever move a run off a
+  # verdict, never towards a pass.
+  local contra="" contra_pairs=0
+  contra_pair() {  # contra_pair <subject> <pass-pattern> <fail-pattern>
+    contra_pairs=$((contra_pairs + 1))
+    if grep -qE "^PASS\|.*$2" "$ROWS" 2>/dev/null && grep -qE "^FAIL\|.*$3" "$ROWS" 2>/dev/null; then
+      contra="${contra}
+    $1: a PASS row says \"$2\", a FAIL row says \"$3\""
+    fi
+  }
+  contra_pair "the ANR dialog" "no ANR on cold start" "an ANR dialog is on screen"
+  contra_pair "the back button" "the back button walked the page history" "the back button did not walk the page history"
+  contra_pair "the camera input" "the camera input reached the wrapper" "the camera input never reached onShowFileChooser"
+  contra_pair "the camera app" "a camera app opened from the store" "no camera app opened"
+  contra_pair "the store page" "the app loaded the store site" "the app never reported loading the store site"
+  contra_pair "the microphone" "the page was granted the microphone" "the page was never granted the microphone"
+  if [ -n "$contra" ]; then
+    printf 'COULD-NOT-MEASURE|[the register:read] two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on it:%s\n' "$contra" >> "$ROWS"
+    cnm=$((cnm + 1))
+    state=COULD-NOT-MEASURE
+    echo "CONTRADICTION: two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on them:${contra}"
+  else
+    # The list is the gate's blind spot, so it says so on every run that did not hit it. A reader
+    # then knows exactly what was checked and what was not, instead of reading silence as safety.
+    echo "CONTRADICTION CHECK: this run's rows were checked against ${contra_pairs} listed pair(s) of opposite claims and none matched. A contradiction outside that list would not be caught here."
+  fi
   VERDICT_STATE=$state
   # The verdict as a file, because the publish job is a different machine that cannot read a log line
   # without guessing at it. A job status cannot tell exit 3 (this machine could not measure some rows)
@@ -2344,6 +2375,35 @@ adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
 
+echo "--- control: does a synthetic tap reach this WebView at all"
+# Before anything is judged about the camera, the same question is asked of a control that is known
+# to work. Run 48791917049 proved the camera button sits exactly at the tap point (the page's own hit
+# test named it) and still logged no click, so the last candidate is that no synthetic tap arrives in
+# this WebView at all - and that is a fact about this box, not about the app. A nav button answers it.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
+sleep 9
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
+NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f3 || true)
+NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
+NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
+if [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
+  adb shell input tap $(( NX + ${NOX:-0} )) $(( NY + ${NOY:-0} ))
+  sleep 5
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log2.txt 2>/dev/null || true
+  if grep -q "probe=click tag=" /tmp/almahdy-nav-log2.txt; then
+    row PASS "$(inp "control tap log:read")" "a synthetic tap reaches the page: tapping the nav button logged $(grep -o 'probe=click tag=.*' /tmp/almahdy-nav-log2.txt | tail -1)"
+  else
+    row COULD-NOT-MEASURE "$(inp "control tap log:read")" "a synthetic tap on a known-good nav button logged no click either, so no tap reaches this WebView and every camera row that depends on a tap is a fact about this box, not about the app. Nothing about the camera's tap is judged in this run."
+    echo "CONTROL TAP FAILED: taps are not reaching the page in this environment; the camera rows below are not evidence about the app."
+  fi
+else
+  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page reported no nav button to tap, so whether a synthetic tap reaches this WebView was not measured"
+fi
 echo "--- camera intent proof"
 focus_note "before the camera proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
@@ -2365,21 +2425,87 @@ fi
 X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
 # no-fail: printed before the tap, and the camera row's own evidence shows whether the page answered the press
 Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
-echo "tapping the page's camera button at $X,$Y"
+# Where the WebView starts on the screen. The page reports a device pixel inside the
+# WebView, and the WebView can start below a reserved inset (this gate emulates a
+# 126px notch), so the screen point is the WebView's origin plus that rect. Run
+# 48773937545 tapped the rect alone, 541,1284, and no chooser was ever requested:
+# the origin was the one term nobody had read.
+OX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.*x=//' || true)
+OY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
+TX=$(( ${X:-0} + ${OX:-0} ))
+TY=$(( ${Y:-0} + ${OY:-0} ))
+echo "the page put the button at ${X:-?},${Y:-?} inside the WebView, which starts at ${OX:-0},${OY:-0}: tapping the screen at $TX,$TY"
+# What the page held at that point, before any tap: the capture input and its
+# capture attribute. Without this row a tap on nothing and a page with no input
+# are the same reading.
+DOM=$(grep -o 'probe=dom input=.*' /tmp/almahdy-cam-log.txt | tail -1 || true)
+echo "the DOM before the tap: ${DOM:-nothing logged}"
+case "$DOM" in
+  *"input=1"*"capture=environment"*) row PASS "$(inp "page DOM:read")" "the capture input is in the page before the tap ($DOM)" ;;
+  "") fail "the page logged no DOM report before the tap, so what the tap could hit is unknown" ;;
+  *) fail "the capture input is not in the page before the tap ($DOM)" ;;
+esac
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
+# What is at the point we are about to tap, asked from the page at tap time. Two failures look
+# identical from a missing click - the tap landed somewhere else, or it landed right and the event
+# was eaten - and elementFromPoint at that exact point tells them apart, naming what moved in the way.
+# The immersive panel is cleared first for the same reason the back section clears it: this
+# environment eats presses when something holds focus.
+python3 almahdy-android-src/gate/dismiss-overlay.py >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez almahdy_hit_probe true --ei almahdy_hit_x "${X:-0}" --ei almahdy_hit_y "${Y:-0}" >/dev/null 2>&1 || true
+sleep 4
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-hit-log.txt 2>/dev/null || true
+HIT=$(grep -o 'probe=hit .*' /tmp/almahdy-hit-log.txt | tail -1 || true)
+ARMED=$(grep -c 'probe=hitprobe armed' /tmp/almahdy-hit-log.txt 2>/dev/null || true)
+echo "at the tap point the page says: ${HIT:-nothing logged} (armed: ${ARMED:-0})"
+# Three states, kept apart: the wrapper never armed the probe (an installed app that does not know
+# the intent - a fact about the instrument, not the page), armed but the page answered nothing (a
+# fact about the page), or an answer. Reading the first as the second is how an instrument's own
+# staleness gets reported as a finding about the app.
+if [ "${ARMED:-0}" = "0" ]; then
+  row COULD-NOT-RUN "$(inp "wrapper probe:read")" "the installed wrapper never armed the hit probe, so this run cannot tell a page that moved from an app that ignored the request. Nothing about the tap is judged here."
+else
+  case "$HIT" in
+    *"cls=capb cam"*) row PASS "$(inp "page hit test:read")" "the camera button is what sits at the tap point ($HIT)" ;;
+    "") fail "the wrapper armed the hit probe and the page answered nothing, so what sits at the tap point is unknown" ;;
+    *) fail "the camera button is not what sits at the tap point ($HIT)" ;;
+  esac
+fi
 if [ "$CAM_TAP_OK" = "1" ]; then
-  adb shell input tap "$X" "$Y"
+  adb shell input tap "$TX" "$TY"
+  adb shell screencap -p /sdcard/almahdy-tap.png || true
+  adb pull /sdcard/almahdy-tap.png ev/almahdy-11b-at-tap.png || true
 else
   echo "not tapping: there was no camera button to tap"
 fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
-grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
+grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | tail -8 || true
+# Did the press reach the page, and what did it hit? Two candidates that one red row
+# could not tell apart on 48773937545: the tap landed somewhere else, or the page's
+# own handler did not open the chooser.
+if grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
+  row PASS "$(inp "page click log:read")" "the tap reached the page: $(grep -o 'probe=click tag=.*' /tmp/almahdy-cam-log2.txt | tail -1)"
+else
+  fail "the tap never reached the page: no click was logged after it"
+fi
 if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "camera log:read")" "the camera input reached the wrapper with capture=true"
 else
   fail "the camera input never reached onShowFileChooser with capture enabled"
+  # The third instrument: press the capture input from the app side, with no tap in
+  # the way. A chooser here and not from the tap means the page's own handler is what
+  # is missing; a chooser from neither means the input or the WebView is.
+  adb shell am start -n "$ACT" --ez almahdy_directclick_probe true >/dev/null 2>&1 || true
+  sleep 8
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-direct-log.txt 2>/dev/null || true
+  grep -E "directclick|filechooser" /tmp/almahdy-direct-log.txt | tail -4 || true
+  if grep -q "filechooser capture=true" /tmp/almahdy-direct-log.txt; then
+    row PASS "$(inp "direct click log:read")" "pressing the capture input from the app side raises the chooser, so the input and the WebView are fine and the tap or the page's handler is what is missing"
+  else
+    fail "pressing the capture input from the app side raised no chooser either, so the input or the WebView is what is missing, not the tap"
+  fi
 fi
 if [ -z "$CAM" ]; then
   echo "NOTE: this emulator has no camera app at all, so no camera could open."
