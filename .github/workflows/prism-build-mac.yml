@@ -23,7 +23,8 @@ permissions:
   actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 
-jobs:  build:
+jobs:
+  build:
     runs-on: macos-15-intel
     timeout-minutes: 60
     env:

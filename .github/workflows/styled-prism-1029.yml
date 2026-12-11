@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-jobs:  publish:
+jobs:
+  publish:
     needs: [build, linux]
     runs-on: ubuntu-latest
     strategy:

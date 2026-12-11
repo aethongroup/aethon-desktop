@@ -20,7 +20,8 @@ on:
 permissions:
   contents: write
   actions: write   # to dispatch the download feed rebuild once the release is public
-jobs:  publish:
+jobs:
+  publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
     permissions:
