@@ -114,9 +114,9 @@ jobs:
           find "$HOME/.config" /tmp -maxdepth 3 -name '*main-crash.log' 2>/dev/null | while read -r f; do
             echo "== $f"; tail -5 "$f"; done || true
           echo "--- was a window ever mapped"
-          DISPLAY=:99 xwininfo -root -tree 2>/dev/null | head -20 || echo "NOTE: xwininfo is not on this image"
+          if command -v xwininfo >/dev/null; then DISPLAY=:99 xwininfo -root -tree 2>/dev/null | head -20; else echo "NOTE: xwininfo is not on this image"; fi
           echo "--- the app process"
-          wait $APP 2>/dev/null; echo "app exit status $?"
+          wait $APP 2>/dev/null || true; echo "app exit status (0 = still running when the capture ended)"
           node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
           echo "splash-frames exit $rc"
           exit $rc
