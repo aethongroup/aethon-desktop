@@ -176,6 +176,53 @@ function applyPrevious(resolvedMap, previousFeed) {
 // never received the fields and the run went green. A hash of the writer's own source is the one field
 // that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
 // comparison in decide now sees a generator change it could never see before.
+/* A Worker pointer that is behind by a publish is a deploy in flight, not a lie.
+
+   Measured 2026-12-11: forge-android-v1.0.30 was published at 08:01:11Z, the feed generated at
+   08:01:53Z and withheld FORGE Android as layers_disagree (worker v1.0.29, feed v1.0.30), and by the
+   08:07:10Z generation the pointer had caught up and the row published. For those six minutes a phone
+   read available:false and concluded there was no update at all.
+
+   The release list is the newer of the two facts and its artifact is uploaded before the release
+   exists, so inside this window the release list wins - but only after the artifact is proven to
+   answer. Beyond it the pointer is stale, which is a real fault and stays withheld. */
+const LAG_WINDOW_MS = Number(process.env.FEED_LAG_WINDOW_MINUTES || 30) * 60 * 1000;
+
+async function headAsset(url) {
+  const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+  return { status: res.status, contentLength: res.headers.get('content-length') };
+}
+
+/* True only when the row the release list resolves can be downloaded right now. A version is not
+   published until its bytes are: a row that carries a URL and a digest that do not resolve is worse
+   than no row, because it teaches the updater to trust a promise. */
+export async function feedAssetAnswers(row, head = headAsset) {
+  if (!row || !row.url || !row.sha256) return false;
+  try {
+    const res = await head(row.url);
+    if (!res || res.status < 200 || res.status >= 300) return false;
+    const len = Number(res.contentLength);
+    return Number.isFinite(len) && len > 0 ? len === Number(row.size) : true;
+  } catch { return false; }
+}
+
+/* The three cases this decides, and the one it refuses to decide:
+     pointer one publish behind, inside the window  -> accept the release list, publish the row
+     pointer stale beyond the window                -> withhold (a real fault)
+     pointer naming a tag the release list lacks    -> withhold (nothing to prefer)
+     pointer behind but the asset does not answer   -> withhold, with its own reason */
+export async function acceptLag(d, row, now = Date.now(), answers = feedAssetAnswers) {
+  if (!d || d.code !== 'layers_disagree') return { accept: false };
+  const workerTag = d.worker ? (/\/download\/([^/]+)\//.exec(d.worker) || [])[1] : null;
+  const feedTag = d.feed ? (/\/download\/([^/]+)\//.exec(d.feed) || [])[1] : null;
+  if (!workerTag || !feedTag) return { accept: false };
+  if (row && row.tag !== feedTag) return { accept: false };          // the row is not the feed's tag
+  const published = Date.parse((row && row.published) || 0);
+  if (!Number.isFinite(published) || now - published > LAG_WINDOW_MS) return { accept: false };
+  if (!(await answers(row))) return { accept: false, code: 'feed_asset_unreachable' };
+  return { accept: true, lagMs: now - published };
+}
+
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 if (process.argv.includes('--self-test')) {
   // Three planted cases, each one of the rules or of the "cannot be compared" answer.
@@ -333,6 +380,32 @@ if (process.argv.includes('--self-test')) {
     const many = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
+  }
+  // 7b. the lag window: a pointer one publish behind is a deploy in flight, not a lie. Case 1 is the
+  // one the old behaviour failed - under it every layers_disagree withheld, so a phone read
+  // available:false for the six minutes between a publish and the Worker catching up (forge-android
+  // 1.0.30, 2026-12-11 08:01Z). Cases 2-4 are the ones the window must NOT open: stale beyond it, a
+  // tag the release list does not have, and an artifact that does not answer.
+  {
+    const now = Date.parse('2026-12-11T08:05:00Z');
+    // The URLs carry /download/, which is what a router address looks like: the tag is the segment
+    // after it, and acceptLag reads the tag out of the URL rather than trusting a field. A fixture
+    // without that segment would pass a check that never ran.
+    const row = { tag: 'forge-android-v1.0.30', version: '1.0.30', url: 'https://x/download/forge-android-v1.0.30/A.apk', size: 3418735, sha256: 'a'.repeat(64), published: '2026-12-11T08:01:11Z' };
+    const d = { code: 'layers_disagree', product: 'forge', os: 'android', route: '/latest/forge/android', worker: 'https://x/download/forge-android-v1.0.29/A.apk', feed: row.url };
+    const lag1 = await acceptLag(d, row, now, async () => true);
+    if (!(lag1.accept === true && Math.round(lag1.lagMs / 1000) === 229)) failures.push('lag: a pointer six minutes behind must publish the newer build, got ' + JSON.stringify(lag1));
+    const lag2 = await acceptLag(d, { ...row, published: '2026-12-10T08:01:11Z' }, now, async () => true);
+    if (lag2.accept !== false) failures.push('lag: a pointer a day stale is a fault and must stay withheld');
+    // The release list does not carry the tag the feed names, so there is nothing to prefer: the row
+    // and the feed target are two different builds.
+    const lag3 = await acceptLag(d, { ...row, tag: 'forge-android-v1.0.31' }, now, async () => true);
+    if (lag3.accept !== false) failures.push('lag: a row that is not the feed\'s own tag has nothing to prefer');
+    const lag4 = await acceptLag(d, row, now, async () => false);
+    if (!(lag4.accept === false && lag4.code === 'feed_asset_unreachable')) failures.push('lag: an artifact that does not answer gets its own code, got ' + JSON.stringify(lag4));
+    // The window is a number a person can move without editing the file, and the default is the one
+    // the incident measured: six minutes in, twenty-four hours out.
+    if (!(LAG_WINDOW_MS === 30 * 60 * 1000)) failures.push('lag: the default window is not 30 minutes: ' + LAG_WINDOW_MS);
   }
   // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
   // dropped every /latest rule, and went green because there was then nothing to compare with the
@@ -2088,10 +2161,25 @@ if (ASSETS_OUT) {
      whatever it actually serves, so the edge cannot be made to point somewhere the router does not.
      The feed row loses its download and gains unavailable[os] with code layers_disagree, so the page,
      the hub and the client all read "withheld, here is why" instead of a file nobody can vouch for. */
+  let lagAccepted = 0;
   if (edge.disagreements.length) {
     for (const d of edge.disagreements) {
       const body = all[d.product];
       if (!body) continue;
+      const row = body.platforms && body.platforms[d.os];
+      const lag = await acceptLag(d, row);
+      if (lag.accept) {
+        // The row stays exactly as the release list resolved it, and the edge rule points at it.
+        edge.rules.push(`${d.route} ${d.feed} 302`);
+        lagAccepted++;
+        console.error(`LAG ACCEPTED: ${d.product}/${d.os} - worker ${d.worker} behind by ${Math.round(lag.lagMs / 1000)}s, release list wins`);
+        continue;
+      }
+      if (lag.code === 'feed_asset_unreachable') {
+        d.code = 'feed_asset_unreachable';
+        d.reason = `The router answers ${d.worker} for ${d.route} and the release list resolves ${d.feed}, and the file that release names `
+          + 'did not answer a HEAD, so this row is withheld rather than offering a download nobody can make.';
+      }
       if (body.platforms && body.platforms[d.os]) delete body.platforms[d.os];
       body.unavailable = body.unavailable || {};
       body.unavailable[d.os] = {
@@ -2129,7 +2217,7 @@ if (ASSETS_OUT) {
     kept.push(derived);
   }
   lines.splice(0, lines.length, ...kept);
-  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location; ${edge.disagreements.length} row(s) withheld with a reason and left to the Worker`);
+  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the ${Math.round(LAG_WINDOW_MS / 60000)}-minute lag window; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the pointer was behind by a publish`);
 }
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
