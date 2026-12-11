@@ -48,6 +48,10 @@
    "cases": 6,
    "refusals": 4
   },
+  "tools/ci/gate-run.mjs": {
+   "cases": 5,
+   "refusals": 3
+  },
   "tools/ci/gate-vs-base.py": {
    "cases": 4,
    "refusals": 17
@@ -177,7 +181,7 @@
    "refusals": 6
   },
   "tools/ci/lint-workflow-shape.py": {
-   "cases": 10,
+   "cases": 12,
    "refusals": 3
   },
   "tools/ci/org-gate-scripts.py": {
@@ -423,6 +427,10 @@
   "tools/release/console-gate.sh": {
    "cases": 6,
    "refusals": 7
+  },
+  "tools/release/datum-dl-theme.mjs": {
+   "cases": 0,
+   "refusals": 4
   },
   "tools/release/datum-oauth-single-source.mjs": {
    "cases": 0,
