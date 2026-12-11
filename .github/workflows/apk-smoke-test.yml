@@ -53,6 +53,11 @@ on:
         required: false
         default: ''
         type: string
+      target:
+        description: Emulator system image. google_apis carries Google Play Services; default is AOSP with none, which is the image to use when the question is whether an app runs on a phone without Play Services.
+        required: false
+        default: google_apis
+        type: string
       device_profile:
         description: AVD device profile. pixel_2 is 1080x1920; pixel_6 is 1080x2400 for a tall phone ratio.
         required: false
@@ -265,7 +270,11 @@ jobs:
           WAIT_SECONDS: ${{ inputs.seconds }}
         with:
           api-level: 34
-          target: google_apis
+          # google_apis by default, because that is the image most of these readings were taken on. An
+          # app that dies because a provider inside Play Services died takes the app with it on this
+          # image and not on a phone without Play Services, or the reverse - so the image is an input,
+          # not a constant, and a verdict names the image it was taken on.
+          target: ${{ inputs.target }}
           arch: x86_64
           profile: ${{ inputs.device_profile }}
           cores: ${{ inputs.cores }}

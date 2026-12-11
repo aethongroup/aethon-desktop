@@ -581,3 +581,18 @@ One route is already refused: aliasing `plf_<family>_<band>` to its `pl_` equiva
 packs and produces a doubled noun in 83 locales - de "Kern Kerne", ru "ядро ядер", sr "jezgara jezgara" -
 because those sentences already carry the noun, so the phrase is substituted into a slot that has one.
 The alias reads as the cheap fix and is not one.
+
+## A smoke row's screen claim had no picture behind it
+
+`apk-smoke-test.yml` captures `ev/screen.png` on the runner and its evidence upload excluded every png,
+jpg and jpeg, so the file that answers "what did the person see" was thrown away on every run. Run
+48741639350 is the case that found it: it reported the app gone after 45 seconds and delivered a 6.5 MB
+logcat with no frame. Fixed in e598a8ccc - the image is kept, mp4 still is not.
+
+Two things follow. Any smoke row read before 11 December that describes the screen describes a
+description, not a picture: the readings (focus, pid, first error line, what the app wrote) are still
+real, the screen claim is not. And the harness now takes the emulator image as an input, `target`,
+because a reading taken on `google_apis` is a reading about a machine with Play Services on it: Majlis
+Rooms 1.0.1 displayed and was then killed by the system when a provider inside Play Services died, which
+says nothing about the same app on a phone that has no Play Services at all - and that is the population
+an AppGallery submission is for.
