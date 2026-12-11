@@ -739,3 +739,22 @@ script is the same program as the repo copy at that revision. What it does not p
 the router's family list actually resolves, because a prefix with no matching tag resolves to nothing and looks
 exactly like a prefix that is not in the list. A prefix change needs one tag cut with the new prefix and a read
 of `/version/ident/<os>` afterwards.
+
+## IDENT's window title does not follow the window-title rule (opened 2026-12-11)
+
+Measured on the 2.2.31 mac build, on the CI runner, from the DOM the launch gate reads:
+
+- the content window's `document.title` is `IDENT console`;
+- the title-bar label element (`#tt`) reads `IDENT`.
+
+The rule for a product window is `<PRODUCT> by DATUM`, so both of those are the wrong shape: one adds a word
+the rule does not have, the other leaves out the attribution.
+
+Deferred out of the 2.2.31 mac cut on purpose - that cut already carries an architecture fix and an
+evidence-path fix, and one change per cut is the rule where it can be kept. It belongs in the pass that
+normalises window titles across the products, so that every product changes together and the diff says what
+it did.
+
+The mac lane asserts the title starts with `IDENT`, so a title of `IDENT by DATUM` passes it and the gate does
+not need to change when this is fixed. It is not asserted to be exactly `IDENT console`, so fixing it does not
+turn the lane red.
