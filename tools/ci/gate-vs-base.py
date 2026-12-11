@@ -39,10 +39,10 @@ Usage:
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 # The tree the gate runs against. The workflow runs every step from the repository root, so the working
@@ -130,11 +130,18 @@ def run(cmd, cwd):
 
 
 def export(sha, dest):
-    """The base tree, so the base gate runs against the base's own scripts and baselines."""
-    p = subprocess.Popen(['git', 'archive', '--format=tar', sha], cwd=TREE, stdout=subprocess.PIPE)
-    with tarfile.open(fileobj=p.stdout, mode='r|') as tar:
-        tar.extractall(dest)
-    return p.wait() == 0
+    """The base tree, so the base gate runs against the base's own scripts and baselines.
+
+    The system tar, not Python's: on the runner's Python 3.14 `extractall` applies the data filter and
+    refuses members it does not like, and the first real CI run of this wrapper died there with a
+    traceback instead of a verdict. Extraction has one job and tar already does it.
+    """
+    r = subprocess.run('git archive --format=tar %s | tar -x -C %s'
+                       % (shlex.quote(sha), shlex.quote(dest)),
+                       shell=True, cwd=TREE, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stderr.strip()[:400])
+    return r.returncode == 0
 
 
 def last_change(path):
