@@ -46,6 +46,29 @@ fail() {
   fi
 }
 note() { echo "$*"; }
+
+waived() {  # <row> -> the waiver's date and reason on stdout, exit 0; exit 1 when there is none
+  local row=$1
+  [ -f tools/ci/gate-waivers.json ] || return 1
+  python3 - "$row" <<'PYW'
+import json, sys
+row = sys.argv[1]
+try:
+    d = json.load(open('tools/ci/gate-waivers.json', encoding='utf-8'))
+except Exception:
+    raise SystemExit(1)
+for w in d.get('waivers', []):
+    if w.get('row') == row and (w.get('reason') or '').strip() and (w.get('date') or '').strip():
+        print(w['date'] + ': ' + w['reason'].strip())
+        raise SystemExit(0)
+raise SystemExit(1)
+PYW
+}
+# Defined here, above its first use. It was defined 16 lines below the first call, and bash only knows a
+# function once it has been defined - so the call at the audio row failed with "waived: command not found"
+# on every run, the waiver could never apply, and the error sat in the block we were trusting for the
+# split (run 48775637939). A function used before it exists reads as a failing check, not as a missing one.
+
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 # A count that can tell "none" from "could not be read". grep -c prints 0 and exits 1 when it matches
 # nothing, and exits 2 when it cannot read the file - and `|| true` threw that difference away, which is
@@ -401,23 +424,6 @@ fi
 # A row this runner cannot measure has one way through, and it is a reviewed line in the repository:
 # tools/ci/gate-waivers.json names the row, why it cannot be measured here, and the date. A waiver is
 # printed beside the row so nobody reads a waivered run as green, and it never covers a red.
-waived() {  # <row> -> the waiver's date and reason on stdout, exit 0; exit 1 when there is none
-  local row=$1
-  [ -f tools/ci/gate-waivers.json ] || return 1
-  python3 - "$row" <<'PYW'
-import json, sys
-row = sys.argv[1]
-try:
-    d = json.load(open('tools/ci/gate-waivers.json', encoding='utf-8'))
-except Exception:
-    raise SystemExit(1)
-for w in d.get('waivers', []):
-    if w.get('row') == row and (w.get('reason') or '').strip() and (w.get('date') or '').strip():
-        print(w['date'] + ': ' + w['reason'].strip())
-        raise SystemExit(0)
-raise SystemExit(1)
-PYW
-}
 
 echo "--- quran: the page's own player, one ayah pressed, its clock against wall time"
 # What a green here means, and what it does not: the player's clock advanced while wall time passed, so
