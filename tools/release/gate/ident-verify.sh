@@ -113,13 +113,23 @@ case "$TITLE" in
   *entrix*) echo "FAIL: the window title still says Sentrix"; exit 1 ;;
 esac
 echo "PASS: the window title reads IDENT: $TITLE"
-# The payload must be the build the site serves, and the APK must say which build that is. This is the
-# check that would have caught a v290 page inside an app while the site served v293.
+# The APK must say which build it carries, and it must carry the build it says. For a wrapper that is
+# the site's page; for an app it is its own page, and the check is self-consistency: the sha256 in
+# build.txt against the sha256 of the index.html actually inside the APK. That is the check that would
+# have caught a v290 page inside an app while the site served v293, and it is also the check that would
+# have caught an APK whose build line described a page it no longer contained.
 unzip -p "$APK" assets/build.txt > "$W/build.txt" 2>/dev/null || { echo "FAIL: the APK carries no assets/build.txt, so it has no build line and no parity check"; exit 1; }
 cat "$W/build.txt"
 APK_BUILD=$(sed -n 's/^build=//p' "$W/build.txt")
 [ -n "$APK_BUILD" ] || { echo "FAIL: assets/build.txt carries no build= line"; exit 1; }
 echo "PASS: the APK carries a build line: $APK_BUILD"
+BUILD_SHA=$(sed -n 's/^sha256=//p' "$W/build.txt")
+if [ -n "$BUILD_SHA" ]; then
+  unzip -p "$APK" assets/index.html > "$W/apk-index.html" 2>/dev/null || { echo "FAIL: the APK carries assets/build.txt but no assets/index.html"; exit 1; }
+  PAGE_SHA=$(sha256sum "$W/apk-index.html" | cut -d' ' -f1)
+  [ "$PAGE_SHA" = "$BUILD_SHA" ] || { echo "FAIL: assets/build.txt says the page is sha256 $BUILD_SHA and the page in the APK is $PAGE_SHA - the package describes a page it does not carry"; exit 1; }
+  echo "PASS: the page inside the APK is the one its build line names ($PAGE_SHA)"
+fi
 if [ -n "$SITE" ]; then
   curl -fsS --max-time 90 "$SITE/" -o "$W/site.html" || { echo "FAIL: the site did not answer: $SITE"; exit 1; }
   SITE_BUILD=$(tr -d '\n' < "$W/site.html" | grep -oE '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//')

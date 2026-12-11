@@ -176,18 +176,6 @@
    "why": "the pipeline reads head's status, not {'s"
   },
   {
-   "file": ".github/workflows/forge-main-source-check.yml",
-   "line": 66,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/kit-check.yml",
-   "line": 23,
-   "text": "grep -n \"RunPayload\\|/silent\\|--silent\" host/Program.cs | head -6 || echo \"host/Program.cs matched none of RunPayload, /silent, --silent\"",
-   "why": "the pipeline reads head's status, not grep's"
-  },
-  {
    "file": ".github/workflows/lucid-build-android.yml",
    "line": 373,
    "text": "sha256sum \"$APK\" | tee \"$APK.sha256\"",

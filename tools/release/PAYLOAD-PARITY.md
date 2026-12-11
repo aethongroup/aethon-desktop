@@ -10,7 +10,7 @@ over the network, and the payload stamp read out of the published APK (`assets/*
 
 | product | site | build the site serves | APK examined | payload inside that APK | gap | state |
 | --- | --- | --- | --- | --- | --- | --- |
-| IDENT (app.sentrix) | sentrix.aethongroup.workers.dev | `ident-console/e79cb6a/c466cf19116a`, 269,739 B, one file | ident-android-v2.2.17 | no stamp at all: 19,075 B page plus app.js, i18n.js, engine.js, catalog.js, ota.js, sentrix-open.js | the APK carries a build the site stopped serving, and had no stamp to compare | gate wired (web-parity.sh in build.sh and in the publish verify); rebuild 2.2.18 / 2.2.19 bundles the live page |
+| IDENT (app.sentrix) | sentrix.aethongroup.workers.dev - a different surface, not the payload | `ident-console/e79cb6a/c466cf19116a`, 269,739 B, one file | ident-android-v2.2.29 | the app's own page, 19,075 B, plus app.js, catalog.js, i18n.js, ota.js, sentrix-open.js and engine.js (the offline executor, sha256 db047421ddf23001) | none: an app carries its own page, so there is no site build it has to equal | **closed as the wrong question** - IDENT is an app, not a wrapper. See the note under the table. |
 | ORION | orion-2t5.pages.dev | `orion-web-v293`, 1,295,334 B | ORION-Android-0.5.3 | `orion-web-v290`, 1,292,361 B | 3 builds | open |
 | CORTEX | omniverse-6av.pages.dev | `20261208095000`, 5,757 B | CORTEX-Android-5.16.9 | `20261208083647`, 24,342 B | 73 minutes | open |
 | LUCID | lucid-aethon.pages.dev | `v774` as this table measured it at 12:07; the LUCID agent reports the site at v804 and the APK at v798 | not opened here | v798 per the LUCID agent | 6 builds by the LUCID agent's numbers; the site stamp this table read disagrees with theirs and has to be settled before the row can be closed | open, and the two readings disagree |
@@ -18,6 +18,24 @@ over the network, and the payload stamp read out of the published APK (`assets/*
 | FORGE | aethonforge.pages.dev | `forge-v134`, 495,175 B | not opened | unknown | unknown | open |
 | EON | aethon-eon.pages.dev | `0.83`, 25,417 B | not opened | unknown | unknown | open |
 | Al-Mahdi | almahdy-store.pages.dev | no `<meta name="build">` at all | Almahdy 1.0.16 | pinned by the page's md5 instead of a stamp | a site with no stamp cannot be pinned, so the app can drift silently | open; its build already fails when the page md5 changes, which is the equivalent pin |
+
+## IDENT is an app, not a wrapper
+
+Every other row above is a wrapper: the APK bundles a snapshot of its site and the snapshot has to equal
+what the site serves. IDENT is not that. Its payload is its own program - `index.html`, `app.js`,
+`catalog.js`, `i18n.js`, `ota.js`, `sentrix-open.js` and `engine.js`, the LocalEngine that walks a graph
+with no network - and the console at `sentrix.aethongroup.workers.dev` is a different surface for a
+different place.
+
+On 2026-12-08 the sync path was pointed at that payload anyway, and it deleted those modules because the
+console's page is one self-contained file. Two APKs shipped without the offline engine, and the app a
+person opened was the console rather than the app. The fix is a mode, not a product name: for an app
+payload the gate checks that the package carries the page it says it carries and that every local file
+that page references is present.
+
+    sh tools/release/gate/web-parity.sh --own-page <payload-dir>
+
+Wrappers keep the site modes above, unchanged.
 
 ## How a row gets closed
 

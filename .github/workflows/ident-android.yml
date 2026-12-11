@@ -37,10 +37,6 @@ on:
       tag_full:
         description: release tag for the updater build (left empty, it is ident-android-v<versionName>)
         required: false
-      site:
-        description: the site whose build must be inside the APK
-        required: true
-        default: 'https://sentrix.aethongroup.workers.dev'
 permissions:
   contents: write
   actions: write   # to dispatch the download feed rebuild once the releases are public
@@ -96,16 +92,21 @@ jobs:
           chmod 600 "$HOME/.sx-ks-pass"
           echo "keystore in place"
 
-      - name: Bundle the page the site serves
+      - name: The app carries its own page
         shell: bash
+        # This is IDENT's own app, not a wrapper of the console at sentrix.aethongroup.workers.dev: its
+        # payload is index.html, app.js, catalog.js, i18n.js, ota.js, sentrix-open.js and the LocalEngine
+        # that walks a graph offline. Until 2026-12-11 this step synced the site's console page over the
+        # payload and deleted those modules as "the old split payload", which shipped two APKs without
+        # the offline engine. The gate now checks that the payload carries the page it says it does and
+        # that every local file that page references is present - which is the check the deletion would
+        # have failed. Wrapper products keep web-parity.sh's site modes; this is the app mode.
         run: |
           set -euo pipefail
-          sh tools/release/gate/web-parity.sh "${{ inputs.site }}" android/sentrix/assets --sync
+          sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
 
       - name: Build the store APK, then the channel APK
         shell: bash
-        env:
-          SITE: ${{ inputs.site }}
         run: |
           set -euo pipefail
           mkdir -p apk
@@ -120,13 +121,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" "${{ inputs.vc_store }}" "${{ inputs.vn_store }}" store "${{ inputs.site }}" 2>&1 | tee apk/verify-store.txt
+          # No site argument: this APK carries its own page, and ident-verify checks the build line
+          # against the page inside the APK rather than against what a site serves today.
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" "${{ inputs.vc_store }}" "${{ inputs.vn_store }}" store 2>&1 | tee apk/verify-store.txt
 
       - name: Verify the channel APK
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full "${{ inputs.site }}" 2>&1 | tee apk/verify-full.txt
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full 2>&1 | tee apk/verify-full.txt
 
       - name: Hash both
         shell: bash

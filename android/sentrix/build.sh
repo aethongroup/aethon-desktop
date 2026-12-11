@@ -22,16 +22,13 @@ KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.sx-ks-pass}
 [ -f "$AJ" ] || { echo "FAIL: no android-34 platform at $AJ"; exit 1; }
 [ -f "$KS" ] || { echo "FAIL: no release keystore at $KS, refusing to sign with anything else"; exit 1; }
 [ -f "$KS_PASS_FILE" ] || { echo "FAIL: no keystore password file at $KS_PASS_FILE"; exit 1; }
-# The bundled page must be the build the site serves right now. This is the drift that put a v290
-# payload inside an app while the site served v293: it looked fine until someone held the two side
-# by side. An unset SITE is a build whose page was never compared, so it says that and exits 3 - the
-# same 0 as a build that was compared is the one thing this may not do.
-SITE=${SITE:-}
-if [ -z "$SITE" ]; then
-  echo "NOT A PASS: SITE is not set, so the bundled page was never compared with the live site; a published build names the site it must match" >&2
-  exit 3
-fi
-sh ../../tools/release/gate/web-parity.sh "$SITE" assets || exit 1
+# This app carries its own page. Its payload is index.html, app.js, catalog.js, i18n.js, ota.js,
+# sentrix-open.js and the LocalEngine, and the console at sentrix.aethongroup.workers.dev is a different
+# surface, not the thing inside this APK. So the check is not "equal the site" - which is what deleted
+# the engine and shipped two APKs without it - but "carries the build it says it carries", with every
+# local file its page references present. The build line it writes is read back out of the finished APK
+# by ident-verify.sh and checked against the page actually inside it.
+sh ../../tools/release/gate/web-parity.sh --own-page assets || exit 1
 # VC and VN are inputs, not defaults. Reading them out of AndroidManifest.xml when they were unset
 # looked convenient and is how a build gets stamped with whatever number was last written there: the
 # manifest sat at 2.2.13 / 21 while the live releases were 2.2.24 / 33, so a build without VC and VN
