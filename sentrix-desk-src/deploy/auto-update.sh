@@ -6,7 +6,13 @@ set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 say() { echo "[$(date -u +%FT%TZ)] $*"; }
 envget() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2-; }
-IMAGE="$(envget SENTRIX_IMAGE)"; HOOK="$(envget SENTRIX_ALERT_WEBHOOK)"; NAME="$(envget SENTRIX_INSTANCE_NAME)"; NAME="${NAME:-sentrix}"
+IMAGE="$(envget SENTRIX_IMAGE)"; HOOK="$(envget SENTRIX_ALERT_WEBHOOK)"; NAME="$(envget SENTRIX_INSTANCE_NAME)"
+# The instance name prefixes every alert. It used to default to "sentrix", so a host whose .env never
+# named it sent alerts that could not be traced back to a machine. It is required only when there is a
+# webhook to send to; an install with no alerts configured needs no name.
+if [ -n "$HOOK" ]; then
+  [ -n "$NAME" ] || { say "SENTRIX_INSTANCE_NAME is not set in deploy/.env, so an alert would go out with no instance named"; exit 2; }
+fi
 notify() { say "$1"; [ -n "$HOOK" ] || return 0; curl -fsS -m 10 -H 'content-type: application/json' -d "{\"text\":\"[$NAME] $1\",\"content\":\"[$NAME] $1\"}" "$HOOK" >/dev/null 2>&1 || true; }
 [ -n "$IMAGE" ] || { say "SENTRIX_IMAGE is not set in deploy/.env (for example ghcr.io/you/sentrix:2). For a local build use update.sh."; exit 2; }
 HEALTH="fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

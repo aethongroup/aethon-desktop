@@ -5,9 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 
-DOMAIN="${DOMAIN:-}"; ACME_EMAIL="${ACME_EMAIL:-}"
-[ -n "$DOMAIN" ] || read -rp "Domain for IDENT (e.g. app.example.com): " DOMAIN
-[ -n "$ACME_EMAIL" ] || read -rp "Email for the HTTPS certificate: " ACME_EMAIL
+[ -n "${DOMAIN:-}" ] || read -rp "Domain for IDENT (e.g. app.example.com): " DOMAIN
+[ -n "${ACME_EMAIL:-}" ] || read -rp "Email for the HTTPS certificate: " ACME_EMAIL
+[ -n "${DOMAIN:-}" ] || { echo "FAIL: no domain was given, so there is nothing to install"; exit 1; }
+[ -n "${ACME_EMAIL:-}" ] || { echo "FAIL: no email was given, so no certificate can be requested"; exit 1; }
 echo "$DOMAIN" | grep -Eq '^([a-z0-9-]+\.)+[a-z]{2,}$' || { echo "That does not look like a domain name."; exit 1; }
 echo "$ACME_EMAIL" | grep -Eq '^[^ @]+@[^ @]+\.[^ @]+$' || { echo "That does not look like an email."; exit 1; }
 

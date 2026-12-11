@@ -1,4 +1,13 @@
 # Release tooling and the self-updating deploy script (with stand-ins for docker, curl and sleep, so no real containers are needed).
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 import json, os, subprocess, shutil, tempfile, stat, sys
 ROOT=os.getcwd()
 def ok(c,msg,extra=''): print(('PASS ' if c else 'FAIL ')+msg+(('  -> '+str(extra)[:300]) if (extra!='' and not c) else ''))
