@@ -10,6 +10,13 @@
 #
 # Exit 0 when no row failed. Exit 1 when a row failed. COULD-NOT-RUN rows do not fail the run; they are
 # printed, counted, and listed in the summary, because a row that never measured is not a green row.
+#
+# RULE (11 Dec, main): no check counts as passing until it has been seen to fail for the right reason. Six
+# defects in this gate were found in one night and every one was a row that had never failed correctly - a
+# truncated activity string, a matcher that found a dialog's title instead of its button, a row reading
+# another app's screen, a dialog covering the page, a missing declaration, and a whole verdict about an app
+# that had never stopped answering. Each of them reported a verdict about the product while measuring
+# itself.
 set -uo pipefail
 
 PKG=dev.lucid.island
