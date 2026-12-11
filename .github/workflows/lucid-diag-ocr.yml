@@ -38,7 +38,7 @@ jobs:
           $g.DrawString('اسم العميل', $font, [System.Drawing.Brushes]::Black, 20, 120)
           $path = Join-Path $env:RUNNER_TEMP 'shot.png'
           $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-          "drew $path: $((Get-Item $path).Length) bytes"
+          "drew ${path}: $((Get-Item $path).Length) bytes"
 
       - name: The encoding experiment - does powershell.exe 5.1 hand back Arabic, or a half-written object
         # The prime suspect, and it needs no OCR pack to test: a Windows runner's powershell.exe writes
