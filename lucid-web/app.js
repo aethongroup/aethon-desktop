@@ -750,7 +750,7 @@ function toastAction(msg, label, fn, ms) {
 function openFolderSheet() {
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('folder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <label class="row"><span>${esc(t('folder'))}</span><input id="folderName" type="text" maxlength="40" autocomplete="off"></label>
+    <label class="row"><input id="folderName" type="text" maxlength="40" autocomplete="off" aria-label="${esc(t('folder'))}" placeholder="${esc(t('folder'))}"></label>
     <div class="row"><button class="ghost-btn" id="folderSave">${esc(t('Save'))}</button></div></div>`;
   const input = sheet.querySelector('#folderName');
   const close = () => sheet.remove();
