@@ -202,6 +202,49 @@ jobs:
           node ../../chk.js > ../../dom.txt 2>&1 || { cat ../../dom.txt; pkill -f "$PN.app" || true; exit 1; }
           cat ../../dom.txt
           pkill -f "$PN.app" || true
+      - name: Mount the dmg and check what a person would see
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          set -e
+          # The gates above read the app on disk. This one reads the thing a person downloads: mount
+          # each dmg, and check the name of the bundle on the volume, the bundle's own name fields and
+          # its version. A dmg whose app is called Sentrix while every log says IDENT passes all of the
+          # checks above, because none of them ever looks at the volume.
+          : > bundle.txt
+          for d in *.dmg; do
+            MNT="/tmp/mnt-$d"
+            mkdir -p "$MNT"
+            hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$d" >/dev/null
+            echo "=== $d mounted at $MNT" | tee -a bundle.txt
+            ls -la "$MNT" | tee -a bundle.txt
+            N=$(ls -d "$MNT"/*.app 2>/dev/null | wc -l | tr -d ' ')
+            if [ "$N" != "1" ]; then echo "FAIL: $d carries $N apps, expected 1" | tee -a bundle.txt; exit 1; fi
+            APPB=$(ls -d "$MNT"/*.app | head -1)
+            NAME=$(basename "$APPB")
+            PL="$APPB/Contents/Info.plist"
+            CFB=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$PL")
+            CFD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PL" 2>/dev/null || true)
+            CFI=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PL")
+            CFV=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PL")
+            echo "app=$NAME CFBundleName=$CFB CFBundleDisplayName=$CFD CFBundleIdentifier=$CFI CFBundleShortVersionString=$CFV" | tee -a bundle.txt
+            [ "$NAME" = "IDENT.app" ] || { echo "FAIL: the app on the volume is $NAME, not IDENT.app" | tee -a bundle.txt; exit 1; }
+            [ "$CFB" = "IDENT" ] || { echo "FAIL: CFBundleName is $CFB, not IDENT" | tee -a bundle.txt; exit 1; }
+            [ "$CFV" = "$WANT" ] || { echo "FAIL: the app on the volume says version $CFV, this run is cutting $WANT" | tee -a bundle.txt; exit 1; }
+            if [ -n "$CFD" ] && [ "$CFD" != "IDENT" ]; then echo "FAIL: CFBundleDisplayName is $CFD, not IDENT" | tee -a bundle.txt; exit 1; fi
+            # The window title, from the DOM the launch step already read.
+            if grep -q '"title":"IDENT' dom.txt; then echo "window title: $(grep -o '"title":"[^"]*"' dom.txt | head -1)" | tee -a bundle.txt; else echo "FAIL: the window title is not IDENT: $(grep -o '"title":"[^"]*"' dom.txt | head -1)" | tee -a bundle.txt; exit 1; fi
+            # A photograph of the mounted volume, so the volume itself is evidence and not a listing.
+            # On a runner with no window server this cannot be taken; that is recorded as NOT MEASURED
+            # rather than counted as a pass.
+            if open "$MNT" 2>/dev/null && sleep 4 && screencapture -x "dmg-mounted-$d.png" 2>/dev/null && [ -s "dmg-mounted-$d.png" ]; then
+              echo "screenshot: dmg-mounted-$d.png" | tee -a bundle.txt
+            else
+              echo "SCREENSHOT NOT MEASURED: no window server on this runner, so the mounted volume was listed but not photographed" | tee -a bundle.txt
+            fi
+            hdiutil detach "$MNT" -force >/dev/null 2>&1 || true
+          done
+          echo "MOUNTED VOLUME PASS" | tee -a bundle.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -209,6 +252,8 @@ jobs:
           path: |
             *.dmg
             IDENT-macOS.sha256
+            bundle.txt
+            dmg-mounted-*.png
             icon-out/*
             mac-screen.png
             app.log
