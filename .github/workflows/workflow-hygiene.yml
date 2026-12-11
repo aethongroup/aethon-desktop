@@ -343,6 +343,37 @@ jobs:
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
         run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
 
+  lost-reason:
+    # The same defect one word over: the status is checked and the reason is thrown away, so the log says
+    # a row could not read the screen and nothing says the adb server was not running. The class is large
+    # - 426 lines across 79 scripts - so the count is frozen per file and may only shrink.
+    #
+    # The check proves it can fail before it judges anything, and growth prints path:line so a finding can
+    # be attributed to the line that added it. One line is carried as recorded debt with its owner named
+    # in the baseline: tools/release/android-dispatch-guard.sh, the IDENT Android lane's, which landed at
+    # 05:46 on 11 December. The hygiene lane does not edit another lane's script to make a row green, and
+    # does not absorb a defect that landed an hour ago into the frozen count without saying whose it is.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-lost-reason.py --self-test
+      - name: No script gained a reader whose failure is reported without its reason
+        run: python3 tools/ci/gate-vs-base.py lost-reason/lint-lost-reason.py python3 tools/ci/lint-lost-reason.py
+
   publish-gate:
     # Nur Android 1.0.6 was published on 11 December with two known-red rows - the back row failed and
     # the audio row was never measured - and the person using the app found them before the release note

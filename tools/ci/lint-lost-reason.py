@@ -23,6 +23,11 @@ number, not a gate: it was written by running --write on the tree it judges.
 
 Growth is printed as `path:line: the command`, which is both what a person needs and what
 gate-vs-base.py can attribute; a finding it cannot attribute stays red.
+
+A frozen count is debt this tree already carried. A line that landed after the freeze is a different
+thing: it is carried under "carried" in the baseline with the lane that owns the file named in the
+reason, and the reason is printed on every run. That is the middle between editing another lane's script
+to make a row green and quietly absorbing a defect that landed an hour ago.
 """
 
 import json
@@ -70,6 +75,15 @@ def counts():
         if hits:
             per[rel] = hits
     return per
+
+
+def load_carried():
+    """{repository path: why this one line is carried, and whose it is}."""
+    try:
+        with open(BASELINE, encoding='utf-8') as fh:
+            return {str(k): str(v) for k, v in (json.load(fh).get('carried') or {}).items()}
+    except (OSError, ValueError):
+        return {}
 
 
 def compare(now, frozen):
@@ -144,11 +158,17 @@ def main(argv):
     hits = counts()
     now = {rel: len(v) for rel, v in hits.items()}
     if '--write' in argv:
+        # Carried entries outlive a rewrite of the counts, and one whose file no longer carries a line is
+        # dropped: a reason that outlives its defect is a licence for the next one to take its place.
+        carried = load_carried()
+        carried = {rel: why for rel, why in carried.items() if now.get(rel)}
         with open(BASELINE, 'w', encoding='utf-8') as fh:
             json.dump({'why': 'Reader commands whose stderr is discarded while their status is still '
                               'checked: the failure is reported, the reason is not. Frozen per file; '
-                              'the number may only shrink.',
-                       'files': now}, fh, indent=2, sort_keys=True)
+                              'the number may only shrink. A line that landed after the freeze is named '
+                              'under "carried" with the lane that owns the file, and its reason is '
+                              'printed on every run.',
+                       'files': now, 'carried': carried}, fh, indent=2, sort_keys=True)
             fh.write('\n')
         print('wrote %s: %d file(s), %d line(s)' % (BASELINE, len(now), sum(now.values())))
         return 0
@@ -168,6 +188,12 @@ def main(argv):
             print('%s:%d: %s' % (rel, lineno, line.strip()))
     for rel, was, n in stale:
         print('  SHRANK %s: %d -> %d (lower the baseline with --write)' % (rel, was, n))
+    for rel, why in sorted(load_carried().items()):
+        if now.get(rel):
+            print('  CARRIED %s: %s' % (rel, why))
+        else:
+            print('  CARRIED AND FIXED %s: the line is gone, so the entry comes out with the next '
+                  '--write. %s' % (rel, why))
     if grew:
         print('FAIL: %d file(s) gained a command whose failure is reported without its reason. Keep the '
               'stderr in a file and print it on failure, or write why it does not matter.' % len(grew))

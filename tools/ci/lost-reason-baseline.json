@@ -1,4 +1,7 @@
 {
+  "carried": {
+    "tools/release/android-dispatch-guard.sh": "one line, added 11 December 05:46 in 6923c40ba: the dispatch guard reads the feed with curl 2>/dev/null and returns 1 when it fails, so the refusal never says whether the feed 404d, timed out or the DNS did not answer. Owner: the IDENT Android lane. The hygiene lane does not edit another lane's script to make a row green; the owner keeps the reason and the entry comes out with it."
+  },
   "files": {
     ".github/ident-offline/open.sh": 2,
     "alhayat-android-gate/device.sh": 12,
@@ -50,6 +53,7 @@
     "tools/device/apk_smoke_run.sh": 2,
     "tools/device/launch-visual.sh": 2,
     "tools/gate/verdict-test.sh": 3,
+    "tools/release/android-dispatch-guard.sh": 1,
     "tools/release/assert-pages-api.sh": 1,
     "tools/release/assert-stamp.sh": 1,
     "tools/release/console-gate.sh": 3,
@@ -79,5 +83,5 @@
     "tools/smoke/nur-warm-relaunch.sh": 9,
     "tools/splash/eon-offline.sh": 4
   },
-  "why": "Reader commands whose stderr is discarded while their status is still checked: the failure is reported, the reason is not. Frozen per file; the number may only shrink."
+  "why": "Reader commands whose stderr is discarded while their status is still checked: the failure is reported, the reason is not. Frozen per file; the number may only shrink. A line that landed after the freeze is named under \"carried\" with the lane that owns the file, and its reason is printed on every run."
 }
