@@ -126,6 +126,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: opening-screen-${{ matrix.slug }}-${{ matrix.theme }}
-          path: frames
+          path: |
+            frames
+            /tmp/splash-window.png
+            /tmp/main-window-first.png
           if-no-files-found: warn
           retention-days: 7

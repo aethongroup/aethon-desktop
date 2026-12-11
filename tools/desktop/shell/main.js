@@ -158,7 +158,13 @@ function showSplash() {
   splash.once('ready-to-show', () => {
     if (splash && !splash.isDestroyed()) { splash.show(); splashShownAt = Date.now(); }
   });
+  // What Electron itself thinks this window looks like, written where the capture can fetch it. The X11
+  // frame and this file disagreeing is the difference between "the window is white" and "the screen is
+  // showing a white surface while the window is dark", and those have different fixes.
   splash.webContents.on('did-finish-load', () => {
+    splash.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync(process.env.DATUM_SPLASH_PNG || '/tmp/splash-window.png', img.toPNG()); } catch (e) {}
+    }).catch(() => {});
     splash.webContents.executeJavaScript(
       "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
     ).then((r) => console.log('opening screen painted: ' + r)).catch((e) => console.error('opening screen probe failed: ' + e.message));
@@ -244,7 +250,12 @@ function create() {
       setImmediate(dropSplash);
     }, wait);
   };
-  win.once('ready-to-show', handover);
+  win.once('ready-to-show', () => {
+    win.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync('/tmp/main-window-first.png', img.toPNG()); } catch (e) {}
+    }).catch(() => {});
+    handover();
+  });
   // The cap. A page that never paints still gets a window, because a splash that waits forever is a
   // product that never opens.
   const cap = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); setImmediate(dropSplash); }, SPLASH_CAP_MS);
