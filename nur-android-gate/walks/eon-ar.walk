@@ -15,7 +15,7 @@ shot eon-ar-02|Northwind|نموذج إنشاء الكيان في EON والاس�
 # The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
 # tapped by substring because the exact-label match did not find it, which means the label node carries more
 # than the words.
-swipe up 400
+swipe up 600
 sleep 2
 tap أنشئ وتحقق
 sleep 10
