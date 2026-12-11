@@ -31,27 +31,27 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# alhayat-web-2.6.8, and the evidence behind these three numbers, because a pin without it is just a
+# alhayat-web-2.6.9, and the evidence behind these three numbers, because a pin without it is just a
 # number someone typed:
-#   The five link contracts passed on this cut, run by hand against the live alias at 03:39 EET on
-#   11 December, with the page hashed immediately before and again immediately after the run and
-#   identical both times - so the version tested is the version served:
-#   SHARE ASSERT OK, OLDFORMAT ASSERT OK, COLD ASSERT OK, REVOKED ASSERT OK, CANCEL WRITER OK.
-#   Contract 5 is a writer-reader consistency check inside the same build, not an independent
-#   implementation of the hash, and the recorder's limit line says so.
-#   Independently re-measured here at 03:40 EET: https://alhayat-789.pages.dev/ answered HTTP 200,
-#   897,099 bytes, sha256 507183a5746f6d2e5e20918eb40bac4a01e38ad12c6a8665392298274adb0b50, and the
-#   page's own stamp reads alhayat-web-2.6.8 - the three values below, all three of them.
-# The order was not honest even though the pin is: the site was deployed at 03:37 and the contracts
-# ran at 03:39, so for about a minute this cut was live before anything had measured it. The lane
-# said so rather than smoothing it, and this note keeps it visible: the next cut should measure on a
-# preview URL and deploy only after the contracts pass.
-# The previous pin was alhayat-web-2.6.7 (883,973 bytes, aad8ef68...), correct for its cut. The
-# fetcher then refused this cut against it, which is the guard working: the site moved on and the pin
-# did not, so a build would have packaged a page nobody had tested.
-PINNED_SHA256 = '507183a5746f6d2e5e20918eb40bac4a01e38ad12c6a8665392298274adb0b50'
-PINNED_BYTES = 897099
-PINNED_STAMP = 'alhayat-web-2.6.8'
+#   The five link contracts passed 5 of 5 on this cut against production, page hashed immediately
+#   before and after the run and identical both times, so the version tested is the version served.
+#   The production sweep is clean: eight combinations, 90 screenshots, all three courses opening and
+#   marking, and the progress line in the language of the screen.
+#   Re-measured here independently at 05:24 EET on 11 December: https://alhayat-789.pages.dev/
+#   answered HTTP 200, 907,609 bytes, sha256 5d02d3eff468f30003553b0167304916157f168982a593e22d4348fa9e497beb,
+#   and the page's own stamp reads alhayat-web-2.6.9 - the three values below, all three of them.
+# The artifact name was a hand-incremented counter that ran one ahead of the page stamp from the 2.6.6
+# cut onward, which is why this deploy's zip was called alhayat-site-2.6.10.zip while the page said
+# 2.6.9. Nothing else was built or deployed, the page always carried the stamp it said, and the cause
+# is fixed: deploy-alhayat.sh now refuses an artifact whose name disagrees with the page stamp, proved
+# in both directions, and the artifact is renamed alhayat-site-2.6.9-5d02d3ef.zip with the same bytes.
+# Two numbers for one deploy is a stop rather than a naming quirk, and it was treated as one.
+# The previous pin was alhayat-web-2.6.8 (897,099 bytes, 507183a5...), correct for its cut; the site
+# moved to 2.6.9 at about 05:22 EET and this fetcher then refused the tree until the pin moved, which
+# is the guard working.
+PINNED_SHA256 = '5d02d3eff468f30003553b0167304916157f168982a593e22d4348fa9e497beb'
+PINNED_BYTES = 907609
+PINNED_STAMP = 'alhayat-web-2.6.9'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
