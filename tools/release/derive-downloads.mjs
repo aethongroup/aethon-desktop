@@ -207,29 +207,120 @@ export async function feedAssetAnswers(row, head = headAsset) {
   } catch { return false; }
 }
 
-/* The witness's own clock, read from the body it serves. Null when the body carries no stamp or
-   cannot be read: an unknown witness is not a witness, and the row withholds. */
+/* The release URL's tag is the path segment after /download/. The two layers disagree about which tag
+   is true, and the tag is the thing a person can look up, so it is what the feed records. */
+const tagOfUrl = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
+
+/* A witness that says it could not read its own upstream is not evidence of anything.
+
+   Measured 2026-12-11: the GitHub API limit made the Worker answer from its last-known-good cache, and
+   the body said so in its own words - `stale_reason: "the release feed could not be read just now, so
+   this is the last complete answer"`, with `x-dl-stale: 1` on the response. It was written at
+   12:02:55Z, after the 12:00:34Z release, so by clock it was fresh; by content it could not have known
+   about the release at all. The timestamp rule is right until the thing it is timing can lie about its
+   own freshness, and this one advertises it. */
+export function witnessSelfStale(body) {
+  if (!body || typeof body !== 'object') return false;
+  if (body.stale === true) return true;
+  return typeof body.stale_reason === 'string' && body.stale_reason.trim().length > 0;
+}
+
+/* The witness's own clock and its own admission, read from the body it serves. A body that cannot be
+   read is not a witness: an unknown witness is not evidence for either side. */
 async function workerBody(url) {
   const res = await fetch(url, { method: 'GET', redirect: 'follow' });
   if (!res.ok) return null;
-  try { return await res.json(); } catch { return null; }
+  let body = null;
+  try { body = await res.json(); } catch { return null; }
+  // The header is the Worker's other way of saying it: a body with no words about itself, answered
+  // stale. Fold it into the same field so one predicate reads both, and so the reason the row is
+  // served says which of the two said it.
+  if (body && typeof body === 'object' && !witnessSelfStale(body) && res.headers.get('x-dl-stale') === '1') {
+    body.stale_reason = 'the router marked this answer stale with x-dl-stale: 1';
+  }
+  return body;
+}
+
+export async function witnessReport(base, route, get = workerBody) {
+  try {
+    const body = await get(base + route.replace('/latest/', '/version/'));
+    if (!body) return { stamp: null, stale: false, stale_reason: null };
+    const t = body.generated ? Date.parse(body.generated) : NaN;
+    return {
+      stamp: Number.isFinite(t) ? t : null,
+      stale: witnessSelfStale(body),
+      stale_reason: typeof body.stale_reason === 'string' ? body.stale_reason.trim() : null
+    };
+  } catch { return { stamp: null, stale: false, stale_reason: null }; }
 }
 
 export async function witnessStamp(base, route, get = workerBody) {
+  return (await witnessReport(base, route, get)).stamp;
+}
+
+/* The feed as it is served right now, which is this generator's own previous generation: the only place
+   the disagreement counter can live without a new store. Fail open and say so - a run that cannot read
+   its predecessor must not withhold every row it finds a disagreement on. */
+const FEED_SITE = 'https://datum-dl.pages.dev';
+async function previousGeneration(url = FEED_SITE + '/versions.json', get = workerBody) {
   try {
-    const body = await get(base + route.replace('/latest/', '/version/'));
-    if (!body || !body.generated) return null;
-    const t = Date.parse(body.generated);
-    return Number.isFinite(t) ? t : null;
+    const body = await get(url);
+    return body && body.products ? body : null;
   } catch { return null; }
 }
 
-/* A stale witness publishes only when the bytes it names can be downloaded right now: a broken upload
-   must never be dressed up as a generation interval. */
-export async function publishStaleWitness(d, row, answers = feedAssetAnswers) {
-  if (!d || d.code !== 'witness_stale') return { publish: false };
-  if (!(await answers(row))) return { publish: false, code: 'feed_asset_unreachable' };
-  return { publish: true };
+/* One rule for every disagreement: served once, withheld when it persists.
+
+   Measured 2026-12-11: a two-minute gap between the 12:00:34Z release and the router's answer removed
+   FORGE's three desktop rows from the page entirely - no download, no button, and nothing saying why.
+   Withholding is the right answer for a row that has been broken for an hour and the wrong one for a
+   row that is two minutes behind a release, and until now both took the same branch.
+
+   So a disagreement is served on its first sighting, with the router's tag and the release list's tag
+   recorded on the row, and withheld only when the same pair of tags disagreed in the previous
+   generation too. The count lives in the published feed's own row, so nothing new is stored: a
+   generation that cannot read its previous output starts the count again rather than withholding
+   everything - fail open, and say so out loud.
+
+   A served row still has to name bytes that answer a HEAD: a disagreement is a reason to offer the
+   file the release list resolved, never a reason to offer a file nobody can download. */
+export async function disagreementOutcome(d, row, prior, answers = feedAssetAnswers) {
+  if (!d) return { serve: false, code: 'layers_disagree' };
+  if (d.code === 'route_not_published') return { serve: false, code: d.code };
+  const answered = await answers(row);
+  if (d.code === 'witness_stale') {
+    return answered
+      ? { serve: true, code: 'witness_stale', first_seen: null, seen_count: 0 }
+      : { serve: false, code: 'feed_asset_unreachable' };
+  }
+  const pair = prior && Number(prior.seen_count) > 0
+    && prior.worker_tag === tagOfUrl(d.worker) && prior.feed_tag === tagOfUrl(d.feed) ? prior : null;
+  if (pair) {
+    return { serve: false, code: 'layers_disagree', first_seen: pair.first_seen, seen_count: Number(pair.seen_count) + 1 };
+  }
+  if (!answered) return { serve: false, code: 'feed_asset_unreachable' };
+  return {
+    serve: true,
+    code: 'layers_disagree',
+    first_seen: (prior && prior.first_seen) || d.feed_published || new Date().toISOString(),
+    seen_count: 1
+  };
+}
+
+/* The counter read back out of the feed this generator published last: a served row carries it under
+   `disagreement`, a withheld row carries the same pair in its `unavailable` entry, and a row that
+   agreed carries neither. */
+export function priorDisagreement(feed, product, os) {
+  const p = feed && feed.products && feed.products[product];
+  if (!p) return null;
+  const row = (p.platforms && p.platforms[os]) || null;
+  const note = row && row.disagreement;
+  if (note && Number(note.seen_count) > 0) return note;
+  const held = (p.unavailable && p.unavailable[os]) || null;
+  if (held && held.code === 'layers_disagree' && Number(held.seen_count) > 0) {
+    return { worker_tag: held.worker_tag, feed_tag: held.feed_tag, first_seen: held.first_seen, seen_count: Number(held.seen_count) };
+  }
+  return null;
 }
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
@@ -394,30 +485,57 @@ if (process.argv.includes('--self-test')) {
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
   }
-  // 7b. the witness rule: a witness older than the row is a generation interval, not a disagreement.
-  // Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE Android off the
-  // feed for six minutes on 2026-12-11 (published 08:01:11Z, the witness caught up by 08:07:10Z).
+  // 7b. the witness rule: a witness that could not have known about the row is a generation interval,
+  // not a disagreement. Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE
+  // Android off the feed for six minutes on 2026-12-11 (published 08:01:11Z, the witness caught up by
+  // 08:07:10Z).
   {
     const line = '/latest/forge/android https://x/download/forge-android-v1.0.30/A.apk 302';
     const row = { tag: 'forge-android-v1.0.30', version: '1.0.30', url: 'https://x/download/forge-android-v1.0.30/A.apk', size: 3418735, sha256: 'a'.repeat(64), published: '2026-12-11T08:01:11Z' };
     const askBehind = async () => ({ status: 302, location: 'https://x/download/forge-android-v1.0.29/A.apk' });
     const rowFor = () => row;
-    // 1. the witness was written before the row existed -> publish from the release list
+    const bytes = async () => true;
+    const noBytes = async () => false;
+    // 1. the witness was written before the row existed -> a generation interval, published from the list
     const g1 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:00:00.000Z' }) });
     if (!(g1.disagreements.length === 1 && g1.disagreements[0].code === 'witness_stale')) failures.push('witness: a witness written before the row must read as witness_stale, got ' + JSON.stringify(g1.disagreements.map((d) => d.code)));
-    if ((await publishStaleWitness(g1.disagreements[0], row, async () => true)).publish !== true) failures.push('witness: a stale witness whose bytes answer must publish the newer version');
-    // 2. written after the row and still disagreeing -> a real disagreement, withheld
+    if ((await disagreementOutcome(g1.disagreements[0], row, null, bytes)).serve !== true) failures.push('witness: a stale witness whose bytes answer must serve the newer version');
+    // 2. the 12:02:55Z case: written AFTER the release and still wrong, because it says it could not read
+    // its own upstream. Fresh by clock, stale by content, and the body says so in its own words.
+    const gSelf = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T12:02:55.000Z', stale_reason: 'the release feed could not be read just now, so this is the last complete answer' }) });
+    if (!(gSelf.disagreements.length === 1 && gSelf.disagreements[0].code === 'witness_stale')) failures.push('witness: a witness that reports itself stale must be a generation interval even when its clock is fresh, got ' + JSON.stringify(gSelf.disagreements.map((d) => d.code)));
+    if (!(gSelf.disagreements[0].reason || '').includes('could not read its own upstream')) failures.push('witness: a self-stale witness is served without saying why: ' + gSelf.disagreements[0].reason);
+    if (!witnessSelfStale({ stale: true }) || !witnessSelfStale({ stale_reason: 'x' }) || witnessSelfStale({ generated: '2026-12-11T12:00:00Z' }) || witnessSelfStale(null)) failures.push('witness: the self-stale predicate does not read stale and stale_reason and only those');
+    // 3. written after the row, honest, still disagreeing -> a real disagreement. Served once (4), withheld
+    // when the same pair disagreed in the previous generation too (5).
     const g2 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:30:00.000Z' }) });
     if (!(g2.disagreements.length === 1 && g2.disagreements[0].code === 'layers_disagree')) failures.push('witness: a witness written after the row and still disagreeing must stay layers_disagree, got ' + JSON.stringify(g2.disagreements.map((d) => d.code)));
-    if ((await publishStaleWitness(g2.disagreements[0], row, async () => true)).publish !== false) failures.push('witness: a real disagreement must not publish');
-    // 3. no stamp, or a body that cannot be read -> an unknown witness is not a witness
+    // 4. first sighting: served, with the pair recorded so the next generation can count it
+    const first = await disagreementOutcome(g2.disagreements[0], row, null, bytes);
+    if (!(first.serve === true && first.seen_count === 1 && first.first_seen === new Date(row.published).toISOString())) failures.push('withhold: a disagreement seen for the first time must be served with its pair recorded, got ' + JSON.stringify(first));
+    // 5. the same pair a generation later: withheld, and it keeps the first sighting so the reason can say
+    // how long it has been broken
+    const again = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.29', feed_tag: 'forge-android-v1.0.30', first_seen: '2026-12-11T08:00:00.000Z', seen_count: 1 }, bytes);
+    if (!(again.serve === false && again.seen_count === 2 && again.first_seen === '2026-12-11T08:00:00.000Z')) failures.push('withhold: the same pair a generation later must be withheld with its first sighting kept, got ' + JSON.stringify(again));
+    // a different pair on the same row is a new disagreement, not the old one continuing
+    const other = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.20', feed_tag: 'forge-android-v1.0.30', first_seen: 'x', seen_count: 4 }, bytes);
+    if (other.serve !== true || other.seen_count !== 1) failures.push('withhold: a different pair must start its own count, got ' + JSON.stringify(other));
+    // 6. fail open: no previous generation is not a reason to withhold everything
+    if (priorDisagreement(null, 'forge', 'android') !== null) failures.push('withhold: a feed that could not be read must yield no prior disagreement');
+    if ((await disagreementOutcome(g2.disagreements[0], row, priorDisagreement(null, 'forge', 'android'), bytes)).serve !== true) failures.push('withhold: an unreadable previous generation must serve the row (fail open)');
+    // the counter reads back out of both shapes the feed writes: a served row's note, a withheld row's entry
+    const noteFeed = { products: { forge: { platforms: { android: { disagreement: { worker_tag: 'a', feed_tag: 'b', first_seen: 't', seen_count: 1 } } } } } };
+    const heldFeed = { products: { forge: { unavailable: { android: { code: 'layers_disagree', worker_tag: 'a', feed_tag: 'b', first_seen: 't', seen_count: 2 } } } } };
+    if ((priorDisagreement(noteFeed, 'forge', 'android') || {}).seen_count !== 1) failures.push('withhold: the counter does not read back out of a served row');
+    if ((priorDisagreement(heldFeed, 'forge', 'android') || {}).seen_count !== 2) failures.push('withhold: the counter does not read back out of a withheld row');
+    // 7. a disagreement whose bytes do not answer is still withheld: serving needs a file, not a story
+    if ((await disagreementOutcome(g2.disagreements[0], row, null, noBytes)).code !== 'feed_asset_unreachable') failures.push('withhold: a disagreement whose asset does not answer must withhold under feed_asset_unreachable');
+    if ((await disagreementOutcome(g1.disagreements[0], row, null, noBytes)).code !== 'feed_asset_unreachable') failures.push('witness: a stale witness whose asset does not answer must withhold under feed_asset_unreachable');
+    // 8. no stamp, or a body that cannot be read -> an unknown witness is not a witness
     const g3 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({}) });
-    if (g3.disagreements[0].code !== 'layers_disagree') failures.push('witness: a witness with no generated stamp must withhold, got ' + g3.disagreements[0].code);
+    if (g3.disagreements[0].code !== 'layers_disagree') failures.push('witness: a witness with no generated stamp must read as a disagreement, got ' + g3.disagreements[0].code);
     const g3b = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => { throw new Error('boom'); } });
-    if (g3b.disagreements[0].code !== 'layers_disagree') failures.push('witness: an unreadable witness must withhold, got ' + g3b.disagreements[0].code);
-    // 4. a stale witness whose bytes do not answer is a broken upload, never a generation interval
-    const p4 = await publishStaleWitness(g1.disagreements[0], row, async () => false);
-    if (!(p4.publish === false && p4.code === 'feed_asset_unreachable')) failures.push('witness: a stale witness whose asset does not answer must withhold under feed_asset_unreachable, got ' + JSON.stringify(p4));
+    if (g3b.disagreements[0].code !== 'layers_disagree') failures.push('witness: an unreadable witness must read as a disagreement, got ' + g3b.disagreements[0].code);
   }
   // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
   // dropped every /latest rule, and went green because there was then nothing to compare with the
@@ -2166,20 +2284,29 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       continue;
     }
     if (location !== feedTarget) {
-      const stamp = await witnessStamp(base, route, getWitness);
+      const witness = await witnessReport(base, route, getWitness);
+      const stamp = witness.stamp;
       const row = rowFor(product, shapeOs);
       const published = Date.parse((row && row.published) || 0);
       const staleWitness = stamp !== null && Number.isFinite(published) && stamp < published;
+      // A witness that says it could not read its own upstream cannot have known about the release,
+      // whatever its clock says. That is the 12:02:55Z case: fresh by clock, stale by content, and the
+      // body said so in its own words.
+      const selfStale = witness.stale === true;
+      const lag = staleWitness || selfStale;
       disagreements.push({
         product, os: shapeOs, route, worker: location, feed: feedTarget,
-        code: staleWitness ? 'witness_stale' : 'layers_disagree',
+        code: lag ? 'witness_stale' : 'layers_disagree',
         witness_generated: stamp !== null ? new Date(stamp).toISOString() : null,
+        witness_stale_reason: witness.stale_reason || null,
         feed_published: Number.isFinite(published) ? new Date(published).toISOString() : null,
         reason: staleWitness
           ? `The router answers ${location} for ${route}, written ${new Date(stamp).toISOString()}, before the release list resolved ${feedTarget} at ${new Date(published).toISOString()}. `
             + 'A witness older than the row cannot have known about it, so this is a generation interval and not a disagreement.'
-          : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind, `
-            + 'so this row is withheld rather than offering a file the router does not name.'
+          : selfStale
+            ? `The router answers ${location} for ${route} and says it could not read its own upstream just now ("${witness.stale_reason}"), so it was serving its last complete answer. `
+              + `A witness that reports itself stale cannot have known about ${feedTarget}, so this is a generation interval and not a disagreement.`
+            : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind.`
       });
       continue;
     }
@@ -2248,34 +2375,66 @@ if (ASSETS_OUT) {
   // A release URL carries its tag as the path segment after /download/, and the row names the tag
   // rather than the URL: the two layers disagree about which tag is true, and the tag is the thing a
   // person can look up.
-  const tagOf = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
+  const tagOf = tagOfUrl;
   const rowFor = (product, os) => (all[product] && all[product].platforms && all[product].platforms[os]) || null;
   const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, { rowFor });
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
-  /* A route the two layers disagree about loses its static rule and keeps its feed row as a reason.
-     Dropping the rule is the safe direction: /latest falls through to the Worker, which answers with
-     whatever it actually serves, so the edge cannot be made to point somewhere the router does not.
-     The feed row loses its download and gains unavailable[os] with code layers_disagree, so the page,
-     the hub and the client all read "withheld, here is why" instead of a file nobody can vouch for. */
+  /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
+     the release list resolved (which is the file that downloads), carries the router's tag and the
+     release list's tag and says since when, and loses its static rule so /latest falls through to the
+     Worker, which answers with whatever it actually serves. On the second generation of the same pair
+     it is withheld instead, with a reason that says how long. Dropping the rule is the safe direction in
+     both cases: the edge cannot be made to point somewhere the router does not. */
   let lagAccepted = 0;
+  let servedWithNote = 0;
   if (edge.disagreements.length) {
+    // The counter lives in the feed this generator published last - the only generation it can read
+    // without a new store. Fail open: a run that cannot read it starts every count again and serves the
+    // rows rather than withholding all of them.
+    const prior = await previousGeneration();
+    if (!prior) {
+      console.error(`NO PREVIOUS GENERATION: ${FEED_SITE}/versions.json could not be read, so every disagreement below is served rather than withheld and its count starts again (fail open)`);
+    }
     for (const d of edge.disagreements) {
       const body = all[d.product];
       if (!body) continue;
       const row = body.platforms && body.platforms[d.os];
-      const witness = await publishStaleWitness(d, row);
-      if (witness.publish) {
-        // The row stays exactly as the release list resolved it, and the edge rule points at it.
+      const outcome = await disagreementOutcome(d, row, priorDisagreement(prior, d.product, d.os));
+      if (outcome.serve) {
         edge.rules.push(`${d.route} ${d.feed} 302`);
-        lagAccepted++;
-        console.error(`WITNESS STALE: ${d.product}/${d.os} - the router's witness was written ${d.witness_generated}, before the row was published ${d.feed_published}; the release list wins`);
+        if (outcome.code === 'witness_stale') {
+          lagAccepted++;
+          console.error(`WITNESS STALE: ${d.product}/${d.os} - ${d.reason} The release list wins.`);
+        } else {
+          servedWithNote++;
+          const note = `The router answers ${tagOf(d.worker)} for ${d.route} and the release list resolves ${tagOf(d.feed)}. `
+            + `Served from the release list since ${outcome.first_seen}, seen in ${outcome.seen_count} generation(s): `
+            + 'the row is withheld if the two still disagree in the next one.';
+          if (row) {
+            row.disagreement = {
+              worker_tag: tagOf(d.worker), feed_tag: tagOf(d.feed),
+              first_seen: outcome.first_seen, seen_count: outcome.seen_count, note
+            };
+            // The row is written again with the note on it: versions.json is rewritten after this loop,
+            // but these two files were written before the Worker was asked.
+            writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
+            writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
+          }
+          console.error(`SERVED WITH A NOTE: ${d.product}/${d.os} - ${note}`);
+        }
         continue;
       }
-      if (witness.code === 'feed_asset_unreachable') {
-        d.code = 'feed_asset_unreachable';
+      d.code = outcome.code;
+      if (d.code === 'feed_asset_unreachable') {
         d.reason = `The router answers ${d.worker} for ${d.route} and the release list resolves ${d.feed}, and the file that release names `
           + 'did not answer a HEAD, so this row is withheld rather than offering a download nobody can make.';
+      } else if (outcome.first_seen) {
+        d.first_seen = outcome.first_seen;
+        d.seen_count = outcome.seen_count;
+        d.reason = `The router has answered ${d.worker} for ${d.route} and the release list has resolved ${d.feed} since ${outcome.first_seen}, `
+          + `which is ${outcome.seen_count} generations of the same disagreement. The row is withheld rather than offering a file the router does not name, `
+          + 'and it comes back on its own as soon as the two agree.';
       }
       if (body.platforms && body.platforms[d.os]) delete body.platforms[d.os];
       body.unavailable = body.unavailable || {};
@@ -2285,6 +2444,7 @@ if (ASSETS_OUT) {
         kind: 'release_defect',
         reason: d.reason,
         route_error: d.code,
+        ...(d.first_seen ? { first_seen: d.first_seen, seen_count: d.seen_count } : {}),
         ...(d.worker ? { worker_tag: tagOf(d.worker) } : {}),
         feed_tag: tagOf(d.feed)
       };
@@ -2314,7 +2474,7 @@ if (ASSETS_OUT) {
     kept.push(derived);
   }
   lines.splice(0, lines.length, ...kept);
-  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the a witness that predated the row; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the witness was written before the row existed`);
+  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the a witness that predated the row; ${edge.disagreements.length - lagAccepted - servedWithNote} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the witness could not have known about the row; ${servedWithNote} row(s) served once with the disagreement recorded, to be withheld if it persists`);
 }
 // The site's rules answer a person's click, so their targets are our address, not github's - the same
 // reason the page's links are. The rows above keep the asset url; this is the layer a browser lands on.
