@@ -28,7 +28,9 @@ function notMeasured(why) {
 }
 
 if (!TOKEN) notMeasured('no CF_API_TOKEN in the environment, so the live script was not read');
-if (!fs.existsSync(REPO_FILE)) notMeasured(REPO_FILE + ' does not exist in this checkout');
+// In --write mode the file is the destination, so it does not have to exist yet; every other mode is
+// comparing against it and must refuse when it is missing.
+if (!WRITE && !fs.existsSync(REPO_FILE)) notMeasured(REPO_FILE + ' does not exist in this checkout');
 
 let res, body;
 try {
