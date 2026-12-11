@@ -57,6 +57,11 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     static final String TAG = "NUR";
+    // The one reciter whose recitations are inside the APK. The page asks the CDN for whichever
+    // reciter the person picked, and the bundled files are named only by their six-digit verse id,
+    // so a name test alone answered every reciter with this folder's verse (reported 2026-12-11:
+    // the picker changed the label and the same voice played).
+    static final String BUNDLED_RECITER = "Alafasy_64kbps";
     /**
      * aapt strips a ".gz" extension from an asset and stores the decompressed bytes under the
      * stem, so the package cannot carry the eight hadith packs under their real names. It carries
@@ -388,8 +393,14 @@ public class MainActivity extends Activity {
                 String host = u.getHost();
                 if ("everyayah.com".equals(host) || "www.everyayah.com".equals(host)) {
                     String path = u.getPath();
+                    // Only the reciter the bundle actually carries is answered from it. The folder
+                    // in the request is the one thing that tells two reciters apart, because the
+                    // file name is the same verse id under every folder. Any other folder goes to
+                    // the network, which is what the page already says for a streamed voice.
+                    boolean bundledReciter = path != null
+                            && path.startsWith("/" + BUNDLED_RECITER + "/");
                     int slash = path == null ? -1 : path.lastIndexOf('/');
-                    if (slash >= 0 && slash < path.length() - 1) {
+                    if (bundledReciter && slash >= 0 && slash < path.length() - 1) {
                         String name = path.substring(slash + 1);
                         if (name.matches("[0-9]{6}\\.mp3")) {
                             try {
