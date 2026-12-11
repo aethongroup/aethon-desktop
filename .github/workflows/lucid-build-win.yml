@@ -207,11 +207,24 @@ jobs:
           set -e
           # The route and version checks run here, after publishing, because they resolve published
           # releases: run before the publish step they read the previous version and call it a failure.
-          node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
-            --route-only \
-            --version "${{ inputs.version }}" \
-            --version-endpoint https://aethon-dl.aethongroup.workers.dev/version/lucid/windows \
-            --route https://aethon-dl.aethongroup.workers.dev/latest/lucid/windows
+          # The route is served from rules that are derived and deployed after a publish, so for the first
+          # minutes after this run publishes, /latest still names the previous version while /version - which
+          # the worker computes live - already names this one. On 2026-12-11 the Windows leg failed here 40
+          # seconds after publishing for exactly that reason, and the rules landed about five minutes later.
+          # A route that has not caught up is not a wrong byte, so wait for it with a bound instead of
+          # calling it a failure on the first read.
+          rc=1
+          for i in $(seq 1 12); do
+            if node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
+                 --route-only \
+                 --version "${{ inputs.version }}" \
+                 --version-endpoint https://aethon-dl.aethongroup.workers.dev/version/lucid/windows \
+                 --route https://aethon-dl.aethongroup.workers.dev/latest/lucid/windows; then rc=0; break; fi
+            rc=$?
+            echo "route check not satisfied yet (attempt $i/12). If /version already names ${{ inputs.version }} and /latest does not, the derived rules have not landed: that is a deploy in flight, not a wrong byte. Waiting 30s."
+            sleep 30
+          done
+          [ "$rc" = 0 ] || { echo "FAIL: the route still does not serve this version after 12 reads over about six minutes"; exit "$rc"; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
