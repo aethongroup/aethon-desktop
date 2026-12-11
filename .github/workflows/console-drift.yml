@@ -36,7 +36,10 @@ jobs:
       - name: Compare the live Worker script with the repo copy
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # Same account, two secret names in this repo: CLOUDFLARE_ACCOUNT_ID is the one the deploy lane and
+          # wrangler use, and console-drift.mjs carries that same id (958e5017...) as its default. Naming only
+          # CF_ACCOUNT_ID made this gate print NOT MEASURED on every run it ever took.
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CF_API_TOKEN" ]; then
             echo "NOT MEASURED: this repository has no CF_API_TOKEN secret, so the live script was not read and nothing was compared. Add a Cloudflare token with Workers Scripts:Read to make this gate real."
