@@ -12,6 +12,31 @@ question nobody asked, and answers it confidently, which is worse than not answe
 reads something owes three outcomes: it was there, it was not there, and the reading itself failed - and
 the third must never be spelled as the second.
 
+## "Published" is not a synonym for "built"
+
+Nur desktop 0.1.6, 2026-12-11, run 48730122260. Five of six jobs failed and the release is public
+anyway:
+
+    release/linux    died at "gh release create $TAG --draft ..." on "HTTP 403: API rate limit
+                     exceeded for installation", so the release could not be created
+    release/mac      the same command, the same failure, a minute earlier
+    release/windows  20 of 20 attempts exited 0 and left no executable
+    release/finalize could not measure, exit 3: "nothing is published"
+    verify-routes    "nur-desktop-v0.1.6 is public and at least one route does not serve it"
+
+Every job in a release flow that can publish has to assume the others failed. A step that creates the
+release, or uploads an asset to it, or flips it public, is deciding for the whole flow; if it runs
+under `always()` or on a condition that does not name the jobs whose output it needs, then "published"
+stops meaning "built" and starts meaning "somebody reached the API". A missing release is a gap
+somebody can see. A public release with nothing installable is a broken promise on a page people are
+looking at, and the only thing that noticed here was the route check.
+
+That is the argument for a check that asks what a person downloading the thing would actually get.
+Every other job in that flow asks about its own step: the build compiled, the installer exists, the
+probe finished. verify-routes asks the question the user asks - does this URL give me the file, and is
+it the file this version says it is - which is why it was the one instrument that could tell that the
+run had published a half-built thing.
+
 ## An error handler that substitutes a value for an error is a lie about what happened
 
 2026-12-11, two gates, the same shape. `downloads-page.yml` read the newest successful generation with
