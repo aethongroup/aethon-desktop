@@ -1286,6 +1286,9 @@ PY
         # like a sheet the share had opened. When it cannot be read the delta is not judged at all, and
         # the row rests on the exact URL it sent, which needs no baseline.
         OPEN_BEFORE_SHARE=$(sheetlog | grep -c 'sheet open' || true)
+        # 11 Dec 2026: the two dead defaults beside this block were removed, and this one kept with its
+        # reason, by the hygiene lane, which owns the gate rules. STASH has no lane running, so there was
+        # nobody to hand the edit to: the reason lives here, next to the line, for whoever picks STASH up.
         # defaulted-input-ok: unset and empty both land in the unread arm below, which judges nothing
         case "${OPEN_BEFORE_SHARE:-}" in
           ''|*[!0-9]*) OPEN_BEFORE_SHARE_UNREAD=1; OPEN_BEFORE_SHARE="" ;;
@@ -1714,6 +1717,8 @@ else
     MERGE_OPEN=''; MERGE_HOW=''
     # Same three states as the share path above: an unread baseline must not become 0.
     OPEN_BEFORE_MERGE=$(sheetlog | grep -c 'sheet open' || true)
+    # same note as the share path above: the hygiene lane kept this default with its reason, and removed
+    # the two dead ones beside it, because STASH had no lane to hand it to.
     # defaulted-input-ok: unset and empty both land in the unread arm below, which judges nothing
     case "${OPEN_BEFORE_MERGE:-}" in
       ''|*[!0-9]*) OPEN_BEFORE_MERGE_UNREAD=1; OPEN_BEFORE_MERGE="" ;;
