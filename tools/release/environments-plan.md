@@ -72,10 +72,14 @@ Two environments, because no job in this repo needs a Cloudflare key and a signi
 
 ### Migration blocker: nine names referenced by workflows, none of them repository-level
 
-Seven are primary and two are fallbacks: `AH_KEYSTORE_B64`, `AH_KEYSTORE_PASSWORD`, `AH_KEY_ALIAS` (read by
-`alhayat-android-publish.yml`), `PRISM_KEYSTORE_BASE64`, `PRISM_KEYSTORE_PASSWORD`, `PRISM_KEY_ALIAS`,
+Six are primary and two are fallbacks: `PRISM_KEYSTORE_BASE64`, `PRISM_KEYSTORE_PASSWORD`, `PRISM_KEY_ALIAS`,
 `PRISM_KEY_PASSWORD` (read by `prism-build-android.yml`), plus `FORGE_KEYSTORE_BASE64` (the fallback in
 `forge-android.yml`) and `CF_ACCOUNT_ID` (read by `console-drift.yml`).
+
+`AH_KEYSTORE_B64`, `AH_KEYSTORE_PASSWORD` and `AH_KEY_ALIAS` were on this list and are not any more:
+`alhayat-android-publish.yml` was deleted on 2026-12-11 (2392fa1a2). Al-Hayat's Android builds from
+`bench-alhayat`'s `alhayat-apk.yml` and publishes from its `release.yml`, so no workflow in this repository
+reads an `AH_` name and there is nothing here for the owner to create.
 
 They are either org-level secrets or absent, and this cannot be settled from here: `GET
 /orgs/aethongroup/actions/secrets` answers 404 to this account's token, which has `repo, workflow` and no
@@ -86,9 +90,9 @@ repository-level environment secret, and only the account owner can put it there
 This is a fact about what the owner has to do, not work for this lane.
 Org-level secrets cannot be scoped to an environment, so any workflow that depends on one cannot be migrated
 until that value exists as a repository-level environment secret. Each of those workflows guards the absence
-loudly (`alhayat-android-publish.yml` prints `NOT MEASURED` and exits; `prism-build-android.yml` prints whether
-the value is set; `forge-android.yml` falls back from `FORGE_KEYSTORE_B64` to `FORGE_KEYSTORE_BASE64`), so the
-absence is visible rather than silent. It still has to be resolved before those jobs can move.
+loudly (`prism-build-android.yml` prints whether the value is set; `forge-android.yml` falls back from
+`FORGE_KEYSTORE_B64` to `FORGE_KEYSTORE_BASE64`), so the absence is visible rather than silent. It still has
+to be resolved before those jobs can move.
 
 ## 5. Per workflow
 
