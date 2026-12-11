@@ -1150,6 +1150,11 @@ public class MainActivity extends Activity {
             // something other than the button it names what moved into the way.
             final int hx = intent.getIntExtra("almahdy_hit_x", -1);
             final int hy = intent.getIntExtra("almahdy_hit_y", -1);
+            // Said out loud before anything is asked of the page, so the gate can tell three states
+            // apart: an app that never armed this (an old wrapper ignoring the intent), an app that
+            // armed it and got no answer from the page, and an answer. Without this line the first
+            // and second look identical, and the first is a fact about the instrument.
+            Log.i(TAG, "probe=hitprobe armed x=" + hx + " y=" + hy);
             web.postDelayed(new Runnable() {
                 @Override
                 public void run() {

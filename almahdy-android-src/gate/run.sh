@@ -2428,12 +2428,21 @@ adb shell am start -n "$ACT" --ez almahdy_hit_probe true --ei almahdy_hit_x "${X
 sleep 4
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-hit-log.txt 2>/dev/null || true
 HIT=$(grep -o 'probe=hit .*' /tmp/almahdy-hit-log.txt | tail -1 || true)
-echo "at the tap point the page says: ${HIT:-nothing logged}"
-case "$HIT" in
-  *"cls=capb cam"*) row PASS "$(inp "page hit test:read")" "the camera button is what sits at the tap point ($HIT)" ;;
-  "") fail "the page did not report what sits at the tap point, so a tap that misses cannot be told from a tap that is eaten" ;;
-  *) fail "the camera button is not what sits at the tap point ($HIT)" ;;
-esac
+ARMED=$(grep -c 'probe=hitprobe armed' /tmp/almahdy-hit-log.txt 2>/dev/null || true)
+echo "at the tap point the page says: ${HIT:-nothing logged} (armed: ${ARMED:-0})"
+# Three states, kept apart: the wrapper never armed the probe (an installed app that does not know
+# the intent - a fact about the instrument, not the page), armed but the page answered nothing (a
+# fact about the page), or an answer. Reading the first as the second is how an instrument's own
+# staleness gets reported as a finding about the app.
+if [ "${ARMED:-0}" = "0" ]; then
+  row COULD-NOT-RUN "$(inp "wrapper probe:read")" "the installed wrapper never armed the hit probe, so this run cannot tell a page that moved from an app that ignored the request. Nothing about the tap is judged here."
+else
+  case "$HIT" in
+    *"cls=capb cam"*) row PASS "$(inp "page hit test:read")" "the camera button is what sits at the tap point ($HIT)" ;;
+    "") fail "the wrapper armed the hit probe and the page answered nothing, so what sits at the tap point is unknown" ;;
+    *) fail "the camera button is not what sits at the tap point ($HIT)" ;;
+  esac
+fi
 if [ "$CAM_TAP_OK" = "1" ]; then
   adb shell input tap "$TX" "$TY"
   adb shell screencap -p /sdcard/almahdy-tap.png || true
