@@ -95,6 +95,27 @@ def _excluded(rel, patterns):
     return _match(rel, patterns)
 
 
+def _version_sources(webdir, product):
+    """Where a tree's version can honestly be read, the stamp's own source first.
+
+    The desk package beside the tree is what the stamp writes web/version.json FROM, so it is the only
+    source a stamped tree cannot move. version.json is the fallback for a tree pulled back from a live
+    site, where no package exists.
+    """
+    out = []
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
+        body = products.get(product) if product else None
+        desk = ((body or {}).get("desktop") or {}).get("dir") or ""
+        if desk:
+            out.append(os.path.join(os.path.dirname(os.path.abspath(webdir)), desk, "package.json"))
+    except Exception:
+        pass
+    out.append(os.path.join(webdir, "version.json"))
+    return out
+
+
 def tree_id(webdir, definition=None, product=None):
     """The id of the bytes in a web tree, read through the product's own declaration.
 
@@ -116,16 +137,24 @@ def tree_id(webdir, definition=None, product=None):
     base = _hash_files(files, spec)
     d = definition or spec.get("id_def") or ID_DEF
     if d >= 3:
-        # The version is read from the tree's own version.json, the file the hash deliberately excludes, and
-        # it is required: an id under this definition that cannot name the version is not a smaller id, it is
-        # an unanswerable one, so it stops rather than deriving an id that means something else.
-        vpath = os.path.join(webdir, "version.json")
-        try:
-            ver = str((json.load(open(vpath, encoding="utf-8")) or {}).get("version") or "").strip()
-        except Exception:
-            ver = ""
+        # The version has to come from a source the STAMP DOES NOT WRITE, or the id depends on itself one
+        # level up: the stamp writes web/version.json from the desk package beside the tree, so reading the
+        # version back out of version.json made every stamp move the id (LUCID web deploy 48806724027, three
+        # invariant cases, all the same cause). The desk package.json is the source; version.json is only the
+        # fallback for a tree pulled back from a live site, where no package exists and the two already agree.
+        ver = ""
+        for cand in _version_sources(webdir, product):
+            try:
+                if cand.endswith("package.json"):
+                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
+                else:
+                    ver = str((json.load(open(cand, encoding="utf-8")) or {}).get("version") or "").strip()
+            except Exception:
+                ver = ""
+            if ver:
+                break
         if not ver:
-            sys.exit("FAIL: %s carries no readable version, so its definition-%d id cannot be derived" % (vpath, d))
+            sys.exit("FAIL: no readable version beside %s (desk package or version.json), so its definition-%d id cannot be derived" % (webdir, d))
         mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
         return "v" + mixed[:7]
     return base
