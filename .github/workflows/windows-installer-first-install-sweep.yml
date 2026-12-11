@@ -132,6 +132,12 @@ jobs:
           New-Item -ItemType Directory -Force C:\dumps | Out-Null
       - name: Every published installer, twenty true first installs each, and one Arabic-and-space path
         shell: pwsh
+        # The release token, not the default one: a draft release and its assets are invisible to a
+        # read-only token, and sweeping a draft asset is this workflow's whole point when it gates a
+        # release. Without it the download answers 404 and the row is could-not-measure with the
+        # installer sitting on the release (EON 1.12.18, 2026-12-11).
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           $attempts = [int]"${{ inputs.attempts }}"
           $maxCrashes = [int]"${{ inputs.max_crashes }}"
@@ -315,8 +321,16 @@ jobs:
           foreach ($prod in $products) {
             $path = Join-Path $env:RUNNER_TEMP $prod.file
             $downloaded = $true
+            # A draft asset cannot be fetched anonymously: its browser_download_url answers 404, and this run
+            # exists to gate a release on a draft asset before anyone can download it. Measured 2026-12-11 - the
+            # EON 1.12.18 draft sweep came back could-not-measure for exactly this, with the installer sitting on
+            # the release. The token is sent when it is there, and Accept: octet-stream is what makes an
+            # api.github.com asset url answer bytes rather than metadata.
+            $headers = @{ 'Accept' = 'application/octet-stream' }
+            if ($env:GH_TOKEN) { $headers['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+            elseif ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
             try {
-              Invoke-WebRequest $prod.url -OutFile $path -TimeoutSec 300
+              Invoke-WebRequest $prod.url -Headers $headers -OutFile $path -TimeoutSec 300 -MaximumRedirection 10
             } catch {
               Write-Host ("{0}: download failed - {1}" -f $prod.key, $_.Exception.Message)
               $downloaded = $false
