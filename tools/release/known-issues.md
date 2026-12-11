@@ -815,9 +815,20 @@ would have caught this before the push.
 - `/S` alone: exit 0, installed to %LOCALAPPDATA%\Programs\FERRY, ferry.exe present, page hash identical
   to the repo, app launched, window title "FERRY by DATUM", engine listening, /api/info answering.
 - `/S /D=<writable temp folder>`: exit 0, ferry.exe there.
-- `/S /D=C:\Program Files\FERRY-silent-check`: **exit 0**, and ferry.exe at none of the five locations
-  checked - not the named folder, not the default, not Program Files, no uninstaller anywhere. The
-  install that the first run had just made was gone as well.
+- `/S /D=C:\Program Files\FERRY-silent-check` passed **unquoted**: **exit 0**, and ferry.exe at none of
+  the five locations checked. Corrected on the next run: the installer had not failed - it had used
+  `C:\Program`, the path cut at the first space, and installed there. electron-builder 25.x reads /D
+  with StdUtils.GetParameter, which strips quotes and cuts an unquoted path at the first space; the
+  26.12.0+ templates parse /D themselves and want it unquoted. This repo already records that rule in
+  sentrix-desk-src/build/installer.nsh.
+- `/S /D="C:\Program Files\FERRY-silent-check"` passed **quoted**: the installer used exactly the folder
+  the caller named and exited 0, because the runner account is an administrator and can write Program
+  Files. So that shape does not test an unwritable folder on this machine; it tests the /D form.
+
+The defect is therefore narrower and more specific than "installs nowhere": a caller that passes /D the
+way the NSIS documentation describes, unquoted and last, gets an install into a truncated path and an
+exit code of 0. The include cannot catch it by parsing the command line - measured: `$CMDLINE` inside
+customInit is `"...\FERRY-v23db69f-win-x64.exe" /S`, with the /D already consumed.
 
 So an unattended install that cannot write the folder it was given reports success, and the machine is
 left with no app at all. A deployment tool reads exit 0 as success. This is the failure the shared
