@@ -18,6 +18,12 @@ name: Published Windows installers - silent install (diagnostic)
 #               recency, so it answers "what is out there" and never "what will this product ship": two
 #               releases existing at once is exactly when a recency pick is wrong. Survey only.
 #
+# The image is windows-2022, and that is a measurement, not a preference: the installer was measured
+# installing clean on windows-2022 and crashing with 0xC0000005 on windows-latest. On windows-latest a pass
+# would mean nothing - and worse, it would say "the installer works" about an image where it does not. Do
+# not move this job back to windows-latest for tidiness; if the image has to change, measure the installer
+# on the new one first and write the result here.
+#
 # Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
 # folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
 # the feed's hash.
@@ -40,7 +46,9 @@ permissions:
   contents: read
 jobs:
   silent:
-    runs-on: windows-latest
+    # windows-2022, measured. windows-latest crashes this installer with 0xC0000005, so a pass there
+    # would be a green about an image where the product does not install. See the header.
+    runs-on: windows-2022
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
