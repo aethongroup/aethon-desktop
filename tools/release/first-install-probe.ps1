@@ -80,6 +80,7 @@ $unmeasured = $false
 for ($n = 1; $n -le $Attempts; $n++) {
   Clear-AppState
   Start-Sleep -Seconds 1
+  $versionUnreadable = $false
   $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
   $sw = [Diagnostics.Stopwatch]::StartNew()
   if ($HostWizard) {
@@ -107,13 +108,27 @@ for ($n = 1; $n -le $Attempts; $n++) {
     $installed = (@($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }).Count -gt 0)
   }
   $gotVersion = ''
+  $foundPath = ''
+  if ($installed) {
+    if ($ExeName) { $foundPath = $found.FullName }
+    else { $first = @($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }); if ($first.Count -gt 0) { $foundPath = $first[0].FullName } }
+  }
   if ($installed -and $ExpectVersion) {
     $pkg = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter package.json -Recurse -ErrorAction SilentlyContinue |
       Where-Object { $_.FullName -match 'resources[\\/]app[\\/]package\.json$' } | Select-Object -First 1
     if ($pkg) {
       try { $gotVersion = (Get-Content $pkg.FullName -Raw | ConvertFrom-Json).version } catch { $gotVersion = '' }
+      if ($gotVersion -ne $ExpectVersion) { $installed = $false }
+    } else {
+      # The program is there and its version cannot be read from where this probe looks. An app packed
+      # into resources/app.asar has no resources/app/package.json, so the file read above does not
+      # exist. Until 11 December that was printed as "installed nothing": a claim about the installer
+      # built out of a limit of the reader. ORION and Al-Hayat both landed here - a program folder with
+      # an executable in it, twenty times, reported as twenty installs that left nothing behind.
+      $versionUnreadable = $true
+      Say ("attempt {0}: found {1}, and no resources/app/package.json under it - the app is packed into an archive this probe does not open, so the version was NOT MEASURED" -f $n, $foundPath)
+      $installed = $false
     }
-    if ($gotVersion -ne $ExpectVersion) { $installed = $false }
   }
   $fault = ''
   $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
@@ -125,18 +140,26 @@ for ($n = 1; $n -le $Attempts; $n++) {
   }
   $dumps = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count - $dumpsBefore
   $crashed = ($code -ne 0) -or ($fault -ne '') -or ($dumps -gt 0)
-  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; version = $gotVersion; dumps = $dumps; fault = $fault; crashed = $crashed }
+  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; version = $gotVersion; versionUnreadable = $versionUnreadable; found = $foundPath; dumps = $dumps; fault = $fault; crashed = $crashed }
   Say ("attempt {0}: exit {1}, {2} s, installed {3}{4}, new dumps {5}{6}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($ExpectVersion) { " (version '$gotVersion', wanted '$ExpectVersion')" } else { '' }), $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
 }
 Clear-AppState
 
 $crashed = @($rows | Where-Object { $_.crashed })
-$notInstalled = @($rows | Where-Object { -not $_.installed })
+$notInstalled = @($rows | Where-Object { -not $_.installed -and -not $_.versionUnreadable })
+$unreadable = @($rows | Where-Object { $_.versionUnreadable })
 Say ("attempts {0}, crashed {1}, did not install {2}" -f $rows.Count, $crashed.Count, $notInstalled.Count)
 if ($unmeasured) { Say "COULD NOT MEASURE: an attempt never finished, so these numbers are partial"; exit 3 }
 if ($crashed.Count -gt 0) {
   Say ("FAIL: {0} of {1} first installs failed; the first was attempt {2} ({3})" -f $crashed.Count, $rows.Count, $crashed[0].attempt, $(if ($crashed[0].fault) { $crashed[0].fault } else { "exit $($crashed[0].exit)" }))
   exit 1
+}
+if ($unreadable.Count -gt 0) {
+  # A probe that cannot read the version must say so rather than count the install as a failure. The
+  # caller either names the executable with -ExeName, drops -ExpectVersion, or teaches this script to
+  # open the archive; none of those is the installer's fault.
+  Say ("COULD NOT MEASURE: {0} of {1} attempts put a program in place and its version could not be read (first: {2}) - this probe does not open an asar-packed app, so the version check is the part that failed" -f $unreadable.Count, $rows.Count, $unreadable[0].found)
+  exit 3
 }
 if ($notInstalled.Count -gt 0) {
   # An empty -ExeName means "any new .exe in a new program folder", so the message has to say that rather

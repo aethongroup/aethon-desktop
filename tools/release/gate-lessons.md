@@ -3,6 +3,19 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## `!cancelled()` is not "run this only if the thing before it worked"
+
+`if: inputs.publish == 'true' && !cancelled()` reads like "and do not start if I cancelled the run". It
+also drops the implicit `success()` that a job with no `if:` gets, so the job runs when the job it `needs`
+failed. On 11 December that is how `verify-routes` - a job that only means anything after a successful
+publish - ran after a `finalize` that had never created the release, and reported "nur-desktop-v0.1.6 is
+public and at least one route does not serve it" about a tag that did not exist.
+
+The rule: a gate belongs in the job that owns the irreversible step, not in a job that can run after a
+failed one. A job that runs with a status function owes a read of the state it assumes - here, whether the
+release exists at all and whether it is a draft - before it says anything about the world. Publishing is
+now refused by `finalize` itself when any platform leg ended anything but green.
+
 ## A refusal is not a measurement
 
 The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,
