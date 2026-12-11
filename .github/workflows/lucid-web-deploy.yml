@@ -605,6 +605,13 @@ jobs:
           esac
           test "$body_bytes" -lt 400 || { echo "FAIL: the path answered $body_bytes bytes of body, so something is still published there"; exit 1; }
 
+      - name: The page, the app build and the service worker cache name the same build
+        # tools/release/build-stamp-gate.mjs has existed since the day LUCID's page carried <meta
+        # name="lucid-build" content="v823"> beside <meta name="build" content="v774"> and every gate that read
+        # lucid-build said the site was current. Nothing ran it, so a gate that existed was the same as no
+        # gate. It compares what the site serves, which is the half the tree-side check in the push path
+        # cannot see.
+        run: node tools/release/build-stamp-gate.mjs --base https://lucid-aethon.pages.dev
       - name: The site read back, including its backend
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go

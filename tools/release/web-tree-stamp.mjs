@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+/* A web tree whose bytes moved carries a stamp that is that tree.
+ *
+ * Why this exists. CORTEX served a stale title and a stale build stamp for hours on 11 Dec: a commit changed
+ * the page's bytes and did not re-stamp, so the tree's carriers still said one build while the bytes derived
+ * another. The product's own guard refused it correctly - and the deploy was the only place that guard ran,
+ * so nothing forced the re-stamp until somebody ran the build by hand. This is that check, at the push, for
+ * every tree that carries a stamp, so the commit that breaks it is the run that says so.
+ *
+ * One tool, one descriptor per tree, and the caller passes the tree. Three copies of this logic would be
+ * three places to fix the next time a carrier is added or a cache name changes shape.
+ *
+ * What it measures, per tree: every carrier that exists has to name the same build - the page's
+ * <meta name="build">, the service worker's cache name, version.json's build, and manifest-files.json's
+ * build where the tree has one. A carrier that is absent is printed rather than passed over, because a tree
+ * with no service worker is not a tree that agrees, it is a tree that cannot disagree there.
+ *
+ * It does not compare against a content-addressed id. That comparison needs the tree's own derivation (which
+ * fields are blanked before hashing is the product's decision), and it stays where it is: the product's
+ * guard, which this check runs first for CORTEX.
+ *
+ *   node tools/release/web-tree-stamp.mjs --tree lucid-web
+ *   node tools/release/web-tree-stamp.mjs --tree all
+ *   node tools/release/web-tree-stamp.mjs --selftest
+ *
+ * Exit: 0 every tree agrees, 1 a tree disagrees, 3 nothing was measured.
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+
+/* The descriptor is the one place that knows a tree's file names. cachePrefix is what the service worker
+   puts in front of the build id; CORTEX names its cache cortex-<build> and the others do not prefix. */
+export const TREES = {
+  'cortex/site-src': { page: 'public/index.html', sw: 'public/sw.js', cachePrefix: 'cortex-', version: 'public/version.json', manifest: 'public/manifest-files.json' },
+  'lucid-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
+  'forge-site': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
+  'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
+};
+
+const metaBuild = (html) => {
+  const m = html.match(/<meta\s+name="build"\s+content="([^"]*)"/);
+  return m ? m[1] : null;
+};
+const swCache = (sw) => {
+  const m = sw.match(/const\s+C(?:ACHE)?\s*=\s*['"]([^'"]+)['"]/);
+  return m ? m[1] : null;
+};
+const jsonBuild = (text) => {
+  try {
+    const d = JSON.parse(text);
+    return d && typeof d.build === 'string' ? d.build : null;
+  } catch {
+    return { unparseable: true };
+  }
+};
+
+export function checkTree(root, tree) {
+  const d = TREES[tree];
+  if (!d) return { tree, ok: false, couldNotRun: `no descriptor for ${tree} - this tool does not know its file names` };
+  const at = (f) => join(root, tree, f);
+  const carriers = [];
+  const absent = [];
+  const read = (f) => {
+    try { return readFileSync(at(f), 'utf8'); } catch { return null; }
+  };
+
+  const page = read(d.page);
+  if (page === null) return { tree, ok: false, couldNotRun: `${tree}/${d.page} could not be read, so nothing was measured` };
+  const pageBuild = metaBuild(page);
+  if (pageBuild) carriers.push({ where: d.page, build: pageBuild });
+  else absent.push(`${d.page} carries no <meta name="build">`);
+
+  if (d.sw) {
+    const sw = read(d.sw);
+    if (sw === null) absent.push(`${d.sw} is not in the tree`);
+    else {
+      const cache = swCache(sw);
+      if (!cache) absent.push(`${d.sw} names no cache version`);
+      else {
+        const stripped = d.cachePrefix && cache.startsWith(d.cachePrefix) ? cache.slice(d.cachePrefix.length) : cache;
+        if (d.cachePrefix && !cache.startsWith(d.cachePrefix)) {
+          return { tree, ok: false, fails: [`${d.sw} cache is ${cache}, which is not named ${d.cachePrefix}<build>`] };
+        }
+        carriers.push({ where: d.sw, build: stripped });
+      }
+    }
+  }
+
+  for (const key of ['version', 'manifest']) {
+    if (!d[key]) continue;
+    const text = read(d[key]);
+    if (text === null) { absent.push(`${d[key]} is not in the tree`); continue; }
+    const b = jsonBuild(text);
+    if (b && b.unparseable) return { tree, ok: false, fails: [`${d[key]} is not JSON`] };
+    if (!b) absent.push(`${d[key]} carries no build field`);
+    else carriers.push({ where: d[key], build: b });
+  }
+
+  if (carriers.length === 0) return { tree, ok: false, couldNotRun: `${tree} carries no build stamp at all, so there is nothing to disagree with and nothing to check` };
+  const values = [...new Set(carriers.map((c) => c.build))];
+  if (values.length > 1) {
+    return {
+      tree,
+      ok: false,
+      fails: [`${tree}: the carriers disagree - ${carriers.map((c) => `${c.where} says ${c.build}`).join(', ')}`],
+      carriers,
+      absent,
+    };
+  }
+  return { tree, ok: true, build: values[0], carriers, absent };
+}
+
+function selfTest() {
+  const dir = mkdtempSync(join(tmpdir(), 'web-stamp-'));
+  const make = (tree, files) => {
+    for (const [rel, body] of Object.entries(files)) {
+      const p = join(dir, tree, rel);
+      mkdirSync(join(p, '..'), { recursive: true });
+      writeFileSync(p, body);
+    }
+  };
+  let bad = 0;
+  const expect = (label, tree, wantOk, wantText) => {
+    const got = checkTree(dir, tree);
+    const ok = got.ok === wantOk && (!wantText || JSON.stringify(got).includes(wantText));
+    if (!ok) { console.error(`FAIL: ${label} -> ${JSON.stringify(got).slice(0, 200)}`); bad = 1; }
+    else console.log(`PASS ${label}`);
+  };
+  try {
+    make('lucid-web', {
+      'index.html': '<meta name="build" content="vabc">',
+      'sw.js': 'const C = "vabc";',
+      'version.json': '{"build":"vabc"}',
+    });
+    expect('a tree whose carriers agree', 'lucid-web', true, 'vabc');
+
+    make('forge-site', {
+      'index.html': '<meta name="build" content="forge-v2">',
+      'sw.js': 'const C="forge-v1";',
+      'version.json': '{"build":"forge-v1"}',
+    });
+    expect('a page that moved and a stamp that did not', 'forge-site', false, 'disagree');
+
+    make('eon-web', { 'index.html': '<meta name="build" content="0.86">', 'version.json': '{"build":"0.85"}' });
+    expect('two carriers disagreeing with no service worker present', 'eon-web', false, 'disagree');
+
+    make('cortex/site-src', {
+      'public/index.html': '<meta name="build" content="v024123d">',
+      'public/sw.js': "const CACHE = 'cortex-v024123d';",
+      'public/version.json': '{"build":"v024123d"}',
+      'public/manifest-files.json': '{"build":"v024123d"}',
+    });
+    expect('a tree whose cache name carries a prefix', 'cortex/site-src', true, 'v024123d');
+
+    make('cortex/site-src', { 'public/sw.js': "const CACHE = 'wrongname-v024123d';" });
+    expect('a cache that is not named <prefix><build>', 'cortex/site-src', false, 'cortex-<build>');
+
+    if (bad) return 1;
+    console.log('web-tree-stamp self-test: agreement, disagreement, a prefixed cache and a wrongly named cache all behave');
+    return 0;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const args = process.argv.slice(2);
+const opt = (k) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; };
+
+if (args.includes('--selftest')) process.exit(selfTest());
+
+const want = opt('tree');
+if (!want) { console.log('COULD-NOT-RUN: no --tree given (or --tree all), so no web tree was measured'); process.exit(3); }
+const trees = want === 'all' ? Object.keys(TREES) : [want];
+let failed = 0;
+let couldNot = 0;
+for (const t of trees) {
+  if (!existsSync(join(process.cwd(), t))) { console.log(`note: ${t} is not in this checkout, so it was not measured`); continue; }
+  const r = checkTree(process.cwd(), t);
+  if (r.couldNotRun) { console.log(`COULD-NOT-RUN: ${r.couldNotRun}`); couldNot++; continue; }
+  for (const a of r.absent || []) console.log(`note: ${a}`);
+  if (!r.ok) { for (const f of r.fails || []) console.log(`FAIL: ${f}`); failed++; continue; }
+  console.log(`web tree stamp: ${t} agrees on ${r.build} across ${r.carriers.map((c) => c.where).join(', ')}`);
+}
+if (failed) { console.log(`FAIL: ${failed} web tree(s) carry a stamp that is not the tree. The build that writes all the carriers is named by each product's own build script; for CORTEX it is \`npm ci && npm run build\` in cortex/site-src.`); process.exit(1); }
+if (couldNot) { console.log(`COULD-NOT-RUN: ${couldNot} web tree(s) could not be measured, which is not the same as agreeing`); process.exit(3); }
+process.exit(0);

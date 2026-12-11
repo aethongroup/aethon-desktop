@@ -125,21 +125,41 @@ jobs:
         run: python3 tools/ci/lint-fixture-coverage.py
       - name: A web tree whose bytes changed carries a stamp that is that tree
         # CORTEX served a stale title and a stale build stamp for hours on 11 Dec because c5ab5e3c2 changed the
-        # page's bytes without re-stamping: the tree's four carriers still said v55ffa52 while the bytes derived
-        # v024123d. The guard refused it correctly, but the guard only ran at the deploy, so nothing forced the
-        # re-stamp and the site kept serving the old title until somebody ran build.mjs by hand. A gate that
-        # refuses at the deploy turns the fix into a habit; this runs where the commit happens, and the guard's
-        # failure names the carriers that disagree and the one command that writes them.
+        # page's bytes without re-stamping: the tree's carriers still said one build while the bytes derived
+        # another. The product's own guard refused it correctly, and the deploy was the only place that guard
+        # ran, so nothing forced the re-stamp until somebody ran the build by hand. A gate that refuses at the
+        # deploy turns the fix into a habit; this runs where the commit happens.
+        #
+        # One tool for every tree, called with the tree: three copies of this logic would be three places to
+        # fix when a carrier is added. The trees are named here because a push that touches none of them has
+        # no stamp to check, and saying that is different from passing silently.
         shell: bash
         run: |
-          set -e
-          if ! grep -qE '^cortex/site-src/' changed.txt; then
+          set -uo pipefail
+          TREES=""
+          for t in cortex/site-src lucid-web forge-site eon-web; do
+            grep -qE "^$t/" changed.txt && TREES="$TREES $t"
+          done
+          if [ -z "$TREES" ]; then
             echo "no web tree changed in this push, so no stamp was checked"
             exit 0
           fi
-          cd cortex/site-src
-          npm ci --no-audit --no-fund > /dev/null 2>&1 || { echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so the stamp was not measured"; exit 3; }
-          node tools/guard-build-stamp.mjs
+          rc=0
+          for t in $TREES; do
+            node tools/release/web-tree-stamp.mjs --tree "$t" || rc=$?
+          done
+          # CORTEX also derives a content-addressed id from its bytes, and only its own guard knows which
+          # fields are blanked before hashing. That guard imports esbuild, so the install is part of running it.
+          case " $TREES " in
+            *" cortex/site-src "*)
+              if ! ( cd cortex/site-src && npm ci --no-audit --no-fund > /dev/null 2>&1 ); then
+                echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so its content id was not measured"
+                exit 3
+              fi
+              ( cd cortex/site-src && node tools/guard-build-stamp.mjs ) || rc=1
+              ;;
+          esac
+          exit $rc
       - name: The keystore-environment check still catches a job that reads a keystore without declaring it
         run: python3 tools/ci/lint-keystore-environment.py --self-test
       - name: Every job that reads a signing keystore declares the signing environment
