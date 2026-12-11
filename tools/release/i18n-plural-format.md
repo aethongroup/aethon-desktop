@@ -48,8 +48,16 @@ const value = (cat !== 'other' && pack[baseKey + '_' + cat]) || pack[baseKey];
 ```
 
 `Intl.PluralRules` with `type: 'cardinal'`, never a hand-written list of categories per language, and never
-`ordinal` (that is a different question: "3rd", not "3 items"). The category set per language is checked in at
-`tools/release/cldr-plurals-cardinal.json` (225 languages) and is what the gate compares against. Note for
+`ordinal` (that is a different question: "3rd", not "3 items").
+
+`tools/release/cldr-plurals-cardinal.json` is a **cache** of that call, not a source of truth. `Intl.PluralRules`
+is authoritative at runtime; the card exists so a gate or a build can work without a runtime, and any
+disagreement between the two is the card's defect. Regenerate it with
+`node tools/release/i18n_plural_forms.mjs --write-card --codes <list>` and compare it with `--check-card`, which
+runs in the pre-push runner as `i18n-plural-card`. Measured 2026-12-11, the first comparison found seven
+disagreements: ht and la missing entirely, vi listed with a `one` category Intl does not give it, and three
+languages whose `many` is compact notation. The card is now 330 languages generated from node v22.23.5 (ICU
+77.1) and the check is green. Note for
 readers of that file: `many` for Italian, Spanish, Portuguese and French is compact notation ("1 milione")
 only, so those languages behave as two categories in a count string, and the gate treats them that way.
 

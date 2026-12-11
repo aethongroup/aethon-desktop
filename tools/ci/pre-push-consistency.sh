@@ -87,6 +87,10 @@ i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-
 # the source-level half of the same instrument (counts written into sentences, form sets keyed one/other/zero)
 # is a source fix that is open and would otherwise make this rule a red nobody can close.
 i18n-plurals: no locale carries one form where its language needs several|node tools/release/i18n_plural_forms.mjs --dir lucid-web/i18n --en lucid-web/i18n-src.json --all --packs-only|lucid-web/
+# The category card is a cache of Intl.PluralRules, not a source of truth: two languages had gone missing from
+# it (ht and la) and nobody noticed because nothing compared the two. A cache nobody compares to its source is
+# a second truth waiting to be wrong.
+i18n-plural-card: the plural category card agrees with Intl.PluralRules|node tools/release/i18n_plural_forms.mjs --check-card|
 i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
 i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/
