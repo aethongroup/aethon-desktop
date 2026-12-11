@@ -47,7 +47,14 @@ jobs:
           test "$_got_tmp_pl_inputs_payload_asset" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx work && mkdir -p /tmp/plx work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
           cp -r /tmp/plx/* work/
-          test -f work/main.js && test -f work/qa/updater-e2e.js || { echo "FAIL: the payload carries no shell or no updater harness"; exit 1; }
+          # The harness is the test's, not the artifact's. A payload ships the app; requiring qa/ inside
+          # the tarball made this run fail on a payload that was correct (48773880839), and the file it
+          # wanted had never existed in the tree either - so the only test that can answer "does it
+          # update itself" was unrunnable from the day it was written. It is copied from the checkout.
+          test -f work/main.js || { echo "FAIL: the payload carries no main.js, so there is no shell to test"; exit 1; }
+          mkdir -p work/qa
+          test -f qa/updater-e2e.js || { echo "FAIL: this checkout carries no qa/updater-e2e.js, so this run has no harness to run"; exit 1; }
+          cp qa/updater-e2e.js work/qa/updater-e2e.js
           (cd work && npm install --no-audit --no-fund)
       - name: The harness must report the version under test, not a pinned 0.0.1
         run: |
