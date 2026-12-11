@@ -52,6 +52,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Probe - record the release list this run starts from
+        # A build-only run has to prove it published nothing, not just skip the publish job. The list is
+        # recorded before the build and compared after it, so "nothing was published" is a measurement.
+        if: inputs.publish != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          echo "PROBE ONLY: this run builds and tests the dmgs and publishes nothing."
+          gh release list --repo ${{ github.repository }} --limit 200 > "$GITHUB_WORKSPACE/probe-releases-before.txt"
+          echo "releases visible before this run: $(wc -l < "$GITHUB_WORKSPACE/probe-releases-before.txt")"
       - name: The tree must already say the version this run is cutting
         env:
           WANT: ${{ inputs.version }}
@@ -106,6 +117,21 @@ jobs:
           echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
           shasum -a 256 dist/*.dmg | tee ../IDENT-macOS.sha256
           cp dist/*.dmg ../
+      - name: The packaged pages carry a stamp that verifies
+        env:
+          WANT: ${{ inputs.version }}
+        run: node work/scripts/check-stamp.js work "$WANT"
+      - name: No automatic replay, on the exact files this build packaged
+        # The autoResume fix is only real if the files inside the built app carry it: the source can be
+        # right while the packaged tree is a stale copy. This reads the packaged tenants.js, not the source.
+        run: |
+          set -e
+          t=$(find work/dist -ipath '*resources/app/src/tenants.js' | head -1)
+          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4; exit 1; }
+          echo "packaged tree: $(dirname "$t")"
+          grep -n "autoResume" "$t" | cut -c1-160
+          node work/tests/noreplay.js "$(dirname "$t")"
+          EXPECT=fixed node work/tests/persistence.js "$(dirname "$t")"
       - name: Check the app icon inside the built app
         run: |
           set -e
@@ -268,6 +294,7 @@ jobs:
             IDENT-macOS.sha256
             bundle.txt
             dmg-mounted-*.png
+            probe-releases-before.txt
             icon-out/*
             mac-screen.png
             app.log
@@ -276,6 +303,33 @@ jobs:
             dom.txt
           compression-level: 0
           retention-days: 3
+
+  probe:
+    needs: mac
+    if: inputs.publish != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      WANT: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ident-mac-${{ inputs.version }}
+          path: mac
+      - name: Say what this run would have published, and prove it published nothing
+        run: |
+          set -e
+          ls -lR mac | head -30
+          test -n "$(ls mac/*.dmg)"
+          echo "--- would publish tag ident-mac-v$WANT (title IDENT macOS $WANT)"
+          for f in mac/*.dmg; do echo "    $(sha256sum "$f" | cut -d' ' -f1)  $(stat -c%s "$f" | xargs printf '%10s')  $f"; done
+          gh release list --repo ${{ github.repository }} --limit 200 > /tmp/after.txt
+          if ! diff -q mac/probe-releases-before.txt /tmp/after.txt; then
+            echo "FAIL: the release list changed during a probe run"; diff mac/probe-releases-before.txt /tmp/after.txt || true; exit 1
+          fi
+          echo "PASS: the release list is unchanged by this run ($(wc -l < /tmp/after.txt) releases before and after), so nothing was published."
 
   publish:
     needs: mac
