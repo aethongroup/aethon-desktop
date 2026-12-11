@@ -26,7 +26,7 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.28
+  VER: 1.0.30
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
@@ -48,6 +48,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The version this run would publish is the tree's version
+        shell: bash
+        # VER is typed in this file, so it can disagree with the tree. On 11 Dec it still said 1.0.28 while
+        # the tree was 1.0.30. A desktop build named 1.0.30 that packaged 1.0.28 would be the same defect as
+        # a payload that cannot say what it is, so the run refuses rather than trusting the number above.
+        run: |
+          TREE=$(python3 -c "import json;print(json.load(open('forge-desk-src/package.json'))['version'])")
+          echo "tree version: $TREE, this run would publish: $VER"
+          test "$TREE" = "$VER" || { echo "FAIL: the tree says $TREE and this workflow would publish $VER"; exit 1; }
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
