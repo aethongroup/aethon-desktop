@@ -34,6 +34,11 @@ jobs:
           API="https://api.github.com/repos/${{ github.repository }}"
           echo "job permissions requested by this workflow: contents: write"
           echo "token length: ${#GH_TOKEN}"
+          # The installation budget is the binding constraint on publishing tonight: a release create that
+          # answers "API rate limit exceeded for installation" is work done and thrown away until the hour
+          # turns. This prints what is left and when it resets, for the token that publishes.
+          echo "rate limit for this token:"
+          gh api rate_limit --jq '.resources.core | "  core remaining \(.remaining) of \(.limit), resets \(.reset|todate)"' || echo "  the rate limit could not be read"
           for tag in "${{ inputs.existing_tag }}" "${{ inputs.missing_tag }}"; do
             echo
             echo "=== GET $API/releases/tags/$tag"

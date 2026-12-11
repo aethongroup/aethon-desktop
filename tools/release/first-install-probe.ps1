@@ -139,7 +139,11 @@ if ($crashed.Count -gt 0) {
   exit 1
 }
 if ($notInstalled.Count -gt 0) {
-  Say ("FAIL: {0} of {1} attempts exited cleanly but left no {2} - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count, $ExeName)
+  # An empty -ExeName means "any new .exe in a new program folder", so the message has to say that rather
+  # than print a gap. On 2026-12-11 ORION's probe failed with "left no  - a green exit", and the missing word
+  # was the whole answer: it was looking for any executable at all and found none.
+  $want = if ([string]::IsNullOrEmpty($ExeName)) { "any new executable in a new program folder" } else { $ExeName }
+  Say ("FAIL: {0} of {1} attempts exited cleanly but left no {2} - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count, $want)
   exit 1
 }
 exit 0
