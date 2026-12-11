@@ -141,6 +141,11 @@ jobs:
           for a in 1 2 3; do for v in /Volumes/LUCID*; do hdiutil detach -force "$v" 2>/dev/null || true; done; rm -rf dist; CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break; echo retry $a; sleep 10; done
           ls -l dist
           ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
+          # The bundle's own identity, read from the built Info.plist and compared with the appId the
+          # package declares. Run 48680587583 produced a bundle whose launcher read "Electron" and which
+          # then started, wrote nothing and opened no window - this is the check that names that without
+          # needing a launch. (tools/release/mac-bundle-identity.sh --selftest proves it can fail.)
+          for b in dist/mac/LUCID.app dist/mac-arm64/LUCID.app; do [ -d "$b" ] || continue; bash ../tools/release/mac-bundle-identity.sh --app "$b" --pkg package.json || exit 1; done
           for f in dist/*.dmg; do shasum -a 256 "$f" | sed 's#  dist/#  #' > "../$(basename "$f").sha256"; done
           cat ../*.dmg.sha256
           cp dist/*.dmg ../
