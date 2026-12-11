@@ -758,3 +758,25 @@ it did.
 The mac lane asserts the title starts with `IDENT`, so a title of `IDENT by DATUM` passes it and the gate does
 not need to change when this is fixed. It is not asserted to be exactly `IDENT console`, so fixing it does not
 turn the lane red.
+
+## IDENT: pressing Run works, but the Recent runs list does not refresh (opened 2026-12-11)
+
+Measured on the deployed console (sentrix.aethongroup.workers.dev), signed in as the review account, on the
+demo workflow "Demo Co - weekly order summary", 2026-12-11:
+
+- pressing **Run** executed the workflow: `Run 505ca382 succeeded`, four nodes green, with real outputs
+  (`total` returned 300, `label` returned "DEMO CO WEEKLY TOTAL READY");
+- the **Recent runs** list did not change: one entry before (`12/10/2026, 11:06:38 AM`), the same one entry
+  after. `#runs` innerText was identical before and after, and the row count stayed 1. On a workflow with no
+  history the list keeps saying "No runs yet.".
+
+Cause, from `ident-console/src/006-visualEditor.mjs`: `open(id)` fetches `/api/runs?workflowId=…` once and
+renders `#runs`; the Run handler posts the run and calls `showRun(r,out,…)`, which renders into `out` - the
+last element of the card, below Recent runs, Version history and Failure alert. Nothing re-fetches the list.
+
+What a person experiences: they press Run, one small green line appears, the list above their eyes does not
+change, and the evidence is a scroll away. It reads as a dead button, and it has already been reported as one.
+
+The fix is a console change (edit, rebuild, deploy, record provenance), not a desktop cut. Order it as:
+re-fetch the runs after a run and prepend the new one, and put the run result above the list or scroll it
+into view.
