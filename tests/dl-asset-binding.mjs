@@ -181,9 +181,21 @@ function unboundRule(line) {
   }
   return t;
 }
-const lines = fs.readFileSync(REDIRECTS, 'utf8').split('\n');
-const bad = lines.map(unboundRule).filter(Boolean);
-ok(bad.length === 0, 'every generated rule names the release it serves, not only a file', bad.slice(0, 3).join(' | '));
+// public/ is a build output - .gitignore line 18 - so a clean checkout has no _redirects to read. This
+// test read the copy on the machine that wrote it and passed there; on CI it died with ENOENT, which is
+// the same fault as a fixture built from the source instead of from the run. The file is read when it is
+// there, and when it is not the test says so and checks the thing that can be checked in a clean tree:
+// the generator refuses to write an unbound rule at all.
+if (fs.existsSync(REDIRECTS)) {
+  const lines = fs.readFileSync(REDIRECTS, 'utf8').split('\n');
+  const bad = lines.map(unboundRule).filter(Boolean);
+  ok(bad.length === 0, 'every generated rule names the release it serves, not only a file', bad.slice(0, 3).join(' | '));
+} else {
+  console.log('NOT MEASURED: ' + REDIRECTS + ' is a build output (gitignored) and is not in this checkout, so the deployed rules were not read');
+}
+const generator = fs.readFileSync('tools/release/derive-downloads.mjs', 'utf8');
+ok(/if \(!boundTarget\(r\.url\)\) throw/.test(generator), 'the generator refuses to write a /dl rule whose target names no release');
+ok(/if \(lt && !boundTarget\(lt\)\) throw/.test(generator), 'and refuses a /latest rule on the same ground');
 ok(unboundRule('/latest/stash/android https://aethon-dl.aethongroup.workers.dev/gh/' + REPO + '/stash.apk 302') !== null, 'a planted rule naming a file without a tag is caught');
 ok(unboundRule('/latest/stash/android https://aethon-dl.aethongroup.workers.dev/gh/' + REPO + '/stash-android-v1.0.13/stash.apk 302') === null, 'and a bound rule passes');
 
