@@ -678,3 +678,32 @@ And the rule that follows, which is how these got found rather than how they got
 the case that fails against the old code, not merely a case that passes against the new one.** A fixture that
 only proves the new path is shaped like the one lane that works - which is exactly how the payload prefix
 survived: its self-test exercised numeric counters, the one tag shape that functioned.
+
+## A matcher written against a remembered string, and a refusal that reads like a fact
+
+11 December, building the emulator-provenance check. Two traps, both in the reading of a log, both of
+which would have left a green check that never fired.
+
+**The flag.** `gh api .../actions/jobs/<id>/logs` refuses to write a log that contains terminal escape
+sequences, and it says so on stderr: `the response contains terminal escape sequences; pass
+--allow-escape-sequences to output it anyway`. A check that treats any non-zero read as "the log is
+unreadable" exits 3 on a log it could have read, and since job logs always carry colour codes, it exits
+3 on every job. The flag is `--allow-escape-sequences`, and it has to be on the read itself.
+
+**The string.** The shared action's success line is `PASS: installed emulator on attempt 2 (version
+read: 37.3.10, pinned 37.3.10)` - there is no "of 3" in it. A matcher written for `attempt [0-9]+ of
+[0-9]+` never fires, and a check whose matcher never fires reports nothing wrong with anything. Take the
+string from the source that writes it, or from a real log, never from memory of what it said.
+
+The general form: a refusal is not a measurement. `gh` declining to print a log, a tool exiting 3, a
+file that cannot be opened - each is a state of the reader, and a check that folds it into "the thing I
+was looking for is absent" has answered a question nobody asked.
+
+## A job cannot read its own log, so a provenance check is a separate job
+
+11 December. The emulator-provenance check has to be a job of its own that `needs:` the publishing job,
+not a step inside it: GitHub publishes a job's log when the job completes, so a step reading its own
+run's log finds nothing while it is still running. Every lane that wants this check on its publish path
+has to add a follow-on job with `needs:` and the publish input as its condition - not a step at the end
+of the publish script. The wired example is the `provenance` job in `forge-android.yml`; the check itself
+is `tools/release/emulator-provenance-gate.sh`, and its reference case is run 48728965616.
