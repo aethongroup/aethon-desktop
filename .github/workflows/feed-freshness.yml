@@ -140,6 +140,17 @@ jobs:
             exit 3
           fi
           before=${before:-0}
+          # One regeneration at a time, and nothing cancels. The publisher's quarantine job used to
+          # cancel everything queued behind it - and with a queue this deep that meant a cancelling run
+          # cleared the pending regenerations and then failed itself, so the feed was never written.
+          # The cap lives here instead: if a regeneration is already waiting or running, this tick adds
+          # nothing, because the one already queued carries the newer releases anyway.
+          BUSY=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="pending" or .status=="waiting")] | length' 2>/dev/null || echo "")
+          if [ -n "${BUSY:-}" ] && [ "${BUSY:-0}" != "0" ]; then
+            echo "skip: ${BUSY} regeneration(s) already queued or running, and none of them is cancelled. This tick adds nothing; the queued one carries the newer releases."
+            exit 0
+          fi
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
