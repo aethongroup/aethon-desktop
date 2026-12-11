@@ -25,6 +25,16 @@ adb shell am start -n "$PKG/.MainActivity" --ez webdebug true >/dev/null 2>&1 ||
 sleep 15
 adb exec-out screencap -p > ev/01-opened.png || echo "NOTE: the opening screenshot failed"
 
+# The machine, written down before the question is asked. A could-not-run that names the memory it had
+# is a fact about the emulator; one that does not is an invitation to guess, and this question has been
+# guessed at four times tonight.
+{
+  echo "--- the machine this proof ran on"
+  echo "guest RAM: $(adb shell cat /proc/meminfo 2>/dev/null | head -1 | tr -d '\r')"
+  echo "guest swap: $(adb shell cat /proc/meminfo 2>/dev/null | grep -m1 SwapTotal | tr -d '\r')"
+  echo "host cores: $(nproc 2>/dev/null || echo unknown)"
+} | tee ev/machine.txt
+
 bash "$HERE/reciter-proof.sh" "$WANT" > ev/reciter-proof.txt 2>&1
 rc=$?
 cat ev/reciter-proof.txt

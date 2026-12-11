@@ -78,6 +78,14 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           audio: 'true'
+          # 3072 MB is not enough for this app on this image: run 48808745177 lost the process to
+          # lowmemorykiller after the tap ("Kill ... reason: device is not responding"), with no fatal
+          # exception anywhere in the log, and run 48807828776 hit chromium's tile memory limit in the
+          # same window. A run where the machine kills the app cannot answer whether a tap opens a
+          # reading screen, and asking that question on this shape four times has now produced four
+          # different instrument stories. More memory is the one change: nothing about the product or
+          # the script moves with it.
+          memory: '6144'
           # One line, because this action runs each line of a script: block as its own sh -c: a variable
           # set on one line does not exist on the next, and run 48806892591 went green on an empty $rc.
           # The work lives in a file and the exit code is the proof's own.
