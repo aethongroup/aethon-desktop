@@ -331,7 +331,9 @@ jobs:
           echo "READBACK linux app=$APPV"
       - name: Publish the Linux assets
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The release token: the installation token may only write a ref at the current tip of a branch,
+          # and a tag created at the built commit after a long build is not at the tip. Writes only.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
@@ -352,8 +354,18 @@ jobs:
           # command was a bare `gh release view`, and on a tag that did not exist yet it failed and
           # took the step with it, exit 1, no message. Al-Hayat 48727645534, Nur 48727648030 and
           # ORION 48727650578 all died at this line on 2026-12-11, on fresh tags, in every leg.
+          # The tag first, at the commit this run is building, with the release token. The installation
+          # token may only write a ref at the current tip of a branch - measured 11 December: a tag ref at
+          # an ancestor commit answers 403 "Resource not accessible by integration" while the same write at
+          # the tip answers 201 - so a release created with --target after a long build is refused whenever
+          # main has moved, which in this fleet is always. The tag names the commit that was built, and the
+          # release is created against it with no --target.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
+          fi
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
@@ -593,7 +605,9 @@ jobs:
       - name: Publish the Windows installer
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The release token: the installation token may only write a ref at the current tip of a branch,
+          # and a tag created at the built commit after a long build is not at the tip. Writes only.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
@@ -623,8 +637,18 @@ jobs:
           # command was a bare `gh release view`, and on a tag that did not exist yet it failed and
           # took the step with it, exit 1, no message. Al-Hayat 48727645534, Nur 48727648030 and
           # ORION 48727650578 all died at this line on 2026-12-11, on fresh tags, in every leg.
+          # The tag first, at the commit this run is building, with the release token. The installation
+          # token may only write a ref at the current tip of a branch - measured 11 December: a tag ref at
+          # an ancestor commit answers 403 "Resource not accessible by integration" while the same write at
+          # the tip answers 201 - so a release created with --target after a long build is refused whenever
+          # main has moved, which in this fleet is always. The tag names the commit that was built, and the
+          # release is created against it with no --target.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
+          fi
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
@@ -825,7 +849,9 @@ jobs:
           echo "READBACK mac app=$APPV"
       - name: Publish the macOS images
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The release token: the installation token may only write a ref at the current tip of a branch,
+          # and a tag created at the built commit after a long build is not at the tip. Writes only.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
@@ -846,8 +872,18 @@ jobs:
           # command was a bare `gh release view`, and on a tag that did not exist yet it failed and
           # took the step with it, exit 1, no message. Al-Hayat 48727645534, Nur 48727648030 and
           # ORION 48727650578 all died at this line on 2026-12-11, on fresh tags, in every leg.
+          # The tag first, at the commit this run is building, with the release token. The installation
+          # token may only write a ref at the current tip of a branch - measured 11 December: a tag ref at
+          # an ancestor commit answers 403 "Resource not accessible by integration" while the same write at
+          # the tip answers 201 - so a release created with --target after a long build is refused whenever
+          # main has moved, which in this fleet is always. The tag names the commit that was built, and the
+          # release is created against it with no --target.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
+          fi
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
@@ -1159,6 +1195,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/ask-feed-rebuild.sh
+      # Unconditional, on failure as well as success: the tag is created before the release now, so a run
+      # that dies between the two must not leave a tag pointing at a build that never shipped. It deletes
+      # the tag only when NO release exists behind it - a draft is a deliberate state (publish: false leaves
+      # one on purpose) and deleting the tag under a draft would leave the release untagged rather than
+      # clean up after a failure.
+      - name: Delete the tag if this run never created a release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG exists, so its tag stays"
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null
+            echo "deleted tag $TAG: this run created it and no release was created"
+          else
+            echo "no tag $TAG to delete"
+          fi
 
   verify-routes:
     # The routes belong to the release, not to a leg. A leg that uploaded its asset proved what it
