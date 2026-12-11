@@ -593,3 +593,27 @@ wrong feed until that day, which is the reverse of every other gate here. Nothin
 nothing broke when it changed - but a log that treats 3 as "could not look" would have read "the feed
 is wrong" as "the releases were unreachable", which is a silent misread of exactly the kind these
 lessons are made of.
+
+## "cancelled" is two states wearing one word
+
+11 December. Run 48667566933 (`lucid-build-win.yml`) ended as `cancelled` at 23:37:37Z after 40m13s. The
+run object, the job and the steps all say `cancelled`, and none of them names a person, a cancel request
+or a reason. The two states it can be only separate in one place: the check-run's annotations, where
+`GET /repos/{owner}/{repo}/check-runs/{job_id}/annotations` returned "The job has exceeded the maximum
+execution time of 40m0s" beside "The operation was canceled.", and the job carries `timeout-minutes: 40`.
+A person cancelling a run produces the second annotation and not the first.
+
+So a timeout and a person stopping a run are one word in the API and one colour in the UI. Anywhere this
+fleet reports a cancelled run, say which of the two it was, because a reader who does not check will
+guess, and the guess is "someone stopped it", which is a different incident with a different owner. Two
+fields that look like evidence and are not: `run_duration_ms` in `/actions/runs/{id}/timing` corroborates
+the elapsed time (40.48 minutes here) but says nothing about the cause, and a cancelled Windows job bills
+0 ms, so the timing endpoint cannot be the proof either.
+
+The second lesson is the one that made the first one dangerous: a timeout that prints nothing is not a
+diagnosis. The step that died was a wait loop of 90 checks, 30 seconds apart, which is 45 minutes of
+budget inside a job allowed 40, with about 21 minutes of build before it. It could never reach its own
+FAIL line, so the only record of why the run ended is the platform's generic cancellation. A wait's
+budget has to fit inside the job that contains it, with room left to say what happened, or the reason
+dies with the run. The fix is in known-issues.md, "A publish that waits for the other platform can only
+end as cancelled".

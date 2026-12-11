@@ -330,3 +330,46 @@ input at all.
 Gate: the CI rename step now drives the wizard instead of /S, so this defect no longer blocks a release.
 A silent install from a shop or a coworker still comes up in English, which is the path nobody in CI runs.
 
+## A publish that waits for the other platform can only end as "cancelled"
+
+Observed on 2026-12-10 in run 48667566933 (`lucid-build-win.yml`, "LUCID desktop build and publish -
+windows"). The `win` job started 22:57:24Z and the run ended at 23:37:37Z, 40m13s later, as `cancelled`.
+Nobody cancelled it: the check-run's annotations (job 149584708541) carry "The job has exceeded the
+maximum execution time of 40m0s" beside "The operation was canceled.", and the job carries
+`timeout-minutes: 40`.
+
+The step it died in is "Publish the draft, now that this platform's bytes are checked". It loops up to
+90 times, 30 seconds apart, reading the draft release for `.exe`, `.AppImage` and `.deb`, and publishes
+only once all three are there. At the cut it was at check 37/90, printing `exe=1 appimage=0 deb=0` on
+every pass: the Windows installer and its sidecar were in the draft and the Linux pair never arrived.
+The two steps after it ("Ask the download feed to rebuild", "Verify the route this platform serves")
+were skipped. The `always()` artifact upload still ran: `lucid-198-win`, 82,361,682 bytes, artifact
+16467912728.
+
+The Linux side was already dead. `lucid-build-linux.yml` ran twice that night (48662050250 at 22:24:40Z,
+48663590730 at 22:33:31Z) and both failed at step 5, "Build Linux packages, read the real UI and
+publish". No Linux run was in flight between 22:57Z and 23:37Z; the next one started at 23:42:31Z and
+failed too. So the wait was polling a release that could not change.
+
+Why this is a defect and not just a timeout: 90 x 30s is 45 minutes of waiting, and about 21 minutes of
+build and verify happen before the loop starts, inside a job allowed 40 minutes. The loop can never
+reach its own FAIL line ("the release never received every platform's assets"), so whenever the other
+platform is missing the run always ends cut off and the reason it ended is never printed. The workflow's
+own concurrency comment says "a cancelled release must be visible as cancelled, not as a gap". It is
+visible, but the word reads as a person stopping the run, and that is how it was read tonight before
+anyone fetched the annotations.
+
+What to change, both halves:
+
+- bound the loop by the time actually left in the job rather than by a fixed count, so the loop exits
+  with its own sentence instead of being cut off, and give the job a timeout larger than build plus wait
+  so that sentence has room to print;
+- fail fast when the sibling platform's run has already failed, instead of polling a release that cannot
+  change. A loop that waits on something already dead wastes the whole budget and then reports nothing.
+
+Left behind: release `lucid-desktop-v1.10.10` is still a draft (created 2026-12-10T23:18:24Z, two assets,
+the `.exe` and its `.sha256`, `published_at` null). Nothing later published it, so it is a Windows-only
+draft that no Linux route serves and no download link reaches.
+
+Still unknown: why the Linux build failed at step 5 in those two runs. Not investigated here.
+
