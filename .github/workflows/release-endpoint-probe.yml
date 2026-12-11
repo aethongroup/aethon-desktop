@@ -1,0 +1,54 @@
+name: What this workflow's token is told about a release (diagnostic)
+# CORTEX's publish job answers HTTP 403 to a GET of releases/tags, in a job that declares contents: write at
+# both levels, while the same run's build job reads a release asset with the same token and succeeds. Every
+# explanation visible in the file has been eliminated, so this asks the API directly and prints what it says:
+# the status, the response headers GitHub uses to state scope, and the body.
+#
+# It publishes nothing, writes nothing and needs no product. It asks about one tag that exists and one that
+# certainly does not, because without the second call a 403 and a 404 are distinguishable only by a status
+# code - and a step that did not read the status code is how this started.
+on:
+  workflow_dispatch:
+    inputs:
+      existing_tag:
+        description: 'A tag that certainly exists'
+        required: false
+        default: 'ident-v2.2.24'
+      missing_tag:
+        description: 'A tag that certainly does not exist'
+        required: false
+        default: 'diag-this-tag-does-not-exist'
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The same call, two tags, with the status, the scope headers and the body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          API="https://api.github.com/repos/${{ github.repository }}"
+          echo "job permissions requested by this workflow: contents: write"
+          echo "token length: ${#GH_TOKEN}"
+          for tag in "${{ inputs.existing_tag }}" "${{ inputs.missing_tag }}"; do
+            echo
+            echo "=== GET $API/releases/tags/$tag"
+            code=$(curl -sS -o /tmp/body.json -D /tmp/hdr.txt -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "$API/releases/tags/$tag")
+            echo "status: $code"
+            grep -iE "^x-(oauth-scopes|accepted-oauth-scopes|accepted-github-permissions|ratelimit-remaining|github-request-id):" /tmp/hdr.txt || echo "no scope headers came back"
+            echo "body: $(head -c 400 /tmp/body.json)"
+            echo
+            echo "--- and the same question through gh, which is what the publish step uses:"
+            gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>/tmp/gh.err
+            echo "gh exit: $? ; gh said: $(head -2 /tmp/gh.err | tr '\n' ' ')"
+          done
+          echo
+          echo "Nothing was created, edited or deleted by this job."
