@@ -46,22 +46,30 @@ function versionFrom(buf, header, headerEnd) {
   const entry = header.files && header.files['package.json'];
   if (!entry) return { why: 'no package.json at the root of the archive' };
   if (entry.unpacked) return { why: 'package.json is unpacked beside the archive, not inside it' };
-  if (typeof entry.offset !== 'number' || typeof entry.size !== 'number') return { why: 'the package.json entry has no offset and size' };
+  /* A real archive omits the offset of the first file, which package.json usually is, and some writers
+     quote the numbers as strings. Coerce them and default a missing offset to 0 - the start of the data
+     section - rather than refusing an archive that is perfectly readable. The entry goes into the failure
+     message so the next reading says what was there, not only that something was not. */
+  const entrySize = Number(entry.size);
+  const entryOffset = entry.offset === undefined || entry.offset === null ? 0 : Number(entry.offset);
+  if (!Number.isFinite(entrySize) || entrySize <= 0 || !Number.isFinite(entryOffset) || entryOffset < 0) {
+    return { why: 'the package.json entry does not describe a readable region: ' + JSON.stringify(entry).slice(0, 200) };
+  }
   const declared = buf.readUInt32LE(4);
   const candidates = [8 + declared, 12 + declared, headerEnd + ((4 - (headerEnd % 4)) % 4)];
   const seen = new Set();
   for (const dataStart of candidates) {
     if (seen.has(dataStart) || dataStart < 0) continue;
     seen.add(dataStart);
-    const at = dataStart + entry.offset;
-    if (at + entry.size > buf.length) continue;
+    const at = dataStart + entryOffset;
+    if (at + entrySize > buf.length) continue;
     let pkg;
-    try { pkg = JSON.parse(buf.slice(at, at + entry.size).toString('utf8')); } catch { continue; }
+    try { pkg = JSON.parse(buf.slice(at, at + entrySize).toString('utf8')); } catch { continue; }
     if (pkg && typeof pkg.version === 'string' && pkg.version) return { version: pkg.version, dataStart };
   }
   /* Numbers, not just a verdict: if this ever fails on a real archive again, the next reader needs to
      know what was there rather than that something was not. */
-  return { why: 'no candidate data offset produced a package.json with a version (declared ' + declared + ', header ends ' + headerEnd + ', entry offset ' + entry.offset + ' size ' + entry.size + ', file ' + buf.length + ')' };
+  return { why: 'no candidate data offset produced a package.json with a version (declared ' + declared + ', header ends ' + headerEnd + ', entry offset ' + entryOffset + ' size ' + entrySize + ', file ' + buf.length + ', entry ' + JSON.stringify(entry).slice(0, 160) + ')' };
 }
 
 function readVersion(path) {
@@ -89,9 +97,10 @@ if (process.argv[2] === '--self-test') {
   /* Two real layouts: JSON at byte 8, and JSON at byte 12 with the extra four bytes a different pickle
      layout puts in front of it. A reader that only knew one of them is how a live probe failed twenty
      times with "the header is not JSON". */
-  const build = (file, pkg, pad) => {
+  const build = (file, pkg, pad, omitOffset) => {
     const body = Buffer.from(JSON.stringify(pkg), 'utf8');
-    const header = Buffer.from(JSON.stringify({ files: { 'package.json': { size: body.length, offset: 0 } } }), 'utf8');
+    const entry = omitOffset ? { size: body.length } : { size: body.length, offset: 0 };
+    const header = Buffer.from(JSON.stringify({ files: { 'package.json': entry } }), 'utf8');
     const pre = Buffer.alloc(8 + pad);
     pre.writeUInt32LE(4, 0); pre.writeUInt32LE(header.length, 4);
     writeFileSync(join(dir, file), Buffer.concat([pre, header, body]));
@@ -102,6 +111,7 @@ if (process.argv[2] === '--self-test') {
   const cases = [
     ['header at byte 8 reads its version', run([build('ok8.asar', { name: 'x', version: '9.9.9' }, 0)]), 0, '9.9.9'],
     ['header at byte 12 reads its version', run([build('ok12.asar', { name: 'x', version: '9.9.9' }, 4)]), 0, '9.9.9'],
+    ['an entry with no offset reads its version (the first file)', run([build('nofs.asar', { name: 'x', version: '9.9.9' }, 0, true)]), 0, '9.9.9'],
     ['a file that is not an archive is exit 3', run([join(dir, 'not-an-archive.asar')]), 3, ''],
     ['a missing path is exit 3', run([join(dir, 'nope.asar')]), 3, ''],
     ['an archive with no version is exit 3', run([build('noversion.asar', { name: 'x' }, 0)]), 3, ''],
@@ -111,7 +121,7 @@ if (process.argv[2] === '--self-test') {
     const ok = got.code === wantCode && (wantOut === '' || got.out.trim() === wantOut);
     if (!ok) { console.error('SELF-TEST FAIL: ' + label + ' - exit ' + got.code + ' (wanted ' + wantCode + '), output "' + got.out.trim() + '"'); n++; }
   }
-  console.log(n ? 'self-test: ' + n + ' of ' + cases.length + ' wrong' : 'self-test: ' + cases.length + ' cases, both header layouts read and three ways of not reading');
+  console.log(n ? 'self-test: ' + n + ' of ' + cases.length + ' wrong' : 'self-test: ' + cases.length + ' cases, three layouts read and three ways of not reading');
   process.exit(n ? 1 : 0);
 }
 
