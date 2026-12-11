@@ -256,19 +256,27 @@ foreach ($prod in $products) {
     Start-Sleep -Seconds 2
     $code = $p.ExitCode
     $didInstall = $false
+    # WHERE it landed, not only that it did. A plain /S install with no /D is the case a person gets
+    # by double-clicking, and the question "is the default directory unchanged" can only be answered
+    # by reading the path out of the run - reasoning from the builder's config is what this sweep
+    # exists to replace. Every new folder under Programs and Program Files is printed with the exe it
+    # carries, per attempt, so the landing path is in the log twenty times rather than inferred once.
+    $landed = @()
     foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
       if ($baselinePrograms -notcontains $d.Name) {
-        if (@(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { $didInstall = $true }
+        $e = @(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)
+        if ($e.Count -gt 0) { $didInstall = $true; $landed += $e[0].FullName }
       }
     }
     foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
       if ($baselinePf -notcontains $d.Name) {
-        if (@(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { $didInstall = $true }
+        $e = @(Get-ChildItem $d.FullName -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)
+        if ($e.Count -gt 0) { $didInstall = $true; $landed += $e[0].FullName }
       }
     }
     $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     if ($code -ne 0) { $crashed++; $crashSecs += $secs } else { if ($didInstall) { $installed++ ; $okSecs += $secs } }
-    Write-Host ("  {0} attempt {1}: exit {2}, {3} s, installed {4}" -f $prod.key, $n, $code, $secs, $didInstall)
+    Write-Host ("  {0} attempt {1}: exit {2}, {3} s, installed {4}{5}" -f $prod.key, $n, $code, $secs, $didInstall, $(if ($landed.Count) { " at " + ($landed -join '; ') } else { "" }))
   }
   if ($timedOut) {
     $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = $attempts; crashed = $crashed; installed = $installed; crashSeconds = ''; okSeconds = ''; arabic = 'not run'; ascii = 'not run'; verdict = 'could-not-measure'; arabicWhy = 'an attempt never finished, so the twenty were partial and the fifth case was not run'; asciiWhy = '' }
