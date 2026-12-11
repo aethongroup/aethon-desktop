@@ -14,6 +14,12 @@ android {
         // never below the published 19097: a lower number cannot install over the app already on his phone.
         versionCode 19099
         versionName "1.0"
+        // The release version this build was cut as, stamped by the release workflow with the same value
+        // that names the tag and the feed row: -PreleaseVersion=1.10.12. The updater compares the feed
+        // against this, and refuses to act when it is unset rather than guessing from versionName, which
+        // is "1.0" and has been for every build.
+        buildConfigField "String", "RELEASE_VERSION", '"' + (project.findProperty('releaseVersion') ?: '0.0.0') + '"'
+
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -42,7 +48,8 @@ android {
             buildConfigField "boolean", "SELF_UPDATE", "true"
             // Where the updater reads the newer APK's versionCode, url and sha256. One place, so the feed
             // moves without a code change.
-            buildConfigField "String", "SELF_UPDATE_FEED", '"https://datumhq.pages.dev/install/lucid-apk.json"'
+            // The fleet's own feed: version, tag, url and sha256 per product. Not a second feed.
+            buildConfigField "String", "SELF_UPDATE_FEED", '"https://datum-dl.pages.dev/version/lucid/android"'
         }
         store {
             dimension "distribution"
