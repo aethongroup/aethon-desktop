@@ -49,8 +49,7 @@ on:
         required: true
         type: string
 
-jobs:
-  android:
+jobs:  android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -100,7 +99,7 @@ jobs:
       - name: The payload must be the newest one for this product
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # The chain is web tree -> payload -> APK, and this is the step that stops it being started at

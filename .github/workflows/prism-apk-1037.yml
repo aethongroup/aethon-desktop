@@ -10,8 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-jobs:
-  test:
+jobs:  test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -215,4 +214,4 @@ jobs:
           fi
           gh release upload prism-v1.0.37 $R PRISM-Android-1.0.37.apk PRISM-Android-1.0.37.apk.sha256
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

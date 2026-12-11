@@ -10,13 +10,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-jobs:
-  apk:
+jobs:  apk:
     runs-on: ubuntu-latest
     steps:
       - name: Upload APK to release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1VOSPembm_LQbnlta_m8H9lFaPXP6I8pF&export=download&confirm=t' -o PRISM-Android.apk
           ls -l PRISM-Android.apk
