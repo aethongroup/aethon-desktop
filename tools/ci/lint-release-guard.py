@@ -92,6 +92,24 @@ def self_test():
     return 0
 
 
+def ask_then_create(root, files):
+    """Create sites that are not idempotent: `gh release create` with no ensure-release.sh above it."""
+    out = []
+    for rel in files:
+        path = os.path.join(root, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if 'gh release create' in line and not line.strip().startswith('#'):
+                if 'ensure-release.sh' not in '\n'.join(lines[max(0, i - 6):i + 1]):
+                    out.append((rel, i + 1))
+    return out
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
@@ -128,6 +146,30 @@ def main(argv):
               'and create only on 4. A 403 read as "absent" is how a tag ends up carrying two releases.')
         return 1
     print('PASS: every release guard can tell "absent" from "could not read", and only a literal not-found creates')
+
+    # The second half: a create that is correct but not idempotent. Two legs of one cut run at the same
+    # time, so ask-then-create can still make the empty twin. Counted, printed every run, and it may only
+    # shrink - a new one is the day it is written, not the day it loses a run.
+    import json as _json
+    base_path = os.path.join(HERE, 'release-create-baseline.json')
+    try:
+        baseline = _json.load(open(base_path, encoding='utf-8')).get('ask_then_create', 0)
+    except (OSError, ValueError):
+        print('COULD-NOT-RUN: tools/ci/release-create-baseline.json could not be read, so the ask-then-create count has nothing to compare against')
+        return 3
+    sites = ask_then_create(ROOT, files)
+    print('ask-then-create: %d create site(s) that are not idempotent, baseline %d (may only shrink)'
+          % (len(sites), baseline))
+    if len(sites) > baseline:
+        for rel, line in sites[:20]:
+            print('FAIL: %s:%d creates a release without tools/release/ensure-release.sh' % (rel, line))
+        print('FAIL: %d ask-then-create site(s) is more than the %d recorded. Call '
+              'tools/release/ensure-release.sh: two legs of one cut run at the same time, and a create '
+              'that loses the race must not make a second release.' % (len(sites), baseline))
+        return 1
+    if len(sites) < baseline:
+        print('note: %d site(s) converted since the baseline; lower it to %d in the same commit'
+              % (baseline - len(sites), len(sites)))
     return 0
 
 
