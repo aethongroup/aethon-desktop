@@ -578,10 +578,19 @@ jobs:
       - name: Publish, then read the published file back
         if: ${{ inputs.publish == 'true' }}
         shell: bash
+        # One credential on this one step, not at job or workflow level: RELEASE_TOKEN is a classic PAT with
+        # repo+workflow on every repository, and this is the only step that needs it. The scoped workflow
+        # token cannot create a release here - it answers 403 "Resource not accessible by integration" on
+        # POST /releases from this job, while an identical contents:write declaration in
+        # prism-web-release.yml created a release minutes later, and the diff of the two files shows no
+        # workflow_call and no job-level permissions on this job, so nothing downgrades it. The narrow fix
+        # is a fine-grained token with Contents write on this repository alone; until that exists this step
+        # uses the PAT it already used before the switch, and the guard below fails loudly if it is absent.
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          [ -n "${GH_TOKEN}" ] || { echo "FAIL: RELEASE_TOKEN is not set, so this step has no credential that can create a release"; exit 1; }
           if [ "${{ steps.build.outputs.signed }}" != "release" ]; then
             echo "FAIL: refusing to publish a debug-signed APK"; exit 1
           fi
