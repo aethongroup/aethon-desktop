@@ -141,6 +141,12 @@ const repoBytes = Buffer.byteLength(repo, 'utf8');
 if (live === repo) {
   console.log(`MATCH: the deployed ${SCRIPT} script is byte-for-byte ${REPO_FILE} (${repoBytes} bytes)`);
   console.log(deployment.line);
+  // Two comparisons, printed separately, because they answer different questions and a reader who sees only
+  // the first will take it for the second: MATCH above means the repo FILE equals production, never that the
+  // tree's build equals production. The build side is measured by ident-console-deploy.yml, which runs the
+  // same wrangler --dry-run the deploy runs; this check has no bundler and does not guess.
+  const builtBy = String(((prov && prov.worker) || {}).built_by || '').split('.')[0] || '(not recorded)';
+  console.log(`tree vs live: NOT COMPARED HERE - this check compares the record file to live. The tree's bundle is compared by ident-console-deploy.yml (wrangler --dry-run). Record built_by: ${builtBy}`);
   process.exit(0);
 }
 
