@@ -1518,6 +1518,9 @@ jobs:
             # support question unanswerable. It exists for one case: this tag was published by accident
             # on 2026-12-11 before its first-install probe had run, and the re-cut replaces it.
             echo "REPLACING: ${{ matrix.tag }} already exists - uploading this build's assets over it and rewriting the notes"
+            # One plain line, in the notes a person reads, so someone holding the earlier file knows why
+            # theirs differs from the download. Not an apology: the fact.
+            printf '\nThis version was rebuilt and the file on this release was replaced on %s. A download taken before then is an earlier build with the same version number.\n' "$(date -u +%Y-%m-%d)" >> notes.md
             gh release upload ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --clobber
             gh release edit ${{ matrix.tag }} --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes-file notes.md
             echo "replaced the assets of ${{ matrix.tag }} with this build"
