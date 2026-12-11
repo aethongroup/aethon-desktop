@@ -28,8 +28,14 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'installer-strings.json')
 OUT = '/tmp/installer-out.json'
-WORKER = 'https://datum-tr.aethongroup.workers.dev/translate-instruct'
-MODEL = 'llama'
+# The default route is m2m100, for the reason recorded in tools/release/i18n_route.mjs: the instruct route
+# needs a second call for its backcheck and costs roughly fifteen times the neurons per short string, and a
+# fill that inherits it by not choosing it is how the account spent 76,400 neurons against a 10,000 free day.
+# --route instruct opts in for the cells m2m answers nothing for.
+INSTRUCT = '--route' in sys.argv and sys.argv[sys.argv.index('--route') + 1] == 'instruct'
+WORKER = ('https://datum-tr.aethongroup.workers.dev/translate-instruct' if INSTRUCT
+          else 'https://datum-tr.aethongroup.workers.dev/translate')
+MODEL = 'llama' if INSTRUCT else 'm2m100'
 
 # Scripts a target must actually use, for the tags where Latin letters in the answer mean it was not translated.
 # Only the tags whose script is unambiguous are listed: a wrong entry here would reject a correct translation.

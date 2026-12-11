@@ -1,6 +1,7 @@
 import fs from 'fs'; import vm from 'vm';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
+import { resolveRoute } from './i18n_route.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -9,8 +10,10 @@ const [,, name, dir, kind, budgetMin] = process.argv;
 // English and why, and every short-label result with its back-translation. Run it as a background job
 // with its own log file, not inside a two-minute shell call: the process outlives the shell and will
 // keep writing packs with no record if it is killed without being waited for.
+/* Read before anything uses it: the route label in the record below asks for --route. */
+const opt = (k) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : undefined; };
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
-const log = { product: name, date: '2026-12-10', route: 'datum-tr ' + (process.argv.includes('translate') ? '/translate m2m100' : '/translate-instruct llama-3.3-70b') + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
+const log = { product: name, date: '2026-12-10', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
   if (!fs.existsSync(p)) return null;
   if (kind === 'json') { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
@@ -28,12 +31,12 @@ const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
 // the one that has been filling the mainstream locales all along. `--locales` overrides the eighteen.
 // No option has a silent default: a run that was not told what to do says what it is doing instead of
 // doing something plausible. --route is required; --locales and --key print which branch they took.
-const opt = (k) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : undefined; };
-const route = opt('route');
-if (route !== 'instruct' && route !== 'translate') {
-  console.error('FAIL: --route instruct|translate is required; nothing was run');
-  process.exit(2);
-}
+/* The route comes from i18n_route.mjs, where the default lives. Absent --route this is m2m100, and the run
+   says which branch it took instead of doing something plausible: the expensive route is never inherited by
+   saying nothing. `--route translate` is the old spelling of m2m and still works. */
+const R = resolveRoute(opt('route'));
+const route = R.key === 'm2m' ? 'translate' : 'instruct';
+console.log(`route: ${R.label}${opt('route') ? '' : ' (the default; pass --route instruct to spend fifteen times more per string)'}`);
 const localesArg = opt('locales');
 const list = (localesArg || '').split(',').filter(Boolean);
 if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
