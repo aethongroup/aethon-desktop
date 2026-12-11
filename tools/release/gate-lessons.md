@@ -3,6 +3,15 @@
 Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
 produced a confident number that meant something other than what it looked like.
 
+## A refusal is not a measurement
+
+The rule this file keeps arriving at, so it goes first. `gh` declining to print a log, a tool exiting 3,
+a file that will not open, a page that answers 200 with a shell instead of the app - each is a state of
+the reader, not a fact about the subject. Folding it into "the thing I looked for is absent" answers a
+question nobody asked, and answers it confidently, which is worse than not answering. Every check that
+reads something owes three outcomes: it was there, it was not there, and the reading itself failed - and
+the third must never be spelled as the second.
+
 ## A gate that clears the log and then reads it is measuring its own housekeeping
 
 ORION 0.4.8, 2026-12-07. The safe-area check grepped logcat for the app's `insets status=` line, but
@@ -695,9 +704,7 @@ read: 37.3.10, pinned 37.3.10)` - there is no "of 3" in it. A matcher written fo
 [0-9]+` never fires, and a check whose matcher never fires reports nothing wrong with anything. Take the
 string from the source that writes it, or from a real log, never from memory of what it said.
 
-The general form: a refusal is not a measurement. `gh` declining to print a log, a tool exiting 3, a
-file that cannot be opened - each is a state of the reader, and a check that folds it into "the thing I
-was looking for is absent" has answered a question nobody asked.
+Both traps are cases of the rule at the top of this file.
 
 ## A job cannot read its own log, so a provenance check is a separate job
 
