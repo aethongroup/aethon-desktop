@@ -96,9 +96,19 @@ jobs:
             echo "SITE=$SITE" >> "$GITHUB_ENV"
           fi
           test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for $P"; exit 1; }
-          test -n "$WEBDIR" -a "$WEBDIR" != "null" || { echo "FAIL: products.json names no web tree for $P"; exit 1; }
-          test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
-          echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
+          # A local web tree is required only of a product that packs the page from this repository. A
+          # product that names a page source has none, on purpose: FORGE's copy was deleted on
+          # 2026-12-11 because it drifted in silence, and the step below clones aethongroup/forge and
+          # sets WEBDIR to that clone. Requiring a directory here for every product would have refused
+          # the next FORGE payload with "names no web tree" for a product whose page is not missing at all.
+          FROM_REPO=$(jq -r --arg p "$P" '.[$p].web.from.repo // empty' tools/release/products.json)
+          if [ -n "$FROM_REPO" ]; then
+            echo "$P: site $SITE, page from $FROM_REPO (no local copy, cloned below), desktop $DESKDIR"
+          else
+            test -n "$WEBDIR" -a "$WEBDIR" != "null" || { echo "FAIL: products.json names no web tree for $P and no page source either, so there is nothing to pack"; exit 1; }
+            test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
+            echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
+          fi
 
       - name: The page comes from the repository that owns it, at a named commit
         shell: bash
