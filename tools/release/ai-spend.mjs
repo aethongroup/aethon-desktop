@@ -81,7 +81,7 @@ export function neuronsFor(model, usage = {}) {
 /* The ledger is not a repo file: it grows with every call, it belongs to the machine that made the
    calls, and committing it would put a data file in the way of every lane. It lives beside the
    checkout instead, and AI_SPEND_LEDGER moves it. */
-const LEDGER = process.env.AI_SPEND_LEDGER
+export const LEDGER = process.env.AI_SPEND_LEDGER
   ? path.resolve(process.env.AI_SPEND_LEDGER)
   : path.join(os.homedir(), '.aethon', 'ai-spend.jsonl');
 

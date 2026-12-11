@@ -3,7 +3,7 @@ import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
-import { spend } from './ai-spend.mjs';
+import { spend, LEDGER } from './ai-spend.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -89,6 +89,26 @@ const onlyKey = opt('key');
 /* A value written without a record of where it came from is indistinguishable from one nobody checked, and
    the served gate counts those as an unsized limit. So a fill writes its own provenance as it writes the
    value: route, model and date, in the sidecar the product's gate already reads. */
+/* Refuse to start when the spend cannot be recorded. A route that can be spent without a row is the same
+   defect as a deploy that cannot be traced to a commit: at 05:10 the account's whole daily allowance went
+   to a second translation worker (aethon-translate, driven by the rooms app lane's fill) and no ledger
+   row existed to say so, which is why two cells sat red for four hours while nobody could name the
+   spender. The preflight books a zero-cost row and reads it back; if the row is not there, nothing is
+   sent. It costs nothing and it fails before the first string, not after the last. */
+(function preflight() {
+  if (process.argv.includes('--no-spend-check')) { console.error('WARNING: --no-spend-check given, so this run can spend the shared allowance without recording it'); return; }
+  const row = spend({ product: name.toLowerCase(), route: 'i18n-fill-preflight', model: 'none', inTokens: 0, outTokens: 0, ok: true, note: 'preflight: proves the ledger is writable before any string is sent' });
+  let back = null;
+  try {
+    const lines = fs.readFileSync(LEDGER, 'utf8').trim().split('\n');
+    back = JSON.parse(lines[lines.length - 1]);
+  } catch (e) { back = null; }
+  if (!back || back.ts !== row.ts || back.route !== 'i18n-fill-preflight') {
+    console.error('COULD-NOT-RUN: the spend ledger at ' + LEDGER + ' is not writable, so this fill would spend the account\'s shared allowance with no record of it');
+    console.error('  fix the path or its permissions, or set AI_SPEND_LEDGER; do not pass --no-spend-check to get past this');
+    process.exit(3);
+  }
+})();
 const provFile = opt('provenance');
 const prov = provFile ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
 if (provFile) console.log('provenance: ' + provFile);
