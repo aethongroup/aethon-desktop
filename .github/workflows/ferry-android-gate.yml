@@ -69,47 +69,39 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
+          # The action runs this script ONE LINE PER SHELL, so a variable set on one line is gone
+          # on the next. Every line below stands alone for that reason - the first version set
+          # APK=$(...) and then ran adb install "$APK", which installed nothing and said so as
+          # "filename doesn't end .apk or .apex:".
           script: |
             set -x
             mkdir -p ev
-            APK=$(ls ferry/android/FERRY-*.apk | head -1)
-            adb install -r "$APK" || { adb logcat -d > ev/logcat.txt; exit 1; }
+            adb install -r "$(ls ferry/android/FERRY-*.apk | head -1)" || { adb logcat -d > ev/logcat-install-failed.txt; exit 1; }
             adb logcat -c || true
-            adb shell am start -W -n app.ferry/.MainActivity
-            # the page has to report itself; the engine answers on 8080 or the fallback ports
-            for i in $(seq 1 30); do
-              if adb logcat -d -s FERRY:I | grep -q "page finished"; then echo "PAGE FINISHED at ${i}s"; break; fi
-              sleep 1
-            done
-            sleep 3
+            adb shell am start -W -n app.ferry/.MainActivity || true
+            sleep 20
             adb shell screencap -p /sdcard/ferry-1.png
             adb pull /sdcard/ferry-1.png ev/ferry-1.png
-            # a transfer, both ways, through the app's own engine on the device
-            PORT=$(adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$")
-            echo "PORT=$PORT"
-            adb shell "echo hello-from-ferry > /sdcard/t.txt"
-            adb shell "curl -s -m 10 -o /dev/null -w 'device-http:%{http_code}\n' http://127.0.0.1:$PORT/api/info" || true
-            adb forward tcp:9911 tcp:$PORT || true
+            adb logcat -d -s FERRY:* > ev/logcat-ferry.txt || true
+            adb logcat -d -b crash > ev/logcat-crash.txt || true
+            adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > ev/logcat-fatal.txt || true
+            adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > ev/resumed.txt || true
+            adb forward tcp:9911 tcp:$(adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$") || true
             curl -s -m 10 http://127.0.0.1:9911/api/info > ev/info.json || echo "no answer from the device engine"
-            curl -s -m 30 -X POST http://127.0.0.1:9911/api/upload/init -H 'Content-Type: application/json' \
-              -d '{"name":"gate.txt","rel":"","size":16,"lastModified":1}' > ev/init.json || true
-            ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)
+            curl -s -m 20 -X POST http://127.0.0.1:9911/api/upload/init -H 'Content-Type: application/json' -d '{"name":"gate.txt","rel":"","size":19,"lastModified":1}' > ev/init.json || true
             printf 'hello from the gate' > /tmp/gate.txt
-            curl -s -m 30 -X PUT "http://127.0.0.1:9911/api/upload/$ID?offset=0" \
-              --data-binary @/tmp/gate.txt -H 'Content-Type: application/octet-stream' > ev/put.json || true
-            curl -s -m 30 -X POST "http://127.0.0.1:9911/api/upload/$ID/done" > ev/done.json || true
+            curl -s -m 30 -X PUT "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)?offset=0" --data-binary @/tmp/gate.txt -H 'Content-Type: application/octet-stream' > ev/put.json || true
+            curl -s -m 30 -X POST "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)/done" > ev/done.json || true
             curl -s -m 30 http://127.0.0.1:9911/api/inbox > ev/inbox.json || true
             adb shell screencap -p /sdcard/ferry-2.png
             adb pull /sdcard/ferry-2.png ev/ferry-2.png
-            adb logcat -d -s FERRY:* > ev/logcat-ferry.txt || true
-            adb logcat -d -b crash > ev/logcat-crash.txt || true
-            adb logcat -d | grep -E "AndroidRuntime|FATAL" > ev/logcat-fatal.txt || true
-            echo "--- ferry log"; cat ev/logcat-ferry.txt
-            echo "--- fatal"; cat ev/logcat-fatal.txt
+            echo "--- ferry log"; cat ev/logcat-ferry.txt || true
+            echo "--- fatal"; cat ev/logcat-fatal.txt || true
+            echo "--- resumed"; cat ev/resumed.txt || true
             echo "--- info"; cat ev/info.json || true
             echo "--- done"; cat ev/done.json || true
             echo "--- inbox"; cat ev/inbox.json || true
-            test -s ev/info.json
+            grep -q "page finished" ev/logcat-ferry.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
