@@ -213,8 +213,28 @@ jobs:
           # a failure prints the status and the body instead of a sentence that names neither.
           API="https://api.github.com/repos/$GITHUB_REPOSITORY"
           AUTH="Authorization: Bearer $GH_TOKEN"
-          REL=$(curl -sSL -H "$AUTH" -H 'Accept: application/vnd.github+json' "$API/releases/tags/$TAG")
-          echo "$REL" | jq -e .id >/dev/null || { echo "FAIL: could not read release $TAG: $(echo "$REL" | head -c 300)"; exit 1; }
+          # A read of this release can be refused by the installation's API limit rather than by anything
+          # about the payload: run 48736201110 failed here with "API rate limit exceeded for installation"
+          # at 07:28:45Z, four minutes after six other lanes started their workflows. A rate limit is not a
+          # verdict on the payload, so it is waited out and, if it never clears, named as itself.
+          read_release() {
+            local body code try wait
+            for try in 1 2 3 4 5 6 7 8; do
+              body=$(curl -sS -H "$AUTH" -H 'Accept: application/vnd.github+json' -w '\n%{http_code}' "$API/releases/tags/$TAG")
+              code=$(printf '%s' "$body" | tail -1)
+              body=$(printf '%s' "$body" | sed '$d')
+              if printf '%s' "$body" | jq -e .id >/dev/null 2>&1; then printf '%s' "$body"; return 0; fi
+              if [ "$code" = "403" ] || [ "$code" = "429" ] || printf '%s' "$body" | grep -qi 'rate limit'; then
+                wait=$(( try * 15 ))
+                echo "RATE LIMITED reading $TAG (HTTP $code, attempt $try of 8): waiting ${wait}s for the installation limit to reset"
+                sleep "$wait"; continue
+              fi
+              echo "FAIL: could not read release $TAG (HTTP $code): $(printf '%s' "$body" | head -c 300)"; return 1
+            done
+            echo "RATE LIMITED: the installation's API limit did not clear after 8 attempts, so $TAG was never read. This says nothing about the payload."
+            return 1
+          }
+          REL=$(read_release) || exit 1
           fetch_asset() {
             local name="$1" url code
             url=$(echo "$REL" | jq -r --arg n "$name" '.assets[] | select(.name==$n) | .url')
