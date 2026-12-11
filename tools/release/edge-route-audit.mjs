@@ -142,6 +142,34 @@ const pagesDiffers = rows.filter((r) => r.pages.url && r.worker.url && r.pages.u
 const pagesSilent = rows.filter((r) => !r.pages.url);
 const pagesAgreesWorkerButNotFeed = rows.filter((r) => r.pages.url && r.worker.url && r.pages.url === r.worker.url && r.worker.url !== r.expected);
 
+// A machine-readable form, for whoever wants to act on this without scraping a log. The audit itself
+// still never refuses: a consumer decides what a difference means for its own gate.
+const report = {
+  generated_at: new Date().toISOString(),
+  worker_host: WORKER,
+  pages_host: PAGES,
+  expected_source: redirectsPath,
+  routes_in_feed: routes.length,
+  routes_read: rows.length,
+  worker: {
+    agree: rows.length - workerDiffers.length - workerSilent.length,
+    differ: workerDiffers.length,
+    silent: workerSilent.length,
+    differs: workerDiffers.map((r) => ({ route: r.route, worker: r.worker.url, expected: r.expected, worker_tag: r.workerTag, expected_tag: r.expectedTag })),
+  },
+  pages: {
+    agree: rows.length - pagesDiffers.length - pagesSilent.length,
+    differ: pagesDiffers.length,
+    silent: pagesSilent.length,
+    differs: pagesDiffers.map((r) => ({ route: r.route, pages: r.pages.url, worker: r.worker.url, pages_tag: r.pagesTag, worker_tag: r.workerTag })),
+  },
+  agree_with_each_other_but_not_the_feed: pagesAgreesWorkerButNotFeed.map((r) => r.route),
+};
+if (process.argv.includes('--json')) {
+  console.log(JSON.stringify(report, null, 2));
+  flushSummary();
+  process.exit(0);
+}
 say(`edge route audit: ${rows.length} of ${routes.length} /latest route(s), read ${new Date().toISOString()}`);
 say('');
 say(`READ FROM: ${WORKER}   (the Worker, resolves live)`);
