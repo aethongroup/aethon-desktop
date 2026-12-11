@@ -34,7 +34,17 @@ const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
   : join('tools', 'release', 'baselines', 'i18n-english-words',
       DIR.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
 /* Not locale packs: release metadata that happens to sit beside them. */
-const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance']);
+/* brand-debt.json is the brand-name translation debt record: a note, a generator, two counts. Its
+   prose is English by design and the brand gate, not this one, owns what it lists. */
+/* origin.json is the record of where the machine-made packs came from (a note, a rule, a per-locale
+   count), written in English on purpose like provenance.json. Its prose was being read as three
+   half-translated UI strings and failing the pass on text no interface ever shows. */
+/* folder-seeds is not a language pack: tools/i18n/gen-folder-seeds.mjs writes it as
+   `window.LUCID_FOLDER_SEEDS = {...}` (a folder index), so the pack shape this scan requires
+   (`X['xx-XX'] = {...}`) does not apply and reading it as one threw "not a keyed object literal".
+   That threw on the served directory and left this gate red for a file that was never a pack.
+   Skipped by name, and the selftest plants one to keep the skip narrow and visible. */
+const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance', 'folder-seeds', 'origin', 'brand-debt']);
 
 /* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
    gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
@@ -191,15 +201,20 @@ if (flag('selftest')) {
     + JSON.stringify({ 'Comment': 'Kopiere to the file' }, null, 1)
     + ";\n/* EONP is a protocol name, so its value is EONP in every language */\n");
   writeFileSync(join(tmp, 'zz-ZZ.js'), "window.LUCIDTR = notAnObject;\n");
+  /* The generated folder index, in the shape gen-folder-seeds.mjs actually writes it. It must not
+     land in unreadable and must not be counted as a pack, or the served directory stays red. */
+  writeFileSync(join(tmp, 'folder-seeds.js'), "window.LUCID_FOLDER_SEEDS = {\"Chats\":\"Chats\"};\n");
   const shape = scanPacks(tmp);
   const readTrailingComment = shape.hits.some(h => h.code === 'yy-YY' && h.key === 'Comment');
   const namedUnreadable = shape.unreadable.length === 1 && /zz-ZZ\.js/.test(shape.unreadable[0]);
   const counted = shape.files === 3 && shape.packs === 2;
-  const shapesOk = readTrailingComment && namedUnreadable && counted;
+  const seedsSkipped = !shape.unreadable.some(u => /folder-seeds/.test(u));
+  const shapesOk = readTrailingComment && namedUnreadable && counted && seedsSkipped;
   console.log('SELFTEST ' + (shapesOk ? 'PASS' : 'FAIL') + ': a pack with a comment after the object must be '
     + 'read and flagged, an unreadable pack must be named and not silently skipped, and the counts must say '
     + 'so; got read ' + shape.packs + ' of ' + shape.files + ' file(s), unreadable ' + JSON.stringify(shape.unreadable)
-    + ', trailing-comment pack flagged ' + readTrailingComment);
+    + ', trailing-comment pack flagged ' + readTrailingComment
+    + ', generated folder-seeds.js skipped ' + seedsSkipped);
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
   if (!caught || !shapesOk) process.exit(1);
 }
