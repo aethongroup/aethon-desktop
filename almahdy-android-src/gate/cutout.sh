@@ -52,8 +52,24 @@ sleep 3
 adb exec-out screencap -p > "$EV/almahdy-cutout-full.png" 2>/dev/null || true
 adb logcat -d -s ALMAHDY:I > /tmp/cutout-log.txt 2>/dev/null || true
 grep "insets status=" /tmp/cutout-log.txt | tail -2 || true
+# The whole safe-area line is checked by the shared assert, not by two fields pulled out of it here.
+# Until 11 Dec 2026 this gate read only cutoutTop and padBottom, so the line the assert was written
+# for - statusTop=63 with padTop=0, the status bar overlapping the page - passed it without a word.
+# The assert also answers NOT MEASURED when the app logged no line at all, which is not a pass.
+# The latest line is the one that describes the screen being photographed; earlier lines are the
+# inset changes during launch.
+grep "insets status=" /tmp/cutout-log.txt | tail -1 > /tmp/cutout-insets.txt || true
+python3 tools/release/android_insets_assert.py /tmp/cutout-insets.txt
+RC=$?
+if [ "$RC" -eq 2 ]; then
+  echo "NOT MEASURED: the app logged no safe-area line, so nothing here proves the page clears the status bar"
+  exit 2
+fi
+if [ "$RC" -ne 0 ]; then
+  echo "FAIL: the app's own safe-area line does not match the insets (the assert above names which)"
+  exit 1
+fi
 CT=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
-PB=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
-echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
+echo "cutout reserved at the top: ${CT:-0}px - used by the pixel check below; the padding rule is the assert above"
 python3 almahdy-android-src/gate/cutout.py "$EV/almahdy-cutout-full.png" "${CT:-0}" "$EV" || exit 1
 ls -l "$EV"/*.png | head
