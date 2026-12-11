@@ -1048,7 +1048,15 @@ jobs:
           set -e
           # On the release, not in this run's artifacts: a run that only finishes one platform still has to
           # find the probe the Windows leg wrote, and a person can read this one without an Actions login.
-          if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-probe.log' -D probe 2>/dev/null; then
+          # The download's own message is kept. Discarding it is how "the asset is not there" and "the
+          # download was refused" became the same sentence: on 11 December this said EON's release carried
+          # no probe log while the log was sitting on the release as an asset.
+          dl=$(gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-probe.log' -D probe 2>&1) || {
+            echo "COULD-NOT-RUN: downloading the probe log from $TAG failed, and gh said: $dl"
+            echo "      A probe log that is absent and a download that was refused are different facts; nothing is published either way."
+            exit 3
+          }
+          if ! ls probe/*.log >/dev/null 2>&1; then
             echo "no probe result: $TAG carries no -windows-probe.log, so the twenty-first-install probe never ran for these bytes and nothing is published"
             exit 3
           fi
@@ -1336,10 +1344,13 @@ jobs:
     runs-on: ubuntu-latest
     # 15: five route reads, each of which may warm a 600-second cache, plus the assets themselves.
     timeout-minutes: 15
-    # Read only. This job downloads the published assets to compare their bytes against what the
-    # routes serve, and writes nothing anywhere - not the release, not the feed, not a tag.
+    # This job downloads the published assets to compare their bytes against what the routes serve, and
+    # writes nothing anywhere - not the release, not the feed, not a tag. It nevertheless needs
+    # contents: write, because a DRAFT release is invisible to a read-only token: on 11 December this job
+    # read a draft, got 404 and reported "does not exist" about a release that existed with every asset on
+    # it. The permission is here to see, not to write.
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1396,7 +1407,7 @@ jobs:
           # has no routes, and that is its own sentence rather than a route failure.
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName > "$RUNNER_TEMP/rel.json" 2> "$RUNNER_TEMP/rel.err"; then
             if grep -qiE 'release not found|HTTP 404' "$RUNNER_TEMP/rel.err"; then
-              echo "FAIL: $TAG does not exist, so it is not public and it has no routes to check. The job that publishes it did not finish, and nothing was made public."
+              echo "FAIL: $TAG does not exist, or this token cannot see it - a draft is invisible to a read-only token, so absence is not established here. Nothing is public and no route was checked."
               exit 1
             fi
             echo "COULD-NOT-RUN: $TAG could not be read ($(head -1 "$RUNNER_TEMP/rel.err")), so whether it is public, and what its routes serve, was not measured."
