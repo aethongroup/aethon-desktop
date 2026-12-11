@@ -94,7 +94,11 @@ const onlyKey = opt('key');
    to a second translation worker (aethon-translate, driven by the rooms app lane's fill) and no ledger
    row existed to say so, which is why two cells sat red for four hours while nobody could name the
    spender. The preflight books a zero-cost row and reads it back; if the row is not there, nothing is
-   sent. It costs nothing and it fails before the first string, not after the last. */
+   sent. It costs nothing and it fails before the first string, not after the last.
+   Proving it: use a normal temp path made unwritable (a regular file where a directory is expected), not
+   /proc. Node's mkdirSync with recursive:true hangs on a /proc path instead of failing, so a guard tested
+   only that way looks broken when it is working -- it cost an hour of my night to learn which of the two
+   was wrong. */
 (function preflight() {
   if (process.argv.includes('--no-spend-check')) { console.error('WARNING: --no-spend-check given, so this run can spend the shared allowance without recording it'); return; }
   const row = spend({ product: name.toLowerCase(), route: 'i18n-fill-preflight', model: 'none', inTokens: 0, outTokens: 0, ok: true, note: 'preflight: proves the ledger is writable before any string is sent' });
