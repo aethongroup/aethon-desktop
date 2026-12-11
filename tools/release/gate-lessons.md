@@ -669,9 +669,12 @@ them was found by reading the code - each was found by a real release failing:
 - `tree-version.sh` refused a product whose entry `products.json` does not have, while its own header
   promised that case as a SKIP, so three products could not publish at all (779b71ef).
 
-What they have in common is not a module: it is that each gate had a path it could not execute, and a path
-that cannot execute reads exactly like a path that passed. The swallowed `||` only fails on a tag that does
-not exist yet. The prefix only misbehaves on the tag shape that lane uses and no other. The refusal only
-fires on a product whose entry is missing, and every product tested so far had one. A gate is only as good
-as the fixture that puts it on its unwatched branch - which is why each fix landed with the case that
-fails against the old code, not merely a case that passes against the new one.
+What they have in common is not a module: it is that each gate had a path it could not execute, and **a path
+that cannot execute reads exactly like a path that passed.** The swallowed `||` only fails on a tag that
+does not exist yet. The prefix only misbehaves on the tag shape that lane uses and no other. The refusal only
+fires on a product whose entry is missing, and every product tested so far had one.
+
+And the rule that follows, which is how these got found rather than how they got fixed: **each fix lands with
+the case that fails against the old code, not merely a case that passes against the new one.** A fixture that
+only proves the new path is shaped like the one lane that works - which is exactly how the payload prefix
+survived: its self-test exercised numeric counters, the one tag shape that functioned.
