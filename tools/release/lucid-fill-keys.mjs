@@ -6,8 +6,13 @@
  * doing its job, not a reason to keep the literals.
  *
  * Resumable: a key a pack already has is never replaced, so running it again fills only what is
- * missing. A reply that is empty, identical to the English, or in the wrong script for the locale is
- * refused rather than written.
+ * missing. A reply that is empty, identical to the English, in the wrong script for the locale, missing a
+ * brand name, or missing a format token from the source is refused rather than written.
+ *
+ * A note for anything that removes cells rather than adding them: these packs are one line each, so a
+ * removal written per line deletes the whole pack. On 2026-12-11 a one-line removal took ar.js from 42KB to
+ * zero because the Arabic pack is a single line and it carried the key being dropped. A removal must refuse
+ * when the file has fewer lines than the cells it is about to delete, and it must be followed by the gate.
  *
  *   node tools/release/lucid-fill-keys.mjs --dir lucid-web/i18n --keys-file /tmp/keys.json [--limit 20]
  */
@@ -170,6 +175,16 @@ for (const f of files) {
     if (pat && !pat.test(out)) continue;
     const lost = lostName(res.in, out);
     if (lost) { console.log('brand  ' + code.padEnd(6) + 'kept English: the reply dropped the name ' + JSON.stringify(lost)); continue; }
+    /* Format tokens are not words and every check above is about words. m2m100 dropped {n} from
+       "Calls left today: {n}" in 71 of 75 locales - German came back "Anrufe verlassen heute:" - and
+       every check here passed it: not empty, not the English, right script, no brand name lost. The
+       result renders "Calls left today:" with no number, which is a broken string rather than a poor
+       translation. So the tokens must survive exactly: same set, same count, nothing invented. */
+    const tokens = (t) => (String(t).match(/\{[^{}]*\}/g) || []).sort().join(',');
+    if (tokens(res.in) !== tokens(out)) {
+      console.log('token  ' + code.padEnd(6) + 'dropped a format token: ' + JSON.stringify(res.in) + ' -> ' + JSON.stringify(out) + ' (kept ' + (tokens(out) || 'none') + ', needed ' + (tokens(res.in) || 'none') + ')');
+      continue;
+    }
     got.set(res.in, out);
   }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
