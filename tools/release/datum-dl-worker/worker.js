@@ -253,8 +253,17 @@ function githubAssetUrl(repo, tag, asset) {
   return "https://github.com/" + b.repo + "/releases/download/" + encodeURIComponent(b.tag) + "/" + enc(b.asset);
 }
 
-// The URL every route hands a client: our own /gh path, never GitHub's. What answers it can change
-// without moving a published string.
+// /version used to hand every client our own /gh path, on the argument that what answers a published
+// string can change without moving the string. The cost of that indirection turned out to be the whole
+// file: /gh streams the bytes through this Worker, so one in-app update of an 87 MB desktop build was
+// 87 MB of Worker traffic, on the path that runs without anyone awake. The row now names the GitHub
+// release asset itself, which redirects to the asset host and supports range requests there, so the
+// bytes never touch this Worker. Al-Hayat's updater already accepts exactly this shape
+// (github.com/<owner>/<repo>/releases/download/<tag>/<file>) and the other updaters take the url as
+// given, so no client needed a header this route was adding.
+//
+// Kept, not deleted: tools/release/derive-downloads.mjs imports this to build the feed's own rows, and
+// that file belongs to another lane. /version no longer calls it.
 function routerUrl(origin, repo, tag, asset) {
   var b = boundAsset(repo, tag, asset);
   if (!b) return null;
@@ -797,7 +806,7 @@ function rowFor(origin, repo, prod, pl, c) {
   var r = resolve(c.list, prefixes, pl);
   if (!r.rel) return { error: "no_asset", tag: r.sawTag ? r.sawTag.rel.tag : null };
   if (!r.asset) return { error: "no_asset", tag: r.rel.tag };
-  var url = routerUrl(origin, repo, r.rel.tag, r.asset);
+  var url = githubAssetUrl(repo, r.rel.tag, r.asset);
   // The release the asset was chosen in has a tag, so this cannot happen today. If it ever does, the
   // row says so instead of publishing a link that names a file and no release.
   if (!url) return { error: "unbound_asset", tag: r.rel.tag || null, file: r.asset || null, message: "the release this file was chosen in has no tag, so there is no link to publish" };
@@ -884,7 +893,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
-      url: routerUrl(origin, repo, r.rel.tag, r.asset),
+      url: githubAssetUrl(repo, r.rel.tag, r.asset),
       sha256: hex,
       sha256_url: hs ? origin + "/sha256/" + product + "/" + os : null,
       sha256_source: hs ? hs.kind : "none",

@@ -134,7 +134,11 @@ ok(latest.status === 302 && /stash-android-v1\.0\.13/.test(latest.location), '/l
 ok(/\/stash\.apk$/.test(latest.location), '/latest names the file inside the tag it chose', latest.location);
 const version = await ask('/version/stash/android');
 ok(version.status === 200 && version.json && version.json.tag === 'stash-android-v1.0.13', '/version/stash/android answers v1.0.13', version.status + ' ' + version.body.slice(0, 200));
-ok(version.json && version.json.url === ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk', '/version publishes the bound URL, not a bare name', (version.json && version.json.url) || '');
+/* The row names the GitHub release asset itself, not our /gh path. /gh streams the file through the
+   Worker, so an in-app update of a desktop build was 87 MB of Worker traffic on the path nobody is
+   watching; the asset URL redirects to GitHub's asset host and supports ranges there. This test
+   asserted the /gh shape until 11 December 2026. */
+ok(version.json && version.json.url === 'https://github.com/' + REPO + '/releases/download/stash-android-v1.0.13/stash.apk', '/version names the release asset, not a proxied path', (version.json && version.json.url) || '');
 const sha = await ask('/sha256/stash/android');
 ok(sha.body.includes(B), '/sha256/stash/android answers the v1.0.13 digest', sha.status + ' ' + sha.body.slice(0, 200));
 ok(!sha.body.includes(A), '/sha256/stash/android never answers the v1.0.12 digest', sha.body.slice(0, 200));
