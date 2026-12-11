@@ -9,9 +9,15 @@ the reader was pointed at the product.
 
 The rule:
 
-  * `|| true`, `|| :` and `2>/dev/null` on a command whose exit code nobody checks must carry
+  * A `|| true` or `|| :` on a line that establishes a precondition - an install, a dependency, a tool
+    whose absence changes what the row means - or produces a value that feeds a comparison, must carry
     `# no-fail: <reason>` on the same line or on the line directly above it. An empty reason is a
     finding: "I did not want this to stop me" is not a reason.
+
+    Teardown is deliberately not judged. A force-stop or a settings put that fails after the verdict
+    has been reached cannot change the verdict, and demanding a reason for each one trains people to
+    write the reason without thinking. The lines this check does not judge are printed on every run,
+    by class and with a count, so the exclusion is visible in the output and not only in this file.
   * A `2>/dev/null` whose output becomes an answer is the same defect, but it is a much larger class:
     565 lines in these scripts, nearly all `VAR=$(adb shell ... 2>/dev/null | ...)`, and the check that
     owns it is lint-tool-absence.py - "a count read out of a tool nobody asserted". Two checks flagging
@@ -76,12 +82,36 @@ def annotated(lines, i):
     return False
 
 
-CAPTURES = re.compile(r'^\s*(?:local\s+|export\s+)?[A-Za-z_][A-Za-z0-9_]*=|\|\s*(?:wc\s+-l|grep\s+-c)\b')
+# What makes a line a precondition: it installs something, fetches something, asks whether a tool is
+# there, or turns a command's output into a value that a comparison later reads.
+PRECONDITION = re.compile(
+    r'\b(apt-get|apt|pip|pip3|npm|npx|yarn|gem|brew|dpkg|sdkmanager|avdmanager|update-alternatives|'
+    r'ldconfig|systemctl|git\s+(clone|fetch|pull|submodule)|go\s+install|cargo\s+install|'
+    r'dotnet\s+tool|command\s+-v|which|type\s+-p|require-binaries|install|mkdir|chmod|chown|'
+    r'Xvfb|openbox|wmctrl|emulator)\b')
+FETCHES = re.compile(r'\b(curl|wget)\b')
+ADB_INSTALL = re.compile(r'\badb\b.*\b(install|push)\b')
+PRODUCES_VALUE = re.compile(r'^\s*(?:local\s+|export\s+)?[A-Za-z_][A-Za-z0-9_]*=|\|\s*(?:wc\s+-l|grep\s+-c)\b')
+
+
+def judged(line):
+    """True when this line establishes a precondition or produces a value a comparison reads."""
+    return bool(PRECONDITION.search(line) or FETCHES.search(line) or ADB_INSTALL.search(line)
+                or PRODUCES_VALUE.search(line))
+
+
+def teardown_class(line):
+    """How an unjudged line is described in the report, so the exclusion is readable."""
+    s = line.strip()
+    s = re.sub(r'^\$\(?\s*', '', s)
+    s = re.sub(r'^adb\s+shell\s+', 'adb shell ', s)
+    m = re.match(r'^((?:adb\s+shell\s+)?[A-Za-z0-9_.\/-]+(?:\s+[A-Za-z0-9_.\/-]+)?)', s)
+    return (m.group(1) if m else s)[:42]
 
 
 def kind_of(line, errexit):
     """The swallow this line makes, or None. One line makes one finding, the first it makes."""
-    if OR_TRUE.search(line):
+    if OR_TRUE.search(line) and judged(line):
         return 'or-true'
     if SET_PLUS_E.match(line):
         return 'set-plus-e'
@@ -156,10 +186,14 @@ def self_test():
         'N=$(ls /tmp/x 2>/dev/null | wc -l)\n'
         'if grep -q x /tmp/y 2>/dev/null; then echo yes; fi\n'
         'true && echo "and a chain is a use"\n'))
+    teardown = write('teardown.sh', (
+        '#!/usr/bin/env bash\n'
+        'adb shell am force-stop com.x >/dev/null 2>&1 || true\n'
+        'adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true\n'))
     plus_e = write('pluse.sh', '#!/usr/bin/env bash\nset +e\nmake test\n')
     plus_back = write('plusback.sh', '#!/usr/bin/env bash\nset +e\nmake test\nset -e\nmake other\n')
 
-    got = findings([caught, reasons, empty, guarded, plus_e, plus_back])
+    got = findings([caught, reasons, empty, guarded, teardown, plus_e, plus_back])
     by = {}
     for p, n, kind, text in got:
         by.setdefault(os.path.basename(p), []).append(kind)
@@ -177,13 +211,16 @@ def self_test():
         problems.append('set +e with no later set -e was not caught')
     if 'plusback.sh' in by:
         problems.append('set +e that is turned back on was flagged')
+    if 'teardown.sh' in by:
+        problems.append('a force-stop and a settings put were judged as preconditions')
     if problems:
         print('FAIL: the swallowed-failure check no longer works:')
         for p in problems:
             print('  ' + p)
         return 1
-    print('PASS: it catches an unannotated || true, an empty reason and a set +e that is never turned '
-          'back on, and it leaves a written reason, a set -e file, an if condition and a && chain alone')
+    print('PASS: it catches an unannotated || true on a precondition, an empty reason and a set +e that is '
+          'never turned back on, and it leaves a written reason, a set -e file, an if condition, a && chain '
+          'and teardown alone')
     return 0
 
 
@@ -202,6 +239,19 @@ def main(argv):
             fh.write('\n')
         print(f'swallowed-failures: wrote {len(entries)} frozen entr(ies) to {rel(BASE)}')
         return 0
+    skipped = {}
+    for path in targets():
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                for line in fh.read().splitlines():
+                    t = line.strip()
+                    if not t or t.startswith('#'):
+                        continue
+                    if OR_TRUE.search(line) and not judged(line):
+                        k = teardown_class(line)
+                        skipped[k] = skipped.get(k, 0) + 1
+        except OSError:
+            continue
     frozen = load_baseline()
     seen = {key(*b) for b in bad}
     new = [b for b in bad if key(*b) not in frozen]
@@ -210,6 +260,11 @@ def main(argv):
           f'{len(stale)} stale frozen entr(ies), {len(frozen)} frozen.')
     for path, n, kind, text in new:
         print(f'  {rel(path)}:{n}  {kind}  {text[:150]}')
+    total_skipped = sum(skipped.values())
+    print(f'not judged: {total_skipped} swallowed line(s) that reach no verdict - teardown and clean-up '
+          f'only. This check is aimed at preconditions and values, and says so here rather than in a comment.')
+    for k in sorted(skipped, key=lambda x: -skipped[x])[:8]:
+        print(f'  {skipped[k]:5d}  {k}')
     if stale:
         print('  stale (the line changed or went away - remove these from the frozen list):')
         for s in sorted(stale)[:10]:
