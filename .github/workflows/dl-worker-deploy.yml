@@ -69,7 +69,23 @@ jobs:
             echo "FAIL: the repo secret DL_ROUTER_GH_TOKEN is empty or unset, so the worker would keep making anonymous GitHub calls"
             exit 1
           fi
-          printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
+          # Cloudflare refuses a secret edit while the Worker has a version that was never deployed:
+          # "Secret edit failed. You attempted to modify a secret, but the latest version of your Worker
+          # isn't currently deployed." That stopped every deploy of this worker from 00:56 on - run
+          # 48685920758 and run 48688110530 both died here, before the deploy step, so the repair to the
+          # door could not reach production at all. When that is the error, deploy the pending version
+          # once and retry the secret; any other failure is reported as it is.
+          if ! printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN 2>/tmp/secret-put.log; then
+            if grep -q "isn't currently deployed" /tmp/secret-put.log; then
+              echo "the worker has a version that was never deployed, so Cloudflare refuses the secret until it is; deploying it once and retrying"
+              npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -8
+              printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
+            else
+              sed -n '1,20p' /tmp/secret-put.log
+              echo "FAIL: the worker secret could not be set, and not because of an undeployed version"
+              exit 1
+            fi
+          fi
           echo "GH_TOKEN is set on the worker (the value is not printed anywhere)"
 
       - name: Generate the router's static /latest rules from the feed
