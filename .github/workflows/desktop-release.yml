@@ -562,7 +562,8 @@ jobs:
         run: |
           $setup = @(Get-ChildItem "work/app/dist" -Filter *.exe | Where-Object { $_.Name -notlike "*uninstall*" })[0]
           if (-not $setup) { Write-Host "FAIL: no installer to probe"; exit 1 }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer $setup.FullName -Attempts 20 -ProductName $env:PRODUCT
+          $ver = (Get-Content "work/app/package.json" -Raw | ConvertFrom-Json).version
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer $setup.FullName -Attempts 20 -ProductName $env:PRODUCT -ExpectVersion $ver 2>&1 | Tee-Object -FilePath probe.log
           exit $LASTEXITCODE
 
       - name: Publish the Windows installer
@@ -591,7 +592,12 @@ jobs:
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt"
+          # The probe's own log goes on the release beside the installer. It is the evidence a person can read
+          # without an Actions login, and it is what the finalize job checks before the release goes public -
+          # across runs, so a run that only finishes Linux still finds the probe the Windows leg wrote.
+          cp "$GITHUB_WORKSPACE/probe.log" "$PRODUCT-$VERSION-windows-probe.log"
+          tail -1 "$PRODUCT-$VERSION-windows-probe.log"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$PRODUCT-$VERSION-windows-probe.log"
           # The note is written now, from the payload that is on the release, not at create time from the
           # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
           # said nur-web-v87, because the note was written once by the first attempt and every later run
@@ -831,6 +837,25 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      # The finalize job runs with always(), so before this step a probe that never ran left nothing in the
+      # way and a release could go public on bytes nobody had installed. A publish must require a probe
+      # result, not tolerate its absence: no artifact is exit 3 and the words "no probe result".
+      - name: The probe result for these bytes, before anything is published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # On the release, not in this run's artifacts: a run that only finishes one platform still has to
+          # find the probe the Windows leg wrote, and a person can read this one without an Actions login.
+          if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-windows-probe.log' -D probe 2>/dev/null; then
+            echo "no probe result: $TAG carries no -windows-probe.log, so the twenty-first-install probe never ran for these bytes and nothing is published"
+            exit 3
+          fi
+          ls probe
+          cat probe/*.log
+          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/*.log \
+            || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
+          echo "probe result held: every attempt installed and none crashed"
       - name: Publish only when every platform's assets are on the release
         env:
           GH_TOKEN: ${{ github.token }}
