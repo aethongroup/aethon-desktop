@@ -1,0 +1,249 @@
+name: Policies - deploy the three app privacy pages to datum-policies
+# The three pages a store listing needs a URL for: PRISM, LUCID and EON. Until 11 December only
+# IDENT had one, and /prism, /lucid and /eon answered 404.
+#
+# Each page is carried here gzip+base64 with its sha256, because the bytes that get deployed are the
+# bytes that were written and reviewed: the job decodes them, hashes them, refuses to continue unless
+# the hash matches, and only then deploys. A paste that lost a line fails here instead of publishing a
+# truncated policy.
+#
+# The deploy does not touch the root page. IDENT's policy stays at / and is copied out of the live site
+# into the deploy directory first, so this job cannot quietly replace it.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'build and verify the pages, do not deploy'
+        required: false
+        default: 'false'
+        type: string
+permissions:
+  contents: read
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-policies
+  SITE: https://datum-policies.pages.dev
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Write the prism page and prove its bytes
+        run: |
+          set -euo pipefail
+          mkdir -p site/prism
+          tr -d ' ' <<'B64' | base64 -d | gunzip > site/prism/index.html
+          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
+          Na1t/tH2vzvXUjHFHQAA
+          B64
+          GOT=$(sha256sum site/prism/index.html | cut -d' ' -f1)
+          echo "--- prism: $(stat -c%s site/prism/index.html) bytes, sha256 $GOT"
+          test "$GOT" = "57dd3c8dfb680f993fbbcb81c122840d15285780ac2ddda64c275674994cd4b7" || { echo "FAIL: the prism page decoded to $GOT, not 57dd3c8dfb680f993fbbcb81c122840d15285780ac2ddda64c275674994cd4b7 (7621 bytes) - the bytes in this workflow are not the page that was written"; exit 1; }
+          grep -q "privacy policy" site/prism/index.html || { echo "FAIL: the prism page does not read as a policy"; exit 1; }
+
+      - name: Write the lucid page and prove its bytes
+        run: |
+          set -euo pipefail
+          mkdir -p site/lucid
+          tr -d ' ' <<'B64' | base64 -d | gunzip > site/lucid/index.html
+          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
+          KP8U7L/7w6fNGyYAAA==
+          B64
+          GOT=$(sha256sum site/lucid/index.html | cut -d' ' -f1)
+          echo "--- lucid: $(stat -c%s site/lucid/index.html) bytes, sha256 $GOT"
+          test "$GOT" = "463ec40ca3c3a4e73940823858a7f5fb7460248f1c9af6ace43e71d5c30ee79e" || { echo "FAIL: the lucid page decoded to $GOT, not 463ec40ca3c3a4e73940823858a7f5fb7460248f1c9af6ace43e71d5c30ee79e (9755 bytes) - the bytes in this workflow are not the page that was written"; exit 1; }
+          grep -q "privacy policy" site/lucid/index.html || { echo "FAIL: the lucid page does not read as a policy"; exit 1; }
+
+      - name: Write the eon page and prove its bytes
+        run: |
+          set -euo pipefail
+          mkdir -p site/eon
+          tr -d ' ' <<'B64' | base64 -d | gunzip > site/eon/index.html
+          H4sIAK/DG2sC/7VaW28bxxV+16+YKg9tAYqUlECxqQtqNEURtHWLxEFQFH0YcofkQsvd7e5QNGv4QRJ1qZCX/ITWEKiolhVV
+          Sh3ll+z+m37nzMxeKDrwQ4PY4nJ25ly/850zcrZ+5kVdPYmVGOhhsLO0RR8ikGF/e1mFy7SgpIePodJSdAcySZXeXh7p3sqj
+          ZbccyqHaXt7z1TiOEr0sulGoVYhtY9/Tg21P7fldtcJfGn7oa18GK2lXBmp7jWRoXwdq5zd/fCrixN+T3YmIo8DvTrZa5s3S
+          Vqon9NlOoki/6EZBlOD8QA1V25PJ7sulTuRNXgxl0vfD9upmR3Z3+0k0Cr32B6uPV721jzf5TPsD9VipXmezB/vaaxvx89Za
+          c0Okk1Sr4crIb6zIOA7UillofK76kRJffNr4LOpEOmqkMkxXUpX4vZdLQ+mHUPjcONX+eH01fr7pDBBypKPNWHqeH/bbHz2K
+          n4v1dfx4hE0vlwZrL0j/Sur/XbU/rJ1bFRu8Y72yY+1xuePDjyBlVTyiTXEj8F9Yt7ofe+tq4+VSOpRB4BYf9eRqB6bKYkHJ
+          jR4WBsmLTpR4KqFQ8cOKjuL2GmSniLsnPlhf/3D1o8eF1g3S+nLpL56fbCc6+OsLPKiu9qOwja+bWj3XKzLw+/jq9wf65dJW
+          yyZsq2XRQwkitCBsBKm1hdnG8tJWvLPFbuz8XqZajGJPauWJtTXxieqqYUclYn11faMJFbxrqxXzoWcDPxX4owdqTq7oRQkv
+          A0VJFPZJNRnIz+JJ6CURfEbmm4KMgox41An8dAC1nUlx6pMnz774g3imuoMQ4exPxG+BsLgQ1GAVKQpBRLFKpIZSacwxJ8eq
+          k/paCanFlhSDRPW2lwdax2m71ZJKDyCEBDZj2VdpEyXTWt5ZuL7VkjtNwf7SGoptTyVGE5zY5AenbAATfJ2KaBzaaDRE4Ie7
+          cA120E4Vek2OIbKyvvPlwC5DEg6HXqBS5GWdQ2yj0xn5gRaS6wvHUaK+SsUkGoluopAssq0mwOrBxsnPU+YKgRfC98xagy0c
+          qmGUTEwUhypNyVsWqp6DdEL4Ofb1AFvNlmQU2PfjhBylHNM7EizDCTFQaCDKm4ZyV4mO0mOlQuyz2yJISkzSw1TLsKtqoVCJ
+          or1weVfFugjDk9A6g0juwQio4AzDN5ADMV1jYZIB5NFw8Ldagh+sUXIbApZBbDARxvxExIABB1ayPWP6DJROS9BZk3aViivx
+          xE5lIgBQhuwqRDrPDS+boPlW8KRIf6iUlwpZDaWOxDhKdpviz4VRQgZpxGppbxCB1XEinoBKjJmkXAZAhjcBIPa4PMKUsxmN
+          tBhL4CfsN10df+kMlukuDHN+QbMeALi2zEyc8Rl6FAOoSdTfRgqEwRuVePKpGEaeCuxbAxL2LEzHKmGMTnCoq5BDfkEsxj6j
+          NiDE7HNYMUimbwC9YjrxE64qrZJh2hRfKuFFnLdUBYE7Ni5WRymfJphKD/Wq/bTwmuH26yLKKak3CXKwrNcgJ57rzZyph2kR
+          rBtC+bzIYCKzKygYyi4ii7zgTahMvDoqAO+wJWk0VLSOWAKBRXoo9Ei4LVUhu0mUogBG3UENMg0jz20LlKSSmasXjhV6beqy
+          5+yueqk8h//CKQ7xIFKIJwghTJkBBlHgpVUaEb0kGtICed2mB9ADQkaQ5BO2Zow8m6iFaW64pOI4JRX4UtrklVTIIpRl3mFW
+          UzyNCLt9KjCETbtg1UprhAQGFRZ1EOI4Uw6MCOJ6tjVl+bxmg6oHfhlRV14cfUwzcQVqf4IvfpoS1CyuRjT4Bf6O63VPwZRU
+          52WbfBZRvJDcSvk1EHwfS8wbRJayzow4Dpl1wZH2e35XMs7r4jXVDRM6ZaoURS2s9J8KCJsWiP4dZVGOQfQmTQBJghD2NIFD
+          8beKws9RKFiOg4kJEYUOCQiAfFJDfKGpVaScxSACs7Bd7D4yhEcGbNTrCTteGDq0qgrnWxzbeOdTwIUOkDiiNutIAiwNMS40
+          xNAHKlhGg2nUVA9N0rJLHTwRPT/goNaadQk1L5rL5tNojmtcyOhFKIOJ9rspxyqMgDqZDigiGOBpNxEk9T+yWOgEEzXFpQtO
+          RQG6HlGXSczHGE1EinsCP/bKJmA5OCpzW4sRu0RJ5Eqx1cgVZhYKCqxUE/VlpjKh/SGxetGbq0OF7W9pOVcgRdxbq72kLEBb
+          1ng5FDzF7YIVyHD7gtMmu10MQLopPoOOPbLH9c2EFuzUw52w1sQ3a+u1Zgaj0odm+NCB8uDWWdXMXhH1TWw4eLAxh7xGGW02
+          y/OAy5RpfVxB0LNyVKx1GBK9YHIFHmqj8YOJ14x+br8dv+18as1OC+G8B2lRQa/9viOxnezfMRm71zwh11or1VDhYaELt5FA
+          R20jS2OyZ3m/6tN6sxsNnZoFr0iF05DQT8/fE3Q/WsaNaNnen2WybC472W1+ls2y2+wbkb3JvstP8fcMX/gmUr/1ZP/CjhuR
+          XWZX2TU2/ZuuPvx0mx9lF3i18PpDO0RVzSyf1lTh62X2NrvIz/KDxTeh7D6f5v8Q2av8OLvObvJTnLs2d6L8CGt3kAXDLvBB
+          Ot5C6HvejbKvRH6c72e3xqzX+Ym1EP/B6gtYRg7ekJ7T/CC7t8CzFv0/rkus+DvYcEWqr51aRMi8KmJDtp6ybc4WMjI/EfUc
+          zrLv6OGCX9FWeHWKsCHQ+yTcZrGitQLIukaWgq/3WD7Kp5AGpdk5Sa4VJaUfYTxzYckPySAkZpZdil+4i9gv6egxVurxvSfR
+          iPusKd5H+4zQZkRYLYhKfsKYuIQYDtK3WD/MbsoFEnyDCM0geDpnwCV+zhB4NoK14H15Lj9gWN1n1/VzUICT5szU7X9FL2/w
+          +m3NOZOOY0rIqXkE7GDOG1NpVFMzCmA9F8b9KyTpe85dflxEveY/b7zH37uiUt7AnyMI/3G0vve9j5w7qoi/ZOTtI+jH+SF5
+          etsk6J5UIwR73vBjpcDKlJ0BeDP2zMms5IwCeoS44nmfImBiZPdRjc6y/5Qx48Cz8ltYcsEom4cSxF3Rgew1IegSJTIjHNxn
+          d86cO6z+kE+bJKzuHow+Mrv2TU25zJFQ2knl5iSVAbgnsqLjZ9YJoioBHWem/FAJ2fcw5qa4YEKf8zt7C/MvzJEyz+cGQmQa
+          Reorx6Um1wy4C1hiKsyJmBrCIGbBwmy+/gyMHf0R0i+aJnu3eHmApymtmkPHlpRMXouYWmxXw/kaD6eGkS3my0o2i7bOGD2W
+          v2aU/PwI+s8R2WOza0bWHFuMo84BQwSqWL9lrkQE3DsmOfLmnBDjaGie41yNmmRWCrBGbCYONs+HtMucq5be4jomVJ6Rjeds
+          arGLk0RscknyfgTSP35YUA8u9hNoS+hYCBi6mxpwXjjKt35fM2FVaHHqxBNq7i1W6yxChUHNl6A8ZTBYqwo4WXpnHcy9ltPL
+          rdTeLK0WLMENlnmUi/UIAT8sIFcxzxTDicEFGj6ReXbVFtwbeSygF/TlJv+aegLvoz3EM9WFEjOnVu88BA2p1FCIQLMawtgx
+          WYmXpmFQqFwKDU3aPNFhzs0RoZJeXFG5uFAXqbL5sdjimhMum66DcPTdftf4rTiDl3tuwe/QVU1rjTSuzZkqM9Hbt9Bn3s5X
+          zqvsWyJGitQ77ui87Q5eHHI/K6e4gh549psyjJwlZb8tauueM3xX+ItgPrxc21K/o92ECS71RSoPuEYOi95Sb0cEOdbJrF2G
+          1sxYh4sUn8PDA+z6Zzk7chGjtwAaZ+XgcQkjfjCDx4WZI87Z2ms3DRcbFpleZeYK+U4B2RM7IlkONzA9y/5LYCCYlp6SLPz9
+          hlrqAQAypWH61Govu52wg8T1Q7tqvzIoCfjMtBnKEgeUGf6MEsGc5AJ9xJPXoVtzE2y5YsN3WWnPte1T1DDV5mEVjuemCioN
+          6c4wsi2aOXyWpTHfGlxuyx2XprXbjumM5JrNv6Y59BVC/JZUN8uSY966rm17TRQzN43UFNb6m+ltU7dGSbuhPrFo7jQkbBH8
+          8PcVrNLOjgaGVyjc/aK9vZOTzBloODKXBury1/TYnJ+66yPbaTlgu4F3H1C004PtdFXqYZOuHdE5RqXh3vYRRmh1FDJkfGw8
+          IcOJr0Ez9f53V8z483cJ07zqHakyrz0cbUtSeuf++QnMOP0O50w7KFnpoSvkySGZX/APD53crC39szX1kBL1n87Nn3RNnx97
+          XN3Vb2+nc5fb8k7NN5XavfrBbbk5f7cvhNWvsdZDW071ayzLzE9+2t+1WK4jV9B7fppfuWy1PH+PPuy/JrfsPy63zP/B8D+l
+          OaEA0iAAAA==
+          B64
+          GOT=$(sha256sum site/eon/index.html | cut -d' ' -f1)
+          echo "--- eon: $(stat -c%s site/eon/index.html) bytes, sha256 $GOT"
+          test "$GOT" = "bd02fda2e6577fc232808244dca9b588162d44f82c84f5e27895ad385e62e01c" || { echo "FAIL: the eon page decoded to $GOT, not bd02fda2e6577fc232808244dca9b588162d44f82c84f5e27895ad385e62e01c (8402 bytes) - the bytes in this workflow are not the page that was written"; exit 1; }
+          grep -q "privacy policy" site/eon/index.html || { echo "FAIL: the eon page does not read as a policy"; exit 1; }
+
+      - name: Keep the live IDENT page at the root
+        run: |
+          set -euo pipefail
+          # The root is IDENT's policy and IDENT's listing already points at it. It is copied from the
+          # live site rather than rewritten, so this job cannot change it by accident.
+          curl -sS -f "$SITE/" -o site/index.html
+          head -c 120 site/index.html; echo
+          grep -qi 'IDENT privacy policy' site/index.html || { echo "FAIL: the live root page is not the IDENT policy any more"; exit 1; }
+          echo "--- root: $(stat -c%s site/index.html) bytes"
+
+      - name: Deploy
+        if: ${{ inputs.dry_run != 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+        run: |
+          set -euo pipefail
+          find site -type f | sort
+          npx --yes wrangler@3 pages deploy site --project-name="$PROJECT" --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+
+      - name: Read all four URLs back
+        if: ${{ inputs.dry_run != 'true' }}
+        run: |
+          set -euo pipefail
+          for path in / /prism/ /lucid/ /eon/; do
+            code=$(curl -sS -o /tmp/p.html -w '%{http_code}' "$SITE$path")
+            title=$(grep -o '<title>[^<]*</title>' /tmp/p.html | head -1)
+            echo "$path -> $code $title $(stat -c%s /tmp/p.html) bytes"
+            test "$code" = "200" || { echo "FAIL: $SITE$path answered $code"; exit 1; }
+            case "$path" in
+              /)       grep -qi 'IDENT privacy policy' /tmp/p.html ;;
+              /prism/) grep -qi 'PRISM privacy policy' /tmp/p.html ;;
+              /lucid/) grep -qi 'LUCID AI privacy policy' /tmp/p.html ;;
+              /eon/)   grep -qi 'EON privacy policy' /tmp/p.html ;;
+            esac || { echo "FAIL: $SITE$path does not serve the page it should"; exit 1; }
+            # The Arabic half has to be there too: the pages are bilingual, and a deploy that lost it
+            # would still answer 200.
+            grep -q 'dir="rtl"' /tmp/p.html || { echo "FAIL: $SITE$path has no Arabic section"; exit 1; }
+          done
+          echo "PASS: all four policy URLs answer 200 with the right page, English and Arabic"
