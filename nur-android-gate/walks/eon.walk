@@ -19,7 +19,7 @@ shot eon-02|Northwind|EON's create form with the entity named in it
 # The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
 # tapped by substring because the exact-label match did not find it, which means the label node carries more
 # than the words.
-swipe up 400
+swipe up 600
 sleep 2
 tap CREATE AND VALIDATE
 sleep 10
