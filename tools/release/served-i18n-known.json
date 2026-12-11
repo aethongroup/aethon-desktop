@@ -1,7 +1,13 @@
 {
- "why": "Problems this gate reports as known debt, keyed by locale and kind with the count for each. An entry may only shrink: a locale that is not listed, or one whose count grew by one, is red on the push that does it, and an entry that no longer fails is red until it is removed. That is what keeps a 95th problem from being read as part of the known 94. The fill belongs to the language lane; this file is the count and the owner, not permission to leave the gap.",
+ "why": "Problems this gate reports as known debt, keyed by locale and kind with the count for each. An entry may only shrink: a locale that is not listed, or one whose count grew by one, is red on the push that does it, and an entry that no longer fails is red until it is removed. That is what keeps a 95th problem from being read as part of the known 94. The fill belongs to the language lane; this file is the count and the owner, not permission to leave the gap. asked_keys is the key set these counts were taken against. A count cannot say whether it is still the same count, so the gate compares the hash first and refuses to compare at all (exit 3, both key sets printed) when the strings the app asks for have moved since. The commit that adds a string re-records it with --record-keyset in the same commit as the fill.",
  "count": 94,
  "deficit": 2068,
+ "asked_keys": {
+  "count": 332,
+  "sha256": "84b399e0ebbac71aa2351df72501690af9b9606b4648c3548d82472fc1b36b80",
+  "recorded_at": "2026-12-11T01:34Z",
+  "from": "commit 667dbe22e, the commit the entries were measured on: the counts in this file describe that key set and no other"
+ },
  "owner": "the language lane",
  "measured": "2026-12-11T01:34Z, run 48691287557 on 667dbe22e, reproduced locally at 03:37 EET: 94 problem(s), every one a SHORT pack missing 22 of the 332 strings the app asks for",
  "entries": {
