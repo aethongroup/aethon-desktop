@@ -56,6 +56,19 @@ def gh(*args):
     return out.stdout
 
 
+def wanted(name):
+    """Whether a repository path is one a rule reads.
+
+    Workflows are here for the release-token rule alone. The first version of that rule was dead in the org
+    scan: the file selection kept tools/ and gate-common/ only, so no workflow path ever reached it and 30
+    repositories reported zero - which is also what a clean org reports. It has to be one function, called by
+    the real tree reader and by the fixture, or the fixture passes while the real path filters the file out.
+    """
+    if name.startswith(('.github/workflows/',)) and name.endswith(('.yml', '.yaml')):
+        return True
+    return name.startswith(('tools/', 'gate-common/')) and name.endswith(EXT)
+
+
 class Api:
     """The real thing: gh for the repo list, one tarball per repository for its files.
 
@@ -89,7 +102,7 @@ class Api:
                     if not m.isfile():
                         continue
                     name = m.name.split('/', 1)[-1]
-                    if not name.startswith(('tools/', 'gate-common/')) or not name.endswith(EXT):
+                    if not wanted(name):
                         continue
                     out[name] = tar.extractfile(m).read().decode('utf-8', 'replace')
             return out
@@ -109,7 +122,7 @@ class Fixture:
         return sorted(self.data)
 
     def files(self, repo):
-        return dict(self.data[repo])
+        return {k: v for k, v in self.data[repo].items() if wanted(k)}
 
 
 def canonical_basenames(tree):
@@ -158,6 +171,41 @@ def absent_tool(path, text):
     return found
 
 
+
+# The third rule, and the one that made this file necessary in the other direction: a release write on the
+# default token. gh release create asks whether the release already exists before it creates anything, and
+# github.token is refused on that read, so the command stops before creating and the red reads like a publish
+# failure when it is a token-scope failure. Three lanes lost a run to it on 11 December. This repository's lint
+# reads its own tree; a release that moves to its own repository would leave the rule behind, which is the
+# direction the fleet is going.
+WRITE_CALL = re.compile(r'gh release (create|upload|edit|delete)|gh api[^\n]*releases[^\n]*(--method\s+(POST|PATCH|PUT|DELETE)|-X\s*(POST|PATCH|PUT|DELETE))', re.I)
+DEFAULT_TOKEN = re.compile(r'\$\{\{\s*(github\.token|secrets\.GITHUB_TOKEN)\s*\}\}')
+
+
+def token_writes(path, text):
+    """Release-writing jobs in a workflow that use the default token."""
+    found = []
+    if not path.endswith(('.yml', '.yaml')) or '.github/workflows/' not in path:
+        return found
+    m = re.search(r'^jobs:\s*$', text, re.M)
+    if not m:
+        return found
+    body = text[m.end():]
+    starts = [(mm.start(), mm.group(1)) for mm in re.finditer(r'^  ([A-Za-z0-9_-]+):\s*$', body, re.M)]
+    for i, (pos, name) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else len(body)
+        job = body[pos:end]
+        if not WRITE_CALL.search(job):
+            continue
+        for n, line in enumerate(job.split('\n'), 1):
+            t = DEFAULT_TOKEN.search(line)
+            if t:
+                found.append({'repo': None, 'path': path, 'line': n,
+                              'rule': 'release-write-on-default-token',
+                              'text': 'job %s writes a release with %s' % (name, t.group(1))})
+                break
+    return found
+
 def scan(api, only=None):
     findings, unreadable, scanned = [], [], 0
     try:
@@ -178,7 +226,7 @@ def scan(api, only=None):
                 same = text == files.get(canon[base])
                 findings.append({'repo': repo, 'path': path, 'line': 0, 'rule': 'cross-repo-copy',
                                  'text': '%s %s' % ('identical copy of' if same else 'a copy of', canon[base])})
-            for f in absent_tool(path, text):
+            for f in absent_tool(path, text) + token_writes(path, text):
                 f['repo'] = repo
                 findings.append(f)
     return findings, unreadable, scanned
@@ -223,7 +271,31 @@ def self_test():
     ok = got == want and not unreadable and scanned == len(org)
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
     print('')
-    print('self-test: %s' % ('the copy, the exit 1 and the guard that claims a verdict are found, and the clean, exit-3, helper-exit-3, message-only and three-phrasing trees are not'
+    # The third rule, both directions: a release write on the default token is found, and the same write on
+    # RELEASE_TOKEN is not, so the rule cannot be satisfied by flagging every workflow that mentions a release.
+    wf_bad = ('jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n        env:\n'
+              '          GH_TOKEN: ${{ github.token }}\n')
+    wf_good = ('jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n        env:\n'
+               '          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n')
+    if len(token_writes('.github/workflows/x.yml', wf_bad)) != 1:
+        print('  planted token  expected 1 finding, got 0'); ok = False
+    if token_writes('.github/workflows/x.yml', wf_good):
+        print('  planted token  the good shape was flagged'); ok = False
+    if token_writes('tools/release/x.sh', wf_bad):
+        print('  planted token  a shell script was read as a workflow'); ok = False
+    # Through scan(), because the function being right is not the rule being live. A rule whose file never
+    # reaches it reports zero forever, and zero is what a clean org looks like.
+    fake = Fixture({CANON: {'tools/release/assert-pages-api.sh': canon_gate},
+                    'aethongroup/wf': {'.github/workflows/pub.yml': wf_bad},
+                    'aethongroup/wfgood': {'.github/workflows/pub.yml': wf_good}})
+    got = [f for f in scan(fake)[0] if f['rule'] == 'release-write-on-default-token']
+    if [(f['repo'], f['path']) for f in got] != [('aethongroup/wf', '.github/workflows/pub.yml')]:
+        print('  planted token  scan() reported %r, wanted the one workflow that writes on github.token'
+              % ([(f['repo'], f['path']) for f in got],)); ok = False
+    print('self-test: %s' % ('the copy, the exit 1 and the guard that claims a verdict are found, the clean, '
+                             'exit-3, helper-exit-3, message-only and three-phrasing trees are not, and a '
+                             'release write on github.token is found while the same write on RELEASE_TOKEN is not, and scan() '
+                             'reads a workflow at all'
                              if ok else 'FAILED'))
     return 0 if ok else 1
 
