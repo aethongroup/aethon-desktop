@@ -1,0 +1,26 @@
+{
+ "note": "What stays English on purpose, and what does not. A value equal to its English source is a hole unless someone can say why it is not, so this file is the 'why' for the three classes that have one. It is a rule file, not a list of exceptions to be widened: everything not covered here is a string that should be translated, and a value that equals its English while being in none of these three classes is a hole the identical check reports.",
+ "ruled_at": "2026-12-11",
+ "ruled_by": "the user, via main",
+ "brands": {
+  "rule": "A product name is a name. ORION, LUCID, DATUM, PRISM, CORTEX, EON, FORGE, REDLINE, SENTRIX and the rest stay as they are in every locale, because a translated product name is a different product. The list is explicit and lives in one place, so a new product has to be added by hand rather than inheriting the exemption.",
+  "source": "tools/release/i18n-invariant-tokens.json",
+  "source_keys": ["tokens", "product_names"]
+ },
+ "identifiers": {
+  "rule": "Identifiers, not sentences: a token that is a name, an abbreviation or a unit is the same in every language, and translating it breaks whatever reads it. A name followed by a version number is an identifier too: DATUM firmware 1.0 stays.",
+  "tokens": ["OK", "PID", "C"],
+  "version_strings": "a product or field name followed by a version or a number (DATUM firmware 1.0, ORION 2.1) is an identifier"
+ },
+ "placeholders": {
+  "rule": "A sentence with a placeholder is a sentence and it gets translated. What must not change is the placeholder set: the same names, the same count, in whatever order the sentence needs. Whatever fills {v1} reads the name, not the sentence, so a translation that renames, drops or adds one is a broken string at runtime and no coverage count can see it.",
+  "check": "tools/release/i18n_roundtrip_prover.mjs, verdict(): placeholdersKept() runs before the sense check and before the short-label skip, and a changed set is a drift with why: 'placeholder'. A cell is never proven with a changed placeholder set.",
+  "examples": ["Battery is {v1}.", "Welcome, {n}", "Loading {v1}…", "Language set to {l}"],
+  "measured_2026_12_11": "On ORION at 7383196, the 143 cells that a shape rule called technical were 179 identifier cells (OK, PID, C), 21 cells of one version string, and 11 cells across 10 placeholder sentences. Seven of the nine 'technical' strings were sentences. This is why the split happens before anything is allowlisted."
+ },
+ "everything_else": {
+  "rule": "A value that equals its English source and is in none of the three classes above is a hole. It is reported by the identical check, never counted as translated, and never silently accepted: an offered locale whose value equals the English is a note in the run, and an allowlisted one needs a ruling recorded with its reason.",
+  "instrument": "tools/release/i18n_english_identical.mjs",
+  "rulings": "tools/release/i18n-identical-allowlist.json"
+ }
+}

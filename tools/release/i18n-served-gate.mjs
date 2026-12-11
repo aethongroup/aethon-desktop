@@ -153,6 +153,42 @@ function readsAsOtherLanguage(code, pack) {
   return out;
 }
 
+/* What stays English on purpose, from tools/release/i18n-stays-english.json: a product name and an identifier
+ * are exempt by rule, a ruling recorded in the identical allowlist is exempt by ruling, and everything else that
+ * equals its English source is a hole. Reported as a note and never as a pass, because a cell holding the English
+ * string is not translated and a count that only asks whether a key exists cannot see it: on ORION at 7383196 one
+ * sentence was still English in all 97 locales, which is 97 cells no coverage number shows.
+ * The instrument is the one that already exists (i18n_english_identical.mjs + its allowlist), pointed at the
+ * served packs instead of a second list with the same question. */
+const STAYS = (() => { try { return JSON.parse(readFileSync('tools/release/i18n-stays-english.json', 'utf8')); } catch { return null; } })();
+const STAYS_BRANDS = (() => {
+  const out = new Set();
+  if (!STAYS || !STAYS.brands || !STAYS.brands.source) return out;
+  try {
+    const src = JSON.parse(readFileSync(STAYS.brands.source, 'utf8'));
+    for (const k of (STAYS.brands.source_keys || [])) for (const v of (src[k] || [])) if (typeof v === 'string') out.add(v.toLowerCase());
+  } catch { /* a missing brand list is reported by i18n-stays-english.mjs, not silently exempted here */ }
+  return out;
+})();
+const STAYS_TOKENS = new Set(((STAYS && STAYS.identifiers && STAYS.identifiers.tokens) || []).map((t) => String(t).toLowerCase()));
+const RULINGS = (() => { try { return JSON.parse(readFileSync('tools/release/i18n-identical-allowlist.json', 'utf8')); } catch { return {}; } })();
+export function identicalCells(code, pack, asked) {
+  const out = [];
+  const base = String(code).split('-')[0];
+  for (const k of asked) {
+    if (!(k in pack)) continue;
+    const v = String(pack[k]).trim();
+    if (v !== String(k).trim()) continue;
+    const lower = v.toLowerCase();
+    const why = STAYS_BRANDS.has(lower) ? 'brand'
+      : STAYS_TOKENS.has(lower) ? 'identifier'
+        : (RULINGS[code + '::' + k] || RULINGS[base + '::' + k]) ? 'ruled'
+          : null;
+    out.push({ key: k, val: v, why });
+  }
+  return out;
+}
+
 async function getText(url) {
   const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
   if (!r.ok) throw new Error(url + ' -> http ' + r.status);
@@ -310,6 +346,19 @@ async function selftest() {
   ok('the same Hebrew sentence in he-IL is clean', readsAsOtherLanguage('he-IL', { a: hebrew }).length === 0);
   ok('Cyrillic in a Yiddish pack is still a script fault', wrongScriptIn('yi', { a: 'Привет, как дела' }).length === 1);
 
+  /* The value-level count, with one of each class in the same pack: a brand, an identifier, a ruled string and
+     two holes. If the exempt classes were not subtracted the count would say four holes; if nothing were
+     exempt it would say five. Both wrong answers are visible in the number, which is why the case asserts the
+     number and not just that it ran. */
+  const identSample = identicalCells('de-DE', {
+    ORION: 'ORION', OK: 'OK', Block: 'Block', 'New chat': 'New chat', 'Battery is {v1}.': 'Battery is {v1}.', Files: 'Dateien'
+  }, ['ORION', 'OK', 'Block', 'New chat', 'Battery is {v1}.', 'Files']);
+  const idWhy = identSample.filter(x => x.why).map(x => x.why).sort().join(',');
+  const idHoles = identSample.filter(x => !x.why).length;
+  ok('an identical value is counted, with brands, identifiers and rulings exempt and the rest reported as holes',
+    identSample.length === 5 && idWhy === 'brand,identifier,ruled' && idHoles === 2,
+    identSample.length + ' counted, exempt: ' + idWhy + ', holes: ' + idHoles);
+
   /* The keyset rule, all three ways, on the module itself. A rule that cannot refuse is decoration, and one
      that refuses a matching record is worse than none: it would teach the lane to pass --known. */
   const ksSame = checkKeyset('(selftest)', { asked_keys: describeKeyset(['a', 'b', 'c']) }, ['c', 'b', 'a', 'a'], 'key set', { quiet: true });
@@ -397,6 +446,7 @@ async function main() {
       const r = await checkPack(code, asked);
       results.push(r);
       if (!r.count) { empty++; continue; } /* a pack with no keys is not short, it was never cut */
+      r.identical = identicalCells(code, r.pack, asked);
       const bad = r.missing.length + r.empty.length;
       console.log((bad ? 'SHORT ' : 'ok    ') + code + '  ' + r.count + ' keys, '
         + r.missing.length + ' missing, ' + r.empty.length + ' empty, '
@@ -437,6 +487,23 @@ async function main() {
     console.log('  ' + wrongLangs.length + ' locale(s) carry text in a script they do not use');
   } else {
     console.log('\nno wrong-script values in any served pack that has content');
+  }
+  /* The value-level question, beside the key-level one. A note, not a failure: what it costs to leave a string
+     English is a decision, and a decision needs the count in front of it rather than a red that says nothing
+     about which string. The top repeats are printed because one sentence left English in every locale is 97
+     cells, and the number alone does not show that it is one sentence. */
+  const identOffered = results.filter(r => r.count && offered.includes(r.code)).flatMap(r => r.identical || []);
+  const identDeclared = results.filter(r => r.count && !offered.includes(r.code)).flatMap(r => r.identical || []);
+  const tally = (list) => ({ cells: list.length, exempt: list.filter(x => x.why).length, unruled: list.filter(x => !x.why).length });
+  const io = tally(identOffered), id = tally(identDeclared);
+  console.log('\nidentical, offered set : ' + io.cells + ' cell(s) equal their English source, ' + io.exempt + ' exempt by rule or ruling, ' + io.unruled + ' with no rule');
+  if (id.cells) console.log('identical, whole tree  : ' + id.cells + ' cell(s), ' + id.exempt + ' exempt, ' + id.unruled + ' with no rule');
+  const repeats = new Map();
+  for (const x of identOffered.filter(y => !y.why)) repeats.set(x.key, (repeats.get(x.key) || 0) + 1);
+  const top = [...repeats].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (top.length) {
+    console.log('still English in the most locales (a note, not a failure):');
+    for (const [k, n] of top) console.log('  ' + String(n).padStart(3) + ' locale(s)  ' + JSON.stringify(k.slice(0, 60)));
   }
   const readsLangs = results.filter(r => r.count && r.reads.length);
   if (readsLangs.length) {
