@@ -30,6 +30,7 @@ layout_line() {  # the layout line of the page that actually laid out
     | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' \
     | awk '!seen[$0]++' > /tmp/orion-layouts.txt || true
   local n
+# no-fail: a count printed for the record, defaulted to 0 and never compared with anything
   n=$(wc -l < /tmp/orion-layouts.txt || true)
   if [ "${n:-0}" -gt 1 ]; then
     echo "  ${n} page targets reported a layout, judging the one that laid out:" >&2
@@ -85,6 +86,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     exit 1
   fi
   sleep 1
+# no-fail: printed as ${FIT:-no answer} and handed to evidence(), which refuses with verdict_could_not_run when it carries no JSON
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"
   evidence "ev/fit-$1-$2.json" "$FIT" "the fit probe at $1 in the $2 theme"
@@ -135,6 +137,7 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
   FIT=""
   t0=$(date +%s)
   for i in $(seq 1 10); do
+# no-fail: a retry loop that breaks on the page's own gridFound:true and prints its attempt count; the row that reads it refuses when it never arrived
     FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
     case "$FIT" in *'"gridFound":true'*) break ;; esac
     sleep 2
@@ -167,6 +170,7 @@ bash "$(dirname "$0")/version-check-test.sh"
 
 # `|| true` because `ls` exits 2 when nothing matched, and under pipefail that killed this step before
 # it could say there was no APK to install - the line beneath exists to say exactly that.
+# no-fail: ls exits 2 when nothing matched, and the line below fails the run saying there is no APK to install
 APK=$(ls ORION-Android-*.apk 2>/dev/null | head -1 || true)
 test -n "$APK" || verdict_fail "no ORION-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"
 echo "installing $APK"
@@ -209,6 +213,7 @@ T=0
 for STEP in 1 1 2 4; do
   sleep "$STEP"
   T=$((T + STEP))
+# no-fail: a retry loop printed as ${R:-no answer}; the row that reads the grid refuses when it never arrived
   R=$(python3 "$(dirname "$0")/bridges.py" gridtiles 2>/dev/null || true)
   echo "  at ${T}s: ${R:-no answer}"
 done
@@ -250,7 +255,9 @@ echo "layout: ${L:-not measured}"
 LAYOUT_SAMPLES=0
 SETTLED=yes
 LAST=$(settled_layout)
+# no-fail: used only through the -z test on the next line, which sets SETTLED=no
 PREV=$(tail -2 /tmp/orion-layout-samples.txt 2>/dev/null | head -1 || true)
+# no-fail: used only through the -z test on the next line, which sets SETTLED=no
 LASTS=$(sed -n '$p' /tmp/orion-layout-samples.txt 2>/dev/null || true)
 if [ -z "$LASTS" ] || [ "$LASTS" = none ] || [ "$PREV" != "$LASTS" ]; then SETTLED=no; fi
 L=$LAST
@@ -332,6 +339,7 @@ for PSIZE in 360x800 390x844; do
   adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
   # The override is read back: a wm size the device refused would leave every reading below describing
   # the native screen while the row claimed to be at this size.
+# no-fail: compared with the size that was asked for on the next line, which reports NOT MEASURED when the device did not take it
   APPLIED=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -o 'Override size: [0-9]*x[0-9]*' | cut -d' ' -f3 | tail -1 || true)
   if [ -z "$APPLIED" ]; then
     APPLIED=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -o 'Physical size: [0-9]*x[0-9]*' | cut -d' ' -f3 | tail -1 || true)
@@ -385,11 +393,17 @@ for PSIZE in 360x800 390x844; do
     echo "  NOT MEASURED: the app logged no 'insets status=' line at $PSIZE, so the status bar and the navigation bar were not measured at this size"
   else
     echo "  the app's insets line: $INLINE"
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     PT=$(printf '%s' "$INLINE" | grep -oE 'padTop=[0-9]+' | cut -d= -f2 || true)
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     PB=$(printf '%s' "$INLINE" | grep -oE 'padBottom=[0-9]+' | cut -d= -f2 || true)
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     ST=$(printf '%s' "$INLINE" | grep -oE 'statusTop=[0-9]+' | cut -d= -f2 || true)
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     CT=$(printf '%s' "$INLINE" | grep -oE 'cutoutTop=[0-9]+' | cut -d= -f2 || true)
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     GS=$(printf '%s' "$INLINE" | grep -oE 'gesture=[0-9]+' | cut -d= -f2 || true)
+# no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
     NB=$(printf '%s' "$INLINE" | grep -oE 'navBottom=[0-9]+' | cut -d= -f2 || true)
     case "$PT$PB$ST$CT$GS$NB" in
       ''|*[!0-9]*)
@@ -424,6 +438,7 @@ for PSIZE in 360x800 390x844; do
   # The reading is written to ev/fit-$PSIZE.json because the dock comparison below reads that name.
   DOCK=""; DOCK_RC=0
   for i in 1 2 3 4 5; do
+# no-fail: a retry loop that breaks on the page's own dockPins and is printed with a default; the row refuses when the dock never arrived
     DOCK=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
     case "$DOCK" in *'"dockPins"'*) break ;; esac
     sleep 2
@@ -478,6 +493,7 @@ for WIDE in 1280x800 1440x900; do
   fi
   READ=""
   for i in $(seq 1 10); do
+# no-fail: handed to evidence() and fit.py, which refuse with verdict_could_not_run when the reading carries no JSON
     READ=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
     case "$READ" in *'"gridFound":true'*) break ;; esac
     sleep 2
@@ -523,6 +539,7 @@ echo "  back at the native screen ($NATIVE_SIZE at $NATIVE_DENSITY dpi): ${L:-no
 # numbers that could name the difference have to come from inside the app: the row's identity and
 # computed style, the viewport the page was given, and the build string it reports. Printed before
 # the judge so a red verdict carries its own explanation.
+# no-fail: handed to evidence() and fit.py, which refuse with verdict_could_not_run when the reading carries no JSON
 NAT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
 evidence ev/fit-native-probe.json "$NAT" "the fit probe on the native screen"
 python3 - "$NAT" <<'PYNAT'
@@ -584,6 +601,7 @@ fi
 python3 "$G/bridges.py" hide-chevron >/dev/null 2>&1 || true
 CTRL=""
 for i in $(seq 1 10); do
+# no-fail: handed to fit.py, whose verdict is read on the next lines and refused when it says nothing
   CTRL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   case "$CTRL" in *'"gridFound":true'*) break ;; esac
   sleep 2
@@ -651,6 +669,7 @@ esac
 # nothing about what it found when it says no.
 FOCUS=""
 for i in $(seq 1 10); do
+# no-fail: a retry loop that breaks when the app's own activity is focused; the row reports what it saw when it never was
   FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus=' | tr -d '\r' || true)
   case "$FOCUS" in *com.aethon.orion/com.aethon.orion.MainActivity*) break ;; esac
   sleep 2
@@ -812,7 +831,9 @@ if [ -s ev/safe-full.png ]; then
   # cannot be read, is COULD-NOT-RUN - never a screenshot nobody measured.
   command -v magick >/dev/null 2>&1 \
     || { echo "COULD NOT RUN: magick is not installed, so the size of ev/safe-full.png was not measured and the safe-area evidence was not cut"; exit 3; }
+# no-fail: the default appears only in the sentence that says the measurement failed, and that branch exits 3
   SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || true)
+# no-fail: the default appears only in the sentence that says the measurement failed, and that branch exits 3
   SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || true)
   # defaulted-input-ok: the default only appears inside the sentence that says the measurement
   # failed; the branch it feeds exits 3, so nothing downstream reads 'nothing' as a size.
@@ -881,13 +902,16 @@ print(json.dumps(d) if isinstance(d, dict) else '{}')
 PYINS
 )
 echo "  host insets: $INSETS"
+# no-fail: read from the app's own JSON, and the row compares it with what it expects and refuses when the reading is absent
 HB=$(printf '%s' "$INSETS" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("bottom",""))' 2>/dev/null || true)
+# no-fail: read from the app's own JSON, and the row compares it with what it expects and refuses when the reading is absent
 HT=$(printf '%s' "$INSETS" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("top",""))' 2>/dev/null || true)
 # The app hides both bars itself (see the safe-area note above), so a host bottom of 0 is the correct
 # reading while they are hidden: demanding a non-zero inset here fails a device for doing what the
 # app asked, which is what this line did on run 48248872315. The bridge being reachable at all is
 # already proven above; what must hold here is that the host agrees with the platform, so read the
 # device's own navigation-bar state and only demand a real inset when a bar is actually showing.
+# no-fail: printed as ${NAVLINES:-none} and reduced to BARS=unknown when it says nothing
 NAVLINES=$(adb shell dumpsys window 2>/dev/null | grep -iE 'navigationBar(Showing|Visible)|type=navigationBars' | head -3 || true)
 echo "  the device's navigation bar lines: ${NAVLINES:-none}"
 BARS=unknown
@@ -1385,6 +1409,7 @@ while [ "$PERF_PAGE_WAIT" -lt 15 ]; do
   sleep 1
   PERF_PAGE_WAIT=$((PERF_PAGE_WAIT + 1))
 done
+# no-fail: the page line it feeds is refused by name a few lines below when this log printed nothing
 PERF_LOG=$(adb logcat -d 2>/dev/null || true)
 WRAP=$(printf '%s\n' "$PERF_LOG" | grep -o 'perf {.*}' | tail -1 || true)
 PAGE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
@@ -1393,6 +1418,7 @@ echo "  page line: ${PAGE:-none}"
 [ -n "$WRAP" ] || verdict_fail "the wrapper printed no 'perf {json}' line 15 s after launch with aethon_perf_probe set, so the Performance panel has no host on this device"
 # An empty read is not a verdict. The page's absence from the log means this row measured nothing about the
 # page reaching the bridge - not that the bridge is missing - so it cannot say pass or fail either way.
+# no-fail: this line is the refusal for PAGE itself
 [ -n "$PAGE" ] || verdict_could_not_run "the wrapper read the processor, but the page printed no '[perf] host=' line within ${PERF_PAGE_WAIT}s of it, so nothing was measured about the page reaching the bridge. The page was running - it logged $(printf '%s\n' "$PERF_LOG" | grep -c 'console ' || true) console lines, including its [insets] readings - so this is a timing question for the probe, not evidence about the app"
 printf '%s\n' "$WRAP" > ev/perf-wrapper.txt
 printf '%s\n' "$PAGE" > ev/perf-page.txt
@@ -1506,6 +1532,7 @@ fi
 # The count of bare `exit 1` lines in this gate, printed every run. The EXIT trap asks the ANR question
 # on any non-zero exit, so these are covered - but a bare exit skips the row-level capture, and this
 # number may only go down. A new one shows up as a count that went up, not as something nobody noticed.
+# no-fail: printed as ${BARE_EXITS:-unknown}; the count is a note about this script, not a verdict
 BARE_EXITS=$(grep -cE '^[[:space:]]*exit 1' "$0" 2>/dev/null || true)
 echo "gate: ${BARE_EXITS:-unknown} bare exit 1 line(s) in this script outside the verdict functions - this count may only go down"
 echo "DONE"
