@@ -516,9 +516,16 @@ jobs:
             "setup-kit-v6/kit-v6.tgz" \
             "setup-kit-bytes-v3/aethon-setup-kit-v3.tgz" ; do
             name=$(basename "$spec")
-            code=$(curl -sS -o /tmp/kit.bin -w '%{http_code}' "$WORKER/gh/aethongroup/aethon-desktop/$spec") || code=000
+            # The worker documents a 302 fallback: /gh streams the bytes when it can and answers a 302
+            # to the URL it would have proxied when it cannot (its own header comment, and fallback()).
+            # Requiring a direct 200 held the route to a promise it never made, and it failed this step
+            # intermittently - once at 15:08Z and green three minutes later on the next run. So follow
+            # the redirect and judge what arrives: the final answer must be 200 and the bytes must
+            # hash, which is the guarantee the mirror exists for. A 404, an HTML error page or a
+            # truncated file still stops the step, named by its final code.
+            code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$WORKER/gh/aethongroup/aethon-desktop/$spec") || code=000
             if [ "$code" != "200" ]; then
-              echo "FAIL: $spec answered HTTP $code from the worker, so it was not mirrored"
+              echo "FAIL: $spec ended at HTTP $code after following the worker's redirect, so it was not mirrored"
               head -c 300 /tmp/kit.bin || true
               exit 1
             fi

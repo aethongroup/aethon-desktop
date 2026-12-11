@@ -119,7 +119,13 @@ const LANG_PAIRS = [
   ['no build published', 'لا يوجد بناء منشور', 'NEW'],
   ['Reachable, not advertised', 'متاح، وغير معلن', 'NEW'],
   ['First time on Mac: right-click the app and choose Open, then Open again.',
-   'أول مرة على ماك: انقر على التطبيق بالزر الأيمن واختر Open ثم Open مرة أخرى.', 'NEW']
+   'أول مرة على ماك: انقر على التطبيق بالزر الأيمن واختر Open ثم Open مرة أخرى.', 'NEW'],
+  /* The heading and the two platform names that stayed English on the live page while macOS and Linux
+     were Arabic. The heading follows the install page's voice ("تثبيت تطبيقات DATUM") rather than
+     transliterating two English words. */
+  ['DATUM downloads', 'تنزيلات DATUM', 'NEW'],
+  ['Windows', 'ويندوز', 'NEW'],
+  ['Android', 'أندرويد', 'NEW']
 ];
 /* Sentences with a date or a count inside them cannot be a dictionary lookup; these are matched as
  * patterns and the captured part is put back in place. */
