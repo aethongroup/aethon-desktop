@@ -159,10 +159,15 @@ jobs:
           # Create-if-missing, published not draft: the same fix EON's release workflow needed.
           # A tag with no release used to fail the upload (sentrix) or hang this step for half
           # an hour (omniverse) the first time a version bumped.
-          if ! gh release view sentrix-v2.1.4 --repo ${{ github.repository }} >/dev/null 2>&1; then
+          # Three states, not two: a 403 from the API reads exactly like "no such release" to a
+          # two-state guard, and creating on a 403 makes a second release carrying this tag.
+          bash tools/release/release-exists.sh sentrix-v2.1.4 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create sentrix-v2.1.4 --repo ${{ github.repository }} \\
               --title "Sentrix 2.1.4" --notes "Built from this repository." \\
               || gh release view sentrix-v2.1.4 --repo ${{ github.repository }} >/dev/null
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether sentrix-v2.1.4 exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           gh release view sentrix-v2.1.4 --repo ${{ github.repository }} --json tagName -q .tagName
           for f in mac/*.dmg; do shasum -a 256 "$f" > "$f.sha256"; done

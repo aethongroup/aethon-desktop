@@ -186,8 +186,12 @@ jobs:
           (cd work/dist && shasum -a 256 *.dmg) > FORGE-macOS.sha256
           cat FORGE-macOS.sha256
           TAG="${FORGE_TAG:?the version was not resolved earlier in this run}"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          bash tools/release/release-exists.sh "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # Through the shared publisher: a published release's assets are immutable, so a run that tries to
           # publish different bytes under this tag is refused and told to cut a new version.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256

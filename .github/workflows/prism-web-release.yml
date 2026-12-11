@@ -131,9 +131,13 @@ jobs:
             exit 0
           fi
           ( cd /tmp && sha256sum "prism-$B-web.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt )
-          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web $B" \
               --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose bytes
           # changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ZIP" /tmp/SHA256SUMS.txt

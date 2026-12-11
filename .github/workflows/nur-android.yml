@@ -934,8 +934,12 @@ jobs:
           # installs, and this is the check whose absence shipped 1.0.2 with its content missing. It
           # reads assets/www straight out of the zip, so what is checked is what is signed.
           python3 tools/release/check-www-refs.py --apk Nour.apk
-          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
 
 

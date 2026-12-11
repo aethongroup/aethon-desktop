@@ -172,6 +172,10 @@ jobs:
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
-          if gh release view sentrix-mac-v2.2.0 --repo ${{ github.repository }} >/dev/null 2>&1; then echo "tag exists, refusing"; exit 1; fi
+          # Three states, not two: exists, absent, or the API could not be read. Only a literal not-found
+          # may create - a 403 read as "absent" is how a tag ends up carrying two releases.
+          bash tools/release/release-exists.sh sentrix-mac-v2.2.0 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then echo "tag exists, refusing"; exit 1; fi
+          if [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether sentrix-mac-v2.2.0 exists, so nothing was created and nothing was uploaded"; exit 3; fi
           gh release create sentrix-mac-v2.2.0 --repo ${{ github.repository }} --target main --title "Sentrix macOS 2.2.0" --notes "Sentrix for macOS, Apple silicon and Intel. Built and launch-tested on a CI macOS runner, not tested on a physical Mac. Not notarized, so macOS may ask you to right-click and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
           gh release view sentrix-mac-v2.2.0 --repo ${{ github.repository }} --json assets,isDraft -q '.isDraft,.assets[].name'

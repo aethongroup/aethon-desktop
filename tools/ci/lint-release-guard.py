@@ -93,8 +93,12 @@ def main(argv):
     except (subprocess.CalledProcessError, OSError):
         print('COULD-NOT-RUN: git ls-files could not be read, so which files hold a release guard is unknown')
         return 3
+    # .github/workflows-archive is not a directory GitHub runs: those files are history, and judging them
+    # would make the count about dead code rather than about what can create a release tonight.
     files = [f for f in listed.split('\n')
-             if f.endswith(('.sh', '.py', '.mjs', '.yml', '.yaml')) and not f.startswith('tools/ci/lint-')]
+             if f.endswith(('.sh', '.py', '.mjs', '.yml', '.yaml'))
+             and not f.startswith('tools/ci/lint-')
+             and not f.startswith('.github/workflows-archive/')]
     found, judged_n = [], 0
     for rel in files:
         path = os.path.join(ROOT, rel)

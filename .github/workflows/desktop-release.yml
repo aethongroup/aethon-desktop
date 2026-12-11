@@ -399,8 +399,13 @@ jobs:
               echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
               exit 3 ;;
           esac
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Three states, not two: a 403 reads exactly like "no such release", and creating on a
+          # blind read makes a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
@@ -717,8 +722,13 @@ jobs:
               echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
               exit 3 ;;
           esac
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Three states, not two: a 403 reads exactly like "no such release", and creating on a
+          # blind read makes a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
@@ -987,8 +997,13 @@ jobs:
               echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
               exit 3 ;;
           esac
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Three states, not two: a 403 reads exactly like "no such release", and creating on a
+          # blind read makes a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.

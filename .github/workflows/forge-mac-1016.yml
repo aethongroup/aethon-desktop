@@ -164,8 +164,12 @@ jobs:
           set -e
           (cd work/dist && shasum -a 256 *.dmg) > FORGE-macOS.sha256
           cat FORGE-macOS.sha256
-          gh release view forge-mac-v1.0.16 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          bash tools/release/release-exists.sh forge-mac-v1.0.16 "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create forge-mac-v1.0.16 --repo "$GITHUB_REPOSITORY" --title "FORGE macOS 1.0.16" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether forge-mac-v1.0.16 exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           gh release upload forge-mac-v1.0.16 --repo "$GITHUB_REPOSITORY" work/dist/*.dmg FORGE-macOS.sha256 --clobber
           gh release view forge-mac-v1.0.16 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
       - name: The packaged updater asks the live host and gets a build number back

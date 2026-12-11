@@ -217,10 +217,15 @@ jobs:
       - name: Publish only what this run produced
         run: |
           set -euo pipefail
-          if ! gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Three states, not two: a 403 from the API reads exactly like "no such release" to a two-state
+          # guard, and creating on a 403 makes a second release carrying this tag.
+          bash tools/release/release-exists.sh "$REL_TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" \
               --title "PRISM $VERSION (macOS)" \
               --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $REL_TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Same guard as desktop and Android: a previous attempt's dmg or checksum under this tag is
           # deleted loudly before this run uploads, so the published file is never one a different build

@@ -189,12 +189,17 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+          # Three states, not two: a 403 reads exactly like "no such release", and creating on a blind
+          # read makes a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "${{ github.repository }}" && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then
             echo "release $TAG already exists; the publisher decides whether this run's bytes may replace them (a draft may be replaced, a published release may not)"
-          else
+          elif [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo "${{ github.repository }}" --draft --target "$AH_COMMIT" \
               --title "Al-Hayat Android $VERSION" \
               --notes "الحياة for Android $VERSION, wrapping the page ${{ inputs.page_sha }} at commit $AH_COMMIT on a GitHub runner."
+          else
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           # Was a bare upload with --clobber, which replaced the bytes of a published release without
           # asking anyone. The publisher allows a draft to be replaced and refuses a published release.

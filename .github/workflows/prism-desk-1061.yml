@@ -768,7 +768,9 @@ jobs:
           print('locales where the package carries fewer keys than the web: %d' % len(short))
           for loc,p,w in short: print('  %s packaged=%d web=%d' % (loc,p,w))
           PYEOF
-          gh release view prism-v1.0.61 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.61 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.61" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh prism-v1.0.61 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then gh release create prism-v1.0.61 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.61" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether prism-v1.0.61 exists, so nothing was created"; exit 3; fi
           # This workflow has no checkout of the repo - it unpacks a tarball into work/ - so the shared
           # publisher is read from main rather than found at a path under the current directory.
           mkdir -p /tmp/guard

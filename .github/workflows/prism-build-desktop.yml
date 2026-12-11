@@ -485,10 +485,16 @@ jobs:
           test "$_lines" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
             echo "FAIL: SHA256SUMS.txt does not cover every asset"; exit 1; }
           ls -l out
-          gh release view "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} >/dev/null 2>&1 || \
-            gh release create "${{ (inputs.tag || needs.resolve.outputs.tag) }}" --repo ${{ github.repository }} \
+          # Three states, not two: a 403 reads exactly like "no such release" to a two-state guard.
+          RELTAG="${{ (inputs.tag || needs.resolve.outputs.tag) }}"
+          bash tools/release/release-exists.sh "$RELTAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            gh release create "$RELTAG" --repo ${{ github.repository }} \
               --title "PRISM desktop ${{ (inputs.version || needs.resolve.outputs.version) }}" \
               --notes "PRISM ${{ (inputs.version || needs.resolve.outputs.version) }} desktop, built from ${{ (inputs.payload_tag || needs.resolve.outputs.payload_tag) }} (web build ${{ needs.prepare.outputs.build }})."
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $RELTAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # A re-run must not validate one build and publish another. Anything this workflow would upload
           # that already sits under the tag is deleted HERE, loudly, before this run uploads - so the file
           # at the public URL is never a previous attempt's while this one is being checked. (REDLINE's
@@ -603,9 +609,13 @@ jobs:
           if route_page; then
             echo "web route ok: prism/web already hands back ${BUILD}, the page the site serves ($SITE_SHA)"
           else
-            gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+            if [ "$rel" = 4 ]; then
               gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web ${BUILD}" \
                 --notes "PRISM web build ${BUILD}, the build the live site serves. This is the release the download router reads for prism/web."
+            elif [ "$rel" != 0 ]; then
+              echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+            fi
             # The route keeps the web zip's own name, whatever the payload called its copy: a person who
             # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
             mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"

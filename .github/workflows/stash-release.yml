@@ -209,9 +209,14 @@ jobs:
           # Create the channel release once, then replace only its update.json asset. --latest=false is
           # not cosmetic: without it GitHub marks the pointer as STASH's newest release, and the download
           # page and the feed generator both read "newest release" for this product.
-          if ! gh release view stash-channel -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Three states, not two. A 403 from the API reads exactly like "no such release" to a
+          # two-state guard, and creating on a 403 makes a second release carrying this tag.
+          bash tools/release/release-exists.sh stash-channel "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create stash-channel -R "$GITHUB_REPOSITORY" --title "STASH update channel" \
               --notes "Pointer release. The STASH updater reads update.json here by tag." --latest=false
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether stash-channel exists, so nothing was created and update.json was not uploaded"; exit 3
           fi
           gh release delete-asset stash-channel update.json -R "$GITHUB_REPOSITORY" --yes || true
           gh release upload stash-channel update.json -R "$GITHUB_REPOSITORY"

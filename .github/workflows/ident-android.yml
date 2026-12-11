@@ -210,7 +210,11 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
-          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          # Three states, not two. This guard DELETES then creates, which is the worst case for a blind
+          # read: a 403 skips the delete and the create then makes a second release carrying this tag.
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          if [ "$rel" != 0 ] && [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was deleted, nothing was created and nothing was uploaded"; exit 3; fi
           gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'

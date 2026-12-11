@@ -51,10 +51,15 @@ jobs:
           # Create-if-missing, published not draft: the same fix EON's release workflow needed.
           # A tag with no release used to fail the upload (sentrix) or hang this step for half
           # an hour (omniverse) the first time a version bumped.
-          if ! gh release view omniverse-desktop-v3.7.0 --repo ${{ github.repository }} >/dev/null 2>&1; then
+          # Three states, not two: a 403 from the API reads exactly like "no such release" to a
+          # two-state guard, and creating on a 403 makes a second release carrying this tag.
+          bash tools/release/release-exists.sh omniverse-desktop-v3.7.0 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create omniverse-desktop-v3.7.0 --repo ${{ github.repository }} \\
               --title "Omniverse 3.7.0" --notes "Built from this repository." \\
               || gh release view omniverse-desktop-v3.7.0 --repo ${{ github.repository }} >/dev/null
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether omniverse-desktop-v3.7.0 exists, so nothing was created and nothing was uploaded"; exit 3
           fi
           gh release upload omniverse-desktop-v3.7.0 out/*.dmg --repo ${{ github.repository }} --clobber
           gh release edit omniverse-desktop-v3.7.0 --repo ${{ github.repository }} --notes "OMNIVERSE desktop app v3.7.0 (web v3.7: Files and Search upgrades, escaping fixes). Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."

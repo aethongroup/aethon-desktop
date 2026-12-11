@@ -291,8 +291,9 @@ jobs:
           # One tag per version carrying every platform: the Linux and Windows legs publish to
           # cortex-desktop-v<version>, so the dmg goes there too. A separate -rNN tag is a rebuild
           # suffix, and a download that lives on one is a download the page cannot find.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "CORTEX Desktop $VERSION"
+          bash tools/release/release-exists.sh "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "CORTEX Desktop $VERSION"
+          elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created"; exit 3; fi
           # Through the shared publisher, not gh directly: a published release's assets are immutable, and
           # on 2026-12-10 these two dmgs were re-uploaded under a tag that had been published the day
           # before. The feed kept describing the previous file while the door served the new one, and the

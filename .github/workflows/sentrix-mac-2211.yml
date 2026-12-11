@@ -175,7 +175,11 @@ jobs:
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
-          if gh release view sentrix-mac-v2.2.11 --repo ${{ github.repository }} >/dev/null 2>&1; then echo "FAIL: release sentrix-mac-v2.2.11 already exists, so a re-run would gate bytes that are not the bytes published. Delete it or bump the version."; exit 1; fi
+          # Three states, not two: exists, absent, or the API could not be read. Only a literal not-found
+          # may create - a 403 read as "absent" is how a tag ends up carrying two releases.
+          bash tools/release/release-exists.sh sentrix-mac-v2.2.11 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 0 ]; then echo "FAIL: release sentrix-mac-v2.2.11 already exists, so a re-run would gate bytes that are not the bytes published. Delete it or bump the version."; exit 1; fi
+          if [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether sentrix-mac-v2.2.11 exists, so nothing was created and nothing was uploaded"; exit 3; fi
           if git ls-remote --tags origin "refs/tags/sentrix-mac-v2.2.11" | grep -q .; then echo "FAIL: tag sentrix-mac-v2.2.11 already exists; refusing to publish over it."; exit 1; fi
           gh release create sentrix-mac-v2.2.11 --repo ${{ github.repository }} --target main --title "Sentrix macOS 2.2.11" --notes "Sentrix for macOS 2.2.11, Apple silicon and Intel, with the same console work as the desktop build: no iPhone in the platform list, the Workflows buttons on one line, the eight tabs visible before sign-in, the German wording fixes, and a build stamp in the pages so you can tell which build is running. Closing the window hides it and the dock brings it back. Built and opened on a CI macOS runner, never run on a real Mac. Not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
           echo "--- the release must carry both dmgs and both sha256 files, by name"

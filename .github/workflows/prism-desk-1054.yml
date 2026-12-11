@@ -527,5 +527,7 @@ jobs:
           cp lin/*.AppImage PRISM-Linux-x86_64.AppImage
           cp lin/*.deb PRISM-Linux-amd64.deb
           for f in PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb; do sha256sum $f > $f.sha256; cat $f.sha256; done
-          gh release view prism-v1.0.54 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.54 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.54" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          bash tools/release/release-exists.sh prism-v1.0.54 ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then gh release create prism-v1.0.54 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.54" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether prism-v1.0.54 exists, so nothing was created"; exit 3; fi
           gh release upload prism-v1.0.54 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber

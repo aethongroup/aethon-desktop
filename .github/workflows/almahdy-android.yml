@@ -927,8 +927,12 @@ jobs:
           # 11 and later with no useful message. Nothing here signs v1-only today; this is the line
           # that keeps it that way if a builder or a build-tools default changes under us.
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
-          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
             gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
           # Was a bare upload with --clobber: a re-run replaced the bytes of a published release
           # without asking. The publisher replaces a draft freely and refuses a published release
           # whose bytes differ, printing both digests.
