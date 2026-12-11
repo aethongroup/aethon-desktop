@@ -47,6 +47,9 @@ import os
 import re
 import sys
 import sys as _sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings as finding_shape  # noqa: E402
 for _stream in (_sys.stdout, _sys.stderr):
     try:
         _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
@@ -79,8 +82,9 @@ def job_blocks(text):
     out = []
     cur = None
     buf = []
+    start = 0
     in_jobs = False
-    for line in text.split('\n'):
+    for index, line in enumerate(text.split('\n')):
         if re.match(r'^jobs:\s*$', line):
             in_jobs = True
             continue
@@ -91,26 +95,32 @@ def job_blocks(text):
         m = re.match(r'^  ([A-Za-z0-9_-]+):\s*$', line)
         if m:
             if cur is not None:
-                out.append((cur, '\n'.join(buf)))
+                out.append((cur, '\n'.join(buf), start))
             cur = m.group(1)
             buf = []
+            start = index + 1          # 1-based line of the job key, for a finding that names the job
         elif cur is not None:
             buf.append(line)
     if cur is not None:
-        out.append((cur, '\n'.join(buf)))
+        out.append((cur, '\n'.join(buf), start))
     return out
 
 
-def step_blocks(job_text):
-    """Split a job block into step dicts: name, id, body, if, continue_on_error."""
+def step_blocks(job_text, first_line=1):
+    """Split a job block into step dicts: name, id, body, if, continue_on_error, and the step's line.
+
+    first_line is the 1-based line the job block starts on in the file, so a step's line is a real line in
+    the workflow and not a line inside a fragment - the difference between a finding gate-vs-base can
+    compare and one it cannot read.
+    """
     steps = []
     cur = None
-    for line in job_text.split('\n'):
+    for index, line in enumerate(job_text.split('\n')):
         if re.match(r'^      - ', line):
             if cur:
                 steps.append(cur)
             cur = {'name': re.sub(r'^name:\s*', '', line.strip()[2:].strip()), 'id': None, 'body': [],
-                   'if': None, 'coe': False}
+                   'if': None, 'coe': False, 'line': first_line + index}
             continue
         if cur is None:
             continue
@@ -175,8 +185,8 @@ def findings_for(path, text):
     if not jobs:
         return found
     publish_jobs = []
-    for jname, jblock in jobs:
-        steps = step_blocks(jblock)
+    for jname, jblock, jline in jobs:
+        steps = step_blocks(jblock, jline)
         job_publishes = any(publishes(s) for s in steps) or \
             re.match(r'^(publish|release|deploy)\b', jname) is not None
         if job_publishes:
@@ -185,34 +195,34 @@ def findings_for(path, text):
             label = s['name'][:70]
             if publishes(s):
                 if s['if'] and re.search(r'always\(\)|failure\(\)|cancelled\(\)', s['if']):
-                    found.append((path, 'publish step runs whatever the verdict was',
+                    found.append((path, s['line'], 'publish step runs whatever the verdict was',
                                   f'{jname} :: {label} (if: {s["if"]})'))
             # A step that prints rows and can still leave by `exit 0` without one has a way past its
             # own verdict. That is the shape 1.0.6 shipped through: the row loop broke before its
             # first round and the step ended green having measured nothing.
             if ROW_MARKERS.search(s['body']):
                 for lineno in exits_without_a_row(s['body']):
-                    found.append((path, 'a step that can exit 0 without a verdict',
+                    found.append((path, s['line'] + lineno, 'a step that can exit 0 without a verdict',
                                   f'{jname} :: {label} (line {lineno} of the step)'))
             if s['coe'] and s['id'] and ROW_MARKERS.search(s['body']):
                 read = re.search(r'steps\.%s\.outcome' % re.escape(s['id']), jblock)
                 if not read:
-                    found.append((path, 'a red row in a step that cannot fail the run',
+                    found.append((path, s['line'], 'a red row in a step that cannot fail the run',
                                   f'{jname} :: {label} (continue-on-error, outcome never read)'))
     if len(jobs) > 1:
         gate_jobs = []
-        for jname, jblock in jobs:
+        for jname, jblock, jline in jobs:
             if jname in publish_jobs:
                 continue
-            if any(gate_shaped(s) for s in step_blocks(jblock)):
+            if any(gate_shaped(s) for s in step_blocks(jblock, jline)):
                 gate_jobs.append(jname)
         if gate_jobs:
-            for jname, jblock in jobs:
+            for jname, jblock, jline in jobs:
                 if jname not in publish_jobs:
                     continue
                 if re.search(r'^    needs:', jblock, re.M):
                     continue
-                found.append((path, 'a publish job GitHub will run even if the gate job fails',
+                found.append((path, jline, 'a publish job GitHub will run even if the gate job fails',
                               f'{jname} (no needs:, and gate job(s) {", ".join(gate_jobs)} run beside it)'))
     return found
 
@@ -252,10 +262,10 @@ def scan():
         try:
             text = open(p, encoding='utf-8').read()
         except Exception as e:
-            findings.append((os.path.relpath(p, ROOT), 'could not be read', str(e)))
+            findings.append((os.path.relpath(p, ROOT), 0, 'could not be read', str(e)))
             continue
         findings.extend(findings_for(os.path.relpath(p, ROOT), text))
-    return paths, [{'file': f, 'rule': r, 'where': w, 'site': site(w)} for f, r, w in findings]
+    return paths, [{'file': f, 'line': n, 'rule': r, 'where': w, 'site': site(w)} for f, n, r, w in findings]
 
 
 def check_repo():
@@ -273,12 +283,15 @@ def check_repo():
     # call it green or red on bytes it never fetched.
     print('  read: workflow files from the tree on disk and from git objects, no service worker in the path')
     for f in fresh:
-        print(f'  FAIL: {f["file"]}: {f["rule"]}: {f["where"]}')
+        finding_shape.emit(f['file'], f['line'], '%s: %s' % (f['rule'], f['where']))
     for k in stale:
         print(f'  note: baseline entry no longer found, so the list may shrink: {k[0]} :: {k[1]} :: {k[2]}')
     if not fresh:
         print('  no new publish a gate cannot stop; the baseline is debt recorded, and it may only shrink')
-    return 1 if fresh else 0
+        return 0
+    print('FAIL: %d publish site(s) a gate cannot stop and are not recorded in the baseline - each line '
+          'above names the file, the line, the rule and the step it sits in' % len(fresh))
+    return 1
 
 
 SELFTEST = {

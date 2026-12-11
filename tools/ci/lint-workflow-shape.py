@@ -20,6 +20,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import findings  # noqa: E402
+
 TOP_LEVEL = {
     "name", "on", "permissions", "env", "defaults", "concurrency", "jobs", "run-name",
 }
@@ -41,18 +44,21 @@ def check_text(text, label="<text>"):
     try:
         doc = parse(text)
     except yaml.YAMLError as e:
-        fatal.append(f"{label}: does not parse as YAML: {str(e).splitlines()[0]}")
+        mark = getattr(e, 'problem_mark', None)
+        where = (mark.line + 1) if mark is not None else None
+        fatal.append(findings.format_finding(
+            label, where, 'does not parse as YAML: ' + str(e).splitlines()[0]))
         return fatal, warnings
     if not isinstance(doc, dict):
-        fatal.append(f"{label}: is not a mapping at the top level")
+        fatal.append(findings.format_finding(label, None, 'is not a mapping at the top level'))
         return fatal, warnings
     extra = sorted(str(k) for k in top_keys(doc) - TOP_LEVEL)
     if extra:
-        fatal.append(
-            f"{label}: top-level key(s) {', '.join(extra)} are not part of the workflow schema. "
-            "GitHub rejects the file as a whole, so every push produces a run with no jobs and "
-            "no logs. The key belongs inside the step that uses it."
-        )
+        fatal.append(findings.format_finding(
+            label, None,
+            "top-level key(s) %s are not part of the workflow schema. GitHub rejects the file as a whole, so "
+            "every push produces a run with no jobs and no logs. The key belongs inside the step that uses it."
+            % ', '.join(extra)))
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if re.match(r"^\s*-\s+uses:\s*actions/upload-artifact@", line):
@@ -141,7 +147,10 @@ def main():
     for w in warnings:
         print("warning: " + w)
     for f in fatal:
-        print("FAIL " + f)
+        print(f)
+    if fatal:
+        print('FAIL: %d workflow file(s) would be rejected by GitHub as written, or carry a key the schema '
+              'does not have - each line above names the file, the line and the reason' % len(fatal))
     print(f"workflow-shape: {len(files)} files, {len(fatal)} fatal, {len(warnings)} warnings")
     return 1 if fatal else 0
 

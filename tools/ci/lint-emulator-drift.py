@@ -29,6 +29,9 @@ import re
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RATCHET = os.path.join(HERE, 'emulator-inline-files.json')
@@ -277,7 +280,7 @@ def main(argv):
     if bad:
         print(f'FAIL: {len(bad)} finding(s)')
         for rel, why in bad:
-            print(f'  {rel}: {why}')
+            findings.emit(rel, None, why)
         return 1
     print(f'PASS: no new inline emulator is configured without saying what machine it asked for. This is '
           f'not "no drift": {neither} of the {inline} files that configure an emulator inline state neither '

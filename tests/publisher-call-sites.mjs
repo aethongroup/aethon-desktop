@@ -24,6 +24,7 @@
    convert. The list may shrink and it may never grow. */
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
+import { emitShaped } from '../tools/ci/findings.mjs';
 import { tmpdir } from 'node:os';
 
 const DIR = '.github/workflows';
@@ -121,7 +122,7 @@ const r = run('.');
 if (!existsSync(EXC)) { console.log('FAIL: no exception list at ' + EXC + ', so the frozen call sites were not read'); process.exit(1); }
 const exceptions = JSON.parse(readFileSync(EXC, 'utf8'));
 const stale = exceptions.filter(e => !r.seen.has(e));
-for (const p of r.problems) console.log('FAIL: ' + p);
+for (const p of r.problems) emitShaped(p);
 if (stale.length) for (const s of stale) console.log('note: frozen entry no longer present, it can be removed: ' + s);
 if (r.problems.length) {
   console.log(`FAIL: ${r.problems.length} publisher call site(s) in ${r.files} workflows`);
