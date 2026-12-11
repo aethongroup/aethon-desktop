@@ -287,11 +287,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: apk-smoke-evidence
+          # The screenshot is the evidence, so it is kept. Until 11 December this list excluded every
+          # image and a 6.5 MB logcat arrived without the one file that answers "what did the person
+          # see" - run 48741639350 reported the app gone after 45s and there was no frame to look at.
           path: |
             ev/
-            !ev/**/*.png
-            !ev/**/*.jpg
-            !ev/**/*.jpeg
             !ev/**/*.mp4
           if-no-files-found: warn
 
