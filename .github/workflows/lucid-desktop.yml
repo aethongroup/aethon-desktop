@@ -54,6 +54,10 @@ concurrency:
 
 jobs:
   guard:
+    # Checkout and comparisons only. It inherited actions: write from the workflow because the job that dispatches
+    # lives in the same file; declaring its own read keeps the two apart.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -127,7 +131,8 @@ jobs:
           set -e
           python3 lucid-android-src/gate/fetch-live-test.py
 
-  legs:
+  # Named for what it does: it dispatches one workflow run per leg, which is a write.
+  dispatch-legs:
     needs: guard
     if: inputs.platforms != 'guard'
     runs-on: ubuntu-latest

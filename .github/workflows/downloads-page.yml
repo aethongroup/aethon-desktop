@@ -949,6 +949,10 @@ jobs:
   # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
   # did not deploy, the run fails, whatever the other jobs did.
   verdict:
+    # It reads the other jobs' results and nothing else, so it declares its own read instead of inheriting the
+    # workflow's actions: write. A verdict job holding a write is a write one line away from a step that looks.
+    permissions:
+      contents: read
     needs: [decide, page, deploy, site]
     if: always() && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest

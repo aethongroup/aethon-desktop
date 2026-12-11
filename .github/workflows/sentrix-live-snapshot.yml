@@ -18,7 +18,8 @@ on:
 permissions:
   contents: write
 jobs:
-  snapshot:
+  # `snapshot` said what it produces and not that it commits and pushes to main, which is a write.
+  publish-snapshot:
     if: inputs.commit == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
