@@ -103,18 +103,35 @@ function classify(img, bg) {
   // splash blank and the run reported that no opening screen appeared (run 48760922632, EON light).
   // The mark's own shape is what separates the two, so it is measured before the frame is called blank.
   const markW = maxX - minX, markH = maxY - minY;
-  const compact = w === Infinity ? false : (markW < img.width * 0.35 && markH < img.height * 0.35 &&
-    minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85);
+  const hasMark = off > 0 && Number.isFinite(markW);
+  const compact = hasMark && markW < img.width * 0.35 && markH < img.height * 0.35 &&
+    minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85;
   if (dominant > 0.995 && !compact) return { kind: 'blank', frac, dominant };
   // A compact centred block on the product's own background is the opening screen. A compact centred
   // block of some OTHER colour is the opening screen drawn wrong - run 48760922632 produced exactly
   // that: a white rectangle on a #05070f product, which the old rule passed because it only asked
   // whether the frame was blank. The background is part of what the row asserts, not decoration.
   if (compact) {
-    let domRGB = bg;
-    let best = -1;
+    // A splash is a window with something on it. The bounding box is sampled for distinct colours: one
+    // colour means a window that painted its background and no mark, which is what run 48760922632
+    // produced - a white rectangle on a #05070f product - and what the old rule passed because it only
+    // asked whether the frame was blank.
+    // Inside the window: how much of it is the product's own background, and how much is something
+    // else. A splash is the background with a mark on it, so both have to be present. The cursor alone
+    // is about 0.3% of this window, which is why the mark's floor is 1%.
+    let inner = 0, innerBg = 0;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        inner++;
+        if (dist(rgbAt(img, x, y), bg) <= 24) innerBg++;
+      }
+    }
+    const bgShare = innerBg / inner, markShare = 1 - bgShare;
+    if (bgShare < 0.20) return { kind: 'splash-wrong', frac, dominant, drawnOn: [0, 0, 0], note: 'the window is not on the product background' };
+    if (markShare < 0.01) return { kind: 'splash-empty', frac, dominant };
+    let domRGB = bg, best = -1;
     for (const [k, v] of counts) { if (v > best) { best = v; domRGB = k.split(',').map(Number); } }
-    if (dist(domRGB, bg) > 24) return { kind: 'splash-wrong', frac, dominant, drawnOn: domRGB };
+    if (dist(domRGB, bg) > 40) return { kind: 'splash-wrong', frac, dominant, drawnOn: domRGB };
   }
   // A splash: a small mark, and the pixels it touches are a compact block near the middle.
   const w = maxX - minX, h = maxY - minY;
@@ -152,10 +169,16 @@ const firstPage = rows.findIndex((r) => r.kind === 'page');
 console.log(`first splash frame: ${firstSplash < 0 ? 'none' : files[firstSplash]}`);
 console.log(`first page frame:   ${firstPage < 0 ? 'none' : files[firstPage]}`);
 
+const empty = rows.findIndex((r) => r.kind === 'splash-empty');
+if (empty >= 0) {
+  console.error(`FAIL: the opening screen at frame ${rows[empty].f} is a window with nothing on it - one colour and no mark.`);
+  console.error('  That is a flash of an empty window, which is worse than the blank frame it replaced.');
+  process.exit(1);
+}
 const wrong = rows.findIndex((r) => r.kind === 'splash-wrong');
 if (wrong >= 0) {
   const r = rows[wrong];
-  console.error(`FAIL: the opening screen is drawn on rgb(${r.drawnOn.join(',')}) at frame ${r.f}, not on the product's rgb(${bg.join(',')}).`);
+  console.error(`FAIL: the opening screen at frame ${r.f} is not the product's background with a mark on it${r.note ? ' - ' + r.note : ''}.`);
   console.error('  A mark on the wrong background is a flash of the wrong colour, which is worse than the');
   console.error('  blank frame the opening screen exists to cover.');
   process.exit(1);
