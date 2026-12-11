@@ -43,11 +43,19 @@ An exception is a decision someone wrote down, not a marker someone typed: a com
 within three lines above it that starts `defaulted-input-ok:` and gives a reason. A marker with nothing
 after it is itself reported.
 
+A scope change shows as a red for exactly one run, and that is the wrapper's design, not a defect here:
+gate-vs-base runs the BASE's own copy of a gate against the base tree, so a check that begins reading files
+it never read before reports everything it now finds as "introduced by this push". On 11 December the walk
+began reading .github, and the landing run named 13 pre-existing findings that way. They are carried in
+tools/ci/pre-existing-gates.json with owners, the fix each needs and a deadline, and the next run - whose
+base has the same walk - reads them as pre-existing and is green. Do not chase the colour of the landing run.
+
 Usage:
   python3 tools/ci/lint-defaulted-inputs.py              # check the repo
   python3 tools/ci/lint-defaulted-inputs.py --self-test  # prove it still catches planted cases
   python3 tools/ci/lint-defaulted-inputs.py --prove      # the three real regressions, by line
 """
+import datetime
 import glob
 import json
 import os
@@ -772,6 +780,30 @@ def write_exceptions(hits):
 MIN_FILES = 500
 
 
+LEDGER = os.path.join(ROOT, 'tools/ci/pre-existing-gates.json')
+LABEL = 'defaulted-inputs/lint-defaulted-inputs.py'
+
+
+def carried_line(path=None):
+    """The carried count and the nearest deadline, printed on every run, so the number is in front of every
+    lane on every push and not only in the job that attributes it."""
+    try:
+        data = json.load(open(path or LEDGER))
+    except (OSError, ValueError):
+        return
+    n = (data.get('entries') or {}).get(LABEL)
+    if not n:
+        return
+    due = (data.get('deadlines') or {}).get(LABEL, 'no deadline')
+    try:
+        left = (datetime.date.fromisoformat(due) - datetime.date.today()).days
+        when = ('%s (%d day(s) left)' % (due, left)) if left >= 0 else ('%s (PASSED %d day(s) ago)' % (due, -left))
+    except ValueError:
+        when = '%s (not a date)' % due
+    print('defaulted-inputs: %s finding(s) carried as pre-existing, nearest deadline %s. Each one is in '
+          'tools/ci/pre-existing-gates.json with the fix it needs and the lane that owns it.' % (n, when))
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
@@ -805,6 +837,7 @@ def main(argv):
         print('defaulted-inputs: %d entr%s frozen in %s'
               % (n, 'y' if n == 1 else 'ies', os.path.relpath(EXC_PATH, ROOT)))
         return 0
+    carried_line()
     fallback_rc = judge(hits, load_exceptions(), len(paths))
     return 1 if (tree_rc or fallback_rc) else 0
 
