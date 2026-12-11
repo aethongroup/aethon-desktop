@@ -85,7 +85,11 @@ jobs:
           # Electron is fetched before anything is recorded. On the first run of this workflow the
           # capture began while npx was still downloading electron, so the whole recording was the
           # empty display and the harness reported "no splash" about a launch that had not happened.
-          npx --yes electron@31.0.0 --version || { echo "COULD-NOT-RUN: electron could not be fetched, so nothing was launched"; exit 3; }
+          # --no-sandbox, because this image has the SUID sandbox helper present but not configured and
+          # electron refuses to start with it (FATAL:setuid_sandbox_host.cc, SIGTRAP, run 48759801943).
+          # The word "could not be fetched" was wrong there too: it was fetched and then refused to run,
+          # and a harness that misnames its own failure sends the next person to the wrong place.
+          npx --yes electron@31.0.0 --no-sandbox --version || { echo "COULD-NOT-RUN: electron could not be started on this image, so nothing was launched"; exit 3; }
           mkdir -p frames
           Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
           XPID=$!
@@ -96,7 +100,7 @@ jobs:
           ffmpeg -loglevel error -f x11grab -framerate 20 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
           FF=$!
           sleep 1
-          ( cd /tmp/pkg && npx --yes electron@31.0.0 . >/tmp/app.log 2>&1 ) &
+          ( cd /tmp/pkg && npx --yes electron@31.0.0 --no-sandbox . >/tmp/app.log 2>&1 ) &
           APP=$!
           wait $FF
           kill $APP 2>/dev/null || true
