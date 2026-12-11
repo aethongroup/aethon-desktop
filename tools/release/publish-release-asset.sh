@@ -38,6 +38,11 @@ set -euo pipefail
 # naming what it found) or 3 (the listing could not be read, which is not a count of zero).
 assert_one_release() { # <tag> <repo>
   local t=$1 r=$2 d page f n_here cap served summary count
+  # Asserted here as well as at the top of the script: this function is called from the self-test before
+  # the script's own assertions have run, and a count read out of a tool nobody checked was there is a
+  # measurement of nothing. Run 48725961895 caught exactly that in the first version of this function.
+  command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: gh is not on PATH, so the releases carrying $t were not counted"; return 3; }
+  command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: jq is not on PATH, so the releases carrying $t were not counted"; return 3; }
   cap="${ONE_RELEASE_PAGES:-20}"
   d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
   page=1
