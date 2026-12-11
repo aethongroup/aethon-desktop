@@ -292,11 +292,40 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 # Run 48566933243 (EON desktop 1.12.15) died on all three platforms that way on 2026-12-10.
 # The reason gh gave reaches the reader: "no release tagged X" and "the token could not read X" are the
 # same exit code and different problems, and the second one is not about the release at all.
+# Rate limits are transient and they are not a result.
+#
+# A 403 that says "API rate limit exceeded" is the API refusing to look, not the release being absent and
+# not the upload being wrong. On 2026-12-11 all three legs of 1.10.16 built, passed their own checks, and
+# died at this call within a minute of each other - and each one reported it in a different voice: gh said
+# "release not found", the raw API said "HTTP 403", and the step that caught the exception said "could not
+# be read". The call is retried with backoff and says what it is doing, because a known transient that
+# costs a person ten minutes of re-dispatching should not be a failure at all.
+gh_retry() {
+  local tries="${PUBLISH_RETRY_TRIES:-6}" wait_s="${PUBLISH_RETRY_WAIT:-20}" n=1 out rc
+  while :; do
+    out=$("$@" 2>&1); rc=$?
+    if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
+    if printf '%s' "$out" | grep -qiE 'rate limit|HTTP 403'; then
+      if [ "$n" -ge "$tries" ]; then
+        printf '%s\n' "$out" >&2
+        echo "FAIL [publish-asset]: the API was still rate limited after $tries attempts, so nothing here is a verdict about the release" >&2
+        return 1
+      fi
+      echo "rate limited, retrying in ${wait_s}s (attempt $n of $tries)" >&2
+      sleep "$wait_s"
+      n=$((n+1)); wait_s=$((wait_s*2))
+      continue
+    fi
+    printf '%s\n' "$out" >&2
+    return "$rc"
+  done
+}
+
 errf=$(mktemp) || { echo "COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
-relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
+relid=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
   echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 [ -n "$relid" ] || { echo "FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
-release=$(gh api "repos/$repo/releases/$relid" 2>"$errf") || {
+release=$(gh_retry gh api "repos/$repo/releases/$relid" 2>"$errf") || {
   echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 rm -f "$errf"
 draft=$(printf '%s' "$release" | jq -r '.draft')
@@ -473,9 +502,9 @@ done
 # derived, so correcting it replaces no binary.
 if [ "${#upload[@]}" -gt 0 ]; then
   if [ "$draft" = "false" ]; then
-    gh release upload "$tag" "${upload[@]}" --repo "$repo"
+    gh_retry gh release upload "$tag" "${upload[@]}" --repo "$repo"
   else
-    gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+    gh_retry gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
   fi
 fi
 if [ "${#repair[@]}" -gt 0 ]; then

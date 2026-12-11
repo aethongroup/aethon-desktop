@@ -72,8 +72,24 @@ jobs:
           # the deploy, which is the only place that can see the deployed bytes.
           work="$RUNNER_TEMP/payload-check"
           mkdir -p "$work"
-          gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
-            --pattern '*-web.tar.gz' --dir "$work" --clobber
+          # A rate-limited 403 is the API refusing to look, not the payload being absent: on 2026-12-11 this
+          # step reported "release not found" for a payload release that was published and readable, because
+          # the installation budget was out. It retries with backoff and quotes gh's own words when it gives
+          # up, so a budget never reads as a missing payload again.
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
+                 --pattern '*-web.tar.gz' --dir "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi
+            if grep -qiE 'rate limit|HTTP 403' "$work/gh.err"; then
+              echo "rate limited, retrying in $((i * 20))s (attempt $i of 6)"
+              sleep $((i * 20)); continue
+            fi
+            echo "FAIL: the payload release could not be read: $(tail -1 "$work/gh.err")"; exit 1
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "FAIL: still rate limited after 6 attempts: $(tail -1 "$work/gh.err") - nothing here is a verdict about the payload"
+            exit 1
+          fi
           TAR=$(ls "$work"/*-web.tar.gz | head -1)
           [ -n "$TAR" ] || { echo "FAIL: $LUCID_PAYLOAD_TAG carries no web tarball, so the version was not measured"; exit 3; }
           mkdir -p "$work/x"
