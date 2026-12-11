@@ -71,8 +71,12 @@ jobs:
             sleep 15
             mkdir -p ev
             adb exec-out screencap -p > ev/01-opened.png || true
-            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" 2>&1 | tee ev/reciter-proof.txt
-            rc=${PIPESTATUS[0]}
+            # The emulator action runs this script with /bin/sh, so no bash-only syntax: PIPESTATUS
+            # is a bash array and dash rejects it outright (run 48750832805 died on exactly that,
+            # after the page had already been asked).
+            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" > ev/reciter-proof.txt 2>&1
+            rc=$?
+            cat ev/reciter-proof.txt
             adb exec-out screencap -p > ev/02-after-choice.png || true
             echo "reciter-proof exit $rc"
             exit $rc
