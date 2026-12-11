@@ -439,6 +439,8 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The six planted verdicts behave, the absent one included
         run: bash gate-common/verdict-summary.sh --self-test
+      - name: The console gate's verdicts need no device, and an empty log cannot pass
+        run: bash tools/release/console-gate.sh --self-test
       - name: The vendored-copy comparison catches one changed byte and one missing file
         run: bash tools/release/vendored-live-gate.sh --self-test
       - name: The site probe says which of the three it was, and never calls a site error a network one
