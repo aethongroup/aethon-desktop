@@ -21,7 +21,15 @@ param(
   [string]$ExeName = '',
   [int]$Attempts = 20,
   [string]$ProductName = '',
-  [int]$AttemptTimeoutSec = 180
+  [int]$AttemptTimeoutSec = 180,
+  # The version the installed app must report, read from <install>/resources/app/package.json. An exit code
+  # says the installer returned; it does not say what it installed. Empty skips the check.
+  [string]$ExpectVersion = '',
+  # A styled setup host (kit v9) does not install from /S alone: it needs to know where to install, and with
+  # no /D it does nothing and exits 0 - twenty green exits that installed nothing, which is what run
+  # 48725726332 measured. This switch drives the host the way a person drives it, through its wizard, with
+  # the automation variables the three-run wizard check already uses.
+  [switch]$HostWizard
 )
 $ErrorActionPreference = 'Continue'
 function Say($s) { Write-Host $s }
@@ -74,7 +82,14 @@ for ($n = 1; $n -le $Attempts; $n++) {
   Start-Sleep -Seconds 1
   $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
   $sw = [Diagnostics.Stopwatch]::StartNew()
-  $p = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru
+  if ($HostWizard) {
+    $env:AETHON_SETUP_AUTO = 'en'
+    $env:AETHON_SETUP_NOLAUNCH = '1'
+    $env:AETHON_SETUP_AUTOCLOSE = '1'
+    $p = Start-Process -FilePath $installer -PassThru
+  } else {
+    $p = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru
+  }
   if (-not $p.WaitForExit($AttemptTimeoutSec * 1000)) {
     try { $p.Kill() } catch {}
     Say ("attempt {0}: still running after {1} s and was killed - unmeasured, not a pass" -f $n, $AttemptTimeoutSec)
@@ -91,6 +106,15 @@ for ($n = 1; $n -le $Attempts; $n++) {
     $newDirs = @(@(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | Where-Object { $baselinePrograms -notcontains $_.Name }) + @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | Where-Object { $baselinePf -notcontains $_.Name }))
     $installed = (@($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }).Count -gt 0)
   }
+  $gotVersion = ''
+  if ($installed -and $ExpectVersion) {
+    $pkg = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter package.json -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.FullName -match 'resources[\\/]app[\\/]package\.json$' } | Select-Object -First 1
+    if ($pkg) {
+      try { $gotVersion = (Get-Content $pkg.FullName -Raw | ConvertFrom-Json).version } catch { $gotVersion = '' }
+    }
+    if ($gotVersion -ne $ExpectVersion) { $installed = $false }
+  }
   $fault = ''
   $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
   if ($ev) {
@@ -101,8 +125,8 @@ for ($n = 1; $n -le $Attempts; $n++) {
   }
   $dumps = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count - $dumpsBefore
   $crashed = ($code -ne 0) -or ($fault -ne '') -or ($dumps -gt 0)
-  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; dumps = $dumps; fault = $fault; crashed = $crashed }
-  Say ("attempt {0}: exit {1}, {2} s, installed {3}, new dumps {4}{5}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
+  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; version = $gotVersion; dumps = $dumps; fault = $fault; crashed = $crashed }
+  Say ("attempt {0}: exit {1}, {2} s, installed {3}{4}, new dumps {5}{6}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($ExpectVersion) { " (version '$gotVersion', wanted '$ExpectVersion')" } else { '' }), $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
 }
 Clear-AppState
 

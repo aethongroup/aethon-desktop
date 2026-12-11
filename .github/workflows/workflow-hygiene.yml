@@ -136,6 +136,29 @@ jobs:
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/gate-vs-base.py probe-guards/lint-probe-guards.py python3 tools/ci/lint-probe-guards.py
 
+  shell-declarations:
+    # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
+    # `set -e` arrives as Set-Variable and the step dies before it checks anything. The icon gate in
+    # desktop-release.yml was that step from the day it landed until 11 December, when three cuts failed on
+    # it; a gate that cannot start is worse than one that fails, because the step list shows only a name.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-shell-declarations.py --self-test
+      - name: Every bash body on a Windows-capable job declares its shell
+        run: python3 tools/ci/lint-shell-declarations.py
+
   emulator-drift:
     # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an
     # emulator without stating its machine. The files that already do are frozen and counted, and the
