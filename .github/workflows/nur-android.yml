@@ -717,6 +717,15 @@ jobs:
         run: |
           set -e
           python3 nur-android-src/gate/screen-test.py
+      # Two checks behind rows this run makes, both run before the emulator so a broken one costs seconds
+      # instead of a build: the split (a name without its tag, a verse tagged that the package carries) and
+      # the count helper every verdict reads through (a missing file must refuse by name, not count as 0).
+      - name: The split and the counts behind the verdicts are read by the code that claims them
+        shell: bash
+        run: |
+          set -e
+          python3 nur-android-src/gate/split_check-test.py
+          bash nur-android-src/gate/count-test.sh
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
