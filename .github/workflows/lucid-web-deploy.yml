@@ -323,6 +323,12 @@ jobs:
           VERSION=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           echo "[web-release] version: $VERSION"
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          # Under `set -e` the status of a pipeline is tee's, so this line's failure was invisible: run
+          # 48679362485 printed "[web-release] FAIL: ... nothing is replaced here" and the step went green.
+          # The publisher's own exit code is read through the pipeline, and the log is read too, because a
+          # FAIL line is a refusal whatever the code says.
+          _pub_rc=${PIPESTATUS[0]}
+          bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || exit 1
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
           # queued behind each other. The feed refresh is cheap and stays unconditional; the router one
