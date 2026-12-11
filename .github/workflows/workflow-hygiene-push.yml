@@ -61,3 +61,12 @@ jobs:
         # Whole-tree, and deliberately: the lint reads every workflow file and takes seconds. Scoping it to
         # changed files would miss a job that a changed file's shell declaration now covers.
         run: python3 tools/ci/lint-shell-declarations.py
+      - name: The workflow-shape lint still catches a planted case
+        run: python3 tools/ci/lint-workflow-shape.py --self-test
+      - name: Every workflow in the tree parses, and carries no key the schema rejects
+        # Whole-tree on every push. It is the cheapest check here - 441 files in about three seconds - and it
+        # guards the worst outcome: a workflow that does not parse cannot be dispatched at all, so the lane it
+        # belongs to stops running with no failed run to look at. On 11 December a scripted edit joined the job
+        # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
+        # them, because this lint ran only in the full sweep, which was minutes behind the push.
+        run: python3 tools/ci/lint-workflow-shape.py

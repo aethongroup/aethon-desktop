@@ -981,3 +981,23 @@ Two smaller rules that follow from the same night: a fixture that needs a device
 fixture that will not run in CI, so extract the decision into a function and feed it values (probe-site.sh,
 console-gate.sh); and give every fixture step `if: always()`, because one red that silently skips the rest of the
 fixtures is the same shape as a self-test printing 15/15 green while a rule fails every night.
+
+## A mass edit is not finished until every file it touched is re-read by a program
+
+On 11 December I converted 42 workflow files to a different token with a script. It rebuilt each file as
+`text[:end_of_jobs] + job_chunk + rest`. The job chunk began one character past the start of the newline that
+separated `jobs:` from the first job, so in every file whose flagged job was the first one, that newline was
+dropped: `jobs:  android:`. GitHub cannot parse it, so 41 PRISM workflows could not be dispatched, including the
+job that makes a PRISM APK public. Nothing in the repository said so; the lanes simply stopped, and another
+lane's check found it two minutes later.
+
+Two rules from it:
+
+* The edit and the verification are one step. A script that rewrites structured files is checked by re-parsing
+  every file it wrote, in the same pass, and the pass fails if any file does not parse. A spot check of two
+  files, or a green `git diff --stat`, is not a check.
+* The cheap whole-tree check belongs on the push path, not only in the nightly sweep. `lint-workflow-shape.py`
+  already parsed every workflow and would have caught all 41; it ran only in the full hygiene run, which was
+  minutes behind the push. It now runs on every push, and its self-test carries the exact shape that broke
+  (`jobs:  android:`), with the same file split across two lines as the passing case, so the case cannot be
+  satisfied by flagging every workflow.

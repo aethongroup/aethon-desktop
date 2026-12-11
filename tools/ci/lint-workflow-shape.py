@@ -85,10 +85,28 @@ def self_test():
         "    steps:\n      - uses: actions/upload-artifact@v4\n"
         "        with: { name: x, path: y }\n"
     )
+    # The shape that took 41 PRISM files out of service on 11 December: a mass edit joined the job name onto
+    # the `jobs:` line. GitHub cannot parse it, so the file cannot be dispatched at all, and the only signal
+    # was that those lanes stopped running. The second string is the same file with the newline intact, so a
+    # failure here is the join being caught and not merely "something is wrong with this file".
+    joined = (
+        "name: ok\non: workflow_dispatch\njobs:  android:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n      - run: echo hi\n"
+    )
+    split_ok = (
+        "name: ok\non: workflow_dispatch\njobs:\n  android:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n      - run: echo hi\n"
+    )
     ok_fatal, ok_warn = check_text(clean, "clean")
     bad_fatal, _ = check_text(planted, "planted")
     warn_fatal, warn = check_text(planted_inline, "inline")
+    joined_fatal, _ = check_text(joined, "joined")
+    split_fatal, split_warn = check_text(split_ok, "split")
     problems = []
+    if not joined_fatal:
+        problems.append("a job name joined onto the jobs: line was not caught")
+    if split_fatal or split_warn:
+        problems.append(f"the same file with the newline intact was flagged: {split_fatal + split_warn}")
     if ok_fatal or ok_warn:
         problems.append(f"clean file flagged: {ok_fatal + ok_warn}")
     if not bad_fatal:
@@ -102,11 +120,16 @@ def self_test():
         for p in problems:
             print("  " + p)
         return 1
-    print("self-test: clean file passes, planted top-level key is caught, missing retention warns")
+    print("self-test: clean file passes, planted top-level key is caught, missing retention warns, and a job "
+          "name joined onto the jobs: line is caught while the same file split across two lines passes")
     return 0
 
 
 BROKEN = [
+    # 11 December, 53c1c6d3: a scripted edit rebuilt each file as text[:jobs_end] + job_chunk + rest, and the
+    # job chunk started at the newline's far side, so the first job of every file lost that newline. 41 PRISM
+    # workflows could not be dispatched for the two minutes until another lane's check found them.
+    ("53c1c6d31", ".github/workflows/prism-build-android.yml"),
     ("72a586e82", ".github/workflows/forge-apk-104.yml"),
     ("72a586e82", ".github/workflows/forge-apk-105.yml"),
     ("72a586e82", ".github/workflows/prism-offline-test.yml"),
