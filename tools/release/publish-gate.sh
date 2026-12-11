@@ -137,9 +137,22 @@ else
   WC=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.sha) || { echo "FAIL: cannot read the commit $WTAG points at"; exit 1; }
   WTYPE=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.type)
   [ "$WTYPE" = "commit" ] || { echo "FAIL: $WTAG points at a $WTYPE, not a commit"; exit 1; }
-  CV=$(git -C "$HERE/../.." show "$WC:cortex/desk-src/package.json" 2>/dev/null | jq -r .version) || CV=""
+  # Read through the API, not from the local clone. actions/checkout fetches one commit, so
+  # `git show <that commit>:cortex/desk-src/package.json` failed in CI and the gate reported a version
+  # mismatch for a read it never performed - "carries CORTEX desktop <unreadable>, not 5.87.1" on
+  # 2026-12-11, while the commit behind cortex-desktop-v5.87.1-r29 carried 5.87.1 and both dmgs were
+  # already on the release. A failed read is not a wrong version, and the two exit differently.
+  CVJSON=$(gh api "repos/$REPO/contents/cortex/desk-src/package.json?ref=$WC" --jq .content 2>/dev/null | base64 -d 2>/dev/null) || CVJSON=""
+  [ -n "$CVJSON" ] || { echo "FAIL: could not read cortex/desk-src/package.json at $WC, the commit behind $WTAG. That is a failed read, not proof the version is wrong."; exit 1; }
+  CV=$(printf '%s' "$CVJSON" | jq -r .version 2>/dev/null) || CV=""
+  [ -n "$CV" ] || { echo "FAIL: $WC carries a cortex/desk-src/package.json with no readable version"; exit 1; }
   [ "$CV" = "$VERSION" ] || { echo "FAIL: the commit $WC behind $WTAG carries CORTEX desktop ${CV:-<unreadable>}, not $VERSION"; exit 1; }
-  CB=$(git -C "$HERE/../.." show "$WC:cortex/site-src/public/version.json" 2>/dev/null | jq -r .build) || CB=""
+  # Same read-through-the-API rule as the version above, for the same reason: the local clone has one
+  # commit and this file lives at another. Unreadable is reported as unreadable, never as a disagreement.
+  CBJSON=$(gh api "repos/$REPO/contents/cortex/site-src/public/version.json?ref=$WC" --jq .content 2>/dev/null | base64 -d 2>/dev/null) || CBJSON=""
+  [ -n "$CBJSON" ] || { echo "FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG. That is a failed read, not proof the web build disagrees."; exit 1; }
+  CB=$(printf '%s' "$CBJSON" | jq -r .build 2>/dev/null) || CB=""
+  [ -n "$CB" ] || { echo "FAIL: $WC carries a cortex/site-src/public/version.json with no readable build"; exit 1; }
   RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/')
   [ -n "$RB" ] || { echo "FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
   [ "$CB" = "$RB" ] || { echo "FAIL: $WTAG packages web build $RB but its commit's site tree is $CB"; exit 1; }
