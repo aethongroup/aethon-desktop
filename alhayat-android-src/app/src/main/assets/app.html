@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="alhayat-web-2.6.13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0d12">
 <meta name="description" content="الحياة - اكتبوا كود مع بعض، لايف، في الفصل.">
@@ -194,7 +195,48 @@ button:focus-visible {
 .recent-item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
 .recent-item b { font-family: var(--mono); letter-spacing: .12em; }
 .recent-item span { font-size: 11px; color: var(--dim); }
-.foot-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* a link is a tap target: these two were 19px tall, which is half a finger */
+
+/* ---- the courses: an overlay that owns the screen, because a lesson is read, not glanced at ---- */
+.course { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: flex; flex-direction: column; padding-top: var(--inset-top); padding-bottom: var(--inset-bottom); }
+.course.hidden { display: none; }
+.course-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.course-head b { font-size: 15px; overflow: hidden; text-overflow: clip; }
+.course-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 40px; }
+.course-blurb { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: var(--dim); }
+.course-progress { margin: 0 0 8px; font-size: 13px; color: var(--amber); }
+.course-honest { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; line-height: 1.7; color: var(--dim); }
+.lesson-list { display: flex; flex-direction: column; gap: 8px; }
+.lesson-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 15px var(--sans, system-ui); text-align: start; }
+.lesson-row .ln { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); font: 700 13px var(--mono); color: var(--amber); }
+.lesson-row.done .ln { background: var(--amber); color: #10130f; border-color: var(--amber); }
+.lesson-row .lt { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.course-card { align-items: flex-start; }
+.course-card .lt { display: flex; flex-direction: column; gap: 4px; }
+.course-card-blurb { font-size: 13px; line-height: 1.6; color: var(--dim); }
+.lesson-acts { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0 8px; display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
+.lesson-complete { font-size: 13px; color: var(--dim); }
+.lesson-ex.code { padding-inline-start: 0; }
+.lesson-ex.code li { direction: ltr; text-align: left; list-style-position: inside; font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lesson-h { margin: 0 0 10px; font-size: 19px; line-height: 1.4; }
+.lesson-body p { margin: 0 0 12px; font-size: 15px; line-height: 1.85; }
+.lesson-sub { margin: 18px 0 8px; font-size: 14px; color: var(--amber); }
+.lesson-ex { margin: 0; padding-inline-start: 22px; font-size: 15px; line-height: 1.85; }
+.lesson-ex li { margin-bottom: 6px; }
+.ex-prompt { margin: 0 0 10px; font-size: 15px; line-height: 1.8; }
+.ex-opts { display: flex; flex-direction: column; gap: 8px; }
+.ex-opt { min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 14px var(--sans, system-ui); text-align: start; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.ex-opt.right { border-color: var(--amber); background: rgba(255, 190, 60, .12); }
+.ex-opt.wrong { border-color: #b3423a; background: rgba(179, 66, 58, .12); }
+.ex-type { display: flex; gap: 8px; align-items: center; }
+.ex-type input { flex: 1; min-width: 0; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 15px var(--sans, system-ui); }
+.ex-fb { min-height: 22px; margin: 12px 0 0; font-size: 14px; line-height: 1.7; }
+.ex-fb.good { color: var(--amber); }
+.ex-fb.bad { color: #e0857d; }
+.lesson-done { margin: 14px 0 0; font-size: 14px; color: var(--amber); }
+.lesson-acts { margin-top: 18px; }
+
+.foot-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; display: inline-block; padding: 13px 4px; min-height: 44px; }
 .micbtn { padding: 0; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; }
 .micbtn svg { width: 20px; height: 20px; }
 .micbtn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
@@ -412,7 +454,9 @@ html.kbd .tabs { display: none; }
 .settings .pick { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--ink); font: 14px var(--sans, system-ui); text-align: start; cursor: pointer; }
 .settings .pick.on { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
 .settings .pick b { flex: none; min-width: 20px; font: 700 13px var(--mono); color: var(--amber); }
-.settings .pick .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* two lines instead of one cut in the middle of a word: an Arabic name has no short form here,
+     and "الحالي (كر..." is not a label, it is a defect */
+.settings .pick .nm { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .settings .pick .sw { flex: none; display: flex; width: 40px; height: 26px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .settings .pick .sw i { flex: 1; }
 .settings .pick.text { min-height: 44px; }
@@ -665,6 +709,7 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
       <!-- shown only on a phone that arrived without a link: opening a class is one tap, and it
            is the only thing this screen offers when there is no room to enter -->
       <button id="btn-newroom" class="primary hidden" type="button">اعمل غرفة جديدة</button>
+      <button id="btn-courses" class="ghost" type="button">الكورسات</button>
       <p id="join-msg" class="joinmsg" role="status"></p>
     </div>
 
@@ -1239,7 +1284,6 @@ const { encryptJSON, decryptJSON, roomHash, normalizeCode, randomId, deriveKeyFr
    moment the last phone closes is not a room. emqx drops retained, so it is last. */
 const BROKERS = [
   'wss://broker.hivemq.com:8884/mqtt',
-  'wss://test.mosquitto.org:8081/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
 ];
 const PREFIX = 'bench1';
@@ -1257,6 +1301,15 @@ class Room {
     this.roomName = String(opts.roomName || '').slice(0, 40);
     this.lang = opts.lang || 'python';
     this.cid = randomId(5);
+    /* A name the person did not choose yet is still a name: a phone that opens a link with no
+       stored name enters as "guest 42" instead of being stopped by a form, and keeps that name on
+       the device. The device id is what makes removal possible at all: it survives a reload and a
+       new session id, so a teacher who removes someone is not removing a socket. */
+    this.did = String(opts.did || '');
+    /* who the teacher has removed: device ids, published on the room's own topic, encrypted with
+       the room key like everything else here. It is a lock, not a wall - a phone that wipes its
+       storage comes back as someone new, and the teacher removes them again. */
+    this.kicks = [];
     this.brokers = opts.brokers || BROKERS;
     this.listeners = new Map();
     this.peers = new Map();     // cid -> {name, role, lang, t}
@@ -1264,7 +1317,12 @@ class Room {
     this.stage = null;          // {target, by, name}
     this.key = null;
     this.hash = null;
-    this.client = null;
+    /* Every broker this phone can reach, not the first one that answers. Two phones that raced
+       the same brokers could land on different ones and sit in two rooms with the same code,
+       each showing an empty class - the room was "the same" only by luck. Everything published
+       now goes to every broker we hold and everything is read from every broker we hold, so the
+       room is one room wherever its phones landed. */
+    this.clients = [];
     this.status = 'idle';
     this.brokerIndex = 0;
     this.queue = Promise.resolve();
@@ -1304,7 +1362,6 @@ class Room {
     this.brokerIndex = seed % this.brokers.length;
     this.emit('status', { state: 'connecting' });
     await this._connect();
-    this.client.subscribe(this.topicRoot + '/#');
     this._announce();
     /* nothing is published on join: the room's document arrives as a retained message, and
        publishing here would replace the lesson the room already holds with an empty file */
@@ -1315,58 +1372,59 @@ class Room {
     return this;
   }
 
-  async _connect() {
-    /* Every broker is asked at the same time and the first to answer is the room's broker.
-       This used to ask them one after another and wait on each one in turn, which charged the
-       phone with the worst connection for every broker that did not answer before the one that
-       did: a classroom on school Wi-Fi plus mobile data could spend its whole patience on
-       brokers one and two and never reach the third, which would have answered in a second.
-       Racing them costs a few sockets for a moment and gives the slowest phone the same wait
-       as the fastest. Each attempt is capped, so a socket that hangs does not hold the room. */
-    const order = [];
-    for (let i = 0; i < this.brokers.length; i++) order.push((this.brokerIndex + i) % this.brokers.length);
-    const attempts = order.map((idx) => {
-      const url = this.brokers[idx];
-      const client = new MqttClient(url, {
-        clientId: 'bench1_' + this.cid + '_' + randomId(2),
-        keepalive: 45,
-        connectTimeout: 6000,
-        will: { topic: this.topicRoot + '/p/' + this.cid, payload: new Uint8Array(0), retain: true },
-        onMessage: (topic, payload) => this._ingest(topic, payload),
-        /* a broker that loses the race closing its socket is not the room dropping */
-        onClose: () => {},
-      });
-      return client.connect().then(() => ({ idx, url, client }));
+  /* Open one broker. Each call is independent: whichever answers is held, and the room's status
+     is online as soon as one is, so a slow or dead broker never holds the class up. */
+  _open(url) {
+    const client = new MqttClient(url, {
+      clientId: 'bench1_' + this.cid + '_' + randomId(2),
+      keepalive: 45,
+      connectTimeout: 6000,
+      will: { topic: this.topicRoot + '/p/' + this.cid, payload: new Uint8Array(0), retain: true },
+      onMessage: (topic, payload) => this._ingest(topic, payload),
+      onClose: () => this._dropBroker(url),
     });
-    let won = null;
-    let lastErr = null;
-    await new Promise((resolve) => {
-      let failed = 0;
-      attempts.forEach((p) => p.then((r) => {
-        if (!won) { won = r; resolve(); } else { try { r.client.end(); } catch (e) { /* already gone */ } }
-      }).catch((e) => {
-        lastErr = e;
-        if (++failed === attempts.length && !won) resolve();
-      }));
-    });
-    if (won) {
-      won.client.onClose = () => this._onDrop();
-      this.client = won.client;
-      this.brokerIndex = won.idx;
-      this.brokerUrl = won.url;
+    return client.connect().then(() => {
+      if (this.status === 'left') { try { client.end(); } catch (e) {} return; }
+      if (this.clients.some((c) => c.url === url)) { try { client.end(); } catch (e) {} return; }
+      this.clients.push({ url, client });
+      try { client.subscribe(this.topicRoot + '/#'); } catch (e) { /* the socket is not up yet */ }
       this.status = 'online';
       this.reconnectDelay = 1000;
-      this.emit('status', { state: 'online', broker: won.url, index: won.idx });
-      return;
-    }
+      this.emit('status', { state: 'online', broker: url, brokers: this.clients.length });
+      /* Say who we are here, and hand this broker the room state this phone already holds: a phone
+         that was on one broker while the class was writing on another must not leave a broker
+         without the lesson, the removal list, or our own presence. */
+      this._announce();
+      if (this.kicks.length) this._publishKicks();
+      if (this.myDoc && this.myDoc.text && this.myDoc.seq >= (this.seq || 0)) this._publishShared();
+    }).catch(() => { /* that broker is not reachable from this phone right now */ });
+  }
+
+  async _connect() {
+    const have = new Set(this.clients.map((c) => c.url));
+    const opening = this.brokers.filter((u) => !have.has(u)).map((u) => this._open(u));
+    let lastErr = null;
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; clearInterval(tick); clearTimeout(cap); resolve(); } };
+      /* one broker answering is a room; the rest join when they arrive */
+      const tick = setInterval(() => { if (this.clients.length) done(); }, 120);
+      const cap = setTimeout(done, 7000);
+      Promise.all(opening.map((p) => p.catch((e) => { lastErr = e; }))).finally(done);
+    });
+    if (this.clients.length) return;
     this.status = 'offline';
-    this.emit('status', { state: 'offline', error: String(lastErr && lastErr.message || lastErr) });
+    this.emit('status', { state: 'offline', error: String(lastErr && lastErr.message || lastErr || 'no broker reachable') });
     this._scheduleReconnect();
     throw lastErr || new Error('no broker reachable');
   }
 
-  _onDrop() {
+  /* One broker going away is not the room going away: the others still carry it, and the missing
+     one is opened again on the next reconnect. */
+  _dropBroker(url) {
     if (this.status === 'left') return;
+    this.clients = this.clients.filter((c) => c.url !== url);
+    if (this.clients.length) { this.emit('status', { state: 'online', broker: this.clients[0].url, brokers: this.clients.length }); return; }
     this.status = 'reconnecting';
     this.emit('status', { state: 'reconnecting' });
     this._scheduleReconnect();
@@ -1377,8 +1435,6 @@ class Room {
     this.reconnectTimer = setTimeout(async () => {
       try {
         await this._connect();
-        this.client.subscribe(this.topicRoot + '/#');
-        this._announce();
       } catch (e) {
         this.reconnectDelay = Math.min(this.reconnectDelay * 2, 15000);
         this._scheduleReconnect();
@@ -1386,9 +1442,20 @@ class Room {
     }, this.reconnectDelay);
   }
 
+  /* every publish goes to every broker this phone holds: that is what makes two phones in two
+     places one room instead of two rooms with one name */
+  _pub(topic, payload, opts = {}) {
+    for (const c of this.clients) { try { c.client.publish(topic, payload, opts); } catch (e) { /* one broker down */ } }
+  }
+
   async _announce() {
-    const payload = await encryptJSON(this.key, { k: 'p', n: this.name, r: this.role, lang: this.lang, rn: this.roomName || '', t: Date.now() });
-    this.client && this.client.publish(this.topicRoot + '/p/' + this.cid, payload, { retain: true });
+    const payload = await encryptJSON(this.key, { k: 'p', n: this.name, r: this.role, lang: this.lang, rn: this.roomName || '', d: this.did || '', t: Date.now() });
+    this._pub(this.topicRoot + '/p/' + this.cid, payload, { retain: true });
+  }
+
+  _publishKicks() {
+    return encryptJSON(this.key, { k: 'k', ids: this.kicks.slice(0, 300), by: this.cid, t: Date.now() })
+      .then((payload) => this._pub(this.topicRoot + '/k', payload, { retain: true }));
   }
 
   _ingest(topic, payload) {
@@ -1408,7 +1475,13 @@ class Room {
           if (this.peers.delete(peerCid)) this._emitPeers();
           return;
         }
-        this.peers.set(peerCid, { name: obj.n, role: obj.r, lang: obj.lang, t: obj.t || Date.now() });
+        /* a phone whose device was removed keeps announcing itself; its presence is ignored here
+           as well as refused at its own end, so a removal is visible on both sides */
+        if (obj.d && this.kicks.indexOf(String(obj.d)) >= 0) {
+          if (this.peers.delete(peerCid)) this._emitPeers();
+          return;
+        }
+        this.peers.set(peerCid, { name: obj.n, role: obj.r, lang: obj.lang, did: String(obj.d || ''), t: obj.t || Date.now() });
         /* a phone that joined by code has no name for the room; the first peer that has one
            hands it over. Nobody outside the room can read this: it travels encrypted on the
            room's own topic. */
@@ -1433,6 +1506,14 @@ class Room {
         this.appliedBy = obj.by;
         this.shared = { by: obj.by, name: obj.n, lang: obj.lang, text: obj.text || '', files: Array.isArray(obj.files) && obj.files.length ? obj.files.map((f) => ({ id: String(f.i), name: String(f.n), text: String(f.t == null ? '' : f.t) })) : null, t: obj.t || 0, seq };
         this.emit('shared', this.shared);
+      } else if (tail === 'k') {
+        /* the removal list. Arrives retained on join, so a phone that opens the link again after
+           being removed is refused by the same message that refused it the first time. */
+        this.kicks = Array.isArray(obj && obj.ids) ? obj.ids.map((x) => String(x)).filter(Boolean) : [];
+        for (const [cid, p] of [...this.peers]) if (p.did && this.kicks.indexOf(p.did) >= 0) this.peers.delete(cid);
+        this._emitPeers();
+        this.emit('kick', this.kicks.slice());
+        if (this.did && this.kicks.indexOf(this.did) >= 0) this.emit('kicked', { by: obj && obj.by ? String(obj.by) : '' });
       } else if (tail === 'st') {
         this.stage = obj && obj.target ? { target: obj.target, by: obj.by, name: obj.name } : null;
         this.emit('stage', this.stage);
@@ -1455,6 +1536,7 @@ class Room {
     const out = [];
     for (const [cid, p] of this.peers) {
       if (now - p.t > PRESENCE_TTL) { this.peers.delete(cid); continue; }
+      if (p.did && this.kicks.indexOf(p.did) >= 0) { this.peers.delete(cid); continue; }
       out.push({ cid, ...p, doc: this.docs.get(cid) || null });
     }
     out.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === 'mentor' ? -1 : 1));
@@ -1486,7 +1568,7 @@ class Room {
   _publishShared() {
     const d = this.myDoc;
     encryptJSON(this.key, { k: 'doc', by: this.cid, n: this.name, lang: d.lang, text: d.text, files: d.files ? d.files.map((f) => ({ i: f.id, n: f.name, t: f.text })) : undefined, t: d.t, seq: d.seq })
-      .then((payload) => { if (this.client) this.client.publish(this.topicRoot + '/doc', payload, { retain: true }); })
+      .then((payload) => this._pub(this.topicRoot + '/doc', payload, { retain: true }))
       .catch(() => {});
   }
 
@@ -1501,19 +1583,33 @@ class Room {
     clearTimeout(this.remoteTimer);
     this.remoteTimer = setTimeout(async () => {
       const payload = await encryptJSON(this.key, { k: 'd', n: this.name, lang: lang || this.lang, text, t: Date.now() });
-      this.client && this.client.publish(this.topicRoot + '/d/' + cid, payload, { retain: true });
+      this._pub(this.topicRoot + '/d/' + cid, payload, { retain: true });
     }, DOC_THROTTLE);
   }
 
   async setStage(targetCid) {
     const name = targetCid === this.cid ? this.name : (this.peers.get(targetCid) || {}).name || (this.docs.get(targetCid) || {}).name || '?';
     const payload = await encryptJSON(this.key, targetCid ? { k: 's', target: targetCid, by: this.cid, name } : { k: 's' });
-    this.client && this.client.publish(this.topicRoot + '/st', payload, { retain: true });
+    this._pub(this.topicRoot + '/st', payload, { retain: true });
+  }
+
+  /* Removing someone is one retained message on the room's own topic, encrypted with the room key:
+     every phone in the room reads it, the removed phone reads it and leaves, and a phone that opens
+     the link afterwards reads it on join. Published to the room's broker like the document, so it
+     is as available as the room itself and no more. */
+  async kick(did) {
+    const id = String(did || '');
+    if (!id) return false;
+    if (this.kicks.indexOf(id) < 0) this.kicks.push(id);
+    await this._publishKicks();
+    for (const [cid, p] of [...this.peers]) if (p.did === id) this.peers.delete(cid);
+    this._emitPeers();
+    return true;
   }
 
   async sendEvent(obj) {
     const payload = await encryptJSON(this.key, { k: 'e', from: this.cid, fromName: this.name, ...obj });
-    this.client && this.client.publish(this.topicRoot + '/e', payload, { retain: false });
+    this._pub(this.topicRoot + '/e', payload, { retain: false });
   }
 
   chat(text) { return this.sendEvent({ type: 'chat', text: String(text).slice(0, 500), t: Date.now() }); }
@@ -1527,11 +1623,12 @@ class Room {
     clearInterval(this.hbTimer);
     clearTimeout(this.docTimer);
     clearTimeout(this.reconnectTimer);
-    if (this.client) {
-      const client = this.client;
-      client.publish(this.topicRoot + '/p/' + this.cid, new Uint8Array(0), { retain: true });
-      setTimeout(() => client.end(), 250);
+    const clients = this.clients.slice();
+    for (const { client } of clients) {
+      try { client.publish(this.topicRoot + '/p/' + this.cid, new Uint8Array(0), { retain: true }); } catch (e) { /* one broker down */ }
+      setTimeout(() => { try { client.end(); } catch (e) {} }, 250);
     }
+    this.clients = [];
   }
 }
 
@@ -2483,6 +2580,8 @@ const PACKS = {
     'rooms.own': 'Rooms on this phone',
     'rooms.empty': 'No rooms on this phone yet. Type the code your teacher wrote on the board.',
     'room.cancelled': 'This link was cancelled. Ask your teacher for a new link - the class has not ended.',
+    'room.removed': 'Your teacher removed you from this room.',
+    'room.guestNamed': 'You are in as {name}. Change it from the menu.',
     'room.unverified': 'A relay did not answer, so this link could not be checked against the cancelled list. The room is open; if the link was cancelled, tell your teacher.',
     'room.cancelLink': 'Cancel this link',
     'room.cancelAsk': 'Cancelling stops anyone new from joining with this link. Everyone already in the room stays where they are, and this phone keeps the room.',
@@ -2542,6 +2641,7 @@ const PACKS = {
     'fmt.useType': 'Send as it is',
     'upd.title': 'App update',
     'upd.row': 'App update',
+    'upd.stale': 'The Android build you can install today was made before the three courses. A build that includes them is being built now; until it lands, open the courses in the web app.',
     'upd.now': 'A newer version is out: {v}',
     'upd.have': 'You have {v}',
     'upd.mbUnit': ' MB',
@@ -2633,6 +2733,24 @@ const PACKS = {
     'class.empty': 'Nobody else has joined yet.',
     'class.open': 'Open',
     'class.present': 'Show',
+    'courses.title': 'Courses',
+    'courses.honest': 'Word, HTML and English are here. There is no certificate and no attendance record: your progress is saved on this phone only.',
+    'courses.back': 'Back',
+    'courses.backToList': 'Back to the lessons',
+    'courses.progress': '{n} of {total} lessons done',
+    'courses.example': 'A worked example',
+    'courses.exercise': 'Your turn',
+    'courses.check': 'Check',
+    'courses.typeHere': 'Type your answer',
+    'courses.correct': 'Correct.',
+    'courses.wrong': 'Not quite.',
+    'courses.done': 'This lesson is done. It is kept on this phone.',
+    'courses.next': 'Next lesson',
+    'courses.nextCourse': 'Next course',
+    'courses.courseDone': 'You have finished {n} of {total} lessons across {courses} courses.',
+    'class.remove': 'Remove',
+    'class.removeConfirm': 'Remove?',
+    'class.removed': '{name} was removed from the room',
     'class.you': 'you',
     'conn.online': 'Connected',
     'conn.connecting': 'Connecting',
@@ -2679,6 +2797,8 @@ const PACKS = {
     'rooms.own': 'غرفك على الجهاز ده',
     'rooms.empty': 'لا توجد غرف على هذا الجهاز بعد. اكتب الكود الذي كتبه المعلّم على السبورة.',
     'room.cancelled': 'الرابط ده اتلغى. اطلب من المعلّم رابط جديد، الحصة لسه شغالة.',
+    'room.removed': 'المعلّم أخرجك من الغرفة دي.',
+    'room.guestNamed': 'انت داخل باسم {name}. غيّره من القائمة.',
     'room.unverified': 'سيرفر من بتوع الغرفة ماردش، فمقدرناش نتأكد إن الرابط ده متلغي ولا لأ. الغرفة مفتوحة؛ لو الرابط متلغي قول للمعلّم.',
     'room.cancelLink': 'ألغي الرابط ده',
     'room.cancelAsk': 'الإلغاء بيمنع أي حد جديد يدخل بالرابط ده. اللي جوه الغرفة بيفضلوا مكانهم، والجهاز ده بيفضل في الغرفة.',
@@ -2738,6 +2858,7 @@ const PACKS = {
     'fmt.useType': 'ابعت زي ما هو',
     'upd.title': 'تحديث التطبيق',
     'upd.row': 'تحديث التطبيق',
+    'upd.stale': 'نسخة الأندرويد اللي تقدر تنزّلها دلوقتي اتعملت قبل الكورسات التلاتة. فيه نسخة فيها الكورسات بتتعمل دلوقتي، ولحد ما تنزل، افتح الكورسات من نسخة الويب.',
     'upd.now': 'فيه إصدار أحدث: {v}',
     'upd.have': 'اللي عندك {v}',
     'upd.mbUnit': ' ميجا',
@@ -2829,6 +2950,24 @@ const PACKS = {
     'class.empty': 'محدش دخل غيرك لسه.',
     'class.open': 'افتح',
     'class.present': 'اعرض',
+    'courses.title': 'الكورسات',
+    'courses.honest': 'الوورد والـ HTML والإنجليزي موجودين. مفيش شهادة ولا حضور: تقدّمك محفوظ على الموبايل ده بس.',
+    'courses.back': 'رجوع',
+    'courses.backToList': 'رجوع للدروس',
+    'courses.progress': '{n} من {total} دروس خلصت',
+    'courses.example': 'مثال محلول',
+    'courses.exercise': 'دورك',
+    'courses.check': 'صحّح',
+    'courses.typeHere': 'اكتب إجابتك',
+    'courses.correct': 'صح.',
+    'courses.wrong': 'مش بالظبط.',
+    'courses.done': 'الدرس ده خلص. محفوظ على الموبايل ده.',
+    'courses.next': 'الدرس اللي بعده',
+    'courses.nextCourse': 'الكورس اللي بعده',
+    'courses.courseDone': 'خلصت {n} من {total} درس في {courses} كورسات.',
+    'class.remove': 'أخرج',
+    'class.removeConfirm': 'تأكيد الإخراج؟',
+    'class.removed': 'تم إخراج {name} من الغرفة',
     'class.you': 'أنت',
     'conn.online': 'متصل',
     'conn.connecting': 'جارٍ الاتصال',
@@ -3565,6 +3704,9 @@ const state = {
      classroom, English for a computer); after that the switcher's choice is remembered. */
   locale: store.get('bench.locale', (String(navigator.language || 'ar').slice(0, 2) === 'ar' ? 'ar' : 'en')),
   name: store.get('bench.name', ''),
+  /* this phone, as opposed to this session: the id a removal is aimed at. It survives a reload,
+     which is what makes "removed" mean anything past the next page load. */
+  did: store.get('bench.did', '') || (() => { const d = __m_crypto.randomId(6); store.set('bench.did', d); return d; })(),
   role: store.get('bench.role', 'student'),
   lang: store.get('bench.lang', 'python'),
   code: '',
@@ -3621,6 +3763,601 @@ function sheet(html) {
   s.classList.remove('hidden');
   s.onclick = (e) => { if (e.target === s) s.classList.add('hidden'); };
 }
+
+/* ---- the courses: real lessons, marked on the device, no network ---------------------------
+   A licensed centre's app that teaches nothing is the thing he keeps finding, so the lessons are
+   content in the page, not links: they open with no network and inside the Android package. Each
+   lesson is the same shape every time - a short explanation, a worked example, an exercise the app
+   marks itself, and a done state that is kept on the phone. No certificate is issued here and none
+   may be: a certificate needs the centre's name, template and issuer rules, and until those exist
+   anything of the sort would be a credential we invented. */
+const COURSES = [{
+  id: 'word',
+  title: { ar: 'وورد: من الصفر لحد الشغل المكتبي', en: 'Word: from zero to office work' },
+  blurb: {
+    ar: 'المستندات اللي بتتسلّم فعلًا: خطاب، جدول، تقرير بسيرة، وتسليم PDF.',
+    en: 'The documents you actually hand over: a letter, a table, a report with a CV, and a PDF handover.'
+  },
+  lessons: [{
+    id: 'w1',
+    title: { ar: 'الورقة والقواعد', en: 'The page and its rules' },
+    body: {
+      ar: ['قبل أي كلام، الورقة نفسها: مقاس A4، وهامش 2.5 سم من كل ناحية. الهامش مش ذوق، ده المكان اللي الطابعة مش بتطبع فيه، ولو قللته الكلام هيطلع مقصوص.',
+           'الخط الافتراضي في الشغل المكتبي في مصر: Traditional Arabic أو Simplified Arabic بحجم 14 للعربي، و Calibri 11 للإنجليزي. لو غيّرته مرة واحدة من "تعيين كخط افتراضي"، كل مستند جديد هيفتح صح.'],
+      en: ['Before any words, the page itself: A4, 2.5 cm margins on all sides. The margin is not taste - it is the part of the sheet the printer cannot reach, and a smaller one prints your text cut off.',
+           'The default font in Egyptian office work is Traditional Arabic or Simplified Arabic at 14 for Arabic, Calibri 11 for English. Change it once in "Set as Default" and every new document starts right.']
+    },
+    example: {
+      ar: ['تخطيط ← هوامش ← عادي (2.54 سم).', 'تخطيط ← حجم ← A4.', 'الصفحة الرئيسية ← الخط ← Traditional Arabic، الحجم 14 ← تعيين كخط افتراضي.'],
+      en: ['Layout -> Margins -> Normal (2.54 cm).', 'Layout -> Size -> A4.', 'Home -> Font -> Traditional Arabic, size 14 -> Set as Default.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'مستند جديد فتح بهوامش ضيقة جدًا. منين تظبطها؟', en: 'A new document opens with very narrow margins. Where do you fix it?' },
+      options: {
+        ar: ['تخطيط ← هوامش ← عادي', 'إدراج ← حجم الصفحة', 'مراجع ← الهوامش', 'عرض ← عرض الصفحة'],
+        en: ['Layout -> Margins -> Normal', 'Insert -> Page Size', 'References -> Margins', 'View -> Page View']
+      },
+      answer: 0,
+      why: { ar: 'الهوامش في تبويب "تخطيط". "إدراج" بتضيف حاجات، مش بتظبط الورقة.', en: 'Margins live in Layout. Insert adds things; it does not set the sheet up.' }
+    }
+  }, {
+    id: 'w2',
+    title: { ar: 'الأنماط بدل التنسيق اليدوي', en: 'Styles instead of hand formatting' },
+    body: {
+      ar: ['لو كبّرت العنوان يدوي وحوّلت لأسود عريض، الفهرس التلقائي مش هيعرف إنه عنوان. لو طبّقت نمط "عنوان 1"، وورد يعرف، والفهرس والتنقل بيتعملوا لوحدهم.',
+           'القاعدة: العناوين بأنماط، والنص العادي بنمط Normal. التنسيق اليدوي للتفاصيل الصغيرة بس.'],
+      en: ['If you enlarge a title by hand, the automatic table of contents cannot tell it is a title. Apply the Heading 1 style and Word knows, so the contents and the navigation pane build themselves.',
+           'The rule: headings get styles, body text gets Normal. Hand formatting is for small details only.']
+    },
+    example: {
+      ar: ['حدد العنوان ← الصفحة الرئيسية ← الأنماط ← عنوان 1.', 'للعنوان الفرعي: عنوان 2.', 'مراجع ← جدول المحتويات ← تلقائي.'],
+      en: ['Select the title -> Home -> Styles -> Heading 1.', 'For a subheading: Heading 2.', 'References -> Table of Contents -> Automatic.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'عايز عنوان يظهر في الفهرس التلقائي. تعمل إيه؟', en: 'You want a heading to appear in the automatic contents. What do you do?' },
+      options: {
+        ar: ['تكبّره وتخليه عريض', 'تطبّق عليه نمط عنوان 1', 'تلوّنه بلون مختلف', 'تحطه في مربع نص'],
+        en: ['Make it bigger and bold', 'Apply the Heading 1 style', 'Give it a different colour', 'Put it in a text box']
+      },
+      answer: 1,
+      why: { ar: 'الفهرس بيقرأ الأنماط، مش الشكل. الحجم واللون مش عنوان في نظر وورد.', en: 'The contents reads styles, not looks. Size and colour are not a heading to Word.' }
+    }
+  }, {
+    id: 'w3',
+    title: { ar: 'الجداول', en: 'Tables' },
+    body: {
+      ar: ['جدول فاضي بيتعمل من إدراج ← جدول. لو الجدول أطول من صفحة، لازم تكرر صف العنوان، وإلا الصفحة التانية تبقى أرقام من غير عناوين ومحدش يفهمها.',
+           'وقبل التسليم: اضبط عرض الأعمدة بالسحب من الحد، مش بالمسافات. المسافات بتتهد لما حد يفتح الملف على جهاز تاني.'],
+      en: ['An empty table comes from Insert -> Table. If the table runs past a page, repeat the header row, or page two is numbers with no headings and nobody can read it.',
+           'Before you hand it over: set column widths by dragging the border, not with spaces. Spaces collapse the moment someone opens the file on another machine.']
+    },
+    example: {
+      ar: ['إدراج ← جدول ← 4 أعمدة و 6 صفوف.', 'حدد صف العنوان ← تخطيط الجدول ← تكرار صفوف العنوان.', 'اسحب حد العمود لضبط العرض.'],
+      en: ['Insert -> Table -> 4 columns, 6 rows.', 'Select the header row -> Table Layout -> Repeat Header Rows.', 'Drag the column border to set the width.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'جدول بيكسر على صفحتين، والصفحة التانية بقت أرقام من غير عناوين. الحل؟', en: 'A table breaks across two pages and page two is numbers with no headings. The fix?' },
+      options: {
+        ar: ['تكرار صفوف العنوان', 'تصغير الخط', 'تحويله لصور', 'تقسيمه لجدولين'],
+        en: ['Repeat header rows', 'Smaller font', 'Turn it into pictures', 'Split it into two tables']
+      },
+      answer: 0,
+      why: { ar: 'تكرار صف العنوان بيخلي كل صفحة تبدأ بالعناوين. تصغير الخط مش حل، ده تأجيل.', en: 'Repeating the header row starts every page with the headings. A smaller font is a delay, not a fix.' }
+    }
+  }, {
+    id: 'w4',
+    title: { ar: 'الصور والالتفاف', en: 'Pictures and wrapping' },
+    body: {
+      ar: ['لما تحط صورة وتلاقي النص اتزق وبقى فراغات، السبب إن الصورة "في السطر". من تنسيق الصورة ← التفاف النص ← مربع، الصورة تتحرك والنص يلف حواليها.',
+           'صورة الشعار في الخطاب: التفاف "مربع"، محاذاة يمين، وحجمها ما يزيدش عن 3 سم.'],
+      en: ['Drop a picture in and the text jumps with gaps: the picture is "in line with text". Picture Format -> Wrap Text -> Square frees it and the text flows around it.',
+           'A logo in a letter: Square wrapping, aligned right, no taller than 3 cm.']
+    },
+    example: {
+      ar: ['إدراج ← صور ← من هذا الجهاز.', 'تنسيق الصورة ← التفاف النص ← مربع.', 'اسحب الصورة لليمين، وحدد ارتفاعها 3 سم من تنسيق ← الحجم.'],
+      en: ['Insert -> Pictures -> This Device.', 'Picture Format -> Wrap Text -> Square.', 'Drag it right and set its height to 3 cm in Format -> Size.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'صورة بتعمل فراغات في النص حوالينها. إيه أنسب تغيير؟', en: 'A picture leaves gaps in the text around it. What is the right change?' },
+      options: {
+        ar: ['التفاف النص ← مربع', 'تحذف الصورة', 'تكبّر الخط', 'تحوّل المستند لـ PDF'],
+        en: ['Wrap Text -> Square', 'Delete the picture', 'Make the font bigger', 'Convert the document to PDF']
+      },
+      answer: 0,
+      why: { ar: 'الصورة "في السطر" بتاخد سطر كامل. الالتفاف بيسمح للنص يلف حواليها.', en: 'An inline picture takes a whole line. Wrapping lets the text flow around it.' }
+    }
+  }, {
+    id: 'w5',
+    title: { ar: 'الفواصل وترقيم الصفحات', en: 'Breaks and page numbers' },
+    body: {
+      ar: ['فاصل الصفحة (Ctrl+Enter) بينقل الكلام لصفحة جديدة. فاصل المقطع بيسمح لكل جزء يبقى ليه ترقيم أو اتجاه مختلف - وده اللي تحتاجه لو الغلاف من غير رقم.',
+           'ترقيم الصفحات من إدراج ← رقم الصفحة. الغلاف بس: اعمله مقطع لوحده وافصل الترقيم عن السابق.'],
+      en: ['A page break (Ctrl+Enter) moves the text to a new page. A section break lets each part have its own numbering or orientation - which is what a cover page without a number needs.',
+           'Page numbers come from Insert -> Page Number. Cover page only: make it its own section and unlink it from the previous one.']
+    },
+    example: {
+      ar: ['حط المؤشر آخر الغلاف واضغط Ctrl+Enter.', 'تخطيط ← فواصل ← فاصل مقطع (صفحة تالية).', 'إدراج ← رقم الصفحة، وبعدين افصل "الارتباط بالسابق" في المقطع التاني.'],
+      en: ['Put the cursor at the end of the cover and press Ctrl+Enter.', 'Layout -> Breaks -> Section Break (Next Page).', 'Insert -> Page Number, then unlink "Link to Previous" in the second section.']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب اختصار لوحة المفاتيح اللي بيعمل فاصل صفحة.', en: 'Type the keyboard shortcut that inserts a page break.' },
+      accept: ['ctrl+enter', 'ctrl enter', 'control+enter', 'control enter', 'ctrl + enter'],
+      why: { ar: 'Ctrl+Enter. لو كتبت Enter بس، الكلام بينزل سطر مش صفحة.', en: 'Ctrl+Enter. Enter alone moves a line, not a page.' }
+    }
+  }, {
+    id: 'w6',
+    title: { ar: 'المراجعة والتسليم', en: 'Review and handover' },
+    body: {
+      ar: ['قبل التسليم: مراجعة ← تدقيق إملائي، وبعدين اقرأ إنت. المدقق مش بيعرف "إن شاء الله" من "انشاء الله".',
+           'التعليقات (مراجعة ← تعليق) للكلام اللي بيتناقش، مش للكلام اللي بيتشال. والتسليم النهائي PDF، لأن ملف الوورد بيتفتح بشكل مختلف على كل جهاز.'],
+      en: ['Before handing over: Review -> Spelling, then read it yourself. The checker cannot tell a correct word from a wrong one that is also a word.',
+           'Comments (Review -> Comment) are for what is being discussed, not for text to delete. The final handover is PDF, because a Word file opens differently on every machine.']
+    },
+    example: {
+      ar: ['مراجعة ← تدقيق إملائي.', 'مراجعة ← تعليق على السطر اللي عليه نقاش.', 'ملف ← تصدير ← إنشاء PDF/XPS.'],
+      en: ['Review -> Spelling.', 'Review -> New Comment on the line under discussion.', 'File -> Export -> Create PDF/XPS.']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب امتداد الملف اللي بتسلّم بيه المستند النهائي للعميل.', en: 'Type the file extension you hand the final document over in.' },
+      accept: ['pdf', '.pdf'],
+      why: { ar: 'PDF. ملف الوورد بيتغير شكله على جهاز تاني، والـ PDF بيوصل زي ما هو.', en: 'PDF. A Word file reflows on another machine; a PDF arrives as it left.' }
+    }
+  }]
+}, {
+  id: 'html',
+  title: { ar: 'HTML: من الصفر لصفحة بتشتغل', en: 'HTML: from zero to a page that runs' },
+  blurb: {
+    ar: 'تبني صفحة من أولها، وتشوفها بتشتغل في غرفة الحصة على موبايلك وموبايل زميلك.',
+    en: 'Build a page from nothing and watch it run in the class room, on your phone and your classmate\'s.'
+  },
+  lessons: [{
+    id: 'h1',
+    code: true,
+    title: { ar: 'الصفحة عبارة عن عناصر', en: 'A page is made of elements' },
+    body: {
+      ar: ['كل حاجة في الصفحة عنصر: يبدأ بعلامة مفتوحة زي <p> وينتهي بعلامة مقفولة زي </p>. اللي بينهم هو المحتوى.',
+           'أي صفحة ليها نفس الهيكل: <!doctype html> تقول للمتصفح إن ده HTML، وبعدها <html>، وجواها <head> فيها العنوان وحاجات مش بتتعرض، و<body> فيها اللي الزائر بيشوفه.'],
+      en: ['Everything on a page is an element: it opens with a tag like <p> and closes with </p>. What sits between them is the content.',
+           'Every page has the same skeleton: <!doctype html> tells the browser this is HTML, then <html>, and inside it <head> for the title and things nobody sees, and <body> for what the visitor sees.']
+    },
+    example: {
+      ar: ['<!doctype html>', '<html><head><title>أول صفحة</title></head>', '<body><h1>أهلاً</h1><p>دي أول صفحة ليا.</p></body>', '</html>'],
+      en: ['<!doctype html>', '<html><head><title>First page</title></head>', '<body><h1>Hello</h1><p>This is my first page.</p></body>', '</html>']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'أنهي جزء هو اللي الزائر بيشوفه على الشاشة؟', en: 'Which part is what the visitor sees on the screen?' },
+      options: { ar: ['<head>', '<body>', '<title>', '<!doctype html>'], en: ['<head>', '<body>', '<title>', '<!doctype html>'] },
+      answer: 1,
+      why: { ar: 'الـ body هو اللي بيتعرض. الـ head إعدادات، والـ title بيظهر في تاب المتصفح بس.', en: 'The body is what is displayed. The head is settings, and the title only shows in the browser tab.' }
+    }
+  }, {
+    id: 'h2',
+    code: true,
+    title: { ar: 'النص والعناوين', en: 'Text and headings' },
+    body: {
+      ar: ['<h1> للعنوان الرئيسي، و<h2> للعنوان الفرعي، و<p> للفقرة. عنوان واحد <h1> في الصفحة، لأنه بيقول للمتصفح إيه أهم حاجة فيها.',
+           '<strong> بيخلي الكلام عريض ومعناه "مهم"، و<em> بيميّله ومعناه "تشديد". الشكل مش زينة، ده معنى بيقرأه البحث وقارئ الشاشة.'],
+      en: ['<h1> is the main heading, <h2> a subheading, <p> a paragraph. One <h1> per page, because it tells the browser what the page is about.',
+           '<strong> makes text bold and means "important"; <em> italicises it and means "stressed". The look is not decoration - search and screen readers read the meaning.']
+    },
+    example: {
+      ar: ['<h1>مدرسة الحياة</h1>', '<h2>كورس HTML</h2>', '<p>الدرس الأول عن <strong>العناصر</strong>.</p>'],
+      en: ['<h1>Al-Hayat Centre</h1>', '<h2>HTML course</h2>', '<p>The first lesson is about <strong>elements</strong>.</p>']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'عندك عنوان الصفحة الرئيسي. أنهي علامة تستخدمها؟', en: 'You have the page\'s main heading. Which tag do you use?' },
+      options: { ar: ['<p>', '<h1>', '<strong>', '<title>'], en: ['<p>', '<h1>', '<strong>', '<title>'] },
+      answer: 1,
+      why: { ar: '<h1> هو العنوان الرئيسي. الـ title اسم التاب، مش عنوان على الصفحة.', en: '<h1> is the main heading. The title is the tab name, not a heading on the page.' }
+    }
+  }, {
+    id: 'h3',
+    code: true,
+    title: { ar: 'الروابط والصور', en: 'Links and pictures' },
+    body: {
+      ar: ['الرابط <a href="العنوان">نص</a>. الـ href هو مكان الرابط، والنص اللي بين العلامتين هو اللي بيتضغط.',
+           'الصورة <img src="مكان الصورة" alt="وصف">. الـ alt بيتقرأ لو الصورة مش موجودة أو الزائر بيستخدم قارئ شاشة، ومش اختياري.'],
+      en: ['A link is <a href="address">text</a>. The href is where it goes; the text between the tags is what gets clicked.',
+           'A picture is <img src="where the picture is" alt="description">. The alt is read when the picture is missing or the visitor uses a screen reader, so it is not optional.']
+    },
+    example: {
+      ar: ['<a href="https://example.com">افتح الموقع</a>', '<img src="logo.png" alt="شعار المركز">'],
+      en: ['<a href="https://example.com">Open the site</a>', '<img src="logo.png" alt="The centre\'s logo">']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب اسم الخاصية اللي فيها مكان الصورة (من غير أقواس).', en: 'Type the name of the attribute that holds where the picture is (no brackets).' },
+      accept: ['src', 'src=', '"src"'],
+      why: { ar: 'src اختصار source. الـ alt وصف، والـ href للروابط مش للصور.', en: 'src is short for source. alt is the description, and href belongs to links, not pictures.' }
+    }
+  }, {
+    id: 'h4',
+    code: true,
+    title: { ar: 'القوائم والجداول', en: 'Lists and tables' },
+    body: {
+      ar: ['قائمة بدون ترتيب <ul>، وبترتيب <ol>، وكل بند <li>. لو الترتيب مهم (خطوات) استخدم <ol>، لو مش مهم استخدم <ul>.',
+           'الجدول <table>، وجواه صفوف <tr>، وكل خانة <td>، وخانة العنوان <th>. الجدول للبيانات اللي بتتقارن، مش لتقسيم الصفحة.'],
+      en: ['An unordered list is <ul>, an ordered one <ol>, and every item is <li>. If the order matters (steps), use <ol>; if not, <ul>.',
+           'A table is <table>, rows are <tr>, cells are <td>, and a header cell is <th>. Tables are for data you compare, not for laying out a page.']
+    },
+    example: {
+      ar: ['<ol><li>افتح الغرفة</li><li>الصق الكود</li><li>اضغط تشغيل</li></ol>', '<table><tr><th>الاسم</th><th>الدرجة</th></tr><tr><td>سارة</td><td>18</td></tr></table>'],
+      en: ['<ol><li>Open the room</li><li>Paste the code</li><li>Press Run</li></ol>', '<table><tr><th>Name</th><th>Mark</th></tr><tr><td>Sara</td><td>18</td></tr></table>']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'عايز قائمة خطوات لازم تتعمل بالترتيب. أنهي علامة؟', en: 'You want a list of steps that must be done in order. Which tag?' },
+      options: { ar: ['<ul>', '<ol>', '<li>', '<tr>'], en: ['<ul>', '<ol>', '<li>', '<tr>'] },
+      answer: 1,
+      why: { ar: '<ol> بترقّم البنود لوحدها. <ul> نقط، والترتيب فيها مش مضمون.', en: '<ol> numbers the items itself. <ul> gives bullets, and the order carries no meaning.' }
+    }
+  }, {
+    id: 'h5',
+    code: true,
+    title: { ar: 'الشكل: CSS', en: 'How it looks: CSS' },
+    body: {
+      ar: ['الـ CSS بتتكتب في مكانين: جوه العلامة نفسها بـ style="..."، أو في بلوك <style> فوق في الـ head. البلوك أنضف لأنه بيتكتب مرة وبيتطبق على كل العناصر اللي ليها نفس الـ class.',
+           'القاعدة: اختار العنصر بالـ class (زي class="note")، واكتب في الـ style .note { color: #8a6a1f; } - النقطة قبل الاسم معناها "class".'],
+      en: ['CSS goes in two places: inside the tag with style="...", or in a <style> block up in the head. The block is cleaner: write it once and it applies to every element with the same class.',
+           'The rule: give the element a class (class="note") and write .note { color: #8a6a1f; } in the style block - the dot before the name means "class".']
+    },
+    example: {
+      ar: ['<style>.note { color: #8a6a1f; font-size: 18px; }</style>', '<p class="note">الجملة دي بلون تاني.</p>'],
+      en: ['<style>.note { color: #8a6a1f; font-size: 18px; }</style>', '<p class="note">This sentence has its own colour.</p>']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'فين المكان الأنضف لقاعدة بتتطبق على كل العناصر اللي ليها نفس الـ class؟', en: 'Where does a rule that applies to every element with the same class belong?' },
+      options: { ar: ['في style جوه كل عنصر', 'في بلوك <style> في الـ head', 'في الـ title', 'في الـ alt'], en: ['In style on every element', 'In a <style> block in the head', 'In the title', 'In the alt'] },
+      answer: 1,
+      why: { ar: 'بلوك واحد بيتطبق على الكل. لو كتبتها جوه كل عنصر، هتتكرر وتتنسى واحدة.', en: 'One block covers them all. Written on each element, the rule is repeated and one copy gets forgotten.' }
+    }
+  }, {
+    id: 'h6',
+    code: true,
+    title: { ar: 'نزّل صفحتك في الغرفة', en: 'Run your page in the room' },
+    body: {
+      ar: ['من الغرفة: افتح لوحة HTML، الصق الكود، واضغط تشغيل. الصفحة بتظهر عندك وعند اللي في الغرفة معاك في نفس اللحظة.',
+           'لو الصفحة طلعت فاضية، السبب في التسعة والتسعين في المية من الحالات علامة مفتوحة من غير قفلة. كل <p> لازم يقابلها </p>.'],
+      en: ['From the room: open the HTML panel, paste the code, press Run. The page appears on your phone and on everyone else\'s in the room at the same moment.',
+           'If the page comes out empty, ninety-nine times in a hundred it is a tag opened and never closed. Every <p> needs its </p>.']
+    },
+    example: {
+      ar: ['افتح الغرفة، وبعدين لوحة HTML.', 'الصق الهيكل اللي كتبته في الدرس الأول.', 'اضغط تشغيل، وشوف صفحتك على الموبايل التاني.'],
+      en: ['Open the room, then the HTML panel.', 'Paste the skeleton you wrote in lesson one.', 'Press Run and look at your page on the other phone.']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب العلامة اللي بتقفل الفقرة <p>.', en: 'Type the tag that closes a paragraph <p>.' },
+      accept: ['</p>', '/p', '</ p>'],
+      why: { ar: '</p> بالشرطة قبل الاسم. من غيرها المتصفح بيفتح فقرة ومبيقفلهاش، والصفحة بتطلع غلط.', en: '</p>, with the slash before the name. Without it the browser opens a paragraph and never closes it, and the page comes out wrong.' }
+    }
+  }]
+}
+, {
+  id: 'english',
+  title: { ar: 'إنجليزي الشغل: من الصفر للمحادثة والتقارير', en: 'Work English: from zero to messages and reports' },
+  blurb: {
+    ar: 'الإنجليزي اللي بتستخدمه فعلًا في الشغل: تعرّف نفسك، تدي تعليمات، تكتب رسالة قصيرة، وتشرح مشكلة.',
+    en: 'The English you actually use at work: introduce yourself, give instructions, write a short message, explain a problem.'
+  },
+  lessons: [{
+    id: 'e1',
+    title: { ar: 'عرّف نفسك وشغلك', en: 'Introduce yourself and your work' },
+    body: {
+      ar: ['أبسط تعريف بالنفس ثلاث جمل: اسمك، شغلك، والمكان. "I am Ahmed. I am a technician. I work at Al-Hayat." مفيش داعي لجمل طويلة، الوضوح أهم من الزينة.',
+           'الفعل في المضارع البسيط: I work, you work, he works. لاحظ حرف الـ s مع he و she و it، وهو أكتر حاجة بتتنسى.'],
+      en: ['The simplest introduction is three sentences: your name, your job, your workplace. "I am Ahmed. I am a technician. I work at Al-Hayat." No need for long sentences; clear beats clever.',
+           'Present simple: I work, you work, he works. Note the s with he, she and it - it is the thing people forget most.']
+    },
+    example: {
+      ar: ['I am Mona. I am a student.', 'I study electricity at Al-Hayat.', 'My teacher is Mr Khaled.'],
+      en: ['I am Mona. I am a student.', 'I study electricity at Al-Hayat.', 'My teacher is Mr Khaled.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'اختار الجملة الصح عن زميل اسمه Ali.', en: 'Choose the correct sentence about a colleague called Ali.' },
+      options: { ar: ['Ali work at the centre.', 'Ali works at the centre.', 'Ali working at the centre.', 'Ali are work at the centre.'], en: ['Ali work at the centre.', 'Ali works at the centre.', 'Ali working at the centre.', 'Ali are work at the centre.'] },
+      answer: 1,
+      why: { ar: 'مع he و she و it بنزوّد s على الفعل: Ali works.', en: 'With he, she and it the verb takes an s: Ali works.' }
+    }
+  }, {
+    id: 'e2',
+    title: { ar: 'إدي تعليمات بالترتيب', en: 'Give instructions in order' },
+    body: {
+      ar: ['التعليمات بتبدأ بالفعل من غير "you": "Open the panel." "Press the green button." الأمر المباشر ده هو الطبيعي في الشغل.',
+           'ولما يكون فيه خطوات، رتّبها بكلمات: first, then, after that, finally. السامع بيعرف مكانه فين بالظبط.'],
+      en: ['Instructions start with the verb, without "you": "Open the panel." "Press the green button." The plain imperative is normal at work.',
+           'When there are steps, order them with words: first, then, after that, finally. The listener always knows where they are.']
+    },
+    example: {
+      ar: ['First, switch off the power.', 'Then, open the panel.', 'After that, check the cable. Finally, close the panel.'],
+      en: ['First, switch off the power.', 'Then, open the panel.', 'After that, check the cable. Finally, close the panel.']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب الكلمة الإنجليزية اللي بتبدأ بيها أول خطوة في تعليمات.', en: 'Type the English word that starts the first step of instructions.' },
+      accept: ['first', 'first,', 'firstly'],
+      why: { ar: 'First. وبعدها then، وفي الآخر finally.', en: 'First. Then then, and finally at the end.' }
+    }
+  }, {
+    id: 'e3',
+    title: { ar: 'الأرقام والكميات', en: 'Numbers and quantities' },
+    body: {
+      ar: ['How many لللي بيتعد (how many students?), و How much لللي مبيتعدش (how much water?). دي غلطة شائعة وبسيطة.',
+           'وفي الشغل بتسمع الوحدة بعد الرقم: 3 metres, 5 kilograms, 20 amperes. الرقم لوحده مش كفاية.'],
+      en: ['How many is for things you can count (how many students?), how much for things you cannot (how much water?). It is a common and simple mistake.',
+           'At work the unit follows the number: 3 metres, 5 kilograms, 20 amperes. The number alone is not enough.']
+    },
+    example: {
+      ar: ['How many students are in the class?', 'How much water is in the tank?', 'The cable is 3 metres long.'],
+      en: ['How many students are in the class?', 'How much water is in the tank?', 'The cable is 3 metres long.']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'عايز تسأل عن عدد الطلاب. أنهي سؤال صح؟', en: 'You want to ask about the number of students. Which question is right?' },
+      options: { ar: ['How much students are there?', 'How many students are there?', 'How many water is there?', 'How much is students?'], en: ['How much students are there?', 'How many students are there?', 'How many water is there?', 'How much is students?'] },
+      answer: 1,
+      why: { ar: 'الطلاب بيتعدوا، فـ How many. الـ much للحاجات اللي مبتتعدش زي المية.', en: 'Students can be counted, so How many. Much is for things like water that you do not count.' }
+    }
+  }, {
+    id: 'e4',
+    title: { ar: 'اكتب رسالة شغل قصيرة', en: 'Write a short work message' },
+    body: {
+      ar: ['الرسالة القصيرة ليها أربع حاجات: تحية، سبب الرسالة في سطر، المطلوب في سطر، وخاتمة. "Hello Mr Khaled. I cannot come today because I am sick. Can I come tomorrow? Thank you."',
+           'في الإيميل، خانة Subject لازم تقول الموضوع في كلمتين: "Absence today" أو "Report needed". الـ Subject الفاضي بيخلي الرسالة تتأخر.'],
+      en: ['A short message has four parts: a greeting, the reason in one line, what you need in one line, and a closing. "Hello Mr Khaled. I cannot come today because I am sick. Can I come tomorrow? Thank you."',
+           'In email, the subject line says the topic in two words: "Absence today" or "Report needed". An empty subject gets the message delayed.']
+    },
+    example: {
+      ar: ['Subject: Absence today', 'Hello Mr Khaled. I cannot come today because I am sick.', 'Can I come tomorrow? Thank you. Ahmed'],
+      en: ['Subject: Absence today', 'Hello Mr Khaled. I cannot come today because I am sick.', 'Can I come tomorrow? Thank you. Ahmed']
+    },
+    exercise: {
+      kind: 'choice',
+      prompt: { ar: 'أنهي Subject مناسب لرسالة بتقول إنك مش هتيجي النهاردة؟', en: 'Which subject fits a message saying you cannot come today?' },
+      options: { ar: ['Hello', 'Absence today', 'Important!!!', '(empty)'], en: ['Hello', 'Absence today', 'Important!!!', '(empty)'] },
+      answer: 1,
+      why: { ar: 'الـ Subject بيقول الموضوع: Absence today. "Hello" مش موضوع، و"Important" مش بيقول حاجة.', en: 'The subject states the topic: Absence today. "Hello" is not a topic, and "Important" says nothing.' }
+    }
+  }, {
+    id: 'e5',
+    title: { ar: 'اشرح مشكلة واطلب مساعدة', en: 'Explain a problem and ask for help' },
+    body: {
+      ar: ['لما تشرح مشكلة، ابدأ بالحاجة اللي بايظة: "The machine does not start." وبعدها إيه اللي حصل: "I pressed the button but nothing happened."',
+           'والطلب المؤدب: "Can you help me?" أو "Could you check it, please?" كلمة please مش ضعف، دي أسرع طريقة توصلك للي عايزه.'],
+      en: ['When you explain a problem, start with what is wrong: "The machine does not start." Then what happened: "I pressed the button but nothing happened."',
+           'And the polite request: "Can you help me?" or "Could you check it, please?" Please is not weakness; it is the fastest way to get what you need.']
+    },
+    example: {
+      ar: ['The machine does not start.', 'I pressed the button but nothing happened.', 'Could you check it, please?'],
+      en: ['The machine does not start.', 'I pressed the button but nothing happened.', 'Could you check it, please?']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب الكلمة الإنجليزية اللي بتخلي الطلب مؤدب (من غير علامات).', en: 'Type the English word that makes a request polite (no punctuation).' },
+      accept: ['please', 'could', 'could you'],
+      why: { ar: 'please أو could. "Give me the report" أمر، و"Could you send the report, please?" طلب.', en: 'Please, or could. "Give me the report" is an order; "Could you send the report, please?" is a request.' }
+    }
+  }, {
+    id: 'e6',
+    title: { ar: 'التليفون: التهجئة والتأكيد', en: 'On the phone: spelling and confirming' },
+    body: {
+      ar: ['على التليفون هتحتاج تتهجّى الاسم: "My name is Ahmed: A-H-M-E-D." ولو مش سامع: "Sorry, could you repeat that, please?"',
+           'وفي آخر المكالمة أكّد اللي اتفقتم عليه: "So, the meeting is at ten tomorrow. Correct?" التأكيد بيمنع سوء الفهم قبل ما يحصل.'],
+      en: ['On the phone you will need to spell your name: "My name is Ahmed: A-H-M-E-D." And if you cannot hear: "Sorry, could you repeat that, please?"',
+           'At the end, confirm what you agreed: "So, the meeting is at ten tomorrow. Correct?" Confirming stops the misunderstanding before it happens.']
+    },
+    example: {
+      ar: ['A-H-M-E-D. That is Ahmed.', 'Sorry, could you repeat that, please?', 'So, the meeting is at ten tomorrow. Correct?'],
+      en: ['A-H-M-E-D. That is Ahmed.', 'Sorry, could you repeat that, please?', 'So, the meeting is at ten tomorrow. Correct?']
+    },
+    exercise: {
+      kind: 'type',
+      prompt: { ar: 'اكتب الكلمة الإنجليزية اللي بتستخدمها لما تطلب من حد يعيد كلامه (كلمة واحدة).', en: 'Type the English word you use to ask someone to say it again (one word).' },
+      accept: ['repeat', 'again', 'pardon', 'sorry'],
+      why: { ar: 'repeat، زي "Could you repeat that, please?" و"again" بتشتغل برضه.', en: 'Repeat, as in "Could you repeat that, please?" "Again" works too.' }
+    }
+  }]
+}
+];
+
+function courseDone(courseId) { return store.get('bench.course.' + courseId, {}) || {}; }
+function courseMark(courseId, lessonId) {
+  const d = courseDone(courseId);
+  d[lessonId] = Date.now();
+  store.set('bench.course.' + courseId, d);
+}
+function courseNorm(s) {
+  return String(s || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.،,]/g, '').trim();
+}
+/* Marking is local and exact: a choice has one right option, a typed answer has a list of accepted
+   spellings. Nothing here guesses - an exercise the app cannot mark is not put in a lesson. */
+function courseCheck(ex, given) {
+  if (ex.kind === 'choice') return Number(given) === Number(ex.answer);
+  if (ex.kind === 'type') { const g = courseNorm(given); return !!g && ex.accept.some((a) => courseNorm(a) === g); }
+  return false;
+}
+
+let courseCtx = null;
+function courseRoot() {
+  let el = $('#screen-course');
+  if (!el) {
+    el = document.createElement('section');
+    el.id = 'screen-course';
+    el.className = 'course hidden';
+    el.innerHTML = '<div class="course-head"><button id="course-back" class="ghost small" type="button"></button><b id="course-title"></b></div><div class="course-body" id="course-body"></div>';
+    document.body.appendChild(el);
+    $('#course-back').onclick = () => {
+    if (!courseCtx) { closeCourses(); return; }
+    if (courseCtx.lesson) { courseCtx.lesson = null; renderCourseList(); return; }
+    if (courseCtx.courseId && COURSES.length > 1) { courseCtx.courseId = null; renderCoursePicker(); return; }
+    closeCourses();
+  };
+  }
+  return el;
+}
+function openCourses(courseId) {
+  const root = courseRoot();
+  root.classList.remove('hidden');
+  $('#course-back').textContent = t('courses.back');
+  courseCtx = { courseId: courseId || null, lesson: null };
+  if (courseCtx.courseId) renderCourseList(); else renderCoursePicker();
+}
+function closeCourses() { const el = $('#screen-course'); if (el) el.classList.add('hidden'); courseCtx = null; }
+
+function renderCoursePicker() {
+  $('#course-title').textContent = t('courses.title');
+  const cards = COURSES.map((c) => {
+    const done = courseDone(c.id);
+    const n = c.lessons.filter((l) => done[l.id]).length;
+    return '<button class="lesson-row course-card" type="button" data-course="' + c.id + '">' +
+      '<span class="lt"><b>' + escapeHTML(c.title[state.locale] || c.title.ar) + '</b>' +
+      '<span class="course-card-blurb">' + escapeHTML(c.blurb[state.locale] || c.blurb.ar) + '</span></span>' +
+      '<span class="ln">' + n + '/' + c.lessons.length + '</span></button>';
+  }).join('');
+  $('#course-body').innerHTML =
+    '<p class="course-honest">' + escapeHTML(t('courses.honest')) + '</p>' +
+    '<div class="lesson-list">' + cards + '</div>';
+  $('#course-body').querySelectorAll('[data-course]').forEach((b) => {
+    b.onclick = () => { courseCtx.courseId = b.dataset.course; renderCourseList(); };
+  });
+  $('#course-body').scrollTop = 0;
+}
+
+function renderCourseList() {
+  const c = COURSES.find((x) => x.id === courseCtx.courseId) || COURSES[0];
+  const done = courseDone(c.id);
+  const n = c.lessons.filter((l) => done[l.id]).length;
+  $('#course-title').textContent = c.title[state.locale] || c.title.ar;
+  const rows = c.lessons.map((l, i) => {
+    const ok = !!done[l.id];
+    return '<button class="lesson-row' + (ok ? ' done' : '') + '" type="button" data-lesson="' + l.id + '">' +
+      '<span class="ln">' + (ok ? '✓' : String(i + 1)) + '</span>' +
+      '<span class="lt">' + escapeHTML(l.title[state.locale] || l.title.ar) + '</span></button>';
+  }).join('');
+  $('#course-body').innerHTML =
+    '<p class="course-blurb">' + escapeHTML(c.blurb[state.locale] || c.blurb.ar) + '</p>' +
+    '<p class="course-progress">' + escapeHTML(t('courses.progress', { n, total: c.lessons.length })) + '</p>' +
+    /* the honest state of the product, on the screen a student sees, not only in a report:
+       one course, no certificate, no attendance, progress on this phone */
+    '<p class="course-honest">' + escapeHTML(t('courses.honest')) + '</p>' +
+    '<div class="lesson-list">' + rows + '</div>';
+  $('#course-body').querySelectorAll('[data-lesson]').forEach((b) => {
+    b.onclick = () => openLesson(b.dataset.lesson);
+  });
+  $('#course-body').scrollTop = 0;
+}
+
+function openLesson(lessonId) {
+  const c = COURSES.find((x) => x.id === courseCtx.courseId) || COURSES[0];
+  const l = c.lessons.find((x) => x.id === lessonId);
+  if (!l) return;
+  courseCtx.lesson = l.id;
+  const loc = state.locale;
+  const done = !!courseDone(c.id)[l.id];
+  const paras = (l.body[loc] || l.body.ar).map((p) => '<p>' + escapeHTML(p) + '</p>').join('');
+  const steps = (l.example[loc] || l.example.ar).map((s) => '<li>' + escapeHTML(s) + '</li>').join('');
+  /* a lesson whose example is code prints it left to right in a monospace face: inside an
+     Arabic page the bidi algorithm otherwise scrambles <tags> into unreadable order */
+  const exClass = l.code ? ' lesson-ex code' : ' lesson-ex';
+  const ex = l.exercise;
+  let exHtml = '';
+  if (ex.kind === 'choice') {
+    const opts = (ex.options[loc] || ex.options.ar).map((o, i) => '<button class="ex-opt" type="button" data-opt="' + i + '">' + escapeHTML(o) + '</button>').join('');
+    exHtml = '<div class="ex-opts">' + opts + '</div>';
+  } else {
+    exHtml = '<div class="ex-type"><input id="ex-in" type="text" autocomplete="off" spellcheck="false" aria-label="' + escapeHTML(t('courses.typeHere')) + '" placeholder="' + escapeHTML(t('courses.typeHere')) + '"><button id="ex-check" class="primary small" type="button">' + escapeHTML(t('courses.check')) + '</button></div>';
+  }
+  /* the way out of a lesson, and the way on: a learner who just finished wants the next lesson,
+     so that is the primary action and the list is the secondary. On the last lesson the
+     primary becomes the next course, and if there is none it says the course is finished. */
+  const li = c.lessons.findIndex((x) => x.id === l.id);
+  const nextLesson = li >= 0 ? c.lessons[li + 1] : null;
+  const ci = COURSES.findIndex((x) => x.id === c.id);
+  const nextCourse = ci >= 0 ? COURSES[ci + 1] : null;
+  let nextActionHtml;
+  if (nextLesson) {
+    nextActionHtml = '<button id="lesson-next" class="primary small" type="button">' + escapeHTML(t('courses.next')) + '</button>' +
+      '<button id="lesson-back" class="ghost small" type="button">' + escapeHTML(t('courses.backToList')) + '</button>';
+  } else if (nextCourse) {
+    nextActionHtml = '<button id="lesson-next" class="primary small" type="button">' + escapeHTML(t('courses.nextCourse')) + '</button>' +
+      '<button id="lesson-back" class="ghost small" type="button">' + escapeHTML(t('courses.backToList')) + '</button>';
+  } else {
+    /* the end of the last course is the one screen where a learner has just proved they finish
+       things, so it says what they finished and offers the list as the action, not an ending */
+    const finished = COURSES.reduce((n, x) => n + x.lessons.filter((y) => courseDone(x.id)[y.id]).length, 0);
+    const allLessons = COURSES.reduce((n, x) => n + x.lessons.length, 0);
+    nextActionHtml = '<span class="lesson-complete">' + escapeHTML(t('courses.courseDone', { n: finished, total: allLessons, courses: COURSES.length })) + '</span>' +
+      '<button id="lesson-back" class="primary small" type="button">' + escapeHTML(t('courses.backToList')) + '</button>';
+  }
+  $('#course-title').textContent = l.title[loc] || l.title.ar;
+  $('#course-body').innerHTML =
+    /* the way out of a lesson stays where a thumb can reach it: a lesson is the long screen
+       in a course app, and a control that scrolls away is a trap in the place people spend the
+       most time */
+    '<div class="lesson-acts">' + nextActionHtml + '</div>' +
+    '<h3 class="lesson-h">' + escapeHTML(l.title[loc] || l.title.ar) + '</h3>' +
+    '<div class="lesson-body">' + paras + '</div>' +
+    '<h4 class="lesson-sub">' + escapeHTML(t('courses.example')) + '</h4>' +
+    '<ol class="' + exClass.trim() + '">' + steps + '</ol>' +
+    '<h4 class="lesson-sub">' + escapeHTML(t('courses.exercise')) + '</h4>' +
+    '<p class="ex-prompt">' + escapeHTML(ex.prompt[loc] || ex.prompt.ar) + '</p>' +
+    exHtml +
+    '<p id="ex-fb" class="ex-fb" role="status"></p>' +
+    (done ? '<p class="lesson-done">' + escapeHTML(t('courses.done')) + '</p>' : '');
+  $('#course-body').scrollTop = 0;
+  const fb = $('#ex-fb');
+  const pass = (ok) => {
+    if (ok) {
+      courseMark(c.id, l.id);
+      fb.className = 'ex-fb good';
+      fb.textContent = t('courses.correct') + ' ' + (ex.why[loc] || ex.why.ar);
+      /* the done line arrives with the answer, not on the next visit: a student who just got it
+         right should see that the lesson is finished without leaving the screen */
+      if (!$('.lesson-done')) {
+        const d = document.createElement('p');
+        d.className = 'lesson-done';
+        d.textContent = t('courses.done');
+        fb.insertAdjacentElement('afterend', d);
+      }
+    } else {
+      fb.className = 'ex-fb bad';
+      fb.textContent = t('courses.wrong') + ' ' + (ex.why[loc] || ex.why.ar);
+    }
+  };
+  if (ex.kind === 'choice') {
+    $('#course-body').querySelectorAll('[data-opt]').forEach((b) => {
+      b.onclick = () => {
+        const ok = courseCheck(ex, b.dataset.opt);
+        $('#course-body').querySelectorAll('[data-opt]').forEach((x) => x.classList.remove('sel', 'right', 'wrong'));
+        b.classList.add(ok ? 'right' : 'wrong');
+        pass(ok);
+      };
+    });
+  } else {
+    const go = () => pass(courseCheck(ex, $('#ex-in').value));
+    $('#ex-check').onclick = go;
+    $('#ex-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  }
+  if ($('#lesson-next')) {
+    $('#lesson-next').onclick = () => {
+      if (nextLesson) { openLesson(nextLesson.id); return; }
+      if (nextCourse) { courseCtx.courseId = nextCourse.id; courseCtx.lesson = null; renderCourseList(); return; }
+      courseCtx.lesson = null; renderCourseList();
+    };
+  }
+  $('#lesson-back').onclick = () => { courseCtx.lesson = null; renderCourseList(); };
+}
+
 
 function closeSheet() { $('#sheet').classList.add('hidden'); }
 
@@ -3769,7 +4506,12 @@ async function joinRoom(code, name, role) {
   state.code = code;
   store.set('bench.name', name);
   store.set('bench.room', code);
-  if (role) setRole(role);
+  /* The phone that made the room is the teacher in it - it holds the secret and it is the one that
+     can present a screen or put someone out - and everybody who arrives by the link is a student.
+     Until now the role was only ever set by a sheet that nothing opened any more, so a teacher was
+     a student in their own class and the roster had no controls on it at all. */
+  if (store.get('bench.owner', '') === code) setRole('mentor');
+  else setRole(role || 'student');
   /* A room replaces the room. Leaving the old one first matters: its handlers stay bound if it
      is only dropped, and then two rooms feed one transcript - which shows up as a message that
      appears twice, or a room whose chat looks dead. Everything that belongs to a room is reset
@@ -3786,7 +4528,7 @@ async function joinRoom(code, name, role) {
   { const pill = $('#people'); if (pill) pill.classList.add('hidden'); const pb = $('#people b'); if (pb) pb.textContent = '0'; }
   state.stage = null;
   state.pinnedTo = null;
-  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '' });
+  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '', did: state.did });
   state.room = room;
   wireRoom(room);
   try {
@@ -3799,6 +4541,12 @@ async function joinRoom(code, name, role) {
   $('#btn-enter').disabled = false;
   setJoinMsg(null);
   showRoom();
+  /* a person who came in on a link without a name is in the room under a generated one, and is
+     told once, in the room, how to change it - the menu has had a name row all along */
+  if (state.guestNamed) {
+    state.guestNamed = false;
+    setTimeout(() => toast(t('room.guestNamed', { name: state.name }), 4200), 900);
+  }
   rememberRoom(code);
   publishRoomNote();
   holdAlive();
@@ -4113,9 +4861,11 @@ async function autoEnter() {
     if (verdict === 'unverified') warnUnverified();
   }
   const stored = (store.get('bench.name', '') || '').trim();
-  const name = state.name || stored;
-  /* No name yet: the first screen is one field and one button, not a step before a step. */
-  if (!name) return false;
+  /* A link is not a form. A person who has never opened the app and taps a shared link goes into
+     the room as "guest 42" and can change that name from the menu; the alternative, which shipped
+     until now, was a name field and a button standing between the link and the class. */
+  let name = state.name || stored;
+  if (!name) { name = guestName(); store.set('bench.name', name); state.guestNamed = true; }
   /* A shared class link must look like a room from the first frame. Connecting to the broker
      takes seconds, and until this ran, a student who pasted a link sat looking at the front page
      and the room list - which reads as "the link did not work" even though the join was already
@@ -4508,6 +5258,26 @@ function adoptRoomName(nm) {
 
 function wireRoom(room) {
   room.on('roomname', adoptRoomName);
+  room.on('kick', () => { renderRoster(); });
+  /* This phone was removed by the teacher. The room closes and the join screen says why, with no
+     button that would only walk the person back into the same refusal. */
+  room.on('kicked', () => {
+    try { if (state.voice) { state.voice.leave(); state.voice = null; } } catch (e) {}
+    try { room.leave(); } catch (e) {}
+    if (state.room === room) state.room = null;
+    state.peers = [];
+    state.chat = [];
+    state.hands = new Set();
+    $('#screen-room').classList.add('hidden');
+    $('#screen-join').classList.remove('hidden');
+    /* someone who cannot enter is not offered a form: the name field and its button go with the
+       Enter button, and the screen is the one sentence that explains what happened */
+    const en = $('#btn-enter'); if (en) en.classList.add('hidden');
+    const nw = $('#btn-newroom'); if (nw) nw.classList.add('hidden');
+    const nm = $('#in-name'); if (nm) (nm.closest('label') || nm).classList.add('hidden');
+    setJoinMsg('room.removed');
+    store.set('bench.room', '');
+  });
   room.on('status', (s) => {
     const dot = $('#conn');
     const label = $('#conn-label');
@@ -4519,8 +5289,10 @@ function wireRoom(room) {
 
   room.on('peers', (peers) => {
     state.peers = peers;
-    /* the first moment a notification would mean anything: somebody else is in the room */
-    if (peers.length >= 1) maybeAskNotify();
+    /* Notifications are the teacher's tool, not a visitor's: a student who opened a link has
+       nothing to be notified about, and asking them puts a system dialog in front of the class.
+       Only the phone running the room is asked, and only once somebody else is in it. */
+    if (peers.length >= 1 && state.role === 'mentor') maybeAskNotify();
     const pb = $('#people b'); if (pb) pb.textContent = peers.length + 1;
     /* The pill carries a count, so it waits for the first count. It ships hidden with a 0 in the
        markup; that 0 was on screen before the roster arrived, which is a number nobody earned. */
@@ -4984,7 +5756,7 @@ function openSettings() {
     '<p class="set-hint">' + t('set.coloursHint') + '</p>' +
     '<div class="picks" id="set-pal">' + chips(pal, curP, 'palette') + '</div>' +
     '<h4>' + t('set.interface') + '</h4>' +
-    '<p class="set-hint">' + t('set.interfaceHint') + '</p>' + ('hanges.') + '</p>' +
+    '<p class="set-hint">' + t('set.interfaceHint') + '</p>' +
     '<div class="picks" id="set-lay">' + chips(lay, curL, 'layout') + '</div>' +
     '<h4>' + t('set.diag') + '</h4>' +
     '<p class="set-hint">' + t('set.diagHint') + '</p>' +
@@ -5098,6 +5870,13 @@ function renderRoster() {
       showBtn.dataset.show = p.cid;
       showBtn.textContent = t('class.present');
       acts.appendChild(showBtn);
+      /* the lock on the door: a teacher can see who is in the room and put one of them out. Two
+         taps on the same button, because a class roster is a list people scroll past with a thumb. */
+      const kickBtn = document.createElement('button');
+      kickBtn.className = 'ghost small danger';
+      kickBtn.dataset.kick = p.cid;
+      kickBtn.textContent = t('class.remove');
+      acts.appendChild(kickBtn);
     }
     card.appendChild(avatar);
     card.appendChild(who);
@@ -5107,6 +5886,26 @@ function renderRoster() {
 
   box.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => openPeer(b.dataset.open); });
   box.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => state.room.setStage(b.dataset.show); });
+  box.querySelectorAll('[data-kick]').forEach((b) => {
+    b.onclick = () => {
+      const cid = b.dataset.kick;
+      const peer = state.peers.find((p) => p.cid === cid) || {};
+      if (b.dataset.armed === '1') {
+        if (!state.room) return;
+        state.room.kick(peer.did);
+        toast(t('class.removed', { name: peer.name || '' }));
+        return;
+      }
+      b.dataset.armed = '1';
+      b.textContent = t('class.removeConfirm');
+      clearTimeout(b._disarm);
+      b._disarm = setTimeout(() => {
+        if (!b.isConnected) return;
+        b.dataset.armed = '';
+        b.textContent = t('class.remove');
+      }, 4000);
+    };
+  });
 }
 
 function openPeer(cid) {
@@ -5475,10 +6274,20 @@ function boot() {
   };
 
   $('#btn-enter').onclick = () => { if (ROOM_CODE) enterRoom(ROOM_CODE); };
+  const crs = $('#btn-courses');
+  if (crs) crs.onclick = () => openCourses();
   /* opening a class: mint the room here, then reload into the same page carrying it in the
      fragment, which is exactly the link the teacher is about to send */
   const nwr = $('#btn-newroom');
-  if (nwr) nwr.onclick = () => { const made = mintRoomSecret(); location.hash = 'k=' + made; location.reload(); };
+  if (nwr) nwr.onclick = () => {
+    /* the name typed here belongs to the person opening the class: the page reloads into the new
+       room, and a reload that dropped it would put the teacher in their own class as "guest 46" */
+    const typed = ($('#in-name').value || '').trim();
+    if (typed) { state.name = typed; store.set('bench.name', typed); }
+    const made = mintRoomSecret();
+    location.hash = 'k=' + made;
+    location.reload();
+  };
   $('#in-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') enterRoom(state.code); });
   /* the code field is first, so it is the one that has to submit: a student types six letters
      from the board and presses go, and should not have to reach past it */
@@ -5497,11 +6306,15 @@ function boot() {
       '<button id="m-rooms" class="ghost" type="button">' + t('rooms.title') + '</button>' +
       (state.upd && state.upd.feed
         ? '<button id="m-update" class="ghost' + (state.upd.phase === 'available' && updDismissed() !== state.upd.feed.versionCode ? ' accent' : '') + '" type="button">' +
-          escapeHTML(t('upd.row')) + (state.upd.phase === 'available' ? ' · ' + escapeHTML(updSize(state.upd.feed.size)) : '') + '</button>'
+          escapeHTML(t('upd.row')) + (state.upd.phase === 'available' ? ' · ' + escapeHTML(updSize(state.upd.feed.size)) : '') + '</button>' +
+          /* the download a student is offered is older than the courses; saying so next to it is
+             the honest state, and the line comes out when a build that carries them lands */
+          '<p class="set-hint">' + escapeHTML(t('upd.stale')) + '</p>'
         : '') +
       '<button id="m-name" class="ghost" type="button">' + t('room.myName') + '</button>' +
       '<button id="m-rename" class="ghost" type="button">' + t('room.rename') + '</button>' +
       '<button id="m-newclass" class="ghost" type="button">' + t('rooms.new') + '</button>' +
+      '<button id="m-courses" class="ghost" type="button">' + t('courses.title') + '</button>' +
       '<button id="m-settings" class="ghost" type="button">' + t('set.title') + '</button>' +
       '<button id="m-leave" class="ghost danger" type="button">' + t('room.leave') + '</button>' +
       '</div>');
@@ -5511,6 +6324,7 @@ function boot() {
     if (mcancel) mcancel.onclick = () => { closeSheet(); openCancelLink(); };
     const mupd = $('#m-update');
     if (mupd) mupd.onclick = () => { closeSheet(); updOpen(); };
+    $('#m-courses').onclick = () => { closeSheet(); openCourses(); };
     $('#m-settings').onclick = () => openSettings();
     $('#m-rooms').onclick = () => {
       closeSheet();
