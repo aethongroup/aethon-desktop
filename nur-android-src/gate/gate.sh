@@ -1089,7 +1089,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
   else
     echo "    theme reader: pixels only - the page answered nothing over the devtools channel (page-probe exit ${THEME_PRC:-not run})"
   fi
-  DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"
+  DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"; STATES="${T0:-}"
   THEME_PRESSED_BY=""
   for i in 1 2 3; do
     TB=$(theme_button)
@@ -1119,6 +1119,7 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       # State first: one tap cycles one step, so three taps are needed before a theme can be called
       # unreachable, and the state is read after each one rather than the colour.
       T=$(page_theme)
+      [ -n "$T" ] && STATES="$STATES ${T}"
       case $T in
         dark) DARK=${DARK:-state} ;;
         light) LIGHT=${LIGHT:-state} ;;
@@ -1192,7 +1193,12 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       if [ "$MN" -gt 90 ] && [ "${M0:-0}" -gt 90 ]; then echo "    left the app on a light page (mean grey $MN)"; break; fi
     done
   else
-    echo "FAIL: the page never reached both a dark and a light reading (saw: $MEANS after $TAPS tap(s)), so one of the two themes is not reachable"
+    if [ -n "$T0" ]; then
+      # Both readers are named, because this row now has two and a verdict has to say which one gave it.
+      echo "FAIL: the app's own dataset.theme never reached dark - it said:${STATES} over $TAPS tap(s), and the pixels did not either (mean grey:${MEANS}), so one of the two themes is not reachable"
+    else
+      echo "FAIL: the page never reached both a dark and a light reading (pixels only, mean grey:${MEANS} after $TAPS tap(s)), so one of the two themes is not reachable"
+    fi
     fail "the theme switch does not reach both themes"
   fi
 fi

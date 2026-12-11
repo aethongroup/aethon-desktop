@@ -220,14 +220,30 @@ LANG_SWITCH = r"""
 
 THEME_SWITCH = r"""
 (() => {
-  const wanted = /^(المظهر|Theme)$/;
-  const el = Array.from(document.querySelectorAll('a,button'))
-    .filter(e => e.offsetParent !== null)
-    .find(e => wanted.test((e.innerText || '').trim()));
+  // The control is icon-only: <button id="themeBtn" aria-label="المظهر"><svg .../></button>, so its
+  // innerText is empty and the name lives in aria-label. Reading only innerText made this probe report
+  // "no theme control in the page under its own label" about a page that had one - a verdict about the
+  // app produced by an instrument that never read the label. Read every place a name can live, and say
+  // which one matched.
+  const wanted = /^(المظهر|Theme|Appearance)$/;
+  const nameOf = (e) => [
+    ['aria-label', e.getAttribute('aria-label')],
+    ['title', e.getAttribute('title')],
+    ['text', e.innerText],
+    ['content', e.textContent]
+  ].map(([k, v]) => [k, (v || '').trim()]).find(([, v]) => wanted.test(v));
+  let el = null, by = null, name = null;
+  for (const e of Array.from(document.querySelectorAll('a,button,[role="button"]'))) {
+    if (e.offsetParent === null) continue;
+    const hit = nameOf(e);
+    if (hit) { el = e; by = hit[0]; name = hit[1]; break; }
+  }
   const theme = document.documentElement.dataset.theme || '';
-  if (!el) return { clicked: false, why: 'no theme control in the page under its own label', theme: theme };
+  if (!el) return { clicked: false, why: 'no control in the page carries the theme name in its aria-label, title, text or content', theme: theme };
   el.click();
-  return { clicked: true, label: (el.innerText || '').trim().slice(0, 40), theme: theme };
+  // cycleTheme() sets dataset.theme synchronously, so the state after the press is readable here.
+  return { clicked: true, pressed_by: by, name: name, theme_before: theme,
+           theme_after: document.documentElement.dataset.theme || '' };
 })()
 """
 
