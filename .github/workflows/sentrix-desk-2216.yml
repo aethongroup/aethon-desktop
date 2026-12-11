@@ -69,6 +69,17 @@ jobs:
           got=$(git rev-parse HEAD)
           echo "payload source: gate-sentrix-desk-224 at $got"
           git log -1 --format='%H %ci %s'
+          # Read the branch head from the remote instead of trusting a tracking ref. A local belief about
+          # a remote that nothing re-reads is what rejected a push on 2026-12-11: `git fetch origin
+          # <branch>` left refs/remotes/origin/<branch> at an older commit, a commit was built on it, and
+          # the push came back non-fast-forward. The forced refspec below cannot go stale, and this fails
+          # by name if the tree being built is not the head the remote has now.
+          git fetch --no-tags --quiet origin "+refs/heads/gate-sentrix-desk-224:refs/remotes/origin/gate-sentrix-desk-224"
+          remote=$(git rev-parse refs/remotes/origin/gate-sentrix-desk-224)
+          echo "remote head of gate-sentrix-desk-224: $remote"
+          if [ "$got" != "$remote" ]; then
+            echo "MISMATCH: this tree is $got but the branch head on the remote is $remote - the checkout and the branch disagree, so this run would build something other than the branch"; exit 1
+          fi
           # The ref is a branch on purpose - the point is to build the latest - so the run has to say
           # which commit that was, and fail rather than drift when a caller named one.
           want="${{ inputs.expect_payload_sha }}"
@@ -1379,6 +1390,17 @@ jobs:
           got=$(git rev-parse HEAD)
           echo "payload source: gate-sentrix-desk-224 at $got"
           git log -1 --format='%H %ci %s'
+          # Read the branch head from the remote instead of trusting a tracking ref. A local belief about
+          # a remote that nothing re-reads is what rejected a push on 2026-12-11: `git fetch origin
+          # <branch>` left refs/remotes/origin/<branch> at an older commit, a commit was built on it, and
+          # the push came back non-fast-forward. The forced refspec below cannot go stale, and this fails
+          # by name if the tree being built is not the head the remote has now.
+          git fetch --no-tags --quiet origin "+refs/heads/gate-sentrix-desk-224:refs/remotes/origin/gate-sentrix-desk-224"
+          remote=$(git rev-parse refs/remotes/origin/gate-sentrix-desk-224)
+          echo "remote head of gate-sentrix-desk-224: $remote"
+          if [ "$got" != "$remote" ]; then
+            echo "MISMATCH: this tree is $got but the branch head on the remote is $remote - the checkout and the branch disagree, so this run would build something other than the branch"; exit 1
+          fi
           # The ref is a branch on purpose - the point is to build the latest - so the run has to say
           # which commit that was, and fail rather than drift when a caller named one.
           want="${{ inputs.expect_payload_sha }}"
