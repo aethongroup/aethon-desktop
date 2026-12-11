@@ -251,7 +251,7 @@
  "almahdy": {
   "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
   "owner": "aethongroup/almahdy",
-  "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy-<tag>-web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
+  "_note": "The yard app (\u0627\u0644\u0645\u0647\u062f\u064a), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy-<tag>-web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
   "web": {
    "required": [
     "index.html",
@@ -382,9 +382,9 @@
    "_note_emit_pack_scripts": "False because FORGE's page never loads a pack script: it fetches i18n/<code>.json, the Android shell serves that over appassets.androidplatform.net and the desktop shell intercepts /i18n/ from disk, so no file:// origin needs the generated .js form. Emitting it anyway put a second copy of all 98 packs in every payload - 3,615,776 bytes of .js against 3,614,011 of .json - and the APK grew from 1,984,205 to 4,625,045 bytes the day it started building from the payload. Measured on forge-payload-v1.0.28 on 11 Dec. A product whose page loads the .js form leaves this absent, which is the default and today's behaviour.",
    "emit_pack_scripts": false,
    "from": {
-     "repo": "aethongroup/forge",
-     "ref": "main",
-     "path": "public"
+    "repo": "aethongroup/forge",
+    "ref": "main",
+    "path": "public"
    },
    "dir": "forge-payload-src/app"
   },
@@ -496,6 +496,7 @@
    ]
   },
   "_note_mac_prefix": "The macOS lane still publishes sentrix-mac-v*, the old product name. version-parity.mjs already accepts both prefixes, so the check passes; a person looking for an IDENT release on the releases page will not find one under sentrix-mac, and the next macOS cut should take ident-mac-v. Changing the prefix means the download worker's family map has to learn it in the same release, or the mac route goes dark.",
-  "_note_android": "The Android lane takes versionName and versionCode as dispatch defaults (ident-android.yml:26). Until it reads the product's number instead, its default is a hand-typed value that no other lane agrees with, and that is the counter most likely to be ahead of the others - 2.2.31 against the desktop's 2.2.24 on 11 December."
+  "_note_android": "The Android lane takes versionName and versionCode as dispatch defaults (ident-android.yml:26). Until it reads the product's number instead, its default is a hand-typed value that no other lane agrees with, and that is the counter most likely to be ahead of the others - 2.2.31 against the desktop's 2.2.24 on 11 December.",
+  "_note_web": "No web build, so no web row - and that is a fact about the artifact, not a missing field. IDENT's web surface is the console Worker at sentrix.aethongroup.workers.dev, served from the script itself; there is no zip web tree, no version.json anywhere in the repo's IDENT trees, no ident-web-v* or sentrix-web-v* release, and GET /version.json on the console answers 404. Checked 2026-12-11 after another lane reported the stamp carried no version field: there is no stamp to carry one. If IDENT should have a web row, it needs a published web tree with a version.json in it first; until then the downloads page is right to show no web row for it."
  }
 }
