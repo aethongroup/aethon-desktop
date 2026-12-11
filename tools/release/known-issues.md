@@ -687,3 +687,22 @@ a permission problem, which is what it was taken for until it was tried the othe
 So: a push into a repository that is not this one has to come from a full clone of that repository.
 The rule is about the clone, not the token. The permissions API answered `push: true` throughout,
 and it was telling the truth.
+
+## A publish into a spent installation budget fails as if the product were broken
+
+2026-12-11. Four FORGE desktop runs in a row (05161a6, 1ea0923, 096c641, e4eef22, 08:27-08:42Z) went red
+at the publish, and none of them was a defect in FORGE. The build was fine and the probe held -
+"attempts 20, crashed 0, did not install 0", "probe result held: every one of the attempts installed and
+none crashed" - and all three installers were on disk. The step that died was the release call:
+
+    error checking for existing release: HTTP 403 (https://api.github.com/.../releases/tags/forge-desktop-v1.0.30)
+
+That is the installation's hourly API budget, spent. The distinguishing symptom is exactly that shape: a
+403 on a *read* of the release, a green probe and working installers behind it, and the same job passing
+once the quota resets. A red in that shape is a quota, not a product - check the reset time before
+bisecting anything.
+
+The first fix is not a guard: a publish path should not be spending the installation budget at all, and
+the shared publish steps in desktop-release.yml now use RELEASE_TOKEN for gh writes for that reason. The
+reset-time refusal belongs behind it, for the case where even the user token is spent - it is the second
+line, not the fix.
