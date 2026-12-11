@@ -683,6 +683,15 @@ jobs:
           done
           echo "live cache-control: $CC"
           printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
+          # And the negative, which is the half that matters on an update row: a version answer may be
+          # cached for a minute and must not be served stale. stale-while-revalidate here lets a client
+          # answer "no update" from a day-old document while it refreshes behind the user's back, and a
+          # check that only asserts the lifetime is present passes on exactly the header we removed.
+          if printf '%s' "$CC" | grep -qi 'stale-while-revalidate'; then
+            echo "FAIL: /version/cortex is served with $CC - a version row may not be served stale, because a stale answer here is a phone being told there is no update"
+            exit 1
+          fi
+          printf '%s' "$CC" | grep -qi 'max-age=60' || echo "NOTE: /version/cortex carries '$CC', not max-age=60 - the Worker answers these in 60 seconds, and the two must not disagree about how old an answer may be"
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an
