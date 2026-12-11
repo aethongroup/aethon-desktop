@@ -64,6 +64,15 @@ function createWindow() {
     win.show();
     // every DATUM app opens full screen by itself, with no button for it
     win.setFullScreen(true);
+    // FERRY_SHOT=<png> captures the real window and quits: how the shell is checked without a person
+    if (process.env.FERRY_SHOT) {
+      setTimeout(() => {
+        win.webContents.capturePage().then((img) => {
+          require('fs').writeFileSync(process.env.FERRY_SHOT, img.toPNG());
+          app.quit();
+        });
+      }, 4000);
+    }
   });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('FERRY by DATUM'); });
   win.webContents.setWindowOpenHandler(({ url }) => {

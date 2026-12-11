@@ -257,7 +257,10 @@ body {
   cursor: pointer;
   transition: transform .12s var(--ease), filter .18s var(--ease), background .18s var(--ease);
 }
-html.theme-light .btn { color: #fff; }
+/* Only the filled button flips to white text in light mode. The ghost button keeps the ink
+ * colour, otherwise it is white text on white glass - which is exactly what the desktop capture
+ * showed: two empty pills where "QR code" and "Choose folder" should be. */
+html.theme-light .btn:not(.ghost) { color: #fff; }
 .btn:hover { filter: brightness(1.06); }
 .btn:active { transform: scale(.97); }
 .btn.ghost {
