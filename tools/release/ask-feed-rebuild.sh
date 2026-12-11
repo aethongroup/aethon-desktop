@@ -20,3 +20,38 @@ if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1);
   exit 1
 fi
 echo "download feed rebuild dispatched${out:+: $out}"
+
+# Dispatching is not the same as the feed agreeing. The rebuild publishes two layers - the JSON feed on
+# Pages and the Worker's own redirect table - and derive-downloads withholds a row when the Worker still
+# answers the previous tag, which is what the updater sweep read at 08:01:53Z on 2026-12-11 for FORGE
+# 1.0.30: the release was public, the feed said 1.0.30, the Worker still named 1.0.29, and a phone on
+# 1.0.29 was told nothing at all. The window is normal; leaving it standing is not. So when the caller
+# names what it published, this waits for the route to answer it and fails the publish if it never does.
+if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -z "${FEED_VERSION:-}" ]; then
+  # A caller that names a product and an os but no version would otherwise skip this check and read as
+  # green, which is the shape this file exists to avoid: the check must not be skippable by omission.
+  echo "FAIL: FEED_PRODUCT/FEED_OS were given without FEED_VERSION, so the route could not be checked against what was published."
+  exit 1
+fi
+if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
+  : "${FEED_BASE:=https://aethon-dl.aethongroup.workers.dev}"
+  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-420} ))
+  last=""
+  while :; do
+    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
+    got=$(printf '%s' "$last" | jq -r '.version // empty' 2>/dev/null)
+    url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)
+    sha=$(printf '%s' "$last" | jq -r '.sha256 // empty' 2>/dev/null)
+    if [ "$got" = "$FEED_VERSION" ] && [ -n "$url" ] && [ -n "$sha" ]; then
+      echo "route confirms $FEED_PRODUCT/$FEED_OS $got with a url and sha256 $sha"
+      exit 0
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      echo "FAIL: the release is public and the rebuild was dispatched, but $FEED_BASE/version/$FEED_PRODUCT/$FEED_OS never answered $FEED_VERSION with a url and a sha256."
+      echo "      Last answer: $(printf '%s' "$last" | head -c 300)"
+      echo "      Until it does, a device on the previous version cannot see this one. Re-run downloads-page.yml, then check the route."
+      exit 1
+    fi
+    sleep 20
+  done
+fi

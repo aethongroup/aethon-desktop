@@ -54,6 +54,10 @@ jobs:
     # A one-line image pin is the cheapest way to ask whether the emulator binary is what cannot run on
     # this image. Move it back only with a run that shows 24.04 failing where 26.04 passed.
     runs-on: ubuntu-24.04
+    # The version this job published, so the feed step can check the route against what was actually
+    # released instead of trusting that a dispatch means the two layers agree.
+    outputs:
+      published_version: ${{ steps.vout.outputs.version }}
     timeout-minutes: 60
     env:
       PUBLISH: ${{ inputs.publish || 'false' }}
@@ -73,6 +77,7 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
 
       - name: The version comes from the tree, and a dispatch cannot disagree with it
+        id: vout
         shell: bash
         run: |
           # A dispatch input that the workflow then asserts against itself proves nothing: on 9 Dec a
@@ -101,6 +106,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$VN" >> "$GITHUB_ENV"
+          echo "version=$VN" >> "$GITHUB_OUTPUT"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
       # One second here, before anything is built. On 11 Dec the manifest carried versionCode 27 for
@@ -556,6 +562,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # What this publish put out, so the rebuild is not called done when it was only dispatched.
+          FEED_PRODUCT: forge
+          FEED_OS: android
+          FEED_VERSION: ${{ needs.android.outputs.published_version }}
         run: bash tools/release/ask-feed-rebuild.sh
   provenance:
     # The publish in the job above is only allowed to stand on a measurement, and the measurement is in
