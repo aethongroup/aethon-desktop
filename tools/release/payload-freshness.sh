@@ -71,7 +71,32 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
     rm -rf "$tmp"; echo "COULD-NOT-RUN: the deployment's $bf carries no build id this can read, so there was nothing to compare"; return 3
   fi
   if [ "$idt" != "$idl" ]; then
-    echo "FAIL: the tree would pack ${idt:-nothing}, and the deployment serves $idl - a payload built from it would ship a page nobody is served"
+    # Freshness is directional, and only the version can carry the direction: a build id is a content hash
+    # and has no order. A payload NEWER than the deployment is the pre-release window - the payload exists,
+    # the site is about to say so - and refusing it deadlocks the ship or invites putting the site ahead of
+    # the artifact, which is the window this whole gate exists to close. A payload OLDER than the
+    # deployment is the defect: the site advertises a version whose bytes do not contain it. Same version
+    # with a different build id is the third case, and it is a refusal: the bytes are not what the site
+    # serves under that number.
+    local vt vl
+    vt=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tree/version.json" 2>/dev/null | head -1)
+    vl=""
+    if fetch "${site%/}/version.json" "$tmp/live.version" 2>/dev/null; then
+      vl=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/live.version" 2>/dev/null | head -1)
+    fi
+    if [ -z "$vt" ] || [ -z "$vl" ]; then
+      echo "FAIL: the tree would pack ${idt:-nothing} and the deployment serves $idl, and the direction cannot be established (tree version ${vt:-<none>}, site version ${vl:-<none>}) - a payload older than the deployment must not pack, and without both versions that cannot be ruled out"
+      rm -rf "$tmp"; return 1
+    fi
+    if [ "$vt" = "$vl" ]; then
+      echo "FAIL: the tree would pack $vt as ${idt:-nothing} and the deployment serves $vt as $idl - the same number over different bytes, so the site is not serving what this payload would pack"
+      rm -rf "$tmp"; return 1
+    fi
+    if [ "$(printf '%s\n%s\n' "$vt" "$vl" | sort -V | tail -1)" = "$vt" ]; then
+      echo "PRE-RELEASE: the tree packs $vt as $idt and the deployment serves $vl as $idl - a payload newer than the deployment is the window before the deploy publishes it, so it is allowed. The files were not compared: the two builds are different by definition, and the fetcher compares them after the deploy."
+      rm -rf "$tmp"; return 0
+    fi
+    echo "FAIL: the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is OLDER than the site, so it would ship a page the site already replaced"
     rm -rf "$tmp"; return 1
   fi
   # 2. the same id, so compare the bytes file by file - an id can agree while files differ
@@ -148,6 +173,19 @@ self_test() {
   out=$(compare "$d/tree-stale" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a one-byte difference under the same id was not refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'index.html: tree ' || { echo "self-test FAILED: the differing file is not named with both hashes"; fails=$((fails+1)); }
+  # the direction: a payload newer than the deployment is the pre-release window and must be allowed, and a
+  # payload older than it must be refused naming both versions. Without these two the rule is one-sided and
+  # the ship deadlocks - which is exactly what happened before it was written.
+  printf '{"version":"1.0.9"}\n' > "$d/live/version.json"
+  mkdir -p "$d/tree-new" "$d/tree-older"
+  printf 'const C="forge-v162";\n' > "$d/tree-new/sw.js"; printf '{"version":"1.0.10"}\n' > "$d/tree-new/version.json"
+  printf 'const C="forge-v160";\n' > "$d/tree-older/sw.js"; printf '{"version":"1.0.8"}\n' > "$d/tree-older/version.json"
+  out=$(compare "$d/tree-new" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a payload newer than the deployment was refused (rc=$rc), which deadlocks the ship"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'PRE-RELEASE' || { echo "self-test FAILED: the pre-release window is not named in the output"; fails=$((fails+1)); }
+  out=$(compare "$d/tree-older" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a payload older than the deployment was not refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'OLDER than the site' || { echo "self-test FAILED: the older-than-site refusal does not say which direction it found"; fails=$((fails+1)); }
   # A tree that carries Pages' build control files must not be refused for carrying them: the live
   # fixture has no _headers at all, so without the skip this tree fails - the skip is what makes it pass,
   # and the output has to say which file it skipped rather than passing it silently.
@@ -175,7 +213,7 @@ self_test() {
   [ $rc -eq 1 ] || { echo "self-test FAILED: a copy recording a deployment that is no longer served was not refused (rc=$rc)"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: an identical tree passes; a tree a hundred versions behind is refused naming both ids; a one-byte difference under the same id is refused naming the file and both hashes; an unreachable deployment is COULD-NOT-RUN; a recorded deployment the site no longer serves is refused; a tree carrying Pages control files passes and names them"
+  echo "self-test passed: an identical tree passes; a payload newer than the site is allowed as the pre-release window and says so; a payload older than the site is refused naming both versions; a tree a hundred versions behind is refused naming both ids; a one-byte difference under the same id is refused naming the file and both hashes; an unreachable deployment is COULD-NOT-RUN; a recorded deployment the site no longer serves is refused; a tree carrying Pages control files passes and names them"
   return 0
 }
 
