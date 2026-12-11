@@ -831,3 +831,29 @@ inside the minified desktop bundle, and do not machine-fill 98 packs with six fo
 
 One thing that looks like the same defect and is not: `12-hour` and `24-hour` are clock-format names, not
 counts. They were swept up with the duration labels because they share the shape.
+
+## Which question each deploy record answers (11 Dec, ORION)
+
+ORION publishes two record files per deploy and they answer different questions. Measured on two
+consecutive deploys of the same tree, the second one carrying the Serbian singular fix in a language pack
+(`44f378d` orion-web-v476, then `c3f7e63` orion-web-v477):
+
+```
+build.json before  {"stamp":"orion-web-v476","build":"74fe3de2ac5a","files":964,"digest":"da24fc97…","bytes":1455620}
+build.json after   {"stamp":"orion-web-v477","build":"74fe3de2ac5a","files":964,"digest":"67c5d8fc…","bytes":1455620}
+```
+
+The build id did not move. The page digest did. That is the mechanism, not a miss: the build id is the
+first twelve characters of the sha256 of `index.html` with its own stamp normalised out, and `digest` and
+`bytes` are that same file's sha256 and size. The stamp text changed, so the page hash moved; v476 and
+v477 are the same length, so `bytes` held; and `index.html` modulo the stamp was identical, so the build
+id held.
+
+So `build.json` answers **is the page the page**, and it cannot tell you a language pack changed - a pack
+is not in it. `manifest-files.json` answers **are the files the files**: it carries a sha256 per served
+file. The proof that the Serbian fix was live was the file itself - `/lang/sr.json` served
+`sha256 3adf4211…`, 45,870 bytes, equal to both the live `manifest-files.json` entry for that path and the
+committed blob.
+
+A pack change is only ever the second question. Checking it against `build.json`, or against the build id,
+comes back clean on a deploy that changed nothing in the packs and clean on one that did.
