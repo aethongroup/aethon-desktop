@@ -847,3 +847,14 @@ runs, so a customInit that parses "/D=" out of the command line finds nothing - 
 exactly this case could never fire. Whether $INSTDIR already holds the requested folder at customInit is
 the open measurement; the include now writes a marker with mode and INSTDIR at customInit, and the
 shapes step prints it for this run, which answers it.
+
+## FERRY is not in the download router, so its only person-facing link is github.com
+
+2026-12-11. `https://datum-dl.pages.dev/dl/ferry/android` and
+`https://aethon-dl.aethongroup.workers.dev/dl/ferry/android` both answer 404, while every other product
+answers there. That is a gap in the router's product list rather than a decision: the router route and
+the site listing are two different things, and FERRY stays off the site until the owner says otherwise.
+
+The consequence for a person: the only route that resolves for FERRY's APK is the GitHub release asset,
+so a message to somebody has to carry the file or a github.com link. Worth closing when FERRY is
+allowed to be public, and worth knowing before the next "send him the build" happens.
