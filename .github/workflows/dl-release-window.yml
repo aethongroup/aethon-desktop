@@ -1,0 +1,55 @@
+name: /latest against /version across the release window
+# The only time the two routes can disagree is the minutes after a release, which is exactly when
+# nobody is watching and exactly when a person clicks Download.
+#
+# On 2026-12-11 /latest/lucid/windows answered lucid-desktop-v1.10.15 while /version/lucid/windows
+# answered 1.10.16, and by 13:21 both agreed. Both routes call the same describe(); the difference was
+# the cache - the redirect was cached 300 s while the row it derives from was cached 60 s. The handler
+# now takes its lifetime from the row, and this is the check that would have caught the original.
+#
+# It runs on every publish, for the platforms that ship an installer, at 0, 1, 2, 5 and 6 minutes.
+# At each step it records three things, because they can disagree separately:
+#   - the tag /version names and the tag /latest names;
+#   - the sha256 of the first 4 MB each route actually serves, so "same tag, different bytes" is visible;
+#   - the tag the bytes came from, read from the address the redirect lands on.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'product to check (empty runs the standard set)'
+        required: false
+        default: ''
+        type: string
+      os:
+        description: 'platform to check'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ${{ github.event_name == 'workflow_dispatch' && inputs.product != '' && fromJSON(format('["{0}/{1}"]', inputs.product, inputs.os)) || fromJSON('["lucid/windows","eon/windows","prism/windows","ident/windows","forge/windows","cortex/windows","nur/android","orion/android"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The two routes agree on the tag and on the bytes, at every step
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="${PAIR%%/*}"; O="${PAIR##*/}"
+          echo "watching $P/$O from $(date -u +%H:%M:%SZ)"
+          node tools/release/latest-version-window.mjs --product "$P" --os "$O" --steps 0,60,120,300,360
+        env:
+          PAIR: ${{ matrix.pair }}

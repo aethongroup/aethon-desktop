@@ -33,6 +33,13 @@ GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(download|latest/
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 
+# The feed names the mac builds by architecture and the Worker names them by family: /dl/<p>/mac-arm64
+# is /version/<p>/mac and /dl/<p>/mac-x64 is /version/<p>/mac-intel. Asking the Worker for "mac-arm64"
+# answered 404, and this check read that 404 as "the Worker does not agree" - 22 rules refused for a
+# naming difference rather than a drift. The alias lives here because this is the file that has to
+# speak both names.
+OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel', 'macos': 'mac', 'osx': 'mac', 'win': 'windows', 'win64': 'windows'}
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -107,7 +114,8 @@ def main():
                 if not d:
                     bad.append((src, dst, 'github.com target on a rule that is neither /latest/<product>/<os> nor /dl/<product>/<os>'))
                     continue
-                wurl = '%s/version/%s/%s' % (WORKER, d.group(1), d.group(2))
+                os_name = OS_ALIAS.get(d.group(2), d.group(2))
+                wurl = '%s/version/%s/%s' % (WORKER, d.group(1), os_name)
                 status, answer = ask_json(wurl)
             if answer and shape(answer) == shape(dst):
                 allowed.append((src, dst, wurl, status))
