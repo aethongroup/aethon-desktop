@@ -70,7 +70,12 @@ MARKER_REASON = 12          # characters after the marker before an excuse count
 LOOKAHEAD = 3
 
 SH = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(:?[-=])([^}]*)\}')
-JS = re.compile(r'process\.env\.([A-Za-z0-9_]+)\s*(?:\|\||\?\?)\s*([^;\n]+)')
+# The operand, not the rest of the line. This used to capture everything up to the next `;`, so
+# `process.env.GITHUB_SHA||''` inside a node -e one-liner reported its default as
+# "',built_at:new Date().toISOString()},null" - the rest of the JSON literal. A default is a quoted
+# string, a number, or a dotted name; anything else is not one value and is not read as one.
+JS = re.compile(r'process\.env\.([A-Za-z0-9_]+)\s*(?:\|\||\?\?)\s*'
+                r"('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|`[^`]*`|[0-9]+(?:\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_.]*)")
 
 # Names whose default is a tool location, a duration, a count, a port or an evidence directory. These
 # are optional by nature: a wrong value fails the gate rather than passing it.
