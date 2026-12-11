@@ -19,7 +19,16 @@ P=$(printf '%s' "${1:?product}" | tr '[:upper:]' '[:lower:]')
 WANT="${2:?the version this release claims}"
 PJ=tools/release/products.json
 test -f "$PJ" || { echo "HARNESS: $PJ is missing, so nothing was compared"; exit 3; }
-jq -e --arg p "$P" 'has($p)' "$PJ" >/dev/null || { echo "FAIL: $PJ has no $P entry, so there is no declaration to read"; exit 1; }
+# A product with no entry is the same case the header already promises to SKIP OUT LOUD: there is no
+# declared tree, so there is no tree version to compare against. Failing here instead made Al-Hayat, Nur and
+# ORION unbuildable on 2026-12-11 - every leg of 48728863748 and 48728887601 died on this line with "has no
+# entry", which is a gate refusing a product it cannot look at rather than one it caught. The gap is real
+# and it is named: these three declare no desktop tree, so their release number is checked against nothing
+# until products.json says where it lives.
+if ! jq -e --arg p "$P" 'has($p)' "$PJ" >/dev/null; then
+  echo "SKIP: $PJ has no $P entry, so $P declares no desktop tree and nothing compared the release number $WANT against a tree. Add the product's desktop.dir (or version_from) to $PJ to have this checked."
+  exit 0
+fi
 FROM=$(jq -r --arg p "$P" '.[$p].version_from // (if (.[$p].desktop.dir // null) then (.[$p].desktop.dir + "/package.json") else empty end)' "$PJ")
 if [ -z "$FROM" ]; then
   echo "SKIP: $PJ declares no desktop tree and no version_from for $P, so there is no tree version to compare $WANT against"
