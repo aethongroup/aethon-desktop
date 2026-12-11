@@ -390,6 +390,32 @@ verdict() {  # verdict [state] [exit code]
       state=PASS
     fi
   fi
+  # A run whose rows contradict each other has no verdict, and saying FAILED over the top of that is
+  # the same disease as a false green: run 48776323182 printed "an ANR dialog is on screen at launch"
+  # and, eight rows later, "no ANR on cold start and no ANR dialog on screen", and still reported
+  # FAILED. A reader cannot act on that, so a contradiction makes this run COULD-NOT-MEASURE and names
+  # itself. The pairs are named rather than inferred: "opposite" is a fact about what two rows mean,
+  # and a machine cannot derive it from their text. A contradiction can only ever move a run off a
+  # verdict, never towards a pass.
+  local contra=""
+  contra_pair() {  # contra_pair <subject> <pass-pattern> <fail-pattern>
+    if grep -qE "^PASS\|.*$2" "$ROWS" 2>/dev/null && grep -qE "^FAIL\|.*$3" "$ROWS" 2>/dev/null; then
+      contra="${contra}
+    $1: a PASS row says \"$2\", a FAIL row says \"$3\""
+    fi
+  }
+  contra_pair "the ANR dialog" "no ANR on cold start" "an ANR dialog is on screen"
+  contra_pair "the back button" "the back button walked the page history" "the back button did not walk the page history"
+  contra_pair "the camera input" "the camera input reached the wrapper" "the camera input never reached onShowFileChooser"
+  contra_pair "the camera app" "a camera app opened from the store" "no camera app opened"
+  contra_pair "the store page" "the app loaded the store site" "the app never reported loading the store site"
+  contra_pair "the microphone" "the page was granted the microphone" "the page was never granted the microphone"
+  if [ -n "$contra" ]; then
+    printf 'COULD-NOT-MEASURE|[the register:read] two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on it:%s\n' "$contra" >> "$ROWS"
+    cnm=$((cnm + 1))
+    state=COULD-NOT-MEASURE
+    echo "CONTRADICTION: two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on them:${contra}"
+  fi
   VERDICT_STATE=$state
   # The verdict as a file, because the publish job is a different machine that cannot read a log line
   # without guessing at it. A job status cannot tell exit 3 (this machine could not measure some rows)
