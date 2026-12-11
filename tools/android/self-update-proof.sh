@@ -58,7 +58,7 @@ mkdir -p "$EV"
 {
   echo "emulator installed: ${EMULATOR_INSTALLED:-NOT RECORDED BY THE ACTION}"
   echo "emulator pinned:    ${EMULATOR_PINNED:-NOT RECORDED BY THE ACTION}"
-  echo "api level:          ${API_LEVEL:-33 (the action's input)}"
+  echo "api level:          ${API_LEVEL:-33}"
 } > "$EV/emulator.txt"
 cat "$EV/emulator.txt"
 
