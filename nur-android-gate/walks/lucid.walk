@@ -1,13 +1,13 @@
-# LUCID opens on its chat screen with suggestion chips. Three runs failed to get an answer frame: the first
-# kept the empty screen, the second kept a permission dialog, and the third opened the drawer - an ENTER key
-# event landed on a control, not the composer. So: tap the chip, dismiss the keyboard by tapping the message
-# area, then press the send button where it sits with the keyboard away (bottom right of the 450x800 panel),
-# and keep the frame only when the empty state's line is gone and no dialog is on the glass.
-shot lucid-01|Ask me anything|LUCID's chat screen with its suggestion chips
+# LUCID opens on an empty chat with suggestion chips, and an empty chat is the worst frame a store can show
+# for an AI app: it says the product has never been used. So this walk keeps ONE screen, the conversation,
+# and only when it is there: the chip is tapped, the keyboard dismissed by tapping the message area, the send
+# button pressed where it sits with the keyboard away, and the frame kept only if the empty state's line is
+# gone and no system dialog is on the glass. If the send does not take, LUCID has no frame and the run says so
+# rather than keeping the empty screen.
 tap Explain a hard idea
 sleep 3
 tapxy 225 250
 sleep 2
 tapxy 410 745
 sleep 30
-shot lucid-02|!Ask me anything|A conversation with a real answer to the question it was asked
+shot lucid-01|!Ask me anything|A conversation with a real answer to the question it was asked

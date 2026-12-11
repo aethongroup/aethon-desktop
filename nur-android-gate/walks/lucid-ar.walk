@@ -1,10 +1,8 @@
-# LUCID in Arabic: same shape as the English walk - the keyboard is dismissed by tapping the message area and
-# the send button is pressed where it sits with the keyboard away.
-shot lucid-ar-01|اسألني أي حاجة|شاشة محادثة LUCID مع الاقتراحات
+# LUCID in Arabic: one screen, the conversation, kept only when the empty state's line is gone.
 tap اشرحلي فكرة صعبة
 sleep 3
 tapxy 225 250
 sleep 2
 tapxy 410 745
 sleep 30
-shot lucid-ar-02|!اسألني أي حاجة|محادثة فيها إجابة حقيقية على السؤال
+shot lucid-ar-01|!اسألني أي حاجة|محادثة فيها إجابة حقيقية على السؤال

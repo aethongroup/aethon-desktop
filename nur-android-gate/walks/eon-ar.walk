@@ -1,6 +1,8 @@
-# EON in Arabic: the create form's fields are named in the app's own Arabic words (الاسم، الغرض، السمات،
-# المهارات، الأهداف). The entity is named and the form photographed with the name in it.
-shot eon-ar-01|لا يوجد أي كيان بعد|الصفحة الرئيسية في EON قبل إنشاء أي كيان
+# EON in Arabic: only screens that show the product working - the starter gallery, and the create form with
+# the entity named in it.
+swipe up 400
+sleep 2
+shot eon-ar-01|قوالب EON جاهزة|قوالب الكيانات اللي EON بيجي بيها
 tap إنشاء
 sleep 4
 tap الاسم
