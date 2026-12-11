@@ -188,17 +188,26 @@ jobs:
           # version, tag, url and sha256 it is held at. The run went green and deployed nothing. A
           # platform held out of a release changes no field except this one, so a feed that cannot
           # compare it can never tell anyone why macOS is on 5.87.0.
+          # A row comparison compares every field the row carries. It used to compare a chosen list -
+          # generator, product, os, version, tag, url, size, sha256, stale - and every field added after
+          # that list was written was invisible to it. Measured twice in one night: `held` was added for a
+          # platform a release skipped, the generator wrote it, and two different feeds compared equal, so
+          # the run went green and deployed nothing; the same file's comment already told the story for
+          # stale and for checkedAt, which had each been added to the list by hand after the same failure.
+          #
+          # So the exclusion is now the list, not the comparison: everything a row carries is compared,
+          # and these four are dropped with their reasons.
+          #   compare     - how this generation reached its answer; differs between two runs naming the
+          #                 same builds, and says nothing about what a visitor downloads.
+          #   versionNote - same: prose about how the version was read.
+          #   checkedAt   - the timestamp of the link check, new on every run that checks.
+          #   checkedSha256 - the digest that check read, which the sha256 field already carries.
+          # generated and generator are handled below: generated is a clock, generator is the writer's own
+          # hash and IS compared, because a change in the writing must ship.
           strip() {
-            jq -S '{ generator: (.generator // ""),
-                     products: ((.products // {}) | to_entries
-                       | map({product: .key,
-                              platforms: ((.value.platforms // {}) | to_entries
-                                | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
-                                       url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // ""),
-                                       stale: (.value.stale.reason // ""),
-                                       held: ((.value.held.reason // "") + "|" + (.value.held.version // ""))})
-                                | sort_by(.os))})
-                       | sort_by(.product)) }' "$1";
+            jq -S 'walk(if type == "object" then del(.compare, .versionNote, .checkedAt, .checkedSha256) else . end)
+                   | del(.generated)
+                   | (.products // {}) |= with_entries(.value |= del(.generated))' "$1";
           }
           want=$(strip downloads/versions.json)
           got=$(curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')
