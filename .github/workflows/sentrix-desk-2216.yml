@@ -119,6 +119,10 @@ jobs:
           if [ -z "$builder" ]; then builder="26.18.0"; fi
           echo "electron-builder this run installs: $builder"
           (cd work && npm install --no-save --no-audit --no-fund "electron-builder@$builder" 2>&1 | tail -2)
+          # The guard has to be in the tree this run checked out, and that tree is the payload branch, not
+          # main. Run 48682694591 died here with exit 127 and measured nothing because it was not: a missing
+          # instrument must say so, not disappear into a shell error.
+          test -f gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out ($(git rev-parse HEAD)), so the NSIS template is unguarded and this build must not proceed"; exit 1; }
           bash gate-common/nsis-template-guard.sh work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
           ok=0
           for a in 1 2 3; do if (cd work && npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
