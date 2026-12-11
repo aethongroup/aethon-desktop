@@ -87,6 +87,18 @@ function classify(img, bg) {
   }
   const frac = off / total;
   if (frac < 0.002) return { kind: 'blank', frac };
+  // The display around the window is not the product's background, so a frame is also blank when one
+  // colour covers all but a sliver of it: that is an empty desktop, which is what a capture sees
+  // before the app maps a window, and calling it "page" would hide a real gap.
+  const counts = new Map();
+  for (let y = 0; y < img.height; y += stepY) {
+    for (let x = 0; x < img.width; x += stepX) {
+      const k = rgbAt(img, x, y).join(',');
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+  }
+  const dominant = Math.max(...counts.values()) / total;
+  if (dominant > 0.995) return { kind: 'blank', frac, dominant };
   // A splash: a small mark, and the pixels it touches are a compact block near the middle.
   const w = maxX - minX, h = maxY - minY;
   const centred = minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85;

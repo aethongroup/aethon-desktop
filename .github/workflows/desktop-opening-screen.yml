@@ -82,6 +82,10 @@ jobs:
           sudo apt-get install -y -qq xvfb ffmpeg >/dev/null 2>&1 || true
           command -v Xvfb >/dev/null || { echo "COULD-NOT-RUN: Xvfb is not on this image, so no display to record"; exit 3; }
           command -v ffmpeg >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is not on this image, so no frames were captured"; exit 3; }
+          # Electron is fetched before anything is recorded. On the first run of this workflow the
+          # capture began while npx was still downloading electron, so the whole recording was the
+          # empty display and the harness reported "no splash" about a launch that had not happened.
+          npx --yes electron@31.0.0 --version || { echo "COULD-NOT-RUN: electron could not be fetched, so nothing was launched"; exit 3; }
           mkdir -p frames
           Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
           XPID=$!
@@ -89,7 +93,7 @@ jobs:
           export DISPLAY=:99
           # Record first, launch second: a capture that starts after the launch can miss the splash
           # entirely and then report "no splash", which is the instrument lying about the product.
-          ffmpeg -loglevel error -f x11grab -framerate 20 -video_size 1280x900 -i :99 -t 9 frames/%05d.png &
+          ffmpeg -loglevel error -f x11grab -framerate 20 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
           FF=$!
           sleep 1
           ( cd /tmp/pkg && npx --yes electron@31.0.0 . >/tmp/app.log 2>&1 ) &
