@@ -2064,9 +2064,15 @@ fi
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
-grep -q "loaded=https://${SITE_HOST}" /tmp/almahdy-launch-log.txt \
-  || fail "the app never reported loading the store site"
-row PASS "$(inp "launch log:read")" "the app loaded the store site"
+LOADED_OK=0
+if grep -q "loaded=https://${SITE_HOST}" /tmp/almahdy-launch-log.txt; then
+  LOADED_OK=1
+else
+  fail "the app never reported loading the store site"
+fi
+if [ "$LOADED_OK" = "1" ]; then
+  row PASS "$(inp "launch log:read")" "the app loaded the store site"
+fi
 
 # Fast mode exists for one question at a time. The proofs below are regression
 # checks that a page change cannot affect, and every one of them is a step where
@@ -2145,13 +2151,34 @@ if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-b
   echo "what the back press landed on:"
   grep -o 'text="[^"]*"' /tmp/almahdy-backfail.xml 2>/dev/null | sort -u | head -20 || true
 fi
-grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt \
-  || fail "the back button did not walk the page history"
-grep -qE " +${PID} +${PID} I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" /tmp/almahdy-back-log2.txt \
-  || fail "back did not land on the store's first page"
-row PASS "$(inp "back log:read")" "the back button walked the page history"
-in_front || fail "back left the app"
-row PASS "$(inp "window dump:read")" "the app is still in front after back"
+# A PASS row prints only when the checks that carry it passed. Run 48769713512 printed "the back
+# button did not walk the page history" and then, two lines later, "the back button walked the page
+# history": the PASS row was emitted whether or not its own check went red, so one run said both and
+# neither reading could be believed. A row that can print itself over a red is evidence of nothing.
+BACK_WALKED=0
+if grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+  BACK_WALKED=1
+else
+  fail "the back button did not walk the page history"
+fi
+BACK_LANDED=0
+if grep -qE " +${PID} +${PID} I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" /tmp/almahdy-back-log2.txt; then
+  BACK_LANDED=1
+else
+  fail "back did not land on the store's first page"
+fi
+if [ "$BACK_WALKED" = "1" ] && [ "$BACK_LANDED" = "1" ]; then
+  row PASS "$(inp "back log:read")" "the back button walked the page history"
+fi
+BACK_IN_FRONT=0
+if in_front; then
+  BACK_IN_FRONT=1
+else
+  fail "back left the app"
+fi
+if [ "$BACK_IN_FRONT" = "1" ]; then
+  row PASS "$(inp "window dump:read")" "the app is still in front after back"
+fi
 fi
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
@@ -2165,14 +2192,24 @@ grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
 # bars visible AND the app padding its content clear of them - not bars hidden, which was the old
 # mechanism for the same rule.
 # grep exits 1 when it matches nothing, which killed the run before the fail below could name it.
+INS_RED=0
 INS=$(grep "insets status=" /tmp/almahdy-insets.txt 2>/dev/null | tail -1 || true)
-[ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
-echo "$INS" | grep -q "status=true nav=true" \
-  || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+if [ -z "$INS" ]; then
+  fail "the app reported no insets at launch, so nothing about the bars is measured"
+  INS_RED=1
+fi
+if ! echo "$INS" | grep -q "status=true nav=true"; then
+  fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+  INS_RED=1
+fi
 PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
-[ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
-  || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
-row PASS "$(inp "insets line:read")" "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+if [ -z "$PAD" ] || [ "$PAD" -le 0 ]; then
+  fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
+  INS_RED=1
+fi
+if [ "$INS_RED" = "0" ]; then
+  row PASS "$(inp "insets line:read")" "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+fi
 focus_note "before the edge swipe"
 adb shell input swipe 540 0 540 500 200
 sleep 1
@@ -2195,9 +2232,15 @@ adb shell screencap -p /sdcard/almahdy-bars-hidden.png || true
 adb pull /sdcard/almahdy-bars-hidden.png ev/almahdy-9-bars-hidden-again.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
-grep -q "insets status=true" /tmp/almahdy-insets2.txt \
-  || fail "the edge swipe did not reveal the system bars"
-row PASS "$(inp "insets line:read")" "the edge swipe revealed the system bars"
+SWIPE_OK=0
+if grep -q "insets status=true" /tmp/almahdy-insets2.txt; then
+  SWIPE_OK=1
+else
+  fail "the edge swipe did not reveal the system bars"
+fi
+if [ "$SWIPE_OK" = "1" ]; then
+  row PASS "$(inp "insets line:read")" "the edge swipe revealed the system bars"
+fi
 LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
 # Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
 # that hid them again here would be back to the behaviour that raises Android's full-screen hint.
@@ -2346,20 +2389,33 @@ if [ -z "$CAM" ]; then
 else
   adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
   grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
+  # Same defect as the back rows, and in run 48769713512 it printed four reds and then a green row
+  # saying a camera app opened: this row was emitted whatever the four checks above it found. It now
+  # prints only when none of them went red, so "a camera app opened" cannot sit beside "no camera app
+  # opened" in one run.
+  CAM_RED=0
   if grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -q "$PKG/$PKG.MainActivity"; then
     fail "the app is still in front: no camera app opened"
+    CAM_RED=1
   fi
   # The file picker is also "not our app", so name the camera itself.
   if grep -q "camera=none installed\|camera=launch failed\|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
     fail "the wrapper fell back to the picker instead of opening the camera"
+    CAM_RED=1
   fi
-  grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
-    || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-  grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -qi "camera" \
-    || fail "the window in front is not a camera app"
+  if ! grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
+    CAM_RED=1
+  fi
+  if ! grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -qi "camera"; then
+    fail "the window in front is not a camera app"
+    CAM_RED=1
+  fi
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
-  row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
+  if [ "$CAM_RED" = "0" ]; then
+    row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
+  fi
   adb shell input keyevent KEYCODE_CAMERA || true
   sleep 3
   python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
@@ -2706,7 +2762,7 @@ fi
 # defaulted-input-ok: an empty site is what makes mode-proof.sh refuse with exit 3, and the branch below
 # turns that into a COULD-NOT-MEASURE row rather than a pass - the empty value is the signal, not a
 # stand-in for a number this gate did not read.
-if MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1); then
+if MODE_PROOF_OUT=$(bash almahdy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1); then
   MODE_RC=0
 else
   MODE_RC=$?
