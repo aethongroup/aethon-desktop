@@ -117,6 +117,16 @@ STUB
   case_run mac-sidecar-in-parent "$st/rel-pub-empty.json" 0 "goes up with them" \
     "$st/mac-shape/dist/CORTEX-macOS-arm64.dmg" "$st/mac-shape/CORTEX-5.87.1-mac.sha256"
 
+  # A gate that only ever refuses is indistinguishable from a gate that cannot allow anything. Exit 0
+  # is not enough: this asserts the positive case actually uploaded the file it verified, read back from
+  # the stub's own record of the gh calls. An exit code says the gate was satisfied; the upload says it
+  # published.
+  if grep -q 'CORTEX-macOS-arm64.dmg' "$st/mac-sidecar-in-parent/uploads" 2>/dev/null; then
+    echo "PASS self-test: the mac case uploaded the dmg it verified, not only exited 0"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL mac-sidecar-in-parent: exited 0 without uploading the file it verified"
+  fi
+
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
   echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, and a release created published and empty takes its first pair"
   exit 0
