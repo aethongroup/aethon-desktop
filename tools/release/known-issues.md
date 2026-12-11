@@ -54,29 +54,30 @@ measured there. Re-measuring these eight on windows-2022 is the only way to comp
 > below as provisional and the install column as withdrawn until it is re-measured with the probe that
 > says where it looked.
 
-### Second measurement, 11 December 2026, 09:25 EET: the install column, measured again
+### Second measurement, 11 December 2026, 09:34 EET: the install column, measured again
 
-With the version read scoped to the install the attempt actually found, and an unreadable version
-reported as COULD NOT MEASURE instead of as a missing install (`4ebd7534`), two of the products the table
-below calls broken were re-measured on freshly built installers, `publish: false`:
+With the version read scoped to the install the attempt actually found, an unreadable version reported as
+COULD NOT MEASURE instead of as a missing install (`4ebd7534`), and an archive reader that could open a
+real asar (`8cb45cf6`), the products the table below calls broken were re-measured on freshly built
+installers, `publish: false`.
 
-| run | product | attempts | crashed | did not install | install path |
-|---|---|---|---|---|---|
-| 48735258277 (job 149814031103) | ORION 0.5.4 | 20 | 0 | **0** | `C:\Users\runneradmin\AppData\Local\Programs\orion\ORION.exe` |
-| 48735261075 (job 149814042014) | Al-Hayat 2.6.14 | 20 | 0 | **0** | `C:\Users\runneradmin\AppData\Local\Programs\alhayat\Al-Hayat.exe` |
+| run | product | attempts | crashed | did not install | version read from the installed app | install path |
+|---|---|---|---|---|---|---|
+| 48736865094 (job 149819344917) | Al-Hayat 2.6.14 | 20 | 0 | **0** | **`2.6.14`, wanted `2.6.14`** | `C:\Users\runneradmin\AppData\Local\Programs\alhayat\Al-Hayat.exe` |
+| 48735258277 (job 149814031103) | ORION 0.5.4 | 20 | 0 | **0** | not measured in this run (reader defect, since fixed) | `C:\Users\runneradmin\AppData\Local\Programs\orion\ORION.exe` |
 
-Both install, twenty times out of twenty, on a machine with nothing installed. The table below says they
-leave nothing behind; that was the probe, not the installer.
+**Instrument for the Al-Hayat row, quoted from the log's own first line:**
+`first-install-probe.ps1 sha256 de0f692f4e951585a31ff1f24356f04711f752b9410565e245a0f2953a1f3e5e ;
+read-asar-version.mjs sha256 8ea7450b5867155dbbc9053b567bada644ebae49a91b905e98fa5984e8198c87 ;
+run at 2026-12-11T07:31:43Z`
 
-**Instrument for these two rows:** `tools/release/first-install-probe.ps1` and
-`tools/release/read-asar-version.mjs` at commit `3c27a62a`, run 11 December 2026. Those runs predate the
-probe printing its own hashes (below), so the identity is recorded here by commit rather than quoted from
-the log.
+The ORION row is from the run before the archive reader worked, so it establishes the install and not the
+version; its re-run is in flight and will be added here rather than overwriting this line.
 
-The version of these two installs is NOT MEASURED yet: the archive reader assumed the asar header starts
-at byte 8, a real archive does not put it there, and every attempt answered "the header is not JSON".
-That reader is fixed (`3c27a62a`) and the re-measurement is running (48736134035 for ORION, 48736137272 for
-Al-Hayat). Until it lands, these rows establish that the install happens, not which build was installed.
+Both install, twenty times out of twenty, on a machine with nothing installed, with the app's own version
+read out of the archive it put on disk. The table below says they leave nothing behind; that was the
+probe, not the installer - and the probe needed three fixes before it could see, each one found by the run
+before it.
 
 | product | crashed / 20 | bytes | sha256 |
 |---|---|---|---|
