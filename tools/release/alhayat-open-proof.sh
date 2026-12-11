@@ -141,6 +141,12 @@ test -n "$PID" || fail "the app is not running after a plain launch"
 # on a plain launch and the APK is not debuggable (its manifest carries no debuggable attribute at
 # all), so the next run has to say why rather than leaving the question to a guess.
 note "closed case: pid ${PID:-none}; $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -iE 'flags=\[|DEBUGGABLE' | sed 's/^ *//' || true)"
+# An emulator system image is not a user build, and some carry the WebView debugging property set
+# globally - in which case the closed case cannot be measured on an emulator at all. That is a fact to
+# record, not a pass: if the property is set, the row is COULD-NOT-RUN below.
+EMU_DEBUG=$(adb shell getprop ro.debuggable 2>/dev/null | tr -d '\r')
+EMU_WEBVIEW_DEBUG=$(adb shell getprop debug.webview.debuggable 2>/dev/null | tr -d '\r')
+note "the guest says ro.debuggable=${EMU_DEBUG:-unread} debug.webview.debuggable=${EMU_WEBVIEW_DEBUG:-unread}"
 # The socket's NAME is not the signal. Chromium creates webview_devtools_remote_<pid> at WebView start
 # whatever the debugging flag says; what the flag decides is whether the endpoint behind it answers.
 # The first version of this check grepped /proc/net/unix and reported "the gate is open in a release
@@ -167,7 +173,11 @@ case "$PROBE_RC" in
   0) if [ "${PROBE_TARGETS:-0}" -ge 1 ]; then
        echo "    the endpoint listed ${PROBE_TARGETS} page target(s) with no extra passed"
        curl -sS -m 6 "http://127.0.0.1:9223/json" | head -5 | sed 's/^/    /' >&2
-       fail "the devtools endpoint answers on a plain launch: the gate is open in a release build"
+       if [ "${EMU_DEBUG:-0}" = "1" ] || [ "${EMU_WEBVIEW_DEBUG:-0}" = "1" ]; then
+         echo "COULD-NOT-RUN: this emulator image is itself debuggable (ro.debuggable=${EMU_DEBUG:-unread} debug.webview.debuggable=${EMU_WEBVIEW_DEBUG:-unread}), so a devtools endpoint here says nothing about the gate in a release build on a phone. The closed case cannot be measured on this guest."
+       else
+         fail "the devtools endpoint answers on a plain launch, and this guest is not debuggable: the gate is open in a release build"
+       fi
      else
        fail "the endpoint answered but listed no page target, which is neither open nor closed - the closed case was not measured"
      fi ;;
@@ -196,6 +206,34 @@ ask() { python3 "$PROBE" --pkg "$PKG" eval "$1" 2>/dev/null; }
 
 
 
+
+# The landing screen is not a form: it is the app's name, its promise, the centre's licence and one
+# button. The owner asked to go straight into the program rather than type data first, and that is
+# about the code and name fields - so the first launch may show the door, and a later launch must not.
+# This taps it when it is there and reports which of the two happened, so a proof cannot report the
+# app he asked for by only ever seeing the second launch.
+DOOR_JS='(() => {
+  const t = document.body.textContent || "";
+  const btn = Array.from(document.querySelectorAll("button,a,[role=button]"))
+    .find(e => /الكورسات|courses/i.test((e.textContent || "").trim()));
+  return JSON.stringify({ editor: !!document.getElementById("editor"),
+                          door: !!btn, door_label: btn ? (btn.textContent || "").trim().slice(0,40) : "" });
+})()'
+
+enter_if_door() {  # $1 = label ; sets DOOR_SEEN to yes or no
+  local st
+  st=$(ask "$DOOR_JS")
+  DOOR_SEEN=no
+  case "$st" in
+    *'"editor":true'*) echo "  $1: straight into the shared document, no door" ;;
+    *'"door":true'*)
+      DOOR_SEEN=yes
+      echo "  $1: the door is there (\"$(printf '%s' "$st" | sed -n 's/.*"door_label":"\([^"]*\)".*/\1/p')\") - tapping it"
+      ask '(() => { const b = Array.from(document.querySelectorAll("button,a,[role=button]")).find(e => /الكورسات|courses/i.test((e.textContent||"").trim())); if (b) { b.click(); return "clicked"; } return "no button"; })()' >/dev/null
+      sleep 4 ;;
+    *) echo "  $1: the page said neither editor nor door: ${st:-nothing}" ;;
+  esac
+}
 
 assert_case() {  # $1 = label
   local label="$1" js out line
@@ -246,6 +284,7 @@ adb shell settings put system user_rotation 0 >/dev/null 2>&1
 adb shell wm size reset >/dev/null 2>&1
 sleep 3
 launch webdebug || fail "the app did not come up for the native-screen case"
+enter_if_door "native, first launch"
 assert_case "native"
 capture "native"
 
@@ -253,8 +292,20 @@ capture "native"
 adb shell wm size 720x1280 >/dev/null 2>&1
 sleep 3
 launch webdebug || fail "the app did not come up for the short-screen case"
+enter_if_door "short, first launch"
 assert_case "short"
 capture "short"
+# The second launch of the same install: no door, straight into the document. This is the half of the
+# owner's instruction a proof that only ever sees a warm launch would miss.
+launch webdebug || fail "the app did not come up for the second-launch case"
+enter_if_door "second launch"
+if [ "$DOOR_SEEN" = yes ]; then
+  fail "the door was shown on a second launch of the same install - the app asks again after it has been entered once"
+else
+  echo "PASS: a second launch goes straight into the shared document"
+fi
+assert_case "second launch"
+capture "second"
 adb shell wm size reset >/dev/null 2>&1
 
 # --- nothing in the shade, and back into the same document -----------------------------------------
