@@ -593,6 +593,15 @@ jobs:
           # A release is created as a draft and stays one until every check has passed (job promote).
           # 1.0.117 and 1.0.119 were published and then failed close-the-door; 1.0.118 was published
           # with its own provenance step red. A check that runs after the artefact is public is not a gate.
+          # Which credential does this step actually hold? 1.0.122's POST /releases answered 403 "Resource
+          # not accessible by integration" from a job whose printed token permissions included
+          # contents: write, so the permission list is not the answer. A fine-grained PAT without the
+          # Releases scope answers exactly that while the default token's permissions print normally, so
+          # the identity is printed before the write: the login the token resolves to, and whether the
+          # token is the workflow's own. github-actions[bot] means GITHUB_TOKEN; any other login means a
+          # stored secret is in play and the fix is a scope on that secret, not a workflow permission.
+          TOKEN_LOGIN=$(gh api /user --jq '.login' 2>/dev/null || echo "(could not read /user)")
+          echo "publishing as: $TOKEN_LOGIN"
           # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
           if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
             PUBLIC=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
