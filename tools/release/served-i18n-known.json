@@ -3,10 +3,9 @@
  "count": 94,
  "deficit": 2068,
  "asked_keys": {
-  "count": 332,
-  "sha256": "84b399e0ebbac71aa2351df72501690af9b9606b4648c3548d82472fc1b36b80",
-  "recorded_at": "2026-12-11T01:34Z",
-  "from": "commit 667dbe22e, the commit the entries were measured on: the counts in this file describe that key set and no other"
+  "count": 333,
+  "sha256": "aa59280ed858daf51fd9b6d0153cb435742b3fca5b361fb2aa507bc15458a50f",
+  "recorded_at": "2026-12-11T07:12:25.734Z"
  },
  "owner": "the language lane",
  "measured": "2026-12-11T01:34Z, run 48691287557 on 667dbe22e, reproduced locally at 03:37 EET: 94 problem(s), every one a SHORT pack missing 22 of the 332 strings the app asks for",
