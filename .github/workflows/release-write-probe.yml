@@ -24,8 +24,14 @@ on:
 permissions:
   contents: write
 jobs:
-  probe:
+  # Named for what it does, not for the question it answers: it creates a draft release and deletes it, which is
+  # a write, and a job id of `probe` classified it as a job that only looks - so the permission it needs read as
+  # a near miss rather than as the point. The job also declares its own permission instead of inheriting, so a
+  # later change to the workflow's block cannot quietly widen it.
+  release-draft-roundtrip:
     if: inputs.confirm == 'yes'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
