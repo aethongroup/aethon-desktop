@@ -65,7 +65,9 @@ fi
 
 # gh is how this reads the release and every sibling run, and a machine without it would report an
 # empty asset list - which is the same output as a release that is not there. Asserted, not assumed.
-command -v gh >/dev/null 2>&1 || { echo "FAIL: publish-wait reads the release with gh, and gh is not on this machine, so nothing was measured"; exit 1; }
+# An absent tool is could-not-run, exit 3, not a verdict about the release: a caller that reads 1 as
+# "the release is not there" would be told something this script never measured.
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: publish-wait reads the release with gh, and gh is not on this machine, so nothing was measured"; exit 3; }
 
 
 tag=""; need=""; checks=90; interval=30; siblings=""; since=""; budget=""; reserve=120""

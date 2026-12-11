@@ -290,11 +290,15 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 # release, and a draft is exactly what the desktop path publishes onto before it is public - so the tag
 # endpoint made every draft publish fail with "no release tagged X" while the release sat right there.
 # Run 48566933243 (EON desktop 1.12.15) died on all three platforms that way on 2026-12-10.
-relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>/dev/null) || {
-  echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto"; exit 1; }
+# The reason gh gave reaches the reader: "no release tagged X" and "the token could not read X" are the
+# same exit code and different problems, and the second one is not about the release at all.
+errf=$(mktemp) || { echo "COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
+relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
+  echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 [ -n "$relid" ] || { echo "FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
-release=$(gh api "repos/$repo/releases/$relid" 2>/dev/null) || {
-  echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo"; exit 1; }
+release=$(gh api "repos/$repo/releases/$relid" 2>"$errf") || {
+  echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
+rm -f "$errf"
 draft=$(printf '%s' "$release" | jq -r '.draft')
 
 # One tag is one release. On 2026-12-09 two jobs created eon-desktop-v1.12.11 in the same second (ids
