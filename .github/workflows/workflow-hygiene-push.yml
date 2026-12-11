@@ -92,6 +92,16 @@ jobs:
         # on every run: 121 today. That number is the debt, and a number printed on every push is a number
         # somebody eventually lowers; a number in a file nobody opens is not.
         run: python3 tools/ci/lint-fixture-coverage.py
+      - name: The keystore-environment check still catches a job that reads a keystore without declaring it
+        run: python3 tools/ci/lint-keystore-environment.py --self-test
+      - name: Every job that reads a signing keystore declares the signing environment
+        # 2026-12-11: the lanes moved their keystore secrets into an environment called `signing`, whose only
+        # protection is a main-only branch policy. A job reads an environment secret only when it declares the
+        # environment, and the same names still exist at repository scope, so a job that forgets signs green with
+        # no branch restriction and nothing says so. This refuses that job when it is written. Deleting the
+        # repository copies would be the irreversible way to get the same protection - a lost keystore cannot be
+        # read back - so the check is the cheap half and the copies stay.
+        run: python3 tools/ci/lint-keystore-environment.py
 
   report-red:
     name: Publish a red receipt (files an issue)
