@@ -482,6 +482,39 @@ jobs:
           fi
           node tools/release/apply-pin.mjs --out downloads --pin /tmp/pin.json
 
+      - name: Mirror the kit assets under a content address
+        # 49 workflows fetch the setup kit through the authenticated API, and an installation token's
+        # hourly budget is shared by the whole repository: when it goes, they all fail together. That is
+        # what stopped the Nur build at 08:44, the reciter proof at 11:31, the feed rebuild and the EON
+        # site job. The Pages CDN spends no API quota, so the same bytes are served from here as well,
+        # under a name derived from their sha256 - a pin can never point at different bytes, and a
+        # tampered file cannot answer to the same address.
+        #
+        # The directory is rebuilt from scratch every run, so this runs every run; it is four small
+        # files and it must never be conditional, or the address disappears on the next regeneration.
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER=https://aethon-dl.aethongroup.workers.dev
+          mkdir -p downloads/kit
+          for spec in \
+            "setup-kit-v2/kit.tgz" \
+            "setup-kit-v4/kit-v4.tgz" \
+            "setup-kit-v6/kit-v6.tgz" \
+            "setup-kit-bytes-v3/aethon-setup-kit-v3.tgz" ; do
+            name=$(basename "$spec")
+            code=$(curl -sS -o /tmp/kit.bin -w '%{http_code}' "$WORKER/gh/aethongroup/aethon-desktop/$spec") || code=000
+            if [ "$code" != "200" ]; then
+              echo "FAIL: $spec answered HTTP $code from the worker, so it was not mirrored"
+              head -c 300 /tmp/kit.bin || true
+              exit 1
+            fi
+            sha=$(sha256sum /tmp/kit.bin | cut -d' ' -f1)
+            mkdir -p "downloads/kit/$sha"
+            cp /tmp/kit.bin "downloads/kit/$sha/$name"
+            echo "kit: $name $(stat -c%s /tmp/kit.bin) bytes sha256 $sha -> https://datum-dl.pages.dev/kit/$sha/$name"
+          done
+
       - name: No page in the downloads tree is an empty file, before any of it is uploaded
         if: ${{ inputs.skip_deploy != 'true' }}
         run: node tools/release/check-deploy.mjs downloads
