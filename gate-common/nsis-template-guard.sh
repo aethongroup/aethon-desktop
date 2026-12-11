@@ -21,11 +21,31 @@
 # Fails unless the resolved app-builder-lib reads the per-user Programs path with a bounded copy.
 # The old form, System::Call '*$2(&w${NSIS_MAX_STRLEN} .s)', copies a fixed 16 KB from a short
 # SHGetKnownFolderPath string and faults at System.dll+0x1581 on a first install.
+#
+# --classify prints which /D form the same template makes the payload parse, and says nothing about pass
+# or fail: "raw" when the payload parses /D itself (electron-builder 26.12.0 and later, quotes kept, so
+# the host must pass it unquoted), "stdutils" when the payload reads /D with StdUtils.GetParameter (25.x
+# and earlier, which strips quotes and needs them around a path with a space). It exits 3 when the file
+# carries neither form alone, because a form nobody established is not a default to fall back on. The
+# setup host reads this value back out of the built payload, so the payload declares what its own build
+# resolved rather than what someone remembered.
 set -u
-f="${1:?usage: nsis-template-guard.sh <path to app-builder-lib templates/nsis/multiUser.nsh>}"
+mode="check"
+if [ "${1:-}" = "--classify" ]; then mode="classify"; shift; fi
+f="${1:?usage: nsis-template-guard.sh [--classify] <path to app-builder-lib templates/nsis/multiUser.nsh>}"
 if [ ! -f "$f" ]; then
   echo "FAIL: no multiUser.nsh at $f - the guard could not read the template it exists to check, so nothing here is a pass"
+  [ "$mode" = "classify" ] && exit 3
   exit 1
+fi
+old=0; new=0
+grep -q '\*\$2(&w\${NSIS_MAX_STRLEN} \.s)' "$f" && old=1
+grep -q 'lstrcpynW(w \.r0, p r2, i \${NSIS_MAX_STRLEN})' "$f" && new=1
+if [ "$mode" = "classify" ]; then
+  if [ "$new" = 1 ] && [ "$old" = 0 ]; then echo "raw"; exit 0; fi
+  if [ "$old" = 1 ] && [ "$new" = 0 ]; then echo "stdutils"; exit 0; fi
+  echo "FAIL: cannot classify $f - fixed-size read present: $old, bounded copy present: $new. The payload would carry a /D form nobody established, and the setup host would refuse it by name." >&2
+  exit 3
 fi
 if grep -n '\*\$2(&w\${NSIS_MAX_STRLEN} \.s)' "$f"; then
   echo "FAIL: the template still reads the per-user Programs path with the fixed-size copy (line above)."

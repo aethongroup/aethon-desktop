@@ -1,3 +1,15 @@
+; Which /D form this payload parses, declared inside the payload as a version key the setup host reads
+; before it installs anything. The build writes build/dform.nsh from gate-common/nsis-template-guard.sh
+; --classify, so the value is the template that build actually resolved rather than a claim about it:
+;   aethon-dform=raw       electron-builder 26.12.0+ parses /D itself and keeps any quote marks, so the
+;                          host passes /S /D=<dir> unquoted and last
+;   aethon-dform=stdutils  25.x reads /D with StdUtils.GetParameter, which strips quotes and cuts an
+;                          unquoted path at the first space, so the host passes /S /D="<dir>"
+; A payload without this key is refused by the host by name (kit v9). That is the point: an unmarked
+; payload is one whose /D form nobody established, and installing it on a guess is how the 26.12.0
+; payload installed nothing and reported success (run 48683111375).
+!include "dform.nsh"
+
 ; IDENT used to be called Sentrix. Before this installer writes anything it retires a build from
 ; before the rename, so a person ends up with one application, one folder and one entry in
 ; Programs and Features instead of two copies of the same program under two names.
