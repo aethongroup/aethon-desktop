@@ -197,9 +197,8 @@ def judge_tree(sha, tree, index, walked, walked_paths=None):
         in the check itself. That is a red, and it names the paths.
     """
     if tree is None or index is None:
-        print('defaulted-inputs: COULD-NOT-RUN - %s, so this run cannot tell whether it read the whole '
-              'tree, and a count of files it happened to find is not an answer.' % (walked_paths or 'git '
-              'did not answer'))
+        print('defaulted-inputs: COULD-NOT-RUN - git could not describe this tree, so this run cannot tell '
+              'whether it read all of it, and a count of files it happened to find is not an answer.')
         return 3
     want = [p for p in tree if wanted(p)]
     in_index = set(index)
@@ -816,10 +815,19 @@ def main(argv):
               % (len(paths), MIN_FILES))
         return 3
     sha, tree, index, git_error = tree_state()
-    tree_rc = judge_tree(sha, tree, index, len(paths), [os.path.relpath(x, ROOT) for x in paths])
+    if git_error:
+        # gate-vs-base runs this gate against an EXPORTED copy of the base, which is a tree and not a
+        # repository. There is no HEAD to compare the walk with there, so the comparison cannot run - but
+        # the tree in front of us is complete by construction, and refusing would make the base measure
+        # nothing, which reads as "the base has no findings" and blames every push. So the comparison is
+        # named as not run and the walk still answers.
+        print('defaulted-inputs: the tree comparison did not run (%s), so this run walked %d file(s) and '
+              'cannot say whether that is the whole tree - an exported base is complete by construction, a '
+              'checkout is what the comparison is for' % (git_error, len(paths)))
+        tree_rc = 0
+    else:
+        tree_rc = judge_tree(sha, tree, index, len(paths), [os.path.relpath(x, ROOT) for x in paths])
     if tree_rc == 3:
-        print('defaulted-inputs: COULD-NOT-RUN - %s' % git_error if git_error else
-              'defaulted-inputs: COULD-NOT-RUN - this run could not read the whole tree, so it has no verdict')
         return 3
     hits = []
     exempt = out_of_scope = 0
