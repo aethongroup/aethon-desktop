@@ -146,7 +146,9 @@ jobs:
           if ($q.ExitCode -eq 0 -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
             throw "FAIL: it exited 0 and installed nothing - a deployment tool would believe it"
           }
-          if ($q.ExitCode -ne 3) { "note: it exited $($q.ExitCode), the include names 3 for a folder it cannot write" }
+          # 3 cannot write the folder, 4 the executable never arrived, 5 the folder it was given was
+          # ignored. Any of them is the installer telling the truth; 0 with nothing at $denied is not.
+          if ($q.ExitCode -in 3,4,5) { "it refused: exit $($q.ExitCode), which is the include telling the truth" }
 
       - name: Uninstall, so a later run starts from nothing
         if: always()
