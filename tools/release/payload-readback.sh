@@ -73,8 +73,10 @@ self_test() {
   # hashed, and the sentence reads "($READBACK_COUNT of them)": a readback that hashed nothing and returned
   # 0 would print a PASS naming a number no file was read for.
   readback "$d" "$d/good.json" >/dev/null
+  # defaulted-input-ok: an absent count compares unequal to 2 and the assertion FAILS naming <unset> - the empty default cannot make this pass, it is only the message's spelling.
   [ "${READBACK_COUNT:-}" = 2 ] || { echo "self-test FAILED: two assets were read and READBACK_COUNT is '${READBACK_COUNT:-<unset>}'"; fails=$((fails+1)); }
   readback "$d" "$d/gone.json" >/dev/null
+  # defaulted-input-ok: same as above - absent compares unequal to 1 and the assertion fails, so the default cannot turn a missing count into a pass.
   [ "${READBACK_COUNT:-}" = 1 ] || { echo "self-test FAILED: one asset was read and READBACK_COUNT is '${READBACK_COUNT:-<unset>}'"; fails=$((fails+1)); }
 
   # The download path, end to end, against a gh that records what it was asked for. Without this the

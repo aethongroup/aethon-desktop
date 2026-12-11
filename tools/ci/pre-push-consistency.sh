@@ -131,6 +131,7 @@ command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 here, so
 # The paths this push touches, in one file the rules can read. Derived from git, not typed, so a rule
 # cannot be scoped by someone's memory of what they changed.
 CHANGED=
+# defaulted-input-ok: SCOPED=0 is the deliberate operating value - unscoped means every rule runs, which is the opposite of comparing nothing. It is not a fallback for a missing input: --all sets it to 0 on purpose.
 if [ "${SCOPED:-0}" = "1" ]; then
   if [ -n "${CHANGED_IN:-}" ]; then
     CHANGED=$CHANGED_IN
@@ -139,7 +140,9 @@ if [ "${SCOPED:-0}" = "1" ]; then
     printf '%s\n' $CHANGED_PATHS > "$CHANGED"
   else
     CHANGED=$(mktemp) || { echo "COULD-NOT-RUN: no temp file"; exit 3; }
+    # defaulted-input-ok: origin/main is the deliberate base for a scoped run, and an unreachable base does not compare nothing - the branch below refuses with COULD-NOT-RUN naming the base it tried.
     if ! git diff --name-only "${BASE:-origin/main}...HEAD" > "$CHANGED" 2>/dev/null; then
+      # defaulted-input-ok: the same base, second spelling of the same diff - both are refused by the COULD-NOT-RUN below when neither form resolves.
       if ! git diff --name-only "${BASE:-origin/main}..HEAD" > "$CHANGED" 2>/dev/null; then
         echo "COULD-NOT-RUN: cannot diff against ${BASE:-origin/main} here, so no rule can be scoped to this push"
         echo "  run git fetch, or name the base: bash tools/ci/pre-push-consistency.sh --changed <sha>"
@@ -175,6 +178,7 @@ while IFS= read -r line; do
   [ -n "$ONLY" ] && case $name in *"$ONLY"*) ;; *) continue ;; esac
   # A rule that measures none of the paths in this push is not this lane's to answer for. It is printed
   # rather than dropped: the inherited red is real, and the next person to touch that tree owns it.
+  # defaulted-input-ok: SCOPED=0 means unscoped, and unscoped runs the rule rather than skipping it - the default cannot make this branch skip a rule it should have run.
   if [ "${SCOPED:-0}" = "1" ] && [ -n "$scope" ] && ! scope_hit "$scope"; then
     skipped=$((skipped + 1)); skipped_names="$skipped_names
   - $name"

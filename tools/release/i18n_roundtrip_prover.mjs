@@ -29,7 +29,13 @@ cells.json is [{"source": "Calls left today: {n}"}, ...] or a flat list of strin
 
 Endings: 0 every measured cell proven, 1 at least one drift, 3 the route refused, so nothing was proven.
 */
-const BASE = process.env.DATUM_TR || 'https://datum-tr.aethongroup.workers.dev';
+const BASE = process.env.DATUM_TR;
+// No default host. A prover that talks to a real deployment by default is a test whose result depends on
+// the internet, and its green means "the network was up" as much as "the translations are right".
+if (!BASE) {
+  console.log('COULD-NOT-RUN: DATUM_TR is not set, so which route this proves against is unknown. Name it: DATUM_TR=https://<worker> node tools/release/i18n_roundtrip_prover.mjs ...');
+  process.exit(3);
+}
 
 /* ---- the worker's own comparison, copied from tools/translation-worker/worker.js (~lines 270-300) ---- */
 const STOP = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'and', 'or', 'is', 'are', 'your', 'you', 'it',
