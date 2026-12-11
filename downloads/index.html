@@ -154,5 +154,80 @@ html.feed-stale #feedstale{display:block}
   }catch(e){}
 })();
 </script>
-</body>
+<!-- dl-theme: light theme and its toggle, injected after generation --><style id="dl-theme">
+/* Two values in the dark theme measured below 4.5:1 and are lifted here rather than in the generator:
+   .meta/.file was 4.38 and footer was 3.22 against #08090c. A theme that misses the ratio does not
+   ship, and the dark theme is the one a person already has, so it gets fixed too. */
+.meta,.file{color:#7d8496}
+li.none{color:#7d8496}
+footer{color:#7a8194}
+/* light theme: only what the dark theme sets, and only when it is chosen */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] body{background:#f6f7f9;color:#14161c}
+html[data-theme="light"] h1,html[data-theme="light"] p.lead,html[data-theme="light"] .os{color:#4b5265}
+html[data-theme="light"] a{color:#14161c;border-color:#d6dae3}
+html[data-theme="light"] a:hover{border-color:#b9bfcc;background:#eceef3}
+html[data-theme="light"] .meta,html[data-theme="light"] .file{color:#525969}
+html[data-theme="light"] .held{color:#7a4b00}
+html[data-theme="light"] .stale{color:#a11419}
+html[data-theme="light"] li.none{border-color:#d6dae3;color:#525969}
+html[data-theme="light"] li.none .os{color:#525969}
+html[data-theme="light"] footer{color:#4b5265}
+html[data-theme="light"] footer a{color:#3f4657}
+html[data-theme="light"] .macfirst{color:#3f4657}
+/* the toggle, visible in both themes and never hidden behind a menu */
+.dlt{position:fixed;top:14px;right:16px;z-index:9;display:inline-flex;align-items:center;gap:7px;
+  padding:7px 12px;border-radius:999px;border:1px solid #232734;background:#10131a;color:#e8eaf0;
+  font:600 12px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;cursor:pointer}
+.dlt:hover{border-color:#3d4457}
+html[data-theme="light"] .dlt{border-color:#d6dae3;background:#fff;color:#14161c}
+html[data-theme="light"] .dlt:hover{border-color:#b9bfcc}
+</style><button class="dlt" id="dlt" type="button" aria-pressed="false" aria-label="Switch theme">Light</button><script>
+/* The choice is remembered, and a first visit follows the system rather than assuming dark. Nothing
+   here writes to the page: it sets one attribute and swaps one label. */
+(function(){var K='dl-theme',r=document.documentElement,b=document.getElementById('dlt');
+ function paint(t){r.setAttribute('data-theme',t);b.textContent=t==='light'?'Dark':'Light';
+  b.setAttribute('aria-pressed',t==='light'?'true':'false');
+  b.setAttribute('aria-label',t==='light'?'Switch to dark theme':'Switch to light theme');}
+ var s=null;try{s=localStorage.getItem(K)}catch(e){}
+ paint(s||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+ b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';
+  paint(n);try{localStorage.setItem(K,n)}catch(e){}});})();
+</script><!-- /dl-theme --><!-- dl-lang: the page in Arabic and English, injected after generation --><button class="dlt" id="dll" type="button" aria-pressed="false" aria-label="Switch language">العربية</button><script>
+/* English is what the page is generated in; Arabic is the same document with lang and dir swapped and
+   the words replaced in place. The originals are kept per node so switching back is exact, and the
+   choice is remembered like the theme's. */
+(function(){
+var P=[["Downloads","التنزيلات"],["Windows","Windows"],["Android","Android"],["Web","الويب"],["Privacy","الخصوصية"],["Terms","الشروط"],["Linux (AppImage)","لينكس (AppImage)"],["Linux (deb)","لينكس (deb)"],["macOS (Apple silicon)","ماك (شريحة Apple)"],["macOS (Intel)","ماك (Intel)"],["no build published","لا يوجد بناء منشور"],["Reachable, not advertised","متاح، وغير معلن"],["First time on Mac: right-click the app and choose Open, then Open again.","أول مرة على ماك: انقر على التطبيق بالزر الأيمن واختر Open ثم Open مرة أخرى."]];
+var X=[["^Every link below is the newest published build for that platform, read from the release feed when this page was generated \\((.+)\\)\\. Nothing here is typed by hand\\.$","(m) => 'كل رابط أدناه هو أحدث بناء منشور لهذه المنصة، مقروء من تغذية الإصدارات عند إنشاء هذه الصفحة (' + m[1] + '). لا شيء هنا مكتوب يدويًا.'"],["^Generated from the release feed \\. A product with no release says so rather than showing an older one\\.(.*)$","(m) => 'مُنشأة من تغذية الإصدارات. المنتج الذي لا إصدار له يُقال ذلك عنه بدلًا من عرض نسخة أقدم.' + (m[1] || '')"],["^This list was last rebuilt on (.+?)\\. It is meant to be rebuilt every half hour, so a build published since then may be missing here\\.(.*)$","(m) => 'آخر إعادة بناء لهذه القائمة كانت في ' + m[1] + '. يُفترض أن تُعاد كل نصف ساعة، لذا قد يكون بناء نُشر بعد ذلك غائبًا هنا.' + (m[2] || '')"],["^The download router is not answering\\. Every link below points at it, so none of them will work right now\\.(.*)$","(m) => 'موجّه التنزيل لا يستجيب. كل رابط أدناه يشير إليه، لذا لن يعمل أي منها الآن.' + (m[1] || '')"]];
+var D={}; P.forEach(function(p){D[p[0]]=p[1];});
+var RX=X.map(function(x){return [new RegExp(x[0]), x[1]];});
+var r=document.documentElement, b=document.getElementById('dll'), orig=new Map();
+function arabic(s){
+  var t=s.trim(); if(!t) return null;
+  if(Object.prototype.hasOwnProperty.call(D,t)) return D[t];
+  for(var i=0;i<RX.length;i++){var m=RX[i][0].exec(t); if(m){
+    var args=[m]; for(var k=1;k<m.length;k++) args.push(m[k]);
+    return RX[i][1].replace(/\$(\d)/g, function(_,d){return m[+d]||'';});
+  }}
+  return null;
+}
+function nodes(){
+  var out=[], w=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+  while(w.nextNode()){ var n=w.currentNode; if(n.parentNode&&/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) continue;
+    var a=arabic(n.nodeValue); if(a!==null) out.push([n,a]); }
+  return out;
+}
+function toAr(){ nodes().forEach(function(p){ if(!orig.has(p[0])) orig.set(p[0], p[0].nodeValue);
+  var lead=/^\s*/.exec(p[0].nodeValue)[0], trail=/\s*$/.exec(p[0].nodeValue)[0];
+  p[0].nodeValue=lead+p[1]+trail; }); r.lang='ar'; r.dir='rtl'; }
+function toEn(){ orig.forEach(function(v,k){ k.nodeValue=v; }); orig.clear(); r.lang='en'; r.dir='ltr'; }
+function paint(l){ if(l==='ar'){toAr(); b.textContent='English'; b.setAttribute('aria-pressed','true'); b.setAttribute('aria-label','Switch to English');}
+  else {toEn(); b.textContent='العربية'; b.setAttribute('aria-pressed','false'); b.setAttribute('aria-label','Switch to Arabic');} }
+var s=null; try{s=localStorage.getItem('dl-lang')}catch(e){}
+paint(s==='ar'?'ar':'en');
+b.addEventListener('click', function(){ var n=r.getAttribute('lang')==='ar'?'en':'ar';
+  paint(n); try{localStorage.setItem('dl-lang',n)}catch(e){} });
+})();
+</script><!-- /dl-lang --></body>
 </html>
