@@ -827,7 +827,12 @@ function resolveOne(product, os) {
     // routerUrl refuses an incomplete binding and answers null. A rule cut from a null would be
     // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
     if (!proxy) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
-    const url = githubTarget(repo, rel.tag_name, best);
+    // The row names our own address after all. Three consumers in this pipeline require it and each
+    // says why: the page refuses a raw github path (it dies with the repository's visibility), the
+    // site's /dl rules are proved against the Worker, and every product feed is parsed with
+    // `assert url.startswith(...workers.dev/gh/)`. The quota win lives on the app's own path instead:
+    // the Worker's /version route returns the release asset directly, which is what an updater reads.
+    const url = proxy;
     // Kept beside the row so the link check can still exercise the router: the first row of every run
     // is fetched through /gh, and a router that stopped serving has to fail here rather than be found
     // by the fleet. Nothing publishes this map.
