@@ -128,6 +128,7 @@ else
   grep -qxF "$exe" wassets.txt && grep -qxF "$exe.sha256" wassets.txt || {
     echo "FAIL: $WTAG does not carry exactly $exe and $exe.sha256 (it carries: $(tr '\n' ' ' < wassets.txt))"; exit 1; }
   mkdir -p wdl
+  WERR=$(mktemp)
   gh release download "$WTAG" --repo "$REPO" --pattern "$exe" --pattern "$exe.sha256" -D wdl --clobber
   want=$(awk '{print $1}' "wdl/$exe.sha256" | head -1)
   got=$(sha256sum "wdl/$exe" | awk '{print $1}')
@@ -142,16 +143,20 @@ else
   # mismatch for a read it never performed - "carries CORTEX desktop <unreadable>, not 5.87.1" on
   # 2026-12-11, while the commit behind cortex-desktop-v5.87.1-r29 carried 5.87.1 and both dmgs were
   # already on the release. A failed read is not a wrong version, and the two exit differently.
-  CVJSON=$(gh api "repos/$REPO/contents/cortex/desk-src/package.json?ref=$WC" --jq .content 2>/dev/null | base64 -d 2>/dev/null) || CVJSON=""
-  [ -n "$CVJSON" ] || { echo "FAIL: could not read cortex/desk-src/package.json at $WC, the commit behind $WTAG. That is a failed read, not proof the version is wrong."; exit 1; }
-  CV=$(printf '%s' "$CVJSON" | jq -r .version 2>/dev/null) || CV=""
+  # The raw media type asks for the file itself: no base64 step, so no `base64 -d`/`-D` difference between
+  # GNU and the BSD base64 on the macos-15-intel runner that runs this, and no decode failure to explain.
+  # stderr is kept, because "no such path", "this token cannot see the repo", "rate limited" and "network
+  # down" all look the same once it is thrown away, and the operator's next move differs for each.
+  CVRAW=$(gh api "repos/$REPO/contents/cortex/desk-src/package.json?ref=$WC" -H "Accept: application/vnd.github.raw" 2>"$WERR") || CVRAW=""
+  [ -n "$CVRAW" ] || { echo "FAIL: could not read cortex/desk-src/package.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the version is wrong."; exit 1; }
+  CV=$(printf '%s' "$CVRAW" | jq -r .version 2>/dev/null) || CV=""
   [ -n "$CV" ] || { echo "FAIL: $WC carries a cortex/desk-src/package.json with no readable version"; exit 1; }
-  [ "$CV" = "$VERSION" ] || { echo "FAIL: the commit $WC behind $WTAG carries CORTEX desktop ${CV:-<unreadable>}, not $VERSION"; exit 1; }
-  # Same read-through-the-API rule as the version above, for the same reason: the local clone has one
-  # commit and this file lives at another. Unreadable is reported as unreadable, never as a disagreement.
-  CBJSON=$(gh api "repos/$REPO/contents/cortex/site-src/public/version.json?ref=$WC" --jq .content 2>/dev/null | base64 -d 2>/dev/null) || CBJSON=""
-  [ -n "$CBJSON" ] || { echo "FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG. That is a failed read, not proof the web build disagrees."; exit 1; }
-  CB=$(printf '%s' "$CBJSON" | jq -r .build 2>/dev/null) || CB=""
+  [ "$CV" = "$VERSION" ] || { echo "FAIL: the commit $WC behind $WTAG carries CORTEX desktop $CV, not $VERSION"; exit 1; }
+  # Same rule as the version above, for the same reason: the local clone has one commit and this file
+  # lives at another. Unreadable is reported as unreadable, with gh's own first line, never as a disagreement.
+  CBRAW=$(gh api "repos/$REPO/contents/cortex/site-src/public/version.json?ref=$WC" -H "Accept: application/vnd.github.raw" 2>"$WERR") || CBRAW=""
+  [ -n "$CBRAW" ] || { echo "FAIL: could not read cortex/site-src/public/version.json at $WC, the commit behind $WTAG: $(head -1 "$WERR" 2>/dev/null || true). That is a failed read, not proof the web build disagrees."; exit 1; }
+  CB=$(printf '%s' "$CBRAW" | jq -r .build 2>/dev/null) || CB=""
   [ -n "$CB" ] || { echo "FAIL: $WC carries a cortex/site-src/public/version.json with no readable build"; exit 1; }
   RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/')
   [ -n "$RB" ] || { echo "FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
