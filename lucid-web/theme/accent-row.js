@@ -24,7 +24,29 @@
 
   function apply(pal) {
     var root = document.documentElement;
-    if (pal) { root.setAttribute('data-pal', pal); } else { root.removeAttribute('data-pal'); }
+    if (!pal) {
+      root.removeAttribute('data-pal');
+      /* Choosing "current" hands the accent back to the app, which is what a product's own default means:
+         if that default is ever tuned, this row follows it instead of pinning yesterday's value. */
+      root.style.removeProperty('--accent');
+      root.style.removeProperty('--accent2');
+      return;
+    }
+    root.setAttribute('data-pal', pal);
+    /* The accent is written inline and important on purpose. The app sets --accent inline from its own
+       saved setting on every apply, so a stylesheet rule alone loses to it and the swatch would appear to
+       work while the app painted its old colour - the failure mode this whole file is written to avoid.
+       Reading the colour out of the palette's own rule keeps one definition of each palette. */
+    var probe = document.createElement('div');
+    probe.setAttribute('data-pal', pal);
+    probe.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(probe);
+    var cs = getComputedStyle(probe);
+    var a = cs.getPropertyValue('--accent').trim();
+    var a2 = cs.getPropertyValue('--accent2').trim();
+    document.body.removeChild(probe);
+    if (a) root.style.setProperty('--accent', a, 'important');
+    if (a2) root.style.setProperty('--accent2', a2, 'important');
   }
 
   function swatchColour(pal, row) {
