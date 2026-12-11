@@ -188,12 +188,12 @@ jobs:
           # there, it launches, and its version reads. /D has to be the last argument and must not be quoted -
           # NSIS takes the rest of the line as the path, and a quote there is a different bug than the one
           # being measured.
-          function Measure-ArabicPath($prod, $installerPath) {
-            $dir = Join-Path $env:USERPROFILE ("اختبار " + $prod.key)
+          function Measure-PathCase($prod, $installerPath, $folderName) {
+            $dir = Join-Path $env:USERPROFILE $folderName
             # Every property is declared here. A pscustomobject refuses a property that was not declared when
             # it was made, and that assignment throws instead of recording what happened - so `exe` and
             # `seconds` are part of the shape from the start rather than added when they turn out to exist.
-            $out = [pscustomobject]@{ state = 'not run'; path = $dir; units = ''; why = ''; launched = 'not run'; version = ''; exe = ''; seconds = 0 }
+            $out = [pscustomobject]@{ state = 'not run'; path = $dir; units = ''; why = ''; launched = 'not run'; version = ''; exe = ''; seconds = 0; readWhy = '' }
             $out.units = (($dir.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ')
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
             Clear-AppState
@@ -244,15 +244,22 @@ jobs:
             }
             # The version, read from the install rather than from the installer: an asar-packed app has no
             # resources/app/package.json, so the archive is read through the same helper the probe uses.
+            # The version, and why it could not be read. An empty string here is what made two rows read as
+            # COULD-NOT-MEASURE with no reason attached: the reader's own message is the reason, and a read
+            # that failed is a small defect in its own right, so it is printed rather than swallowed.
             $pkg = Join-Path $dir 'resources\app\package.json'
             if (Test-Path $pkg) {
-              try { $out.version = (Get-Content $pkg -Raw | ConvertFrom-Json).version } catch { $out.version = '' }
+              try { $out.version = (Get-Content $pkg -Raw | ConvertFrom-Json).version }
+              catch { $out.readWhy = 'resources\app\package.json exists and could not be parsed: ' + $_.Exception.Message.Split([char]10)[0] }
             } else {
               $asar = Get-ChildItem $dir -Filter app.asar -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
               if ($asar) {
                 $reader = Join-Path $env:GITHUB_WORKSPACE 'tools/release/read-asar-version.mjs'
                 $readOut = (& node $reader $asar.FullName 2>&1 | Out-String).Trim()
                 if ($LASTEXITCODE -eq 0 -and $readOut) { $out.version = $readOut }
+                else { $out.readWhy = "read-asar-version exited $LASTEXITCODE on $($asar.FullName): $readOut" }
+              } else {
+                $out.readWhy = 'neither resources\app\package.json nor resources\app.asar exists under ' + $dir
               }
             }
             if ($out.launched -ne 'running' -and $out.launched -notlike 'exited 0*') {
@@ -291,7 +298,7 @@ jobs:
               Write-Host ("{0}: {1} bytes, sha256 {2}{3}" -f $prod.key, (Get-Item $path).Length, $got, $(if ($shaOk) { ' (matches what this run was told to test)' } else { " (EXPECTED $($prod.sha))" }))
             }
             if (-not $downloaded -or -not $shaOk) {
-              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = 0; crashed = 0; installed = 0; crashSeconds = ''; okSeconds = ''; arabic = 'not run'; arabicWhy = 'the bytes were not the bytes this run was told to test' }
+              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = 0; crashed = 0; installed = 0; crashSeconds = ''; okSeconds = ''; arabic = 'not run'; ascii = 'not run'; verdict = 'could-not-measure'; arabicWhy = 'the bytes were not the bytes this run was told to test'; asciiWhy = '' }
               continue
             }
 
@@ -329,7 +336,7 @@ jobs:
               Write-Host ("  {0} attempt {1}: exit {2}, {3} s, installed {4}" -f $prod.key, $n, $code, $secs, $didInstall)
             }
             if ($timedOut) {
-              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = $attempts; crashed = $crashed; installed = $installed; crashSeconds = ''; okSeconds = ''; arabic = 'not run'; arabicWhy = 'an attempt never finished, so the twenty were partial and the fifth case was not run' }
+              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = $attempts; crashed = $crashed; installed = $installed; crashSeconds = ''; okSeconds = ''; arabic = 'not run'; ascii = 'not run'; verdict = 'could-not-measure'; arabicWhy = 'an attempt never finished, so the twenty were partial and the fifth case was not run'; asciiWhy = '' }
               Clear-AppState
               Remove-Item $path -Force -ErrorAction SilentlyContinue
               continue
@@ -337,20 +344,49 @@ jobs:
 
             # The fifth case runs on the same bytes, after the twenty, on a machine that Clear-AppState has
             # just put back to no install.
-            $arabic = Measure-ArabicPath -prod $prod -installerPath $path
-            Write-Host ("  {0} arabic-and-space path: {1}" -f $prod.key, $arabic.state.ToUpper())
-            Say-Path $arabic.path
-            if ($arabic.exe) { Say-Path $arabic.exe }
-            if ($arabic.why) { Write-Host ("    " + $arabic.why) }
-            Write-Host ("    launched: {0}; version read: '{1}'; installer says {2}; {3} s" -f $arabic.launched, $arabic.version, $prod.version, $arabic.seconds)
-            Remove-Item $arabic.path -Recurse -Force -ErrorAction SilentlyContinue
+            # Two cases, same code, same machine, back to back: the Arabic-and-space path and an
+            # ASCII path with a space as the control. Without the control, "the folder exists and carries no
+            # program" reads the same whether the installer ignores silent /D or mishandles Arabic - six
+            # products came back with that one sentence on 11 December and none of them could be attributed.
+            $cases = @(
+              @{ label = 'arabic-and-space'; folder = ('اختبار ' + $prod.key) },
+              @{ label = 'ascii-with-space'; folder = ('control ' + $prod.key) }
+            )
+            $rows = @{}
+            foreach ($c in $cases) {
+              $r = Measure-PathCase -prod $prod -installerPath $path -folderName $c.folder
+              $rows[$c.label] = $r
+              Write-Host ("  {0} {1} path: {2}" -f $prod.key, $c.label, $r.state.ToUpper())
+              Say-Path $r.path
+              if ($r.exe) { Say-Path $r.exe }
+              if ($r.why) { Write-Host ("    " + $r.why) }
+              if ($r.readWhy) { Write-Host ("    version not read: " + $r.readWhy) }
+              Write-Host ("    launched: {0}; version read: '{1}'; installer says {2}; {3} s" -f $r.launched, $r.version, $prod.version, $r.seconds)
+              Remove-Item $r.path -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            $arabic = $rows['arabic-and-space']
+            $ascii = $rows['ascii-with-space']
+            # The verdict is the pair, never one row on its own:
+            #   both fail            -> this installer does not honour silent /D at all; not an Arabic finding
+            #   ascii passes, arabic fails -> the Arabic path is the difference, and that is the defect
+            #   arabic passes        -> the shape a person's own account has works
+            #   either unmeasured    -> not a pass, and the reason says which read failed
+            $verdict = 'unknown'
+            if ($ascii.state -eq 'pass' -and $arabic.state -eq 'pass') { $verdict = 'pass' }
+            elseif ($ascii.state -eq 'fail' -and $arabic.state -eq 'fail') { $verdict = 'no-silent-D' }
+            elseif ($ascii.state -eq 'pass' -and $arabic.state -eq 'fail') { $verdict = 'arabic-defect' }
+            elseif ($ascii.state -eq 'fail' -and $arabic.state -eq 'pass') { $verdict = 'ascii-only-failure' }
+            elseif ($arabic.state -eq 'could-not-measure' -or $ascii.state -eq 'could-not-measure') { $verdict = 'could-not-measure' }
+            Write-Host ("  {0} verdict: {1} (arabic {2}, ascii {3})" -f $prod.key, $verdict, $arabic.state, $ascii.state)
 
             $results += [pscustomobject]@{
               product = $prod.key; version = $prod.version; measured = $true; attempts = $attempts
               crashed = $crashed; installed = $installed
               crashSeconds = $(if ($crashSecs) { "$($crashSecs[0])-$($crashSecs[-1])" } else { '' })
               okSeconds = $(if ($okSecs) { "$($okSecs[0])-$($okSecs[-1])" } else { '' })
-              arabic = $arabic.state; arabicWhy = $arabic.why
+              arabic = $arabic.state; ascii = $ascii.state; verdict = $verdict
+              arabicWhy = $(if ($arabic.why) { $arabic.why } else { $arabic.readWhy })
+              asciiWhy = $(if ($ascii.why) { $ascii.why } else { $ascii.readWhy })
             }
             Clear-AppState
             Remove-Item $path -Force -ErrorAction SilentlyContinue
@@ -359,13 +395,18 @@ jobs:
           Write-Host ''
           Write-Host "--- what each published installer did, as a true first install"
           $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
-          $unmeasured = @($results | Where-Object { -not $_.measured -or $_.arabic -eq 'could-not-measure' })
+          $unmeasured = @($results | Where-Object { -not $_.measured -or $_.verdict -eq 'could-not-measure' })
           # max_crashes is a bar for a release gating on a known defect; it does not touch the other two
           # states. A run that never finished is still unmeasured, and a failed Arabic path case still fails.
           $crashers = @($results | Where-Object { $_.measured -and $_.crashed -gt $maxCrashes })
-          $arabicFails = @($results | Where-Object { $_.measured -and $_.arabic -eq 'fail' })
-          $clean = @($results | Where-Object { $_.measured -and $_.crashed -le $maxCrashes -and $_.arabic -eq 'pass' })
-          Write-Host ("measured {0}, crashed above the bar of {1} on a first install {2}, failed the arabic-and-space path {3}, clean {4}, could not measure {5}" -f ($results | Where-Object { $_.measured }).Count, $maxCrashes, $crashers.Count, $arabicFails.Count, $clean.Count, $unmeasured.Count)
+          # Only a product that passes the ASCII control and fails the Arabic path is an Arabic finding.
+          $arabicDefects = @($results | Where-Object { $_.measured -and $_.verdict -eq 'arabic-defect' })
+          $noSilentD = @($results | Where-Object { $_.measured -and $_.verdict -eq 'no-silent-D' })
+          $clean = @($results | Where-Object { $_.measured -and $_.crashed -le $maxCrashes -and $_.verdict -eq 'pass' })
+          Write-Host ("measured {0}, crashed above the bar of {1} on a first install {2}, arabic-path defects {3}, no silent /D {4}, clean {5}, could not measure {6}" -f ($results | Where-Object { $_.measured }).Count, $maxCrashes, $crashers.Count, $arabicDefects.Count, $noSilentD.Count, $clean.Count, $unmeasured.Count)
+          if ($noSilentD.Count -gt 0) {
+            Write-Host ("no silent /D (both paths failed, so this says nothing about Arabic): " + (($noSilentD | ForEach-Object { $_.product }) -join ', '))
+          }
           if ($unmeasured.Count -gt 0) {
             Write-Host ("could not measure: " + (($unmeasured | ForEach-Object { $_.product }) -join ', '))
             exit 3
@@ -373,8 +414,8 @@ jobs:
           if ($crashers.Count -gt 0) {
             throw ("these published installers crashed on a first install and need re-cutting: " + (($crashers | ForEach-Object { "$($_.product) $($_.version) ($($_.crashed)/$($_.attempts))" }) -join ', '))
           }
-          if ($arabicFails.Count -gt 0) {
-            throw ("these published installers fail an install into a path with Arabic characters and a space, which is the path shape the person running this on his own machine has: " + (($arabicFails | ForEach-Object { "$($_.product) $($_.version) - $($_.arabicWhy)" }) -join ' | '))
+          if ($arabicDefects.Count -gt 0) {
+            throw ("these published installers install into an ASCII path with a space and fail the same install into a path with Arabic characters and a space, which is the path shape the person running this on his own machine has: " + (($arabicDefects | ForEach-Object { "$($_.product) $($_.version) - $($_.arabicWhy)" }) -join ' | '))
           }
           Write-Host "every published Windows installer survived every first install, and installed into an Arabic-and-space path"
       - name: Keep the crash dumps
