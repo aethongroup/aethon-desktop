@@ -46,7 +46,7 @@ jobs:
           $env:FERRY_BUILD = $v
           npx electron-builder --win nsis --x64
           if ($LASTEXITCODE -ne 0) { throw "electron-builder exited $LASTEXITCODE" }
-          $exe = Get-ChildItem ../dist -Filter '*-win-x64.exe' | Select-Object -First 1
+          $exe = Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1
           if (-not $exe) { throw "no installer in dist" }
           "installer: $($exe.Name) $($exe.Length) bytes"
           "sha256: $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
@@ -55,7 +55,7 @@ jobs:
       - name: Silent install on a machine that never had FERRY
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Get-ChildItem ../dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
           $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
           "silent install exit code: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "FAIL: /S exited $($p.ExitCode) - it did not install" }
@@ -119,7 +119,7 @@ jobs:
       - name: The silent shapes the shared include refuses when it cannot honour them
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Get-ChildItem ../dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
           # a folder it can write, named by the caller
           $ok = Join-Path $env:TEMP 'ferry-silent-ok'
           $p = Start-Process -FilePath $exe -ArgumentList "/S /D=$ok" -PassThru -Wait
