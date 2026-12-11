@@ -2,6 +2,14 @@ name: Almahdy Android build, gate and publish
 # المهدي as an Android app: the store at almahdy-store.pages.dev, full screen,
 # no browser bar, back button walking the site, and the same in-app updater
 # ORION uses. The launcher icon is taken from the site's own icon file at build
+#
+# MAIN ONLY. The signing keys live in a GitHub environment called `signing`, and that environment
+# allows the main branch only - deliberately, because a branch can edit its own copy of this workflow
+# and an environment that accepted a branch would be one line away from handing out the keystore.
+# So a dispatch from any other branch fails at job setup, in about a second, with no steps and no log;
+# the reason is only in the check-run annotations:
+#     Branch "<branch>" is not allowed to deploy to signing due to environment protection rules.
+# That is the protection working. Merge to main and dispatch from there.
 # time, so it always matches whatever the store is serving.
 #
 # Signing: the app's own key, almahdy-release.jks, alias almahdy, held in the
