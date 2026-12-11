@@ -296,7 +296,7 @@ jobs:
             $env:AETHON_SETUP_DIR = "$env:RUNNER_TEMP\inst$i"
             $env:AETHON_SETUP_NOLAUNCH = "1"
             $env:AETHON_SETUP_AUTOCLOSE = "1"
-            $env:AETHON_SETUP_AUTO = @("ar","ja","es")[$i-1]
+            $want = @("ar","ja","es")[$i-1]; $env:AETHON_SETUP_AUTO = $want
             $ok = $false
             foreach ($attempt in 1,2) {
               if ($attempt -eq 2) { Write-Host "run $i attempt 2 (first attempt hit a transient payload crash)"; Remove-Item "evidence\run$i" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item "$env:RUNNER_TEMP\inst$i" -Recurse -Force -ErrorAction SilentlyContinue }
@@ -380,11 +380,14 @@ jobs:
           # What the host actually writes, and the only place the wizard's behaviour is visible from outside: it
           # recorded the language it was told to install with, and that is the language the person would get. A
           # wizard that clicked the wrong row, or slept past the row, shows up here as the wrong tag.
+          # $want is assigned at the top of the loop body, before this line, because it is this line's pattern:
+          # it used to be assigned three lines below, so on the first run the pattern was "wizard lang  dir "
+          # with nothing between the spaces and this threw on a host log that was correct (run 48689931091).
           if ($hlog -notmatch ('wizard lang ' + $want + ' dir ')) { throw "run ${i}: the host log does not show the wizard reaching Install with language $want - it recorded: $($hlog -replace '\s+',' ')" }
             $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
             if (-not $shots) { throw "run $i has no done screenshot" }
             foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
-            $want = @("ar","ja","es")[$i-1]; $got = (Get-Content "$env:RUNNER_TEMP\inst$i\setup-language.txt" -ErrorAction SilentlyContinue)
+            $got = (Get-Content "$env:RUNNER_TEMP\inst$i\setup-language.txt" -ErrorAction SilentlyContinue)
             Write-Host "wizard language chosen: $got"
             if ($got -ne $want) { throw "wizard language not applied: wanted $want got $got" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
