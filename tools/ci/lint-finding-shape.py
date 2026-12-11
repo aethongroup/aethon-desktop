@@ -23,12 +23,21 @@ What this does, per gate, and what it does not:
     A gate in it that starts reading is a finding in its own right, so the list can only shrink. A gate
     with no entry at all is a finding too: nobody has checked it. It is empty as of 2026-12-11, because
     all twenty-five were ported to tools/ci/findings.py; an entry may only come back with a reason.
-  * tools/ci/finding-fixtures.json holds, per gate, the finding line a real run printed. Where the gate is
-    red on this tree, the live line is compared against the recorded one and a disagreement is a finding
-    that names both lines. The comparison is on the file and the objection, not the line number: a finding
-    that moved lines is the same finding, and it is reported as a note. Where the gate is green there is no
-    live line to compare, and the fixture stands alone - it proves the wording was recorded, not that the
-    gate still prints it today, and this line says so per gate rather than leaving it implied.
+  * tools/ci/finding-fixtures.json holds, per gate, every finding a real run printed. Where the gate is red
+    on this tree the live findings are compared with the recorded ones, file by file, and a file still
+    reported in DIFFERENT WORDS than recorded is a finding that names both lines. The comparison is on the
+    file and the objection, never on the line number or the order: a finding that moved lines is the same
+    finding, and a gate that lists five findings in a different order each run is not drift. The first
+    version of this compared only the first line a gate printed, which failed on its first run in CI
+    because lint-empty-verdict lists its findings in a different order there than here - an order-dependent
+    record proves nothing about the gate.
+  * A recorded finding that is no longer printed is a note, not a red: the defect was fixed, or the gate
+    stopped seeing it, and either way the record is re-made on purpose with --record-fixtures. A live
+    finding that was never recorded is the gate doing its job on a tree that changed, and gate-vs-base is
+    what decides whether that push introduced it.
+  * Where the gate is green there is no live finding to compare, and the fixture stands alone - it proves
+    the wording was recorded, not that the gate still prints it today, and the run says so per gate rather
+    than leaving it implied.
 
 Blind spots, written down so silence from this check means something:
 
@@ -140,20 +149,34 @@ def judge(pairs, runner=run_gate, gates=None, quiet=False, fixtures=None):
                        'GATES, because the list may only shrink' % (label, known))
         recorded = known_fixtures.get(label)
         if recorded:
-            compared += 1
-            want = (recorded.get('path'), ' '.join(str(recorded.get('objection', '')).split()))
-            if (path, objection) != want:
-                bad.append('%s: prints a different finding than the one recorded in '
-                           'tools/ci/finding-fixtures.json, so the wording drifted and the record is stale.\n'
-                           '    recorded: %s:%s  %s\n'
-                           '    now:      %s:%d  %s\n'
-                           '    If the new wording is right, re-record it with --record-fixtures and review the '
-                           'diff: a fixture that is quietly updated proves nothing.'
-                           % (label, want[0], recorded.get('line'), want[1], path, line, objection))
-            elif line != recorded.get('line'):
-                notes.append('%s: the same finding as recorded, at line %d instead of %d - the file and the '
-                             'objection are what make two findings the same, so a moved line is a note'
-                             % (label, line, recorded.get('line')))
+            # File by file, and by the objection: a gate that prints the same five findings in a different
+            # order every run is not drift, and a record that depends on order fails on nothing.
+            live = {}
+            for lp, ll, lo in parsed:
+                live.setdefault(lp, []).append((ll, lo))
+            for rec in recorded.get('findings', []):
+                rp = rec.get('path')
+                ro = ' '.join(str(rec.get('objection', '')).split())
+                if rp not in live:
+                    notes.append('%s: the recorded finding for %s is not printed on this tree any more, so '
+                                 'either it was fixed or the gate stopped seeing it - re-record it with '
+                                 '--record-fixtures if that is right, and leave it if it is a fix' % (label, rp))
+                    continue
+                if ro not in [o for _, o in live[rp]]:
+                    now = live[rp][0]
+                    bad.append('%s: %s is still reported, in different words than the one recorded in '
+                               'tools/ci/finding-fixtures.json, so the gate\'s wording drifted and the record '
+                               'is stale.\n    recorded: %s:%s  %s\n    now:      %s:%d  %s\n'
+                               '    If the new wording is right, re-record it with --record-fixtures and '
+                               'review the diff: a fixture that is quietly updated proves nothing.'
+                               % (label, rp, rp, rec.get('line'), ro, rp, now[0], now[1]))
+                    continue
+                compared += 1
+                moved = [l for l, o in live[rp] if o == ro and l != rec.get('line')]
+                if moved:
+                    notes.append('%s: the same finding as recorded for %s, at line %d instead of %d - the file '
+                                 'and the objection are what make two findings the same, so a moved line is a '
+                                 'note' % (label, rp, moved[0], rec.get('line')))
     if not quiet:
         for n in notes:
             print('  ' + n)
@@ -203,19 +226,27 @@ def self_test():
     if judge([pairs[1], pairs[3]], runner=runner, gates={}, quiet=True, fixtures={}) != 0:
         print('SELF-TEST FAIL: a readable gate and a could-not-run gate did not pass')
         bad += 1
-    same = {'planted/b.py': {'path': 'tools/ci/x.sh', 'line': 12, 'objection': 'a bound is fixed'}}
+    def fx(items):
+        return {'findings': [{'path': p, 'line': l, 'objection': o} for p, l, o in items]}
+
+    same = {'planted/b.py': fx([('tools/ci/x.sh', 12, 'a bound is fixed')])}
     if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=same) != 0:
         print('SELF-TEST FAIL: a live finding that agrees with its recorded fixture did not pass')
         bad += 1
-    moved = {'planted/b.py': {'path': 'tools/ci/x.sh', 'line': 99, 'objection': 'a bound is fixed'}}
+    moved = {'planted/b.py': fx([('tools/ci/x.sh', 99, 'a bound is fixed')])}
     if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=moved) != 0:
         print('SELF-TEST FAIL: a fixture whose only difference is the line number was treated as drift')
         bad += 1
-    drifted = {'planted/b.py': {'path': 'tools/ci/x.sh', 'line': 12, 'objection': 'a bound is forty'}}
+    drifted = {'planted/b.py': fx([('tools/ci/x.sh', 12, 'a bound is forty')])}
     if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=drifted) != 1:
         print('SELF-TEST FAIL: a gate whose wording drifted from its recorded fixture did not fail')
         bad += 1
-    orphan = {'planted/gone.py': {'path': 'tools/ci/x.sh', 'line': 12, 'objection': 'a bound is fixed'}}
+    gone = {'planted/b.py': fx([('tools/ci/vanished.sh', 12, 'a bound is fixed')])}
+    if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=gone) != 0:
+        print('SELF-TEST FAIL: a recorded finding that is no longer printed was treated as drift, when it is '
+              'a fix or a record to re-make')
+        bad += 1
+    orphan = {'planted/gone.py': fx([('tools/ci/x.sh', 12, 'a bound is fixed')])}
     if judge([pairs[1]], runner=runner, gates={}, quiet=True, fixtures=orphan) != 1:
         print('SELF-TEST FAIL: a fixture for a gate the workflow no longer runs did not fail')
         bad += 1
@@ -224,8 +255,8 @@ def self_test():
         return 1
     print('SELF-TEST PASS: a red gate with no readable finding fails, one recorded as unreadable passes, an '
           'entry that now reads fails as stale, a green or could-not-run gate is not counted as either, a '
-          'fixture that agrees passes and one whose line moved still passes, and a drifted or orphaned '
-          'fixture fails')
+          'fixture that agrees passes and one whose line moved still passes, a finding that is no longer '
+          'printed passes as a fix, and a drifted or orphaned fixture fails')
     return 0
 
 
@@ -243,10 +274,12 @@ def record(pairs):
             # lines (gate-rows prints its frozen debt on every run) is not a red, so recording it would
             # claim a finding that never fails anything.
             continue
-        path, line, objection = parsed[0]
-        new[label] = {'path': path, 'line': line, 'objection': objection,
-                      'recorded': 'recorded %s from the tree at %s' % (datetime.date.today(), at)}
-        if label in old and (old[label].get('path'), old[label].get('objection')) != (path, objection):
+        new[label] = {
+            'findings': [{'path': p, 'line': l, 'objection': o} for p, l, o in parsed],
+            'recorded': 'recorded %s from the tree at %s' % (datetime.date.today(), at),
+        }
+        if label in old and [(f.get('path'), f.get('objection')) for f in old[label].get('findings', [])] != \
+                [(p, o) for p, _, o in parsed]:
             changed.append(label)
     dropped = [k for k in old if k not in new]
     with open(FIXTURES, 'w', encoding='utf-8') as fh:

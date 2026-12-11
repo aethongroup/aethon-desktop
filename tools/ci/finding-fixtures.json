@@ -1,26 +1,52 @@
 {
   "checkout/lint-checkout.py": {
-    "line": 106,
-    "objection": "job where-this-would-have-been-caught step 1 \"The same rules run in the lane, before the push\" runs tools/release/site-zip.mjs with no actions/checkout before it",
-    "path": ".github/workflows/lucid-site-guard.yml",
-    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+    "findings": [
+      {
+        "line": 106,
+        "objection": "job where-this-would-have-been-caught step 1 \"The same rules run in the lane, before the push\" runs tools/release/site-zip.mjs with no actions/checkout before it",
+        "path": ".github/workflows/lucid-site-guard.yml"
+      }
+    ],
+    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
   },
   "empty-verdict-empty-read/lint-empty-verdict.py": {
-    "line": 47,
-    "objection": "\"$(wait_expired 3279 \"$d\")\"",
-    "path": "tools/release/publish-wait.sh",
-    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+    "findings": [
+      {
+        "line": 224,
+        "objection": "\"$(basename \"$cand\")\"",
+        "path": "tools/release/publish-release-asset.sh"
+      }
+    ],
+    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
   },
   "publish-gate/lint-publish-gate.py": {
-    "line": 121,
-    "objection": "a step that can exit 0 without a verdict: control :: Wrap the shipped main.js so the throw names itself (line 21 of the step)",
-    "path": ".github/workflows/lucid-diag-mac-launch.yml",
-    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+    "findings": [
+      {
+        "line": 121,
+        "objection": "a step that can exit 0 without a verdict: control :: Wrap the shipped main.js so the throw names itself (line 21 of the step)",
+        "path": ".github/workflows/lucid-diag-mac-launch.yml"
+      }
+    ],
+    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
+  },
+  "shared-gate-scripts/lint-shared-gate-scripts.py": {
+    "findings": [
+      {
+        "line": 42,
+        "objection": "NEW a missing tool has no exit here, so the run ends with whatever the next command says :: command -v python3 >/dev/null 2>&1 || cannot \"python3 is not on this machine, so the build id in $DIR/$IDFILE could not be read\"",
+        "path": "tools/release/assert-stamp.sh"
+      }
+    ],
+    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
   },
   "tool-absence/lint-tool-absence.py": {
-    "line": 71,
-    "objection": "curl body=$(curl -fsS --max-time 20 \"$url?refresh=1\" 2>/dev/null) || return 1",
-    "path": "tools/release/android-dispatch-guard.sh",
-    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+    "findings": [
+      {
+        "line": 71,
+        "objection": "curl body=$(curl -fsS --max-time 20 \"$url?refresh=1\" 2>/dev/null) || return 1",
+        "path": "tools/release/android-dispatch-guard.sh"
+      }
+    ],
+    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
   }
 }
