@@ -266,6 +266,12 @@ jobs:
             echo "shell demanded by the caller: $EXPECTED_SHELL, and $SITE is serving exactly that"
           fi
       - name: The icon this package names exists and is a real icon
+        # shell: bash, because this body is bash and a Windows runner's default shell is PowerShell. Without
+        # it the step dies on its own first line - `set -e` arrives as Set-Variable with no argument and
+        # PowerShell says "Missing an argument for parameter 'Exclude'" - so the icon was never read on any
+        # Windows leg since this gate landed. Three cuts (Al-Hayat, Nur, ORION) failed on it at 06:05 today
+        # while the Linux and macOS legs ran the same body happily.
+        shell: bash
         run: |
           set -e
           # electron-builder does not fail on a missing icon: it packages Electron's default. So a
@@ -449,6 +455,12 @@ jobs:
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
       - name: The icon this package names exists and is a real icon
+        # shell: bash, because this body is bash and a Windows runner's default shell is PowerShell. Without
+        # it the step dies on its own first line - `set -e` arrives as Set-Variable with no argument and
+        # PowerShell says "Missing an argument for parameter 'Exclude'" - so the icon was never read on any
+        # Windows leg since this gate landed. Three cuts (Al-Hayat, Nur, ORION) failed on it at 06:05 today
+        # while the Linux and macOS legs ran the same body happily.
+        shell: bash
         run: |
           set -e
           # electron-builder does not fail on a missing icon: it packages Electron's default. So a
@@ -658,6 +670,12 @@ jobs:
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
       - name: The icon this package names exists and is a real icon
+        # shell: bash, because this body is bash and a Windows runner's default shell is PowerShell. Without
+        # it the step dies on its own first line - `set -e` arrives as Set-Variable with no argument and
+        # PowerShell says "Missing an argument for parameter 'Exclude'" - so the icon was never read on any
+        # Windows leg since this gate landed. Three cuts (Al-Hayat, Nur, ORION) failed on it at 06:05 today
+        # while the Linux and macOS legs ran the same body happily.
+        shell: bash
         run: |
           set -e
           # electron-builder does not fail on a missing icon: it packages Electron's default. So a
