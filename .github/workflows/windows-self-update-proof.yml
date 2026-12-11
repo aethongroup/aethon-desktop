@@ -1,13 +1,15 @@
-name: Windows self-update - does the updater need /D at all
+name: Windows self-update - a person presses Update now and the app comes back newer
 
-# The question this answers, with a build and a machine rather than an opinion: a one-click
-# installer lands in the same per-user directory every time and the updater runs it silently, so
-# /D may be a requirement invented when the install was going somewhere unexpected. This installs a
-# PUBLISHED build, lets it update itself to the next published build, and reads the version out of
-# the installed app.asar before and after. If the version moves, the update path needs no /D.
+# What this proves, on a real machine with the bytes a person downloads: install the older published
+# build, let it notice the newer one, press the button the notice offers, and read the version out of
+# the installed app.asar afterwards. The version is read from the installed archive, never from the
+# window or the registry - a window that says 1.12.20 can be a 1.12.19 payload, and that is the class
+# of lie this file exists for.
 #
-# The version is read from the installed archive, never from the window or the registry: a window
-# that says 1.12.17 can be a 1.12.16 payload, and that is the class of lie this file exists for.
+# The app writes what it did to update.log in its own data directory (which feed it asked and what the
+# feed listed, which version it offered, the sha256 it computed against the one the row named, and the
+# handoff to the installer). This run prints that file whether it passes or fails: a machine that did
+# not update can then say which step it stopped at, instead of the run only saying "no".
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +23,7 @@ on:
         description: 'The version that installer carries'
         required: true
       to_version:
-        description: 'The version the updater should reach'
+        description: 'The version the update should reach'
         required: true
       label:
         description: 'Product label, for the artifact name'
@@ -32,7 +34,7 @@ permissions:
 jobs:
   update:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install the older build
@@ -65,66 +67,91 @@ jobs:
           $v = (& node tools/release/read-asar-version.mjs $asar 2>&1 | Out-String).Trim()
           Write-Host ("version before: '{0}'" -f $v)
           if ($v -ne "${{ inputs.from_version }}") { throw "the installer was ${{ inputs.from_version }} and the installed archive reads '$v'" }
-          # Which feed this build actually asks. An old build carries the address it was built with,
-          # and a router move does not reach it, so the question "what did it ask" is answered from
-          # the package, not from where the fleet is now.
-          $cfg = Join-Path $exe.DirectoryName 'resources\app-update.yml'
-          if (Test-Path $cfg) {
-            $y = Get-Content $cfg -Raw
-            Write-Host "app-update.yml:"
-            $y.Trim().Split("`n") | ForEach-Object { Write-Host ("  " + $_.Trim()) }
-            $m = [regex]::Match($y, 'url:\s*(\S+)')
-            if ($m.Success) {
-              $feed = $m.Groups[1].Value.Trim()
-              Write-Host ("feed it asks: {0}" -f $feed)
-              try {
-                $r = Invoke-WebRequest $feed -MaximumRedirection 5 -TimeoutSec 30
-                Write-Host ("feed answered {0}, {1} bytes: {2}" -f $r.StatusCode, $r.RawContentLength, ($r.Content -replace "`n", ' ').Substring(0, [Math]::Min(300, $r.Content.Length)))
-              } catch { Write-Host ("feed could not be read: " + $_.Exception.Message) }
-            } else { Write-Host "app-update.yml carries no url, so what it asks was not measured" }
-          } else { Write-Host "the package carries no resources\app-update.yml, so what feed it asks was not measured" }
           "APPEXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append
+          # Where the app keeps its own account of the update, so a run that fails prints it.
+          $log = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
+          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Let it update itself
+      - name: Press Update now
         shell: pwsh
         run: |
-          # The updater checks on launch, downloads in the background and installs on quit. Two runs
-          # with a wait between them is what a person does: open it, leave it, open it again.
-          for ($round = 1; $round -le 3; $round++) {
-            Write-Host ("round {0}: launching" -f $round)
-            $p = Start-Process -FilePath $env:APPEXE -PassThru
-            Start-Sleep -Seconds 90
-            # A graceful close, because electron-updater applies a downloaded update on quit. Killing
-            # the process skips exactly that step, which is what made the first run measure the harness
-            # instead of the updater.
-            if (-not $p.HasExited) {
-              $null = $p.CloseMainWindow()
-              if (-not $p.WaitForExit(30000)) { Write-Host "it did not close in 30s; ending it"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          $isButton = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)
+          $named = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, 'Update now')
+          $both = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.Condition[]]@($isButton, $named))
+
+          $p = Start-Process -FilePath $env:APPEXE -PassThru
+          Write-Host ("launched pid {0}; the notice is due 12 s after launch" -f $p.Id)
+          $end = (Get-Date).AddSeconds(150)
+          $pressed = $false
+          while ((Get-Date) -lt $end) {
+            $b = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $both)
+            if ($b) {
+              # The dialog is named with its own text, and it says both versions: print it, because a
+              # run that says "the dialog appeared" without saying what it said is the green exit that
+              # proves nothing.
+              $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($b)
+              Write-Host ("notice: '" + $w.Current.Name + "'")
+              $texts = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                (New-Object System.Windows.Automation.PropertyCondition(
+                  [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                  [System.Windows.Automation.ControlType]::Text)))
+              foreach ($t in $texts) { Write-Host ("  text: " + $t.Current.Name) }
+              $pat = $null
+              if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
+                $pat.Invoke()
+                Write-Host "pressed Update now"
+                $pressed = $true
+              } else { throw "the Update now button carries no Invoke pattern, so it could not be pressed" }
+              break
             }
-            Start-Sleep -Seconds 25
+            Start-Sleep -Seconds 3
+          }
+          if (-not $pressed) {
+            # What was on screen, so "no dialog" is a measured absence rather than an assumption.
+            Write-Host "windows that were open:"
+            foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+              if ($w.Current.Name) { Write-Host ("  - " + $w.Current.Name) }
+            }
+            throw "no notice offering Update now appeared within 150 s, so the update was never offered - this is not a pass"
+          }
+          # The app quits as soon as it hands the install over; the detached command runs the installer
+          # silently and starts the app again. Give that the time a person would.
+          if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
+          else { Write-Host ("the app exited {0} s after the press" -f [int]((Get-Date) - $p.StartTime).TotalSeconds) }
+
+      - name: What the updater did, and the version after
+        shell: pwsh
+        run: |
+          $ok = $false
+          for ($i = 1; $i -le 40; $i++) {
+            Start-Sleep -Seconds 15
             $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
-            Write-Host ("round {0}: installed version now '{1}'" -f $round, $v)
-            if ($v -eq "${{ inputs.to_version }}") { break }
+            Write-Host ("check {0}: installed version now '{1}'" -f $i, $v)
+            if ($v -eq "${{ inputs.to_version }}") { $ok = $true; break }
           }
-
-      - name: The updater's own log, and the version, after
-        shell: pwsh
-        run: |
-          # The updater says what it did. Without this the difference between "no update was offered",
-          # "an update was downloaded" and "an update failed to apply" is a guess.
-          $logDirs = @(Get-ChildItem $env:LOCALAPPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*-updater' })
-          foreach ($d in $logDirs) {
-            foreach ($f in @(Get-ChildItem $d.FullName -Filter *.log -ErrorAction SilentlyContinue)) {
-              Write-Host ("--- " + $f.FullName + " (" + $f.Length + " bytes)")
-              Get-Content $f.FullName -Tail 60 | ForEach-Object { Write-Host ("  " + $_) }
-            }
+          Write-Host "--- the updater's own log ($env:UPDATELOG)"
+          if (Test-Path $env:UPDATELOG) { Get-Content $env:UPDATELOG | ForEach-Object { Write-Host ("  " + $_) } }
+          else {
+            Write-Host "no update.log: the app did not reach the update code at all"
+            # A build from before this log existed writes none; say which case this is.
+            Write-Host "(a package built before the updater kept a log writes no file here)"
           }
-          if ($logDirs.Count -eq 0) { Write-Host "no *-updater directory under LOCALAPPDATA, so the updater wrote no log there" }
           $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
           Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
-          if ($v -ne "${{ inputs.to_version }}") {
-            Write-Host "FAIL: the updater did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }} on a one-click install"
+          if (-not $ok) {
+            Write-Host "FAIL: pressing Update now did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }}"
             exit 1
           }
-          Write-Host "PASS: a one-click install updated itself without /D"
+          # The relaunch: the app must be running again, on the new package.
+          $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:APPEXE }
+          if (-not $running) { Write-Host "FAIL: the version moved but the app is not running again, so the update did not reopen it"; exit 1 }
+          Write-Host ("relaunched: pid {0} from {1}" -f ($running | Select-Object -First 1).Id, $env:APPEXE)
+          Write-Host "PASS: a person pressed Update now on a one-click install and the app came back on ${{ inputs.to_version }}"
