@@ -265,7 +265,7 @@ jobs:
           # 2026-12-10 one row held every product's door for hours because the whole generation stopped
           # here.
           rc=0
-          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
           grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
           if [ "$rc" != "0" ]; then
             Q=$(jq -c '[.rows[] | {key, verdict, detail, kept}]' quarantine.json 2>/dev/null || echo '')

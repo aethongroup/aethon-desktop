@@ -1465,11 +1465,23 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
 }
 
 const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
-// Only the Pages tree derives its edge rules from the Worker. When --assets is given this run is
-// generating the Worker's OWN static table (dl-worker-deploy passes it), and a Worker that learned its
-// routes by asking the Worker would freeze at whatever it last served - the one thing this must never do.
+// Who derives the edge rules from the Worker, and who must not:
+//   * the PUBLISHER (downloads-page.yml, --edge-from-worker) writes the Pages _redirects that will be
+//     served, so it asks the Worker what each /latest route answers. A rule written from a second
+//     implementation of the Worker's rule is how the edge came to name EON 1.12.16 while the Worker
+//     answered 1.12.17 for two hours.
+//   * a PROBE (feed-freshness, the decide job, the link check) throws its generation away and exists to
+//     answer "is the live feed behind". It must not die on the edge comparison: PRISM web publishes
+//     several times an hour, so the Worker is legitimately one release behind the feed between a
+//     release and the router deploy, and a probe that stops there stops asking its own question.
+//   * the WORKER's own table (--assets, dl-worker-deploy) is computed from the feed and never asked of
+//     the Worker: a generator that learns what the Worker serves from the Worker freezes at whatever it
+//     last served and looks correct for ever.
+const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
 if (ASSETS_OUT) {
   console.log(`the Worker's own /latest table: ${latestInFeed.length} rule(s), computed from the release feed, not asked of the Worker`);
+} else if (!EDGE_FROM_WORKER) {
+  console.log(`edge /latest rules: ${latestInFeed.length}, computed from the release feed (this generation is a probe, not a publish)`);
 } else if (latestInFeed.length) {
   const edge = await deriveEdgeRules(latestInFeed);
   const byRoute = new Map(edge.map((r) => [r.split(' ')[0], r]));
