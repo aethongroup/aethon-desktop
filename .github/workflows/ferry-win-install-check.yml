@@ -132,6 +132,17 @@ jobs:
           $q = Start-Process -FilePath $exe -ArgumentList "/S /D=$denied" -PassThru -Wait
           "into Program Files: exit $($q.ExitCode)"
           "  FERRY there: $([bool](Test-Path (Join-Path $denied 'ferry.exe')))"
+          # where did it actually put the files? The exit code alone cannot tell an install that
+          # ignored the folder it was given from one that honoured it, and that difference is the
+          # whole question for a deployment tool.
+          $candidates = @($denied, (Join-Path $env:LOCALAPPDATA 'Programs\FERRY'), $env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          foreach ($c in $candidates) {
+            if (-not $c -or -not (Test-Path $c)) { continue }
+            $found = Get-ChildItem $c -Recurse -Filter 'ferry.exe' -ErrorAction SilentlyContinue | Select-Object -First 3
+            foreach ($f in $found) { "  ferry.exe found: $($f.FullName) $($f.Length) bytes $($f.LastWriteTime)" }
+          }
+          $unins = Get-ChildItem 'C:\Program Files' -Recurse -Filter 'Uninstall*FERRY*' -ErrorAction SilentlyContinue | Select-Object -First 3
+          foreach ($u in $unins) { "  uninstaller: $($u.FullName)" }
           if ($q.ExitCode -eq 0 -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
             throw "FAIL: it exited 0 and installed nothing - a deployment tool would believe it"
           }
