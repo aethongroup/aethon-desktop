@@ -643,13 +643,16 @@ echo "--- cold start frames"
 # The app's own insets log is the authority when the wrapper writes one - cutout.sh already reads padBottom
 # from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
 # mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
+# no-fail: a blank read falls through to the dumpsys attempt below, and the row prints 'not reported' for an inset neither source could give
 INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
 # The status bar above is half of the same sum: the window's middle is the middle of what is left
 # after both bars, and subtracting only the bottom one reads a correctly centred mark as half the
 # top bar too high (the pre-12 leg, 32.5 px). Measured the same way, and left empty when nothing
 # measured it - frames.py treats an unmeasured inset as "cannot judge the centring", not as zero.
+# no-fail: a blank read falls through to the dumpsys attempt below, and the row prints 'not reported' for an inset neither source could give
 INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
 if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
+# no-fail: an unreadable dumpsys leaves both insets empty, which the row above prints as 'not reported' and frames.py reports as could-not-measure
   DUMPSYS_INSETS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
   if [ -z "${INSET_BOTTOM:-}" ]; then
     INSET_BOTTOM=$(printf '%s' "$DUMPSYS_INSETS" \
@@ -732,8 +735,12 @@ trap 'on_exit $?' EXIT
 # The strip is judged against the window the app actually draws into. The app
 # logs its own insets, so the strip is read after the launch rather than before.
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
-INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
-echo "inset bottom for the strip: ${INSET_BOTTOM:-not reported} px (from the app's own insets log)"
+# The app's own log is the authority, but only when it answers: assigning a blank read over an inset
+# that was measured a few lines above would replace a number with nothing, and frames.py would then say
+# the centring could not be measured on a run that had measured it.
+INSET_BOTTOM_APP_LOG=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)  # no-fail: the next line only assigns INSET_BOTTOM when this read answered, so a blank read leaves the measured value alone
+if [ -n "${INSET_BOTTOM_APP_LOG:-}" ]; then INSET_BOTTOM=$INSET_BOTTOM_APP_LOG; fi
+echo "inset bottom for the strip: ${INSET_BOTTOM:-not reported} px (from the app's own insets log when it carries one, else the read above)"
 FRAME_RC=0
 # The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
 # than the instrument" apart from "the strip missed the launch". This path never passed it, so a
@@ -757,7 +764,9 @@ FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n
 # The insets, read again AFTER the launch. The app logs them on every insets application, so a read
 # taken before the app has started has nothing to find: run 48475119096 read them before launching,
 # reported "status bar not reported", and four minutes later the app's own line carried padTop=72.
+# no-fail: only assigned when the app's own log carried a padTop, so a blank read leaves the earlier measurement in place
 INSET_TOP_APP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+# no-fail: only assigned when the app's own log carried a padBottom, so a blank read leaves the earlier measurement in place
 INSET_BOTTOM_APP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
 if [ -n "${INSET_TOP_APP:-}" ]; then INSET_TOP=$INSET_TOP_APP; fi
 if [ -n "${INSET_BOTTOM_APP:-}" ]; then INSET_BOTTOM=$INSET_BOTTOM_APP; fi
@@ -884,6 +893,7 @@ STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
 if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
   row COULD-NOT-RUN "$(inp "strip frames:refused")" "the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
 fi
+# no-fail: a blank rate is handled by the case below, which sets LAUNCH_MACHINE=unread, and coldstart-verdict.py then refuses to judge the launch
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 # How starved the machine is, from its own sampling rate, and whether it may judge a launch at all.
 # The bound is the one this gate already uses to call a machine starved: coldstart-verdict.py's
@@ -906,6 +916,7 @@ fi
 echo "machine: the strip sampled at ${STRIP_RATE:-unread} ms/frame (bound for judging a launch: ${LAUNCH_RATE_MAX} ms), so the launch rows are ${LAUNCH_MACHINE}" 
 echo "--- cold start, measured on the app's own main thread"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
+# no-fail: passed as --mainthread-ms, where coldstart-verdict.py prints 'NOT MEASURED' and exits 3 rather than judging
 MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
 CS_RC=0
 python3 almahdy-android-src/gate/coldstart-verdict.py \
