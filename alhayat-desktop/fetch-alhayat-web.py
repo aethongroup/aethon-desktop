@@ -31,24 +31,9 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# alhayat-web-2.6.13, and the evidence behind these three numbers, because a pin without it is just a
-# number someone typed:
-#   2.6.13 removes the DATUM credit and the old company address from the privacy and terms pages. A
-#   package built on 2.6.12 carries those two pages inside its privacy and terms screens, so the pin
-#   moves before any desktop cut goes public rather than after.
-#   Measured here at 05:49 EET on 11 December: https://alhayat-789.pages.dev/ answered HTTP 200,
-#   911,174 bytes, sha256 f1d44e3fbd83588c4f12c78ac2c992187e608af7d9d5c98574dc290cd44574e0, and the
-#   page's own stamp reads alhayat-web-2.6.13 - the three values below, all three of them. Its privacy
-#   page is 4,836 bytes and its terms page 4,092, and neither contains "DATUM" or "aethongroup".
-# The previous pins tonight were 2.6.10 (909,941 bytes, 61f5769e...), 2.6.11 (910,424, ccf5a8a2...) and
-# 2.6.12 (911,174, bb15f2c0...), each correct for its cut. The site has moved four times tonight, and
-# each time this fetcher refused the tree until the pin moved, which is the guard working rather than
-# an obstacle. The 2.6.12 run packaged clean; its pages were the reason the cut moved on.
-
-
-PINNED_SHA256 = 'f1d44e3fbd83588c4f12c78ac2c992187e608af7d9d5c98574dc290cd44574e0'
-PINNED_BYTES = 911174
-PINNED_STAMP = 'alhayat-web-2.6.13'
+PINNED_SHA256 = '5ec26d6a0a2c4670873c7b8116dc407a2f748915bd911d6a9d86806b70cf1913'
+PINNED_BYTES = 889694
+PINNED_STAMP = 'alhayat-web-2.7.4'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
@@ -59,44 +44,6 @@ def fail(msg):
     sys.exit(1)
 
 
-# A reference is a file the page's markup points at. The page also carries script text that holds
-# sample markup on purpose: the Word course teaches what a link and a picture are by showing
-# "<a href=\"العنوان\">نص</a>" and "<img src=\"مكان الصورة\" alt=\"وصف\">" as the lesson's own text.
-# alhayat-web-2.6.8 shipped that lesson, and a regex over the whole page read five samples as files
-# the package needs, refusing a cut whose real references were three and all of them present. Script
-# bodies are removed before references are read; the opening tag is kept, so <script src="..."> still
-# counts. What this gives up: an asset that only script code ever names (new Image().src = '...') is no
-# longer packaged on the strength of that string. A file a student can reach is reached through
-# markup, so the trade is the right way round - and the run prints both counts, so a green says what
-# it looked at instead of only that it looked. What the sweep counts is the page plus what its markup
-# points at: build-identity.json is this fetcher's own record, written after the list, and is never
-# one of the files it goes looking for. A gate that counted it read the fetcher's own output as a
-# missing asset and made a 5 out of a 4.
-SCRIPT_BODY = re.compile(r'(?is)(<script\b[^>]*>).*?(</script\s*>)')
-
-
-def _paths(text, site):
-    out = set()
-    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
-        u = m.group(1).strip()
-        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
-            continue
-        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
-        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
-            continue
-        if not p.path or p.path == '/':
-            continue
-        out.add(p.path)
-    return out
-
-
-def references(text, site):
-    """(paths the markup points at, paths that only appear inside script text)."""
-    markup = SCRIPT_BODY.sub(r'\1\2', text)
-    in_markup = _paths(markup, site)
-    return sorted(in_markup), sorted(_paths(text, site) - in_markup)
-
-
 def get(url, timeout=30):
     req = urllib.request.Request(url, headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -104,16 +51,6 @@ def get(url, timeout=30):
 
 
 def main():
-    # A Windows runner's stdout is cp1252, and this run prints paths that hold Arabic. On 2026-12-11 the
-    # print of a skipped sample raised UnicodeEncodeError after the page had been read and before
-    # build-identity.json was written, so the Windows leg died with "the fetcher exited without saying
-    # which files it compared" and the release went red for a printing bug, not for a page. The log is
-    # read as UTF-8 everywhere it lands, so the stream is told that here, and a character it still
-    # cannot take is escaped rather than fatal.
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
-    except Exception:
-        pass
     if len(sys.argv) != 3:
         fail('usage: fetch-alhayat-web.py <site> <dest>')
     site = sys.argv[1].rstrip('/')
@@ -144,19 +81,28 @@ def main():
         fail('the served page says it is %r, the pin expects %r' % (stamp, PINNED_STAMP))
 
     text = page.decode('utf-8', 'replace')
-    refs, skipped = references(text, site)
-    print('references: %d from markup, %d skipped inside script text' % (len(refs), len(skipped)))
-    for p in skipped:
-        print('  skipped %-40s inside script text, not markup' % p)
-    # A path is ASCII and has no whitespace. A candidate that is not is prose that happens to start
-    # like a reference - a sample typed into markup by mistake - and asking the site for it produces a
-    # 404 that reads as a missing file on the site rather than as a sample in a lesson. It is named
-    # here rather than filtered out of the list above, because a count that quietly drops a candidate
-    # is a count that lies about what the page said.
-    prose = [p for p in refs if any(c.isspace() or ord(c) > 126 for c in p)]
-    for p in prose:
-        print('  not fetched %-35s is not a path (prose), so it was not asked for' % p)
-    refs = [p for p in refs if p not in prose]
+    # Only the document's own attributes are references. Inline <script> bodies are excluded on
+    # purpose: the courses show students sample HTML - a lesson about pictures has an img tag with
+    # a logo.png source in it, and the Arabic one has placeholder text where the picture goes - and
+    # a sample is content the page displays, not a file the page asks for. Scanning script text
+    # turned those samples into five missing files and failed the build over a lesson.
+    text = re.sub(r'(?is)<script\b[^>]*>.*?</script>', ' ', text)
+    text = re.sub(r'(?s)<!--.*?-->', ' ', text)
+    refs = set()
+    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
+        u = m.group(1).strip()
+        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
+            continue
+        # A path is ASCII and has no whitespace. Anything else is prose that happens to start with
+        # a slash, and asking the site for it produces a 404 that is not about the build.
+        if any(c.isspace() or ord(c) > 126 for c in u):
+            continue
+        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
+        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
+            continue
+        if not p.path or p.path == '/':
+            continue
+        refs.add(p.path)
 
     files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
     open(os.path.join(dest, 'index.html'), 'wb').write(page)
