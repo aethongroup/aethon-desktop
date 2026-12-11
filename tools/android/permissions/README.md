@@ -57,3 +57,9 @@ Three rules for the facts:
 `ident`, `ferry` and `nur` are the anchor cases: one product whose only ask is a system screen at
 update time, one with a single real prompt, and one that asks for a location it genuinely uses.
 If the page reads sensibly for those three, it reads sensibly for the rest.
+
+## Handing a product its page
+
+`out/<product>-permissions.html` is the rendered page, ready to copy. It is generated - change the
+spec and re-render, never the file - and it is here so a lane can take the page without running
+anything: copy it into the product's page directory, add one link labelled `الأذونات`, done.
