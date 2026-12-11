@@ -27,11 +27,19 @@ permissions:
   # actions: write, to dispatch dl-worker-deploy.yml inside the route wait below. The /latest rules are
   # static and that deploy is the only thing that rewrites them.
   actions: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       # No ref: the SHA this run was dispatched at, so the build, the tag and GITHUB_SHA are one commit.
       - uses: actions/checkout@v4
         with:
@@ -243,7 +251,7 @@ jobs:
           # update themselves (dl-worker-deploy.yml does that deploy). Measured 2026-12-10: both hosts answer
           # 200 on /version/* and 302 on /latest/*. The "datum-dl is dead, 404 error 1042" line in several
           # older workflows was true before that alias was deployed and is not true now.
-          H=https://aethon-dl.aethongroup.workers.dev
+          H=${{ vars.DL_WORKER_HOST }}
           # datum-dl caches its release list for 600s, so a fresh release is not on the route the
           # second it is published. Poll rather than call the first 404 a failure - and rather than
           # declare success on the version alone, HEAD the URL each route hands out.

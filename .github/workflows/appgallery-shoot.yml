@@ -28,11 +28,19 @@ on:
 # build is a draft. The job writes nothing to the repository - it only needs to be allowed to see it.
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   shoot:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -84,7 +92,7 @@ jobs:
           REPO: ${{ github.repository }}
           # Named here, in the file a person reads, rather than defaulted inside the check: an address
           # nobody looked at is how a bad host comes out reading as a bad build (10 Dec).
-          FEED: https://aethon-dl.aethongroup.workers.dev
+          FEED: ${{ vars.DL_WORKER_HOST }}
         run: bash nur-android-gate/feed-check.sh
 
       - name: The builds this run ships, taken from the route a user downloads
@@ -100,7 +108,7 @@ jobs:
           # was installed or shot. The bytes a listing is built on are the bytes the download route
           # serves, and the route is what a user actually gets, so it is read here directly; the sha256
           # in the table is what proves the file is the build the listing names.
-          FEED=https://aethon-dl.aethongroup.workers.dev
+          FEED=${{ vars.DL_WORKER_HOST }}
           while IFS='|' read -r app pkg tag asset sha; do
             case "$app" in ''|\#*) continue ;; esac
             echo "--- $app: $FEED/latest/$app/android"

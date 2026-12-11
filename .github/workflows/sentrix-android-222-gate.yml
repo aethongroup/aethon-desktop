@@ -14,10 +14,18 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   offline:
     runs-on: ubuntu-latest
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-android-222
@@ -29,7 +37,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-build-tools >/dev/null 2>&1 || true
           unzip -o -q Sentrix-Android.apk classes.dex -d dex
           strings dex/classes.dex | grep -q 'datum-dl.aethongroup.workers.dev'
-          ! strings dex/classes.dex | grep -q 'aethon-dl.aethongroup.workers.dev'
+          ! strings dex/classes.dex | grep -q "${DL_WORKER_HOST#https://}"
           echo "dex carries the datum-dl host and no aethon-dl host"
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET

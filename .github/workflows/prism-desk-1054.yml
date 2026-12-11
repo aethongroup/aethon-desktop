@@ -142,7 +142,7 @@ jobs:
             if (-not $wantVer) { throw "the build wrote no package.json version, so this check tested nothing" }
             if ($ver -ne $wantVer) { throw "installed app version is $ver" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch ($env:DL_WORKER_HOST -replace '^https://','')) { throw "update host is not aethon-dl: $ub" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
           Write-Host ("styles: " + ($styles -join ", "))

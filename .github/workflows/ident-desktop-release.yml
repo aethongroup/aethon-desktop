@@ -73,6 +73,9 @@ on:
         type: string
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   build:
     strategy:
@@ -86,6 +89,11 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -250,7 +258,7 @@ jobs:
           # time, needs no token, and does not spend the installation's hourly quota, which is what made
           # this step and 50 others fail together on 11 December. With an unauthenticated fetch the sha
           # pin is the whole guarantee, so it is checked and the step fails closed before tar.
-          KIT_URL="https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/setup-kit-v6/kit-v6.tgz"
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v6/kit-v6.tgz"
           KIT_SHA="e055f93cf3c3528c6ff7e3c475bb0212bb71c8b2cf1b341398d2216a5e5a62f1"
           code=$(curl -sS -o kit.tgz -w '%{http_code}' "$KIT_URL") || code="000"
           echo "kit: HTTP $code from $KIT_URL, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"

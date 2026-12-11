@@ -34,6 +34,7 @@ permissions:
   issues: write
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   SITE: https://datum-dl.pages.dev
 
 jobs:
@@ -41,6 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -94,7 +100,7 @@ jobs:
               rows = []
               for os_, v in (body.get('platforms') or {}).items():
                   u = str(v.get('url') or '')
-                  if not u.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'):
+                  if not u.startswith('${{ vars.DL_WORKER_HOST }}/gh/'):
                       continue
                   rows.append((os_, u))
                   out.append('/dl/%s/%s %s' % (prod, os_, u))

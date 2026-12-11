@@ -21,7 +21,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = os.environ.get("DATUM_DL_BASE", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
+BASE = (os.environ.get("DATUM_DL_BASE") or os.environ.get("DL_WORKER_HOST") or "").rstrip("/")
+if not BASE:
+    sys.exit("COULD-NOT-RUN: neither DATUM_DL_BASE nor DL_WORKER_HOST is set - refusing to guess the Worker host")
 REPO = os.environ.get("DATUM_DL_REPO", "aethongroup/aethon-desktop")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix", "almahdy"]
@@ -95,7 +97,7 @@ UA = "datum-dl-check/1.0"
 # worker moved to aethon-dl and every checker kept asking datum-dl, which had been deleted and answers
 # 404. So the host is asserted twice - once that it answers at all, and once that the URLs the worker
 # hands out are on that same host rather than on some other name.
-EXPECTED_HOST = os.environ.get("DATUM_DL_HOST", "aethon-dl.aethongroup.workers.dev").strip().lower()
+EXPECTED_HOST = (os.environ.get("DATUM_DL_HOST") or urllib.parse.urlsplit(BASE).hostname or "").strip().lower()
 
 
 def host_gate():

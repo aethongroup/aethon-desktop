@@ -130,6 +130,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   PRODUCT: ${{ inputs.product }}
   SLUG: ${{ inputs.slug }}
   CREDIT: ${{ inputs.credit }}
@@ -154,6 +155,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -1508,7 +1514,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          BASE=https://aethon-dl.aethongroup.workers.dev
+          BASE=${{ vars.DL_WORKER_HOST }}
           ALLOW="${ALLOW_MISSING:-}"
           bad=0
           # The os names here are the feed's, not the platforms': the feed calls the deb linux-deb

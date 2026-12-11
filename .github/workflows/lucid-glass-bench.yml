@@ -34,11 +34,19 @@ on:
         required: false
         default: '4'
 
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -69,7 +77,7 @@ jobs:
       - name: The LUCID build being measured
         run: |
           set -e
-          curl -sSL -o LUCID.apk https://aethon-dl.aethongroup.workers.dev/dl/lucid/android
+          curl -sSL -o LUCID.apk ${{ vars.DL_WORKER_HOST }}/dl/lucid/android
           test -s LUCID.apk || { echo "FAIL: the download route served no LUCID APK"; exit 1; }
           echo "LUCID.apk $(stat -c%s LUCID.apk) bytes sha256 $(sha256sum LUCID.apk | cut -d' ' -f1)"
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)

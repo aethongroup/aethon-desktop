@@ -14,11 +14,19 @@ permissions:
   contents: write
 on:
   workflow_dispatch:
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-eon-android-1127
@@ -44,7 +52,7 @@ jobs:
           # in the dex, so both are inspected, and the host is asked for a status before its string is trusted.
           grep -q "API='https://aethon-eon.pages.dev'" payload/assets/public/native-shim.js
           if grep -rq 'datum-dl.aethongroup.workers.dev' payload/assets/public dex; then echo 'dead update host still in the app'; exit 1; fi
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' https://aethon-dl.aethongroup.workers.dev/version/eon/android)
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' ${{ vars.DL_WORKER_HOST }}/version/eon/android)
           if [ "$CODE" != "200" ]; then echo "update host aethon-dl answered $CODE"; exit 1; fi
           python3 - <<'PY'
           import json

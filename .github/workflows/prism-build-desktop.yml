@@ -52,6 +52,9 @@ on:
         required: false
         type: string
 
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   resolve:
     runs-on: ubuntu-latest
@@ -62,6 +65,11 @@ jobs:
       version: ${{ steps.r.outputs.version }}
       publish: ${{ steps.r.outputs.publish }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -600,7 +608,7 @@ jobs:
           route_page() {
             local tmp got
             tmp=$(mktemp -d)
-            curl -sL --retry 4 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1" -o "$tmp/route.zip" || { rm -rf "$tmp"; return 1; }
+            curl -sL --retry 4 --retry-all-errors "${{ vars.DL_WORKER_HOST }}/latest/prism/web?refresh=1" -o "$tmp/route.zip" || { rm -rf "$tmp"; return 1; }
             ( cd "$tmp" && unzip -q -o route.zip index.html >/dev/null 2>&1 )
             got=$(sha256sum "$tmp/index.html" 2>/dev/null | cut -d' ' -f1)
             rm -rf "$tmp"

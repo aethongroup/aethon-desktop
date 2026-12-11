@@ -31,11 +31,19 @@ on:
         description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
         required: true
         type: string
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_sha }}
@@ -194,8 +202,8 @@ jobs:
             if node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
                  --route-only \
                  --version "${{ inputs.version }}" \
-                 --version-endpoint https://aethon-dl.aethongroup.workers.dev/version/lucid/linux \
-                 --route https://aethon-dl.aethongroup.workers.dev/latest/lucid/linux; then rc=0; break; fi
+                 --version-endpoint ${{ vars.DL_WORKER_HOST }}/version/lucid/linux \
+                 --route ${{ vars.DL_WORKER_HOST }}/latest/lucid/linux; then rc=0; break; fi
             rc=$?
             echo "route check not satisfied yet (attempt $i/12). If /version already names ${{ inputs.version }} and /latest does not, the derived rules have not landed: that is a deploy in flight, not a wrong byte. Waiting 30s."
             sleep 30

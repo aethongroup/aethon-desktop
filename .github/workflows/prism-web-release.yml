@@ -34,12 +34,20 @@ permissions:
 concurrency:
   group: prism-web-release-${{ inputs.build }}
   cancel-in-progress: false
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   release:
     runs-on: ubuntu-latest
     # Above the 20-minute wait in the last step, with room for the build and the publish before it.
     timeout-minutes: 30
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       # At the commit that deployed this build, not at main. The id is a hash of the tree, so a release
       # cut from a later main stamps a different id than the site serves and the build step correctly
       # refuses it: on 10 Dec the live build v54f09a4 was deployed from 1a9b7e0e, main had moved to
@@ -125,7 +133,7 @@ jobs:
           # Same bytes twice is one row, not two: the id is a hash of the tree, so a build whose id is
           # already published has nothing to publish. The run says so and stops green instead of adding a
           # second row for content the feed already serves.
-          PUBLISHED=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | jq -r '.version // empty' 2>/dev/null || true)
+          PUBLISHED=$(curl -s "${{ vars.DL_WORKER_HOST }}/version/prism/web?refresh=1" | jq -r '.version // empty' 2>/dev/null || true)
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 && [ "$PUBLISHED" = "${B#v}" ]; then
             echo "no-op: prism/web already publishes $B (tag $TAG exists and the route answers ${B#v}); no row was added"
             exit 0
@@ -196,7 +204,7 @@ jobs:
           # possible inside it. A failure below means the route never pointed here.
           WAITED=0; LOC=""
           while [ "$WAITED" -lt 1200 ]; do
-            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1&cb=$WAITED" || true)
+            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "${{ vars.DL_WORKER_HOST }}/latest/prism/web?refresh=1&cb=$WAITED" || true)
             case "$LOC" in *"/$TAG/"*) echo "PASS: /latest/prism/web points at $TAG after waiting ${WAITED}s ($LOC)"; exit 0;; esac
             echo "  ${WAITED}s: /latest/prism/web still points at ${LOC:-nothing}, waiting for $TAG"
             sleep 15; WAITED=$((WAITED + 15))
