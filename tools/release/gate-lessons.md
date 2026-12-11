@@ -1036,3 +1036,13 @@ on every input.
 
 The rule: when a check reports nothing, prove it can report something before believing the nothing. That is
 the same failure as a self-test that passes because the function under test was never called.
+
+## A plant that does not apply is indistinguishable from a rule that passes
+
+Proving the fixture-coverage check, I appended a new refusal to `build-lucid-desktop-win.sh` by replacing its
+`set -euo pipefail` line. That file starts with `set -e`, so the replace matched nothing, the file was unchanged,
+and the check stayed green. That green was indistinguishable from the check working and the tree being clean.
+
+The fix is mechanical and cheap: after planting the fault, read it back - grep for the line, print the count - and
+only then run the check. If the plant is not there, the result says nothing about the check in either direction.
+The same rule covers a plant that applies somewhere the rule does not look.
