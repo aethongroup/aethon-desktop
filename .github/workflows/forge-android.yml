@@ -574,7 +574,7 @@ jobs:
           # What this publish put out, so the rebuild is not called done when it was only dispatched.
           FEED_PRODUCT: forge
           FEED_OS: android
-          FEED_VERSION: ${{ needs.android.outputs.published_version }}
+          FEED_VERSION: ${{ steps.vout.outputs.version }}
           # The release is done when the APK is published and carries the right page. A rebuild queued behind
           # a runner backlog is not this release's failure: run 48786365036 published 1.0.34 green in every
           # step and concluded red only because the feed it had asked for was still queued after 1500 s.

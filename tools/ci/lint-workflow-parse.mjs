@@ -29,13 +29,37 @@ import { tmpdir } from 'node:os';
 const GATING = new Set(['syntax-check', 'expression']);
 const ADVISORY = new Set(['runner-label', 'events', 'shellcheck', 'pyflakes']);
 const BASELINE = 'tools/ci/actionlint-baseline.json';
+const VERSION = '1.7.7';
+const SHA256 = '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757';
+const URL = `https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz`;
 const AL = process.env.ACTIONLINT || 'actionlint';
 
-function runActionlint(targets, cwd) {
+/* Obtaining the binary is part of measuring, not a step before it. A network failure in an install
+   step used to leave the next step unrun and the job red for a reason that is not the workflows', or
+   worse, a `|| true` on the install and a green that measured nothing. Here the fetch is inside the
+   check: if it cannot happen, this exits 3 and says COULD-NOT-RUN, which is a different sentence from
+   "no parse errors". */
+function obtainActionlint() {
+  for (const c of [process.env.ACTIONLINT, 'actionlint'].filter(Boolean)) {
+    const r = spawnSync(c, ['--version'], { encoding: 'utf8' });
+    if (!r.error && r.status === 0) return { bin: c };
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'actionlint-'));
+  const tgz = join(dir, 'actionlint.tgz');
+  const dl = spawnSync('curl', ['-sSL', '--max-time', '120', '-o', tgz, URL], { encoding: 'utf8' });
+  if (dl.error || dl.status !== 0) return { error: `the download failed (curl ${dl.status === null ? 'could not run' : 'exited ' + dl.status})${(dl.stderr || '').trim() ? ': ' + (dl.stderr || '').trim().split('\n').pop() : ''}` };
+  const sum = (spawnSync('sha256sum', [tgz], { encoding: 'utf8' }).stdout || '').split(/\s+/)[0];
+  if (sum !== SHA256) return { error: `the archive hashes to ${sum || 'nothing'}, not the pinned ${SHA256}` };
+  const ex = spawnSync('tar', ['-xzf', tgz, '-C', dir, 'actionlint'], { encoding: 'utf8' });
+  if (ex.status !== 0) return { error: 'the archive downloaded and matched its hash but tar could not unpack it' };
+  return { bin: join(dir, 'actionlint') };
+}
+
+function runActionlint(bin, targets, cwd) {
   const args = ['-format', '{{json .}}', ...targets];
-  const r = spawnSync(AL, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(bin, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error && r.error.code === 'ENOENT') {
-    console.log('COULD-NOT-RUN: actionlint is not installed here, so no workflow file was read. Install it (see the Install actionlint step in workflow-hygiene-push.yml) or set ACTIONLINT to its path.');
+    console.log(`COULD-NOT-RUN: ${bin} could not be executed, so no workflow file was read`);
     process.exit(3);
   }
   const out = (r.stdout || '').trim();
@@ -44,7 +68,7 @@ function runActionlint(targets, cwd) {
   catch { return { findings: null, stderr: r.stderr || out, status: r.status }; }
 }
 
-function selfTest() {
+function selfTest(bin) {
   const dir = mkdtempSync(join(tmpdir(), 'al-selftest-'));
   try {
     mkdirSync(join(dir, '.github', 'workflows'), { recursive: true });
@@ -62,7 +86,7 @@ function selfTest() {
       '      - run: echo hi',
       '',
     ].join('\n'));
-    const bad = runActionlint([wf], dir);
+    const bad = runActionlint(bin, [wf], dir);
     if (!bad.findings) { console.log('FAIL: actionlint answered something that is not JSON, so the self-test could not read its verdict'); process.exit(1); }
     const gating = bad.findings.filter((f) => GATING.has(f.kind));
     if (!gating.length) {
@@ -81,7 +105,7 @@ function selfTest() {
       '      - run: echo hi',
       '',
     ].join('\n'));
-    const ok = runActionlint([good], dir);
+    const ok = runActionlint(bin, [good], dir);
     if (!ok.findings || ok.findings.filter((f) => GATING.has(f.kind)).length) {
       console.log('FAIL: a workflow that does parse was reported as gating - a check that refuses everything tells you nothing');
       process.exit(1);
@@ -91,12 +115,15 @@ function selfTest() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+const got = obtainActionlint();
+if (got.error) { console.log(`COULD-NOT-RUN: actionlint could not be obtained, so no workflow file was read - ${got.error}`); process.exit(3); }
+
+if (process.argv.includes('--self-test')) process.exit(selfTest(got.bin));
 
 const root = process.cwd();
 /* No target: actionlint finds the project's .github/workflows from the working directory. Passing the
    directory as an argument is an error ("is a directory"), and passing a glob would hide a new file. */
-const { findings, stderr } = runActionlint([], root);
+const { findings, stderr } = runActionlint(got.bin, [], root);
 if (findings === null) { console.log('COULD-NOT-RUN: actionlint answered something that is not JSON:\n' + stderr); process.exit(3); }
 
 const base = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : { entries: [] };
