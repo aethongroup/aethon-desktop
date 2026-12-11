@@ -34,8 +34,7 @@ permissions:
 concurrency:
   group: prism-web-release-${{ inputs.build }}
   cancel-in-progress: false
-jobs:
-  release:
+jobs:  release:
     runs-on: ubuntu-latest
     # Above the 20-minute wait in the last step, with room for the build and the publish before it.
     timeout-minutes: 30
@@ -118,7 +117,7 @@ jobs:
       - name: Publish prism-web-<build>, then read the route back cold
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           B="${{ inputs.build }}"; TAG="prism-web-$B"; ZIP="/tmp/prism-$B-web.zip"

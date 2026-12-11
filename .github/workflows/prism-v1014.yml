@@ -14,40 +14,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-jobs:
-  installers:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            flag: --win
-            name: win
-          - os: ubuntu-latest
-            flag: --linux
-            name: linux
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Build PRISM installers
-        shell: bash
-        run: |
-          set -e
-          mkdir -p work out
-          curl -sL 'https://drive.google.com/uc?export=download&id=1lBEiI-UpgioKLJRhfarg5IJJD9gadYgR' -o src.tgz
-          tar -xzf src.tgz -C work
-          (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
-          cp work/dist/*.exe work/dist/*.AppImage work/dist/*.deb out/ 2>/dev/null || true
-          ls -l out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: prism14-${{ matrix.name }}
-          path: out/*
-          compression-level: 0
-          retention-days: 7
-  publish:
+jobs:  publish:
     needs: installers
     runs-on: ubuntu-latest
     permissions:
@@ -60,7 +27,7 @@ jobs:
           path: out
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1LUCr45GMOiDv5yqg1UlLnheigdDty9r6&export=download&confirm=t' -o out/PRISM-Android.apk
           echo "79013c2e384a1554f6781f9f5c3cb90d  out/PRISM-Android.apk" | md5sum -c -
