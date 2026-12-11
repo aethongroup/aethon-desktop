@@ -12,6 +12,12 @@
  *   DRIFT         - they differ; prints the first differing lines and exits 1
  *   NOT MEASURED  - the token or the API was unavailable, so nothing was compared; exits 1
  * A check that cannot read its input must never report a verdict about it.
+ *
+ * The self-test drives the same entry point the real read takes, from the answer bytes: scriptFromAnswer().
+ * On 11 December --self-test was green on 5/5 while every real read died with "ReferenceError: text is not
+ * defined", because the fixtures called scriptPart() directly and the caller that broke was never exercised.
+ * A fixture for a function is not a fixture for the path production takes, and a green self-test over the
+ * wrong entry point is worse than none - it says the read works. Any new case goes through scriptFromAnswer.
  */
 import fs from 'node:fs';
 import path from 'node:path';
