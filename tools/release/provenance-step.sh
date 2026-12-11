@@ -88,25 +88,37 @@ self_test() {
   # The release body carries the unproven state: written when the check could not measure, and never when it
   # agreed or disagreed. A stub gh records what the wrapper asked it to do, so this is a check and not a hope.
   cap="$d/gh-calls"
+  # The stub keeps the file it was handed as well as the argv, because "gh was asked to write a body" is not
+  # the same claim as "the body it was given says the provenance is unproven". An empty notes file, or one
+  # carrying only the old body, would satisfy the argv check and record nothing.
   cat > "$d/gh" <<'G'
 #!/bin/sh
 echo "$*" >> "$CAPTURE"
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "--notes-file" ] && [ -n "${NOTES:-}" ]; then cat "$a" >> "$NOTES" 2>/dev/null; fi
+  prev="$a"
+done
 case "$*" in
   "release view"*) printf 'an earlier body\n' ;;
 esac
 exit 0
 G
   chmod +x "$d/gh"
-  : > "$cap"
-  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  notes="$d/notes.txt"; : > "$notes"; : > "$cap"
+  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" GITHUB_RUN_ID=4242 "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" || { echo "self-test FAILED: an unmeasurable release did not record the unproven state on the release"; fails=$((fails+1)); }
-  : > "$cap"
-  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
-  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  grep -q 'Provenance: NOT ESTABLISHED' "$notes" || { echo "self-test FAILED: the body gh was handed does not say the provenance is not established: '$(tr '\n' ' ' < "$notes" | cut -c1-160)'"; fails=$((fails+1)); }
+  grep -q 'an earlier body' "$notes" || { echo "self-test FAILED: the annotation replaced the release's own body instead of adding to it"; fails=$((fails+1)); }
+  grep -q 'run 4242' "$notes" || { echo "self-test FAILED: the annotation does not name the run that could not measure"; fails=$((fails+1)); }
+  : > "$notes"; : > "$cap"
+  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" NOTES="$notes" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: a release whose provenance was measured had its body annotated anyway"; fails=$((fails+1)); }
+  [ -s "$notes" ] && { echo "self-test FAILED: a measured release still had a body written for it: '$(tr '\n' ' ' < "$notes" | cut -c1-120)'"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning and writes the unproven state onto the release body, and 0 and 1 never touch the body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning and writes the unproven state into the release body it hands gh - keeping the old body and naming the run - and 0 and 1 never touch the body at all"
   return 0
 }
 
