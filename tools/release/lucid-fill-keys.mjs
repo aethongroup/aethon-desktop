@@ -87,10 +87,30 @@ function replaceValue(src, key, value) {
   return src.replace(re, (_m, pre) => pre + JSON.stringify(value));
 }
 
+/* The table's name is not always LUCIDTR: EON's packs are window.EONTR["xx"]={...}, same shape, and the
+   tool is used on them too. Read whichever window.<NAME>["code"]= the file actually carries, and refuse
+   a file that carries none rather than writing into a guess. */
 function parsePack(file) {
   const src = fs.readFileSync(file, 'utf8');
-  const start = src.indexOf('{', src.indexOf('window.LUCIDTR['));
-  const end = src.lastIndexOf('}');
+  const anchors = [...src.matchAll(/window\.([A-Za-z_$][\w$]*)\s*\[\s*["'][^"']+["']\s*\]\s*=/g)];
+  const anchor = anchors[0];
+  const start = anchor ? src.indexOf('{', anchor.index + anchor[0].length) : -1;
+  /* Not every .js in a pack directory is a locale pack: LUCID's folder-seeds.js sits beside them. A file
+     with no table is skipped and named, because silently treating it as an empty locale would report it as
+     a pack that is missing every key. */
+  if (!anchor || start < 0) return null;
+  /* The matching brace, not the last one in the file: a pack with anything after its table (a second
+     table, a trailing statement) made the body run past the object, and every pair in the tail counted
+     as a key the pack already had. That read 20 missing cells where the answer was 72. */
+  let end = -1, depth = 0, inStr = false, esc = false;
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) { end = i; break; } }
+  }
+  if (end < 0) throw new Error('unbalanced braces in ' + file);
   const body = src.slice(start + 1, end);
   const map = new Map();
   const re = /"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
@@ -118,6 +138,7 @@ for (const f of files) {
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
+  if (!p) { console.log('skip   ' + code + ': no locale table in this file'); continue; }
   /* --repair-names looks at what is already written: a key whose value lost a name has to be
      re-translated, and only a value that comes back with the name intact may replace it. */
   /* In repair mode the keys file is not the target list: the target is every value in the pack that
