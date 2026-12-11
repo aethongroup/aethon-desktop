@@ -95,6 +95,14 @@ jobs:
   assemble-windows:
     runs-on: windows-2022
     timeout-minutes: 15
+    env:
+      # One directory both shells agree on. Git Bash's /tmp is %TEMP%, while a Windows python reading
+      # '/tmp/x' means C:\tmp\x - so the mkdir and the write landed in two different places and the
+      # write is what raised. That is how this job failed six runs in a row between 12:49Z and 13:22Z
+      # on 2026-12-11, while the ubuntu job in the same workflow passed. $RUNNER_TEMP is the directory
+      # the runner guarantees, and it follows the image; mkdir-ing C:\tmp would work only until the
+      # image changed, which is the fix that comes back.
+      FXW: ${{ runner.temp }}/fx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,21 +113,27 @@ jobs:
         shell: bash
         run: |
           set -e
-          mkdir -p /tmp/fx/renderer
+          # FX is the posix view for bash's own file operations; FXW is the windows path handed to the
+          # windows python and to node. Both point at the same directory.
+          FX=$(cygpath -u "$FXW")
+          mkdir -p "$FX/renderer"
           printf '<html><head><meta name="build" content="fixture-web-v1"></head><body>fixture</body></html>' \
-            > /tmp/fx/renderer/index.html
+            > "$FX/renderer/index.html"
           python3 - <<'PY'
-          import base64
-          open('/tmp/fx/icon.png','wb').write(base64.b64decode(
+          import base64, os
+          d = os.environ['FXW']
+          os.makedirs(d, exist_ok=True)
+          open(os.path.join(d, 'icon.png'), 'wb').write(base64.b64decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+          print('fixture written to ' + os.path.join(d, 'icon.png'))
           PY
-          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer /tmp/fx/renderer \
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer "$FX/renderer" \
             --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
-            --site https://example.invalid --icon /tmp/fx/icon.png --out /tmp/fx/app-win --serve-scheme ""
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/app-win" --serve-scheme ""
           echo "assembled on windows; reading the package back"
           node -e "
             const fs = require('fs'), path = require('path');
-            const dir = '/tmp/fx/app-win';
+            const dir = process.env.FXW + '/app-win';
             // require() parses the JSON, so an invalid escape in a spliced path fails here as it failed in
             // the release build.
             const pkg = require(path.join(dir, 'package.json'));
@@ -143,16 +157,17 @@ jobs:
         # reason this job is on windows-2022 and not on the runner above.
         run: |
           set -e
-          rm -rf /tmp/planted-shell /tmp/planted-app
-          mkdir -p /tmp/planted-shell
-          cp -r tools/desktop/shell/. /tmp/planted-shell/
+          FX=$(cygpath -u "$FXW")
+          rm -rf "$FX/planted-shell" "$FXW/planted-app"
+          mkdir -p "$FX/planted-shell"
+          cp -r tools/desktop/shell/. "$FX/planted-shell/"
           python3 - <<'PY'
           import os
-          p = '/tmp/planted-shell/package.json.tmpl'
+          p = os.path.join(os.environ['FXW'], 'planted-shell', 'package.json.tmpl')
           s = open(p, encoding='utf-8').read()
           old = '"shortcutName": "__PRODUCT__"'
           assert old in s, 'the template no longer carries the nsis block this plant targets'
-          planted = os.path.abspath('/tmp/planted/inc.nsh')
+          planted = os.path.abspath(os.path.join(os.environ['FXW'], 'planted', 'inc.nsh'))
           if '\\' not in planted:
             # The plant only reproduces the fault where a path carries backslashes. If that ever stops being
             # true the step is measuring nothing, and saying so is better than a green that proves nothing.
@@ -162,9 +177,9 @@ jobs:
           print('planted ' + planted + ' into the template as JSON text')
           PY
           set +e
-          out=$(node tools/desktop/assemble.mjs --template /tmp/planted-shell --renderer /tmp/fx/renderer \
+          out=$(node tools/desktop/assemble.mjs --template "$FXW/planted-shell" --renderer "$FXW/renderer" \
             --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
-            --site https://example.invalid --icon /tmp/fx/icon.png --out /tmp/planted-app 2>&1)
+            --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/planted-app" 2>&1)
           rc=$?
           set -e
           printf '%s\n' "$out" | tail -4
@@ -174,6 +189,6 @@ jobs:
           fi
           printf '%s\n' "$out" | grep -q 'Bad escaped character' \
             || { echo "FAIL: the planted fault was refused, but not with the JSON error this job exists to catch"; exit 1; }
-          test ! -f /tmp/planted-app/package.json \
+          test ! -f "$FX/planted-app/package.json" \
             || { echo "FAIL: the planted fault was refused and still wrote a package.json"; exit 1; }
           echo "PLANT CAUGHT: an absolute path in the template is refused with the JSON error, and nothing was written"
