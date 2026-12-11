@@ -327,7 +327,7 @@ window.LUCIDTR["ar-EG"] = {
   "Could not add the photo": "مش قادر أضيف الصورة",
   "Projects group chats. Deleting a project only removes its name; the chats stay.": "المشاريع بتجمّع المحادثات. مفيش حاجة بتتمسح غير اسم المشروع لوحده، والمحادثات بتفضل مكانها.",
   "No projects yet": "مفيش مشاريع لسه",
-  " chats": " محادثة",
+  "{n} chats": "{n} محادثة",
   "Project name": "اسم المشروع",
   "Removed; chats kept": "اتشال، والمحادثات فضلت",
   "Nothing to read": "مفيش نص",

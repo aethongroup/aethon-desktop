@@ -172,6 +172,11 @@ async function servedAsked() {
   let declared = [];
   try { declared = (JSON.parse(srcJson).keys || []); } catch (e) { declared = []; }
   const markup = parseDataI18n(html);
+  /* Read this before trusting a green: this gate measures the pack FILE, not the surface. The interface
+     resolves a union string through window.LUCID_SRC by name and then reads the positional window.LUCID_PACK,
+     so a string that is in the object pack but has no slot in LUCID_SRC is translated in a file and dead on
+     screen. Filling the object packs alone turned this gate green on 2026-12-11 with nothing rendering;
+     tools/release/i18n-key-parity.mjs is the check that asserts the slot direction. */
   /* The asked list is what the interface resolves: the strings in LUCID_SRC (what the DOM and the
      picker translate) plus every English string DICT hands to the pack for a symbolic id. A string
      the app asks for that LUCID_SRC never carried is its own failure: the pack key space cannot

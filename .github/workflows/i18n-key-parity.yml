@@ -1,0 +1,53 @@
+name: i18n key parity
+
+# One string the interface asks for, in three lists that can drift apart: i18n-src.json (what packs are
+# generated from), window.LUCID_SRC (the positional slots the union bundle resolves through) and the packs
+# themselves. On 2026-12-10 twenty-two strings entered the union bundle and nothing failed: they were in
+# neither list, so no language could translate them, and the release gate found the packs short a night
+# later. This job is the rule that stops a 23rd, scoped to the one check that is green on this tree.
+#
+# Deliberately not the full pack gate: that one is red on packs predating it for reasons belonging to other
+# lanes, and a check that ships red is a check nobody reads.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/i18n-src.json'
+      - 'lucid-web/i18n.js'
+      - 'lucid-web/i18n/**'
+      - 'lucid-web/lucid-union.js'
+      - 'tools/release/i18n-key-parity.mjs'
+      - '.github/workflows/i18n-key-parity.yml'
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Every asked string has a slot and a pack entry
+        run: node tools/release/i18n-key-parity.mjs
+      # A green that cannot go red is decoration. Plant a key nothing carries and this check has to name it
+      # and exit non-zero, or the step above proves nothing about the next key somebody adds.
+      - name: The same check must go red on a planted key
+        shell: bash
+        run: |
+          set +e
+          node tools/release/i18n-key-parity.mjs --fault > /tmp/fault.log 2>&1
+          rc=$?
+          cat /tmp/fault.log
+          if [ "$rc" -eq 0 ]; then
+            echo "FAIL: the check passed with a key planted that no pack carries"
+            exit 1
+          fi
+          if ! grep -q 'A key nothing carries, planted to prove the check goes red' /tmp/fault.log; then
+            echo "FAIL: it went red without naming the planted key"
+            exit 1
+          fi
+          echo "ok: red on the planted key, and it named it"

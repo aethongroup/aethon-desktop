@@ -314,5 +314,7 @@ window.LUCIDTR["la"] = {
  "The preview did not open.": "Pro rebum aperiam noluisse et.",
  "Mini games": "Mini ludos",
  "Small offline games that run inside the app.": "Ludi offline parvi qui intra app.",
- "The preview did not open. Try again.": "Pro rebum aperiam noluisse et. Iterum tenta."
+ "The preview did not open. Try again.": "Pro rebum aperiam noluisse et. Iterum tenta.",
+ "Project name": "Nomen Project",
+ "Preparing…": "Praeparans…"
 };
