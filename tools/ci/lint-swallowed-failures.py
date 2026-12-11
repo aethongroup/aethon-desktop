@@ -109,6 +109,45 @@ def teardown_class(line):
     return (m.group(1) if m else s)[:42]
 
 
+ASSIGN = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?([A-Za-z_][A-Za-z0-9_]*)=')
+# Close enough to be the next thing that reads the value, not a guard about something else entirely.
+GUARD_WINDOW = 12
+
+
+def guarded_read(lines, i):
+    """The value this line reads is refused, a few lines down, when it came back empty.
+
+    `X="$(grep -c ... || true)"` followed by `if [ -z "$X" ]; then ... NOT MEASURED / exit 3` is not a
+    swallow. The exit code was never the signal there; the value is, and an unreadable file comes back as
+    a named refusal instead of a 0. The guard has to name the same variable and sit within the window
+    below, so this excuses a read the script actually checks, not any read followed by any test.
+    """
+    m = ASSIGN.match(lines[i])
+    if not m:
+        return False
+    v = re.escape(m.group(1))
+    pats = (
+        rf'\[\s*-z\s+"\$\{{?{v}\}}?"\s*\]',
+        rf'\[\s*"\$\{{?{v}\}}?"\s*=\s*(""|\'\')\s*\]',
+        rf'case\s+"?\$\{{?{v}\}}?"?\s+in',
+        rf'\[\s*-n\s+"\$\{{?{v}\}}?"\s*\]\s*\|\|',
+    )
+    # A test is not a refusal. The guard only counts when the lines right after it actually refuse the
+    # value - exit, fail, stop, return, or a row that says COULD-NOT-RUN / NOT MEASURED - so
+    # `[ -z "$N" ] && echo "hmm"` is not a guard, it is a comment with a test around it.
+    refuses = re.compile(r'\b(exit\s+[0-9]|fail\b|fatal\b|stop\b|return\b|COULD[- ]NOT|NOT MEASURED|'
+                         r'COULD NOT MEASURE|verdict\b)')
+    for j in range(i + 1, min(len(lines), i + 1 + GUARD_WINDOW)):
+        ln = lines[j]
+        if ln.lstrip().startswith('#'):
+            continue
+        if any(re.search(p, ln) for p in pats):
+            tail = '\n'.join(lines[j:j + 5])
+            if refuses.search(tail):
+                return True
+    return False
+
+
 def kind_of(line, errexit):
     """The swallow this line makes, or None. One line makes one finding, the first it makes."""
     if OR_TRUE.search(line) and judged(line):
@@ -144,9 +183,27 @@ def findings(paths):
                     if not annotated(lines, i):
                         bad.append((path, i + 1, kind, stripped))
                 continue
-            if not annotated(lines, i):
+            if not annotated(lines, i) and not guarded_read(lines, i):
                 bad.append((path, i + 1, kind, stripped))
     return bad
+
+
+def guarded_count(paths):
+    """How many lines were excused because the value they read is refused when it is empty."""
+    n = 0
+    for path in paths:
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            if OR_TRUE.search(line) and judged(line) and not annotated(lines, i) and guarded_read(lines, i):
+                n += 1
+    return n
 
 
 def key(path, n, kind, text):
@@ -190,10 +247,34 @@ def self_test():
         '#!/usr/bin/env bash\n'
         'adb shell am force-stop com.x >/dev/null 2>&1 || true\n'
         'adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true\n'))
+    read_guarded = write('readguarded.sh', (
+        '#!/usr/bin/env bash\n'
+        'set -euo pipefail\n'
+        'N=$(grep -c x /tmp/f 2>/dev/null || true)\n'
+        'if [ -z "$N" ]; then echo "NOT MEASURED: /tmp/f could not be read"; exit 3; fi\n'
+        'echo "$N"\n'))
+    read_case = write('readcase.sh', (
+        '#!/usr/bin/env bash\n'
+        'set -euo pipefail\n'
+        'K=$(ps aux | grep -cE "[o]penbox" || true)\n'
+        'case "$K" in\n'
+        "  ''|*[!0-9]*) echo 'COULD NOT MEASURE'; exit 3 ;;\n"
+        'esac\n'))
+    read_unguarded = write('readunguarded.sh', (
+        '#!/usr/bin/env bash\n'
+        'set -euo pipefail\n'
+        'N=$(grep -c x /tmp/f 2>/dev/null || true)\n'
+        'if [ "$N" -gt 0 ]; then echo "the app raised an ANR"; fi\n'))
+    read_wrongvar = write('readwrongvar.sh', (
+        '#!/usr/bin/env bash\n'
+        'set -euo pipefail\n'
+        'N=$(grep -c x /tmp/f 2>/dev/null || true)\n'
+        'if [ -z "$M" ]; then echo "NOT MEASURED"; exit 3; fi\n'))
     plus_e = write('pluse.sh', '#!/usr/bin/env bash\nset +e\nmake test\n')
     plus_back = write('plusback.sh', '#!/usr/bin/env bash\nset +e\nmake test\nset -e\nmake other\n')
 
-    got = findings([caught, reasons, empty, guarded, teardown, plus_e, plus_back])
+    got = findings([caught, reasons, empty, guarded, teardown, plus_e, plus_back,
+                    read_guarded, read_case, read_unguarded, read_wrongvar])
     by = {}
     for p, n, kind, text in got:
         by.setdefault(os.path.basename(p), []).append(kind)
@@ -211,6 +292,13 @@ def self_test():
         problems.append('set +e with no later set -e was not caught')
     if 'plusback.sh' in by:
         problems.append('set +e that is turned back on was flagged')
+    if 'readguarded.sh' in by or 'readcase.sh' in by:
+        problems.append('a value that is refused when it comes back empty was still flagged')
+    if by.get('readunguarded.sh') != ['or-true']:
+        problems.append('a value nothing guards was excused, so a count that collapses unreadable into 0 '
+                        'would pass')
+    if by.get('readwrongvar.sh') != ['or-true']:
+        problems.append('a guard on a different variable excused the read')
     if 'teardown.sh' in by:
         problems.append('a force-stop and a settings put were judged as preconditions')
     if problems:
@@ -219,8 +307,8 @@ def self_test():
             print('  ' + p)
         return 1
     print('PASS: it catches an unannotated || true on a precondition, an empty reason and a set +e that is '
-          'never turned back on, and it leaves a written reason, a set -e file, an if condition, a && chain '
-          'and teardown alone')
+          'never turned back on, and it leaves a written reason, a set -e file, an if condition, a && chain, '
+          'teardown, and a value the script refuses when it is empty alone')
     return 0
 
 
@@ -260,6 +348,10 @@ def main(argv):
           f'{len(stale)} stale frozen entr(ies), {len(frozen)} frozen.')
     for path, n, kind, text in new:
         print(f'  {rel(path)}:{n}  {kind}  {text[:150]}')
+    guarded = guarded_count(targets())
+    print(f'not judged: {guarded} value(s) that are read and then refused when they come back empty - a '
+          f'named NOT MEASURED or a stop, not a 0. The exit code is not the signal on those lines; the '
+          f'value is, and the guard reads it.')
     total_skipped = sum(skipped.values())
     print(f'not judged: {total_skipped} swallowed line(s) that reach no verdict - teardown and clean-up '
           f'only. This check is aimed at preconditions and values, and says so here rather than in a comment.')
