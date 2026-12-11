@@ -105,6 +105,23 @@ jobs:
           fi
           echo "OK: the payload carries ${{ inputs.version }}"
 
+      - name: The payload's web is the web the site serves now
+        # The check that stopped the workflow lane's v889 proof, in the place that can stop all three legs
+        # at once. The Android leg has had this since IDENT's app fell behind its web version; none of the
+        # desktop legs did, so a desktop build from a lagging payload went through and only a gate in
+        # another lane happened to catch it once. A release named after today's version that ships
+        # yesterday's web is the defect this product started with.
+        run: |
+          set -e
+          work="$RUNNER_TEMP/payload-check"
+          HAVE=$(grep -o 'const C = "[^"]*"' "$work/x/sw.js" | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$HAVE" || { echo "COULD-NOT-RUN: the payload's sw.js carries no build id, so the freshness of its web was not measured"; exit 3; }
+          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A freshness check that cannot read the site has not passed, it has not run."; exit 1; }
+          # The comparison is the same script the Android leg uses, so it can be shown to fail: it exits 0
+          # when the payload is the site's build, fails when the payload is behind, and prints both numbers.
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$HAVE" --live "$LIVE"
+
       - name: The fetcher's own cases must pass before its verdict counts
         run: |
           set -e
