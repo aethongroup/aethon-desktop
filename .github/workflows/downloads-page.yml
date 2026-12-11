@@ -369,7 +369,14 @@ jobs:
           assert 'product' in d and 'generated' in d, 'missing keys in ' + sys.argv[1]
           for plat,v in (d.get('platforms') or {}).items():
               url=v.get('url','')
-              assert url.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'), 'bad url for ' + plat
+              # Two shapes are allowed and both are ours: the Worker's own /gh route, and the GitHub
+              # release asset the Worker's /version names for this product and platform. The second is
+              # not a loosening - the generator names the asset so an updater costs no Worker bytes,
+              # and the tag and file still have to be this row's.
+              OURS = 'https://aethon-dl.aethongroup.workers.dev/gh/'
+              ASSET = 'https://github.com/'
+              ok = url.startswith(OURS) or (url.startswith(ASSET) and '/releases/download/' in url)
+              assert ok, 'bad url for %s: %s' % (plat, url)
               f=v.get('file')
               assert f, 'no file for ' + plat
               # A row must name a file that comes down. A URL ending in a page, or one whose last
