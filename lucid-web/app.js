@@ -1038,7 +1038,31 @@ function msgNode(m, c) {
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
-  if (m.role !== 'user') { const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); } }
+  if (m.role !== 'user') {
+    /* Where the answer came from. The search already ran for a sentence like "سعر الدولار النهاردة" and
+       the results were attached to this message and never drawn, so an answer that had read the web looked
+       exactly like one that had not. One line per source, title and domain, tappable; no heading over them,
+       because a heading above four links is furniture and the links are obvious without it. */
+    const srcs = m.sources && m.sources.length ? m.sources : null;
+    if (srcs) {
+      const list = el('div', 'srcs');
+      list.setAttribute('dir', 'auto');
+      srcs.slice(0, 6).forEach(function (r) {
+        if (!r || !r.url) return;
+        let host = '';
+        try { host = new URL(r.url).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
+        const a = el('a', 'src');
+        a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        const title = el('span', 'src-t'); title.textContent = r.title || host || r.url;
+        const dom = el('span', 'src-d'); dom.textContent = host;
+        a.appendChild(title); if (host) a.appendChild(dom);
+        list.appendChild(a);
+      });
+      const bb = wrap.querySelector('.bubble');
+      if (list.children.length) bb.insertBefore(list, wrap.querySelector('.msg-meta'));
+    }
+    const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); }
+  }
   return wrap;
 }
 
