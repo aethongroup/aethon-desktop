@@ -548,7 +548,7 @@ jobs:
         # which still carried a word the shared list had deliberately dropped. The guard refuses a second
         # home; these two cases prove it refuses, and prove it does not refuse the different record that
         # normalises to the same letters.
-        run: node tools/release/i18n_english_words.mjs --self-test
+        run: node tools/release/i18n-english-words.mjs --selftest
       - name: The package read-back still catches a planted case
         # The read-back compares a built package to the tree its fetcher recorded. One file, renderer/
         # version.json, is written by tools/desktop/assemble.mjs over the fetched copy, so the exemption
