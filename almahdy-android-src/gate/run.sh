@@ -1136,6 +1136,7 @@ echo "content-ready: painted ${CR_PAINT_SHOW}, the page said its shell was up at
 # which is rule nine's own subject. This launch gets its own read.
 CR_EV_RC=0
 adb logcat -d -b events > /tmp/cr-events.txt 2>/dev/null || CR_EV_RC=$?
+# no-fail: read into a three-state flag - the case below sets CR_EV_READABLE, and only a count that was actually read lets the ANR check run
 CR_EV_LINES=$(grep -c . /tmp/cr-events.txt 2>/dev/null || true)
 # A line count that could not be read is not a zero: unreadable and empty are different states, and
 # only a count that was actually read lets the ANR check run. No default turns a failed read into 0.
@@ -1498,6 +1499,7 @@ if [ -s /tmp/start.mp4 ]; then
   # find exits 1 when the path itself is missing, so without the || true this reads "0 frames" only
   # when /tmp/rec happens to exist and kills the run when it does not - the same fault one directory
   # further out. A block that describes zero frames has to survive there being no directory at all.
+# no-fail: printed for the record only; no row compares the frame count, and the recording itself is copied as evidence
   REC_PNGS=$(find /tmp/rec -maxdepth 1 -name 'f*.png' 2>/dev/null | wc -l | tr -d ' ' || true)
   echo "record: ${REC_PNGS} frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
   # The recording itself, and what its readers said about it, go into the evidence. The gate could say
@@ -1604,6 +1606,7 @@ FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2
 # grep -c prints 0 when the file was read and nothing matched, and nothing at all when the file could
 # not be read. Those are two different answers - "the app logged no fade step" and "the log was not
 # there" - and the second used to become a 0 and print as a measurement of the app.
+# no-fail: a blank count is renamed UNREADABLE on the next line, and the spread is only computed when it is a number above 1
 FADE_STEPS=$(grep -c "cover alpha=" /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 [ -n "$FADE_STEPS" ] || FADE_STEPS=UNREADABLE
 FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
@@ -1625,6 +1628,7 @@ echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADAB
 # does not: the platform splash is the opening screen, it is held until the page draws, and the reveal
 # is the window manager's own window transition. Three rows below depend on which of those two worlds
 # this run is in, so it is decided once here and each of them says which world it judged.
+# no-fail: the case below prints 'could not be read' for anything that is not 0 or 1, so an unreadable log is a named unknown, not 'no cover'
 NO_COVER=$(grep -c 'reveal: no cover on this API level' /tmp/almahdy-cold-log.txt 2>/dev/null || true)
 [ -n "$NO_COVER" ] || NO_COVER=UNREADABLE
 case "$NO_COVER" in
@@ -1951,6 +1955,7 @@ echo "--- is the app responsive at launch"
 EVENTS_RC=0
 COLD_ANR_OK=1
 adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || EVENTS_RC=$?
+# no-fail: defaulted to 0 and then compared with -eq 0, which fails the row saying 'could not be read'; the decision also reads logcat's own exit code
 EVENTS_LINES=$(grep -c . /tmp/almahdy-events.txt 2>/dev/null || true)
 EVENTS_LINES=${EVENTS_LINES:-0}
 echo "event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
@@ -2216,8 +2221,10 @@ echo "--- which deployment of the store this run is testing"
 # back to the live store would report on production while claiming to check the app.
 SITE_URL="${SITE:?this gate needs SITE - the host whose /version.json is read. It has no default on purpose.}"
 echo "site: $SITE_URL"
+# no-fail: printed into the log for the record; no row compares the body, and SITE is required above so the host is never a guess
 curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
 echo
+# no-fail: printed into the log for the record; no row compares the build stamp, and SITE is required above so the host is never a guess
 curl -sS --max-time 20 "$SITE_URL/" 2>/dev/null | grep -o "BUILD='[^']*'" | head -1 || true
 
 echo "--- the paper photo the camera has in front of it"
@@ -2490,6 +2497,7 @@ PYICON
 # colour - and the check used to compute the opposite: it failed when the pixels differed, so an
 # icon that was correctly not the old artwork failed a row whose own name was true. It also left by
 # a bare exit, so the verdict printed before it and counted 1 red where the log showed three FAILs.
+# no-fail: the row below refuses by name when $IMG is empty, so a missing ImageMagick is a COULD-NOT-RUN row and not a pass
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
@@ -2530,6 +2538,7 @@ echo "--- anr sweep for the whole session"
 EVENTS_RC=0
 SESSION_OK=1
 adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || EVENTS_RC=$?
+# no-fail: defaulted to 0 and then compared with -eq 0, which fails the row saying 'could not be read'; the decision also reads logcat's own exit code
 EVENTS_LINES=$(grep -c . /tmp/almahdy-events-all.txt 2>/dev/null || true)
 EVENTS_LINES=${EVENTS_LINES:-0}
 echo "end-of-session event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
@@ -2540,6 +2549,7 @@ if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
 fi
 CRASH_RC=0
 adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || CRASH_RC=$?
+# no-fail: printed for the record only; the verdict reads logcat's exit code and anr_check's own read of the file
 CRASH_LINES=$(grep -c . /tmp/almahdy-crash.txt 2>/dev/null || true)
 CRASH_LINES=${CRASH_LINES:-0}
 echo "end-of-session crash buffer: logcat exit $CRASH_RC, $CRASH_LINES line(s) read"
