@@ -181,7 +181,11 @@ anything to whoever reads the list.
      4/4   lucid-desktop-agent .github/workflows/windows-verify.yml    dispatch+push
      3/3   datumhq            .github/workflows/auth-clients.yml      cron+dispatch
      3/3   forge              .github/workflows/forge-daily-sweep.yml cron+dispatch
-     3/149  orion-os          .github/workflows/build-iso.yml         push
+     4/150  orion-os          .github/workflows/build-iso.yml         push
+            job build, 2h39m per run: "ERROR: failed: android-binder-nodes firstboot-no-network
+            firstboot-network files-open-exe" - the ISO builds, the first-boot probe fails in the VM,
+            and the Wine rows after it are all unproven because Windows support failed first. This one
+            costs two and a half hours of runner per push to say the same thing.
      3/7   overdrive          .github/workflows/android-locale.yml    dispatch
 
 The three worth acting on first are the ones that fire on push in a repo people are still pushing
