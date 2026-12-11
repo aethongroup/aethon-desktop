@@ -243,9 +243,17 @@ copyTree(WEB, webStage);
  * fetch fails on file:// - which is how a translated pack becomes an English screen. So every staged
  * web tree gets its packs generated here, at the moment the payload is packed, from the same .json the
  * gates read. */
-const packsWeb = emitPacks(webStage);
-emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
-if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
+/* A product whose page never loads the .js form says so in products.json (emit_pack_scripts: false) and gets
+ * none: FORGE's page fetches i18n/<code>.json, the Android shell serves that over appassets.androidplatform.net
+ * and the desktop shell intercepts /i18n/ from disk, so no file:// origin needs the script form. Emitting it
+ * anyway put a second copy of all 98 packs in every FORGE payload - 3,615,776 bytes of .js against 3,614,011 of
+ * .json - and the APK grew from 1,984,205 to 4,625,045 bytes the day it started building from the payload. */
+const EMIT_PACKS = CFG.web.emit_pack_scripts !== false;
+const packsWeb = EMIT_PACKS ? emitPacks(webStage) : [];
+if (EMIT_PACKS) {
+  emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
+  if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
+}
 /* The service worker cache name is the other half of the identity, and it is a hash of the tree: a
  * staged tree left carrying the placeholder would ship a cache name shared by every build, so a phone
  * would keep the old page under the new number. */
