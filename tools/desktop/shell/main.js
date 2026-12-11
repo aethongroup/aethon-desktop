@@ -138,10 +138,15 @@ function showSplash() {
   }
   const W = 360, H = 240;
   splash = new BrowserWindow({
-    width: W, height: H, frame: false, resizable: false, movable: true, show: true,
+    // Hidden until its own page has painted. Shown immediately, the window is a white surface for the
+    // first second - the captured frames were white even though the page reported its background as
+    // rgb(5, 7, 15) with the mark loaded (run 48763469633) - and a white flash on a dark product is the
+    // exact defect this screen exists to prevent.
+    width: W, height: H, frame: false, resizable: false, movable: true, show: false,
     center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  splash.once('ready-to-show', () => { if (splash && !splash.isDestroyed()) splash.show(); });
   splash.webContents.on('did-finish-load', () => {
     splash.webContents.executeJavaScript(
       "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
