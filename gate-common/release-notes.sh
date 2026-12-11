@@ -173,8 +173,14 @@ site_shell() {
     sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
     sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
     if [ -n "$sb" ]; then
+      # A site on a different version is reported, not refused. Every desktop package here carries the
+      # shell it was built with and the window loads that copy, never the live site (main.js: loadFile
+      # of renderer/index.html, or, where a product sets serve_scheme, the packaged directory over its
+      # own scheme). So the site moving on cannot change what an installed build shows, and the site
+      # disagreeing with the release is not a lie about the package. The site's own stamp is still
+      # returned, so the caller can name the difference.
       [ "$sv" = "$version" ] || {
-        echo "FAIL: $site serves version ${sv:-<unreadable>}, and this release names $version - the site and the release do not describe the same build" >&2; return 1; }
+        echo "NOTE: $site serves version ${sv:-<unreadable>} and this release names $version - they are not the same version. The package carries its own copy of the shell and the window loads that copy, not the live site, so the site cannot change what this build shows; a newer site reaches the app through its own update path." >&2; }
       printf '%s\n' "$sb"
       return 0
     fi
@@ -377,7 +383,11 @@ if [ "${1:-}" = "--self-test" ]; then
   [ "$up" = "1" ] || { echo "SELF-TEST: no local HTTP server, so the site read was never exercised"; exit 3; }
   H="http://127.0.0.1:$port"
   ss_run site-shell-agrees 1.12.16 "$H/site" 0 '0.89'
-  ss_run site-shell-version-differs 1.12.15 "$H/site" 1 'do not describe the same build'
+  # A site on a different version than the release is reported with its reason, not refused: the
+  # package carries the shell it was built with, so the site disagreeing is not a lie about it. An
+  # unreadable site is still refused (site-shell-unreadable below), because that is a measurement
+  # that did not happen.
+  ss_run site-shell-version-differs 1.12.15 "$H/site" 0 'they are not the same version'
   ss_run site-shell-unreadable 1.12.16 "http://127.0.0.1:1" 1 'cannot answer'
   ss_run site-shell-no-build 1.12.16 "$H/site-nobuild" 0 "page's own build meta"
   ss_run site-shell-two-surfaces 2.6.3 "$H/site-two-surfaces" 0 'alhayat-web-2.6.7'
@@ -391,7 +401,7 @@ if [ "${1:-}" = "--self-test" ]; then
     bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer or serves a different version, read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
+  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 

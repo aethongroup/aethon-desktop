@@ -862,8 +862,15 @@ jobs:
           # what is in it, and it does not go public.
           bash gate-common/release-notes.sh check "$TAG"
           # The other half, and the one the payload check cannot see: a package built against an old
-          # shell, with a body that says so, is consistent and wrong - it passes. The site is the only
-          # thing that knows which shell a given version is supposed to carry, so the body is held to it.
+          # shell, with a body that says so, is consistent - the note and the assets agree. The site is
+          # the only thing that knows which shell a given version was cut from, so the body is compared
+          # to it. A difference is reported, not refused, and the ruling behind that was checked for all
+          # four callers (Al-Hayat, EON, Nur, ORION): each one's app runs the shell embedded in its own
+          # package. tools/desktop/shell/main.js loads renderer/index.html out of the package with
+          # loadFile, or, for the product that sets serve_scheme (Nur), that same packaged directory
+          # over its own scheme; will-navigate refuses anything else and sends https links to the system
+          # browser. The window therefore cannot load the live site, and a site that has moved on cannot
+          # change what an installed build shows.
           # Read once, for the product, and compared for every leg: the site serves a shell per version,
           # not per platform, and four reads of a moving target is four chances to compare against a
           # different number.
@@ -872,12 +879,19 @@ jobs:
           site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
             echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
             exit 1; }
-          [ "$body_shell" = "$site_shell" ] || {
-            echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
-            echo "      A release whose shell the site does not serve hands people a page that does not match"
-            echo "      the app it came in. $TAG stays a draft."
-            exit 1; }
-          echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          if [ "$body_shell" = "$site_shell" ]; then
+            echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          else
+            # Named, with the reason it is acceptable. A note that names a gap and not the reason is a
+            # warning people learn to scroll past, and the reason here is the whole reason this is not a
+            # refusal: the package carries the shell it was built with and the window loads that copy.
+            echo "NOTE: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+            echo "      They are different shells, and that is not a lie about this package: the app runs the"
+            echo "      shell embedded in its package - the window loads the packaged copy and never the live"
+            echo "      site - so the site having moved on cannot change what this build shows. A newer shell"
+            echo "      reaches an installed app through its own update path. $TAG publishes with the shell its"
+            echo "      own assets carry, which the check above proved the note names."
+          fi
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
