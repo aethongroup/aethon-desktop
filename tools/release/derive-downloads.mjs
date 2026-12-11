@@ -257,6 +257,22 @@ if (process.argv.includes('--self-test')) {
       }
     }
   }
+  // 3c-bis. Which refusal is it: the quota, a permission, or bad credentials. Injected, because GitHub
+  // will not produce a permission 403 on demand and a repository the token cannot see answers 404.
+  {
+    const h = (map) => (k) => (k in map ? map[k] : null);
+    const cases = [
+      [403, h({ 'x-ratelimit-remaining': '0' }), /the rate limit/, '403 with the quota spent'],
+      [403, h({ 'x-ratelimit-remaining': '4999' }), /a permission/, '403 with quota left'],
+      [403, h({}), /a permission/, '403 with no rate-limit headers'],
+      [401, h({}), /bad credentials/, '401'],
+      [429, h({ 'retry-after': '30' }), /the rate limit/, '429'],
+    ];
+    for (const [status, get, want, label] of cases) {
+      const got = classifyRefusal(status, get);
+      if (!want.test(got)) failures.push(`${label} was classified as "${got}"`);
+    }
+  }
   // 3d. and the answer itself, in both directions: a product at three versions is one problem naming all
   // three, and a product that agrees is none.
   {
@@ -496,6 +512,30 @@ if (token) headers.authorization = 'Bearer ' + token;
 // That is not a softening: the run still fails, it just fails with the cause in the log instead of a
 // number that could be a permission, a limit or a proxy.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Which refusal is this? A 403 with the quota spent is the rate limit and waiting fixes it; a 403 with
+// quota left is a permission and waiting never will. Before 2026-12-11 both arrived as "answered 403",
+// which is why a publisher that died before generating anything left the feed serving a hash for a file
+// that no longer existed: the log could not tell anyone what to do about it.
+//
+// What is watched and what is not, plainly: the classification below is executed by --self-test against
+// injected responses for all four shapes (403 with the quota spent, 403 with quota left, 403 with no
+// rate-limit headers at all, 401). A LIVE permission 403 is not exercised anywhere - I cannot make GitHub
+// answer one on demand, and a repository the token cannot see answers 404, not 403 - so the real-world
+// shape of this branch has been reasoned about and not watched. The live check that does exist is the
+// 401, from a deliberately bad token.
+function classifyRefusal(status, getHeader) {
+  const remaining = getHeader('x-ratelimit-remaining');
+  const retryAfter = getHeader('retry-after');
+  if (status === 401) return 'bad credentials: the token was rejected, so this is not about the repository or the quota';
+  if (status === 403) {
+    if (remaining === '0') return 'the rate limit: x-ratelimit-remaining=0, so the quota is spent and waiting is the fix';
+    if (remaining === null || remaining === undefined) return 'a permission: 403 with no rate-limit headers, so the token cannot do this at all';
+    return `a permission: 403 with x-ratelimit-remaining=${remaining}, so the quota is not the reason`;
+  }
+  if (status === 429) return 'the rate limit: 429' + (retryAfter ? `, retry after ${retryAfter}s` : '');
+  if (status >= 500) return 'the server: ' + status + ', which is not about this run';
+  return 'HTTP ' + status;
+}
 async function feed(repo) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
@@ -512,7 +552,8 @@ async function feed(repo) {
       const reset = res.headers.get('x-ratelimit-reset');
       const remaining = res.headers.get('x-ratelimit-remaining');
       const retryAfter = res.headers.get('retry-after');
-      why = `HTTP ${res.status}; x-ratelimit-remaining=${remaining === null ? 'none' : remaining}`
+      why = `HTTP ${res.status} (${classifyRefusal(res.status, (h) => res.headers.get(h))})`
+        + `; x-ratelimit-remaining=${remaining === null ? 'none' : remaining}`
         + `; x-ratelimit-reset=${reset === null ? 'none' : reset}`
         + `; retry-after=${retryAfter === null ? 'none' : retryAfter}`
         + `; body=${body}`;
@@ -523,7 +564,7 @@ async function feed(repo) {
       await sleep(pause);
     }
     if (!res || !res.ok) {
-      throw new Error(`release feed for ${repo} answered ${res ? res.status : 'nothing'}: ${why}. A 403 with x-ratelimit-remaining=0 is the rate limit; a 403 with remaining left is a permission, and the token this run holds is ${token ? 'set' : 'EMPTY'}`);
+      throw new Error(`release feed for ${repo} answered ${res ? res.status : 'nothing'}: ${why}. The token this run holds is ${token ? 'set' : 'EMPTY'}`);
     }
     const batch = await res.json();
     all.push(...batch);
