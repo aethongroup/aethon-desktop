@@ -36,9 +36,12 @@ jobs:
       - name: Read the deployed script
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          # The account id lives under two names in this repo: CLOUDFLARE_ACCOUNT_ID (used by the deploy lane
-          # and wrangler) and CF_ACCOUNT_ID (used by the drift check). Neither is the only one, so read
-          # whichever exists instead of failing on the one this file happens to name.
+          # The account id lives under two names in this repo, and they are the same account: the deploy lane
+          # deploys the `sentrix` worker with CLOUDFLARE_ACCOUNT_ID=958e5017e0e74e6858938ea978382ae9, and
+          # tools/release/console-drift.mjs carries that same id as its default ACCOUNT. The gates lane would
+          # not add this fallback because "same account" is a fact about the account and not about the files;
+          # that id appearing in both places, with the deploy and the read hitting the same worker, is the
+          # evidence. Read whichever secret exists rather than failing on the name this file happens to use.
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
