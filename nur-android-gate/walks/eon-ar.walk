@@ -1,7 +1,8 @@
-# EON in Arabic: the discovery pass printed the Arabic entity screen on an ar-EG device. The platform's
-# notification dialog is granted before the launch by screens.sh, so no step answers a dialog that is not
-# there.
-shot eon-ar-01|لا كيانات|قائمة الكيانات عند أول تشغيل، من غير أي نافذة فوقها
-swipe up 400
+# EON in Arabic: the discovery pass printed the Arabic home on an ar-EG device. Same shape as the English
+# walk: the empty state is photographed only as the before, and the entity the walk creates is the after.
+shot eon-ar-01|لا يوجد أي كيان بعد|الصفحة الرئيسية في EON قبل إنشاء أي كيان
+tap إنشاء
+sleep 4
+type Northwind
 sleep 2
-shot eon-ar-02|EON|قوالب الكيانات الجاهزة في EON، بعد التمرير
+shot eon-ar-02|Northwind|الكيان بعد ما اتسمّى في نموذج الإنشاء

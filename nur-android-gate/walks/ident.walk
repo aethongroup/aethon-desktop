@@ -1,9 +1,11 @@
-# IDENT 2.2.31 opens on a local-first home: Workflows, Runs, Approvals, Sync, Backup, and "Local data ready.
-# Server sync is optional." There is no account form in this build, so the walk that used to fill "Your name /
-# Email / Password" has nothing to tap and stopped the 18 Dec run at its first step. This one works from the
-# home the discovery pass printed, and the starter workflow is the app's own way of putting real steps on a
-# canvas without a connection.
-shot ident-01|Your workflows|IDENT's home: workflows, runs and approvals on the device
+# IDENT 2.2.31 opens on a local-first home. Run 20 kept two frames, and the second one was named "the starter
+# workflow with its steps on the canvas" while it was the home list showing the workflow it had just made -
+# the marker ("trigger") was matched by the home's own explanatory line. The names below say what is on the
+# glass, and the canvas is reached by Edit.
+shot ident-01|Your workflows|IDENT's home: workflows, runs and approvals, all on the device
 tap Create a starter workflow
-sleep 8
-shot ident-02|trigger|The starter workflow the app built, with its steps on the canvas
+sleep 6
+shot ident-02|My first workflow|The workflow the app built, on its own row, with its step count
+tap Edit
+sleep 4
+shot ident-03|trigger|The workflow's steps on the canvas, opened for editing

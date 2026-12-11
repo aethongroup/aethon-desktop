@@ -1,13 +1,16 @@
-# PRISM 1.0.122 opens straight into a project editor with its settings panel open, and the media panel
-# carries "Add sample clip" - the app's own way of putting a real clip on the timeline without importing a
-# file into the emulator. Run 18's walk looked for a project list this build does not show.
-shot prism-01|PROJECT NAME|The studio, with the project's settings panel open
-tap Add sample clip
-sleep 4
-shot prism-02|Media|A sample clip on the timeline with the media panel open
-tap Text templates
-sleep 3
-shot prism-03|Text templates|PRISM's text templates over a project with a clip on it
-tap Export
+# PRISM 1.0.122 opens straight into a project editor that already carries a sample photo on the timeline,
+# with its settings panel open. Run 20's walk named the project and stopped: "Add sample clip" was in the
+# dump but not on the glass by the time it was tapped, and a tap that misses stops the walk. This one names
+# the project, puts the keyboard away, and opens the export panel, which is the screen a listing wants.
+shot prism-01|PROJECT NAME|The studio on a project that carries a sample photo on its timeline
+tap PROJECT NAME
+sleep 1
+clear
+type Launch film
+sleep 2
+key BACK
+sleep 2
+shot prism-02|Launch film|The project named, the clip still on the timeline
+tap EXPORT
 sleep 5
-shot prism-04|SPLIT INTO PARTS|The export panel with its output settings
+shot prism-03|SPLIT INTO PARTS|The export panel with its output settings over a real clip

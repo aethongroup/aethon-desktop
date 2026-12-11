@@ -1,7 +1,9 @@
-# Run 18's first EON frame was dropped because the platform's notification dialog sat over it. screens.sh
-# now grants that permission before the launch, so the walk starts on the app itself and no step answers a
-# dialog that is not there.
-shot eon-01|NO ENTITIES|The entity list on first launch, with no dialog over it
-swipe up 400
+# EON's home on first launch is an empty state (four zeroes and "No entities yet"), and an empty state is
+# not a store screen. So the walk makes the first entity the app asks for, names it, and photographs what it
+# becomes. Run 20's frames stopped at the empty list and its templates.
+shot eon-01|No entities yet|EON's home on first launch, before anything is created
+tap Create
+sleep 4
+type Northwind
 sleep 2
-shot eon-02|EON|EON's ready-made entity templates, reached by scrolling
+shot eon-02|Northwind|The entity named in EON's create form
