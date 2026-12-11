@@ -204,7 +204,7 @@ jobs:
           # the rebuild, so the check failed on a feed that was simply one version behind.
           bash tools/release/ask-feed-rebuild.sh
           sleep 5
-          RUN=$(gh run list --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
+          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
           echo "feed rebuild run: ${RUN:-none}"
           if [ -z "$RUN" ]; then
             echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."

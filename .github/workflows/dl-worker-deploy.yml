@@ -291,19 +291,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          before=$(gh run list --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
           gh workflow run downloads-page.yml --ref main
           echo "dispatched the page and feed regeneration"
           id=0
           for i in $(seq 1 30); do
             sleep 10
-            id=$(gh run list --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
             if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
           if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
           echo "page run $id"
           for i in $(seq 1 40); do
-            s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/success) break;;
               completed/*)
