@@ -300,73 +300,13 @@ jobs:
       # that only runs when HKCU has no InstallLocation.
       - name: Twenty first installs, each on a machine with nothing installed
         shell: pwsh
+        # The five-run wizard probe above installs, so from its second run it is an update, and an update never
+        # enters the branch that crashed a new user. This one is twenty true first installs, with the install,
+        # the registry keys it wrote and its uninstall entry removed between attempts. The loop lives in
+        # tools/release/first-install-probe.ps1 because three lanes need exactly it.
         run: |
-          $setup = "$PWD\CORTEX-Setup.exe"
-          if (-not (Test-Path $setup)) { Write-Host "FAIL: no CORTEX-Setup.exe to probe"; exit 1 }
-          Write-Host ("probe target: {0} {1} bytes sha256 {2}" -f $setup, (Get-Item $setup).Length, (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())
-          $labels = @("CORTEX","OMNIVERSE")
-          $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
-          $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
-          $programsRoot = "$env:LOCALAPPDATA\Programs"
-          $baselinePrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
-          $baselinePf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
-          $uninstallRoots = @(
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
-            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
-          )
-          function Clear-AppState {
-            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
-              if ($baselineHkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
-            }
-            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
-              if ($baselineHklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
-            }
-            foreach ($root in $uninstallRoots) {
-              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
-                if (-not $e -or -not ($e.PSObject.Properties.Name -contains 'DisplayName') -or -not $e.DisplayName) { continue }
-                foreach ($lab in $labels) { if ($e.DisplayName -like "*$lab*") { Remove-Item $e.PSPath -Recurse -Force -ErrorAction SilentlyContinue; break } }
-              }
-            }
-            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
-              if ($baselinePrograms -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-            }
-            foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
-              if ($baselinePf -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-            }
-          }
-          $rows = @()
-          $unmeasured = $false
-          for ($n = 1; $n -le 20; $n++) {
-            Clear-AppState
-            Start-Sleep -Seconds 1
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            $p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru
-            if (-not $p.WaitForExit(180000)) {
-              $p.Kill()
-              Write-Host ("attempt {0}: still running after 180 s and was killed - unmeasured, not a pass" -f $n)
-              $unmeasured = $true
-              break
-            }
-            $sw.Stop()
-            Start-Sleep -Seconds 1
-            $code = $p.ExitCode
-            $installed = @(Get-ChildItem $programsRoot -Recurse -Filter "CORTEX.exe" -ErrorAction SilentlyContinue).Count -gt 0
-            if (-not $installed) { $installed = @(Get-ChildItem $env:ProgramFiles -Recurse -Filter "CORTEX.exe" -ErrorAction SilentlyContinue).Count -gt 0 }
-            $fault = ''
-            $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
-            if ($ev) { foreach ($x in $ev) { if ($x.Message -match 'CORTEX|Payload|AethonSetup') { $fault = ($x.Message -split "`n")[0]; break } } }
-            $crashed = ($code -ne 0) -or ($fault -ne '')
-            $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; fault = $fault; crashed = $crashed }
-            Write-Host ("attempt {0}: exit {1}, {2} s, installed {3}{4}" -f $n, $code, [math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($fault) { ", fault $fault" } else { '' }))
-          }
-          Clear-AppState
-          $crashed = @($rows | Where-Object { $_.crashed })
-          $notInstalled = @($rows | Where-Object { -not $_.installed })
-          Write-Host ("attempts {0}, crashed {1}, did not install {2}" -f $rows.Count, $crashed.Count, $notInstalled.Count)
-          if ($unmeasured) { Write-Host "COULD-NOT-MEASURE: an attempt never finished, so these numbers are partial"; exit 3 }
-          if ($crashed.Count -gt 0) { Write-Host ("FAIL: {0} of {1} first installs failed; the first was attempt {2}" -f $crashed.Count, $rows.Count, $crashed[0].attempt); exit 1 }
-          if ($notInstalled.Count -gt 0) { Write-Host ("FAIL: {0} of {1} attempts exited cleanly but left no CORTEX.exe - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count); exit 1 }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer "$PWD\CORTEX-Setup.exe" -ExeName CORTEX.exe -ProductName CORTEX -Attempts 20
+          exit $LASTEXITCODE
       - name: GPU rescue (a dead GPU process restarts the app in software mode)
         uses: ./.github/actions/gpu-rescue
         with:
