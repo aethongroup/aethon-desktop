@@ -21,7 +21,6 @@ on:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
         default: ''
-    inputs:
       payload_tag:
         description: Payload release tag to build (for example lucide-payload-v784)
         required: true
