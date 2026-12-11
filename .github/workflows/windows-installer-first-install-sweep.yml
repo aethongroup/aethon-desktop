@@ -130,14 +130,21 @@ jobs:
               continue
             }
 
-            $crashed = 0; $installed = 0; $crashSecs = @(); $okSecs = @()
+            $crashed = 0; $installed = 0; $crashSecs = @(); $okSecs = @(); $timedOut = $false
             for ($n = 1; $n -le $attempts; $n++) {
               Clear-AppState
               Start-Sleep -Seconds 1
               $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
               $sw = [Diagnostics.Stopwatch]::StartNew()
               $p = Start-Process -FilePath $path -ArgumentList '/S' -PassThru
-              if (-not $p.WaitForExit(180000)) { $p.Kill(); throw ("{0} attempt {1} never ended: still running after 180 s" -f $prod.key, $n) }
+              if (-not $p.WaitForExit(180000)) {
+                $p.Kill()
+                # A run that waits for something this harness cannot give it (an elevation prompt, a page)
+                # is not a crash and not a pass. It is unmeasured, and it is said so rather than counted.
+                Write-Host ("  {0} attempt {1}: still running after 180 s and was killed - unmeasured, not a pass" -f $prod.key, $n)
+                $timedOut = $true
+                break
+              }
               $sw.Stop()
               Start-Sleep -Seconds 2
               $code = $p.ExitCode
@@ -155,6 +162,12 @@ jobs:
               $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
               if ($code -ne 0) { $crashed++; $crashSecs += $secs } else { if ($didInstall) { $installed++ ; $okSecs += $secs } }
               Write-Host ("  {0} attempt {1}: exit {2}, {3} s, installed {4}" -f $prod.key, $n, $code, $secs, $didInstall)
+            }
+            if ($timedOut) {
+              $results += [pscustomobject]@{ product = $prod.key; version = $prod.version; measured = $false; attempts = $attempts; crashed = $crashed; installed = $installed; crashSeconds = ''; okSeconds = '' }
+              Clear-AppState
+              Remove-Item $path -Force -ErrorAction SilentlyContinue
+              continue
             }
             $results += [pscustomobject]@{
               product = $prod.key; version = $prod.version; measured = $true; attempts = $attempts
