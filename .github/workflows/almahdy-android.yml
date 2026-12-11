@@ -82,6 +82,12 @@ on:
         required: false
         default: '1.0.21'
         type: string
+      # The three digests below are optional since 11 Dec 2026: empty, the run reads the store's own
+      # and pins itself to them. A branch cut BEFORE that change still carries the old copy of this
+      # workflow, and dispatching it without the three values fails with
+      #   HTTP 422: Required input 'page_md5' not provided
+      # which is not a broken workflow - it is an old branch. Rebase it onto main, or pass the three
+      # values, which anyone can get with curl and md5sum against the store.
       page_md5:
         description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
         required: false
