@@ -44,3 +44,43 @@ jobs:
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
         run: python3 tools/ci/lint-gate-rules.py
+
+  report-red:
+    # The receipt for this run, filed by this run.
+    #
+    # This used to be a separate workflow watching `workflow_run: completed`, so every gate run spawned a
+    # second run whether it was green or red - 106 of the 218 queued runs in this repository at 12:33Z on
+    # 11 Dec were that receipt. `needs` lists every job above so a red in any of them is seen; a job added
+    # without being listed is a red nobody reports, which is why tools/ci/check-reporter-needs.mjs fails
+    # when this list and the file disagree. This job reports a failure; the cancelled case has its own
+    # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
+    if: failure()
+    needs: [gate-rules]
+    uses: ./.github/workflows/gate-red-reaches-a-person.yml
+    with:
+      run_id: ${{ github.run_id }}
+      workflow_name: ${{ github.workflow }}
+      conclusion: failure
+      sha: ${{ github.sha }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
+  report-cancelled:
+    # The same receipt for a run that was cancelled rather than failed. The conclusion is a literal here
+    # because a job's `with:` block cannot see the `job` context; two callers with two literals is how the
+    # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
+    # says the run measured nothing instead of listing failures it did not have.
+    if: cancelled()
+    needs: [gate-rules]
+    uses: ./.github/workflows/gate-red-reaches-a-person.yml
+    with:
+      run_id: ${{ github.run_id }}
+      workflow_name: ${{ github.workflow }}
+      conclusion: cancelled
+      sha: ${{ github.sha }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
