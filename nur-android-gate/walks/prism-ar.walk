@@ -1,13 +1,9 @@
-# PRISM in Arabic: the discovery pass printed the editor in Arabic on an ar-EG device.
+# PRISM in Arabic: the discovery pass printed the editor in Arabic on an ar-EG device, and run 21 kept the
+# studio and the export panel there. Same three screens as the English walk.
 shot prism-ar-01|اسم المشروع|الاستوديو على مشروع فيه صورة تجريبية على المسار
-tap اسم المشروع
-sleep 1
-clear
-type Launch film
-sleep 2
-key BACK
-sleep 2
-shot prism-ar-02|Launch film|المشروع مسمّى، والمقطع لسه على المسار
 tap تصدير
 sleep 5
-shot prism-ar-03|تقسيم إلى أجزاء|لوحة التصدير مع إعدادات المخرجات
+shot prism-ar-02|تقسيم إلى أجزاء|لوحة التصدير مع إعدادات المخرجات
+tap قوالب النص
+sleep 3
+shot prism-ar-03|قوالب النص|قوالب النص فوق مشروع فيه مقطع

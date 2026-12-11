@@ -165,6 +165,14 @@ shot_keep() { # name | marker | one line
   fi
   shot "$name"; window_dump "$name"
   local MARK_OK=1
+  # A system dialog is not the app: run 21 kept a LUCID frame named "a conversation with a real answer" that
+  # was the microphone permission dialog over the chat, with the keyboard up. Nothing the platform draws goes
+  # into a set, whatever the marker says.
+  if grep -qE 'permissioncontroller|GrantPermissionsActivity|com.android.systemui' "ev/$name.txt" 2>/dev/null; then
+    MARK_OK=0
+    echo "  DROPPED $name: a system dialog is on the glass, not the app. What it says: $(tr '\n' '|' < "ev/$name.txt" | cut -c1-200)"
+  fi
+  local MARK_OK=1
   if [ -n "$want_present" ] && ! grep -qiF -- "$want_present" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
   if [ -n "$want_absent" ] && grep -qiF -- "$want_absent" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
   if [ "$MARK_OK" = 1 ]; then
@@ -215,6 +223,14 @@ echo "=== launching $APP"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || \
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 12
+# Run 21 photographed the launcher instead of IDENT: the launch had not taken and the first look found a
+# drawn screen, which is all wait_drawn asks for. A screen that belongs to another package is not this app
+# drawing, so the app is started again, once, before anything is claimed about it.
+if ! adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+  echo "  the launch did not take: focus is $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 8
+fi
 if wait_drawn 00-launch 6; then
   echo "  the page drew: $(node_count ev/00-launch.xml) labelled node(s)"
 else
