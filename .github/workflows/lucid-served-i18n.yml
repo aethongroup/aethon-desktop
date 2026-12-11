@@ -19,6 +19,12 @@ on:
       - 'tools/release/i18n-english-words.mjs'
       - 'tools/release/i18n-english-words.baseline.json'
       - 'tools/release/i18n-english-words-common.mjs'
+      - 'tools/release/i18n_invariant_sweep.mjs'
+      - 'tools/release/i18n-invariant-tokens.json'
+      - 'prism/desk-src/app/i18n/**'
+      - 'cortex/desk-src/app/i18n/**'
+      - 'cortex/site-src/public/i18n/**'
+      - 'forge-site/i18n/**'
       - '.github/workflows/lucid-served-i18n.yml'
 
 jobs:
@@ -43,6 +49,43 @@ jobs:
           node-version: '22'
       - name: No pack holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --selftest
+      # Two invariants that no shape gate can see, because the cell is still not English, still carries
+      # the right key and still parses: a product name translated into another script (ORION as オリオン),
+      # and a placeholder inlined as a literal ("Files is in {v1} with {v3}: {v2}" written as "... met 1
+      # item: ..."). The fleet packs shipped 95 of the second kind on 2026-12-11. This sweep reads every
+      # cell of every pack in this tree, so it is where both belong.
+      - name: Every pack keeps its names Latin and its placeholders intact
+        run: node tools/release/i18n_invariant_sweep.mjs
+      # A green that cannot go red is decoration: plant a dropped placeholder in a real pack and the sweep
+      # has to name the cell and exit non-zero, or the gate above is a decoration too.
+      - name: The sweep must go red on a planted dropped placeholder
+        shell: bash
+        run: |
+          set -e
+          F=prism/desk-src/app/i18n/de.json
+          cp "$F" /tmp/de.json.bak
+          python3 - "$F" <<'PY'
+          import json, re, sys
+          p = sys.argv[1]
+          d = json.load(open(p))
+          for k, v in d.items():
+              if isinstance(v, str) and re.search(r'\{[A-Za-z0-9_]{1,20}\}', k) and re.search(r'\{[A-Za-z0-9_]{1,20}\}', v):
+                  d[k] = re.sub(r'\{[A-Za-z0-9_]{1,20}\}', '1', v, count=1)
+                  print('planted a dropped placeholder in: ' + k)
+                  break
+          json.dump(d, open(p, 'w'), ensure_ascii=False)
+          PY
+          set +e
+          node tools/release/i18n_invariant_sweep.mjs > /tmp/sweep-control.log 2>&1
+          RC=$?
+          set -e
+          cp /tmp/de.json.bak "$F"
+          if [ $RC -eq 0 ]; then
+            echo "::error::the sweep passed with a placeholder dropped, so it cannot catch one"
+            cat /tmp/sweep-control.log; exit 1
+          fi
+          echo "the sweep went red on a planted dropped placeholder, as it must"
+          tail -3 /tmp/sweep-control.log
       # The site is served from this checkout. The packs, i18n.js, app.js and i18n-src.json are static
       # files under lucid-web/, so this hands the gate the same bytes production hands a browser without
       # spending the shared free plan's Function quota on every run - ten pack fetches a run took every

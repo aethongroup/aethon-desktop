@@ -37,7 +37,7 @@ const PRODUCTS = [
   ['FORGE site', 'forge-site/i18n'],
 ];
 const findings = [];
-let cells = 0, packs = 0;
+let cells = 0, packs = 0, phCells = 0;
 for (const [product, dir] of PRODUCTS) {
   if (!fs.existsSync(dir)) continue;
   for (const f of fs.readdirSync(dir)) {
@@ -60,15 +60,32 @@ for (const [product, dir] of PRODUCTS) {
       else findings.push({ product, locale: code, key, kind: 'recased', recased, value });
       if (fix) { /* a locale string that dropped a name cannot be repaired by guessing: it is recorded, not written */ }
     }
+    /* Placeholders are the other invariant: a translated cell carries exactly the tokens its English key
+       carries, same set, same count, nothing renamed. On 2026-12-11 the fleet packs shipped 95 cells that
+       inlined the count as a numeral ("Files is in {v1} with {v3}: {v2}" -> "Lêers is in {v1} met 1 item:
+       {v2}"), which no shape check can see because the string is still not English and still has the right
+       key. A cell that drops or invents a placeholder is broken in every language, so it fails here too -
+       this sweep is the only pass that already reads every cell of every pack in this tree. */
+    const tok = (s) => (String(s).match(/\{[A-Za-z0-9_]{1,20}\}/g) || []).sort().join(',');
+    for (const [key, value] of Object.entries(pack)) {
+      if (typeof value !== 'string' || !value.trim()) continue;
+      const want = tok(key), have = tok(value);
+      if (!want && !have) continue;
+      phCells++;
+      if (want !== have) findings.push({ product, locale: code, key, kind: 'placeholder-mismatch', want, have, value });
+    }
     if (fix && changed) fs.writeFileSync(file, JSON.stringify(pack, null, /^\{\n/.test(fs.readFileSync(file, 'utf8')) ? 1 : 0) + '\n');
   }
 }
 const changed = findings.filter((x) => x.kind === 'lost-name');
+const phBad = findings.filter((x) => x.kind === 'placeholder-mismatch');
 console.log(`invariant sweep: ${tokens.length} invariant name(s) checked in ${packs} pack(s)`);
 const recased = findings.filter((x) => x.kind === 'recased');
 console.log(`  ${changed.length} value(s) lost a name that must survive, in ${new Set(changed.map((x) => x.product + '/' + x.locale)).size} pack(s)`);
 console.log(`  ${recased.length} value(s) keep the name but not its capitals (sentence-initial "Prism") - typography, reported apart, not a defect`);
 
+console.log(`  ${phBad.length} of ${phCells} cell(s) carry a different set of placeholders than their English key`);
+for (const x of phBad.slice(0, 20)) console.log(`  ${x.product}/${x.locale} placeholders want [${x.want}] have [${x.have}]: "${x.key.slice(0, 36)}" -> "${String(x.value).slice(0, 36)}"`);
 for (const x of changed.slice(0, 20)) console.log(`  ${x.product}/${x.locale} lost ${x.lost.join(",")}: "${x.key.slice(0, 36)}" -> "${String(x.value).slice(0, 36)}"`);
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ tokens, findings }, null, 1));
-process.exit(changed.length && !fix ? 1 : 0);
+process.exit((changed.length || phBad.length) && !fix ? 1 : 0);
