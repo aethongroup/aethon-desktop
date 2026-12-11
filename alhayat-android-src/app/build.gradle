@@ -18,11 +18,18 @@ android {
         applicationId 'com.datum.alhayat'
         minSdk 21
         targetSdk 33
-        // Stamped by the publish run, with the values the last published build carried as the
-        // fallback so a local build still produces something a phone will take. The run refuses
-        // to publish unless the APK's own identity names the same version it asked for.
-        versionCode (System.getenv('AH_VERSION_CODE') ?: '16').toInteger()
-        versionName (System.getenv('AH_VERSION_NAME') ?: '2.5')
+        // Stamped by build-apk.sh from the page's own build stamp, passed in as -P properties.
+        // There is no default on purpose: a gradle project that quietly falls back to a version is
+        // how a 2.5 row outlived a 2.6.14 installer. A build that cannot say which version it is
+        // stops here instead of producing something that looks fine.
+        def ahCode = (project.findProperty('ahVersionCode') ?: System.getenv('AH_VERSION_CODE') ?: '').toString().trim()
+        def ahName = (project.findProperty('ahVersionName') ?: System.getenv('AH_VERSION_NAME') ?: '').toString().trim()
+        if (!ahCode || !ahName) {
+            throw new GradleException('refusing to build: ahVersionCode and ahVersionName were not passed. ' +
+                'build-apk.sh derives them from the page stamp and passes them with -P; nothing here defaults.')
+        }
+        versionCode ahCode.toInteger()
+        versionName ahName
     }
 
     // The signing identity is for life: Android only installs an update over itself with the same

@@ -76,5 +76,13 @@ print('build identity: ' + json.dumps(ident, sort_keys=True))
 print('embedded page: %d bytes sha256 %s' % (len(raw), ident['payload']))
 PY
 
+# The same derivation the identity used, passed to gradle as properties. One source, two
+# readers: if these ever disagree the build fails rather than picking one.
+ROOT="$(cd "$HERE/.." && pwd)"
+read -r AH_VC AH_VN <<VER
+$("$ROOT/tools/apk-version.sh" "$PAGE")
+VER
+echo "gradle: -PahVersionCode=$AH_VC -PahVersionName=$AH_VN"
+
 cd "$HERE"
-exec "${GRADLE:-gradle}" --no-daemon -q assembleRelease "$@"
+exec "${GRADLE:-gradle}" --no-daemon -q -PahVersionCode="$AH_VC" -PahVersionName="$AH_VN" assembleRelease "$@"
