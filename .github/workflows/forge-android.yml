@@ -103,6 +103,17 @@ jobs:
           echo "VERSION=$VN" >> "$GITHUB_ENV"
           echo "VCODE=$VC" >> "$GITHUB_ENV"
 
+      # One second here, before anything is built. On 11 Dec the manifest carried versionCode 27 for
+      # versionName 1.0.27: the build, the read-back, the install and the device gate all ran green, and
+      # the number was refused only at the publish step, so a hand-written code cost the whole run. The
+      # same check still runs on the built APK at publish, because that is the artifact a phone
+      # installs; this one is the cheap first look at the number a person typed into the tree.
+      - name: The manifest's versionCode is the one its versionName derives to
+        shell: bash
+        run: |
+          set -e
+          python3 tools/check-versioncode.py --manifest forge-android-src/AndroidManifest.xml
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

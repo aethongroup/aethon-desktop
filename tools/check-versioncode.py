@@ -162,6 +162,24 @@ def read_apk(path):
     raise ValueError("%s has no manifest element" % path)
 
 
+def read_manifest(path):
+    """package, versionCode and versionName out of a source AndroidManifest.xml, before any build.
+
+    The same three facts --apk reads from the built APK, so the check that runs before the build is
+    the same check rather than a second implementation that can disagree with it. This exists because
+    on 11 Dec a manifest carrying versionCode 27 for versionName 1.0.27 passed the build, the read-back,
+    the install and the device gate, and was refused only at the publish step: a one-second check at
+    the top of the workflow would have cost nothing and saved the run.
+    """
+    import xml.etree.ElementTree as ET
+    root = ET.parse(path).getroot()
+    if root.tag != "manifest":
+        raise ValueError("%s has no <manifest> element" % path)
+    a = root.attrib
+    ns = "{http://schemas.android.com/apk/res/android}"
+    return a.get("package"), a.get(ns + "versionCode"), a.get(ns + "versionName")
+
+
 def record(path, package, code):
     """Raise this package's floor. Never lowers it."""
     floors, schemes, general = read_floors(path)
@@ -205,13 +223,15 @@ def main(argv=None):
     ap.add_argument("--apk", help="the APK whose own manifest is read: package, versionCode, versionName")
     ap.add_argument("--version", help="versionName the build must carry")
     ap.add_argument("--package", help="applicationId, when there is no --apk to read it from")
+    ap.add_argument("--manifest", help="read package, versionName and versionCode from a source AndroidManifest.xml")
     ap.add_argument("--gradle", help="read versionName and versionCode from this build.gradle")
     ap.add_argument("--floor", default="tools/published-versioncode.txt",
                     help="file holding the last published versionCode, per package")
     ap.add_argument("--record", action="store_true",
                     help="after a pass, raise this package's floor to the code just verified")
     args = ap.parse_args(argv)
-    for given, what in ((args.apk, "the APK to read"), (args.gradle, "the build.gradle to read")):
+    for given, what in ((args.apk, "the APK to read"), (args.manifest, "the AndroidManifest.xml to read"),
+                        (args.gradle, "the build.gradle to read")):
         if given:
             require_path(given, what)
     require_path(args.floor, "the floor file")
@@ -228,6 +248,13 @@ def main(argv=None):
                 raise ValueError("%s does not carry package, versionCode and versionName" % args.apk)
             code = int(code)
             print("APK %s: %s versionName %s versionCode %d" % (args.apk, package, version, code))
+        elif args.manifest:
+            package, code, version = read_manifest(args.manifest)
+            if code is None or version is None or package is None:
+                raise ValueError("%s does not carry package, versionCode and versionName" % args.manifest)
+            code = int(code)
+            print("manifest %s: %s versionName %s versionCode %d"
+                  % (args.manifest, package, version, code))
         elif args.gradle:
             version, code, package = read_gradle(args.gradle)
             if package:
@@ -236,7 +263,7 @@ def main(argv=None):
             version = args.version.strip()
             package = args.package
         else:
-            ap.error("give --apk, --gradle or --version")
+            ap.error("give --apk, --manifest, --gradle or --version")
         if package is None:
             # Without an APK there is no package to look a per-package floor up by. Only the general
             # floor can apply, and saying so is better than silently using somebody else's number.
@@ -291,6 +318,8 @@ def main(argv=None):
 def self_test():
     """Planted cases for the floor rule, including the one that shipped the EON gap."""
     import tempfile, os
+    import contextlib
+    import io
     bad = []
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, "floors.txt")
@@ -338,13 +367,30 @@ def self_test():
             bad.append("the red on a mismatched code does not name the derivation that produced the number")
         if problems and FORMULAS["minor100"] in problems[0]:
             bad.append("the red on a mismatched code names the other derivation")
+        # The pre-build path, in both directions, from a real manifest file: the number the name
+        # derives to passes, and the hand-written one that cost a run on 11 Dec fails by name.
+        m = os.path.join(d, "AndroidManifest.xml")
+        head = ('<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android='
+                '"http://schemas.android.com/apk/res/android" package="com.example.known" ')
+        for code, want_rc in (("10027", 0), ("27", 1)):
+            with open(m, "w", encoding="utf-8") as fh:
+                fh.write(head + 'android:versionCode="%s" android:versionName="1.0.27">\n</manifest>\n' % code)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(["--manifest", m, "--floor", f])
+            out = buf.getvalue()
+            if rc != want_rc:
+                bad.append("a manifest carrying versionCode %s for 1.0.27 exited %d, wanted %d"
+                           % (code, rc, want_rc))
+            if want_rc == 1 and "10027" not in out:
+                bad.append("the red on a hand-written code does not name the number the name derives to")
     if bad:
         print("SELF-TEST FAILED")
         for b in bad:
             print("  " + b)
         return 1
-    print("self-test: 11 cases, 0 failed (unrecorded package fails closed, and a red names the "
-          "derivation that produced the number)")
+    print("self-test: 13 cases, 0 failed (unrecorded package fails closed, a red names the derivation "
+          "that produced the number, and the pre-build manifest path fails a hand-written code)")
     return 0
 
 
