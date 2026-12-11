@@ -111,17 +111,65 @@ case "$RECT" in
   *'"found":true'*) ;;
   *) echo "FAIL: the Quran index has no row that opens a surah, so a person cannot reach a reading screen at all. That is a finding about the app."; exit 1 ;;
 esac
+# getBoundingClientRect is viewport-relative, so a row below the fold reports a y past the bottom of the
+# screen. Run 48786231458 read y=5130 and tapped it on a screen that is not that tall, so the tap landed
+# on nothing. Scroll the row to the middle of the viewport and read the rect again, so the coordinate the
+# tap uses is one a person could actually touch.
+echo "device screen: $(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: //p')"
+probe "(function(){
+  var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
+    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
+  });
+  if(!rows.length) return 'no row to scroll to';
+  rows[0].scrollIntoView({block:'center'});
+  return 'scrolled to the row';
+})()" >/dev/null 2>&1 || true
+sleep 2
+RECT=$(probe "(function(){
+  var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
+    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
+  });
+  if(!rows.length) return JSON.stringify({found:false, why:'the row was gone after the scroll'});
+  var r=rows[0].getBoundingClientRect();
+  return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), top:Math.round(r.top), bottom:Math.round(r.bottom), label:(rows[0].textContent||'').trim().slice(0,30)});
+})()") || exit 3
+printf '%s\n' "$RECT"
+case "$RECT" in
+  *'"found":true'*) ;;
+  *) echo "COULD-NOT-RUN: the first surah's row could not be put back in view after the scroll, so there was no coordinate to tap. Nothing here is a verdict about the app."; exit 3 ;;
+esac
 TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['x'],d['y'])")
 echo "tapping the first surah at $TX"
 adb shell input tap $TX || echo "NOTE: the tap did not register"
 sleep 5
-READING='{"opened":true,"by":"tap"}' 
+
+# Whether the tap opened a reading screen is asked, not assumed. Run 48786231458 printed
+# {"opened":true,"by":"tap"} from a literal in this file - a pass this script granted itself - and the
+# screen it never looked at was the index. So: is the app still running, and what is on it now.
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$PID" ]; then
+  echo "--- the app's process is gone after the tap; what the system said about it:"
+  adb logcat -d -v brief 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime|am_kill|lowmemorykiller|Process com.aethon.nur" | tail -40 || true
+  if adb logcat -d -v brief 2>/dev/null | grep -q "FATAL EXCEPTION"; then
+    echo "FAIL: tapping the first surah takes the app down - a fatal exception is in the log above. The reading screen is unreachable because the process dies opening it. That is a finding about the app."
+    exit 1
+  fi
+  echo "COULD-NOT-RUN: the app's process was gone after the tap and no fatal exception is in the log, so the system ended it (the kill lines above say how). The reading screen was never measured, and nothing here is a verdict about the app."
+  exit 3
+fi
+echo "--- what the reading screen is"
+READING=$(probe "(function(){
+  var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
+    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
+  });
+  return JSON.stringify({stillIndex:rows.length>0, rows:rows.length, audio:(document.querySelector('audio')||{}).src||null, text:(document.body.innerText||'').slice(0,500)});
+})()") || exit 3
 printf '%s\n' "$READING"
 case "$READING" in
-  *'"opened":true'*) ;;
-  *) echo "FAIL: the Quran index has no row that opens a surah, so a person cannot reach a reading screen at all. That is a finding about the app."; exit 1 ;;
+  *'"stillIndex":false'*) ;;
+  *) echo "FAIL: the tap on the first surah left the Quran index on screen ($(printf '%s' "$READING" | cut -c1-160)), so a person cannot open a reading screen and the reciter chip on it cannot be reached. That is a finding about the app."; exit 1 ;;
 esac
-sleep 4
+sleep 2
 
 echo "--- what the reading screen exposes"
 RSTATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),chips:[...document.querySelectorAll('button,[role=button],[role=combobox],a,div[class*=chip],span[class*=chip]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,50),reciters:(window.MK_RECITERS?(Array.isArray(window.MK_RECITERS)?window.MK_RECITERS:Object.keys(window.MK_RECITERS)):null)})") || exit 3

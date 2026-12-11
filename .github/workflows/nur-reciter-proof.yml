@@ -89,10 +89,15 @@ jobs:
             # The emulator action runs this script with /bin/sh, so no bash-only syntax: PIPESTATUS
             # is a bash array and dash rejects it outright (run 48750832805 died on exactly that,
             # after the page had already been asked).
-            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" > ev/reciter-proof.txt 2>&1
-            rc=$?
+            # `cmd; rc=$?` does not survive this step's set -e: run 48786231458 died on the proof's exit 3
+            # and the screenshot, the cat and the logcat below never ran, so the one run that needed
+            # evidence kept none. `|| rc=$?` is the form that keeps the shell alive to collect it.
+            rc=0
+            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" > ev/reciter-proof.txt 2>&1 || rc=$?
             cat ev/reciter-proof.txt
             adb exec-out screencap -p > ev/02-after-choice.png || true
+            adb shell pidof com.aethon.nur > ev/pid-after.txt 2>&1 || true
+            adb logcat -d -v brief > ev/logcat.txt 2>&1 || true
             echo "reciter-proof exit $rc"
             exit $rc
       - name: Keep the evidence
