@@ -39,6 +39,11 @@ jobs:
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route reads the feed once and never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      # The duplicate-draft bug, as a test: a read that failed must never come back as "no release".
+      # It failed on the code before the fix - 404 no_release on a feed whose second page 403'd - and
+      # passes after, which is the only reason to believe the fix.
+      - name: A refused read fails the route instead of rendering an empty feed
+        run: node tests/dl-refusal.mjs
       - name: A name alone is never a selection
         # Two releases can carry the same file name with different bytes. The tag has to be in the
         # selection, in the cache and in every generated static rule, or a route picks by filename.

@@ -798,6 +798,14 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "not_available", product: product, os: os, repo: repo, prefixes: prefixes, unpublished: c.unpublished,
       message: product + " has no published " + os + " build: its newest tag " + u.tag + " is a " + u.kind + ", and this route publishes neither drafts nor prereleases" }, 404);
   }
+  // A read that failed is not a read that found nothing. c.feedError means the release list could not
+  // be read at all - a 403, a 500, a refusal - and without this the route answered "no tag with these
+  // prefixes exists" for a product whose tags nobody had managed to look at. That sentence is a
+  // verdict about the product, and on 2026-12-11 it was the sentence that made a duplicate draft.
+  if (c.feedError) {
+    return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes,
+      failures: c.failures, feed_error: c.feedError }, 502);
+  }
   var anyTags = (c.tagCount > 0) || prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
   if (!c.failures.length && !anyTags) {
     return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
@@ -813,7 +821,13 @@ function rowFor(origin, repo, prod, pl, c) {
   if (retired) return { error: "no_asset", retired: true, message: retired };
   var prefixes = prefixesFor(PRODUCTS[prod], pl);
   if (!prefixes) return null;
-  if (c.failures.length && !c.list.length) return { error: "lookup_failed" };
+  // A refusal is not a verdict. If any part of this product's read failed, the row may not answer
+  // "no_release": the release it is looking for may be on the page that could not be fetched, and a
+  // 403 rendered as "no release" is how a duplicate draft gets made (2026-12-11). The whole-list case
+  // was already refused; a partly-read list was not, and it is the same lie with better manners.
+  if (c.feedError || c.failures.length) {
+    return { error: "lookup_failed", failures: c.failures, feed_error: c.feedError || null };
+  }
   // counts[pre] counts every tag the prefix has, published or not, so it cannot answer "is there a
   // published row for this product". The published list can.
   var haveTag = prefixes.some(function (pre) {

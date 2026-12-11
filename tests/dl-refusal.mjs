@@ -1,0 +1,84 @@
+// A refused read must fail the route, never render as "no release".
+//
+// The bug this exists for: on 2026-12-11 the account's API quota ran out, a release read came back
+// 403, and the answer that reached a caller was indistinguishable from a product that has published
+// nothing - which is how a duplicate draft got made. The worker already refuses when the whole list is
+// empty; what it did not do is refuse when the list is PARTLY read. A first page that answers and a
+// second that 403s is still a read that failed, and a row built from it can say "no release" about a
+// release that is on the page nobody could fetch.
+//
+// Two cases, and the second is the one that must be able to fail:
+//   complete  - the feed reads cleanly and carries no Nur release -> no_release, which is a verdict.
+//   partial   - page one answers, page two 403s with the quota spent -> a refusal, not a verdict.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const SRC = 'tools/release/datum-dl-worker/worker.js';
+const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((name) => ({ name, size: 1, digest: 'sha256:' + '0'.repeat(64) })) });
+// One page of releases that has nothing of Nur's in it, so the complete case has an honest no_release.
+const FEED = [rel('cortex-desktop-v5.85.0', ['CORTEX-Setup-5.85.0.exe'], '2026-12-08T13:40:00Z')];
+
+let mode = 'complete';
+globalThis.fetch = async (input) => {
+  const u = new URL(typeof input === 'string' ? input : input.url);
+  const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
+  if (u.pathname.endsWith('/releases')) {
+    const page = Number(u.searchParams.get('page') || '1');
+    if (mode === 'partial' && page >= 2) {
+      // Exactly the shape the quota refusal has: 403 with the remaining count at zero and a reset far
+      // enough away that waiting inside this request cannot help.
+      return json({ message: 'API rate limit exceeded' }, 403, {
+        'x-ratelimit-remaining': '0',
+        'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 3600),
+      });
+    }
+    // A full page on page one so the walk goes on to page two, which is where the refusal lives.
+    const body = page === 1 ? FEED.concat(new Array(99).fill(FEED[0]).map((r, i) => rel('cortex-desktop-v5.8' + i + '.0', ['CORTEX-Setup-5.8' + i + '.0.exe'], '2026-12-0' + ((i % 8) + 1) + 'T13:40:00Z'))) : [];
+    return json(body);
+  }
+  if (u.pathname.includes('/git/matching-refs/tags/')) return json([]);
+  if (u.pathname.includes('/releases/tags/')) return json({ message: 'Not Found' }, 404);
+  return json({ message: 'not stubbed: ' + u.href }, 500);
+};
+const store = new Map();
+globalThis.caches = {
+  default: {
+    match: async (key) => { const k = typeof key === 'string' ? key : key.url || String(key); return store.has(k) ? new Response(store.get(k), { headers: { 'content-type': 'application/json' } }) : undefined; },
+    put: async (key, res) => { const k = typeof key === 'string' ? key : key.url || String(key); store.set(k, await res.text()); },
+  },
+};
+
+const tmp = path.join(os.tmpdir(), 'dl-refusal-' + process.pid + '.mjs');
+fs.writeFileSync(tmp, fs.readFileSync(SRC, 'utf8'));
+const worker = (await import('file://' + tmp)).default;
+
+let failures = 0;
+const ok = (cond, what) => { console.log((cond ? 'PASS: ' : 'FAIL: ') + what); if (!cond) failures++; };
+const call = async (url) => {
+  const res = await worker.fetch(new Request(url), {}, { waitUntil() {} });
+  let body = null;
+  try { body = await res.json(); } catch { body = null; }
+  return { status: res.status, body };
+};
+
+// 1. A clean read that carries no Nur release is a verdict, and it must still be one.
+mode = 'complete';
+const clean = await call('https://dl.test/version/nur/android');
+ok((clean.status === 404 || clean.status === 200) && clean.body && clean.body.error === 'no_release',
+  'a clean feed with no Nur release answers no_release (status ' + clean.status + ', error ' + (clean.body && clean.body.error) + ')');
+
+// 2. The same route with a feed that could only be partly read must refuse.
+mode = 'partial';
+// The edge cache holds the clean read from case 1; a refused read is the thing under test, so the
+// cache is cleared rather than left to answer for a fetch that must happen.
+store.clear();
+const partial = await call('https://dl.test/version/nur/android');
+const refused = partial.status >= 500 || (partial.body && /lookup_failed|feed_unreadable/.test(String(partial.body.error)));
+ok(refused,
+  'a partly-read feed refuses the route instead of answering no_release (status ' + partial.status + ', error ' + (partial.body && partial.body.error) + ')');
+
+fs.unlinkSync(tmp);
+console.log(failures ? 'FAIL: ' + failures + ' case(s)' : 'PASS: a refusal is not a verdict');
+process.exit(failures ? 1 : 0);
