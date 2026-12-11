@@ -915,6 +915,18 @@ jobs:
           cat probe/*.log
           grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/*.log \
             || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
+          # Which instrument produced this result, printed beside it. Two of this probe's sentences were
+          # wrong on 11 December - forty real installs reported as none, and a version it could not read
+          # reported from a reader that assumed where the archive header started - and both read like
+          # facts about a product. A log that does not name its instrument is a number from "the probe",
+          # which is not a thing that can be re-read later; the runs before the signature existed are
+          # recorded by commit in tools/release/known-issues.md instead.
+          instrument=$(grep -m1 '^instrument: ' probe/*.log || true)
+          if [ -n "$instrument" ]; then
+            echo "probe instrument: ${instrument#instrument: }"
+          else
+            echo "NOTE: this probe log carries no instrument line - it was written by a probe older than the signature, so which script produced these numbers is not recorded in the log"
+          fi
           echo "probe result held: every attempt installed and none crashed"
       # A release may not go public while one of its platform legs did not measure. This job runs with
       # always() so a leg that never started is still accounted for, and the probe gate above only knows
