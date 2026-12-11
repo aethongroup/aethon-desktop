@@ -373,6 +373,12 @@ html[data-theme="light"] .code-block{background:rgba(0,0,0,.045)}
 
 /* Toasts */
 .toasts{position:fixed;bottom:calc(18px + var(--sab));inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:90;pointer-events:none}
+.folder-edit{display:inline-flex;align-items:center;gap:2px}
+.icon-btn.xs{width:26px;height:26px;min-width:26px;padding:0;font-size:12px;line-height:1;opacity:.75}
+.icon-btn.xs:hover{opacity:1}
+.folder-chip.folder-add{font-weight:700;letter-spacing:.02em}
+.toast-act{display:flex;align-items:center;gap:12px}
+.toast-btn{background:transparent;border:0;color:var(--btn1);font-weight:700;font-size:13px;padding:2px 4px;cursor:pointer}
 .toast{background:color-mix(in srgb,var(--bg2) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:12.5px;box-shadow:var(--shadow);animation:rise .2s ease both}
 
 [hidden]{display:none !important}
