@@ -44,6 +44,10 @@ else {
   } catch (e) { bad('brands.source ' + brandSrc + ' does not parse (' + e.message + ')'); }
 }
 
+/* ---- feature names: a name is a name, listed where the ruling is ---- */
+const featureNames = ((rule.feature_names && rule.feature_names.names) || []).filter((x) => typeof x === 'string' && x.trim());
+if (rule.feature_names && !featureNames.length) bad('feature_names is present but lists no names; remove the section rather than leaving it blank');
+
 /* ---- identifiers: a token is a token ---- */
 const hasPlaceholder = (s) => /\{\s*[A-Za-z0-9_.]+\s*\}|%\d*\$?[sdif]/.test(s);
 const tokens = (rule.identifiers && rule.identifiers.tokens) || [];
@@ -68,6 +72,7 @@ const claim = (s, where) => {
   else seen.set(key, where);
 };
 brandNames.forEach((n) => claim(n, 'a brand'));
+featureNames.forEach((n) => claim(n, 'a feature name'));
 tokens.forEach((t) => claim(t, 'an identifier'));
 examples.forEach((e) => claim(e, 'a placeholder sentence'));
 
@@ -75,15 +80,16 @@ examples.forEach((e) => claim(e, 'a placeholder sentence'));
    everywhere. The check above catches it by name. This one catches the other direction: a token that is a
    brand name with different casing is the same word. */
 for (const t of tokens) {
-  const hit = brandNames.find((b) => b.toLowerCase() === t.toLowerCase());
-  if (hit) bad(JSON.stringify(t) + ' is both an identifier and the brand ' + JSON.stringify(hit));
+  const hit = [...brandNames, ...featureNames].find((b) => b.toLowerCase() === t.toLowerCase());
+  if (hit) bad(JSON.stringify(t) + ' is both an identifier and the name ' + JSON.stringify(hit));
 }
 
 if (json) {
-  console.log(JSON.stringify({ ok: problems.length === 0, brands: brandNames.length, identifiers: tokens.length, placeholder_examples: examples.length, problems }, null, 1));
+  console.log(JSON.stringify({ ok: problems.length === 0, brands: brandNames.length, feature_names: featureNames.length, identifiers: tokens.length, placeholder_examples: examples.length, problems }, null, 1));
 } else {
   console.log('rule file: ' + RULE);
   console.log('  brands from ' + brandSrc + ': ' + brandNames.length + ' name(s)');
+  console.log('  feature names: ' + featureNames.length + (featureNames.length ? ' (' + featureNames.join(', ') + ')' : ''));
   console.log('  identifiers: ' + tokens.length + ' (' + tokens.join(', ') + ')');
   console.log('  placeholder examples: ' + examples.length);
   for (const p of problems) console.log('  FAIL ' + p);

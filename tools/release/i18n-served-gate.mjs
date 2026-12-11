@@ -161,13 +161,18 @@ function readsAsOtherLanguage(code, pack) {
  * The instrument is the one that already exists (i18n_english_identical.mjs + its allowlist), pointed at the
  * served packs instead of a second list with the same question. */
 const STAYS = (() => { try { return JSON.parse(readFileSync('tools/release/i18n-stays-english.json', 'utf8')); } catch { return null; } })();
-const STAYS_BRANDS = (() => {
+/* Names, from both places the rule file names them: the product names in i18n-invariant-tokens.json (one list,
+   not a second copy) and the feature names ruled in the rule file itself. */
+const STAYS_NAMES = (() => {
   const out = new Set();
-  if (!STAYS || !STAYS.brands || !STAYS.brands.source) return out;
-  try {
-    const src = JSON.parse(readFileSync(STAYS.brands.source, 'utf8'));
-    for (const k of (STAYS.brands.source_keys || [])) for (const v of (src[k] || [])) if (typeof v === 'string') out.add(v.toLowerCase());
-  } catch { /* a missing brand list is reported by i18n-stays-english.mjs, not silently exempted here */ }
+  if (!STAYS) return out;
+  if (STAYS.brands && STAYS.brands.source) {
+    try {
+      const src = JSON.parse(readFileSync(STAYS.brands.source, 'utf8'));
+      for (const k of (STAYS.brands.source_keys || [])) for (const v of (src[k] || [])) if (typeof v === 'string') out.add(v.toLowerCase());
+    } catch { /* a missing brand list is reported by i18n-stays-english.mjs, not silently exempted here */ }
+  }
+  for (const v of ((STAYS.feature_names && STAYS.feature_names.names) || [])) if (typeof v === 'string') out.add(v.toLowerCase());
   return out;
 })();
 const STAYS_TOKENS = new Set(((STAYS && STAYS.identifiers && STAYS.identifiers.tokens) || []).map((t) => String(t).toLowerCase()));
@@ -180,7 +185,7 @@ export function identicalCells(code, pack, asked) {
     const v = String(pack[k]).trim();
     if (v !== String(k).trim()) continue;
     const lower = v.toLowerCase();
-    const why = STAYS_BRANDS.has(lower) ? 'brand'
+    const why = STAYS_NAMES.has(lower) ? 'name'
       : STAYS_TOKENS.has(lower) ? 'identifier'
         : (RULINGS[code + '::' + k] || RULINGS[base + '::' + k]) ? 'ruled'
           : null;
@@ -356,7 +361,7 @@ async function selftest() {
   const idWhy = identSample.filter(x => x.why).map(x => x.why).sort().join(',');
   const idHoles = identSample.filter(x => !x.why).length;
   ok('an identical value is counted, with brands, identifiers and rulings exempt and the rest reported as holes',
-    identSample.length === 5 && idWhy === 'brand,identifier,ruled' && idHoles === 2,
+    identSample.length === 5 && idWhy === 'identifier,name,ruled' && idHoles === 2,
     identSample.length + ' counted, exempt: ' + idWhy + ', holes: ' + idHoles);
 
   /* The keyset rule, all three ways, on the module itself. A rule that cannot refuse is decoration, and one
