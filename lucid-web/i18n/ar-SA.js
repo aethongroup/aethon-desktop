@@ -336,3 +336,5 @@ window.LUCIDTR["ar-SA"] = {
   "Save audio": "حفظ الصوت",
  "The preview did not open. Try again.": "لم تُفتح المعاينة. حاول مرة أخرى."
 };
+ "Account": "حسابي",
+ "Sign in": "تسجيل الدخول",
