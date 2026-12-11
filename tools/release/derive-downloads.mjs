@@ -329,6 +329,21 @@ const OS_LABEL = {
 };
 const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
 
+/* Why a supported product has no build for a platform, checked in rather than inferred from an empty
+   answer. On 2026-12-11 the whole matrix was measured - 14 products x 7 platforms, 66 versioned cells -
+   and 25 cells were absent with no reason recorded anywhere. A feed that omits a platform silently is
+   how the hub renders nothing with no sentence to explain it, so every absent platform now carries a
+   reason in a field of its own, never mixed into `platforms`, and no client may render a download
+   button for a reason-only entry. The table is data, not code: a new product or a platform that was
+   never built is a line here, and the gate below refuses a feed where any cell has neither answer or
+   both. */
+const AVAILABILITY = (() => {
+  const doc = JSON.parse(readFileSync(new URL('./availability-reasons.json', import.meta.url), 'utf8'));
+  const table = {};
+  for (const [product, v] of Object.entries(doc.products || {})) table[product] = v.unavailable || {};
+  return table;
+})();
+
 // Our dmgs are unsigned, and macOS blocks the first launch of an unsigned app with a dialog that says it
 // is damaged or cannot be verified. Someone who has never seen that dialog concludes the download is
 // broken and stops, so the instruction sits beside the Mac button rather than in a support note at the
@@ -1101,6 +1116,7 @@ writeFileSync(join(OUT, 'index.html'), renderPage());
 const versionDir = join(OUT, 'version');
 mkdirSync(versionDir, { recursive: true });
 const all = {};
+const availabilityGaps = [];
 for (const product of Object.keys(PRODUCTS)) {
   const platforms = {};
   for (const os of PLATFORMS) {
@@ -1158,11 +1174,32 @@ for (const product of Object.keys(PRODUCTS)) {
   // about a different platform. The platforms map is the answer, and a caller that wants one number
   // names the platform: /version/<product>/<os>. Nothing downstream should have to guess which
   // platform a bare version belongs to, and nothing here will tell it wrongly.
+  /* Exactly one answer per supported platform: here is the build, or here is why there is not. A cell
+     with both is a row that says "not published" while pointing at a build, which is the same lie as
+     silence; a cell with neither is the silence itself. Neither is a warning, so neither is a skip. */
+  const unavailable = {};
+  const reasons = AVAILABILITY[product] || {};
+  for (const os of PLATFORMS) {
+    const entry = reasons[os];
+    const hasAsset = Boolean(platforms[os]);
+    if (hasAsset && entry) {
+      availabilityGaps.push(`${product}/${os}: a download and a reason for the same cell (the feed would say "not published" while pointing at ${platforms[os].file})`);
+    } else if (!hasAsset && !entry) {
+      availabilityGaps.push(`${product}/${os}: neither a download nor a reason, so the platform is silently absent`);
+    } else if (entry && !String(entry.reason || '').trim()) {
+      availabilityGaps.push(`${product}/${os}: a reason with no words`);
+    }
+    if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = entry;
+  }
+  for (const os of Object.keys(reasons)) {
+    if (!PLATFORMS.includes(os)) availabilityGaps.push(`${product}/${os}: a reason for a platform the router does not have`);
+  }
   const body = {
     product, label: LABEL[product] || product,
     generated, generator: GENERATOR,
     platforms
   };
+  if (Object.keys(unavailable).length) body.unavailable = unavailable;
   /* A product with no build has to say so in the feed. Until 2026-12-11 it did not: orion-sim was
      written with "platforms": {} and nothing else, and an empty map is indistinguishable from a typo, a
      dropped field or a product nobody has wired up yet - a reader could not tell "there is no build"
@@ -1177,6 +1214,22 @@ for (const product of Object.keys(PRODUCTS)) {
     };
   }
   all[product] = body;
+}
+
+if (availabilityGaps.length) {
+  console.error(`FAIL: ${availabilityGaps.length} cell(s) in the availability table are not one answer each:`);
+  for (const g of availabilityGaps.slice(0, 20)) console.error(`  ${g}`);
+  if (availabilityGaps.length > 20) console.error(`  and ${availabilityGaps.length - 20} more`);
+  console.error('      Every supported product and platform carries exactly one of an asset row or a nonempty reason.');
+  console.error('      Edit tools/release/availability-reasons.json: a cell with both is a row that says "not');
+  console.error('      published" while pointing at a build, and a cell with neither is the silence this field exists');
+  console.error('      to remove. The feed is not written when a cell has no single answer.');
+  process.exit(1);
+}
+{
+  const assets = Object.values(all).reduce((n, b) => n + Object.keys(b.platforms || {}).length, 0);
+  const reasons = Object.values(all).reduce((n, b) => n + Object.keys(b.unavailable || {}).length, 0);
+  console.log(`availability: ${assets} asset row(s) and ${reasons} reason(s) over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), ${assets + reasons} cell(s), 0 unexplained`);
 }
 
 // ---- a generation may not silently lose a field the live feed carries --------------------------
