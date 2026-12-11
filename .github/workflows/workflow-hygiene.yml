@@ -434,6 +434,31 @@ jobs:
       - name: No one-shell-per-line block sets -e where the runner gives every line its own shell
         run: python3 tools/ci/gate-vs-base.py empty-verdict-inert-set-e/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
 
+  pipefail-pipes:
+    # `set -o pipefail` makes a pipeline's status the first non-zero in it, and a reader that stops
+    # early - grep -q on the first match, head after its last line - closes the pipe while the writer
+    # is still writing. The writer takes SIGPIPE, exits 141, and pipefail hands that to the step, so
+    # the assertion fails on success. Measured 2026-12-12 on downloads-page.yml: a correct deploy went
+    # red with "live page carries the stamp" and "FAIL: the live page does not carry the stamp just
+    # deployed" one line apart, with "printf: write error: Broken pipe" between them.
+    #
+    # The inverse is the dangerous half: a `||` branch meant to fire on a miss also fires on a hit, so
+    # a check written this way can hide the thing it was written to catch.
+    #
+    # The sites already in the tree are frozen one count per file in
+    # tools/ci/pipefail-pipes-baseline.json and printed on every run, so the total can only go down.
+    # Fix a file, lower its number; a new one fails the run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-pipefail-pipes.py --self-test
+      - name: No new pipe into grep -q or head under pipefail
+        run: python3 tools/ci/lint-pipefail-pipes.py
+
   defaulted-inputs:
     # The worst thing found tonight, and it was inside the gate being quoted as proof: a blanked
     # PRIVATE_NS turned `grep -v "^${PRIVATE_NS}"` into `grep -v "^"`, which drops every permission

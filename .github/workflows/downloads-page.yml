@@ -612,7 +612,7 @@ jobs:
             || { echo "FAIL: the generated _redirects does not carry the /latest splat, so the products the generator forgot would answer 404 again"; exit 1; }
           # /dl has no rule: the worker answers it. A rule here would send the person to the release host,
           # which is the thing a person asked us to stop doing.
-          if grep -qE '^/dl/' downloads/_redirects; then echo "FAIL: a /dl rule survived, and it would beat the worker that streams the file"; grep -E '^/dl/' downloads/_redirects | head -3; exit 1; fi
+          if grep -qE '^/dl/' downloads/_redirects; then echo "FAIL: a /dl rule survived, and it would beat the worker that streams the file"; grep -m3 -E '^/dl/' downloads/_redirects; exit 1; fi
           test -f downloads/_worker.js || { echo "FAIL: downloads/_worker.js is missing, so /dl would have neither a rule nor a worker"; exit 1; }
           # The worker's own test, before the tree is handed to the deploy job: a worker that cannot
           # answer a file must not reach the edge, where the only proof left would be a person's click.
@@ -712,7 +712,7 @@ jobs:
           done
           [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] || { echo "FAIL: the edge never served this run's commit; the assertions below would be about the previous deployment"; exit 1; }
 
-          STAMP=$(grep -o 'generated ([^)]*)' downloads/index.html | head -1 | sed 's/generated (//;s/)//')
+          STAMP=$(grep -m1 -o 'generated ([^)]*)' downloads/index.html | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
             BODY=$(curl -sS --max-time 20 "$SITE/" || true)
@@ -751,16 +751,16 @@ jobs:
             case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
           done
           echo "live cache-control: $CC"
-          printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
+          grep -qi 'max-age=[1-9]' <<< "$CC" || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
           # And the negative, which is the half that matters on an update row: a version answer may be
           # cached for a minute and must not be served stale. stale-while-revalidate here lets a client
           # answer "no update" from a day-old document while it refreshes behind the user's back, and a
           # check that only asserts the lifetime is present passes on exactly the header we removed.
-          if printf '%s' "$CC" | grep -qi 'stale-while-revalidate'; then
+          if grep -qi 'stale-while-revalidate' <<< "$CC"; then
             echo "FAIL: /version/cortex is served with $CC - a version row may not be served stale, because a stale answer here is a phone being told there is no update"
             exit 1
           fi
-          printf '%s' "$CC" | grep -qi 'max-age=60' || echo "NOTE: /version/cortex carries '$CC', not max-age=60 - the Worker answers these in 60 seconds, and the two must not disagree about how old an answer may be"
+          grep -qi 'max-age=60' <<< "$CC" || echo "NOTE: /version/cortex carries '$CC', not max-age=60 - the Worker answers these in 60 seconds, and the two must not disagree about how old an answer may be"
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an
@@ -829,7 +829,7 @@ jobs:
           # spaces, the file name - where the mirror's own file carried the bare digest. Both are read
           # correctly by the one consumer that parses this (LUCID takes the first field), so the check
           # accepts either rather than forcing the Worker to imitate a file that no longer answers.
-          printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
+          grep -qE '^[0-9a-f]{64}([[:space:]]+[^[:space:]]+)?$' <<< "$SHA" || { echo "FAIL: /sha256/eon/windows is not a sha256 line: '$SHA'"; exit 1; }
           SHACODE=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
@@ -861,8 +861,8 @@ jobs:
           # The big one, by headers only: a 90 MB exe is not fetched to prove a header.
           WHDR=$(curl -sSI --max-time 60 "$SITE/dl/orion/windows" | tr -d '\r')
           echo "$WHDR" | head -1
-          echo "$WHDR" | grep -qi '^content-disposition: attachment; filename="ORION-0.5.3-x64.exe"' || { echo "FAIL: /dl/orion/windows is not an attachment named after its release"; echo "$WHDR" | grep -i '^content-' | head -5; exit 1; }
-          echo "the windows download answers $(echo "$WHDR" | head -1) as an attachment"
+          grep -qi '^content-disposition: attachment; filename="ORION-0.5.3-x64.exe"' <<< "$WHDR" || { echo "FAIL: /dl/orion/windows is not an attachment named after its release"; echo "$WHDR" | grep -i '^content-' | head -5; exit 1; }
+          echo "the windows download answers $(head -1 <<< "$WHDR") as an attachment"
 
           # And the product rollup keeps answering data on our own host.
           RC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex")
