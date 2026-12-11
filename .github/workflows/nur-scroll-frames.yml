@@ -1,0 +1,82 @@
+name: Nur scroll frames - what a person sees after a scroll
+# Why this exists: run 48775637939's story loop looked ten times and reported "no story card on the glass",
+# going from 125 text nodes on the first look to 1 on every look after it. A text-node count cannot say
+# whether the screen went blank, scrolled into a sparse area, or is drawing something the counter cannot
+# see. Two screenshots settle it, because a picture of the screen is the thing a person actually gets.
+#
+# What it measures, and nothing else:
+#   00-home.png                 the app as it opens
+#   01-after-one-scroll.png     one swipe up the screen
+#   02-after-two-scrolls.png    a second swipe
+#   focus.txt                   what the window manager said was focused at each of those three moments,
+#                               so "the app never came to the front" is a named state with evidence rather
+#                               than a verdict
+#
+# It does not judge the product and it does not pass or fail on what it sees: it takes pictures and
+# records the focus, and a person reads them. A run that cannot take the pictures says COULD-NOT-RUN.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run holding the APK artifact
+        required: true
+        default: '48775637939'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the APK from the build run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl --pattern 'nur-android-*' \
+            || gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl
+          APK=$(find dl -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to open"; exit 1; }
+          cp "$APK" nur.apk
+          echo "candidate: $APK $(stat -c%s nur.apk) bytes sha256 $(sha256sum nur.apk | cut -d' ' -f1)"
+      - name: Install, open, and photograph the screen between two scrolls
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -uo pipefail
+            mkdir -p ev
+            adb install -r nur.apk || { echo "COULD-NOT-RUN: the APK would not install, so nothing was opened"; exit 3; }
+            adb shell am start -n com.aethon.nur/.MainActivity >/dev/null 2>&1 || true
+            sleep 8
+            shot() {
+              adb exec-out screencap -p > "ev/$1.png" || echo "NOTE: the screenshot $1 failed"
+              echo "=== $1" >> ev/focus.txt
+              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2 >> ev/focus.txt \
+                || echo "NOTE: the window manager would not say what was focused" >> ev/focus.txt
+              echo "text nodes on the screen, as the gate counts them:" >> ev/focus.txt
+              adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 \
+                && adb shell cat /sdcard/w.xml 2>/dev/null | grep -o 'text="[^"]*"' | grep -vc 'text=""' >> ev/focus.txt \
+                || echo "  (the dump could not be read)" >> ev/focus.txt
+            }
+            shot 00-home
+            # One swipe up the screen, the way a person scrolls: from two thirds down to one third.
+            adb shell input swipe 540 1500 540 700 250 || echo "NOTE: the first swipe did not register"
+            sleep 3
+            shot 01-after-one-scroll
+            adb shell input swipe 540 1500 540 700 250 || echo "NOTE: the second swipe did not register"
+            sleep 3
+            shot 02-after-two-scrolls
+            ls -l ev
+      - name: Keep the frames and the focus record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-scroll-frames
+          path: ev
+          if-no-files-found: warn
