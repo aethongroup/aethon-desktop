@@ -45,11 +45,20 @@ jobs:
           test -n "$APK" || { echo "FAIL: ${{ inputs.tag }} carries no APK"; exit 1; }
           sha256sum "$APK"
           echo "APK=$PWD/$APK" >> "$GITHUB_ENV"
-      - name: Install, open, and capture what is on the glass
-        timeout-minutes: 25
+      # The page is the instrument, and asking it means a WebSocket to the WebView's devtools socket.
+      # websocket-client is not in the runner image, so a missing package would show up as every row
+      # being COULD-NOT-RUN rather than as the dependency it is.
+      - name: The page probe's one dependency
+        shell: bash
+        run: |
+          set -e
+          python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+      - name: Install, open, and prove what the page says
+        timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
-          script: bash tools/release/alhayat-open-frame.sh
+          script: bash tools/release/alhayat-open-proof.sh
           target: default
           memory: '4096'
       - name: Save the frame
