@@ -52,6 +52,8 @@ const classify = (f) => {
   if (m) return { id: m[1] + ' short', count: Number(m[2]) };
   m = f.match(/^(\S+) carries (\d+) value\(s\) in a script/);
   if (m) return { id: m[1] + ' wrong-script', count: Number(m[2]) };
+  m = f.match(/^(\S+) carries (\d+) value\(s\) that read as/);
+  if (m) return { id: m[1] + ' wrong-language', count: Number(m[2]) };
   m = f.match(/^(\S+): could not be read/);
   if (m) return { id: m[1] + ' unreadable', count: 1 };
   return { id: 'unclassified: ' + f.slice(0, 60), count: 1 };
@@ -84,13 +86,18 @@ const SCRIPTS = [
   ['kana', /[\u3040-\u30FF]/], ['han', /[\u4E00-\u9FFF\u3400-\u4DBF]/], ['hangul', /[\uAC00-\uD7AF\u1100-\u11FF]/],
   ['armenian', /[\u0530-\u058F]/]
 ];
-const PRIMARY = { ar: 'arabic', 'ar-SA': 'arabic', 'fa-IR': 'arabic', 'ur-PK': 'arabic', 'ps-AF': 'arabic', 'sd-PK': 'arabic', 'ug-CN': 'arabic',
+const PRIMARY = { 'yi': 'hebrew', ar: 'arabic', 'ar-SA': 'arabic', 'fa-IR': 'arabic', 'ur-PK': 'arabic', 'ps-AF': 'arabic', 'sd-PK': 'arabic', 'ug-CN': 'arabic',
   'he-IL': 'hebrew', 'el-GR': 'greek', 'ru-RU': 'cyrillic', 'uk-UA': 'cyrillic', 'bg-BG': 'cyrillic', 'sr-RS': 'cyrillic', 'mk-MK': 'cyrillic',
   'be-BY': 'cyrillic', 'kk-KZ': 'cyrillic', 'ky-KG': 'cyrillic', 'tg-TJ': 'cyrillic', 'mn-MN': 'cyrillic',
   'hi-IN': 'devanagari', 'mr-IN': 'devanagari', 'ne-NP': 'devanagari', 'bn-BD': 'bengali', 'pa-IN': 'gurmukhi', 'gu-IN': 'gujarati',
   'ta-IN': 'tamil', 'te-IN': 'telugu', 'kn-IN': 'kannada', 'ml-IN': 'malayalam', 'si-LK': 'sinhala', 'th-TH': 'thai', 'lo-LA': 'lao',
   'my-MM': 'myanmar', 'ka-GE': 'georgian', 'am-ET': 'ethiopic', 'km-KH': 'khmer', 'ja-JP': 'kana', 'zh-CN': 'han', 'zh-TW': 'han',
   'ko-KR': 'hangul', 'hy-AM': 'armenian' };
+/* Yiddish is written in the Hebrew alphabet, so 'yi' belongs to hebrew, not to the latin default.
+   Measured on the served pack on 11 Dec 2026: with no entry for it, all 219 of yi's Hebrew-script values
+   were reported as text "in a script it does not use", which is this check failing a known-right value --
+   the same failure mode as reading a rate-limited deploy as a broken product. The table says which script
+   a language uses. It cannot say which language, which is the next table. */
 const primaryOf = (code) => PRIMARY[code] || PRIMARY[String(code).split('-')[0]] || 'latin';
 function wrongScriptIn(code, pack) {
   const primary = primaryOf(code);
@@ -108,6 +115,37 @@ function wrongScriptIn(code, pack) {
       if (primary === 'latin' && name === 'arabic') continue;
       if (re.test(v)) { out.push({ key, val: v, script: name }); break; }
     }
+  }
+  return out;
+}
+
+/* Two languages that share an alphabet cannot be told apart by script, and the case that matters here is a
+ * Hebrew pack pasted into the Yiddish slot: right alphabet, wrong language, and a person who picks Yiddish
+ * would read Hebrew. This is a word list, not a language check -- a value is suspect when it carries a
+ * Hebrew-only function word and no Yiddish one -- so it convicts nothing on its own and names what it saw.
+ * Calibrated against the served packs on 11 Dec 2026: it flags 1 of yi's 219 Hebrew-script values and 81 of
+ * he-IL's, so it separates the pair instead of flagging both, which a broken rule would.
+ * Same failure rule as the script check: a pack the picker offers is red, a pack it does not offer is a note. */
+const SHARED_ALPHABET = {
+  yi: {
+    other: 'Hebrew',
+    mine: ['און', 'אין', 'די', 'דער', 'דאָס', 'דאס', 'מיט', 'פֿאַר', 'פאר', 'אויף', 'נישט', 'ניט', 'וואס', 'איך',
+      'צו', 'פון', 'פֿון', 'זיך', 'איר', 'מיר', 'עס', 'איז', 'זיין', 'האט', 'האָט', 'ווען', 'ווי', 'נאָך', 'אבער',
+      'אָבער', 'קיין', 'יעדער', 'אַלע', 'אלע', 'דײַן', 'דיין', 'אונזער', 'נײַ', 'ניי'],
+    theirs: ['של', 'את', 'הוא', 'היא', 'אתם', 'אבל', 'כל', 'עם', 'זה', 'זו', 'לא', 'כן', 'אני', 'יש', 'גם', 'כי',
+      'מה', 'אז', 'עד', 'כאן', 'שם', 'אחרי', 'בלי', 'יותר', 'צריך', 'יכול', 'אותו', 'אלה']
+  }
+};
+function readsAsOtherLanguage(code, pack) {
+  const spec = SHARED_ALPHABET[code];
+  if (!spec) return [];
+  const mine = new Set(spec.mine), theirs = new Set(spec.theirs);
+  const out = [];
+  for (const [key, val] of Object.entries(pack)) {
+    const words = String(val).split(/[^\u0590-\u05FF]+/).filter(Boolean);
+    if (!words.length) continue;
+    if (words.some(w => mine.has(w))) continue;
+    if (words.some(w => theirs.has(w))) out.push({ key, val: String(val), other: spec.other });
   }
   return out;
 }
@@ -232,7 +270,7 @@ async function checkPack(code, asked) {
     if (!(k in pack)) missing.push(k);
     else if (!String(pack[k] || '').trim()) empty.push(k);
   }
-  return { code, count: Object.keys(pack).length, missing, empty, pack, wrong: wrongScriptIn(code, pack) };
+  return { code, count: Object.keys(pack).length, missing, empty, pack, wrong: wrongScriptIn(code, pack), reads: readsAsOtherLanguage(code, pack) };
 }
 
 /* The self-check runs before a single pack is read, and its failure has its own exit code, because a gate
@@ -254,6 +292,20 @@ async function selftest() {
   const dandaBites = wrongScriptIn('pa-IN', { a: 'ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ नमस्ते' });
   ok('a Gurmukhi value ending in the shared danda does not read as Devanagari', dandaClean.length === 0, 'flagged ' + dandaClean.length);
   ok('a real Devanagari word inside a Gurmukhi pack still reads as one', dandaBites.length === 1 && dandaBites[0].script === 'devanagari', 'flagged ' + dandaBites.length);
+  /* The pair that shares an alphabet, in both directions, each with a known-right value: a Yiddish sentence
+     in yi must pass both checks; a Hebrew sentence in yi must pass the script check (the script cannot see
+     it) and be caught by the language check; the same sentence in he-IL must pass both, so the rule aims at
+     the slot and not at Hebrew; and Cyrillic in yi must stay a script fault. Without the first two the check
+     is blind, without the third it convicts Hebrew everywhere. */
+  const yiddish = 'דײַן מיק גייט צו אונזער פֿריי רעדע סערוויס און די ענטפֿער איז גערעדט צוריק.';
+  const hebrew = "לא מקוון: אפשר לקרוא את הצ'אטים, אבל התשובות צריכות אינטרנט.";
+  ok('Yiddish in yi is not reported as a foreign script', wrongScriptIn('yi', { a: yiddish }).length === 0);
+  ok('Yiddish in yi is not reported as another language', readsAsOtherLanguage('yi', { a: yiddish }).length === 0);
+  ok('a Hebrew sentence in yi is invisible to the script check', wrongScriptIn('yi', { a: hebrew }).length === 0);
+  const heInYi = readsAsOtherLanguage('yi', { a: hebrew });
+  ok('a Hebrew sentence in yi is caught as Hebrew by the language check', heInYi.length === 1 && heInYi[0].other === 'Hebrew');
+  ok('the same Hebrew sentence in he-IL is clean', readsAsOtherLanguage('he-IL', { a: hebrew }).length === 0);
+  ok('Cyrillic in a Yiddish pack is still a script fault', wrongScriptIn('yi', { a: 'Привет, как дела' }).length === 1);
   /* And the gate must bite on the surface it measures: fetch one served pack, remove an asked key, and require
      the comparison to name that locale and that key. This reads one pack on purpose - it is the check proving
      the check works, and it runs before the gate reads the rest. */
@@ -311,11 +363,17 @@ async function main() {
       console.log((bad ? 'SHORT ' : 'ok    ') + code + '  ' + r.count + ' keys, '
         + r.missing.length + ' missing, ' + r.empty.length + ' empty, '
         + r.wrong.length + ' wrong-script'
-        + (r.wrong.length ? ' (' + [...new Set(r.wrong.map(w => w.script))].join(',') + ')' : ''));
+        + (r.wrong.length ? ' (' + [...new Set(r.wrong.map(w => w.script))].join(',') + ')' : '')
+        + (r.reads.length ? ', ' + r.reads.length + ' wrong-language (' + [...new Set(r.reads.map(x => x.other))].join(',') + ')' : ''));
       if (r.wrong.length && offered.includes(code)) {
         failures.push(code + ' carries ' + r.wrong.length + ' value(s) in a script it does not use ('
           + [...new Set(r.wrong.map(w => w.script))].join(', ') + '): '
           + r.wrong.slice(0, 4).map(w => JSON.stringify(w.key.slice(0, 40)) + ' -> ' + JSON.stringify(w.val.slice(0, 30))).join(', '));
+      }
+      if (r.reads.length && offered.includes(code)) {
+        failures.push(code + ' carries ' + r.reads.length + ' value(s) that read as '
+          + [...new Set(r.reads.map(x => x.other))].join(', ') + ' rather than its own language: '
+          + r.reads.slice(0, 4).map(x => JSON.stringify(x.key.slice(0, 40)) + ' -> ' + JSON.stringify(x.val.slice(0, 30))).join(', '));
       }
       if (bad) {
         const line = code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
@@ -341,6 +399,15 @@ async function main() {
     console.log('  ' + wrongLangs.length + ' locale(s) carry text in a script they do not use');
   } else {
     console.log('\nno wrong-script values in any served pack that has content');
+  }
+  const readsLangs = results.filter(r => r.count && r.reads.length);
+  if (readsLangs.length) {
+    console.log('\nvalues that read as another language (a word list, not a language check):');
+    for (const r of readsLangs.sort((a, b) => b.reads.length - a.reads.length)) {
+      console.log('  ' + r.code + '  ' + r.reads.length + ' value(s)  [' + [...new Set(r.reads.map(x => x.other))].join(',') + ']  e.g. '
+        + JSON.stringify(r.reads[0].key.slice(0, 34)) + ' -> ' + JSON.stringify(r.reads[0].val.slice(0, 30))
+        + (offered.includes(r.code) ? '' : '  (the picker does not offer this pack: noted, not counted as a failure)'));
+    }
   }
 
   const ms = Date.now() - t0;
