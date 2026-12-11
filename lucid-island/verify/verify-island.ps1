@@ -6,6 +6,17 @@ param(
 # Each check records pass / fail / could-not-run with a reason and a screenshot.
 # Nothing is inferred: a check that cannot run on this machine says so and the
 # job is red.
+#
+# Two rules for anyone editing a check in this file:
+#
+# 1. An assertion that has never once passed is a suspect before it is a verdict. The first question about
+#    it is whether any correct implementation could satisfy it. `agent.timer` required ok=true AND
+#    result.accepted=false for an unknown action, which no correct reply can be, so the row could only ever
+#    be red - and it was busy blaming a pipe that had a different defect. The pid row was the same shape
+#    before the banner carried a pid.
+# 2. A check that opens its own client writes through a writer for that client. Three checks used to open a
+#    fresh client and then write through the previous check's writer, whose app had been restarted, so every
+#    call failed at Flush with "Cannot access a closed pipe": a red about the harness's own stale handle.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -753,7 +764,10 @@ try {
   $t3 = Invoke-Pipe $awriter $areader ([ordered]@{ v = 1; id = 'agent-timer-unknown'; op = 'timer'; action = 'explode' }) 5000
   $startOk = [bool]($t1 -and $t1.ok -and $t1.result.accepted -and $t1.result.timer.status -eq 'running')
   $stopOk = [bool]($t2 -and $t2.ok -and $t2.result.accepted -and $t2.result.timer.status -eq 'idle')
-  $unknownOk = [bool]($t3 -and $t3.ok -and (-not $t3.result.accepted) -and $t3.result.error -eq 'unknown_timer_action')
+  # An unknown action must answer ok=false, so requiring $t3.ok here made this row impossible to pass:
+  # the app's correct reply (ok=false, error=unknown_timer_action, result.accepted=false) failed it every
+  # time. The assertion asks for the reply the protocol defines, and the row prints all three replies.
+  $unknownOk = [bool]($t3 -and (-not $t3.ok) -and (-not $t3.result.accepted) -and $t3.error -eq 'unknown_timer_action')
   $timerBlocked = @(@($t1, $t2, $t3) | Where-Object { $_ -and $_.__writeBlocked }).Count
   if ($startOk -and $stopOk -and $unknownOk) {
     Add-Check 'agent.timer' 'pass' 'start runs, stop cancels, an unknown action answers accepted=false, each with the id it was asked with' ''
@@ -861,6 +875,11 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(10000)
   $reader = New-Object LinePump($client)
+  # This check opens its own client, so it writes through a writer for that client. It used to
+  # reuse the pipe check's $writer, whose app had been restarted, and every call failed at Flush
+  # with "Cannot access a closed pipe" - a red about the harness's own stale handle.
+  $writer = New-Object System.IO.StreamWriter($client)
+  $writer.AutoFlush = $true
   Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'f1'; op = 'show' }) | Out-Null
   Start-Sleep -Milliseconds 700
   $afterShow = [W32]::GetForegroundWindow()
@@ -933,6 +952,11 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
+  # This check opens its own client, so it writes through a writer for that client. It used to
+  # reuse the pipe check's $writer, whose app had been restarted, and every call failed at Flush
+  # with "Cannot access a closed pipe" - a red about the harness's own stale handle.
+  $writer = New-Object System.IO.StreamWriter($client)
+  $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
 
   $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'ag0'; op = 'view'; mode = 'panel' })
@@ -999,6 +1023,11 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::Asynchronous)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
+  # This check opens its own client, so it writes through a writer for that client. It used to
+  # reuse the pipe check's $writer, whose app had been restarted, and every call failed at Flush
+  # with "Cannot access a closed pipe" - a red about the harness's own stale handle.
+  $writer = New-Object System.IO.StreamWriter($client)
+  $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
   $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'tp0'; op = 'view'; mode = 'panel' })
   Start-Sleep -Milliseconds 1200

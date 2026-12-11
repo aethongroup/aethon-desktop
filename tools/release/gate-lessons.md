@@ -892,3 +892,23 @@ Two rules, both now in the code rather than in this file:
 `banner.pid` drives the judge against four planted banners, including the old one with no pid that used to
 pass, so the new branch is proven to fail the code it replaced. A check that has only ever passed has the
 same shape as the diag log nobody read.
+
+## 11 Dec 2026 - an assertion that has never passed is a suspect, not a verdict
+
+`agent.timer` required `ok=true` **and** `result.accepted=false` for an unknown action. No correct reply can
+satisfy both: the app answers an unknown action with `ok=false` and `error=unknown_timer_action`, which is
+right. The row was red on every run since it was written, and nobody saw it because it sat next to a pipe
+that had a different defect and the row's own output blamed the app.
+
+The tell is always the same: the check has never once passed, and its neighbours are louder. So before
+reading such a row as a result, ask whether any correct implementation could satisfy the assertion. If the
+answer is no, the check is the defect, and it has been hiding whatever the real state is.
+
+Two shapes of this found in one night: an unsatisfiable assertion (`agent.timer`), and an assertion that
+compared the wrong thing and so could only pass by accident (a banner with no pid accepted as proof of which
+process answered). Both are now driven by planted cases - `banner.pid` fails the old banner, and the timer
+row prints all three replies it compared so the next reader can see the mismatch instead of a verdict.
+
+The companion rule for harnesses: a check that opens its own connection writes through a writer for that
+connection. Three checks opened a fresh client and then wrote through the previous check's writer, whose app
+had been restarted, so they failed at Flush with "Cannot access a closed pipe" - a red about the harness.
