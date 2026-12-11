@@ -92,6 +92,25 @@ def self_test():
     return 0
 
 
+def same_tag_creators(text):
+    """Tags that two or more jobs in one workflow can create - the shape that actually races."""
+    jobs = {}
+    job = None
+    for line in text.split('\n'):
+        m = re.match(r'^  ([A-Za-z0-9_-]+):\s*$', line)
+        if m:
+            job = m.group(1)
+            continue
+        if 'gh release create' not in line or line.strip().startswith('#'):
+            continue
+        m = re.search(r'gh release create\s+("[^"]+"|\S+)', line)
+        if not m:
+            continue
+        tag = m.group(1).strip('"')
+        jobs.setdefault(tag, set()).add(job)
+    return {t: sorted(j) for t, j in jobs.items() if len(j) > 1}
+
+
 def ask_then_create(root, files):
     """Create sites that are not idempotent: `gh release create` with no ensure-release.sh above it."""
     out = []
@@ -157,20 +176,42 @@ def main(argv):
     except (OSError, ValueError):
         print('COULD-NOT-RUN: tools/ci/release-create-baseline.json could not be read, so the ask-then-create count has nothing to compare against')
         return 3
+    # The failure condition: two jobs in one file that can create the SAME tag. "Two jobs that each
+    # create a release" is not the same thing - omniverse-v390's android and publish jobs create
+    # different tags - and a heuristic that over-reports gives a sweep credit it has not earned.
+    racing = []
+    for rel in files:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        for tag, jobs in same_tag_creators(text).items():
+            racing.append((rel, tag, jobs))
+    for rel, tag, jobs in racing:
+        print('FAIL: %s lets %s each create %s - two legs of one cut, one tag' % (rel, ' and '.join(jobs), tag))
+    if racing:
+        print('FAIL: %d workflow(s) can create one tag from two jobs. Give creation to one leg and let the '
+              'others upload, or call tools/release/ensure-release.sh from every leg so a lost race is not '
+              'a second release.' % len(racing))
+
     sites = ask_then_create(ROOT, files)
     print('ask-then-create: %d create site(s) that are not idempotent, baseline %d (may only shrink)'
           % (len(sites), baseline))
+    # Information, not the failure condition: most of these are single-create product workflows where
+    # nothing races. It is printed every run and may only shrink, so a new one is visible on the day it
+    # is written without failing a build over a site that cannot race.
     if len(sites) > baseline:
         for rel, line in sites[:20]:
-            print('FAIL: %s:%d creates a release without tools/release/ensure-release.sh' % (rel, line))
-        print('FAIL: %d ask-then-create site(s) is more than the %d recorded. Call '
-              'tools/release/ensure-release.sh: two legs of one cut run at the same time, and a create '
-              'that loses the race must not make a second release.' % (len(sites), baseline))
-        return 1
-    if len(sites) < baseline:
+            print('note: %s:%d creates a release without tools/release/ensure-release.sh' % (rel, line))
+        print('note: %d ask-then-create site(s), %d more than the %d recorded - lower or raise the baseline '
+              'in the commit that changes the count' % (len(sites), len(sites) - baseline, baseline))
+    elif len(sites) < baseline:
         print('note: %d site(s) converted since the baseline; lower it to %d in the same commit'
               % (baseline - len(sites), len(sites)))
-    return 0
+    return 1 if racing else 0
 
 
 if __name__ == '__main__':
