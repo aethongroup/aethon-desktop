@@ -1032,7 +1032,13 @@ jobs:
           Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
           if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
           $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
+          # /S is the silent path, and the silent path passes the caller's arguments to the payload and
+          # nothing else: AETHON_SETUP_DIR is the wizard's, so a silent install that does not carry /D
+          # installs into the default per-user folder and leaves $dirB empty. This line asked for $dirB in
+          # an environment variable the silent path never reads, so "layout B: IDENT.exe missing in
+          # D:\a\_temp\newB" (run 48698500498) was this line's own doing: the install went to
+          # %LOCALAPPDATA%\Programs\IDENT and the check looked in the folder nobody installed into.
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S","/D=$dirB" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
           if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
           $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
           $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
