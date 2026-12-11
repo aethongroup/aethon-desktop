@@ -22,11 +22,19 @@ prefix the page never asks for.
 
 A measurement taken over that other prefix reads 168 cells and is wrong in the way that matters most: filling
 it would move the debt numbers without changing a rendered string. Measured over `plf_`, which is what a
-reader sees, the same rule gives 2,954 cells across 96 of 97 locales, plus 70 paired-dual `two_p` cells. Only
-155 of those cells could be supplied by reusing a value that already exists under the old prefix.
+reader sees, the same rule gives 2,954 cells across 96 of 97 locales, plus 70 paired-dual `two_p` cells.
+620 of those cells can be supplied by reusing a value that already exists under one of the four legacy
+prefixes, 155 in each of cores, items, chars and windows, and 645 of the 664 legacy values are real
+translations rather than English copies. Nothing else in the packs can be aliased: the other ten families
+have no legacy form.
 
 So before counting forms, read the selector. A count over a key family nothing reads is a count that agrees
 with itself.
+
+The same mistake runs the other way. `plf_strings_*` is a family the selector can read and no call site
+names, so its 211 cells cannot change a rendered string and the population a fill can move is 2,743 cells
+over 13 families, not 2,954 over 14. Count the families from the call sites, for the same reason you read
+the selector before counting the forms.
 
 ## The format
 
