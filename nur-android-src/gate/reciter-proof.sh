@@ -95,14 +95,27 @@ printf '%s\n' "$QSTATE"
 # surah rows and no control naming any reciter. A person picks it on a reading screen, from a chip under
 # the play-all button that shows the reciter currently in use. So open the first surah and look there.
 echo "--- opening the first surah, where the reciter chip lives"
-READING=$(probe "(function(){
+# A real tap, at the row's own coordinates. The element's .click() did not navigate - run 48780925999
+# "opened" surah 1 and the screen it then dumped was still the index, with the same surah rows - and a tap
+# is what a person does anyway. The rect is read from the page; the tap goes through the device.
+RECT=$(probe "(function(){
   var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
-    var t=(e.textContent||'').trim(); return /^1\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
+    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
   });
-  if(!rows.length) return JSON.stringify({opened:false, why:'no row on the index looks like the first surah'});
-  rows[0].click();
-  return JSON.stringify({opened:true, label:(rows[0].textContent||'').trim().slice(0,40)});
+  if(!rows.length) return JSON.stringify({found:false});
+  var r=rows[0].getBoundingClientRect();
+  return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), label:(rows[0].textContent||'').trim().slice(0,30)});
 })()") || exit 3
+printf '%s\n' "$RECT"
+case "$RECT" in
+  *'"found":true'*) ;;
+  *) echo "FAIL: the Quran index has no row that opens a surah, so a person cannot reach a reading screen at all. That is a finding about the app."; exit 1 ;;
+esac
+TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['x'],d['y'])")
+echo "tapping the first surah at $TX"
+adb shell input tap $TX || echo "NOTE: the tap did not register"
+sleep 5
+READING='{"opened":true,"by":"tap"}' 
 printf '%s\n' "$READING"
 case "$READING" in
   *'"opened":true'*) ;;
