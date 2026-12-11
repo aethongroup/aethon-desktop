@@ -1,0 +1,51 @@
+{
+ "when": "2026-12-11T08:53:02.056Z",
+ "listed": 98,
+ "served": 98,
+ "problems": [],
+ "browser": [
+  {
+   "code": "ar",
+   "dir": "rtl",
+   "ok": true,
+   "sample": "قم بإسقاط الملفات هنا"
+  },
+  {
+   "code": "zh-CN",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "把文件拖到这里"
+  },
+  {
+   "code": "ja",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "ここにファイルをドロップ"
+  },
+  {
+   "code": "am",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "ፋይሎችን እዚህ ጣል"
+  },
+  {
+   "code": "yi",
+   "dir": "rtl",
+   "ok": true,
+   "sample": "וואַרף טעקעס דאָ"
+  },
+  {
+   "code": "sd",
+   "dir": "rtl",
+   "ok": true,
+   "sample": "فائلون هتي ڇڏيو"
+  },
+  {
+   "code": "sw",
+   "dir": "ltr",
+   "ok": true,
+   "sample": "Dondosha faili hapa"
+  }
+ ],
+ "consoleErrors": []
+}

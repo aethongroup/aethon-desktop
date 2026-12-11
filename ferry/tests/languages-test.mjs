@@ -21,6 +21,7 @@ const p = await b.newPage();
 const errs = [];
 p.on('pageerror', e => errs.push(String(e)));
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+const loaded = [];
 for (const code of ['ar','zh-CN','ja','am','yi','sd','sw']) {
   await p.goto(BASE + '/', {waitUntil:'domcontentloaded'});
   await p.evaluate((c) => localStorage.setItem('ferry.lang', c), code);
@@ -34,7 +35,12 @@ for (const code of ['ar','zh-CN','ja','am','yi','sd','sw']) {
   }));
   const rtl = /^(ar|he|fa|ur|ps|sd|ug|yi)$/.test(code);
   const okDir = out.dir === (rtl ? 'rtl' : 'ltr');
+  loaded.push({ code, dir: out.dir, ok: okDir && !!out.drop, sample: out.drop });
   console.log((okDir && out.drop ? 'PASS' : 'FAIL') + '  ' + code + '  ' + out.dir + '  ' + out.chip + '  ' + out.drop);
 }
 console.log(errs.length ? 'console errors: ' + errs.slice(0,3).join(' | ') : 'no console errors across the language switches');
 await b.close(); s.kill();
+fs.writeFileSync('tests/languages-report.json', JSON.stringify({
+  when: new Date().toISOString(), listed: idx.languages.length, served, problems: bad,
+  browser: loaded, consoleErrors: errs
+}, null, 1));

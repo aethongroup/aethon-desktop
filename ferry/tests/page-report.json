@@ -1,0 +1,98 @@
+{
+ "when": "2026-12-11T08:52:24.404Z",
+ "results": [
+  {
+   "name": "opening screen leaves once the app is on screen",
+   "pass": true,
+   "detail": "665 ms"
+  },
+  {
+   "name": "the address is shown",
+   "pass": true,
+   "detail": "http://172.20.121.2:8792"
+  },
+  {
+   "name": "QR drawn in the address card",
+   "pass": true,
+   "detail": "2 svg nodes"
+  },
+  {
+   "name": "build stamp in the page",
+   "pass": true,
+   "detail": "v29ed374"
+  },
+  {
+   "name": "a 5 MiB file picked in the browser arrives on the device",
+   "pass": true,
+   "detail": "5.0 MiB in 0.32s, sha256 equal"
+  },
+  {
+   "name": "the row reports bytes, not a guess",
+   "pass": true,
+   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 25a955ae1409abc1…"
+  },
+  {
+   "name": "a dropped file arrives",
+   "pass": true
+  },
+  {
+   "name": "screenshot: phone, dark",
+   "pass": true,
+   "detail": "/downloads/ferry-phone-dark.png"
+  },
+  {
+   "name": "screenshot: phone, light",
+   "pass": true,
+   "detail": "/downloads/ferry-phone-light.png (light)"
+  },
+  {
+   "name": "Arabic: direction and text",
+   "pass": true,
+   "detail": "rtl · قم بإسقاط الملفات هنا"
+  },
+  {
+   "name": "screenshot: phone, Arabic",
+   "pass": true,
+   "detail": "/downloads/ferry-phone-ar.png"
+  },
+  {
+   "name": "screenshot: wide screen",
+   "pass": true,
+   "detail": "/downloads/ferry-desktop-dark.png"
+  },
+  {
+   "name": "language sheet lists exactly the packs that exist",
+   "pass": true,
+   "detail": "98 languages"
+  },
+  {
+   "name": "document served: privacy.html",
+   "pass": true,
+   "detail": "4255 bytes"
+  },
+  {
+   "name": "document served: terms.html",
+   "pass": true,
+   "detail": "3276 bytes"
+  },
+  {
+   "name": "document served: privacy.ar.html",
+   "pass": true,
+   "detail": "3627 bytes"
+  },
+  {
+   "name": "document served: terms.ar.html",
+   "pass": true,
+   "detail": "2771 bytes"
+  },
+  {
+   "name": "nothing left the origin",
+   "pass": true,
+   "detail": "73 requests, all to this engine"
+  },
+  {
+   "name": "no console errors",
+   "pass": true
+  }
+ ]
+}

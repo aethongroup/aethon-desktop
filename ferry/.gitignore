@@ -6,4 +6,3 @@ android/out/
 *.apk
 *.apk.sha256
 *.jks
-tests/*-report.json

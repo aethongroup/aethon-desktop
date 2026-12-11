@@ -1,0 +1,51 @@
+{
+ "when": "2026-12-11T08:51:38.499Z",
+ "sizeMb": 2048,
+ "results": [
+  {
+   "name": "2 GiB upload, streamed in 8 MiB appends",
+   "pass": true,
+   "detail": "2048 MiB in 5.33s = 384.5 MiB/s, sha256 bfd92dcf2772…"
+  },
+  {
+   "name": "2 GiB download, streamed",
+   "pass": true,
+   "detail": "2048 MiB in 3.91s = 524.2 MiB/s, sha256 equal"
+  },
+  {
+   "name": "resume: a second init reports the held offset",
+   "pass": true,
+   "detail": "1073741824 bytes"
+  },
+  {
+   "name": "resume: the file finishes byte-identical",
+   "pass": true,
+   "detail": "2.84s for the remaining 1024 MiB"
+  },
+  {
+   "name": "cancel: partial and record both gone",
+   "pass": true
+  },
+  {
+   "name": "a gap is refused with 409 and the real offset",
+   "pass": true
+  },
+  {
+   "name": "Range: 206 with exactly the window asked for",
+   "pass": true
+  },
+  {
+   "name": "folder: clips/2024/note.txt recreated in the inbox",
+   "pass": true
+  },
+  {
+   "name": "engine peak memory during 2 GiB transfers",
+   "pass": true,
+   "detail": "94.1 MiB peak RSS"
+  },
+  {
+   "name": "the page is served with its build stamp",
+   "pass": true
+  }
+ ]
+}
