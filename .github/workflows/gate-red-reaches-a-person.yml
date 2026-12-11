@@ -165,8 +165,13 @@ jobs:
           # minutes, four issues opened for the same path. A report that arrives a hundred times is not
           # a report, so before anything is written: has this commit already been named on the open
           # issue? The comment is the record, so the comment is what is read.
-          ALREADY=$(gh issue view "$OPEN" --repo "$REPO" --json comments \
-            -q "[.comments[].body | select(contains(\"${SHA:-no-sha}\"))] | length" 2>/dev/null) || ALREADY=0
+          # Read lazily: with no open issue there is nothing to dedupe against, and asking anyway is a
+          # call that buys nothing on the commonest red path there is - the first red after a green.
+          ALREADY=0
+          if [ -n "${OPEN:-}" ]; then
+            ALREADY=$(gh issue view "$OPEN" --repo "$REPO" --json comments \
+              -q "[.comments[].body | select(contains(\"${SHA:-no-sha}\"))] | length" 2>/dev/null) || ALREADY=0
+          fi
           if [ "${ALREADY:-0}" != "0" ]; then
             echo "already reported: the open issue #$OPEN already names ${SHA:0:9}, so this run writes nothing"
             exit 0
