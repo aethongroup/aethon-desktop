@@ -164,6 +164,16 @@ anything to whoever reads the list.
     26/34  sentrix            .github/workflows/ci.yml                 push   (job: test)
     20/55  eon                .github/workflows/hygiene.yml            push+dispatch+cron
             job i18n-gate: "FAIL language-missing-keys (288)" - 288 untranslated keys across locales
+              That count mixes three kinds and only one of them is a fill: a key the source declares
+              that a pack does not carry (fill work); a key the code asks for that the source never
+              declares (a source defect - no fill can reach it, and one example, "The call limit
+              could not be checked.", exists in no pack and in no source line); and strings the
+              scanner picked out of fixtures under tools/, which are not product keys at all. The
+              durable fix for the third is for the scanner to skip tools/, because every instrument
+              there carries example strings - rewriting the fixtures one at a time is the wrong
+              repair. Two instances were removed on 2026-12-11 (i18n_roundtrip_prover.mjs) and one
+              remains by choice in i18n_route_fill.mjs, whose self-test depends on that exact pair
+              of strings; the check should stop counting them, not the strings should change.
     18/91  overdrive          .github/workflows/build.yml              push
     17/21  overdrive          .github/workflows/i18n-gate.yml          push
     12/16  datumhq            .github/workflows/deploy.yml            dispatch (deleted; billing, above)

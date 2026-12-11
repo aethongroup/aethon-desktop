@@ -25,11 +25,20 @@ Usage
   node tools/release/i18n_roundtrip_prover.mjs --cells cells.json --target ja [--batch 20] [--json out.json]
   node tools/release/i18n_roundtrip_prover.mjs --selftest
 
-cells.json is [{"source": "Calls left today: {n}"}, ...] or a flat list of strings.
+cells.json is [{"source": "Fixture with {n} slots"}, ...] or a flat list of strings. The example is
+synthetic on purpose: a real product string here would be read by a key scanner as a product key that no
+pack carries, and a hygiene check would count this file's fixture as a missing translation.
 
 Endings: 0 every measured cell proven, 1 at least one drift, 3 the route refused, so nothing was proven.
 */
 const BASE = process.env.DATUM_TR || 'https://datum-tr.aethongroup.workers.dev';
+
+/* The self-test's own strings, and deliberately not a product string: a scanner that walks .mjs files for
+   translatable text picked the old fixture, which read like a real product sentence, out of this file and a hygiene check
+   counted it as a product key missing from every pack. A fixture that looks like a key is a key to every
+   tool that cannot tell the difference. */
+const FIXTURE = 'Fixture with {n} slots';
+const FIXTURE_OUT = 'Fijación con {n} ranuras';
 
 /* ---- the worker's own comparison, copied from tools/translation-worker/worker.js (~lines 270-300) ---- */
 const STOP = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'and', 'or', 'is', 'are', 'your', 'you', 'it',
@@ -152,13 +161,13 @@ function selftest() {
   const bad = [];
   const ok = (cond, why) => { if (!cond) bad.push(why); };
   /* a real translation round trip keeps its sense */
-  ok(verdict('Calls left today: {n}', 'ja', { out: '本日の残り通話回数: {n}' }, { out: 'Calls left today: {n}' }).state === 'proven',
+  ok(verdict(FIXTURE, 'ja', { out: FIXTURE_OUT }, { out: FIXTURE }).state === 'proven',
     'a faithful round trip must be proven');
   /* a different meaning does not */
   ok(verdict('No iOS build yet - see all platforms', 'ja', { out: 'すべてのプラットフォームを見る' }, { out: 'see all platforms' }).state === 'drift',
     'a dropped half of the sentence must be drift');
   /* a refusal is never drift -- the bug the first run had */
-  const q = verdict('Calls left today: {n}', 'ja', { rejected: 'account_quota', message: '4006' }, null);
+  const q = verdict(FIXTURE, 'ja', { rejected: 'account_quota', message: '4006' }, null);
   ok(q.state === 'refused', 'a quota rejection must classify as refused, not drift');
   ok(verdict('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'ja', { out: null, rejected: 'model_error' }, null).state === 'refused',
     'a model_error rejection must classify as refused');
@@ -177,7 +186,7 @@ function selftest() {
   ok(!placeholdersKept('Battery is {v1}.', 'Batterie {v1} {v2}.'), 'an added placeholder must not pass');
   const renamed = verdict('Battery is {v1}.', 'de', { out: 'Batterie: {v2}.' }, { out: 'Battery is {v2}.' });
   ok(renamed.state === 'drift' && renamed.why === 'placeholder', 'a renamed placeholder must be a drift with its own reason');
-  const keptPh = verdict('Calls left today: {n}', 'ja', { out: '本日の残り通話回数: {n}' }, { out: 'Calls left today: {n}' });
+  const keptPh = verdict(FIXTURE, 'ja', { out: FIXTURE_OUT }, { out: FIXTURE });
   ok(keptPh.state === 'proven', 'a kept placeholder must still be proven');
   ok(verdict('Photo {n}', 'ja', { out: '写真 {n}' }, null).state !== 'proven', 'a short label with a placeholder is never proven on the label rule');
   ok(!near('payment', 'payslip'), 'near() must not match unrelated words that share a prefix by accident of length');
