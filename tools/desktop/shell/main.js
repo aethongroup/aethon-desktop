@@ -368,29 +368,49 @@ async function applyUpdate(entry) {
   if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('the feed row carries no sha256, so the bytes could not be checked - nothing was installed');
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), SLUG + '-update-'));
   const dest = path.join(dir, name);
-  console.log('[update] downloading ' + url);
+  ulog('downloading ' + url);
   const got = await downloadTo(url, dest, 0);
   if (got !== want) {
     try { fs.unlinkSync(dest); } catch (e) {}
     throw new Error('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
   }
-  console.log('[update] sha256 matches ' + want);
+  ulog('sha256 matches ' + want + ' (' + name + ', ' + fs.statSync(dest).size + ' bytes)');
   if (process.platform === 'win32') {
-    // /S is the silent install every NSIS build here supports, and the assisted and one-click
-    // templates both land in the same per-user directory.
-    await new Promise((resolve, reject) => {
-      const p = spawn(dest, ['/S'], { detached: false, stdio: 'ignore' });
-      p.on('error', reject);
-      p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('the installer exited ' + code))));
-    });
-    console.log('[update] installed; relaunching');
-    app.relaunch();
-    app.exit(0);
+    // An installer cannot replace an executable that is running, and this app is that executable. So
+    // the install is handed to a detached command that waits for this process to go, runs the
+    // installer silently (/S is what every NSIS build here supports, and both the one-click and the
+    // assisted template land in the same per-user directory), and then starts the app again. The app
+    // quits as soon as that command exists, so the person sees the window close and reopen on the new
+    // version instead of a dialog over a half-replaced install.
+    const script = path.join(dir, 'apply-update.cmd');
+    const q = (v) => '"' + v + '"';
+    fs.writeFileSync(script, [
+      '@echo off',
+      'ping -n 5 127.0.0.1 >nul',
+      'start "" /wait ' + q(dest) + ' /S',
+      'start "" ' + q(process.execPath),
+      ''
+    ].join('\r\n'));
+    ulog('verified; handing the install to a detached command and quitting');
+    const p = spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true });
+    p.on('error', (e) => ulog('the detached command could not start: ' + e.message));
+    p.unref();
+    setTimeout(() => app.exit(0), 400);
     return;
   }
   // macOS and Linux packages are not silent-installable the same way, so the verified file is opened
   // for the person instead of being run under them - the hash check still happened.
   await shell.openPath(dest);
+}
+
+/* The updater's own record. A packaged Windows app has no stdout anyone can read, and "it did not
+   update" without a reason is the state this whole path exists to end: every step below writes a line
+   here as well as to the console, so a machine that did not update can say which step it stopped at. */
+const UPDATE_LOG = path.join(app.getPath('userData'), 'update.log');
+function ulog(m) {
+  const line = new Date().toISOString() + ' ' + m;
+  console.log('[update] ' + m);
+  try { fs.appendFileSync(UPDATE_LOG, line + '\n'); } catch (e) {}
 }
 
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
@@ -419,6 +439,7 @@ async function checkForUpdate(opts) {
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + '\n' + UPDATE_FEED });
   }
   const current = app.getVersion();
+  ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
   if (!entry || !entry.version) {
     console.log('[update] the feed lists nothing for ' + PLATFORM_KEY);
     return say({ type: 'info', message: 'The feed lists no build for this platform.', detail: 'Checked ' + UPDATE_FEED + ' for ' + PLATFORM_KEY + '.' });
@@ -434,6 +455,7 @@ async function checkForUpdate(opts) {
      file is opened for the person. A button that says "Update now" and then asks someone to
      double-click an installer is the kind of half-promise this file exists to avoid. */
   const selfInstalls = process.platform === 'win32';
+  ulog('offering ' + entry.version + ' (' + (selfInstalls ? 'Update now' : 'Open the download') + ' / Later)');
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: [selfInstalls ? 'Update now' : 'Open the download', 'Later'],
