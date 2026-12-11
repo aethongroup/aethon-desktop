@@ -31,6 +31,7 @@
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { checkKeyset, describeKeyset } from './i18n-keyset.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -43,7 +44,9 @@ const BASE = opt('base', 'http://127.0.0.1:8788').replace(/\/+$/, '');
  * belong to the language lane, so they are carried here with a count and an owner, and the count may only
  * shrink: a locale that is not listed, or one whose count grew by one, is red on the push that does it.
  * The entry is removed in the commit that fills the gap. */
-const KNOWN_PATH = 'tools/release/served-i18n-known.json';
+/* --known exists for the selftest and for a lane trying a re-record on a scratch copy. The committed path is
+   the default, and a run that passes a different file says so in its output. */
+const KNOWN_PATH = opt('known', 'tools/release/served-i18n-known.json');
 const knownDebt = () => { try { return JSON.parse(readFileSync(KNOWN_PATH, 'utf8')); } catch { return null; } };
 /* One line per problem, reduced to what identifies it: the locale and the kind of gap, with the count kept
  * separately so that one more missing key in the same locale is a different number and not a known line. */
@@ -306,6 +309,21 @@ async function selftest() {
   ok('a Hebrew sentence in yi is caught as Hebrew by the language check', heInYi.length === 1 && heInYi[0].other === 'Hebrew');
   ok('the same Hebrew sentence in he-IL is clean', readsAsOtherLanguage('he-IL', { a: hebrew }).length === 0);
   ok('Cyrillic in a Yiddish pack is still a script fault', wrongScriptIn('yi', { a: 'Привет, как дела' }).length === 1);
+
+  /* The keyset rule, all three ways, on the module itself. A rule that cannot refuse is decoration, and one
+     that refuses a matching record is worse than none: it would teach the lane to pass --known. */
+  const ksSame = checkKeyset('(selftest)', { asked_keys: describeKeyset(['a', 'b', 'c']) }, ['c', 'b', 'a', 'a'], 'key set', { quiet: true });
+  const ksMoved = checkKeyset('(selftest)', { asked_keys: describeKeyset(['a', 'b']) }, ['a', 'b', 'c'], 'key set', { quiet: true });
+  const ksNone = checkKeyset('(selftest)', { count: 3, deficit: 2068 }, ['a', 'b', 'c'], 'key set', { quiet: true });
+  ok('a record taken against the same key set compares', ksSame.ok === true);
+  ok('a record taken against a different key set refuses to compare, exit 3', ksMoved.ok === false && ksMoved.code === 3);
+  ok('a record with counts and no key set refuses to compare, exit 3', ksNone.ok === false && ksNone.code === 3);
+  /* And the record this tree ships with has to state its own key set, or the rule above has nothing to check. */
+  const recNow = knownDebt();
+  if (recNow && recNow.entries && Object.keys(recNow.entries).length) {
+    ok('the committed debt record states the key set its counts were taken against',
+      !!(recNow.asked_keys && recNow.asked_keys.sha256), KNOWN_PATH + ' ' + (recNow.asked_keys ? recNow.asked_keys.count + ' strings' : 'no key set recorded'));
+  }
   /* And the gate must bite on the surface it measures: fetch one served pack, remove an asked key, and require
      the comparison to name that locale and that key. This reads one pack on purpose - it is the check proving
      the check works, and it runs before the gate reads the rest. */
@@ -333,6 +351,26 @@ async function main() {
   const { SRC, HAVE, MACHINE, LANGS, asked, notInSrc, declared } = await servedAsked();
   console.log('served asked-key list: ' + asked.size + ' strings (declared ' + declared.length
     + ', LUCID_SRC ' + SRC.length + ', ' + notInSrc.length + ' asked outside the declared space)');
+
+  /* The record states what it counted, and this is where that claim is tested. --print-keyset and
+     --record-keyset exist so recording is a deliberate act that prints what it wrote, never something the
+     gate does to its own baseline on the way past: a guard that writes the file it then compares against
+     can never fail. */
+  const keyset = describeKeyset(asked);
+  if (flag('print-keyset')) {
+    console.log('keyset: ' + keyset.count + ' strings, sha256 ' + keyset.sha256 + ' (from ' + BASE + ')');
+    process.exit(0);
+  }
+  if (flag('record-keyset')) {
+    const cur = knownDebt() || {};
+    const was = cur.asked_keys || null;
+    cur.asked_keys = { count: keyset.count, sha256: keyset.sha256, recorded_at: new Date().toISOString() };
+    writeFileSync(KNOWN_PATH, JSON.stringify(cur, null, 1) + '\n');
+    console.log('recorded in ' + KNOWN_PATH + ': ' + keyset.count + ' strings, sha256 ' + keyset.sha256
+      + (was ? ' (was ' + was.count + ' strings, sha256 ' + was.sha256 + ')' : ' (there was no key set recorded)'));
+    console.log('this changes no entry and no count: the entries still describe the debt as it was measured.');
+    process.exit(0);
+  }
   const failures = [];
   const declaredOnly = [];
   let offeredCells = 0, declaredOnlyCells = 0, offeredShort = 0;
@@ -425,6 +463,8 @@ async function main() {
   }
 
   if (failures.length || declaredOnly.length) {
+    const ks = checkKeyset(KNOWN_PATH, knownDebt(), asked);
+    if (!ks.ok) process.exit(ks.code);
     const all = failures.concat(declaredOnly);
     const known = knownDebt();
     const entries = (known && known.entries) || {};
@@ -473,6 +513,10 @@ async function main() {
     for (const f of all) console.log('  - ' + f);
     process.exit(0);
   }
+  /* Green with a record that was taken against a different key set: the record still carries debt the tree no
+     longer has, and nothing here can say which entries went stale. Same refusal as above. */
+  const ksGreen = checkKeyset(KNOWN_PATH, knownDebt(), asked);
+  if (!ksGreen.ok) process.exit(ksGreen.code);
   /* Two numbers, one result, and a reader who sees only one of them will think something is missing:
      this count is the locales the picker offers, while lucid-web/i18n holds 97 packs plus ar and en,
      which the picker does not list separately. "96 locales" and "97 packs" are the same tree. */
