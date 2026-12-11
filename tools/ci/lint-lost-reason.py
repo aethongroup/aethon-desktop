@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A command whose failure is checked but whose reason is thrown away.
 
+    lint-lost-reason.py [--self-test]
     lint-lost-reason.py [--write]
 
 `adb shell dumpsys activity activities 2>/dev/null` fails, the status is honest, and the log says the
@@ -15,6 +16,13 @@ somebody has to make on purpose, with the reason kept or a written exemption.
 Exempt when the reason is kept somewhere: `2>"$LOG"`, `2>&1` with the output captured, `2>err.txt`.
 Exempt when the status is discarded as well (`|| true`), because that is a different shape and
 lint-swallowed-failures owns it.
+
+--self-test plants the shapes this check exists for and the shapes it must not flag, and proves the
+comparison refuses growth and accepts a file that shrank. A frozen count nobody has watched fail is a
+number, not a gate: it was written by running --write on the tree it judges.
+
+Growth is printed as `path:line: the command`, which is both what a person needs and what
+gate-vs-base.py can attribute; a finding it cannot attribute stays red.
 """
 
 import json
@@ -38,7 +46,18 @@ def shell_files():
     return [f for f in dict.fromkeys(out.stdout.split()) if f.endswith(('.sh', '.bash'))]
 
 
+def judged(line):
+    """True when this line reports a reader's failure and throws the reason away."""
+    s = line.strip()
+    if not s or s.startswith('#') or not DEVNULL.search(line):
+        return False
+    if DISCARDED.search(line) or KEPT.search(line) or not READER.search(line):
+        return False
+    return True
+
+
 def counts():
+    """{repository path: [(line number, the line)]} for every file that carries one."""
     per = {}
     for rel in shell_files():
         path = os.path.join(ROOT, rel)
@@ -47,21 +66,83 @@ def counts():
                 lines = fh.read().splitlines()
         except OSError:
             continue
-        n = 0
-        for line in lines:
-            s = line.strip()
-            if not s or s.startswith('#') or not DEVNULL.search(line):
-                continue
-            if DISCARDED.search(line) or KEPT.search(line) or not READER.search(line):
-                continue
-            n += 1
-        if n:
-            per[rel] = n
+        hits = [(i, line) for i, line in enumerate(lines, 1) if judged(line)]
+        if hits:
+            per[rel] = hits
     return per
 
 
+def compare(now, frozen):
+    """The files that gained one, and the files that dropped below their frozen count."""
+    grew, stale = [], []
+    for rel, n in sorted(now.items()):
+        was = frozen.get(rel, 0)
+        if n > was:
+            grew.append((rel, was, n))
+    for rel, was in sorted(frozen.items()):
+        if now.get(rel, 0) < was:
+            stale.append((rel, was, now.get(rel, 0)))
+    return grew, stale
+
+
+# The shapes this check exists for, and the ones it must leave alone. Both halves matter: a check that
+# flags a kept reason is a check somebody switches off, and a check that flags nothing is a green light.
+LINE_CASES = [
+    ('a reader whose failure is reported and whose reason is thrown away',
+     'out=$(adb shell dumpsys activity activities 2>/dev/null)', True),
+    ('a reader in a bare command',
+     'curl -sf "$URL" 2>/dev/null', True),
+    ('a reader whose stderr goes to a file a person can open',
+     'adb shell getprop ro.build.version 2>/tmp/adb.err', False),
+    ('a reader whose stderr is merged into a captured stream',
+     'out=$(node tools/x.mjs 2>&1)', False),
+    ('a reader whose status is discarded as well',
+     'adb shell settings put global x 1 2>/dev/null || true', False),
+    ('a command that is not a reader',
+     'echo hi 2>/dev/null', False),
+    ('the same line inside a comment',
+     '# adb shell dumpsys activity activities 2>/dev/null', False),
+    ('a line with no stderr redirection at all',
+     'adb shell dumpsys activity activities', False),
+]
+
+COMPARE_CASES = [
+    ('a file that gained one is refused', {'a.sh': 3}, {'a.sh': 2}, ['a.sh'], []),
+    ('a file that held still passes', {'a.sh': 2}, {'a.sh': 2}, [], []),
+    ('a file that shrank passes and is named', {'a.sh': 1}, {'a.sh': 2}, [], ['a.sh']),
+    ('a new file with any count is refused', {'new.sh': 1}, {}, ['new.sh'], []),
+]
+
+
+def self_test():
+    bad = 0
+    for name, line, want in LINE_CASES:
+        got = judged(line)
+        if got != want:
+            print('FAIL: %s: judged %r, wanted %r' % (name, got, want))
+            bad += 1
+    for name, now, frozen, want_grew, want_stale in COMPARE_CASES:
+        grew, stale = compare(now, frozen)
+        if [r for r, _, _ in grew] != want_grew or [r for r, _, _ in stale] != want_stale:
+            print('FAIL: %s: grew %r stale %r, wanted %r and %r'
+                  % (name, [r for r, _, _ in grew], [r for r, _, _ in stale], want_grew, want_stale))
+            bad += 1
+    total = len(LINE_CASES) + len(COMPARE_CASES)
+    if bad:
+        print('FAIL: %d of %d self-test cases did not behave' % (bad, total))
+        return 1
+    red = sum(1 for _, _, want in LINE_CASES if want)
+    print('PASS: %d self-test cases - %d lines (%d of them this check must flag, %d it must leave '
+          'alone) and %d comparisons' % (total, len(LINE_CASES), red, len(LINE_CASES) - red,
+                                         len(COMPARE_CASES)))
+    return 0
+
+
 def main(argv):
-    now = counts()
+    if '--self-test' in argv:
+        return self_test()
+    hits = counts()
+    now = {rel: len(v) for rel, v in hits.items()}
     if '--write' in argv:
         with open(BASELINE, 'w', encoding='utf-8') as fh:
             json.dump({'why': 'Reader commands whose stderr is discarded while their status is still '
@@ -78,18 +159,13 @@ def main(argv):
         print('FAIL: no usable baseline at %s (%s). Run with --write once, on a tree whose counts you '
               'have read.' % (BASELINE, e))
         return 1
-    grew, stale = [], []
-    for rel, n in sorted(now.items()):
-        was = frozen.get(rel, 0)
-        if n > was:
-            grew.append((rel, was, n))
-    for rel, was in sorted(frozen.items()):
-        if now.get(rel, 0) < was:
-            stale.append((rel, was, now.get(rel, 0)))
+    grew, stale = compare(now, frozen)
     print('lost-reason: %d file(s) carry %d line(s) where a reader\'s failure is reported without its '
           'reason' % (len(now), sum(now.values())))
     for rel, was, n in grew:
         print('  GREW %s: %d -> %d' % (rel, was, n))
+        for lineno, line in hits[rel]:
+            print('%s:%d: %s' % (rel, lineno, line.strip()))
     for rel, was, n in stale:
         print('  SHRANK %s: %d -> %d (lower the baseline with --write)' % (rel, was, n))
     if grew:
