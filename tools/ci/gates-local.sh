@@ -22,7 +22,10 @@ cd "$(dirname "$0")/../.." || exit 3
 OUT=${1:-gates-local-verdict.txt}
 : > "$OUT"
 fails=0
+passes=0
 notmeasured=0
+failed_names=""
+notmeasured_names=""
 
 say() { printf '%s\n' "$*" | tee -a "$OUT"; }
 
@@ -32,9 +35,11 @@ rule() {  # rule <name> <command...>
   out=$("$@" 2>&1); rc=$?
   last=$(printf '%s\n' "$out" | grep -v '^$' | tail -1)
   case $rc in
-    0) say "PASS          $name  ${last:0:150}" ;;
-    3) notmeasured=$((notmeasured + 1)); say "NOT MEASURED  $name  ${last:0:150}" ;;
-    *) fails=$((fails + 1)); say "FAIL          $name  ${last:0:150}" ;;
+    0) passes=$((passes + 1)); say "PASS          $name  ${last:0:150}" ;;
+    3) notmeasured=$((notmeasured + 1)); notmeasured_names="$notmeasured_names $name"
+       say "NOT MEASURED  $name  ${last:0:150}" ;;
+    *) fails=$((fails + 1)); failed_names="$failed_names $name"
+       say "FAIL          $name  ${last:0:150}" ;;
   esac
 }
 
@@ -171,16 +176,31 @@ if [ -n "$SDKJAR" ]; then
   rule "wrapper-compile.sh" bash tools/ci/wrapper-compile.sh
 else
   notmeasured=$((notmeasured + 1))
+  notmeasured_names="$notmeasured_names wrapper-compile.sh"
   say "NOT MEASURED  wrapper-compile.sh  no android.jar under ANDROID_HOME, so the wrapper was not compiled"
 fi
 
+# The summary separates the three endings in words, because an exit code cannot: 3 and 1 look the same to
+# whoever reads a number, and "everything is on fire" and "one thing did not run" are different facts. The
+# counts are always all three, so a reader never has to infer one from the others.
 say ""
+say "SUMMARY: $passes passed, $fails failed, $notmeasured not measured, and ${DEVICE_COUNT:-0} verdict step(s)"
+say "         in .github/workflows need a phone, an emulator, a macOS runner or the Android SDK."
 if [ "$fails" -gt 0 ]; then
-  say "RESULT: RED - $fails rule(s) failed, $notmeasured could not run"
+  say "  FAILED:$(printf '%s\n' "$failed_names" | sed 's/^/ /')"
+fi
+if [ "$notmeasured" -gt 0 ]; then
+  say "  NOT MEASURED, so neither passed nor failed:$(printf '%s\n' "$notmeasured_names" | sed 's/^/ /')"
+  say "  the reason for each is on its NOT MEASURED line above; the device steps are the block before this."
+fi
+if [ "$fails" -gt 0 ]; then
+  say "RESULT: RED - $fails rule(s) failed. The rules that did not run are listed above and are not a pass."
   exit 1
 fi
 if [ "$notmeasured" -gt 0 ]; then
-  say "RESULT: NOT MEASURED - every rule that could run passed, $notmeasured could not run here"
+  say "RESULT: NOT MEASURED - nothing failed, and $notmeasured rule(s) did not run here. This is not green and"
+  say "        it is not a failure: a rule that could not run has no verdict, and saying otherwise either way"
+  say "        is the mistake this line exists to prevent."
   exit 3
 fi
 say "RESULT: GREEN for the rules that need no runner. ${DEVICE_COUNT:-0} verdict steps need a device; those are"
