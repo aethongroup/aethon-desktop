@@ -24,7 +24,7 @@
 # default, and the first 1.1.x build would have been checked against 10100 while shipping 11000.
 app.sentrix 33
 com.aethon.almahdy 10018
-com.aethon.eon 11216
+com.aethon.eon 11217
 com.aethon.lucid 19095 minor1000
 com.aethon.nur 10002
 com.aethon.omniverse 51618
