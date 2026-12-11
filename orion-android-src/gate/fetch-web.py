@@ -73,6 +73,13 @@ EXCLUDE = {
 FINAL_URL = {}
 
 
+def fetch_bytes_from(base, name):
+    req = urllib.request.Request(base.rstrip('/') + '/' + name,
+                                 headers={'User-Agent': UA, 'Accept': '*/*'})
+    with OPENER.open(req, timeout=30) as r:
+        return r.read()
+
+
 def fetch_bytes(name):
     req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
                                  headers={'User-Agent': UA, 'Accept': '*/*'})
@@ -606,4 +613,33 @@ print('the page loads its packs on demand through langLoad(); no language bundle
 # any digest the site could publish about it.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'tools', 'release'))
 from fetch_record import write_record  # noqa: E402
-write_record(DEST, 'ORION', SITE_MANIFEST.get('build'), SITE, extra={'addressKind': 'alias'})
+
+# The deployment the alias resolved to, when the caller knows it: Cloudflare serves every deployment at
+# <deployment-id>.<project>.pages.dev, and that address does not move. It cannot be discovered from the
+# site - build.json and version.json name a build and a digest but no id, and no response header carries
+# one (checked) - so it arrives as an argument, and is accepted only after proving that address serves
+# the same index.html this run fetched. An id that does not answer with these bytes is not recorded.
+DEPLOYMENT = None
+if '--deployment' in sys.argv:
+    i = sys.argv.index('--deployment')
+    DEPLOYMENT = (sys.argv[i + 1] if i + 1 < len(sys.argv) else '').strip().rstrip('/')
+    if not DEPLOYMENT:
+        raise SystemExit('FAIL: --deployment was given with no address')
+    if '://' not in DEPLOYMENT:
+        # Cloudflare serves a deployment at the first segment of its id, not the whole UUID: the id
+        # 6b95e388-6d01-4a91-94c0-d7e3de06317f answers at 6b95e388.<project>.pages.dev, and the full
+        # UUID there is a 404. Take the short form and let the byte proof below decide whether it is real.
+        short = DEPLOYMENT.split('-')[0] if '-' in DEPLOYMENT and '/' not in DEPLOYMENT else DEPLOYMENT
+        DEPLOYMENT = 'https://%s.%s' % (short, urllib.parse.urlparse(SITE).netloc)
+    served = fetch_bytes_from(DEPLOYMENT, 'index.html')
+    fetched = open(os.path.join(DEST, 'index.html'), 'rb').read()
+    if served != fetched:
+        raise SystemExit('FAIL: %s does not serve the index.html this run fetched from %s, so it is not '
+                         'the deployment these bytes came from and it will not be recorded'
+                         % (DEPLOYMENT, SITE))
+    print('deployment: %s serves the same index.html as %s (%d bytes), so the record can name it'
+          % (DEPLOYMENT, SITE, len(served)))
+
+write_record(DEST, 'ORION', SITE_MANIFEST.get('build'), DEPLOYMENT or SITE,
+             extra={'addressKind': 'deployment' if DEPLOYMENT else 'alias',
+                    'alias': SITE if DEPLOYMENT else None})
