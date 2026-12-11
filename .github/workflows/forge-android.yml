@@ -195,7 +195,18 @@ jobs:
           test "$CODE" = "200" || { echo "FAIL: the live page answered $CODE; refusing to package a copy"; exit 1; }
           test -s "$RUNNER_TEMP/forge-src/index.html" || { echo "FAIL: the live page was empty"; exit 1; }
           head -c 64 "$RUNNER_TEMP/forge-src/index.html" | grep -qi '<!doctype html\|<html' || { echo "FAIL: the live page is not HTML"; exit 1; }
-          echo "live page: $(stat -c%s "$RUNNER_TEMP/forge-src/index.html") bytes sha256 $(sha256sum "$RUNNER_TEMP/forge-src/index.html" | cut -d' ' -f1)"
+          PAGE_SHA=$(sha256sum "$RUNNER_TEMP/forge-src/index.html" | cut -d' ' -f1)
+          echo "live page: $(stat -c%s "$RUNNER_TEMP/forge-src/index.html") bytes sha256 $PAGE_SHA"
+          echo "PAGE_SHA=$PAGE_SHA" >> "$GITHUB_ENV"
+          # The build id the site reports at the moment this page was fetched. It goes into the release
+          # notes so a person holding the APK can tell which page it carries without unpacking it, and
+          # an unreadable version.json fails here rather than letting the notes say nothing.
+          PAGE_BUILD=$(curl -sSL -A "$UA" https://aethonforge.pages.dev/version.json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
+          if [ -z "$PAGE_BUILD" ]; then
+            echo "FAIL: the site did not answer version.json with a build id, so the release notes cannot say which page this APK carries"; exit 1
+          fi
+          echo "the site reports build $PAGE_BUILD"
+          echo "PAGE_BUILD=$PAGE_BUILD" >> "$GITHUB_ENV"
           echo "repo copy was: $(sha256sum forge-desk-src/app/index.html | cut -d' ' -f1) (kept only for its sibling files)"
           # A page may only ask for what the manifest can grant. The four below are
           # the sensitive set Play Protect blocks a browser install over; FORGE
@@ -478,7 +489,7 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           gh release create "$TAG" "$APK" "$APK.sha256" \
             --title "FORGE Android $VERSION" \
-            --notes "FORGE on Android $VERSION (versionCode $VCODE). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD, index.html sha256 $PAGE_SHA, fetched from the live site when this APK was built. Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
 
 
