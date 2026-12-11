@@ -118,8 +118,10 @@ jobs:
             echo '} catch (e) { try { require("fs").writeFileSync("/tmp/main-throw.txt", String((e && e.stack) || e)); } catch (_) {} try { process.stderr.write("[wrapped] threw: " + ((e && e.stack) || e) + "\n"); } catch (_) {} process.exit(1); }'
           } > /tmp/asar/main.js
           if ! node --check /tmp/asar/main.js; then
+            # Exit 3, not 0: the experiment could not run, and a run that says COULD-NOT-MEASURE and
+            # then goes green is the same 0 as a run that captured the stack and proved something.
             echo "COULD-NOT-MEASURE: the wrapped main.js does not parse, so nothing about the throw was measured"
-            exit 0
+            exit 3
           fi
           npx --yes @electron/asar@3 pack /tmp/asar /tmp/app.asar
           cp /tmp/app.asar "$ASAR"
@@ -128,13 +130,18 @@ jobs:
           pid=$!
           sleep 10
           kill -9 "$pid" 2>/dev/null || true
+          rc=0
           if [ -s /tmp/main-throw.txt ]; then
             echo "--- the throw, from the shipped main.js:"
             cat /tmp/main-throw.txt
           else
             echo "NOT MEASURED: the wrapped main.js wrote no throw within 10 s, so this experiment named none"
+            rc=3
           fi
           echo "--- wrapped.log ($(wc -c < /tmp/wrapped.log) bytes)"
           head -30 /tmp/wrapped.log || true
           echo "--- crash log from the uncaughtException handler (1.10.12 predates it, so expect none):"
           ls -l /tmp/crash.log 2>/dev/null || echo "not written"
+          # The step's own verdict. 0 only when the stack was captured and printed above; 3 when the
+          # experiment ran and named nothing, which is a fact about this probe and not a pass.
+          exit $rc
