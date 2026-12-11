@@ -650,3 +650,21 @@ write token is told. Narrowing it would have measured a different thing and prin
 longer true. The question a write token actually raises - can this installation write a release at all
 - is answered by `release-write-probe.yml`, which creates one draft release and deletes it inside the
 same run.
+
+## A blobless clone cannot push, and the error reads like a permission
+
+2026-12-11. A branch push from `/tmp/ad` - the working clone, made with `--filter=blob:none` so the
+history costs less - was rejected with:
+
+    remote: fatal: did not receive expected object 144ce5ab960546f6e1d28e7e4c979214ad4b2580
+    error: remote unpack failed: index-pack failed
+     ! [remote rejected] HEAD -> credential-test-delete-me (failed)
+
+The same push from a full clone of the same repository, with the same credential, landed and was
+deleted. A partial clone holds commits and trees but not every blob, so the pack it sends can name
+an object it never fetched, and the server refuses the whole push - and "remote rejected" reads like
+a permission problem, which is what it was taken for until it was tried the other way.
+
+So: a push into a repository that is not this one has to come from a full clone of that repository.
+The rule is about the clone, not the token. The permissions API answered `push: true` throughout,
+and it was telling the truth.
