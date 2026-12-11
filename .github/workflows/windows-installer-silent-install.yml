@@ -5,7 +5,12 @@ name: Published Windows installers - silent install (diagnostic)
 #
 # Each installer is tried in two shapes on a clean machine, and every product lands in one of three states:
 #   A. /S alone              - the shape a deployment tool uses when it does not name a folder
-#   B. /S /D=<path> unquoted - the same silent install, naming its folder the way the payload reads it
+#   B. /S /D=<path> unquoted - the same silent install, naming a folder under Program Files, which a
+#                              per-user installer cannot write. The interesting answer here is a NON-ZERO
+#                              exit: an installer that cannot write there and says so is honest.
+#   C. /S /D=<writable>      - the same /D with a folder under the user's profile that the install can
+#                              write. This is the shape that answers "is /D broken, or is the folder". An
+#                              installer that ignores /D lands somewhere else and leaves C empty.
 #   both        - installs either way. Nothing to fix.
 #   only /D     - a silent no-op unless the caller names a folder. This is the one that silently breaks
 #                 anyone deploying unattended: the deployment tool sees exit 0 and installs nothing.
@@ -61,7 +66,7 @@ jobs:
       matrix:
         # A: /S alone, B: /S /D=<path>. One shape per machine, because the two measured in sequence on one
         # machine is not the same measurement - see the header.
-        shape: [A, B]
+        shape: [A, B, C]
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -222,10 +227,21 @@ jobs:
           foreach ($k in ($targets.Keys | Sort-Object)) {
             $t = $targets[$k]
             Write-Host ("=== {0} {1}  sha {2}  shape {3}" -f $k, $t.version, $t.sha, $shape)
-            $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
+            if ($shape -eq 'C') { $target = Join-Path $env:USERPROFILE "silent-d-$([guid]::NewGuid().ToString('N').Substring(0,6))" }
+            else { $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))" }
             if ($shape -eq 'A') { $argline = '/S' } else { $argline = "/S /D=$target" }
             $r = TryInstall $t.path $argline
             Write-Host ("  {0}: exit {1}, {2} exe(s) appeared" -f $argline, $r.exit, $r.count)
+            if ($shape -eq 'C') {
+              # For shape C the named folder is the only place that counts: an installer that ignored /D
+              # would put the app in its own default and leave this folder empty, which is a failure of
+              # /D even though exe(s) appeared elsewhere.
+              $named = @(Get-ChildItem $target -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+              Write-Host ("     named folder: {0} exe(s) in {1}" -f $named.Count, $target)
+              if ($named.Count -gt 0) { Write-Host ("     " + ($named -join '; ')) }
+              $r = [pscustomobject]@{ exit = $r.exit; count = $named.Count; exes = ($named -join '; ') }
+              Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+            }
             if ($r.count -gt 0) { Write-Host ("     " + $r.exes) }
             $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); shape = $shape; exit = $r.exit; count = $r.count; exes = $r.exes }
             Remove-Item $t.path -Force -ErrorAction SilentlyContinue
@@ -273,7 +289,12 @@ jobs:
             # Four states, because there are four things that can happen. "neither" used to absorb
             # "installs with /S alone but not when a folder is named", and run 48775241909 reported four
             # products that way whose own /S column showed three executables appearing.
+            # Five states, because "exit 0 and installed nothing" and "exited 3 and installed nothing" are
+            # different facts about an installer: the first lies to a deployment tool, the second tells it.
+            # A build carrying tools/desktop/shell/nsis/installer-check.nsh answers shape B with exit 3,
+            # which used to be reported here as the finding it was built to prevent.
             $state = if ($r.countA -gt 0 -and $r.countB -gt 0) { 'both' }
+                     elseif ($r.countA -gt 0 -and $r.countB -eq 0 -and "$($r.exitB)" -ne '0' -and "$($r.exitB)" -ne '') { 'refuses /D' }
                      elseif ($r.countA -eq 0 -and $r.countB -gt 0) { 'only /D' }
                      elseif ($r.countA -gt 0 -and $r.countB -eq 0) { 'only /S' }
                      else { 'neither' }
@@ -283,10 +304,12 @@ jobs:
           Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exit','/D exes')
           foreach ($r in $out) { Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.exitB, $r.countB) }
           $both = @($out | Where-Object { $_.state -eq 'both' })
+          $refuses = @($out | Where-Object { $_.state -eq 'refuses /D' })
           $onlyD = @($out | Where-Object { $_.state -eq 'only /D' })
           $onlyS = @($out | Where-Object { $_.state -eq 'only /S' })
           $neither = @($out | Where-Object { $_.state -eq 'neither' })
-          Write-Host ("measured {0}: both ways {1}, only /S {2}, only /D {3}, neither {4}" -f $out.Count, $both.Count, $onlyS.Count, $onlyD.Count, $neither.Count)
+          Write-Host ("measured {0}: both ways {1}, refuses /D {2}, only /S {3}, only /D {4}, neither {5}" -f $out.Count, $both.Count, $refuses.Count, $onlyS.Count, $onlyD.Count, $neither.Count)
+          if ($refuses.Count -gt 0) { Write-Host ("refuses /D (nothing installed and a non-zero exit, which a deployment tool can act on): " + (($refuses | ForEach-Object { "$($_.product) $($_.version) exit $($_.exitB)" }) -join ', ')) }
           if ($onlyD.Count -gt 0) { Write-Host ("only /D (a silent no-op unless the caller names a folder): " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
           if ($onlyS.Count -gt 0) { Write-Host ("only /S (installs unattended, leaves nothing when a folder is named): " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
           if ($neither.Count -gt 0) { throw ("these installers leave nothing either way, each measured on a machine that had never seen them: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
