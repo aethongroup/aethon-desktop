@@ -680,6 +680,11 @@ html[data-theme=light] #tabBody .chips button:not(.on){background:var(--panel2);
    unreadable. The fill is stronger and the label is ink now: the clip still reads as the accent, the words
    on it can be read. */
 html[data-theme=light] .clip{color:#2a0a18;background:linear-gradient(135deg,rgba(255,45,149,.55),rgba(255,138,61,.45));border-color:rgba(214,23,122,.7)}
+/* Text is the one header tool that carries the accent fill (button.teal), and on a light phone it had no
+   surface at all: html[data-theme=light] button painted it white - the same colour as the header behind it
+   - and button.teal had already set border:none, so it read as bold words floating between outlined
+   buttons. Same specificity failure as the canvas chips; same fix, the accent fill restored. */
+html[data-theme=light] button.teal{background:linear-gradient(135deg,var(--acc1),var(--acc2));border:none;color:#12000a}
 /* The name field kept the dark theme's border (#3a2e3d) on a light page - a pale fill inside a hard dark
    outline, which is what a native text box looks like. It takes the theme's own line colour now, and the
    accent on focus, the way the app marks everything else that is chosen. */
