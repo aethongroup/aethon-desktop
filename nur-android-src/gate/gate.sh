@@ -32,6 +32,19 @@ emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
 fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; emu_end; exit 1; }
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+# A count that can tell "none" from "could not be read". grep -c prints 0 and exits 1 when it matches
+# nothing, and exits 2 when it cannot read the file - and `|| true` threw that difference away, which is
+# how an unreadable log came back as a zero that a row then failed the app on. Prints the count, or says
+# which file could not be read and returns 3.
+count_in() { # <file> <extended regex> <what is being counted>
+  local n rc
+  n=$(grep -cE "$2" "$1" 2>/dev/null); rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "NOT MEASURED: $1 could not be read, so there is no count of $3" >&2
+    return 3
+  fi
+  printf '%s' "${n:-0}"
+}
 # A dump taken immediately after another comes back as a stub - uiautomator hands over an empty
 # hierarchy - and 0 text nodes on a page that has 183 is not "there is no card here". So a stub is
 # re-taken rather than read as an answer.
@@ -171,7 +184,7 @@ echo "$OUT"
 echo "$OUT" | grep -q "Success" || fail "the APK did not install on the first attempt"
 
 echo "--- the opening mark is the site's own, at every density"
-AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 if [ -n "$AAPT" ]; then
   python3 nur-android-src/gate/restable.py "$APK" splash_mark splash_icon \
     || fail "the opening mark is not in the APK's resource table"
@@ -208,16 +221,22 @@ grep -E "loaded=|page shown|pagepaint" "$LOG" | tail -4
 # The page's own URL, from whichever line the app prints first: onPageFinished reports it as
 # "loaded=", and the commit callback reports it as "pagepaint ... url=". The first build was failed
 # by asking for only one of the two while the app had printed the other.
-LOG_LINES=$(grep -c . "$LOG" 2>/dev/null || true)
-LOG_LINES=${LOG_LINES:-0}
-OWN=$(grep -cE "loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html" "$LOG" 2>/dev/null || true)
-OWN=${OWN:-0}
+# grep -c prints 0 and exits 1 when it matches nothing, and exits 2 when it cannot read the file. The
+# `|| true` threw that difference away, so an unreadable log and a log with no matching line both came
+# back as 0 - and 0 is the number this row fails the app on. The count is read plainly now, and a count
+# that could not be taken is refused by name rather than turned into a zero.
+LOG_LINES=$(count_in "$LOG" '.' 'the log lines') \
+  || fail "the app's log could not be read ($LOG is missing or unreadable), so the origin claim was never measured"
+OWN=$(count_in "$LOG" "loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html" 'the app-origin lines') \
+  || fail "the app's log could not be counted for its own origin ($LOG is unreadable), so the origin claim was never measured"
 # "not the network" is the absence half of that claim, and it is only a measurement if the log
 # was searched for a network URL. Any load line naming an http(s) origin other than the app's own
 # is counted and printed, and the PASS states the numbers it read instead of asserting them.
-REMOTE=$(grep -oE "(loaded|url)=https?://[^ ]+" "$LOG" 2>/dev/null | grep -v "appassets\.androidplatform\.net" | sort -u || true)
+REMOTE=$(grep -oE "(loaded|url)=https?://[^ ]+" "$LOG" 2>/dev/null | grep -v "appassets\.androidplatform\.net" | sort -u)
+# no-fail: REMOTE is a string this script built from a log it has just proved readable, and the second
+# grep exits 1 whenever there is no other-origin line - which is the answer this check wants. Nothing
+# upstream can fail here, so there is no measurement to lose.
 REMOTE_N=$(printf '%s' "$REMOTE" | grep -c . || true)
-REMOTE_N=${REMOTE_N:-0}
 echo "origin check: $OWN app-origin line(s) and $REMOTE_N other-origin load line(s) in $LOG_LINES log line(s)"
 if [ "$LOG_LINES" -eq 0 ]; then
   fail "the app's log could not be read (0 line(s) in $LOG), so the origin claim was never measured"
@@ -1071,7 +1090,7 @@ echo "--- the adhan fires with the app closed"
 # page never called the alarm bridge) and the row still said "PASS: the adhan played". A clock is not an
 # ear, and a recitation is not an adhan. So the sound under test is the one the page itself declares as
 # its default, read out of the APK, and the row fails when there is none or when it is a Quran ayah.
-ADHAN_JSON=$(unzip -p "$APK" assets/www/adhan.json 2>/dev/null || true)
+ADHAN_JSON=$(unzip -p "$APK" assets/www/adhan.json 2>/dev/null)
 ADHAN_FILE=$(printf '%s' "$ADHAN_JSON" | python3 -c '
 import sys, json
 try:
@@ -1259,10 +1278,16 @@ if [ ! -s "$PAGE" ]; then
   echo "  NOT MEASURED: the page inside the APK could not be read, so whether it needs a camera or a microphone was not measured"
   NM=1
 else
-  PFILES=$(grep -c 'type="file"' "$PAGE" 2>/dev/null || true)
-  PMEDIA=$(grep -c 'getUserMedia\|mediaDevices' "$PAGE" 2>/dev/null || true)
-  PCAP=$(grep -c 'capture=' "$PAGE" 2>/dev/null || true)
-  PASKED=$(grep -cE "filechooser capture=|page asked for " /tmp/nur-perm.log 2>/dev/null || true)
+  # The page has been proved non-empty above, so these three counts are of a file that is there. The
+  # session log is not, so it is counted only if it can be read, and a log that cannot be read says so
+  # instead of reporting that the app was never asked for either permission.
+  PFILES=$(grep -c 'type="file"' "$PAGE" 2>/dev/null)
+  PMEDIA=$(grep -c 'getUserMedia\|mediaDevices' "$PAGE" 2>/dev/null)
+  PCAP=$(grep -c 'capture=' "$PAGE" 2>/dev/null)
+  PASKED=$(grep -cE "filechooser capture=|page asked for " /tmp/nur-perm.log 2>/dev/null)
+  case $PASKED in
+    ''|*[!0-9]*) echo "  NOT MEASURED: the session log could not be read, so whether the app was ever asked for a camera or a microphone is unknown"; NM=1; PASKED=0 ;;
+  esac
   if [ "${PFILES:-0}" = 0 ] && [ "${PMEDIA:-0}" = 0 ] && [ "${PCAP:-0}" = 0 ]; then
     echo "PASS: nothing in this build takes a photo or records, so the camera and microphone permissions it drops gate no feature - the page it carries ($(wc -c <"$PAGE" | tr -d ' ') bytes) has no file input, no capture= and no getUserMedia, and this session's log carries ${PASKED:-0} line(s) of the app being asked for either"
   else

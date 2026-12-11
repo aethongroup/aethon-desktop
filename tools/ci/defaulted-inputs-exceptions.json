@@ -207,21 +207,6 @@
       "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
     },
     {
-      "file": "nur-android-src/gate/gate.sh",
-      "var": "LOG_LINES",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
-      "file": "nur-android-src/gate/gate.sh",
-      "var": "OWN",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
-      "file": "nur-android-src/gate/gate.sh",
-      "var": "REMOTE_N",
-      "reason": "frozen 2026-12-09: nur-android-src owns this file and decides"
-    },
-    {
       "file": "orion-android-src/gate/run.sh",
       "var": "D",
       "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
