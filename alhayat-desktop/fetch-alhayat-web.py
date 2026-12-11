@@ -82,10 +82,10 @@ def main():
 
     text = page.decode('utf-8', 'replace')
     # Only the document's own attributes are references. Inline <script> bodies are excluded on
-    # purpose: the courses show students sample HTML - a lesson about pictures has an img tag with
-    # a logo.png source in it, and the Arabic one has placeholder text where the picture goes - and
-    # a sample is content the page displays, not a file the page asks for. Scanning script text
-    # turned those samples into five missing files and failed the build over a lesson.
+    # purpose: the courses show students sample HTML - a lesson about pictures has an
+    # <img src="logo.png"> in it, and the Arabic one has placeholder text where a picture goes -
+    # and a sample is content the page displays, not a file the page asks for. Scanning script
+    # text turned those samples into missing files and failed the build over a lesson.
     text = re.sub(r'(?is)<script\b[^>]*>.*?</script>', ' ', text)
     text = re.sub(r'(?s)<!--.*?-->', ' ', text)
     refs = set()
@@ -93,8 +93,8 @@ def main():
         u = m.group(1).strip()
         if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
             continue
-        # A path is ASCII and has no whitespace. Anything else is prose that happens to start with
-        # a slash, and asking the site for it produces a 404 that is not about the build.
+        # A path is ASCII and has no whitespace. Anything else is prose that happens to start
+        # with a slash, and asking the site for it produces a 404 that is not about the build.
         if any(c.isspace() or ord(c) > 126 for c in u):
             continue
         p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
