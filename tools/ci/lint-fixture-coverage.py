@@ -23,6 +23,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +36,34 @@ REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,
 ASSERT = re.compile(r'(?:PASS self-test|selftest ok|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
                     r'self_test|assert |problems\.append|failures\.push)', re.I)
 
+# A case does not have to live in the file it proves. The desktop assembler's fixture is the smoke workflow that
+# builds a package from a product name carrying a quote and Arabic, a credit with a backslash and a C:\temp path,
+# then reads it back - that workflow is the case, and a measurement that reads only the .mjs reports the case as
+# absent. So a workflow that names a gate script and asserts something about the result is one case for that
+# script. One workflow is one case however many lines it asserts: the case is the workflow, not its line count,
+# which is also what stops a chatty workflow from paying for a file's whole debt.
+WORKFLOW_SCRIPT = re.compile(r'(tools/[A-Za-z0-9_./-]+\.(?:sh|py|mjs))')
+
+
+def workflow_credit(pairs):
+    """[(workflow path, its text)] -> {script path: [workflow path, ...]}."""
+    out = {}
+    for wf, text in pairs:
+        # A comment that happens to contain the word "assert" is not a case: line 99 of the desktop assemble smoke
+        # workflow says the fixture's own values "would assert against" themselves, and that comment alone was
+        # paying for the assembler's whole debt. Only text a shell will execute counts.
+        code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))
+        if not ASSERT.search(code):
+            continue
+        for script in sorted(set(WORKFLOW_SCRIPT.findall(text))):
+            out.setdefault(script, []).append(wf)
+    return out
+
+
+def workflows_on_disk():
+    paths = sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml')))
+    return [(os.path.relpath(p, ROOT), open(p, encoding='utf-8', errors='replace').read()) for p in paths]
+
 
 def gate_files():
     out = []
@@ -43,7 +72,7 @@ def gate_files():
     return sorted({p for p in out if os.path.isfile(p) and p.endswith(('.sh', '.py', '.mjs'))})
 
 
-def measure(path):
+def measure(path, credit=None):
     try:
         text = open(path, encoding='utf-8', errors='replace').read()
     except OSError:
@@ -52,7 +81,7 @@ def measure(path):
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
     refusals = len(REFUSAL.findall(text))
-    cases = len(ASSERT.findall(text))
+    cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
     if refusals < 3:
         return None
     return rel, {'refusals': refusals, 'cases': cases}
@@ -68,18 +97,28 @@ def head_commit():
 
 
 def snapshot():
+    credit = workflow_credit(workflows_on_disk())
     out = {}
     for p in gate_files():
-        m = measure(p)
+        m = measure(p, credit)
         if m:
             out[m[0]] = m[1]
     return out
+
+
+def credit_note(rel, credit):
+    """Name the workflows that paid for a case, so the credit is never silent."""
+    wfs = credit.get(rel) or []
+    if not wfs:
+        return ''
+    return ' (%d case(s) from %s)' % (len(wfs), ', '.join(os.path.basename(w) for w in wfs))
 
 
 def main(argv):
     if '--self-test' in argv:
         return self_test()
     now = snapshot()
+    credit = workflow_credit(workflows_on_disk())
     if '--write' in argv:
         try:
             prior = json.load(open(RECORD))
@@ -133,10 +172,13 @@ def main(argv):
         # against the growth, not against parity.
         if cur['refusals'] > old['refusals'] and cur['cases'] <= old['cases']:
             bad.append('%s: %d refusal(s), was %d, and %d self-test case(s), was %d - a rule was added without a '
-                       'fixture that must fail it' % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases']))
+                       'fixture that must fail it%s'
+                       % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases'],
+                          credit_note(rel, credit)))
         elif cur['refusals'] < old['refusals'] or cur['cases'] > old['cases']:
-            improved.append('%s: refusals %d -> %d, cases %d -> %d' % (rel, old['refusals'], cur['refusals'],
-                                                                      old['cases'], cur['cases']))
+            improved.append('%s: refusals %d -> %d, cases %d -> %d%s'
+                            % (rel, old['refusals'], cur['refusals'], old['cases'], cur['cases'],
+                               credit_note(rel, credit)))
     for rel in sorted(set(was) - set(now)):
         print('note: %s is gone from the tree; delete its record entry' % rel)
     for i in improved:
@@ -148,8 +190,10 @@ def main(argv):
               'refusal nobody has seen fire is a refusal that may not work.' % len(bad))
         return 1
     no_fixture = sum(1 for c in now.values() if c['cases'] == 0)
+    credited = sorted(rel for rel in now if credit.get(rel))
     print('fixture-coverage: %d file(s) measured, %d with no self-test at all (recorded debt, may only shrink), '
-          '0 new refusal without a case' % (len(now), no_fixture))
+          '0 new refusal without a case; %d file(s) carry a case in a workflow that exercises them'
+          % (len(now), no_fixture, len(credited)))
     return 0
 
 
@@ -163,6 +207,17 @@ def self_test():
     # same commit and this gate counted the case as absent.
     if not ASSERT.search('failures.push("a rule with no fixture");'):
         problems.append('the assertion pattern does not count a failures.push case')
+    # The attribution, both directions: a workflow that names the script and asserts something is a case for it,
+    # and the same workflow with its assertion removed is not. The second half is the one that matters - a
+    # measurement that only ever credits is a measurement that cannot be watched failing.
+    script = 'tools/example/gate.mjs'
+    with_case = workflow_credit([('.github/workflows/example.yml',
+                                 'run: node %s\n        assert the package reads back\n' % script)])
+    without = workflow_credit([('.github/workflows/example.yml', 'run: node %s\n' % script)])
+    if with_case.get(script) != ['.github/workflows/example.yml']:
+        problems.append('a workflow that exercises a script and asserts something is not counted as its case')
+    if without:
+        problems.append('a workflow that only names a script, asserting nothing, is counted as a case')
     try:
         cases = [
             ('a new refusal with no new case fails', {'a.sh': {'refusals': 5, 'cases': 2}},
@@ -204,7 +259,8 @@ def self_test():
             print('  ' + p)
         return 1
     print('self-test: a refusal added without a case fails the check, the same refusal with a case passes, a '
-          'case added on its own passes, a file new to the record fails without a case and passes with one')
+          'case added on its own passes, a file new to the record fails without a case and passes with one, a '
+          'case living in a workflow that exercises the script is counted and stops counting when it goes')
     return 0
 
 
