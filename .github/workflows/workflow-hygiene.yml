@@ -951,3 +951,39 @@ jobs:
         run: node tools/release/brand-terms-parity.mjs --selftest
       - name: aethon-desktop's brand list and orion-web's hold the same names
         run: node tools/release/brand-terms-parity.mjs
+
+  job-permissions:
+    name: A job that only looks cannot change things
+    # 11 Dec 2026: the PRISM android door job spent eight minutes failing on a comparator that could not
+    # read a release-asset redirect, and its failure path ran `gh release edit --draft`. The only reason
+    # the release was not pulled out of the public eye is that the job declared contents: read. A
+    # destructive step one permission line away from working, inside a job whose purpose is to look, is
+    # not a near miss to be grateful for.
+    #
+    # The rule: a check-named job gets contents: read and nothing else; and the inverse, so a neutral
+    # name is not a hiding place, a job that holds a write must say it writes. Both baselines live in
+    # tools/ci/job-permissions-baseline.txt and tools/ci/job-writers-baseline.txt, are printed on every
+    # run with their counts, and may only shrink. They are the editor lane's files; this lane only runs
+    # them.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The rule still flags a check with a write, and still flags a write under a neutral name
+        run: python3 tools/ci/lint-job-permissions.py --self-test
+      - name: No job that only looks holds a write, and no write hides under a neutral name
+        run: python3 tools/ci/lint-job-permissions.py
