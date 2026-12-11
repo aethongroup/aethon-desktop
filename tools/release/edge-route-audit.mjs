@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+// Read-only audit of the /latest/* routes, reported per host and naming the host on every line.
+//
+// Two hosts answer /latest/<product>/<os> and they are not the same object:
+//
+//   the Worker   aethon-dl.aethongroup.workers.dev - resolves live, against the release list, at request time.
+//   the Pages    datum-dl.pages.dev                - a static _redirects snapshot, frozen when the publisher
+//                                                    last regenerated the directory.
+//
+// On 2026-12-11 a careful lane read the Worker at 00:25:50 and the Pages host at 00:28:20, saw two different
+// prism-web tags, and concluded the Worker had gone backwards. It had not: the two readings were two
+// different hosts. That is the whole reason this file exists, and the reason every line below says which
+// host it measured. A comparison that does not name its host is not a measurement.
+//
+// It reports. It does not refuse, and it exits 0 even when it finds something: the refusal belongs to the
+// step that writes the served tree (derive-downloads.mjs --edge-from-worker). A read-only check that can
+// fail the job it sits in is a check that gets switched off by whoever is on call next - and it takes the
+// freshness check above it down with it.
+import fs from 'node:fs';
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : dflt;
+};
+
+const FEED = arg('feed', 'downloads');
+const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
+const PAGES = arg('pages', 'https://datum-dl.pages.dev');
+const SAMPLE = Number(arg('sample', '0'));
+const POOL = Math.max(1, Number(arg('pool', '8')));
+const TIMEOUT_MS = Number(arg('timeout', '20000'));
+const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+const SUMMARY = process.env.GITHUB_STEP_SUMMARY || '';
+
+const tagOf = (url) => {
+  const m = /\/releases\/download\/([^/]+)\//.exec(url || '');
+  return m ? m[1] : null;
+};
+
+const say = (line = '') => console.log(line);
+const summary = [];
+const sum = (line) => summary.push(line);
+
+function couldNotMeasure(why) {
+  say(`COULD NOT MEASURE: ${why}`);
+  sum(`**edge route audit: COULD NOT MEASURE** - ${why}`);
+  flushSummary();
+  process.exit(0);
+}
+
+function flushSummary() {
+  if (!SUMMARY) return;
+  try {
+    fs.appendFileSync(SUMMARY, `${summary.join('\n')}\n`);
+  } catch (e) {
+    say(`(could not write the step summary: ${e.message})`);
+  }
+}
+
+// The expected answer for each route is the rule the publisher would write: the feed's own _redirects,
+// derived from the release feed. Not the releases API: the newest thirty releases in this repo are all
+// drafts from other lanes, so a list of releases answers "nothing published" while a dozen are live.
+const redirectsPath = `${FEED}/_redirects`;
+if (!fs.existsSync(redirectsPath)) couldNotMeasure(`there is no generated feed at ${redirectsPath}, so there is nothing to compare either host against`);
+
+const routes = fs
+  .readFileSync(redirectsPath, 'utf8')
+  .split('\n')
+  .map((l) => l.trim())
+  .filter((l) => l.startsWith('/latest/'))
+  .map((l) => {
+    const [from, to] = l.split(/\s+/);
+    const [, , product, os] = from.split('/');
+    return { route: from, product, os, expected: to, expectedTag: tagOf(to) };
+  });
+
+if (!routes.length) couldNotMeasure(`${redirectsPath} carries no /latest rule, so there is no route to audit`);
+
+let targets = routes;
+if (SAMPLE > 0) {
+  // Evenly spaced, so a sample is not the same three platforms every time.
+  const step = Math.max(1, Math.floor(routes.length / SAMPLE));
+  targets = routes.filter((_, i) => i % step === 0).slice(0, SAMPLE);
+}
+
+async function location(host, route) {
+  try {
+    const res = await fetch(`${host}${route}`, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'user-agent': 'aethon-edge-route-audit' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const loc = res.headers.get('location');
+    if (loc) return { status: res.status, url: new URL(loc, host).toString() };
+    return { status: res.status, url: null };
+  } catch (e) {
+    return { status: null, url: null, error: e.name === 'TimeoutError' ? 'timed out' : e.message };
+  }
+}
+
+// Publish times, so "behind" can be said in minutes rather than left as two opaque tags.
+let publishedAt = new Map();
+try {
+  const res = await fetch('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100', {
+    headers: { accept: 'application/vnd.github+json', ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.ok) {
+    for (const r of await res.json()) publishedAt.set(r.tag_name, r.published_at || r.created_at);
+  } else {
+    say(`(the release list answered ${res.status}; publish times are unknown in this run)`);
+  }
+} catch (e) {
+  say(`(the release list could not be read: ${e.message}; publish times are unknown in this run)`);
+}
+
+const rows = new Array(targets.length);
+let next = 0;
+async function worker() {
+  while (next < targets.length) {
+    const i = next++;
+    const r = targets[i];
+    const w = await location(WORKER, r.route);
+    const p = await location(PAGES, r.route);
+    rows[i] = { ...r, worker: w, pages: p, workerTag: tagOf(w.url), pagesTag: tagOf(p.url) };
+  }
+}
+await Promise.all(Array.from({ length: Math.min(POOL, targets.length) }, worker));
+
+const describe = (h) => (h.error ? `no answer (${h.error})` : h.url ? `${h.status} -> ${h.url}` : `answered ${h.status} with no Location`);
+const minutes = (a, b) => {
+  const ta = Date.parse(publishedAt.get(a) || '');
+  const tb = Date.parse(publishedAt.get(b) || '');
+  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return null;
+  return Math.round((tb - ta) / 60000);
+};
+
+const workerDiffers = rows.filter((r) => !r.worker.error && r.worker.url && r.worker.url !== r.expected);
+const workerSilent = rows.filter((r) => !r.worker.url);
+const pagesDiffers = rows.filter((r) => r.pages.url && r.worker.url && r.pages.url !== r.worker.url);
+const pagesSilent = rows.filter((r) => !r.pages.url);
+const pagesAgreesWorkerButNotFeed = rows.filter((r) => r.pages.url && r.worker.url && r.pages.url === r.worker.url && r.worker.url !== r.expected);
+
+say(`edge route audit: ${rows.length} of ${routes.length} /latest route(s), read ${new Date().toISOString()}`);
+say('');
+say(`READ FROM: ${WORKER}   (the Worker, resolves live)`);
+say(`READ FROM: ${PAGES}    (the Pages snapshot, frozen at the last regeneration)`);
+say(`EXPECTED FROM: ${redirectsPath}   (the rule the publisher would write from the release feed)`);
+say('');
+say(`WORKER ${WORKER}`);
+say(`  ${rows.length - workerDiffers.length - workerSilent.length} route(s) name the newest published release`);
+say(`  ${workerDiffers.length} route(s) name something else`);
+say(`  ${workerSilent.length} route(s) answered nothing`);
+for (const r of workerDiffers) {
+  const m = minutes(r.workerTag, r.expectedTag);
+  say(`    ${r.route}`);
+  say(`      WORKER   names ${r.workerTag || r.worker.url}${m === null ? '' : ` (${m > 0 ? `${m} min older than` : `${-m} min newer than`} the newest release)`}`);
+  say(`      EXPECTED names ${r.expectedTag || r.expected}`);
+}
+for (const r of workerSilent) say(`    ${r.route}: WORKER ${describe(r.worker)}`);
+say('');
+say(`PAGES SNAPSHOT ${PAGES} vs WORKER ${WORKER}`);
+say(`  ${rows.length - pagesDiffers.length - pagesSilent.length} route(s) answer what the Worker answers`);
+say(`  ${pagesDiffers.length} route(s) answer something else, which is a person clicking a download on the Pages host and getting an older build`);
+say(`  ${pagesSilent.length} route(s) answered nothing`);
+for (const r of pagesDiffers) {
+  const m = minutes(r.pagesTag, r.workerTag);
+  say(`    ${r.route}`);
+  say(`      PAGES SNAPSHOT names ${r.pagesTag || r.pages.url}${m === null ? '' : ` (${m > 0 ? `${m} min older than` : `${-m} min newer than`} the Worker)`}`);
+  say(`      WORKER         names ${r.workerTag || r.worker.url}`);
+}
+for (const r of pagesSilent) say(`    ${r.route}: PAGES SNAPSHOT ${describe(r.pages)}`);
+if (pagesAgreesWorkerButNotFeed.length) {
+  say('');
+  say(`  ${pagesAgreesWorkerButNotFeed.length} route(s) where both hosts agree with each other and disagree with the feed: the publisher has not run since the release`);
+}
+say('');
+if (!workerDiffers.length && !workerSilent.length && !pagesDiffers.length && !pagesSilent.length) {
+  say('VERDICT: both hosts name the newest published release on every route audited.');
+} else {
+  say(`VERDICT: reported, not refused. WORKER ${WORKER}: ${workerDiffers.length} differing, ${workerSilent.length} silent. PAGES SNAPSHOT ${PAGES}: ${pagesDiffers.length} differing from the Worker, ${pagesSilent.length} silent.`);
+}
+
+sum(`### Edge route audit (read-only, reports only)`);
+sum('');
+sum(`- read from **Worker** \`${WORKER}\`: ${workerDiffers.length} of ${rows.length} route(s) differ from the newest published release, ${workerSilent.length} silent`);
+sum(`- read from **Pages snapshot** \`${PAGES}\`: ${pagesDiffers.length} of ${rows.length} route(s) differ from the Worker, ${pagesSilent.length} silent`);
+sum(`- expected from \`${redirectsPath}\`, derived from the release feed`);
+if (pagesDiffers.length) {
+  sum('');
+  sum('| route | Pages snapshot | Worker |');
+  sum('| --- | --- | --- |');
+  for (const r of pagesDiffers.slice(0, 20)) sum(`| ${r.route} | ${r.pagesTag || r.pages.url} | ${r.workerTag || r.worker.url} |`);
+  if (pagesDiffers.length > 20) sum(`| ... | ${pagesDiffers.length - 20} more | |`);
+}
+flushSummary();
+process.exit(0);

@@ -202,3 +202,25 @@ jobs:
               echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
               exit 1 ;;
           esac
+
+      - name: What do the two hosts actually answer on /latest? (read-only, reports only)
+        # Two hosts answer /latest/<product>/<os> and they are not the same object: the Worker
+        # (aethon-dl.aethongroup.workers.dev) resolves live against the release list, and datum-dl.pages.dev
+        # serves a static _redirects snapshot frozen at the last regeneration. On 2026-12-11 a lane read the
+        # Worker at 00:25:50 and the Pages host at 00:28:20, saw two prism-web tags, and concluded the Worker
+        # had gone backwards. It had not; two different hosts had been read as one. So this step names the
+        # host on every line and reports the two comparisons separately.
+        #
+        # It reports and never refuses, and it exits 0 even when it finds something. The refusal belongs to
+        # the step that writes the served tree (derive-downloads.mjs --edge-from-worker); a read-only check
+        # that can fail its job takes the freshness check above it down with it.
+        #
+        # The state it exists to make visible, measured 2026-12-11T00:31:23Z: the Worker named the newest
+        # published release on all 94 routes, and the Pages snapshot named prism-web-vcd4b96c on
+        # /latest/prism/web while the Worker named prism-web-v9f2e37f - a person clicking a download on the
+        # Pages host getting an older build than the router names.
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/edge-route-audit.mjs --feed downloads
