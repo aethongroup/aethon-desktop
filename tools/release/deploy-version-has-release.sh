@@ -90,11 +90,16 @@ check() {  # check <tree>; 0 or 3
     fi
   else
     command -v gh >/dev/null 2>&1 || die3 "no gh here, so whether $tag exists could not be asked - nothing is deployed on a guess"
-    if ! gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>/tmp/.dvr.err; then
-      if grep -q 'HTTP 404' /tmp/.dvr.err 2>/dev/null; then
-        die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
-      fi
+    # The release LIST, not the by-tag endpoint: a draft is a release that exists, and the ship order puts
+    # the site's version up after the draft exists and before the publish. The by-tag endpoint answers 404
+    # for a draft (checked against lucid-desktop-v1.10.15 while it was a draft), so using it deadlocked the
+    # very order this gate exists to protect - the site refused a version whose draft was sitting there.
+    if ! gh api "repos/$REPO/releases?per_page=100" --paginate > /tmp/.dvr.json 2>/tmp/.dvr.err; then
       die3 "the release list could not be read ($(tail -1 /tmp/.dvr.err 2>/dev/null)), so whether $tag exists was not measured - nothing is deployed on a guess"
+    fi
+    jq -e . /tmp/.dvr.json >/dev/null 2>&1 || die3 "the release list did not come back as JSON, so whether $tag exists was not measured - nothing is deployed on a guess"
+    if ! jq -e --arg t "$tag" 'any(.[]; .tag_name == $t)' /tmp/.dvr.json >/dev/null; then
+      die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
     fi
   fi
   echo "the tree would serve $v, and a release exists for it: $tag"
