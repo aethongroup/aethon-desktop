@@ -243,19 +243,41 @@ for ($n = 1; $n -le $Attempts; $n++) {
   $newDirs = $settled.Evidence.NewDirs
   $gotVersion = ''
   if ($installed -and $ExpectVersion) {
-    $pkg = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter package.json -Recurse -ErrorAction SilentlyContinue |
-      Where-Object { $_.FullName -match 'resources[\\/]app[\\/]package\.json$' } | Select-Object -First 1
+    # Scoped to the install this attempt just found, not to all of Programs. Searching everything and
+    # taking the first match reads whatever app happens to be on the machine - a previous attempt's
+    # install, another product's - and compares its version with this installer's. On 11 December EON
+    # installed 20 of 20 and the probe still printed "installed False", because this block either
+    # matched the wrong package.json or threw and set the flag below without saying so. A found install
+    # that cannot be read is COULD NOT MEASURE, with the path named; it is never "did not install".
+    $installRoot = ''
+    if ($foundPath) { $installRoot = Split-Path $foundPath -Parent }
+    $pkg = $null
+    if ($installRoot) {
+      $pkg = Get-ChildItem $installRoot -Filter package.json -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match 'resources[\\/]app[\\/]package\.json$' } | Select-Object -First 1
+    }
     if ($pkg) {
-      try { $gotVersion = (Get-Content $pkg.FullName -Raw | ConvertFrom-Json).version } catch { $gotVersion = '' }
-      if ($gotVersion -ne $ExpectVersion) { $installed = $false }
+      $readError = ''
+      try { $gotVersion = (Get-Content $pkg.FullName -Raw | ConvertFrom-Json).version } catch { $readError = $_.Exception.Message }
+      if (-not $gotVersion) {
+        $versionUnreadable = $true
+        Say ("attempt {0}: found {1} and could not read {2} ({3}) - NOT MEASURED" -f $n, $foundPath, $pkg.FullName, $readError)
+        $installed = $false
+      } elseif ($gotVersion -ne $ExpectVersion) {
+        Say ("attempt {0}: the installed app reports '{1}' at {2}, wanted '{3}'" -f $n, $gotVersion, $pkg.FullName, $ExpectVersion)
+        $installed = $false
+      } else {
+        Say ("attempt {0}: read version '{1}' from {2}" -f $n, $gotVersion, $pkg.FullName)
+      }
     } else {
       # An app packed into resources/app.asar has no resources/app/package.json, so the read above finds
-      # nothing. Until 11 December that was printed as "installed nothing": a claim about the installer
-      # built out of a limit of the reader, twenty times over, across two products. The archive is read
-      # instead - its own header, through a helper whose fixtures are tested - and a helper that cannot
-      # read it is COULD NOT MEASURE, never an app without a version.
-      $asar = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter app.asar -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match 'resources[\\/]app\.asar$' } | Select-Object -First 1
+      # nothing. The archive is read instead - its own header, through a helper whose fixtures are tested
+      # - and a helper that cannot read it is COULD NOT MEASURE, never an app without a version.
+      $asar = $null
+      if ($installRoot) {
+        $asar = Get-ChildItem $installRoot -Filter app.asar -Recurse -ErrorAction SilentlyContinue |
+          Where-Object { $_.FullName -match 'resources[\\/]app\.asar$' } | Select-Object -First 1
+      }
       if ($asar) {
         $reader = Join-Path $PSScriptRoot 'read-asar-version.mjs'
         $readOut = (& node $reader $asar.FullName 2>&1 | Out-String).Trim()
@@ -270,11 +292,12 @@ for ($n = 1; $n -le $Attempts; $n++) {
         }
       } else {
         $versionUnreadable = $true
-        Say ("attempt {0}: found {1}, and neither resources/app/package.json nor resources/app.asar under it - NOT MEASURED" -f $n, $foundPath)
+        Say ("attempt {0}: found {1}, and neither resources/app/package.json nor resources/app.asar under {2} - NOT MEASURED" -f $n, $foundPath, $installRoot)
         $installed = $false
       }
     }
   }
+
   $fault = ''
   # Guarded so a machine without the event-log cmdlet reports "no crash evidence" instead of a traceback: the
   # crash signal is one of three, and its absence must not look like a fault of the probe.
