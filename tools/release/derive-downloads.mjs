@@ -176,17 +176,18 @@ function applyPrevious(resolvedMap, previousFeed) {
 // never received the fields and the run went green. A hash of the writer's own source is the one field
 // that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
 // comparison in decide now sees a generator change it could never see before.
-/* A Worker pointer that is behind by a publish is a deploy in flight, not a lie.
+/* A witness older than the row is not a disagreement.
 
-   Measured 2026-12-11: forge-android-v1.0.30 was published at 08:01:11Z, the feed generated at
-   08:01:53Z and withheld FORGE Android as layers_disagree (worker v1.0.29, feed v1.0.30), and by the
-   08:07:10Z generation the pointer had caught up and the row published. For those six minutes a phone
-   read available:false and concluded there was no update at all.
+   `/version/<product>/<os>` is a static file with `max-age: 300` and a `generated` stamp; `?refresh` is
+   not honoured there (measured 2026-12-11 08:25Z: identical body, etag and stamps with and without the
+   parameter). The lag between a publish and the feed is the generation interval plus the edge cache,
+   not a stale record, so a time window was the wrong instrument.
 
-   The release list is the newer of the two facts and its artifact is uploaded before the release
-   exists, so inside this window the release list wins - but only after the artifact is proven to
-   answer. Beyond it the pointer is stale, which is a real fault and stays withheld. */
-const LAG_WINDOW_MS = Number(process.env.FEED_LAG_WINDOW_MINUTES || 30) * 60 * 1000;
+   The body already says when it was written, which is enough to tell a stale witness from a
+   disagreeing one. Measured 2026-12-11: forge-android-v1.0.30 published 08:01:11Z, the feed generated
+   08:01:53Z and withheld FORGE Android as layers_disagree (worker v1.0.29, feed v1.0.30); by 08:07:10Z
+   the pointer had caught up. For six minutes a phone read available:false and concluded there was no
+   update at all. */
 
 async function headAsset(url) {
   const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
@@ -206,21 +207,29 @@ export async function feedAssetAnswers(row, head = headAsset) {
   } catch { return false; }
 }
 
-/* The three cases this decides, and the one it refuses to decide:
-     pointer one publish behind, inside the window  -> accept the release list, publish the row
-     pointer stale beyond the window                -> withhold (a real fault)
-     pointer naming a tag the release list lacks    -> withhold (nothing to prefer)
-     pointer behind but the asset does not answer   -> withhold, with its own reason */
-export async function acceptLag(d, row, now = Date.now(), answers = feedAssetAnswers) {
-  if (!d || d.code !== 'layers_disagree') return { accept: false };
-  const workerTag = d.worker ? (/\/download\/([^/]+)\//.exec(d.worker) || [])[1] : null;
-  const feedTag = d.feed ? (/\/download\/([^/]+)\//.exec(d.feed) || [])[1] : null;
-  if (!workerTag || !feedTag) return { accept: false };
-  if (row && row.tag !== feedTag) return { accept: false };          // the row is not the feed's tag
-  const published = Date.parse((row && row.published) || 0);
-  if (!Number.isFinite(published) || now - published > LAG_WINDOW_MS) return { accept: false };
-  if (!(await answers(row))) return { accept: false, code: 'feed_asset_unreachable' };
-  return { accept: true, lagMs: now - published };
+/* The witness's own clock, read from the body it serves. Null when the body carries no stamp or
+   cannot be read: an unknown witness is not a witness, and the row withholds. */
+async function workerBody(url) {
+  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  if (!res.ok) return null;
+  try { return await res.json(); } catch { return null; }
+}
+
+export async function witnessStamp(base, route, get = workerBody) {
+  try {
+    const body = await get(base + route.replace('/latest/', '/version/'));
+    if (!body || !body.generated) return null;
+    const t = Date.parse(body.generated);
+    return Number.isFinite(t) ? t : null;
+  } catch { return null; }
+}
+
+/* A stale witness publishes only when the bytes it names can be downloaded right now: a broken upload
+   must never be dressed up as a generation interval. */
+export async function publishStaleWitness(d, row, answers = feedAssetAnswers) {
+  if (!d || d.code !== 'witness_stale') return { publish: false };
+  if (!(await answers(row))) return { publish: false, code: 'feed_asset_unreachable' };
+  return { publish: true };
 }
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
@@ -381,31 +390,30 @@ if (process.argv.includes('--self-test')) {
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
   }
-  // 7b. the lag window: a pointer one publish behind is a deploy in flight, not a lie. Case 1 is the
-  // one the old behaviour failed - under it every layers_disagree withheld, so a phone read
-  // available:false for the six minutes between a publish and the Worker catching up (forge-android
-  // 1.0.30, 2026-12-11 08:01Z). Cases 2-4 are the ones the window must NOT open: stale beyond it, a
-  // tag the release list does not have, and an artifact that does not answer.
+  // 7b. the witness rule: a witness older than the row is a generation interval, not a disagreement.
+  // Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE Android off the
+  // feed for six minutes on 2026-12-11 (published 08:01:11Z, the witness caught up by 08:07:10Z).
   {
-    const now = Date.parse('2026-12-11T08:05:00Z');
-    // The URLs carry /download/, which is what a router address looks like: the tag is the segment
-    // after it, and acceptLag reads the tag out of the URL rather than trusting a field. A fixture
-    // without that segment would pass a check that never ran.
+    const line = '/latest/forge/android https://x/download/forge-android-v1.0.30/A.apk 302';
     const row = { tag: 'forge-android-v1.0.30', version: '1.0.30', url: 'https://x/download/forge-android-v1.0.30/A.apk', size: 3418735, sha256: 'a'.repeat(64), published: '2026-12-11T08:01:11Z' };
-    const d = { code: 'layers_disagree', product: 'forge', os: 'android', route: '/latest/forge/android', worker: 'https://x/download/forge-android-v1.0.29/A.apk', feed: row.url };
-    const lag1 = await acceptLag(d, row, now, async () => true);
-    if (!(lag1.accept === true && Math.round(lag1.lagMs / 1000) === 229)) failures.push('lag: a pointer six minutes behind must publish the newer build, got ' + JSON.stringify(lag1));
-    const lag2 = await acceptLag(d, { ...row, published: '2026-12-10T08:01:11Z' }, now, async () => true);
-    if (lag2.accept !== false) failures.push('lag: a pointer a day stale is a fault and must stay withheld');
-    // The release list does not carry the tag the feed names, so there is nothing to prefer: the row
-    // and the feed target are two different builds.
-    const lag3 = await acceptLag(d, { ...row, tag: 'forge-android-v1.0.31' }, now, async () => true);
-    if (lag3.accept !== false) failures.push('lag: a row that is not the feed\'s own tag has nothing to prefer');
-    const lag4 = await acceptLag(d, row, now, async () => false);
-    if (!(lag4.accept === false && lag4.code === 'feed_asset_unreachable')) failures.push('lag: an artifact that does not answer gets its own code, got ' + JSON.stringify(lag4));
-    // The window is a number a person can move without editing the file, and the default is the one
-    // the incident measured: six minutes in, twenty-four hours out.
-    if (!(LAG_WINDOW_MS === 30 * 60 * 1000)) failures.push('lag: the default window is not 30 minutes: ' + LAG_WINDOW_MS);
+    const askBehind = async () => ({ status: 302, location: 'https://x/download/forge-android-v1.0.29/A.apk' });
+    const rowFor = () => row;
+    // 1. the witness was written before the row existed -> publish from the release list
+    const g1 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:00:00.000Z' }) });
+    if (!(g1.disagreements.length === 1 && g1.disagreements[0].code === 'witness_stale')) failures.push('witness: a witness written before the row must read as witness_stale, got ' + JSON.stringify(g1.disagreements.map((d) => d.code)));
+    if ((await publishStaleWitness(g1.disagreements[0], row, async () => true)).publish !== true) failures.push('witness: a stale witness whose bytes answer must publish the newer version');
+    // 2. written after the row and still disagreeing -> a real disagreement, withheld
+    const g2 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:30:00.000Z' }) });
+    if (!(g2.disagreements.length === 1 && g2.disagreements[0].code === 'layers_disagree')) failures.push('witness: a witness written after the row and still disagreeing must stay layers_disagree, got ' + JSON.stringify(g2.disagreements.map((d) => d.code)));
+    if ((await publishStaleWitness(g2.disagreements[0], row, async () => true)).publish !== false) failures.push('witness: a real disagreement must not publish');
+    // 3. no stamp, or a body that cannot be read -> an unknown witness is not a witness
+    const g3 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({}) });
+    if (g3.disagreements[0].code !== 'layers_disagree') failures.push('witness: a witness with no generated stamp must withhold, got ' + g3.disagreements[0].code);
+    const g3b = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => { throw new Error('boom'); } });
+    if (g3b.disagreements[0].code !== 'layers_disagree') failures.push('witness: an unreadable witness must withhold, got ' + g3b.disagreements[0].code);
+    // 4. a stale witness whose bytes do not answer is a broken upload, never a generation interval
+    const p4 = await publishStaleWitness(g1.disagreements[0], row, async () => false);
+    if (!(p4.publish === false && p4.code === 'feed_asset_unreachable')) failures.push('witness: a stale witness whose asset does not answer must withhold under feed_asset_unreachable, got ' + JSON.stringify(p4));
   }
   // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
   // dropped every /latest rule, and went green because there was then nothing to compare with the
@@ -2057,7 +2065,9 @@ async function workerLatest(base, route) {
   return { status: res.status, location: res.headers.get('location') };
 }
 
-export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest) {
+export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest, opts = {}) {
+  const getWitness = opts.witnessAsk || workerBody;
+  const rowFor = opts.rowFor || (() => null);
   const rules = [];
   const disagreements = [];
   for (const line of latestLines) {
@@ -2080,10 +2090,20 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       continue;
     }
     if (location !== feedTarget) {
+      const stamp = await witnessStamp(base, route, getWitness);
+      const row = rowFor(product, shapeOs);
+      const published = Date.parse((row && row.published) || 0);
+      const staleWitness = stamp !== null && Number.isFinite(published) && stamp < published;
       disagreements.push({
-        product, os: shapeOs, route, worker: location, feed: feedTarget, code: 'layers_disagree',
-        reason: `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind, `
-          + 'so this row is withheld rather than offering a file the router does not name.'
+        product, os: shapeOs, route, worker: location, feed: feedTarget,
+        code: staleWitness ? 'witness_stale' : 'layers_disagree',
+        witness_generated: stamp !== null ? new Date(stamp).toISOString() : null,
+        feed_published: Number.isFinite(published) ? new Date(published).toISOString() : null,
+        reason: staleWitness
+          ? `The router answers ${location} for ${route}, written ${new Date(stamp).toISOString()}, before the release list resolved ${feedTarget} at ${new Date(published).toISOString()}. `
+            + 'A witness older than the row cannot have known about it, so this is a generation interval and not a disagreement.'
+          : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind, `
+            + 'so this row is withheld rather than offering a file the router does not name.'
       });
       continue;
     }
@@ -2153,7 +2173,8 @@ if (ASSETS_OUT) {
   // rather than the URL: the two layers disagree about which tag is true, and the tag is the thing a
   // person can look up.
   const tagOf = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
-  const edge = await deriveEdgeRules(latestInFeed);
+  const rowFor = (product, os) => (all[product] && all[product].platforms && all[product].platforms[os]) || null;
+  const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, { rowFor });
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
   /* A route the two layers disagree about loses its static rule and keeps its feed row as a reason.
@@ -2167,15 +2188,15 @@ if (ASSETS_OUT) {
       const body = all[d.product];
       if (!body) continue;
       const row = body.platforms && body.platforms[d.os];
-      const lag = await acceptLag(d, row);
-      if (lag.accept) {
+      const witness = await publishStaleWitness(d, row);
+      if (witness.publish) {
         // The row stays exactly as the release list resolved it, and the edge rule points at it.
         edge.rules.push(`${d.route} ${d.feed} 302`);
         lagAccepted++;
-        console.error(`LAG ACCEPTED: ${d.product}/${d.os} - worker ${d.worker} behind by ${Math.round(lag.lagMs / 1000)}s, release list wins`);
+        console.error(`WITNESS STALE: ${d.product}/${d.os} - the router's witness was written ${d.witness_generated}, before the row was published ${d.feed_published}; the release list wins`);
         continue;
       }
-      if (lag.code === 'feed_asset_unreachable') {
+      if (witness.code === 'feed_asset_unreachable') {
         d.code = 'feed_asset_unreachable';
         d.reason = `The router answers ${d.worker} for ${d.route} and the release list resolves ${d.feed}, and the file that release names `
           + 'did not answer a HEAD, so this row is withheld rather than offering a download nobody can make.';
@@ -2217,7 +2238,7 @@ if (ASSETS_OUT) {
     kept.push(derived);
   }
   lines.splice(0, lines.length, ...kept);
-  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the ${Math.round(LAG_WINDOW_MS / 60000)}-minute lag window; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the pointer was behind by a publish`);
+  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the a witness that predated the row; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the witness was written before the row existed`);
 }
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
