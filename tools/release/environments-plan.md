@@ -101,7 +101,7 @@ absence is visible rather than silent. It still has to be resolved before those 
 | downloads-page.yml | release, schedule, dispatch | builds the download page and update feeds, deploys | same | the page stops updating on release | same |
 | ident-console-deploy.yml | dispatch | builds and deploys the IDENT console | same | deploy fails | same |
 | lucid-web-deploy.yml | dispatch | LUCID site deploy and publish | same | deploy fails | same |
-| orion-web-ship.yml | dispatch | ORION web ship | same | deploy fails | same |
+| ~~orion-web-ship.yml~~ | — | removed 2026-12-11: ORION ships from aethongroup/orion-web's own push workflow now (deploy-triggers.md) | n/a | n/a | git revert |
 | prism-web-deploy.yml | dispatch | PRISM site deploy | same | deploy fails | same |
 
 Five of these run on `push` or `schedule`: `console-drift.yml`, `cortex-web-deploy.yml`, `dl-route-watch.yml`,
