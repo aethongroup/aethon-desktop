@@ -180,18 +180,19 @@ async function measure(send, ev) {
   // One capture for the whole surface. Per-element clips sound cheaper and are not: a headless capture
   // costs ~2s of software raster on a page full of backdrop filters, so 300 clips would be ten minutes.
   // optimizeForSpeed is the difference between 7s and 2.3s per capture on this page.
-  // Wait for the page's own animations to stop before reading pixels. An app-open overture fades a title
-  // over the window for ~1.4s, and a frame taken during it measures a ghost layer: the first pixel run
-  // reported the Settings title at 1.22:1 against the surface behind a half-transparent copy of itself.
-  for (let i = 0; i < 24; i++) {
-    const running = await ev('(document.getAnimations ? document.getAnimations().length : 0)');
-    if (!running) break;
-    await sleep(150);
-  }
-  await sleep(250);
+  // Stop the page moving rather than waiting for it to stop. A settle wait that runs to its budget on
+  // every surface is slow and still does not know whether the page was ready; freezing the animation and
+  // the transition for the length of the capture makes the frame deterministic, and restores it after.
+  await ev(`(() => { const s = document.createElement('style'); s.id = '__contrast_freeze';
+    s.textContent = '*,*::before,*::after{animation:none !important;transition:none !important}';
+    document.head.appendChild(s);
+    if (document.getAnimations) document.getAnimations().forEach(a => { try { a.pause(); } catch {} }); })()`);
+  await sleep(150);
   const shot = await send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
   const img = decodePng(Buffer.from(shot.data, 'base64'));
   const dpr = await ev('window.devicePixelRatio || 1');
+  await ev(`(() => { const s = document.getElementById('__contrast_freeze'); if (s) s.remove();
+    if (document.getAnimations) document.getAnimations().forEach(a => { try { a.play(); } catch {} }); })()`);
   const failures = [];
   let checked = 0;
   for (const c of candidates) {
@@ -227,11 +228,13 @@ const CLICK_TILE = `window.__clickTile = (name) => { const els = [...document.qu
   if (!hit.length) return false; hit[0].click(); return true; }; 1`;
 
 async function sweepTheme(send, ev, url, theme, rows) {
-  await ev(`location.href = ${JSON.stringify(url)}`);
+  await send('Page.navigate', { url });
   await sleep(4200);
   await ev(`(() => { localStorage.setItem('omni.theme', JSON.stringify(${JSON.stringify(theme)})); document.dispatchEvent(new CustomEvent('omni:theme')); })()`);
   await sleep(900);
+  process.stderr.write(`[step] ${theme}: loaded, setting theme\n`);
   await ev(CLICK_TILE);
+  process.stderr.write(`[step] ${theme}: collector defined\n`);
   const list = SELF_TEST ? SURFACES.filter(s => ['home', 'notification shade', 'Settings'].includes(s.name)) : SURFACES;
   for (const s of list) {
     if (s.open) { await ev(s.open); await sleep(s.settled); }
@@ -239,14 +242,16 @@ async function sweepTheme(send, ev, url, theme, rows) {
       const ok = await ev(s.visible);
       if (!ok) { rows.push({ theme, surface: s.name, checked: 0, failures: [], measured: false, why: 'it did not open' }); continue; }
     }
+    const t0 = Date.now();
     const r = await measure(send, ev);
+    process.stderr.write(`[timing] ${theme}/${s.name}: ${Date.now() - t0}ms, ${r.checked} checked\n`);
     rows.push({ theme, surface: s.name, checked: r.checked, failures: r.failures, measured: r.checked >= 3,
       why: r.checked >= 3 ? null : 'nothing on screen carried text' });
   }
 }
 
 async function negativeControl(send, ev, url) {
-  await ev(`location.href = ${JSON.stringify(url)}`);
+  await send('Page.navigate', { url });
   await sleep(4200);
   await ev(`(() => { localStorage.setItem('omni.theme', JSON.stringify('frost')); document.dispatchEvent(new CustomEvent('omni:theme')); })()`);
   await sleep(900);
