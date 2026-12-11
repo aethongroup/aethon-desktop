@@ -64,7 +64,7 @@ jobs:
           set -e
           F=prism/desk-src/app/i18n/de.json
           cp "$F" /tmp/de.json.bak
-          python3 - "$F" <<'PY'
+          PLANTED=$(python3 - "$F" <<'PY'
           import json, re, sys
           p = sys.argv[1]
           d = json.load(open(p))
@@ -75,6 +75,13 @@ jobs:
                   break
           json.dump(d, open(p, 'w'), ensure_ascii=False)
           PY
+          )
+          # A control that planted nothing passes for the wrong reason and blames the sweep for it. If no
+          # cell in this pack carries a placeholder, say so instead of reporting a gate that cannot fail.
+          case "$PLANTED" in
+            *"planted a dropped placeholder in:"*) echo "$PLANTED" ;;
+            *) echo "::error::no cell in $F carried a placeholder to drop, so this control planted nothing and proves nothing"; exit 1 ;;
+          esac
           set +e
           node tools/release/i18n_invariant_sweep.mjs > /tmp/sweep-control.log 2>&1
           RC=$?
