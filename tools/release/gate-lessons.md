@@ -776,6 +776,19 @@ either derivation. Both names are now read into variables, each asserted non-emp
 message, and only then compared - so a failure in either derivation stops the check instead of making
 two failures look like agreement.
 
+The same night, a second lane and a different file found the same shape, which is why this is a habit of
+the language rather than one file's mistake. `payload-provenance.sh`'s self-test asserted that the payload
+digest moved when a payload byte moved, by comparing two `payload_digest` values read back out of records
+the function had just written. An empty record and another empty record have the same digest, so a
+`record_core` that wrote nothing, or wrote one with its assets dropped, satisfied the comparison - two
+failed derivations looking like a measurement. The case now reads the record itself: the file exists, and
+it carries the manifest's own version, tag, web build and asset hash, before any digest is compared
+(`ef1b2e6c`).
+
+Two instances in one night, both in checks whose job was to catch a silent pass. The question to ask of
+any comparison is not "do these agree" but "what would have to be true for each side to be empty, and does
+this comparison notice".
+
 ## A workflow that takes a subset of another ref's tree is a list, and the list drifts
 
 11 December. `lucid-build-win.yml` builds the app from `gate-lucid-v58-desktop` and takes the release

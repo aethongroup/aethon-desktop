@@ -70,7 +70,7 @@ self_test() {
   jq -n --arg n "$ASSET" --arg s "$WANT_REAL" '{assets:[{name:$n,size:999,digest:$s}]}' > "$d/wrongsize.json"
   wrongsize=$(judge "$d/$ASSET" "$WANT_REAL" "$d/wrongsize.json" 2>&1); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a release whose size field is not the size of the bytes it serves passed (rc=$rc)"; fails=$((fails+1)); }
-  case "$wrongsize" in *"says it is 999 bytes"*) ;; *) echo "self-test FAILED: a wrong size was reported as '$wrongsize'"; fails=$((fails+1));; esac
+  case "$wrongsize" in *"declares 999 bytes"*) ;; *) echo "self-test FAILED: a wrong size was reported as '$wrongsize'"; fails=$((fails+1));; esac
   missing=$(judge "$d/not-downloaded.bin" "$WANT_REAL" "$d/rel.json" 2>&1); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: an asset the release names but the download did not produce did not fail (rc=$rc)"; fails=$((fails+1)); }
   case "$missing" in *"did not produce it"*) ;; *) echo "self-test FAILED: a missing download was reported as '$missing', which does not say the download produced nothing"; fails=$((fails+1));; esac
@@ -96,7 +96,9 @@ judge() {
   # the size out of the release and the digest out of the file, so the sentence mixed a claim with a
   # measurement. When the two disagree the asset the release describes is not the asset it serves.
   if [ "$got_size" != "$size" ]; then
-    echo "  $ASSET: the release says it is $size bytes and the bytes it serves are $got_size"; return 1
+    # Both numbers, named as what they are: a stale size field sends someone to the metadata, and a wrong
+    # byte count sends them to the upload. "Sizes disagree" would send them to neither.
+    echo "  $ASSET: the release declares $size bytes and the bytes it serves are $got_size"; return 1
   fi
   SERVED_SIZE=$got_size; SERVED_SHA=$got
   return 0
