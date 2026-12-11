@@ -891,3 +891,30 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The wrapper still tells a new finding from one the base already had
         run: python3 tools/ci/gate-vs-base.py --self-test
+
+  workflow-keys:
+    name: A workflow file GitHub would reject is caught here, not on the push
+    # 11 December: a blanket edit put fetch-depth: 2 next to two jobs' fetch-depth: 0. YAML took the last
+    # one, every local check passed, and GitHub rejected the file - the run that appeared was named after
+    # the path, with no jobs, no step and no log. A red that cannot say why, one level up from the gates
+    # this workflow exists to keep honest.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a repeated key, and still leaves one key alone
+        run: python3 tools/ci/lint-workflow-keys.py --self-test
+      - name: No workflow file or composite action carries a repeated key
+        run: python3 tools/ci/gate-vs-base.py workflow-keys/lint-workflow-keys.py python3 tools/ci/lint-workflow-keys.py
