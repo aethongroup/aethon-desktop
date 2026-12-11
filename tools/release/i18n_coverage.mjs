@@ -98,7 +98,9 @@ for (const [name, codes, packs, originFile] of PRODUCTS) {
   const keySet = new Set();
   for (const pack of packs.values()) for (const k of Object.keys(pack || {})) if (typeof pack[k] === 'string' && /[A-Za-z]/.test(k)) keySet.add(k);
   const entries = [...keySet].map((k) => ({ key: k, value: k }));
-  const defs = sourceCountDefects(entries, [...new Set(codes.map(base))]);
+  const allDefs = sourceCountDefects(entries, [...new Set(codes.map(base))], name);
+  const defs = allDefs.filter((d) => !d.ruled);
+  const ruledN = allDefs.filter((d) => d.ruled).length;
   const by = { 'literal-count-set': 0, 'bare-count-template': 0, 'form-set-missing-categories': 0, 'icu-missing-categories': 0 };
   for (const d of defs) by[d.kind] = (by[d.kind] || 0) + 1;
   const affected = new Set();
@@ -106,7 +108,8 @@ for (const [name, codes, packs, originFile] of PRODUCTS) {
   pluralRows.push([name, defs.length, by]);
   console.log(`             count strings that cannot carry a language's plural forms: ${String(defs.length).padStart(3)}`
     + `  (literal sets ${by['literal-count-set']}, bare templates ${by['bare-count-template']}, form sets missing categories ${by['form-set-missing-categories']}, ICU missing categories ${by['icu-missing-categories']})`
-    + (affected.size ? `  locales affected: ${affected.size}` : ''));
+    + (affected.size ? `  locales affected: ${affected.size}` : '')
+    + (ruledN ? `  (+${ruledN} ruled not-a-plural: tools/release/i18n-count-strings-ruled.json)` : ''));
 }
 for (const [name, why] of NOT_MEASURED) console.log(`${name.padEnd(12)} NOT MEASURED: ${why}`);
 {

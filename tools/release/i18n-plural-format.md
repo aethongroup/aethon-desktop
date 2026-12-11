@@ -1,0 +1,153 @@
+# Count strings and plural forms: the format, the selector, and what the gate refuses
+
+One file, so the three runtimes cannot each read the spec differently. Approved by main on 2026-12-11;
+implementation of the cells is a product-lane task, and this is the contract it implements.
+
+## The problem it solves
+
+A plural is one phrase in several states, and the states belong to the language. Arabic distinguishes six
+cardinal categories, Russian four, German two, Japanese one. A pack that carries one form is not "less
+complete": it says the wrong thing for the numbers that are not the form it carries. Measured today in this
+tree: LUCID cs-CZ carries `{n} chatů` for `{n} chats`, which is the genitive plural, so "1 chatů" and
+"3 chatů" are both wrong; ar-EG carries `{n} محادثة`, singular, wrong for 3 to 10. German `{n} Chats` and
+Japanese `{n} 件のチャット` are right as they stand, because those languages and that noun take one form.
+
+## The format
+
+Packs stay flat maps of one key to one string. A count string keeps its existing key, and the key's value is
+the **`other`** form. Each additional form is a second entry whose key is the base key plus a suffix:
+
+```
+"{n} chats"        -> "{n} Chats"      the other form, and the fallback for every category
+"{n} chats_one"    -> "{n} Chat"
+"{n} chats_two"    -> ...
+"{n} chats_few"    -> ...
+"{n} chats_many"   -> ...
+"{n} chats_zero"   -> ...
+```
+
+Rules:
+
+1. The base key is the `other` form and must always exist and be filled. It is what an unfilled language
+   uses, so a language with no forms yet degrades to exactly today's behaviour rather than to a blank.
+2. A suffix entry exists only for a category the language actually distinguishes. Never write an empty or
+   copied suffix to "complete" a set: an absent suffix is the signal that the language does not need it.
+3. Every form carries the same placeholder set as the base, `{n}` included. A form that drops `{n}` is a
+   bug, not a translation choice, and the prover refuses it (`why: 'placeholder'`).
+4. No ICU syntax in a key. `{n, plural, ...}` in the source changes the key, which orphans every existing
+   translation of that string: PRISM 4 keys x 97 packs = 388 cells, LUCID 3 x 100 = 300, ORION 6 x 97 = 582.
+   The suffix format is additive and orphans nothing.
+
+## The selector
+
+```js
+// tools/release/i18n_plural_forms.mjs: selectForm(pack, baseKey, locale, n)
+const PR = Intl.PluralRules;
+const cat = new PR(locale, { type: 'cardinal' }).select(Number(n));   // 'zero'|'one'|'two'|'few'|'many'|'other'
+const value = (cat !== 'other' && pack[baseKey + '_' + cat]) || pack[baseKey];
+```
+
+`Intl.PluralRules` with `type: 'cardinal'`, never a hand-written list of categories per language, and never
+`ordinal` (that is a different question: "3rd", not "3 items"). The category set per language is checked in at
+`tools/release/cldr-plurals-cardinal.json` (225 languages) and is what the gate compares against. Note for
+readers of that file: `many` for Italian, Spanish, Portuguese and French is compact notation ("1 milione")
+only, so those languages behave as two categories in a count string, and the gate treats them that way.
+
+`selectForm` is the executable form of this section and `node tools/release/i18n_plural_forms.mjs --selftest`
+proves it: the suffix wins where it exists, a missing category falls back to the base, a one-category language
+never looks for a suffix, and no value at all returns `null` so the caller falls back to English.
+
+## Worked example per runtime
+
+Each one is a small diff to the lookup function that runtime already has. The rule is the same three steps in
+all three: pick the category, look for the suffixed key, fall back to the base key, then to English.
+
+### LUCID web (`lucid-web/app.js`, `const t = (k, vars) => { ... }`)
+
+```js
+const t = (k, vars, n) => {
+  const dict = DICT[S.lang] || {};
+  const pick = (map, key) => {
+    const cat = n == null ? 'other' : new Intl.PluralRules(S.lang, { type: 'cardinal' }).select(Number(n));
+    return (cat !== 'other' && map[key + '_' + cat]) || map[key];
+  };
+  const d = pick(dict, k);
+  if (d) return fillVars(d, vars);
+  const en = DICT.en[k] || k;
+  return fillVars(pick(packOf(S.lang), en) || en, vars);
+};
+```
+
+Call site today: `t('{n} chats', { n: n })` keeps working unchanged, because `n` is already in `vars`. A call
+site that wants the right form passes the same number as the third argument: `t('{n} chats', { n: n }, n)`.
+Where a count is composed as number + label (`estTokens(v) + ' ' + t('tokens')`), nothing changes: that is the
+label-and-number shape and it needs no plural machinery.
+
+### PRISM desk (`prism/desk-src/app/index.html`, the lookup that ends `return bidiNum((I18N[LANG] && I18N[LANG][k]) || en || k);`)
+
+```js
+const tr = (k, n) => {
+  const cat = n == null ? 'other' : new Intl.PluralRules(LANG, { type: 'cardinal' }).select(Number(n));
+  const pack = I18N[LANG] || {};
+  const v = (cat !== 'other' && pack[k + '_' + cat]) || pack[k] || I18N.en[k] || k;
+  return bidiNum(v);
+};
+```
+
+PRISM's four count strings are all "N things happened" confirmations, so their call sites already have the
+number in hand.
+
+### ORION web (`index.html`, `function T(en,ar){ return (typeof tr==='function') ? tr(en,ar) : en }`)
+
+```js
+function T(en, ar, n) {
+  const loc = currentLangCode();                       // the code whose lang/<code>.json pack is loaded
+  const cat = n == null ? 'other' : new Intl.PluralRules(loc, { type: 'cardinal' }).select(Number(n));
+  const key = (cat !== 'other' && PACK[en + '_' + cat]) ? en + '_' + cat : en;   // PACK is that lang pack
+  return (typeof tr === 'function') ? tr(key, ar) : en;
+}
+```
+
+ORION already ships four form sets (`pl_cores`, `pl_f_items`, `pl_n_chars`, `pl_ws_windows`) keyed `_one`,
+`_other`, `_zero`. Those are the same format with three of six categories, so ORION needs `_two`, `_few` and
+`_many` added rather than a new mechanism.
+
+## What the gate refuses, and what it does not
+
+`node tools/release/i18n_plural_forms.mjs --dir <packs> --en <source> --all`
+
+Refuses:
+
+- a locale whose forms of one phrase are all identical while its language distinguishes three or more
+  categories (that is a form set that never got filled: ORION `sr pl_cores_one` is `jezgara` where the
+  Serbian singular is `jezgro`);
+- a source form set keyed `one/other/zero` shipped to a tree whose locales need categories it has no key for
+  (17 ORION locales, `ar` first: two, few, many);
+- a source ICU template that carries fewer categories than the tree's languages need;
+- a locale that drops an ICU plural for a language with more than one category.
+
+Does not refuse, deliberately:
+
+- **two-category languages carrying one form.** German says "ein Zeichen" and "zwei Zeichen", "ein Fenster"
+  and "zwei Fenster"; an invariant noun takes one form and a check that refused it would be red on correct
+  work. Three or more categories is the line.
+- **Italian, Spanish, Portuguese, French with one form** for the same reason: their `many` is compact
+  notation only.
+- **literal count sentences** ("0 tokens", "3 files"): translating each as written is correct. Their defect is
+  that the source has no template at all, which is a source fix, and the gate reports it as a source count
+  string rather than as a pack failure.
+
+## Filling
+
+Never one cell at a time. `tools/release/i18n_route_fill.mjs` asks `fillRefusal` per cell before any request
+is built: a member of a form set, or a bare `{n}` template for a language with three or more categories, keeps
+its English, is counted, and the run prints the list. The forms themselves are machine-filled through the
+prover, and the cells in three-or-more-category languages get a native check on a stratified sample before
+anyone calls them fixed. Cells only a speaker can settle wait in
+`tools/release/i18n_native_review_queue.json`, not in a hand edit.
+
+## The rule for new copy
+
+Counts are a label and a number, never a number inside a sentence, unless the string is already in this
+format. `Files: 3` and `3 tokens` beside a label need no plural engine and cannot be wrong; `3 files` needs
+one. A new string with a count inside it is a review comment, not a translation task.

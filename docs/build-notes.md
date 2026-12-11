@@ -876,3 +876,18 @@ answer that reaches the branch it names, and to add the case for the rule that b
 
 Both are the same defect as a gate that cannot start: it is not the check being wrong, it is the check
 reporting a verdict it never reached.
+**A count is a label and a number, or a plural, and nothing in between.** Agreed with the products on
+2026-12-11, after the fleet's count strings were measured: 31 reported shapes, of which 13 are phrases a user
+sees with a varying number, 4 are form sets ORION already keys `_one`/`_other`/`_zero`, and 14 are dead keys,
+static defaults, names, ordinals or fixed options that no plural mechanism touches.
+
+The rule for new copy needs nothing built: a count is a label and a number (`Files: 3`, or a number beside
+`tokens`), or it is a string in the plural format in `tools/release/i18n-plural-format.md`. A sentence with a
+number inside it and no forms is a review comment, because it is wrong for some number in every language with
+three or more plural categories - and right in German, which is why the check refuses at three categories and
+not at two.
+
+The format itself is additive: the base key stays the `other` form, so an unfilled language degrades to
+today's behaviour rather than to a blank, and nothing already translated is orphaned. That is the reason it
+beat an ICU template in the source, which changes the key and throws away 388 PRISM cells, 300 LUCID cells and
+582 ORION cells to buy the same thing.

@@ -1,0 +1,118 @@
+{
+ "why": "Count strings that no plural mechanism helps, ruled one by one after reading the call sites, so the census number means 'phrases that are wrong for a number a user will see' rather than a bag of shapes. Each entry names what it is instead: a dead key, a static default, a name, an ordinal, or a fixed option. A ruled entry still ships; it is not exempt from being translated.",
+ "ruled": {
+  "LUCID": [
+   {
+    "key": "1 tokens",
+    "what": "dead key",
+    "reason": "zero call sites outside the packs: the estimate reads number + t('tokens') (app.js updateTokenEst), and the comment there says the key used to be this sentence"
+   },
+   {
+    "key": "3 files",
+    "what": "dead key",
+    "reason": "zero call sites outside the packs: LUCID is free-only and the plan table that used these was removed"
+   },
+   {
+    "key": "10 files",
+    "what": "dead key",
+    "reason": "same as 3 files: the plan table is gone"
+   },
+   {
+    "key": "50 files",
+    "what": "dead key",
+    "reason": "same as 3 files: the plan table is gone"
+   },
+   {
+    "key": "0 tokens",
+    "what": "static default",
+    "reason": "the span's initial text, overwritten at runtime by estTokens(v) + ' ' + t('tokens'); the count is a label and a number, which needs no plural form"
+   },
+   {
+    "key": "Canvas {n}",
+    "what": "a name",
+    "reason": "it names a canvas ('Canvas 1', 'Canvas 2'), so the number is part of a name, not a count of things"
+   }
+  ],
+  "PRISM": [
+   {
+    "key": "Step 1",
+    "what": "fixed option",
+    "reason": "a slide label in a template preset"
+   },
+   {
+    "key": "Step 2",
+    "what": "fixed option",
+    "reason": "a slide label in a template preset"
+   },
+   {
+    "key": "Step 3",
+    "what": "fixed option",
+    "reason": "a slide label in a template preset"
+   },
+   {
+    "key": "Transcribing part {n} of {t}… {s}s",
+    "what": "an ordinal",
+    "reason": "'{n} of {t}' is a position against a known total, which no cardinal form changes"
+   }
+  ],
+  "CORTEX": [
+   {
+    "key": "12-hour",
+    "what": "fixed option",
+    "reason": "the display formats the app offers, chosen from a fixed set, correct as they stand"
+   },
+   {
+    "key": "24-hour",
+    "what": "fixed option",
+    "reason": "the display formats the app offers, chosen from a fixed set, correct as they stand"
+   },
+   {
+    "key": "3 days",
+    "what": "fixed option",
+    "reason": "a retention window the app offers, chosen from a fixed set, correct as it stands"
+   },
+   {
+    "key": "7 days",
+    "what": "fixed option",
+    "reason": "a retention window the app offers, chosen from a fixed set, correct as it stands"
+   }
+  ],
+  "ORION": [
+   {
+    "key": "phase_of",
+    "what": "an ordinal",
+    "reason": "'Phase {n} of {m}' is a position"
+   },
+   {
+    "key": "step_of",
+    "what": "an ordinal",
+    "reason": "'Step {n} of {m}' is a position"
+   },
+   {
+    "key": "st_count",
+    "what": "a bare number",
+    "reason": "the value is '{n}' with no noun in the string, so there is nothing to inflect"
+   },
+   {
+    "key": "welcome_back",
+    "what": "a name",
+    "reason": "{n} is the person's name"
+   },
+   {
+    "key": "ws_n",
+    "what": "a name",
+    "reason": "'Workspace {n}' names a workspace"
+   },
+   {
+    "key": "arc_created",
+    "what": "no noun in the string",
+    "reason": "'Wrote {p} with {n}' counts something named outside the string; the form cannot be chosen here"
+   },
+   {
+    "key": "arc_extracted",
+    "what": "no noun in the string",
+    "reason": "'Extracted {n} to {p}' counts something named outside the string"
+   }
+  ]
+ }
+}
