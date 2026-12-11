@@ -94,6 +94,11 @@ on:
         type: string
   workflow_call:
     inputs:
+      # Who the app credits as its maker. Declared here, in the block a caller's `with:` is checked
+      # against: putting it only in the workflow_dispatch block above made every call fail at startup
+      # with 'credit is not defined in the referenced workflow', which is a startup_failure and not a
+      # build, and run 48682674732 died that way before doing anything.
+      credit: { required: false, type: string, default: 'DATUM' }
       product: { required: true, type: string }
       slug: { required: true, type: string }
       app_id: { required: true, type: string }
