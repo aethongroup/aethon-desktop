@@ -384,7 +384,9 @@ jobs:
       # the run says "no probe result" in those words.
       - name: The probe result for these bytes, before anything is published
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # An artifact read, so it uses the same token as the carry step for the same reason: the
+          # installation token's budget is shared and was spent at 08:39:28Z with this artifact readable.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           RUN_ID: ${{ inputs.publish_artifact_run_id || github.run_id }}
         run: |
           set -e
