@@ -5,9 +5,12 @@ name: PRISM site deploy
 # can see it is the one this repository already keeps for the downloads worker, IDENT's console and
 # LUCID's panel - CF_API_TOKEN - so the deploy runs here, where that secret is.
 #
-# It never fires itself: `on: workflow_dispatch` only. The build comes in as an input, is checked against
-# a build-id pattern and against the tree's own service-worker cache name before anything is deployed,
-# and reaches the script through the environment rather than being pasted into a command line.
+# It fires on a push to the site tree, and on a dispatch. It used to say it never fired itself, and that
+# was true: the deploy was a step a person had to remember, and on 2026-12-11 the site sat over a day
+# behind its tree while commits kept landing. A push to main that touches prism/desk-src, the deploy
+# script, the build-id derivation or this workflow now deploys it, path-filtered so that a commit which
+# does not touch the site costs no run. A dispatch still works and still takes an expected build; on a
+# push the build is derived from the tree and the forward-only guard in the script refuses a rollback.
 #
 # Everything the deploy proves lives in tools/release/deploy-prism.sh: the stamp, the page-integrity
 # gate, the cache-version check, the served-i18n gate, the alias serving these exact bytes, /version.json
@@ -15,6 +18,13 @@ name: PRISM site deploy
 # and the router's /version/prism/web answering the same number. This workflow adds the one thing the
 # script cannot know: which index.html hash the release expects.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'prism/desk-src/**'
+      - 'tools/release/deploy-prism.sh'
+      - 'tools/release/build-id.py'
+      - '.github/workflows/prism-web-deploy.yml'
   workflow_dispatch:
     inputs:
       build:
