@@ -42,6 +42,16 @@ param(
 $ErrorActionPreference = 'Continue'
 function Say($s) { Write-Host $s }
 
+# The instrument signs its own work. Two of this probe's sentences were wrong on 11 December - "installed
+# nothing" printed over forty real installs, and a version it could not read reported from a reader that
+# assumed where the archive header started - and both read like facts about a product. Every run prints
+# what produced it, so a row in a table can be traced to a script at a particular commit instead of to
+# "the probe", and a reader can tell whether two numbers came from the same instrument.
+function Get-FileSha($path) { if ($path -and (Test-Path -LiteralPath $path)) { (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower() } else { 'missing' } }
+$probeSha = Get-FileSha $PSCommandPath
+$readerSha = Get-FileSha (Join-Path $PSScriptRoot 'read-asar-version.mjs')
+Say ("instrument: first-install-probe.ps1 sha256 {0} ; read-asar-version.mjs sha256 {1} ; run at {2}" -f $probeSha, $readerSha, (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+
 # The settle loop, as a function so the planted cases below drive the real loop and not a copy of its logic.
 # Evidence answers {Found, What, FoundPath, NewDirs}; Activity answers a string naming installer processes
 # still alive, or ''. Both are injected so the self-test can time them.

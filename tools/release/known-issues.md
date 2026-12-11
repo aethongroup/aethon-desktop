@@ -68,6 +68,11 @@ below calls broken were re-measured on freshly built installers, `publish: false
 Both install, twenty times out of twenty, on a machine with nothing installed. The table below says they
 leave nothing behind; that was the probe, not the installer.
 
+**Instrument for these two rows:** `tools/release/first-install-probe.ps1` and
+`tools/release/read-asar-version.mjs` at commit `3c27a62a`, run 11 December 2026. Those runs predate the
+probe printing its own hashes (below), so the identity is recorded here by commit rather than quoted from
+the log.
+
 The version of these two installs is NOT MEASURED yet: the archive reader assumed the asar header starts
 at byte 8, a real archive does not put it there, and every attempt answered "the header is not JSON".
 That reader is fixed (`3c27a62a`) and the re-measurement is running (48736134035 for ORION, 48736137272 for
@@ -83,6 +88,11 @@ Al-Hayat). Until it lands, these rows establish that the install happens, not wh
 | eon     | 3 | 82038605  | 592f889167db3950f621026bdbc5e23717093c7ce6a2ec546b4598bc28227244 |
 | alhayat | 3 | 81968935  | 85fe65f5b2a214b9ddaaa8b6168bfcb50c948e9a2c09c30aee00e706a4a4259e |
 | prism   | 0 | 124046608 | 984d123cdd604e4ccd96ca13937a36e18d05b4dc974ea552f8f87fdc9c281c3b |
+
+**Instrument for the table above:** `tools/release/first-install-probe.ps1` at commit `83089e65`, which
+printed no identity of its own - the first version of this probe that signs its work is later the same day.
+Every number in that table is therefore a number from a script at a commit, not from "the probe", and two
+of its sentences were later shown wrong.
 
 Measured 8, crashed on a first install 7, clean 1. Every crash was exit -1073741819 (0xC0000005) between
 0.7 and 1.7 seconds in, and left nothing installed; every attempt that survived finished in 4.6 to 11.2
