@@ -15,8 +15,10 @@
  * and then reads it back can never fail, which is decoration.
  *
  * Run: node tools/release/i18n_english_words.mjs [app dir] [--baseline FILE] [--write-baseline] [--max-report N]
+ *      node tools/release/i18n_english_words.mjs --self-test   # two homes for one record, and one that is not
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { WORDS, englishWordRx } from './i18n-english-words-common.mjs';
 
@@ -31,6 +33,58 @@ const app = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].st
  * ASCII-only boundary bug had to be fixed twice in one night. That module owns why 'into' is absent
  * (it is a real word in Xhosa and Zulu) and why the boundary is a Unicode letter, number and mark
  * class instead of \b (which matches inside Lithuanian "Los Andzelas" and Albanian "pandertuara"). */
+
+/* One record, one home. This baseline existed twice: i18n_english_words-baseline.json, which this
+ * reader reads, and i18n-english-words-baseline.json, which nothing read and which still carried "into" -
+ * a word the shared list deliberately dropped, because it is a real word in Xhosa and Zulu. Two files
+ * holding one record is not tidiness. The next person edits whichever one their grep found, the reader
+ * keeps comparing against the other, and both look maintained. So a second file whose name normalises to
+ * this one and whose JSON carries this record's shape is a refusal that names both, not a preference for
+ * one of them. The shape test is what keeps i18n-english-words.baseline.json out of it: that file is a
+ * different record (per-string entries) that happens to normalise to the same letters. */
+function collidingHomes(dir, baseName) {
+  const norm = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const want = norm(baseName);
+  const out = [];
+  for (const f of fs.readdirSync(dir)) {
+    if (f === baseName || norm(f) !== want) continue;
+    let doc = null;
+    try { doc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { continue; }
+    if (doc && typeof doc === 'object' && doc.counts && typeof doc.counts === 'object') out.push(f);
+  }
+  return out;
+}
+
+function selfTest() {
+  let bad = 0;
+  const caseDir = (name, files, want) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'i18n-home-'));
+    for (const [f, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), body);
+    const got = collidingHomes(dir, 'i18n_english_words-baseline.json').length ? 3 : 0;
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (got !== want) { bad++; console.log(`  WRONG ${name}: wanted ${want}, got ${got}`); }
+    else console.log(`  ok   ${name}`);
+  };
+  const record = JSON.stringify({ note: 'x', words: [], counts: {} });
+  caseDir('a second file claiming the same record is refused', {
+    'i18n_english_words-baseline.json': record,
+    'i18n-english-words-baseline.json': record,
+  }, 3);
+  caseDir('the per-string baseline beside it is a different record, not a second home', {
+    'i18n_english_words-baseline.json': record,
+    'i18n-english-words.baseline.json': JSON.stringify({ note: 'x', at: '2026-12-08', entries: [] }),
+  }, 0);
+  console.log(`self-test: 2 planted case(s), ${bad} wrong`);
+  return bad ? 1 : 0;
+}
+
+if (argv.includes('--self-test')) process.exit(selfTest());
+
+const dupes = collidingHomes(path.dirname(BASE), path.basename(BASE));
+if (dupes.length) {
+  console.error(`COULD NOT MEASURE: ${BASE} is not the only file claiming the English-word record - ${dupes.join(', ')} carries the same shape under a name that normalises to it. This reader reads ${BASE}; the other would be edited by the next person and never read. Delete one, then run again.`);
+  process.exit(3);
+}
 
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 const start = html.indexOf('const I18N=');
