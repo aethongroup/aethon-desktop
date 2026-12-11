@@ -139,89 +139,98 @@ if [ -z "$AUDIO_BASE" ] || [ -z "$RECITER" ]; then
   echo "      checked the URL builder in the mirrored app.js: base=${AUDIO_BASE:-none} reciter=${RECITER:-none}"
   exit 1
 fi
-echo "bundling the default reciter's set from ${AUDIO_BASE}${RECITER}/"
-# The app answers a verse from the bundle only for the reciter it actually carries, so it has to be
-# told which one that is. Written beside the audio list, which the build already hands to the stamp
-# step, and never as a constant in the shell: a constant drifts from the site's DEFAULT_REC and then
-# the app streams the one voice it already holds on the device.
-printf '%s\n' "$RECITER" > "${AUDIO_LIST}.reciter"
-mkdir -p "$DEST/audio"
-BUNDLED=0; BAD=0; NETFAILED=0
-# The set above is a set: the story data implies N DISTINCT verses and each is fetched exactly once, so
-# there is no re-fetch to remove here. What was wrong was the shape of the loop - 578 files, 83 MB,
-# strictly one connection at a time, from a host that is not the deployment - which is why this one step
-# was 13 minutes of a 22-step run. Three changes, none of them a timeout on the whole step:
-#   1. a file already in the bundle with a real mp3 header is not fetched again, so a re-run resumes
-#      instead of re-downloading what it already has;
-#   2. the remaining files are fetched eight at a time instead of one, each with its own ceiling;
-#   3. every file's outcome is written to a result line, so the counts below are read from what actually
-#      happened rather than from a counter the loop increments when it feels like it.
-# xargs is given the work list on stdin, so no filename is ever word-split or glob-expanded.
-TODO=/tmp/nur-audio-todo.txt
-RESULTS=/tmp/nur-audio-results.txt
-: > "$TODO"
-: > "$RESULTS"
-while read -r rel; do
-  [ -n "$rel" ] || continue
-  if [ -s "$DEST/$rel" ]; then
-    H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
-    case "$H" in
-      fff*|494433*) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$AUDIO_LIST"; continue ;;
-      *) rm -f "$DEST/$rel" ;;
-    esac
-  fi
-  printf '%s\n' "$rel"
-done < /tmp/nur-audio.txt > "$TODO"
-echo "  already in the bundle: $BUNDLED recitation(s); to fetch: $(wc -l < "$TODO")"
-export AUDIO_BASE RECITER DEST AUDIO_LIST RESULTS
-fetch_recitation() {
-  rel=$1
-  [ -n "$rel" ] || return 0
-  name=${rel#audio/}
-  mkdir -p "$DEST/$(dirname "$rel")"
-  code=$(curl -sS -L --connect-timeout 10 --max-time 180 --retry 2 --retry-delay 2 -o "$DEST/$rel" -w '%{http_code}' "${AUDIO_BASE}${RECITER}/${name}") || code=000
-  case "$code" in
-    2*) : ;;
-    429|5*|000) rm -f "$DEST/$rel"; printf 'NETFAIL %s %s\n' "$rel" "$code" >> "$RESULTS"; return 0 ;;
-    *) rm -f "$DEST/$rel"; printf 'MISSING %s %s\n' "$rel" "$code" >> "$RESULTS"; return 0 ;;
-  esac
-  H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
-  case "$H" in
-    fff*|494433*) printf 'OK %s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$RESULTS" ;;
-    *) printf 'NOTAUDIO %s %s\n' "$rel" "$H" >> "$RESULTS"; rm -f "$DEST/$rel" ;;
-  esac
-}
-export -f fetch_recitation
-xargs -r -P 8 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < "$TODO"
-# One more ask for whatever answered nothing, before any of it is called a missing file or an
-# unmeasured run. Run 48661913993 (1.0.6, 22:23Z) died here with exit 3 on a single file out of 578:
-# everyayah.com answered 000 to sixteen attempts in a row for 094001.mp3 while the other 577 came down
-# fine, so the bundle was never at fault and the run measured nothing. A person who gets no answer
-# asks once more, one file at a time, instead of concluding the host is down from a parallel burst.
-if grep -q '^NETFAIL ' "$RESULTS" 2>/dev/null; then
-  echo "  $(grep -c '^NETFAIL ' "$RESULTS") file(s) answered nothing on the first pass; asking again one at a time before this run is called unmeasured"
-  grep '^NETFAIL ' "$RESULTS" | awk '{print $2}' > /tmp/nur-audio-netfail.txt
-  sed -i '/^NETFAIL /d' "$RESULTS"
-  xargs -r -P 1 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < /tmp/nur-audio-netfail.txt
-fi
-while read -r kind rel sha; do
-  case "$kind" in
-    OK) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$sha" >> "$AUDIO_LIST" ;;
-    MISSING) echo "  MISSING: ${AUDIO_BASE}${RECITER}/${rel#audio/} answered $sha, so the file is not served"; BAD=$((BAD+1)) ;;
-    NETFAIL) echo "  NETWORK: ${AUDIO_BASE}${RECITER}/${rel#audio/} answered $sha, which is not the file being absent"; NETFAILED=$((NETFAILED+1)) ;;
-    NOTAUDIO) echo "  NOT AUDIO: $rel starts with $sha, which is not an mp3 frame"; BAD=$((BAD+1)) ;;
-  esac
-done < "$RESULTS"
-if [ "$BAD" -gt 0 ]; then
-  echo "FAIL: $BAD of $COUNT recitation files the story data implies could not be bundled"
+# The recitations are a published payload now, not a per-build crawl of the host the site streams
+# from. One tarball and one manifest, both assets on a release in this repository, so the build's own
+# token reads them: nothing here needs a second credential that could rotate away at 2am, and a build
+# that has to be handed a secret to reproduce itself is a build that breaks the night the secret does.
+#
+# This replaced 925 files fetched from everyayah.com one connection at a time - 16m21s of a 16m48s
+# step on the 1.0.7 attempt - and it does not fall back to it. A missing payload fails the build and
+# says so, because a build that silently takes a different path when the payload is absent is a build
+# that ships a different app depending on the weather.
+AUDIO_RELEASE=${NUR_AUDIO_RELEASE:-nur-audio-925-v1}
+AUDIO_TARBALL=nur-audio-925-64kbps.tar
+AUDIO_MANIFEST=audio-manifest-64k.tsv
+AUDIO_DIR=/tmp/nur-audio-release
+REPO=${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}
+echo "recitation payload: release $AUDIO_RELEASE of $REPO"
+rm -rf "$AUDIO_DIR"; mkdir -p "$AUDIO_DIR"
+if ! GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}" gh release download "$AUDIO_RELEASE" --repo "$REPO" \
+      --pattern "$AUDIO_TARBALL" --pattern "$AUDIO_MANIFEST" --dir "$AUDIO_DIR" --clobber; then
+  echo "FAIL: the recitation payload could not be read from release $AUDIO_RELEASE of $REPO."
+  echo "      This build does not fall back to crawling everyayah.com: that crawl is what this"
+  echo "      replaced. Publish the payload, or name the release in NUR_AUDIO_RELEASE."
   exit 1
 fi
-if [ "$NETFAILED" -gt 0 ]; then
-  echo "COULD-NOT-RUN: $NETFAILED of $COUNT recitation files failed on the network, not on the bundle."
-  echo "  Nothing here says the recitations are missing; the host rate-limited us or stopped answering."
-  exit 3
+for f in "$AUDIO_TARBALL" "$AUDIO_MANIFEST"; do
+  [ -s "$AUDIO_DIR/$f" ] || { echo "FAIL: release $AUDIO_RELEASE carried no $f"; exit 1; }
+done
+mkdir -p "$DEST/audio"
+tar -xf "$AUDIO_DIR/$AUDIO_TARBALL" -C "$DEST/audio"
+echo "  payload unpacked: $(find "$DEST/audio" -name '*.mp3' | wc -l) recitation file(s)"
+# The manifest is the authority, not the tarball's listing and not a count: every line has to be
+# present, the right size and the right hash, and every verse the story data implies has to be in the
+# payload, or the build fails with the files named. That last part is the one a checksum cannot say:
+# a payload can be perfectly intact and still be missing the verse a story plays.
+python3 - "$AUDIO_DIR/$AUDIO_MANIFEST" "$DEST" "$AUDIO_LIST" /tmp/nur-audio.txt <<'PYAUDIO'
+import hashlib, io, os, sys
+manifest, dest, audio_list, implied = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+rows = []
+for line in io.open(manifest, encoding='utf-8'):
+    if line.startswith('#') or not line.strip():
+        continue
+    verse, size, sha = line.rstrip('\n').split('\t')
+    rows.append((verse, int(size), sha))
+if not rows:
+    print('FAIL: the recitation manifest carries no rows, so nothing could be checked')
+    sys.exit(1)
+bad = []
+have = set()
+with io.open(audio_list, 'a', encoding='utf-8') as out:
+    for verse, size, sha in rows:
+        rel = 'audio/%s.mp3' % verse
+        p = os.path.join(dest, rel)
+        if not os.path.exists(p):
+            bad.append('%s is not in the payload' % rel)
+            continue
+        got = os.path.getsize(p)
+        if got != size:
+            bad.append('%s is %d bytes, the manifest says %d' % (rel, got, size))
+            continue
+        h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+        if h != sha:
+            bad.append('%s has sha256 %s, the manifest says %s' % (rel, h[:12], sha[:12]))
+            continue
+        have.add(rel)
+        out.write('%s\t%s\n' % (rel, h))
+# One line per file, not two: a verse already named above is not named again as "played by a story",
+# which reads like a second and different fault.
+implied_rows = [ln.strip() for ln in io.open(implied, encoding='utf-8') if ln.strip()]
+named = set(b.split(' ')[0] for b in bad)
+for rel in implied_rows:
+    if rel not in have and rel not in named:
+        bad.append('%s is played by a story and is not in the payload' % rel)
+print('  manifest rows: %d, implied by the stories: %d, disagreements: %d'
+      % (len(rows), len(implied_rows), len(bad)))
+if bad:
+    print('FAIL: the recitation payload does not match what this app plays:')
+    for b in bad[:10]:
+        print('      ' + b)
+    if len(bad) > 10:
+        print('      ... %d more' % (len(bad) - 10))
+    sys.exit(1)
+PYAUDIO
+[ "$?" -eq 0 ] || exit 1
+# One voice is packaged. A build whose default reciter is another one would hold this voice and stream
+# the one it names, which is the shell bug in another coat.
+if [ "$RECITER" != "Alafasy_64kbps" ]; then
+  echo "FAIL: the page's default reciter is $RECITER and the published payload is Alafasy_64kbps."
+  echo "      Publish a payload for $RECITER or change the default; do not package one voice under another."
+  exit 1
 fi
-echo "  bundled $BUNDLED recitations, $(du -sh "$DEST/audio" | cut -f1)"
+printf '%s\n' "$RECITER" > "${AUDIO_LIST}.reciter"
+BUNDLED=$(wc -l < "$AUDIO_LIST")
+echo "  bundled $BUNDLED recitations from the payload, each verified against its manifest row"
 
 test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }
 echo "bundle: $(find "$DEST" -type f | wc -l) files ($EXPECTED from the manifest, $BUNDLED recitations), $(du -sh "$DEST" | cut -f1)"
