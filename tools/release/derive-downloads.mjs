@@ -1309,7 +1309,21 @@ if (droppedFields.length) {
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
-// before the guard has looked at it. Byte for byte what the loop used to write.
+// before the guard has looked at it.
+//
+// Every supported product answers every platform the router has, and each route says one of two
+// things: here is the build, or here is why there is not. Until 2026-12-11 a platform with no build
+// got no file at all, so Pages answered with its 404 page under "content-type: application/json" -
+// status 404 and a JSON content type around an HTML body. An installer reading that cannot tell "we
+// never built it" from "the route is broken", and it is the soft pass this file's own comment already
+// called out for products with no build at all. The reasons reach the routes now, in the same shape
+// versions.json carries them.
+//
+// A product or platform the router does not know is still a 404: "this platform does not exist" and
+// "this platform exists and has no build" are different answers, and turning every unknown path into
+// available:false would make a typo in a product name look like a deliberate decision.
+const routeGaps = [];
+const pendingRoutes = [];
 for (const [product, body] of Object.entries(all)) {
   const platforms = body.platforms || {};
   writeFileSync(join(versionDir, `${product}.json`), JSON.stringify(body, null, 2) + '\n');
@@ -1319,27 +1333,44 @@ for (const [product, body] of Object.entries(all)) {
   const latestDir = join(OUT, product);
   mkdirSync(latestDir, { recursive: true });
   writeFileSync(join(latestDir, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
-  for (const [os, v] of Object.entries(platforms)) {
-    const d = join(versionDir, product);
-    mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated, generator: GENERATOR }, null, 2) + '\n');
-  }
-  /* A product with no build answers its own platform routes in JSON, in the shape the route claims.
-     Until 2026-12-11 those routes were not written at all, so Pages answered them with its 404 page
-     under "content-type: application/json" - status 404 and a content type of JSON around an HTML
-     body. A consumer that trusted the header got a page, and the route for a product with no build
-     read exactly like a broken file. The body carries available:false and the marker object itself,
-     not a copy of its reason, so the two surfaces cannot drift into two explanations. */
-  if (Object.keys(platforms).length === 0 && body.no_builds) {
-    const d = join(versionDir, product);
-    mkdirSync(d, { recursive: true });
-    for (const os of PLATFORMS) {
-      writeFileSync(join(d, `${os}.json`), JSON.stringify({
-        product, os, available: false, no_builds: body.no_builds, generated, generator: GENERATOR
-      }, null, 2) + '\n');
+  const d = join(versionDir, product);
+  mkdirSync(d, { recursive: true });
+  for (const os of PLATFORMS) {
+    const asset = platforms[os];
+    const reason = (body.unavailable || {})[os];
+    // The same gate as versions.json, applied to the file a client actually reads. A route with both
+    // is a row that says "not published" while pointing at a build; a route with neither is the
+    // silence, moved down a level.
+    if (Boolean(asset) === Boolean(reason)) {
+      routeGaps.push(`${product}/${os}.json: ` + (asset
+        ? `a download and a reason for the same route (it would say "not published" while pointing at ${asset.file})`
+        : 'neither a download nor a reason'));
+      continue;
     }
+    const routeBody = asset
+      ? { product, os, ...asset, generated, generator: GENERATOR }
+      : {
+        product, os, available: false,
+        ...(reason ? { unavailable: reason } : {}),
+        // A product with no build at all keeps the marker it has always carried: a consumer that
+        // reads no_builds keeps working, and the per-platform reason sits beside it rather than
+        // replacing it.
+        ...(body.no_builds ? { no_builds: body.no_builds } : {}),
+        generated, generator: GENERATOR
+      };
+    pendingRoutes.push([join(d, `${os}.json`), JSON.stringify(routeBody, null, 2) + '\n']);
   }
 }
+if (routeGaps.length) {
+  console.error(`FAIL: ${routeGaps.length} per-platform route(s) are not one answer each:`);
+  for (const g of routeGaps.slice(0, 20)) console.error(`  ${g}`);
+  if (routeGaps.length > 20) console.error(`  and ${routeGaps.length - 20} more`);
+  console.error('      Every route answers either the build or the reason, never both and never neither.');
+  process.exit(1);
+}
+for (const [path, content] of pendingRoutes) writeFileSync(path, content);
+console.log(`routes: ${pendingRoutes.length} per-platform file(s) written over ${Object.keys(PRODUCTS).length} product(s) x ${PLATFORMS.length} platform(s), each with exactly one answer`);
+
 // The newest published build per product and platform, by the router's own rules and including the
 // products and platforms the page does not show. The store lane's check needs it to tell which feed
 // rows are behind, and it would otherwise read both repos' release lists to find out - anonymously,
