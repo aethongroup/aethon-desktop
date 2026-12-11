@@ -37,6 +37,18 @@ if [ -z "$run_url" ]; then
   exit 1
 fi
 run_id=${run_url##*/}
+# A publish is done when its artifact is published and correct; the feed catching up is a different outcome
+# with its own owner. On 2026-12-11 FORGE's APK published green in every step and the run still concluded red
+# because this wait spent 1500 s on a rebuild that was queued behind a runner backlog and then failed the
+# release for it - a red that has nothing to do with the release, and a red everyone learns to ignore is how
+# a real one gets ignored. With FEED_REBUILD_WAIT=0 the request is made, the run it created is named, and
+# this exits 0; the feed's own workflow and the route checks own the failure from there. The default stays
+# 1 because the ordering below is real for the lanes that read a route in the same run.
+if [ "${FEED_REBUILD_WAIT:-1}" = "0" ]; then
+  echo "feed rebuild requested: $run_url"
+  echo "FEED_REBUILD_WAIT=0: not waiting. This publish is done when its artifact is published; the feed's own run owns whether the feed caught up."
+  exit 0
+fi
 echo "waiting for the feed rebuild to finish: $run_url"
 if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
   # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
