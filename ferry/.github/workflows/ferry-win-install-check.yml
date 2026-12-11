@@ -58,18 +58,20 @@ jobs:
           # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
           # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
-            "  running: $Exe $Arguments"
+            # Write-Host, not the pipeline: anything the function writes to output becomes part of its
+            # return value, and the first version returned "running: ... 0" instead of "0".
+            Write-Host "  running: $Exe $Arguments"
             $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
             if (-not $p.WaitForExit($LimitSeconds * 1000)) {
               # Which of the two is waiting - the installer or the launcher - is the difference between
               # a product defect that bites any unattended deployment and a harness problem of ours.
               # So say what the process is doing rather than only that it did not finish.
               try { $p.Refresh() } catch {}
-              "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
+              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
               $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
-              foreach ($k in $kids) { "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
+              foreach ($k in $kids) { Write-Host "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
               $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
-              foreach ($a in $all) { "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
+              foreach ($a in $all) { Write-Host "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
               try { $p.Kill() } catch {}
               return "timeout after $LimitSeconds s"
             }
@@ -147,18 +149,20 @@ jobs:
           # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
           # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
-            "  running: $Exe $Arguments"
+            # Write-Host, not the pipeline: anything the function writes to output becomes part of its
+            # return value, and the first version returned "running: ... 0" instead of "0".
+            Write-Host "  running: $Exe $Arguments"
             $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
             if (-not $p.WaitForExit($LimitSeconds * 1000)) {
               # Which of the two is waiting - the installer or the launcher - is the difference between
               # a product defect that bites any unattended deployment and a harness problem of ours.
               # So say what the process is doing rather than only that it did not finish.
               try { $p.Refresh() } catch {}
-              "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
+              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
               $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
-              foreach ($k in $kids) { "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
+              foreach ($k in $kids) { Write-Host "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
               $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
-              foreach ($a in $all) { "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
+              foreach ($a in $all) { Write-Host "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
               try { $p.Kill() } catch {}
               return "timeout after $LimitSeconds s"
             }
