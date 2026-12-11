@@ -41,7 +41,11 @@ BASELINE = os.path.join(ROOT, 'tools', 'ci', 'lost-reason-baseline.json')
 
 DEVNULL = re.compile(r'2>\s*/dev/null')
 DISCARDED = re.compile(r'\|\|\s*(true|:)\s*(;|$|\))')
-READER = re.compile(r'\b(adb|python3|node|curl|wget)\b')
+# A reader is a command whose output is an answer. gh is matched with a subcommand on purpose: a bare
+# word match flags $(tail -1 "$dir/gh.log" 2>/dev/null), where gh is a filename and the read is a
+# log's last line. Three of the first nine hits from the bare form were exactly that.
+READER = re.compile(r'\b(adb|python3|node|curl|wget)\b'
+                    r'|\bgh\s+(?:api|release|run|workflow|pr|repo|auth|secret|label|issue)\b')
 # stderr kept somewhere a person can read it: a file, a variable, or a merged stream that is captured
 KEPT = re.compile(r'2>>?\s*(?!\s*/dev/null)\S|2>&1')
 
@@ -118,6 +122,10 @@ LINE_CASES = [
      '# adb shell dumpsys activity activities 2>/dev/null', False),
     ('a line with no stderr redirection at all',
      'adb shell dumpsys activity activities', False),
+    ('gh reading an answer, which is a reader',
+     'sha=$(gh api "repos/$REPO/commits/main" --jq .sha 2>/dev/null)', True),
+    ('a log file named gh.log, which is not a reader',
+     'echo "attempt: $(tail -1 "$dir/gh.log" 2>/dev/null)"', False),
 ]
 
 COMPARE_CASES = [
