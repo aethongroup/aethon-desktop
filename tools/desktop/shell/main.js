@@ -125,14 +125,33 @@ function showSplash() {
   // A packaged page, not a data: URL. The data URL did not render at all - run 48760922632 captured a
   // plain white rectangle with no mark - and a file with a relative <img src="icon.png"> cannot fail
   // that way, because it is the same icon the window and the installer already use.
-  try { fs.accessSync(path.join(__dirname, 'icon.png')); } catch (e) { return; }
+  const iconPath = path.join(__dirname, 'icon.png');
+  const splashPath = path.join(__dirname, 'splash.html');
+  // Both files are named out loud before they are used. A splash that silently renders nothing is what
+  // cost three runs: the window was there, the page was not, and nothing said which of the two files was
+  // missing from the package.
+  console.log('opening screen: splash=' + splashPath + ' exists=' + fs.existsSync(splashPath)
+    + ' icon=' + iconPath + ' exists=' + fs.existsSync(iconPath));
+  try { fs.accessSync(iconPath); fs.accessSync(splashPath); } catch (e) {
+    console.error('opening screen: a file it needs is not in the package, so none is shown (' + e.message + ')');
+    return;
+  }
   const W = 360, H = 240;
   splash = new BrowserWindow({
     width: W, height: H, frame: false, resizable: false, movable: true, show: true,
     center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  splash.loadFile(path.join(__dirname, 'splash.html'), { query: { bg: BACKGROUND } })
+  splash.webContents.on('did-finish-load', () => {
+    splash.webContents.executeJavaScript(
+      "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
+    ).then((r) => console.log('opening screen painted: ' + r)).catch((e) => console.error('opening screen probe failed: ' + e.message));
+  });
+  splash.webContents.on('did-fail-load', (e, code, desc, url) => {
+    console.error('opening screen failed to load: ' + code + ' ' + desc + ' ' + url);
+    dropSplash();
+  });
+  splash.loadFile(splashPath, { query: { bg: BACKGROUND } })
     .catch((e) => {
       // A splash that cannot load must not sit there as a white rectangle: that is worse than no splash
       // at all, and it is what shipped in run 48762711168 because assemble.mjs did not copy this file.
@@ -185,6 +204,19 @@ function create() {
   // the capture caught it: run 48760159605 read the sequence splash x9, one blank, then page. Showing
   // the already-painted window before destroying the splash means the screen goes from the mark to the
   // page with nothing between them.
+  // What the page did, in the page's own words. A window that never paints and a renderer that died look
+  // identical from outside - LUCID's twelve seconds of blank with the process still alive is exactly
+  // that ambiguity - and these three events tell them apart instead of leaving it to be inferred.
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+    console.error('page failed to load: ' + code + ' ' + desc + ' ' + url + (isMainFrame ? ' (main frame)' : ''));
+  });
+  win.webContents.on('render-process-gone', (e, details) => {
+    console.error('page renderer gone: ' + JSON.stringify(details));
+  });
+  win.webContents.on('console-message', (e, level, message, line, source) => {
+    console.log('page console [' + level + '] ' + source + ':' + line + ' ' + message);
+  });
+  win.webContents.on('did-finish-load', () => console.log('page finished loading'));
   win.once('ready-to-show', () => { if (!win.isDestroyed()) win.show(); setImmediate(dropSplash); });
   // The cap. A page that never paints still gets a window, because a splash that waits forever is a
   // product that never opens.
