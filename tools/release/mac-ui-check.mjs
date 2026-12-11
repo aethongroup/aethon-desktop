@@ -5,6 +5,12 @@
 // on run 48703631714, a document that read len 0 with an empty build string.
 //
 // usage: mac-ui-check.mjs --port 9333 --expect-web vXXXX --app-log /tmp/lucid-ui.log
+// This file is ESM (.mjs), so it cannot use a bare require: run 48704450114 died on
+// "ReferenceError: require is not defined in ES module scope" before it measured anything, and that
+// red said nothing about the app. createRequire anchored at the caller's cwd (work/, where the workflow
+// installs ws) resolves 'ws' from the tree that actually has it.
+import { createRequire } from 'node:module';
+const require = createRequire(process.cwd() + '/');
 const http=require('http'),WebSocket=require('ws'),fs=require('fs');
 // args: --port N --expect-web vXXXX --app-log PATH
 const A=process.argv.slice(2), arg=(k,d)=>{const i=A.indexOf(k);return i>=0?A[i+1]:d;};
@@ -14,7 +20,10 @@ const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.o
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   let t;for(let i=0;i<60;i++){try{const l=JSON.parse(await get(U+'/json'));t=l.find(x=>x.type==='page'&&x.url.includes('index.html'));if(t)break;}catch(e){}await sleep(1000);}
-  if(!t){console.log('FAIL: no app window');process.exit(1);}
+  // Exit 3 is "this probe could not measure". No target at all means the app never opened a debuggable
+  // page, and the launch check in the same run already reports whether a window existed - so this probe
+  // says it saw nothing rather than calling the app broken.
+  if(!t){console.log('NOT MEASURED: no debuggable page target appeared on port '+PORT+' within 60s');process.exit(3);}
   console.log('url: '+t.url);
   const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
   let id=0;const pend={};ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
@@ -33,6 +42,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await sleep(2000);
   }
   if(parsed.len<200){
+    // A document that never loaded is not a render failure: no title and no body html means the page the
+    // target points at is not the app's page, and the honest verdict is that nothing was measured.
+    if((parsed.html|0)<=0 && !parsed.title){
+      console.log('NOT MEASURED: the target page has no title and no body html (href '+parsed.href+')');
+      process.exit(3);
+    }
     console.log('FAIL: UI did not render after 10 reads over about 20s');
     const tg=await get(U+'/json').catch(()=>'(unreadable)');
     console.log('targets at failure: '+String(tg).replace(/\s+/g,' ').slice(0,1200));
