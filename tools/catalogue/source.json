@@ -4061,6 +4061,221 @@
    ]
   },
   {
+   "id": "atlassian",
+   "name": "Atlassian (Jira, Confluence)",
+   "category": "productivity",
+   "auth": "",
+   "licence": {
+    "declared": true,
+    "name": "Apache 2.0",
+    "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   "from": "apis.guru https://api.apis.guru/v2/specs/atlassian.com/jira/1001.0.0-SNAPSHOT/openapi.json",
+   "specs": 1,
+   "operations": [
+    {
+     "id": "atlassian.api.get-rest-api-3-announcementbanner",
+     "name": "Get announcement banner configuration",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/announcementBanner"
+     }
+    },
+    {
+     "id": "atlassian.api.put-rest-api-3-announcementbanner",
+     "name": "Update announcement banner configuration",
+     "request": {
+      "method": "PUT",
+      "url": "https://your-domain.atlassian.net/rest/api/3/announcementBanner"
+     }
+    },
+    {
+     "id": "atlassian.api.post-rest-api-3-app-field-value",
+     "name": "Update custom fields",
+     "request": {
+      "method": "POST",
+      "url": "https://your-domain.atlassian.net/rest/api/3/app/field/value"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-app-field-fieldidorkey-context-configuration",
+     "name": "Get custom field configurations",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/app/field/{fieldIdOrKey}/context/configuration"
+     }
+    },
+    {
+     "id": "atlassian.api.put-rest-api-3-app-field-fieldidorkey-context-configuration",
+     "name": "Update custom field configurations",
+     "request": {
+      "method": "PUT",
+      "url": "https://your-domain.atlassian.net/rest/api/3/app/field/{fieldIdOrKey}/context/configuration"
+     }
+    },
+    {
+     "id": "atlassian.api.put-rest-api-3-app-field-fieldidorkey-value",
+     "name": "Update custom field value",
+     "request": {
+      "method": "PUT",
+      "url": "https://your-domain.atlassian.net/rest/api/3/app/field/{fieldIdOrKey}/value"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-application-properties",
+     "name": "Get application property",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/application-properties"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-application-properties-advanced-settings",
+     "name": "Get advanced settings",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/application-properties/advanced-settings"
+     }
+    },
+    {
+     "id": "atlassian.api.put-rest-api-3-application-properties-id",
+     "name": "Set application property",
+     "request": {
+      "method": "PUT",
+      "url": "https://your-domain.atlassian.net/rest/api/3/application-properties/{id}"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-applicationrole",
+     "name": "Get all application roles",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/applicationrole"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-applicationrole-key",
+     "name": "Get application role",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/applicationrole/{key}"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-content-id",
+     "name": "Get attachment content",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/content/{id}"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-meta",
+     "name": "Get Jira attachment settings",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/meta"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-thumbnail-id",
+     "name": "Get attachment thumbnail",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/thumbnail/{id}"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-id",
+     "name": "Get attachment metadata",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/{id}"
+     }
+    },
+    {
+     "id": "atlassian.api.delete-rest-api-3-attachment-id",
+     "name": "Delete attachment",
+     "request": {
+      "method": "DELETE",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/{id}"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-id-expand-human",
+     "name": "Get all metadata for an expanded attachment",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/{id}/expand/human"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-attachment-id-expand-raw",
+     "name": "Get contents metadata for an expanded attachment",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/attachment/{id}/expand/raw"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-auditing-record",
+     "name": "Get audit records",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/auditing/record"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-avatar-type-system",
+     "name": "Get system avatars by type",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/avatar/{type}/system"
+     }
+    },
+    {
+     "id": "atlassian.api.post-rest-api-3-comment-list",
+     "name": "Get comments by IDs",
+     "request": {
+      "method": "POST",
+      "url": "https://your-domain.atlassian.net/rest/api/3/comment/list"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-comment-commentid-properties",
+     "name": "Get comment property keys",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/comment/{commentId}/properties"
+     }
+    },
+    {
+     "id": "atlassian.api.get-rest-api-3-comment-commentid-properties-propertykey",
+     "name": "Get comment property",
+     "request": {
+      "method": "GET",
+      "url": "https://your-domain.atlassian.net/rest/api/3/comment/{commentId}/properties/{propertyKey}"
+     }
+    },
+    {
+     "id": "atlassian.api.put-rest-api-3-comment-commentid-properties-propertykey",
+     "name": "Set comment property",
+     "request": {
+      "method": "PUT",
+      "url": "https://your-domain.atlassian.net/rest/api/3/comment/{commentId}/properties/{propertyKey}"
+     }
+    },
+    {
+     "id": "atlassian.api.delete-rest-api-3-comment-commentid-properties-propertykey",
+     "name": "Delete comment property",
+     "request": {
+      "method": "DELETE",
+      "url": "https://your-domain.atlassian.net/rest/api/3/comment/{commentId}/properties/{propertyKey}"
+     }
+    }
+   ]
+  },
+  {
    "id": "atlassian-com-jira",
    "name": "The Jira Cloud platform REST API",
    "category": "developer_tools",
@@ -33501,6 +33716,659 @@
    ]
   },
   {
+   "id": "xero",
+   "name": "Xero",
+   "category": "finance",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "from": "apis.guru https://api.apis.guru/v2/specs/xero.com/xero-identity/2.9.4/openapi.json",
+   "specs": 6,
+   "operations": [
+    {
+     "id": "xero.api.get-connections",
+     "name": "Retrieves the connections for this user",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/Connections"
+     }
+    },
+    {
+     "id": "xero.api.delete-connections-id",
+     "name": "Deletes a connection for this user (i.e. disconnect a tenant)",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.xero.com/Connections/{id}"
+     }
+    },
+    {
+     "id": "xero.api.get-employees",
+     "name": "Searches payroll employees",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Employees"
+     }
+    },
+    {
+     "id": "xero.api.post-employees",
+     "name": "Creates a payroll employee",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/Employees"
+     }
+    },
+    {
+     "id": "xero.api.get-employees-employeeid",
+     "name": "Retrieves an employee's detail by unique employee id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Employees/{EmployeeID}"
+     }
+    },
+    {
+     "id": "xero.api.post-employees-employeeid",
+     "name": "Updates an employee's detail",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/Employees/{EmployeeID}"
+     }
+    },
+    {
+     "id": "xero.api.get-leaveapplications",
+     "name": "Retrieves leave applications",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/LeaveApplications"
+     }
+    },
+    {
+     "id": "xero.api.post-leaveapplications",
+     "name": "Creates a leave application",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/LeaveApplications"
+     }
+    },
+    {
+     "id": "xero.api.get-leaveapplications-leaveapplicationid",
+     "name": "Retrieves a leave application by a unique leave application id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/LeaveApplications/{LeaveApplicationID}"
+     }
+    },
+    {
+     "id": "xero.api.post-leaveapplications-leaveapplicationid",
+     "name": "Updates a specific leave application",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/LeaveApplications/{LeaveApplicationID}"
+     }
+    },
+    {
+     "id": "xero.api.get-payitems",
+     "name": "Retrieves pay items",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayItems"
+     }
+    },
+    {
+     "id": "xero.api.post-payitems",
+     "name": "Creates a pay item",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayItems"
+     }
+    },
+    {
+     "id": "xero.api.get-payruns",
+     "name": "Retrieves pay runs",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayRuns"
+     }
+    },
+    {
+     "id": "xero.api.post-payruns",
+     "name": "Creates a pay run",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayRuns"
+     }
+    },
+    {
+     "id": "xero.api.get-payruns-payrunid",
+     "name": "Retrieves a pay run by using a unique pay run id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayRuns/{PayRunID}"
+     }
+    },
+    {
+     "id": "xero.api.post-payruns-payrunid",
+     "name": "Updates a pay run",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayRuns/{PayRunID}"
+     }
+    },
+    {
+     "id": "xero.api.get-payrollcalendars",
+     "name": "Retrieves payroll calendars",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayrollCalendars"
+     }
+    },
+    {
+     "id": "xero.api.post-payrollcalendars",
+     "name": "Creates a Payroll Calendar",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayrollCalendars"
+     }
+    },
+    {
+     "id": "xero.api.get-payrollcalendars-payrollcalendarid",
+     "name": "Retrieves payroll calendar by using a unique payroll calendar ID",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/PayrollCalendars/{PayrollCalendarID}"
+     }
+    },
+    {
+     "id": "xero.api.get-payslip-payslipid",
+     "name": "Retrieves for a payslip by a unique payslip id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Payslip/{PayslipID}"
+     }
+    },
+    {
+     "id": "xero.api.post-payslip-payslipid",
+     "name": "Updates a payslip",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/Payslip/{PayslipID}"
+     }
+    },
+    {
+     "id": "xero.api.get-settings",
+     "name": "Retrieves payroll settings",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Settings"
+     }
+    },
+    {
+     "id": "xero.api.get-superfundproducts",
+     "name": "Retrieves superfund products",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/SuperfundProducts"
+     }
+    },
+    {
+     "id": "xero.api.get-superfunds",
+     "name": "Retrieves superfunds",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Superfunds"
+     }
+    },
+    {
+     "id": "xero.api.post-superfunds",
+     "name": "Creates a superfund",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/Superfunds"
+     }
+    },
+    {
+     "id": "xero.api.get-superfunds-superfundid",
+     "name": "Retrieves a superfund by using a unique superfund ID",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/payroll.xro/1.0/Superfunds/{SuperFundID}"
+     }
+    },
+    {
+     "id": "xero.api.post-superfunds-superfundid",
+     "name": "Updates a superfund",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/payroll.xro/1.0/Superfunds/{SuperFundID}"
+     }
+    },
+    {
+     "id": "xero.api.get-accounts",
+     "name": "Retrieves the full chart of accounts",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts"
+     }
+    },
+    {
+     "id": "xero.api.put-accounts",
+     "name": "Creates a new chart of accounts",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts"
+     }
+    },
+    {
+     "id": "xero.api.get-accounts-accountid",
+     "name": "Retrieves a single chart of accounts by using a unique account Id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}"
+     }
+    },
+    {
+     "id": "xero.api.post-accounts-accountid",
+     "name": "Updates a chart of accounts",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}"
+     }
+    },
+    {
+     "id": "xero.api.delete-accounts-accountid",
+     "name": "Deletes a chart of accounts",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}"
+     }
+    },
+    {
+     "id": "xero.api.get-accounts-accountid-attachments",
+     "name": "Retrieves attachments for a specific accounts by using a unique account Id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}/Attachments"
+     }
+    },
+    {
+     "id": "xero.api.get-accounts-accountid-attachments-attachmentid",
+     "name": "Retrieves a specific attachment from a specific account using a unique attachment Id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}/Attachments/{AttachmentID}"
+     }
+    },
+    {
+     "id": "xero.api.get-accounts-accountid-attachments-filename",
+     "name": "Retrieves an attachment for a specific account by filename",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.post-accounts-accountid-attachments-filename",
+     "name": "Updates attachment on a specific account by filename",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.put-accounts-accountid-attachments-filename",
+     "name": "Creates an attachment on a specific account",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/Accounts/{AccountID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions",
+     "name": "Retrieves any spent or received money transactions",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions"
+     }
+    },
+    {
+     "id": "xero.api.post-banktransactions",
+     "name": "Updates or creates one or more spent or received money transaction",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions"
+     }
+    },
+    {
+     "id": "xero.api.put-banktransactions",
+     "name": "Creates one or more spent or received money transaction",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions-banktransactionid",
+     "name": "Retrieves a single spent or received money transaction by using a unique bank transaction ",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}"
+     }
+    },
+    {
+     "id": "xero.api.post-banktransactions-banktransactionid",
+     "name": "Updates a single spent or received money transaction",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions-banktransactionid-attachments",
+     "name": "Retrieves any attachments from a specific bank transactions",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions-banktransactionid-attachments-attachmen",
+     "name": "Retrieves specific attachments from a specific BankTransaction using a unique attachment I",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments/{AttachmentID}"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions-banktransactionid-attachments-filename",
+     "name": "Retrieves a specific attachment from a specific bank transaction by filename",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.post-banktransactions-banktransactionid-attachments-filename",
+     "name": "Updates a specific attachment from a specific bank transaction by filename",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.put-banktransactions-banktransactionid-attachments-filename",
+     "name": "Creates an attachment for a specific bank transaction by filename",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/Attachments/{FileName}"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransactions-banktransactionid-history",
+     "name": "Retrieves history from a specific bank transaction using a unique bank transaction Id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/History"
+     }
+    },
+    {
+     "id": "xero.api.put-banktransactions-banktransactionid-history",
+     "name": "Creates a history record for a specific bank transactions",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransactions/{BankTransactionID}/History"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransfers",
+     "name": "Retrieves all bank transfers",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransfers"
+     }
+    },
+    {
+     "id": "xero.api.put-banktransfers",
+     "name": "Creates a bank transfer",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransfers"
+     }
+    },
+    {
+     "id": "xero.api.get-banktransfers-banktransferid",
+     "name": "Retrieves specific bank transfers by using a unique bank transfer Id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/api.xro/2.0/BankTransfers/{BankTransferID}"
+     }
+    },
+    {
+     "id": "xero.api.get-assettypes",
+     "name": "searches fixed asset types",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/assets.xro/1.0/AssetTypes"
+     }
+    },
+    {
+     "id": "xero.api.post-assettypes",
+     "name": "adds a fixed asset type",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/assets.xro/1.0/AssetTypes"
+     }
+    },
+    {
+     "id": "xero.api.get-assets",
+     "name": "searches fixed asset",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/assets.xro/1.0/Assets"
+     }
+    },
+    {
+     "id": "xero.api.post-assets",
+     "name": "adds a fixed asset",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/assets.xro/1.0/Assets"
+     }
+    },
+    {
+     "id": "xero.api.get-assets-id",
+     "name": "Retrieves fixed asset by id",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/assets.xro/1.0/Assets/{id}"
+     }
+    },
+    {
+     "id": "xero.api.get-feedconnections",
+     "name": "Searches for feed connections",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/FeedConnections"
+     }
+    },
+    {
+     "id": "xero.api.post-feedconnections",
+     "name": "Create one or more new feed connection",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/FeedConnections"
+     }
+    },
+    {
+     "id": "xero.api.post-feedconnections-deleterequests",
+     "name": "Delete an existing feed connection",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/FeedConnections/DeleteRequests"
+     }
+    },
+    {
+     "id": "xero.api.get-feedconnections-id",
+     "name": "Retrieve single feed connection based on a unique id provided",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/FeedConnections/{id}"
+     }
+    },
+    {
+     "id": "xero.api.get-statements",
+     "name": "Retrieve all statements",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/Statements"
+     }
+    },
+    {
+     "id": "xero.api.post-statements",
+     "name": "Creates one or more new statements",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/Statements"
+     }
+    },
+    {
+     "id": "xero.api.get-statements-statementid",
+     "name": "Retrieve single statement based on unique id provided",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/bankfeeds.xro/1.0/Statements/{statementID}"
+     }
+    },
+    {
+     "id": "xero.api.get-associations-objectid",
+     "name": "Retrieves an association object using a unique object ID",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Associations/{ObjectId}"
+     }
+    },
+    {
+     "id": "xero.api.get-files",
+     "name": "Retrieves files",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Files"
+     }
+    },
+    {
+     "id": "xero.api.post-files",
+     "name": "Uploads a File",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/files.xro/1.0/Files"
+     }
+    },
+    {
+     "id": "xero.api.get-files-fileid",
+     "name": "Retrieves a file by a unique file ID",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}"
+     }
+    },
+    {
+     "id": "xero.api.put-files-fileid",
+     "name": "Update a file",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}"
+     }
+    },
+    {
+     "id": "xero.api.delete-files-fileid",
+     "name": "Deletes a specific file",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}"
+     }
+    },
+    {
+     "id": "xero.api.get-files-fileid-associations",
+     "name": "Retrieves a specific file associations",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}/Associations"
+     }
+    },
+    {
+     "id": "xero.api.post-files-fileid-associations",
+     "name": "Creates a new file association",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}/Associations"
+     }
+    },
+    {
+     "id": "xero.api.delete-files-fileid-associations-objectid",
+     "name": "Deletes an existing file association",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}/Associations/{ObjectId}"
+     }
+    },
+    {
+     "id": "xero.api.get-files-fileid-content",
+     "name": "Retrieves the content of a specific file",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Files/{FileId}/Content"
+     }
+    },
+    {
+     "id": "xero.api.get-folders",
+     "name": "Retrieves folders",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Folders"
+     }
+    },
+    {
+     "id": "xero.api.post-folders",
+     "name": "Creates a new folder",
+     "request": {
+      "method": "POST",
+      "url": "https://api.xero.com/files.xro/1.0/Folders"
+     }
+    },
+    {
+     "id": "xero.api.get-folders-folderid",
+     "name": "Retrieves specific folder by using a unique folder ID",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Folders/{FolderId}"
+     }
+    },
+    {
+     "id": "xero.api.put-folders-folderid",
+     "name": "Updates an existing folder",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.xero.com/files.xro/1.0/Folders/{FolderId}"
+     }
+    },
+    {
+     "id": "xero.api.delete-folders-folderid",
+     "name": "Deletes a folder",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.xero.com/files.xro/1.0/Folders/{FolderId}"
+     }
+    },
+    {
+     "id": "xero.api.get-inbox",
+     "name": "Retrieves inbox folder",
+     "request": {
+      "method": "GET",
+      "url": "https://api.xero.com/files.xro/1.0/Inbox"
+     }
+    }
+   ]
+  },
+  {
    "id": "xero-com-xero-identity",
    "name": "Xero OAuth 2 Identity Service API",
    "category": "financial",
@@ -33742,6 +34610,434 @@
      "request": {
       "method": "POST",
       "url": "https://api.xero.com/payroll.xro/1.0/Superfunds/{SuperFundID}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "zoom",
+   "name": "Zoom API",
+   "category": "telecom",
+   "auth": "",
+   "licence": {
+    "declared": true,
+    "name": "MIT for OAS 2.0",
+    "url": "https://opensource.org/licenses/MIT"
+   },
+   "from": "apis.guru https://api.apis.guru/v2/specs/zoom.us/2.0.0/openapi.json",
+   "specs": 1,
+   "operations": [
+    {
+     "id": "zoom.get-accounts",
+     "name": "List sub accounts",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts"
+     }
+    },
+    {
+     "id": "zoom.post-accounts",
+     "name": "Create a sub account",
+     "request": {
+      "method": "POST",
+      "url": "https://api.zoom.us/v2/accounts"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid",
+     "name": "Get sub account details",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}"
+     }
+    },
+    {
+     "id": "zoom.delete-accounts-accountid",
+     "name": "Disassociate a sub account",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-billing",
+     "name": "Get billing information",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/billing"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-billing",
+     "name": "Update billing information",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/billing"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-billing-invoices",
+     "name": "List billing invoices",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/billing/invoices"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-billing-invoices-invoiceid",
+     "name": "Get invoice details",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/billing/invoices/{invoiceId}"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-lock-settings",
+     "name": "Get locked settings",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/lock_settings"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-lock-settings",
+     "name": "Update locked settings",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/lock_settings"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-managed-domains",
+     "name": "Get managed domains",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/managed_domains"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-options",
+     "name": "Update options",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/options"
+     }
+    },
+    {
+     "id": "zoom.put-accounts-accountid-owner",
+     "name": "Update the account owner",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/owner"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-phone-settings",
+     "name": "Update BYOC settings",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/phone/settings"
+     }
+    },
+    {
+     "id": "zoom.post-accounts-accountid-phone-setup",
+     "name": "Set up a Zoom Phone account",
+     "request": {
+      "method": "POST",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/phone/setup"
+     }
+    },
+    {
+     "id": "zoom.post-accounts-accountid-phone-sip-trunk-trunks",
+     "name": "Assign SIP trunks",
+     "request": {
+      "method": "POST",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/phone/sip_trunk/trunks"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-phone-sip-trunk-trunks-siptrunkid",
+     "name": "Update SIP trunk details",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/phone/sip_trunk/trunks/{sipTrunkId}"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-plans",
+     "name": "Get plan Information",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans"
+     }
+    },
+    {
+     "id": "zoom.post-accounts-accountid-plans",
+     "name": "Subscribe plans",
+     "request": {
+      "method": "POST",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans"
+     }
+    },
+    {
+     "id": "zoom.post-accounts-accountid-plans-addons",
+     "name": "Subscribe additional plan",
+     "request": {
+      "method": "POST",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/addons"
+     }
+    },
+    {
+     "id": "zoom.put-accounts-accountid-plans-addons",
+     "name": "Update an additional plan",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/addons"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-plans-addons-status",
+     "name": "Cancel additional plans",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/addons/status"
+     }
+    },
+    {
+     "id": "zoom.put-accounts-accountid-plans-base",
+     "name": "Update a base plan",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/base"
+     }
+    },
+    {
+     "id": "zoom.patch-accounts-accountid-plans-base-status",
+     "name": "Cancel a base plan",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/base/status"
+     }
+    },
+    {
+     "id": "zoom.get-accounts-accountid-plans-usage",
+     "name": "Get plan usage",
+     "request": {
+      "method": "GET",
+      "url": "https://api.zoom.us/v2/accounts/{accountId}/plans/usage"
+     }
+    }
+   ]
+  },
+  {
+   "id": "zoomconnect",
+   "name": "www.zoomconnect.com",
+   "category": "messaging",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "from": "apis.guru https://api.apis.guru/v2/specs/zoomconnect.com/1/swagger.json",
+   "specs": 1,
+   "operations": [
+    {
+     "id": "zoomconnect.get-api-rest-v1-account-balance",
+     "name": "balance",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/balance"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-account-statistics",
+     "name": "statistics",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/statistics"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-account-transfer",
+     "name": "transfer",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/transfer"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-account-user",
+     "name": "search",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/user"
+     }
+    },
+    {
+     "id": "zoomconnect.put-api-rest-v1-account-user",
+     "name": "create",
+     "request": {
+      "method": "PUT",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/user"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-account-user-userid",
+     "name": "getUser",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/user/{userId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-account-user-userid",
+     "name": "update",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/account/user/{userId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-contacts-all",
+     "name": "all",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/all"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-contacts-create",
+     "name": "create",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/create"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-contacts-contactid",
+     "name": "get",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-contacts-contactid",
+     "name": "update",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.delete-api-rest-v1-contacts-contactid",
+     "name": "delete",
+     "request": {
+      "method": "DELETE",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-contacts-contactid-addfromgroup-groupid",
+     "name": "removeFromGroup",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}/addFromGroup/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-contacts-contactid-addfromgroup-groupid",
+     "name": "removeFromGroup",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}/addFromGroup/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-contacts-contactid-addtogroup-groupid",
+     "name": "addToGroup",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}/addToGroup/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-contacts-contactid-addtogroup-groupid",
+     "name": "addToGroup",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/contacts/{contactId}/addToGroup/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-groups-all",
+     "name": "all",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/all"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-groups-create",
+     "name": "create",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/create"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-groups-groupid",
+     "name": "get",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-groups-groupid",
+     "name": "update",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.delete-api-rest-v1-groups-groupid",
+     "name": "delete",
+     "request": {
+      "method": "DELETE",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-groups-groupid-addcontact-contactid",
+     "name": "addContact",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}/addContact/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-groups-groupid-addcontact-contactid",
+     "name": "addContact",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}/addContact/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.get-api-rest-v1-groups-groupid-removecontact-contactid",
+     "name": "removeContact",
+     "request": {
+      "method": "GET",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}/removeContact/{contactId}"
+     }
+    },
+    {
+     "id": "zoomconnect.post-api-rest-v1-groups-groupid-removecontact-contactid",
+     "name": "removeContact",
+     "request": {
+      "method": "POST",
+      "url": "https://www.zoomconnect.com/app/api/rest/v1/groups/{groupId}/removeContact/{contactId}"
      }
     }
    ]

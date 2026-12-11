@@ -34,6 +34,9 @@ const GROUPS = [
   { test: /^azure\.com/, id: 'azure', name: 'Microsoft Azure', category: 'cloud' },
   { test: /^microsoft\.com/, id: 'microsoft', name: 'Microsoft', category: 'productivity' },
   { test: /^windows\.net/, id: 'windows', name: 'Windows APIs', category: 'system' },
+  { test: /^atlassian\.com/, id: 'atlassian', name: 'Atlassian (Jira, Confluence)', category: 'productivity' },
+  { test: /^xero\.com/, id: 'xero', name: 'Xero', category: 'finance' },
+  { test: /^salesforce\.com/, id: 'salesforce', name: 'Salesforce', category: 'crm' },
 ];
 const groupOf = (key) => GROUPS.find((g) => g.test.test(key)) || null;
 const serviceOf = (key) => slug(key.replace(/^[^/]*\/?/, '')) || 'api';
