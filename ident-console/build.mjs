@@ -25,18 +25,21 @@ const want = process.argv.includes('--expect') ? process.argv[process.argv.index
 const wantBytes = process.argv.includes('--expect') ? null : prov.worker.bytes;
 
 console.log('modules: %d', files.length);
-console.log('bytes:   %d%s', bytes, wantBytes === null ? '' : ' (provenance ' + wantBytes + ')');
+console.log('bytes:   %d%s', bytes, wantBytes === null ? '' : ' (record ' + wantBytes + ', a bundle)');
 console.log('sha256:  %s', sha);
-console.log('want:    %s', want);
+console.log('record:  %s (the bundle Cloudflare serves, so not comparable with this join)', want);
 
-if (wantBytes !== null && bytes !== wantBytes) {
-  console.error('FAIL: the rebuild is %d bytes, the deployed script is %d', bytes, wantBytes);
+// The record names the BUNDLE Cloudflare serves (wrangler runs esbuild over this file before uploading), so
+// this join is not expected to equal it: on 11 December the join of the same tree was 1,277,822 / befa1d5b
+// while the bundle - and production - were 1,284,109 / 2ce891e6. The equality is therefore checked only when
+// the caller passes --expect, which the deploy lane does with the bundle's sha, not with the record's.
+if (process.argv.includes('--expect') && sha !== want) {
+  console.error('FAIL: the rebuild does not match the sha this run expected (%s)', want);
   process.exit(1);
 }
-if (sha !== want) {
-  console.error('FAIL: the rebuild does not reproduce the deployed script');
-  process.exit(1);
+if (!process.argv.includes('--expect') && prov.worker && prov.worker.sha256 === sha) {
+  console.log('note: this join equals the recorded sha, which is the bundle only when no bundler changed it');
 }
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/worker.mjs', import.meta.url), body);
-console.log('PASS: src/ rebuilds the deployed script byte for byte (%d bytes, %s)', bytes, sha);
+console.log('src/ joined to dist/worker.mjs: %d bytes, sha256 %s - this is the input to the bundler, not the served script', bytes, sha);
