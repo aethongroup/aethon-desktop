@@ -1,0 +1,40 @@
+name: CORTEX dictionaries agree
+# The packaged app and the site carry one set of English keys, in two trees. On 2026-12-11 the shade's
+# empty-state sentence was missing from cortex/desk-src/app/i18n/en.json while the ku pack carried a
+# real translation of it: English worked by accident, because t() returns the key when it is missing and
+# the key is the English sentence. The same drift had already happened for 'More'.
+#
+# This runs on any change to either dictionary or to the app source that asks for keys.
+on:
+  push:
+    paths:
+      - 'cortex/site-src/public/i18n/**'
+      - 'cortex/desk-src/app/i18n/**'
+      - 'cortex/site-src/src/**'
+      - 'cortex/site-src/tools/check-desk-i18n-parity.mjs'
+      - '.github/workflows/cortex-i18n-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The site and the packaged app carry the same keys
+        working-directory: cortex/site-src
+        run: node tools/check-desk-i18n-parity.mjs
