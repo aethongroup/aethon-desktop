@@ -127,6 +127,11 @@ jobs:
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
           print('fixture written to ' + os.path.join(d, 'icon.png'))
           PY
+          # The write and the read are the whole defect, so the file the assembler is handed is checked
+          # to exist, in this shell, at the path the assembler will be given. A fixture that was never
+          # written cannot reach the next line.
+          test -s "$FX/icon.png" || { echo "FAIL: no fixture icon at $FXW/icon.png - the write and the read are in different places again"; exit 1; }
+          echo "fixture icon: $(wc -c < "$FX/icon.png") bytes at $FXW/icon.png"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer "$FX/renderer" \
             --product Fixture --slug fixture --appid com.example.fixture --version 0.0.1 \
             --site https://example.invalid --icon "$FXW/icon.png" --out "$FXW/app-win" --serve-scheme ""
