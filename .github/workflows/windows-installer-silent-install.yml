@@ -1,0 +1,147 @@
+name: Published Windows installers - silent install (diagnostic)
+# Why this exists: CORTEX's styled host, run with /S and no /D, exited 0 and installed nothing, twenty times
+# out of twenty. An exit code of 0 with no artifact on disk is the most expensive kind of green, so the
+# question "is that the package or the mode" has to be answered per product rather than assumed.
+#
+# Each published installer is tried in two shapes on a clean machine:
+#   A. /S alone              - the shape a deployment tool uses when it does not name a folder
+#   B. /S /D=<path> unquoted - the same silent install, naming its folder the way the payload reads it
+# If A leaves nothing and B installs, the silent no-op is the mode, not the package. If both leave nothing,
+# the package's silent install is broken and that is the finding.
+#
+# Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
+# folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
+# the feed's hash.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Comma-separated product keys to limit the check (blank = every product with a Windows row)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  silent:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Read the feed and name what will be tested
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://datum-dl.pages.dev/versions.json' -OutFile feed.json
+          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+          Write-Host ("feed generated " + $feed.generated)
+          foreach ($p in $feed.products.PSObject.Properties) {
+            $w = $p.Value.platforms.windows
+            if (-not $w) { Write-Host ("  {0,-12} no windows row" -f $p.Name); continue }
+            Write-Host ("  {0,-12} {1,-14} {2} bytes  sha {3}" -f $p.Name, $w.version, $w.size, $w.sha256.Substring(0,16))
+          }
+      - name: Each installer, silent, with and without a folder named
+        shell: pwsh
+        run: |
+          $only = @("${{ inputs.only }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+          $programsRoot = Join-Path $env:LOCALAPPDATA 'Programs'
+          $pf = $env:ProgramFiles
+
+          function Snapshot {
+            @{
+              hkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+              hklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+              programs = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+              pf = @(Get-ChildItem $pf -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+            }
+          }
+
+          function Clean([hashtable]$base) {
+            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
+              if ($base.hkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
+              if ($base.hklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
+              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+                if ($e -and $e.InstallLocation -and -not (Test-Path $e.InstallLocation)) { Remove-Item (Split-Path $e.PSPath -Parent | Split-Path -Parent | Split-Path -Parent | Split-Path -Parent) -Recurse -Force -ErrorAction SilentlyContinue }
+              }
+            }
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+              if ($base.programs -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($d in @(Get-ChildItem $pf -ErrorAction SilentlyContinue)) {
+              if ($base.pf -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+          }
+
+          # What appeared anywhere an installer is allowed to put an executable.
+          function InstalledExes([hashtable]$base) {
+            $found = @()
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+              if ($base.programs -notcontains $d.Name) {
+                $found += @(Get-ChildItem $d.FullName -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+              }
+            }
+            foreach ($d in @(Get-ChildItem $pf -ErrorAction SilentlyContinue)) {
+              if ($base.pf -notcontains $d.Name) {
+                $found += @(Get-ChildItem $d.FullName -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+              }
+            }
+            $found
+          }
+
+          function TryInstall([string]$exe, [string]$args, [string]$into) {
+            $base = Snapshot
+            $p = Start-Process -FilePath $exe -ArgumentList $args -Wait -PassThru
+            Start-Sleep -Seconds 2
+            $exes = @(InstalledExes $base)
+            $result = [pscustomobject]@{ args = $args; exit = $p.ExitCode; count = $exes.Count; exes = ($exes -join '; ') }
+            Clean $base
+            $result
+          }
+
+          $results = @()
+          foreach ($p in $feed.products.PSObject.Properties) {
+            if ($only.Count -gt 0 -and $only -notcontains $p.Name) { continue }
+            $w = $p.Value.platforms.windows
+            if (-not $w) { continue }
+            $path = Join-Path $env:TEMP "$($p.Name)-setup.exe"
+            Write-Host ("=== {0} {1}" -f $p.Name, $w.version)
+            try { Invoke-WebRequest $w.url -OutFile $path -UseBasicParsing } catch {
+              Write-Host ("  could not download: " + $_.Exception.Message)
+              $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $false; shapeA = ''; exitA = ''; countA = ''; shapeB = ''; exitB = ''; countB = '' }
+              continue
+            }
+            $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+            if ($sha -ne $w.sha256.ToLower()) {
+              Write-Host ("  FAIL: downloaded bytes are $sha and the feed says " + $w.sha256)
+              $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $false; shapeA = ''; exitA = ''; countA = ''; shapeB = ''; exitB = ''; countB = '' }
+              continue
+            }
+            $target = "C:\Program Files\$($p.Name)-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
+            $a = TryInstall $path '/S' $target
+            Write-Host ("  A /S alone:              exit {0}, {1} exe(s) appeared" -f $a.exit, $a.count)
+            $b = TryInstall $path "/S /D=$target" $target
+            Write-Host ("  B /S /D=<path> unquoted: exit {0}, {1} exe(s) appeared" -f $b.exit, $b.count)
+            if ($b.count -gt 0) { Write-Host ("     " + $b.exes) }
+            $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $true; shapeA = '/S'; exitA = $a.exit; countA = $a.count; shapeB = '/S /D=<path>'; exitB = $b.exit; countB = $b.count }
+            Remove-Item $path -Force -ErrorAction SilentlyContinue
+          }
+
+          Write-Host ''
+          Write-Host ("{0,-12} {1,-14} {2,-10} {3,-8} {4,-10} {5,-8}" -f 'product','version','/S exit','/S exes','/D exit','/D exes')
+          foreach ($r in $results) {
+            Write-Host ("{0,-12} {1,-14} {2,-10} {3,-8} {4,-10} {5,-8}" -f $r.product, $r.version, $r.exitA, $r.countA, $r.exitB, $r.countB)
+          }
+          $unmeasured = @($results | Where-Object { -not $_.measured })
+          $broken = @($results | Where-Object { $_.measured -and $_.countB -eq 0 })
+          $modeOnly = @($results | Where-Object { $_.measured -and $_.countA -eq 0 -and $_.countB -gt 0 })
+          Write-Host ("measured {0}, nothing installed even with a folder named {1}, silent no-op that is the mode {2}, could not measure {3}" -f (@($results | Where-Object { $_.measured }).Count), $broken.Count, $modeOnly.Count, $unmeasured.Count)
+          if ($unmeasured.Count -gt 0) {
+            Write-Host ("could not measure: " + (($unmeasured | ForEach-Object { $_.product }) -join ', '))
+            exit 3
+          }
+          if ($broken.Count -gt 0) {
+            throw ("these installers exit without installing anything even when told where to go: " + (($broken | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
+          }
+          Write-Host "every published installer installs when its folder is named"
