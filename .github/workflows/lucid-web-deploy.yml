@@ -431,6 +431,21 @@ jobs:
           # came to carry 1.9.97 and 1.9.99 under two tags on 9 December.
           VERSION=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           echo "[web-release] version: $VERSION"
+          # The version is read back out of the packed zip, not out of the tree it was packed from: the
+          # artifact is what a person downloads, and a tree that was updated after the pack would have
+          # this step report a number the zip does not carry. The desktop pipeline already reads the
+          # packaged version out of the asar for the same reason; this is the same instrument for web.
+          ZV=$(unzip -p "/tmp/lucid-$BUILD-web.zip" version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          if [ -z "$ZV" ]; then
+            echo "FAIL: the packed zip carries no readable version.json, so the version being released was not measured"
+            exit 1
+          fi
+          if [ "$ZV" != "$VERSION" ]; then
+            echo "FAIL: the zip says $ZV and this release is $VERSION"
+            echo "      the zip is the artifact; a release whose label its own bytes do not carry is a number nobody can check"
+            exit 1
+          fi
+          echo "[web-release] the packed zip carries version $ZV, the same number this release is cut as"
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
           # Under `set -e` the status of a pipeline is tee's, so this line's failure was invisible: run
           # 48679362485 printed "[web-release] FAIL: ... nothing is replaced here" and the step went green.
