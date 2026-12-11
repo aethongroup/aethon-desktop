@@ -406,12 +406,16 @@ textarea,input,select{font-size:16px}
 .call-btn{width:42px;height:42px;border-radius:50%;border:0;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 2px 12px rgba(34,197,94,.45);cursor:pointer}
 .call-btn:active{transform:scale(.94)}
 .call-btn.live{background:var(--danger)}
-/* He asked for the call control in the composer row, immediately before send - not hidden once there is
-   text. It used to disappear the moment the box had anything in it, which is the "hidden from below" he
-   complained about. Both controls now sit in the row together; send still appears only when there is
-   something to send, and the call control keeps its place to the left of it (right, in Arabic). */
-.composer.has-text .call-btn{display:grid}
-.composer:not(.has-text):not(.gen) .send-btn{display:none}
+/* Both controls are in the row from the moment it opens, empty box and all, and neither takes the other's
+   turn. His words: «عايز مكان الارسال قبل ما اكتب حاجة» - he wants to see where send is before he types.
+   So the two old rules that swapped them are gone: .composer.has-text .call-btn{display:none} hid the call
+   control once there was text, and .composer:not(.has-text):not(.gen) .send-btn{display:none} hid send while
+   the box was empty. The call control comes first in the DOM, so it sits immediately before send - to its
+   right in Arabic, since the row is RTL.
+   Send on an empty box is inert rather than dead: submit() returns unless there is text or an attachment,
+   so a tap does nothing and nothing is sent. */
+.composer .call-btn{display:grid}
+.composer .send-btn{display:grid}
 
 /* ================= DESIGN v2: orb palette, glass, depth ================= */
 :root{
