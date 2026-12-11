@@ -41,7 +41,7 @@
   ClearErrors
   FileOpen $R8 "$TEMP\ferry-installer-check.txt" w
   ${IfNot} ${Errors}
-    FileWrite $R8 "customInit ran: mode=$R7 INSTDIR=$INSTDIR$\r$\n"
+    FileWrite $R8 "customInit ran: mode=$R7 INSTDIR=$INSTDIR CMDLINE=$CMDLINE$\r$\n"
     FileClose $R8
   ${EndIf}
 
