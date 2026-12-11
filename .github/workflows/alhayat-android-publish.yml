@@ -29,7 +29,6 @@ on:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
         default: ''
-    inputs:
       version:
         description: 'versionName this APK must carry, e.g. 2.6.1 (the tag becomes alhayat-android-v<version>)'
         required: true

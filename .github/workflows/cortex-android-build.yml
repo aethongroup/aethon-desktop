@@ -17,7 +17,6 @@ on:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
         default: ''
-    inputs:
       version:
         description: versionName the APK must carry
         required: true

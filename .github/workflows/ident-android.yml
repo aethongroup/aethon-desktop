@@ -18,7 +18,6 @@ on:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
         default: ''
-    inputs:
       # No defaults, on purpose. A workflow_dispatch default is a static literal, so it cannot read the
       # published version: it can only be a number somebody typed once, and on 2026-12-11 these said 2.2.18 and
       # 2.2.19 while 2.2.29 had shipped. A dispatch that trusted them would have tried to publish a downgrade.

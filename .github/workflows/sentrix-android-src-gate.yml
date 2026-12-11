@@ -16,7 +16,6 @@ on:
         description: "Plant a different certificate fingerprint to prove this check refuses (blank = the recorded one)"
         required: false
         default: ''
-    inputs:
       vc:
         description: versionCode to build
         required: true
