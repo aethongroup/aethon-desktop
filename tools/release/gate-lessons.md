@@ -865,3 +865,30 @@ source it asked cannot represent the state it is asking about, absence is not a 
 line names both halves - "the tags endpoint answered 404 for `<tag>`; the release list shows it as a
 draft". Do not fix this by letting a draft pass: a draft is not a deploy, and the site must not serve
 ahead of a downloadable build. Fix it by making the refusal say which of the states it actually saw.
+
+## 11 Dec 2026 - a harness verdict about a process has to consult the process
+
+`lucid-island-verify` reported, for hours, that the app "stopped answering after the handshake". Two lanes
+went looking for a listener that was never started and a message loop that ended after the first dispatch.
+Neither existed. The workflow had been setting `LUCID_ISLAND_DEBUG=1` and pointing `LUCID_ISLAND_DIAG` at
+`verify-out/<sha>/pipe-diag.log` all along, and the uploaded artifact said the app was listening, that its
+heartbeat lag never passed 14ms, and that it answered an op with `reply ok=true`. The evidence that settled
+it was already uploaded and nobody had printed it.
+
+The real defect was on the harness side: it connected to `\\.\pipe\lucid-island-v1` without proving which
+process was on the other end, so an older instance still listening on the same name answered the banner and
+was then killed, and every row after it described that dead instance. A client attached to the wrong
+process produces the same words as a product that does not read its pipe.
+
+Two rules, both now in the code rather than in this file:
+
+- A verdict that a process stopped answering is not a measurement until that process's own log has been
+  read. The verify workflow now prints the diag tail into the run log, because an artifact nothing reads
+  is worse than no artifact: its existence makes the team believe the evidence was reviewed.
+- A harness that claims a process is silent must be able to name the process it was talking to. The banner
+  carries `pid`, the handshake passes only on a match, and a missing pid or a different pid is
+  could-not-run with both pids printed - not a pass, and not a claim about the product.
+
+`banner.pid` drives the judge against four planted banners, including the old one with no pid that used to
+pass, so the new branch is proven to fail the code it replaced. A check that has only ever passed has the
+same shape as the diag log nobody read.

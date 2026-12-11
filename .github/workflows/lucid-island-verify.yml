@@ -100,6 +100,19 @@ jobs:
           $sha = (git rev-parse --short HEAD)
           $f = "verify-out/$sha/results.json"
           if (Test-Path $f) { Get-Content $f -Raw } else { Write-Host "results.json was not written" }
+          # The app's own account of the run, in the log and not only in an artifact. Run 48728969533
+          # said "the app stopped answering after the handshake" while pipe-diag.log in the uploaded
+          # artifact showed the app listening, answering an op and heartbeating with 0-14ms lag - the
+          # evidence that settled it was a file nobody printed. The tail is the last 40 lines because
+          # the interesting end of a silence is where it stopped.
+          $d = "verify-out/$sha/pipe-diag.log"
+          if (Test-Path $d) {
+            $lines = @(Get-Content $d)
+            Write-Host ("[app diag] {0} line(s) in {1}; last {2}:" -f $lines.Count, $d, ([Math]::Min(40, $lines.Count)))
+            $lines | Select-Object -Last 40 | ForEach-Object { Write-Host ("[app diag] " + $_) }
+          } else {
+            Write-Host "[app diag] no pipe-diag.log: the app wrote no diagnostics, or the diag path was not set"
+          }
 
       - name: Upload verification artifacts
         if: always()

@@ -31,6 +31,7 @@ $script:attempt = [guid]::NewGuid().ToString('N').Substring(0, 8)
 $script:scales = @(1, 1.5)
 $script:expected = @(
   'harness.reader'
+  'banner.pid'
   'window.transparency'
   'pipe.handshake'
   'pipe.state'
@@ -387,6 +388,31 @@ function Get-ForegroundWindow {
 # --- named pipe helpers -----------------------------------------------------
 $pipeName = 'lucid-island-v1'
 
+# The handshake verdict, in one function so the planted cases below can drive it without an app.
+#
+# Rule, learned the hard way on 2026-12-11: when a harness reports that a process stopped answering, the
+# first thing read is that process's own log, not the harness's verdict. Run 48728969533 said the app went
+# silent after the handshake, and its own pipe-diag.log said it was listening, heartbeat lag 0-14ms, and
+# answering ops. A verdict about a process that never consults the process is a claim, not a measurement.
+# That run's real defect was this side: the client had attached to an older instance still listening on the
+# same name, so the banner now carries the pid and this function refuses to pass a handshake it cannot tie
+# to the process the check started.
+function Judge-Banner($hello, $appPid, $otherIds, $handshakeMs, $harnessPid) {
+  if (-not $hello) {
+    return @{ status = 'fail'; detail = "no handshake object on \\.\pipe\$pipeName within 5s" }
+  }
+  if (-not $hello.pid) {
+    return @{ status = 'could-not-run'; detail = ("the banner on \\.\pipe\{0} carries no pid, so which process answered cannot be proved (app={1} version={2})" -f $pipeName, $hello.app, $hello.version) }
+  }
+  if ([int]$hello.pid -ne [int]$appPid) {
+    return @{ status = 'could-not-run'; detail = ("\\.\pipe\{0} was answered by pid {1}, not the pid {2} this check started; other 'LUCID Island' processes: {3}. The silence after this handshake is the wrong process's, not the product's" -f $pipeName, $hello.pid, $appPid, $otherIds) }
+  }
+  if ($hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'notify') {
+    return @{ status = 'pass'; detail = ("app={0} version={1} caps={2} pid={3} (the process this check started) in {4}ms; harness pid {5}, others {6}" -f $hello.app, $hello.version, ($hello.caps -join ','), $hello.pid, $handshakeMs, $harnessPid, $otherIds) }
+  }
+  return @{ status = 'fail'; detail = ("the banner from pid {0} is not a lucid-island v1 banner with the notify cap: app={1} v={2} caps={3}" -f $hello.pid, $hello.app, $hello.v, ($hello.caps -join ',')) }
+}
+
 function Read-PipeLine($pump, $timeoutMs) {
   $line = $null
   if ($pump.TryRead($timeoutMs, [ref]$line)) { return $line }
@@ -515,6 +541,33 @@ try {
   Add-Check 'harness.reader' 'fail' "line reader self-test threw: $($_.Exception.Message)" ''
 }
 
+# --- the pid assertion, driven against the banner it replaces -----------------
+# A check that has only ever passed is the same shape as an artifact nobody read. These four cases are
+# the old banner (no pid), the wrong process's banner, the right one, and a banner that is not this app's.
+# The first two must NOT pass: before this change the old banner was a pass, which is the defect.
+try {
+  $cases = @(
+    @{ name = 'old banner, no pid';      hello = [pscustomobject]@{ v = 1; app = 'lucid-island'; version = '1.0.0'; caps = @('notify','calendar','assistant') }; pid = 4242; want = 'could-not-run' },
+    @{ name = 'answered by another pid'; hello = [pscustomobject]@{ v = 1; app = 'lucid-island'; version = '1.0.0'; caps = @('notify','calendar','assistant'); pid = 999 }; pid = 4242; want = 'could-not-run' },
+    @{ name = 'this check''s own pid';   hello = [pscustomobject]@{ v = 1; app = 'lucid-island'; version = '1.0.0'; caps = @('notify','calendar','assistant'); pid = 4242 }; pid = 4242; want = 'pass' },
+    @{ name = 'not a lucid-island banner'; hello = [pscustomobject]@{ v = 1; app = 'lucid-agent'; version = '1.0.0'; caps = @('timer'); pid = 4242 }; pid = 4242; want = 'fail' }
+  )
+  $wrong = @()
+  foreach ($c in $cases) {
+    $r = Judge-Banner $c.hello $c.pid 'none' 12 $PID
+    if ($r.status -ne $c.want) { $wrong += ("{0}: wanted {1}, got {2} - {3}" -f $c.name, $c.want, $r.status, $r.detail) }
+  }
+  $noBanner = Judge-Banner $null 4242 'none' 5000 $PID
+  if ($noBanner.status -ne 'fail') { $wrong += ("no banner at all: wanted fail, got {0}" -f $noBanner.status) }
+  if ($wrong.Count -eq 0) {
+    Add-Check 'banner.pid' 'pass' ("4 planted banners and an absent one: the old banner without a pid is {0}, another process's pid is {1}, this check's own pid is pass, a foreign banner is fail" -f 'could-not-run', 'could-not-run') ''
+  } else {
+    Add-Check 'banner.pid' 'fail' ("the handshake judge does not fail the cases it must: " + ($wrong -join '; ')) ''
+  }
+} catch {
+  Add-Check 'banner.pid' 'could-not-run' "the planted banner cases could not be run: $($_.Exception.Message)" ''
+}
+
 # The job allows thirty minutes. If this script is still inside a check at
 # twenty-four, kill it here: results.json already names the check in flight, and a
 # step that ends with a partial record is worth more than a cancelled run that
@@ -560,23 +613,9 @@ try {
     if ($msg.app) { $hello = $msg; break }
   }
   $handshakeMs = [int]((Get-Date) - $t0).TotalMilliseconds
-  # The banner must name the process that sent it, and that process must be the one this check started.
-  # The diag from run 48728969533 shows a connect landing on a pipe before the launched instance had
-  # logged its listen, and every row after that handshake said "the app stopped answering" - which is
-  # what a client talking to an older instance left on the same name looks like. A pass now requires the
-  # pid to match; a banner with no pid cannot prove which process answered, so it is could-not-run and
-  # not a pass.
-  if (-not $hello) {
-    Add-Check 'pipe.handshake' 'fail' "no handshake object on \\.\pipe\$pipeName within 5s" ''
-  } elseif (-not $hello.pid) {
-    Add-Check 'pipe.handshake' 'could-not-run' ("the banner on \\.\pipe\$pipeName carries no pid, so which process answered cannot be proved (app={0} version={1})" -f $hello.app, $hello.version) ''
-  } elseif ([int]$hello.pid -ne [int]$app.Id) {
-    Add-Check 'pipe.handshake' 'could-not-run' ("\\.\pipe\{0} was answered by pid {1}, not the pid {2} this check started; other 'LUCID Island' processes: {3}. The silence after this handshake is the wrong process's, not the product's" -f $pipeName, $hello.pid, $app.Id, $otherIds) ''
-  } elseif ($hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'notify') {
-    Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} pid={3} (the process this check started) in {4}ms; harness pid {5}, others {6}" -f $hello.app, $hello.version, ($hello.caps -join ','), $hello.pid, $handshakeMs, $PID, $otherIds) ''
-  } else {
-    Add-Check 'pipe.handshake' 'fail' ("the banner from pid {0} is not a lucid-island v1 banner with the notify cap: app={1} v={2} caps={3}" -f $hello.pid, $hello.app, $hello.v, ($hello.caps -join ',')) ''
-  }
+  # The verdict comes from Judge-Banner, which the planted cases below drive against the old banner.
+  $verdict = Judge-Banner $hello $app.Id $otherIds $handshakeMs $PID
+  Add-Check 'pipe.handshake' $verdict.status $verdict.detail ''
 
   $st = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
   if ($st -and $st.__writeBlocked) {
