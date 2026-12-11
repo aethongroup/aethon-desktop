@@ -181,6 +181,13 @@ jobs:
           # version, tag, url, size and sha256, so without it the comparison would call a quarantined feed
           # identical to the live one and the mark would never deploy - and, once the asset came back,
           # the row would keep saying stale forever because nothing else about it changed.
+          #
+          # `held` is here for the same reason a third time, and it was measured on 2026-12-11: the
+          # CORTEX 5.87.1 release body gained its macOS waiver, the generator put held on the mac row,
+          # and this comparison called the live feed identical because a held platform keeps the older
+          # version, tag, url and sha256 it is held at. The run went green and deployed nothing. A
+          # platform held out of a release changes no field except this one, so a feed that cannot
+          # compare it can never tell anyone why macOS is on 5.87.0.
           strip() {
             jq -S '{ generator: (.generator // ""),
                      products: ((.products // {}) | to_entries
@@ -188,7 +195,8 @@ jobs:
                               platforms: ((.value.platforms // {}) | to_entries
                                 | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
                                        url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // ""),
-                                       stale: (.value.stale.reason // "")})
+                                       stale: (.value.stale.reason // ""),
+                                       held: ((.value.held.reason // "") + "|" + (.value.held.version // ""))})
                                 | sort_by(.os))})
                        | sort_by(.product)) }' "$1";
           }
