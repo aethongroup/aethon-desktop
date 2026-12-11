@@ -2,11 +2,14 @@
 /* Where the shared Workers AI allowance went, recorded where the call is made.
  *
  * Why this exists: the account has 10,000 free neurons a day, shared by every DATUM product, and
- * nobody could say which product spent them. Cloudflare's own AI analytics dataset is not readable
- * with the credential this repo holds, and asking for a wider one to read a number is the wrong trade.
- * So the number is written down at the call site instead: the caller knows its model, what it sent and
- * what came back, and Cloudflare publishes the rate per model. That is enough to book the spend, and
- * it survives the credential question because it never asks it.
+ * nobody could say which product spent them. The account-wide count IS readable - Cloudflare's
+ * `aiInferenceAdaptiveGroups` answers to the Workers+D1 token this repo already holds, and
+ * ai-account-spend.mjs in this directory reads it; AI-SPEND.md carries the query. That dataset is the
+ * authority when it and this ledger disagree. What it cannot do is name a caller: model calls carry no
+ * user agent, no script and no IP. So the number is also written down at the call site, where the
+ * caller is known: the product, its model, what it sent and what came back, priced with the rate
+ * Cloudflare publishes per model. Two questions, two files - the account's own count, and the
+ * caller's account of its share.
  *
  * A row is one model call. It carries the product, the route, the model, the token counts it was
  * computed from and the neurons those tokens cost. The rate table is transcribed from
