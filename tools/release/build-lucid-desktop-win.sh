@@ -220,6 +220,11 @@ grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
 cd work
+# The icon this package names has to exist. electron-builder does not fail on a missing one - it
+# packages Electron's default - so on 11 December every LUCID desktop build carried the framework's
+# mark. The same gate runs in the shared release path; this lane calls it until LUCID moves onto it.
+IG=0; node ../tools/release/icon-gate.mjs --package . || IG=$?
+case "$IG" in 0) ;; *) echo "FAIL: the icon this build names is missing or unusable (exit $IG) - packaging it would ship Electron's default icon"; exit "$IG" ;; esac
 EB_FLAGS="--win nsis --x64 --publish never"
 # electron-builder refuses the pair outright ("allowToChangeInstallationDirectory makes sense only
 # for assisted installer"), so the one-click shape is oneClick plus dropping the directory picker -

@@ -265,6 +265,13 @@ jobs:
           if [ -n "${EXPECTED_SHELL:-}" ]; then
             echo "shell demanded by the caller: $EXPECTED_SHELL, and $SITE is serving exactly that"
           fi
+      - name: The icon this package names exists and is a real icon
+        run: |
+          set -e
+          # electron-builder does not fail on a missing icon: it packages Electron's default. So a
+          # product whose icon path is wrong ships the framework's mark and every gate reads the bytes
+          # inside the package and never the picture on it. This is the check that reads the picture.
+          node tools/release/icon-gate.mjs --package work/app
       - name: Build the Linux packages
         run: |
           set -e
@@ -441,6 +448,13 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
+      - name: The icon this package names exists and is a real icon
+        run: |
+          set -e
+          # electron-builder does not fail on a missing icon: it packages Electron's default. So a
+          # product whose icon path is wrong ships the framework's mark and every gate reads the bytes
+          # inside the package and never the picture on it. This is the check that reads the picture.
+          node tools/release/icon-gate.mjs --package work/app
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -623,6 +637,13 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --author-email "$AUTHOR_EMAIL"
+      - name: The icon this package names exists and is a real icon
+        run: |
+          set -e
+          # electron-builder does not fail on a missing icon: it packages Electron's default. So a
+          # product whose icon path is wrong ships the framework's mark and every gate reads the bytes
+          # inside the package and never the picture on it. This is the check that reads the picture.
+          node tools/release/icon-gate.mjs --package work/app
       - name: Build the macOS images
         run: |
           set -e

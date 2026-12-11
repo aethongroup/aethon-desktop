@@ -141,6 +141,12 @@ jobs:
           rm -rf work/agent/test work/agent/.github
           test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
           echo "agent source before packaging: $(cd work/agent && pwd -P)/src/index.js ($(wc -c < work/agent/src/index.js) bytes); work/ holds: $(ls work | tr '\n' ' ')"
+          # The icon this package names has to exist. electron-builder does not fail on a missing one -
+          # it packages Electron's default - so on 11 December every LUCID desktop build carried the
+          # framework's mark. The same gate runs in the shared release path; this lane calls it until
+          # LUCID moves onto that path.
+          IG=0; node tools/release/icon-gate.mjs --package work || IG=$?
+          case "$IG" in 0) ;; *) echo "FAIL: the icon this build names is missing or unusable (exit $IG) - packaging it would ship Electron's default icon"; exit "$IG" ;; esac
           cd work
           for a in 1 2 3; do for v in /Volumes/LUCID*; do hdiutil detach -force "$v" 2>/dev/null || true; done; rm -rf dist; CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break; echo retry $a; sleep 10; done
           ls -l dist

@@ -130,6 +130,11 @@ test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { 
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
 # No homepage or repository rewrite here: the payload's package.json carries both, and
 # electron-builder reads repository from the file it ships.
+# The icon this package names has to exist. electron-builder does not fail on a missing one - it
+# packages Electron's default - so on 11 December every LUCID desktop build carried the framework's
+# mark. The same gate runs in the shared release path; this lane calls it until LUCID moves onto it.
+IG=0; node tools/release/icon-gate.mjs --package work || IG=$?
+case "$IG" in 0) ;; *) echo "FAIL: the icon this build names is missing or unusable (exit $IG) - packaging it would ship Electron's default icon"; exit "$IG" ;; esac
 (cd work && for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) && break; echo "retry $a"; sleep 15; done)
 ls -l work/dist
 ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
