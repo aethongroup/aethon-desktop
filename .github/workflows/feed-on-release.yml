@@ -126,8 +126,9 @@ jobs:
             local i id
             for i in $(seq 1 30); do
               sleep 6
-              if ! id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null); then
-                # A read that did not answer is not "no run started": the two must not share a branch.
+              if ! id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/tmp/after.err); then
+                # A read that did not answer is not "no run started": the two must not share a branch, and
+                # gh's own sentence is kept so the two failures do not look alike.
                 echo "unreadable"; return 0
               fi
               if [ -n "$id" ] && [ "$id" != "0" ] && [ "$id" != "$before" ]; then echo "$id"; return 0; fi
@@ -140,11 +141,22 @@ jobs:
           # failure: the route update is in flight, and saying so is the honest answer. A run that ended
           # badly, or a read that never answered, is retried once and then named.
           wait_for() {
-            local id=$1 i s fails=0
+            local id=$1 i s fails=0 err rc
             for i in $(seq 1 80); do
-              s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null)
+              # A read whose failure is thrown away reports a verdict it never earned. This one said
+              # "could-not-read" on both attempts of run 48719139770 and the log could not say why, because
+              # gh's own sentence went to /dev/null: a rate limit, a token that cannot read runs, and a
+              # transient API error all arrived as the same empty string. Keep it and print its first line.
+              err=$(mktemp)
+              s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>"$err")
+              rc=$?
               if [ -z "$s" ]; then
                 fails=$((fails+1))
+                READ_ERR=$(head -1 "$err" 2>/dev/null || true)
+                echo "  read $fails of 3 did not answer (gh exited $rc): ${READ_ERR:-gh printed nothing}" >&2
+                # wait_for runs inside $( ), so its variables do not reach the caller: the last reason is
+                # written where the failure branch can read it.
+                printf '%s\n' "${READ_ERR:-gh printed nothing}" > /tmp/router-read.err
                 if [ "$fails" -ge 3 ]; then echo "could-not-read"; return 0; fi
                 sleep 15; continue
               fi
@@ -166,6 +178,7 @@ jobs:
             if [ "$id" = "unreadable" ]; then
               verdict="could-not-read"
               echo "attempt $attempt: COULD-NOT-RUN - the run list did not answer, so whether a deploy started is unknown"
+              echo "  gh said: $(head -1 /tmp/after.err 2>/dev/null || echo 'nothing that was kept')"
               continue
             fi
             if [ -z "$id" ] || [ "$id" = "0" ]; then
@@ -192,6 +205,7 @@ jobs:
               # claim about a measurement: printing it here is how a missing repo argument reads as a
               # behind Worker, which is what happened on 2026-12-11 at 01:59:07Z.
               echo "FAIL: this step could not establish that the router deploy landed ($verdict)."
+              echo "  gh said: $(head -1 /tmp/router-read.err 2>/dev/null || echo 'nothing that was kept')"
               echo "  It did not read the route, so it cannot say the Worker is stale: /latest may be current or behind and this run does not know which."
               echo "  Nothing is claimed about /latest here. Read the run list by hand before treating this as a stale route."
               exit 1
