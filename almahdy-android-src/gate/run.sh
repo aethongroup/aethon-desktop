@@ -798,7 +798,7 @@ echo "the page's own card box, for the ink probe: ${SHELL_CARD:-not printed by t
 # 420, and every dp it printed was wrong by 1.31 (the splash's 82 dp printed as 62.5, the
 # 360 dp short side as 274). The ratio it judged survived, which is why nothing failed while
 # every number was wrong. opening.sh already reads ev/capture-density.txt for this reason.
-FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
+FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}')
 # The insets, read again AFTER the launch. The app logs them on every insets application, so a read
 # taken before the app has started has nothing to find: run 48475119096 read them before launching,
 # reported "status bar not reported", and four minutes later the app's own line carried padTop=72.
