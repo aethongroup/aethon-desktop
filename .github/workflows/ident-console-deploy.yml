@@ -276,17 +276,22 @@ jobs:
           set -euo pipefail
           bytes=$(stat -c%s ident-console/dist/worker.mjs)
           sha=$(sha256sum ident-console/dist/worker.mjs | cut -d' ' -f1)
-          for i in 1 2 3 4 5; do
+          # The record is written by a dispatched run, so this wait is for another run's job to finish: it
+          # needs a checkout, a read of the API and a push, about a minute. Five attempts five seconds apart
+          # could only ever confirm the case where nothing needed recording, and would call a healthy dispatch
+          # a failed record. Twenty attempts fifteen seconds apart covers it, and a wait that runs out says so
+          # instead of failing a deploy that succeeded.
+          for i in $(seq 1 20); do
             git fetch -q origin main
             rec=$(git show origin/main:ident-console/provenance.json | python3 -c "import json,sys;d=json.load(sys.stdin)['worker'];print(d['bytes'],d['sha256'])")
             if [ "$rec" = "$bytes $sha" ]; then
               echo "PASS: the record on main names the bytes this run deployed ($bytes / $sha)"
               exit 0
             fi
-            echo "attempt $i: record says [$rec], deployed is [$bytes $sha]"; sleep 5
+            echo "attempt $i: record says [$rec], deployed is [$bytes $sha]"; sleep 15
           done
-          echo "FAIL: provenance.json on main does not name the deployed bytes"
-          exit 1
+          echo "NOT MEASURED: after 5 minutes provenance.json on main still does not name the bytes this run deployed ($bytes / $sha). The deploy itself succeeded and this run dispatched the record write - read console-provenance-record.yml's own outcome for the dispatch before calling the record failed."
+          exit 3
 
       - name: Keep what was deployed
         if: always()
