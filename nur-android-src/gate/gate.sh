@@ -821,39 +821,26 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
     echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
   fi
   # The same route the audio row takes: scroll to the stories heading, open the first card under it.
-  local look scrolls=0 page_opened=0 pj prc
-  # Ask the page first. A WebView is one node to uiautomator, and this row spent a whole run saying "no
-  # story card came under the stories heading after 8 scroll(s)" while the page's own probe printed
-  # cards=90 on the same screen. The probe's exit 3 is could-not-ask: it says so, and the accessibility
-  # path below still runs, so nothing that used to be measured stops being measured.
+  local pj prc
+  # The page is the only instrument this row accepts. The accessibility tree is what produced the false
+  # NOT MEASURED tonight - a WebView is one node to uiautomator - and a row that falls back to it cannot
+  # tell a broken page channel from a broken page. Two states only: measured, or COULD-NOT-RUN naming why.
   pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); prc=$?
-  if [ "$prc" = 0 ] && printf '%s' "$pj" | grep -q '"opened": true'; then
-    page_opened=1
-    echo "    the page opened a story card itself: $(printf '%s' "$pj" | cut -c1-200)"
-    sleep 4
-  elif [ "$prc" = 3 ]; then
-    echo "    COULD-NOT-RUN for the page channel: $(printf '%s' "$pj" | cut -c1-160) - this row falls back to the accessibility tree, which sees this page as a single node"
-  else
-    echo "    the page was asked for a story card and answered: $(printf '%s' "$pj" | cut -c1-200)"
-  fi
-  if [ "$page_opened" = 0 ]; then
-  for look in 1 2 3 4 5 6 7 8; do
-    anr_guard "ev/core-$label-anr.xml" || true
-    card=$(python3 nur-android-src/gate/screen.py --story-card-below-heading "ev/core-$label-home.xml" 2>/dev/null)
-    [ -n "$card" ] && break
-    scrolls=$((scrolls + 1))
-    adb shell input swipe 540 1400 540 800 400 >/dev/null 2>&1 || true
-    sleep 3
-    dump_page "ev/core-$label-home.xml" || true
-  done
-  if [ -z "$card" ]; then
-    echo "    NOT MEASURED: no story card came under the stories heading after $scrolls scroll(s), so it was never left on a story"
+  if [ "$prc" = 3 ]; then
+    echo "    COULD-NOT-RUN: the page could not be asked ($(printf '%s' "$pj" | cut -c1-160)), so whether a story opens and shows its verses was not measured. This row does not fall back to the accessibility tree, which sees this page as a single node."
     return
   fi
-  set -- $card
-  adb shell input tap "$1" "$2"
-  sleep 6
+  if [ "$prc" != 0 ]; then
+    echo "    COULD-NOT-RUN: the page probe exited $prc with no answer, so nothing on this row is a measurement"
+    return
   fi
+  if ! printf '%s' "$pj" | grep -q '"opened": true'; then
+    echo "    the page answered, with the app in front: $(printf '%s' "$pj" | cut -c1-200)"
+    fail "the page offers no story card to open"
+    return
+  fi
+  echo "    the page opened a story card itself: $(printf '%s' "$pj" | cut -c1-200)"
+  sleep 4
   dump_ui "ev/core-$label-story.xml"
   play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
   if [ -z "$play" ]; then

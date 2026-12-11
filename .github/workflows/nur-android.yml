@@ -758,6 +758,17 @@ jobs:
           set -e
           python3 nur-android-src/gate/split_check-test.py
           bash nur-android-src/gate/count-test.sh
+      # The page is the instrument for the story and Quran rows, and asking it means a WebSocket to the
+      # WebView's devtools socket. websocket-client is not in the runner image (the Cortex APK workflows
+      # install it for the same reason), so a missing package would show up as a COULD-NOT-RUN row on
+      # every run rather than as the dependency it is. Installed before the emulator so a broken install
+      # costs seconds.
+      - name: The page probe's one dependency
+        shell: bash
+        run: |
+          set -e
+          python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
