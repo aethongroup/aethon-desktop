@@ -3,6 +3,40 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## The 0xC0000005 first-install crash was fleet-wide, not IDENT's (measured 2026-12-11)
+
+Run 48724537319, at commit 83089e65, against the Windows installers the download feed was serving at
+05:57 that morning, each hash-checked against the feed and then installed twenty times on a clean runner
+with the install, its registry keys and its uninstall entry removed before every attempt:
+
+| product | crashed / 20 | bytes | sha256 |
+|---|---|---|---|
+| cortex  | 8 | 99150848  | 5d251e13da36d7afc968ee247b7d25659b03c59cf3a4aa65ca1bac9ee2ae61ee |
+| lucid   | 6 | 82037173  | 64e95800862fe54dd0c48826218f86b58fa44c2091c430c809d2cd18ab6e397f |
+| nur     | 4 | 90125915  | 75c46dab1679af3b2cf5298846ebed63aa37f4ceb3ba2af47e84377711c09fed |
+| orion   | 4 | 94133245  | 6af44c98a0fd1c7a96948e2aa601c6f16b52383c937ee6788e8ab90d6c151818 |
+| forge   | 3 | 95860582  | 9a168de2cad8ddf9bc96e253a00de1a8956a29bbf9d442529b7359efb8142a1f |
+| eon     | 3 | 82038605  | 592f889167db3950f621026bdbc5e23717093c7ce6a2ec546b4598bc28227244 |
+| alhayat | 3 | 81968935  | 85fe65f5b2a214b9ddaaa8b6168bfcb50c948e9a2c09c30aee00e706a4a4259e |
+| prism   | 0 | 124046608 | 984d123cdd604e4ccd96ca13937a36e18d05b4dc974ea552f8f87fdc9c281c3b |
+
+Measured 8, crashed on a first install 7, clean 1. Every crash was exit -1073741819 (0xC0000005) between
+0.7 and 1.7 seconds in, and left nothing installed; every attempt that survived finished in 4.6 to 11.2
+seconds. One install of these bytes therefore passes roughly 80 to 85 times in a hundred, which is why a
+single-install check read green on every one of them and why the defect surfaced only where users hit it
+repeatedly. IDENT was not the patient; it was the product whose users complained first.
+
+The signature matches the one already recorded below for Sentrix 2.2.1, and the fix that took IDENT to
+twenty clean first installs is the electron-builder bump past 26.12.0 (the payload's NSIS template reads
+the per-user Programs path into a fixed-size buffer, and that block only runs when HKCU has no
+InstallLocation, so only a first install can reach it). Each product's own re-cut is the proof for its
+own bytes; until a product's probe log says "attempts 20, crashed 0, did not install 0", its row above
+is still what its published installer does.
+
+What a gate now requires: the Windows leg puts that probe log on the release as
+`<PRODUCT>-<VERSION>-windows-probe.log`, and the job that makes a release public downloads it and refuses
+in three named ways without it (8f532fa3). A missing probe is exit 3, not a pass.
+
 ## LUCID on Android: main thread blocks at launch under load
 
 Observed on the google_apis emulator during the 1.9.10 build (run 47615341041 and earlier): the app's
