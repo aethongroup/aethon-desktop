@@ -266,8 +266,19 @@ jobs:
         run: |
           $setup = Get-ChildItem out -Filter *.exe | Select-Object -First 1
           if (-not $setup) { Write-Host "FAIL: no installer in out/ to probe"; exit 1 }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer $setup.FullName -Attempts 20 -ProductName FORGE
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer $setup.FullName -Attempts 20 -ProductName FORGE 2>&1 | Tee-Object -FilePath probe.log
           exit $LASTEXITCODE
+      # The probe's own words, kept where the publish job can read them. A publish that cannot show the probe
+      # line is a publish nobody can vouch for, and this run proved how easy that is to miss: the step list
+      # said the probe ran and a partial log fetch said it had not.
+      - name: Keep the probe log for the publish job
+        if: always() && matrix.name == 'win'
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-probe
+          path: probe.log
+          if-no-files-found: warn
+          retention-days: 3
 
       - uses: actions/upload-artifact@v4
         with:
@@ -338,6 +349,24 @@ jobs:
           else
             echo "no expected_sha256 given, so the publish cannot say the published bytes are the tested bytes"
           fi
+      # A publish must require a probe result, not tolerate its absence. The job above runs with always(),
+      # so a probe that never ran used to leave nothing in the way. Absent is exit 3 - could not measure - and
+      # the run says "no probe result" in those words.
+      - name: The probe result for these bytes, before anything is published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.publish_artifact_run_id || github.run_id }}
+        run: |
+          set -e
+          if ! gh run download "$RUN_ID" --repo "${{ github.repository }}" -n forge-probe -D probe 2>/dev/null; then
+            echo "no probe result: run $RUN_ID carries no forge-probe artifact, so the twenty-first-install probe never ran for these bytes and nothing is published"
+            exit 3
+          fi
+          test -f probe/probe.log || { echo "no probe result: the forge-probe artifact has no probe.log"; exit 3; }
+          cat probe/probe.log
+          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.log \
+            || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
+          echo "probe result held: every one of the attempts installed and none crashed"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
