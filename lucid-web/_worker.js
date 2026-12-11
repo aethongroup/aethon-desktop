@@ -1203,6 +1203,99 @@ async function handleTranslate(req, env) {
   return out(payload, keyDry ? 429 : 200);
 }
 
+/* ---------- Vision: read one image with the second key, on its own accounting ----------
+   The paper reader's route. It exists because the model that ships in that reader gets 0 of 24
+   prices right on a real sheet, while free Gemini reads most of them - so the route is the
+   difference between a reader that invents numbers and one that reads them. It is not the chat
+   route and it is not /api/image: it holds no conversation, keeps no history, and spends nothing
+   from the chat limit or the chat cache.
+   Failures are distinct on purpose, because a caller acts differently on each:
+     429 model_spent  - the model(s) answered 429/403. Try another model or come back; the scan is
+                        not broken. The answer names which model was spent.
+     429 vision_cap   - this route's own day is spent (requests, or the shared model-call allowance).
+                        Stop for the day; do not retry.
+     502 model_failed - the model answered something else, or answered nothing usable. A real failure.
+   It uses GEMINI_API_KEY_2 only, and its model calls draw from the same aibudget row the translate
+   route shares, so the two together stay inside the free allowance instead of each believing it
+   owns the whole thing. */
+const VISION_REQUESTS_PER_DAY = 40;
+const VISION_MAX_B64 = 8 * 1024 * 1024;
+const VISION_MODELS = {
+  'flash-lite': 'gemini-3.5-flash-lite',
+  'flash': 'gemini-3.5-flash',
+  'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-3.5-flash': 'gemini-3.5-flash'
+};
+const VISION_AUTO = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+let visReady = false;
+async function visEnsure(env) {
+  if (visReady) return;
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS visreq (d TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
+  await aiBudgetEnsure(env);
+  visReady = true;
+}
+async function visTake(env, day) {
+  const row = await env.LUCID_DB.prepare('INSERT INTO visreq (d, n) VALUES (?1, 1) ON CONFLICT(d) DO UPDATE SET n = n + 1 RETURNING n').bind(day).first();
+  return row && typeof row.n === 'number' ? row.n : null;
+}
+async function handleVisionRead(req, env) {
+  const out = (o, code) => new Response(JSON.stringify(o), { status: code || 200, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
+  if (req.method !== 'POST') return out({ error: 'method' }, 405);
+  if (!env || !env.LUCID_DB) return out({ error: 'unavailable' }, 503);
+  const key = (env && env.GEMINI_API_KEY_2) || '';
+  if (!key) return out({ error: 'no_vision_key', detail: 'GEMINI_API_KEY_2 is not set; this route does not use the chat key' }, 503);
+  let body = {};
+  try { body = await req.json(); } catch (e) { return out({ error: 'bad_json' }, 400); }
+  const prompt = String((body && body.prompt) || '').trim();
+  let image = String((body && body.image) || '');
+  const mime = String((body && body.mime) || 'image/jpeg');
+  if (!prompt) return out({ error: 'bad_request', detail: 'prompt is required' }, 400);
+  if (!image) return out({ error: 'bad_request', detail: 'image (base64) is required' }, 400);
+  image = image.replace(/^data:[^;]+;base64,/, '');
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(image.slice(0, 4096))) return out({ error: 'bad_request', detail: 'image is not base64' }, 400);
+  if (image.length > VISION_MAX_B64) return out({ error: 'image_too_large', max: VISION_MAX_B64 }, 413);
+  const asked = String((body && body.model) || 'auto').trim();
+  const chain = asked === 'auto' ? VISION_AUTO.slice() : (VISION_MODELS[asked] ? [VISION_MODELS[asked]] : null);
+  if (!chain) return out({ error: 'unknown_model', models: Object.keys(VISION_MODELS) }, 400);
+  const t0 = Date.now();
+  const c = cairoParts(), day = c.year + '-' + c.month + '-' + c.day;
+  let used;
+  try { await visEnsure(env); used = await visTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
+  if (used == null) return out({ error: 'unavailable' }, 503);
+  if (used > VISION_REQUESTS_PER_DAY) return out({ error: 'vision_cap', detail: 'requests', limit: VISION_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo' }, 429);
+  const spent = [];
+  for (const model of chain) {
+    const bud = await aiBudgetTake(env, day, 'vision');
+    if (!bud.ok) {
+      const why = bud.error === 'unavailable' ? 'unavailable' : 'model_calls';
+      return out({ error: why === 'unavailable' ? 'unavailable' : 'vision_cap', detail: why, limit: bud.cap, used: bud.used == null ? null : bud.used - 1, spent, resets: 'midnight Cairo' }, why === 'unavailable' ? 503 : 429);
+    }
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key);
+    const gbody = {
+      contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: image } }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 4096 }
+    };
+    let res = null, j = null, status = 0;
+    try {
+      res = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(gbody) }), 30000);
+      status = res.status;
+      if (res.ok) j = await res.json();
+    } catch (e) { return out({ error: 'model_failed', detail: e && e.message === 'timeout' ? 'timeout' : 'fetch', model, spent }, 502); }
+    if (!res.ok) {
+      if (status === 429 || status === 403) { spent.push(model); continue; }
+      return out({ error: 'model_failed', status, model, spent }, 502);
+    }
+    const block = j && j.promptFeedback && j.promptFeedback.blockReason;
+    if (block) return out({ error: 'model_failed', detail: 'blocked_' + block, model, spent }, 502);
+    const cand = j && j.candidates && j.candidates[0];
+    const text = cand && cand.content && cand.content.parts ? cand.content.parts.map(x => (x && x.text) || '').join('').trim() : '';
+    if (!text) return out({ error: 'model_failed', detail: 'empty_answer', model, spent }, 502);
+    return out({ model, text, ms: Date.now() - t0, spent, requests_used: used, requests_limit: VISION_REQUESTS_PER_DAY, calls_used: bud.used, calls_limit: bud.cap }, 200);
+  }
+  return out({ error: 'model_spent', models: chain, spent, detail: 'every model in the chain answered 429/403; the scan is not broken, the models are spent', resets: 'midnight Cairo' }, 429);
+}
+
 /* ---------- Daily message limit, enforced here (the client counter is display only) ----------
    DAILY_LIMIT is the one number to change. The day rolls over at Cairo local midnight.
    There are no accounts yet, so the key is a hash of the caller's IP: it is a speed bump for a
@@ -1453,6 +1546,7 @@ export default {
     if (url.pathname === '/api/health') return handleHealth(url, env);
     if (url.pathname === '/api/memory') return handleMemory(req, env);
     if (url.pathname === '/api/translate') return handleTranslate(req, env);
+    if (url.pathname === '/api/vision-read') return handleVisionRead(req, env);
     if (url.pathname === '/api/stt') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }

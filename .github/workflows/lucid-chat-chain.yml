@@ -10,6 +10,7 @@ on:
       - 'lucid-web/_worker.js'
       - 'tools/release/lucid-chat-chain.mjs'
       - 'tools/release/lucid-translate-route.mjs'
+      - 'tools/release/lucid-vision-route.mjs'
       - '.github/workflows/lucid-chat-chain.yml'
 jobs:
   chain:
@@ -35,3 +36,7 @@ jobs:
       # fault and requires both to be caught.
       - name: The translate route keeps its own key, its own cap and its own per-cell answers
         run: node tools/release/lucid-translate-route.mjs --selftest
+      # The paper reader acts on the difference between a spent model, a spent day and a broken scan,
+      # so the run plants the chat-key borrow and the empty-answer-as-success faults here too.
+      - name: The vision route tells a spent model from a spent day from a broken scan
+        run: node tools/release/lucid-vision-route.mjs --selftest
