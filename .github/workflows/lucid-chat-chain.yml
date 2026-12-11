@@ -9,6 +9,7 @@ on:
     paths:
       - 'lucid-web/_worker.js'
       - 'tools/release/lucid-chat-chain.mjs'
+      - 'tools/release/lucid-translate-route.mjs'
       - '.github/workflows/lucid-chat-chain.yml'
 jobs:
   chain:
@@ -29,3 +30,8 @@ jobs:
           node-version: '22'
       - name: A slow healthy model is an answer, each hop asks for its own model, and the badge says what happened
         run: node tools/release/lucid-chat-chain.mjs --selftest
+      # The translate route is the other half of the same worker and the same rule applies: it must be
+      # able to show its checks going red, so the run plants the chat-key borrow and the English-as-success
+      # fault and requires both to be caught.
+      - name: The translate route keeps its own key, its own cap and its own per-cell answers
+        run: node tools/release/lucid-translate-route.mjs --selftest

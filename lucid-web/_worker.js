@@ -978,6 +978,188 @@ const NEVER_SERVED = new Map([
   ['/AUDIT-cache-and-storage.md', 'audit notes, not a site page'],
 ]);
 
+/* ---------- Translate: a bulk cell route with its own accounting and its own key ----------
+   One person's conversation and a fill of a few hundred requests are different workloads, and one
+   must never starve the other. So this route:
+     - counts its own requests in its own table (trday), capped at TRANSLATE_REQUESTS_PER_DAY;
+     - reads and writes its own per-cell cache (trcache), so a retry asks only the cells that failed
+       and a repeated fill spends nothing;
+     - uses GEMINI_API_KEY_2 only. It never falls back to the chat key. A fill that quietly borrows
+       the chat key is the starvation this route exists to prevent, arriving through the back door,
+       so when the cap is reached or the second key is dry this route stops and says which.
+   Results come back one per cell, in the order asked. One bad cell never fails the batch, and a
+   cell with no usable answer never comes back as English wearing a success flag. */
+const TRANSLATE_REQUESTS_PER_DAY = 250;   /* the backlog is 13,163 gap cells plus 89 lists: about 221 requests of 100 */
+const TRANSLATE_CELLS_PER_REQUEST = 100;  /* measured 11 December: 100 cells in one request parses clean */
+const TRANSLATE_MAX_CELLS = 1000;
+const TRANSLATE_DEADLINE = 25000;
+const TRANSLATE_MODEL = 'gemini-3.5-flash-lite';
+const TR_PLACEHOLDER = /\{\{[^}]*\}\}|\{[A-Za-z0-9_.:-]+\}|%\{\w+\}|%[sd]|<\/?[a-z][a-z0-9]*[^>]*>/g;
+const TR_BRAND = /\b(LUCID|DATUM|ORION|PRISM|FORGE|EON|SENTRIX|ALMAHDY|Code Canvas)\b/g;
+const trTally = (s, re) => { const m = String(s == null ? '' : s).match(re) || []; return m.map(x => x.trim()).sort().join('|'); };
+
+let trReady = false;
+async function trEnsure(env) {
+  if (trReady) return;
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trday (d TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trcache (h TEXT PRIMARY KEY, locale TEXT NOT NULL, src TEXT NOT NULL, t TEXT NOT NULL, model TEXT NOT NULL, ts INTEGER NOT NULL)').run();
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS trlog (ts INTEGER NOT NULL, locale TEXT NOT NULL, cells INTEGER NOT NULL, ok INTEGER NOT NULL, failed INTEGER NOT NULL, skipped INTEGER NOT NULL, model TEXT NOT NULL, ms INTEGER NOT NULL)').run();
+  trReady = true;
+}
+/* The cap is one row per day, incremented and read in one statement: a fill cannot spend two
+   requests out of one read, the way a read-then-write would let it. */
+async function trTake(env, day) {
+  const row = await env.LUCID_DB.prepare('INSERT INTO trday (d, n) VALUES (?1, 1) ON CONFLICT(d) DO UPDATE SET n = n + 1 RETURNING n').bind(day).first();
+  return row && typeof row.n === 'number' ? row.n : null;
+}
+async function trHash(locale, src) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lucid-tr|' + TRANSLATE_MODEL + '|v1|' + locale + '|' + src));
+  return Array.from(new Uint8Array(d)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function trBody(items, locale) {
+  const lines = items.map((it, i) => (i + 1) + '. ' + it.s).join('\n');
+  const sys = 'You translate interface strings. Translate each numbered line from English into the locale "' + locale
+    + '". Reply with JSON only, no prose: {"t":[{"i":<line number>,"t":"<translation>"}]}. Keep every placeholder, '
+    + '{token}, %s, HTML tag and brand name exactly as it appears. One entry per line, same order, no numbering or notes in the text.';
+  return {
+    systemInstruction: { parts: [{ text: sys }] },
+    contents: [{ role: 'user', parts: [{ text: lines }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: Math.min(8192, items.length * 160 + 200), responseMimeType: 'application/json' }
+  };
+}
+function trParse(txt) {
+  const raw = String(txt || '');
+  const at = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  if (at < 0 || end <= at) return null;
+  let obj;
+  try { obj = JSON.parse(raw.slice(at, end + 1)); } catch (e) { return null; }
+  const arr = obj && (Array.isArray(obj.t) ? obj.t : (Array.isArray(obj) ? obj : null));
+  if (!arr) return null;
+  const map = new Map();
+  for (const e of arr) {
+    const i = Number(e && e.i);
+    if (!Number.isFinite(i) || map.has(i)) continue;
+    map.set(i, e && e.t == null ? '' : String(e.t));
+  }
+  return map;
+}
+async function handleTranslate(req, env) {
+  const out = (o, code) => new Response(JSON.stringify(o), { status: code || 200, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
+  if (req.method !== 'POST') return out({ error: 'method' }, 405);
+  if (!env || !env.LUCID_DB) return out({ error: 'unavailable' }, 503);
+  const key = (env && env.GEMINI_API_KEY_2) || '';
+  if (!key) return out({ error: 'no_translate_key', detail: 'GEMINI_API_KEY_2 is not set; this route does not use the chat key' }, 503);
+  let body = {};
+  try { body = await req.json(); } catch (e) { return out({ error: 'bad_json' }, 400); }
+  const locale = String((body && body.locale) || '').trim();
+  const asked = Array.isArray(body && body.cells) ? body.cells : null;
+  if (!locale || !asked || !asked.length) return out({ error: 'bad_request', detail: 'locale and a non-empty cells[] are required' }, 400);
+  if (asked.length > TRANSLATE_MAX_CELLS) return out({ error: 'too_many_cells', max: TRANSLATE_MAX_CELLS }, 413);
+  const cells = asked.map((c, i) => ({ k: String((c && c.k) != null ? c.k : i), s: String((c && c.s) != null ? c.s : '') }));
+  const t0 = Date.now();
+  const c = cairoParts(), day = c.year + '-' + c.month + '-' + c.day;
+  let used;
+  try { await trEnsure(env); used = await trTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
+  if (used == null) return out({ error: 'unavailable' }, 503);
+  if (used > TRANSLATE_REQUESTS_PER_DAY) {
+    return out({ error: 'translate_cap', limit: TRANSLATE_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', key: 'second' }, 429);
+  }
+  /* One answer per distinct source string: the same English twice in a batch is one cell asked. */
+  const uniq = new Map();
+  for (const cell of cells) if (cell.s.trim() && !uniq.has(cell.s)) uniq.set(cell.s, { s: cell.s, h: null, t: null, cached: false, error: null });
+  const items = [...uniq.values()];
+  try {
+    const hashes = await Promise.all(items.map(it => trHash(locale, it.s)));
+    items.forEach((it, i) => { it.h = hashes[i]; });
+    for (let i = 0; i < items.length; i += 15) {
+      const slice = items.slice(i, i + 15);
+      const sql = 'SELECT h, t FROM trcache WHERE h IN (' + slice.map((_, j) => '?' + (j + 1)).join(',') + ')';
+      const r = await env.LUCID_DB.prepare(sql).bind(...slice.map(it => it.h)).all();
+      const got = new Map(((r && r.results) || []).map(x => [x.h, x.t]));
+      for (const it of slice) if (got.has(it.h)) { it.t = got.get(it.h); it.cached = true; }
+    }
+  } catch (e) { /* a cache that cannot answer is a cache miss, not a failed request */ }
+  const pending = items.filter(it => !it.cached && it.s.trim());
+  const empty = items.filter(it => !it.s.trim());
+  for (const it of empty) it.error = 'empty';
+  let keyDry = null, stopReason = null, model = TRANSLATE_MODEL, okCount = 0;
+  const fresh = [];
+  for (let i = 0; i < pending.length; i += TRANSLATE_CELLS_PER_REQUEST) {
+    const chunk = pending.slice(i, i + TRANSLATE_CELLS_PER_REQUEST);
+    const left = TRANSLATE_DEADLINE - (Date.now() - t0);
+    if (left < 6000) { for (const it of chunk) it.error = 'not_attempted'; stopReason = stopReason || 'deadline'; continue; }
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + TRANSLATE_MODEL + ':generateContent?key=' + encodeURIComponent(key);
+    let res = null, j = null, fail = null;
+    try {
+      res = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(trBody(chunk, locale)) }), Math.min(20000, Math.max(6000, left - 2000)));
+      if (!res.ok) {
+        fail = 'http_' + res.status;
+        if (res.status === 429 || res.status === 403) keyDry = 'second_key_' + res.status;
+      } else {
+        j = await res.json();
+      }
+    } catch (e) { fail = 'fetch_' + (e && e.message === 'timeout' ? 'timeout' : 'error'); }
+    if (keyDry) {
+      /* The second key is dry: this route stops here and hands back what it did not ask. It does not
+         try the chat key. That is the whole point of the route. */
+      for (const it of pending.slice(i)) it.error = 'not_attempted';
+      stopReason = keyDry;
+      break;
+    }
+    if (fail) {
+      for (const it of chunk) it.error = fail === 'http_429' ? 'refused' : 'unparseable';
+      stopReason = stopReason || fail;
+      continue;
+    }
+    const block = j && j.promptFeedback && j.promptFeedback.blockReason;
+    if (block) { for (const it of chunk) it.error = 'refused'; stopReason = stopReason || 'blocked_' + block; continue; }
+    const cand = j && j.candidates && j.candidates[0];
+    const txt = cand && cand.content && cand.content.parts ? cand.content.parts.map(x => x && x.text || '').join('') : '';
+    const map = trParse(txt);
+    if (!map) { for (const it of chunk) it.error = 'unparseable'; stopReason = stopReason || 'unparseable'; continue; }
+    for (let n = 0; n < chunk.length; n++) {
+      const it = chunk[n], got = map.get(n + 1);
+      if (got == null) { it.error = 'unparseable'; continue; }
+      const t = String(got).trim();
+      if (!t) { it.error = 'empty'; continue; }
+      if (trTally(it.s, TR_PLACEHOLDER) !== trTally(t, TR_PLACEHOLDER)) { it.error = 'placeholder_mismatch'; continue; }
+      const want = trTally(it.s, TR_BRAND), have = trTally(t, TR_BRAND);
+      if (want && want !== have) { it.error = 'brand_translated'; continue; }
+      it.t = t;
+      fresh.push(it);
+    }
+  }
+  okCount = items.filter(it => it.t && !it.error).length;
+  /* Only answers that passed every check are cached. A refused or mismatched cell is not a result. */
+  try {
+    for (let i = 0; i < fresh.length; i += 15) {
+      const slice = fresh.slice(i, i + 15);
+      const vals = slice.map((_, j) => '(' + ['?1','?2','?3','?4','?5','?6'].map((_, k) => '?' + (j * 6 + k + 1)).join(',') + ')').join(',');
+      const params = [];
+      for (const it of slice) params.push(it.h, locale, it.s, it.t, TRANSLATE_MODEL, Date.now());
+      await env.LUCID_DB.prepare('INSERT INTO trcache (h, locale, src, t, model, ts) VALUES ' + vals + ' ON CONFLICT(h) DO NOTHING').bind(...params).run();
+    }
+  } catch (e) { /* the answers stand even when the cache write does not */ }
+  const bySrc = new Map(items.map(it => [it.s, it]));
+  const results = cells.map(cell => {
+    const it = bySrc.get(cell.s);
+    if (!it) return { k: cell.k, ok: false, error: 'empty' };
+    if (it.t) return { k: cell.k, ok: true, t: it.t, cached: !!it.cached };
+    return { k: cell.k, ok: false, error: it.error || 'unparseable' };
+  });
+  const failed = results.filter(r => !r.ok).length;
+  const ms = Date.now() - t0;
+  try {
+    await env.LUCID_DB.prepare('INSERT INTO trlog (ts, locale, cells, ok, failed, skipped, model, ms) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)')
+      .bind(Date.now(), locale, cells.length, okCount, failed, results.filter(r => r.error === 'not_attempted').length, model, ms).run();
+  } catch (e) {}
+  const payload = { locale, model, results, ok: okCount, failed, requests_used: used, requests_limit: TRANSLATE_REQUESTS_PER_DAY };
+  if (stopReason) payload.stopped = stopReason;
+  if (keyDry) payload.key_dry = keyDry;
+  return out(payload, keyDry ? 429 : 200);
+}
+
 /* ---------- Daily message limit, enforced here (the client counter is display only) ----------
    DAILY_LIMIT is the one number to change. The day rolls over at Cairo local midnight.
    There are no accounts yet, so the key is a hash of the caller's IP: it is a speed bump for a
@@ -1227,6 +1409,7 @@ export default {
     if (url.pathname === '/api/tts') return handleTts(url, env, ctx);
     if (url.pathname === '/api/health') return handleHealth(url, env);
     if (url.pathname === '/api/memory') return handleMemory(req, env);
+    if (url.pathname === '/api/translate') return handleTranslate(req, env);
     if (url.pathname === '/api/stt') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
