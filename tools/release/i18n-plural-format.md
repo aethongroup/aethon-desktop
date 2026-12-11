@@ -46,7 +46,7 @@ gets the noun twice and loses the number.
 The English source is already in that shape. Its frames leave the slot empty:
 
     items_here_folders_and_files   "{v1} here: {v2} and {v3}."
-    has_words_characters_and_lines '"${v1}" has {v2}, {v3} and {v4}.'  ->  '"{v1}" has {v2}, {v3} and {v4}.'
+    has_words_characters_and_lines '"{v1}" has {v2}, {v3} and {v4}.'
     lucid_monitor                  "System Monitor is open: {v1}, {v2} of uptime, {v3} running."
     lucid_files_one                "Files is in {v1} with {v3}: {v2}"
     arc_created                    "Wrote {p} with {n}"
