@@ -26,7 +26,7 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.31
+  VER: 1.0.32
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
