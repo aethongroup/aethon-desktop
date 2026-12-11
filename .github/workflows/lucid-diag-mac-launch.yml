@@ -63,3 +63,37 @@ jobs:
           echo "bundle (which published) opened a window on this runner and the 1.10.12 bundle did not, the"
           echo "product regressed. If neither opened one, this runner draws no window and the 1.10.12 row is"
           echo "unmeasured on mac, not failed."
+
+      - name: Where the 1.10.12 process is blocked, and what the bundle actually is
+        # The comparison above says the product regressed - 1.10.5 opened a window on this runner and
+        # 1.10.12 wrote its proof-of-life line and then produced nothing at all: no window, no app.log, no
+        # port, 0 bytes of output with Electron's own logging on. That is a process stuck before the
+        # browser initialises, and "stuck" has a location. sample(1) prints it, and the bundle facts
+        # beside it say whether the executable, the frameworks and the plist are the ones that shipped.
+        run: |
+          set -uo pipefail
+          APP=/tmp/b11012/dist/mac/LUCID.app
+          echo "== the bundle"
+          file -b "$APP/Contents/MacOS/LUCID" || true
+          ls -l "$APP/Contents/MacOS/LUCID" || true
+          ls -d "$APP/Contents/Frameworks/"*.framework 2>/dev/null || true
+          plutil -p "$APP/Contents/Info.plist" 2>/dev/null | grep -E 'CFBundleExecutable|CFBundleIdentifier|LSMinimumSystemVersion|CFBundleVersion' || true
+          codesign -dv "$APP" 2>&1 | head -3 || true
+          echo "== the control's bundle, for contrast"
+          file -b /tmp/b1105/dist/mac/LUCID.app/Contents/MacOS/LUCID || true
+          plutil -p /tmp/b1105/dist/mac/LUCID.app/Contents/Info.plist 2>/dev/null | grep -E 'CFBundleExecutable|LSMinimumSystemVersion|CFBundleVersion' || true
+          echo "== launch 1.10.12 and sample where it sits"
+          "$APP/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr > /tmp/hang.log 2>&1 &
+          pid=$!
+          sleep 10
+          if kill -0 "$pid" 2>/dev/null; then echo "still alive after 10s: pid $pid"; else echo "exited before 10s"; fi
+          sample "$pid" 3 -file /tmp/sample.txt > /dev/null 2>&1 || echo "sample could not run on $pid"
+          if [ -f /tmp/sample.txt ]; then
+            echo "--- sample: the main thread"
+            sed -n '1,60p' /tmp/sample.txt
+          else
+            echo "COULD-NOT-MEASURE: sample produced no file, so where the process sits is not known"
+          fi
+          kill -9 "$pid" 2>/dev/null || true
+          echo "--- hang.log ($(wc -c < /tmp/hang.log) bytes)"
+          head -40 /tmp/hang.log || true
