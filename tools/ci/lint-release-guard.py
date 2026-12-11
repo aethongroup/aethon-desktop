@@ -33,6 +33,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from generator_output import GENERATORS, generator_output  # noqa: E402  the reader is shared with the pin lint
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EXEMPT = 'release-guard-ok:'
 
@@ -67,16 +69,6 @@ def findings_for(rel, text):
         if not any(f[1] == line for f in out):
             out.append((rel, line, snippet))
     return out
-
-
-# Generators: scripts that emit workflows. A defect in one is every workflow that comes out of it, and no
-# sweep of the emitted files fixes the next product created from it. tools/mkdesk.py emitted a LUCID cut
-# whose linux and win legs both created lucid-desktop-v<VERSION> - two legs of one cut, one tag - and the
-# files it writes are not in the tree until someone runs it, so reading only committed workflows was
-# reading yesterday's mistake. Each entry: path, the argv that makes it emit, where it emits.
-GENERATORS = [
-    ('tools/mkdesk.py', ['9.9.9', '999999', 'main', 'aethon/aethon-desktop'], '.github/workflows'),
-]
 
 
 def cross_file_tags(gen_files):

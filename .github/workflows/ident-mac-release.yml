@@ -287,8 +287,12 @@ jobs:
       TAG: ${{ inputs.tag }}
       WANT: ${{ inputs.version }}
     steps:
+      # Pinned to the commit this run was created for. The bytes come from the mac job's artifact, but the
+      # tag comparisons below are made with this tree, and a publish that reads whatever main is when the
+      # job starts publishes on evidence that is not the run's.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:

@@ -60,7 +60,12 @@ def tracked_scripts(root):
         listed = subprocess.run(['git', '-C', root, 'ls-files'], capture_output=True, text=True, check=True).stdout
     except (subprocess.CalledProcessError, OSError):
         return None
-    return [f for f in listed.split('\n') if f.endswith(SCRIPT_SUFFIXES)]
+    # A lint's own fixtures are plants, not readers. lint-workflow-readers.py names alpha.yml and its
+    # siblings inside --self-test so the rule can be watched failing; reading those as coverage made this
+    # check fail on itself, four findings about workflows that exist only as test strings. Every lint in
+    # tools/ci is out of scope for the same reason.
+    return [f for f in listed.split('\n') if f.endswith(SCRIPT_SUFFIXES)
+            and not (f.startswith('tools/ci/lint-') and f.endswith('.py'))]
 
 
 def readers(root, files):

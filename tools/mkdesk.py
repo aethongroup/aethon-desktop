@@ -58,15 +58,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      # Pinned to the sha this run was created for, not the branch it was dispatched on. A build that takes
+      # whatever {BRANCH} is when the job starts cannot be evidence about the commit its run names, and the
+      # tag would name a moment rather than bytes. The cut is prepared from {BRANCH}; the run record carries
+      # the sha, and the next step refuses a tree that is not it.
       - uses: actions/checkout@v4
         with:
-          ref: {BRANCH}
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Build Linux packages, read the real UI and publish
         env:
-          GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
 {COMMON}          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev)
           (cd work && for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) && break; echo "retry $a"; sleep 15; done)
@@ -119,16 +131,28 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
+      # Pinned to the sha this run was created for, not the branch it was dispatched on. A build that takes
+      # whatever {BRANCH} is when the job starts cannot be evidence about the commit its run names, and the
+      # tag would name a moment rather than bytes. The cut is prepared from {BRANCH}; the run record carries
+      # the sha, and the next step refuses a tree that is not it.
       - uses: actions/checkout@v4
         with:
-          ref: {BRANCH}
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
         env:
-          GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
 {COMMON}          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev)
           cd work
