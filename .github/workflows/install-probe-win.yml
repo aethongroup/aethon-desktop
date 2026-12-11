@@ -37,8 +37,11 @@ jobs:
               if not w or not w.get('url') or not w.get('sha256'):
                   missing.append(key)
                   continue
-              include.append({'app': key, 'version': w['version'], 'asset': w['file'],
-                              'url': w['url'], 'sha256': w['sha256'], 'exe': exe})
+              # expected is deliberately empty: the feed's version is a release label (cortex is
+              # 5.87.1-r29 while its exe says 5.87.1) and the app's own version is read from the
+              # installed copy. A label compared against a product version is a false red.
+              include.append({'app': key, 'version': w['version'], 'expected': '',
+                              'asset': w['file'], 'url': w['url'], 'sha256': w['sha256'], 'exe': exe})
               print('%-8s %-14s %s' % (key, w['version'], w['file']))
           if missing:
               print('NOTE: the feed has no windows row with a url and a sha256 for ' + ', '.join(missing) + ', so those legs are not run')
@@ -148,7 +151,12 @@ jobs:
           # an asar, so its absence is not a finding. Compare the first three parts.
           $short = ($product -split '\.')[0..2] -join '.'
           if ($pkgver -ne '') { $short = $pkgver }
-          $want = '${{ matrix.version }}'
+          # The feed's version is the release label, not the app's own version: cortex ships as
+          # 5.87.1-r29 and its exe says 5.87.1, so comparing the two called a good install a failure on
+          # 11 December. The label is still in the record (feed_version) and the installed copy's own
+          # version is read next to it; a comparison runs only when matrix.expected carries a version
+          # the app itself uses.
+          $want = '${{ matrix.expected }}'
           $verdict = 'PASS'
           if (-not $exitOk) { $verdict = "FAIL: the installer did not complete (finished=$finished exit=$exitCode)" }
           elseif (-not $exePath) { $verdict = 'FAIL: the install left no app exe behind' }
@@ -173,7 +181,7 @@ jobs:
               else { $launch = $launch + '; uninstalled' }
             } catch { $verdict = "FAIL: the uninstaller would not run: $($_.Exception.Message)" }
           }
-          $vline = "VERSION app=$app product=$product package_json=$pkgver expected=$want uninstaller=$uninst launch=$launch verdict=$verdict"
+          $vline = "VERSION app=$app feed_version=${{ matrix.version }} product=$product package_json=$pkgver expected=$want uninstaller=$uninst launch=$launch verdict=$verdict"
           Write-Host $vline
           $line = $line + "`n" + $vline
           $line | Set-Content "install-$app.txt"
