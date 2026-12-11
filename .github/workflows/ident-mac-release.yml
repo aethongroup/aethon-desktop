@@ -146,19 +146,20 @@ jobs:
           APP="$APP_PATH"; echo "app: $APP"
           [ -n "$APP" ] && [ -d "$APP" ] || { echo "FAIL: APP_PATH is empty or missing ($APP)"; exit 1; }
           BIN="$APP/Contents/MacOS/$PN"
-          ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
+          ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > "$GITHUB_WORKSPACE/app.log" 2>&1 & )
           ok=""
           for i in $(seq 1 45); do
-            if curl -sf http://127.0.0.1:9333/json > ../../targets.json 2>/dev/null; then
-              if grep -q '"type": *"page"' ../../targets.json; then ok=1; break; fi
+            if curl -sf http://127.0.0.1:9333/json > "$GITHUB_WORKSPACE/targets.json" 2>/dev/null; then
+              if grep -q '"type": *"page"' "$GITHUB_WORKSPACE/targets.json"; then ok=1; break; fi
             fi
             sleep 2
           done
-          [ -n "$ok" ] || { echo "MAC LAUNCH FAIL: no page target"; tail -30 ../../app.log; exit 1; }
+          [ -n "$ok" ] || { echo "MAC LAUNCH FAIL: no page target"; tail -30 "$GITHUB_WORKSPACE/app.log"; exit 1; }
           sleep 12
-          curl -sf http://127.0.0.1:9333/json > ../../targets2.json
-          cat > ../../chk.js <<'JS'
+          curl -sf http://127.0.0.1:9333/json > "$GITHUB_WORKSPACE/targets2.json"
+          cat > "$GITHUB_WORKSPACE/chk.js" <<'JS'
           const fs = require('fs');
+          const WS = process.env.GITHUB_WORKSPACE;
           const BASE = 'http://127.0.0.1:9333';
           function rpc(wsUrl, calls) {
             return new Promise((resolve, reject) => {
@@ -182,7 +183,7 @@ jobs:
             });
           }
           (async () => {
-            const list = JSON.parse(fs.readFileSync('../../targets2.json', 'utf8')).filter((t) => t.type === 'page');
+            const list = JSON.parse(fs.readFileSync(WS + '/targets2.json', 'utf8')).filter((t) => t.type === 'page');
             for (const t of list) console.log('target:', (t.url || '').slice(0, 110));
             const content = list.find((t) => /^http:\/\/127\.0\.0\.1/.test(t.url || ''));
             const bar = list.find((t) => /titlebar\.html$/.test(t.url || ''));
@@ -198,7 +199,7 @@ jobs:
             const b = JSON.parse(barRes.dom.result.value);
             console.log('APP', JSON.stringify(app));
             console.log('BAR', JSON.stringify(b));
-            fs.writeFileSync('../../mac-screen.png', Buffer.from(appRes.shot.data, 'base64'));
+            fs.writeFileSync(WS + '/mac-screen.png', Buffer.from(appRes.shot.data, 'base64'));
             const problems = [];
             if (app.len < 200) problems.push('app text too short: ' + app.len);
             if (app.broken > 0) problems.push('broken images in app: ' + app.broken);
@@ -212,8 +213,8 @@ jobs:
             console.log('MAC APP GATE PASS');
           })().catch((e) => { console.log('FAIL: ' + e.message); process.exit(1); });
           JS
-          node ../../chk.js > ../../dom.txt 2>&1 || { cat ../../dom.txt; pkill -f "$PN.app" || true; exit 1; }
-          cat ../../dom.txt
+          node "$GITHUB_WORKSPACE/chk.js" > "$GITHUB_WORKSPACE/dom.txt" 2>&1 || { cat "$GITHUB_WORKSPACE/dom.txt"; pkill -f "$PN.app" || true; exit 1; }
+          cat "$GITHUB_WORKSPACE/dom.txt"
           pkill -f "$PN.app" || true
       - name: Mount the dmg and check what a person would see
         env:
@@ -246,7 +247,7 @@ jobs:
             [ "$CFV" = "$WANT" ] || { echo "FAIL: the app on the volume says version $CFV, this run is cutting $WANT" | tee -a bundle.txt; exit 1; }
             if [ -n "$CFD" ] && [ "$CFD" != "IDENT" ]; then echo "FAIL: CFBundleDisplayName is $CFD, not IDENT" | tee -a bundle.txt; exit 1; fi
             # The window title, from the DOM the launch step already read.
-            if grep -q '"title":"IDENT' dom.txt; then echo "window title: $(grep -o '"title":"[^"]*"' dom.txt | head -1)" | tee -a bundle.txt; else echo "FAIL: the window title is not IDENT: $(grep -o '"title":"[^"]*"' dom.txt | head -1)" | tee -a bundle.txt; exit 1; fi
+            if grep -q '"title":"IDENT' "$GITHUB_WORKSPACE/dom.txt"; then echo "window title: $(grep -o '"title":"[^"]*"' "$GITHUB_WORKSPACE/dom.txt" | head -1)" | tee -a bundle.txt; else echo "FAIL: the window title is not IDENT: $(grep -o '"title":"[^"]*"' "$GITHUB_WORKSPACE/dom.txt" | head -1)" | tee -a bundle.txt; exit 1; fi
             # A photograph of the mounted volume, so the volume itself is evidence and not a listing.
             # On a runner with no window server this cannot be taken; that is recorded as NOT MEASURED
             # rather than counted as a pass.
