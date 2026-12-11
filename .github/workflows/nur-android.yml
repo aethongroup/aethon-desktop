@@ -88,12 +88,17 @@ jobs:
           # published", which lets a downgrade pass. A tag only exists once a release is published, so the
           # tags answer the question that was actually asked. If the refs cannot be read, that is not
           # "nothing published" either - it is a refusal, and it says so.
-          if ! REFS=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nur-android-v" --paginate --slurp 2>/tmp/refs.err); then
+          # Read over the git protocol, not the REST API. This row asks one question - which tags
+          # exist - and an installation token's budget is shared by every workflow in the repository:
+          # on 11 Dec this step refused run 48747332534 with "API rate limit exceeded for installation"
+          # before anything was built, so a budget spent elsewhere read as a downgrade check failing.
+          # ls-remote answers the same question with no quota and no pagination.
+          if ! REFS=$(git ls-remote --tags origin 'refs/tags/nur-android-v*' 2>/tmp/refs.err); then
             echo "FAIL: the tag refs for nur-android-v could not be read ($(head -1 /tmp/refs.err)), so whether"
             echo "      this version is a downgrade is unknown. Not a pass: the row that decides it never ran."
             exit 1
           fi
-          newest=$(printf '%s' "$REFS" | jq -r 'add | [.[].ref | ltrimstr("refs/tags/nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          newest=$(printf '%s\n' "$REFS" | awk '{print $2}' | sed -e 's#^refs/tags/nur-android-v##' -e 's#\^{}$##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
           if [ -n "$newest" ]; then
             higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
