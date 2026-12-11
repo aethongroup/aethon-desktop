@@ -142,6 +142,26 @@ jobs:
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
           echo "$R static /latest rule(s)"
 
+      - name: Does this token have R2, and do the artifact routes still pass their test
+        # Two questions, both read-only. The first decides how the artifact bucket gets created: this
+        # deploy's token either can see the account's buckets or it cannot, and the status is printed
+        # rather than guessed. The second keeps the artifact routes honest while no bucket exists yet -
+        # a route that only works once a bucket is bound is a route nobody has tested.
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/r2.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets")
+          echo "R2 list-buckets answered $CODE"
+          head -c 300 /tmp/r2.json || true
+          echo
+          case "$CODE" in
+            200) echo "this token can manage R2, so the bucket can be created by this workflow";;
+            403) echo "COULD-NOT-RUN: this token cannot see R2, so the artifact bucket needs a token that can - that is a decision, not a workaround";;
+            *)   echo "COULD-NOT-RUN: R2 answered $CODE, which says nothing about the token's scope";;
+          esac
+          node tests/artifacts-worker.mjs
+
       - name: Deploy
         shell: bash
         env:
