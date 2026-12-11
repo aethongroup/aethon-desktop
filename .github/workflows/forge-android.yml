@@ -199,7 +199,8 @@ jobs:
           # true: the payload is the newest FORGE has, and it was cut from the site build the site serves
           # now - a payload older than the site would ship a page that has already moved on.
           TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName,publishedAt,isDraft \
-                  -q '[.[] | select(.isDraft|not) | select(.tagName|startswith("forge-payload-"))] | sort_by(.publishedAt) | last | .tagName')
+                  -q '[.[] | select(.isDraft|not) | select(.tagName|startswith("forge-payload-"))] | sort_by(.publishedAt) | last | .tagName') \
+            || { echo "FAIL: the payload list could not be read (gh exit $?), so there is no newest payload to build from. This says nothing about any payload."; exit 1; }
           test -n "$TAG" || { echo "FAIL: no forge-payload- release exists, so there is no pinned page to build from"; exit 1; }
           echo "newest payload: $TAG"
           mkdir -p "$RUNNER_TEMP/payload"
@@ -226,15 +227,18 @@ jobs:
               if printf '%s' "$body" | jq -e .id >/dev/null 2>&1; then printf '%s' "$body"; return 0; fi
               if [ "$code" = "403" ] || [ "$code" = "429" ] || printf '%s' "$body" | grep -qi 'rate limit'; then
                 wait=$(( try * 15 ))
-                echo "RATE LIMITED reading $TAG (HTTP $code, attempt $try of 8): waiting ${wait}s for the installation limit to reset"
+                echo "RATE LIMITED reading $TAG (HTTP $code, attempt $try of 8): waiting ${wait}s for the installation limit to reset" >&2
                 sleep "$wait"; continue
               fi
-              echo "FAIL: could not read release $TAG (HTTP $code): $(printf '%s' "$body" | head -c 300)"; return 1
+              echo "FAIL: could not read release $TAG (HTTP $code): $(printf '%s' "$body" | head -c 300)" >&2; return 1
             done
-            echo "RATE LIMITED: the installation's API limit did not clear after 8 attempts, so $TAG was never read. This says nothing about the payload."
+            echo "RATE LIMITED: the installation's API limit did not clear after 8 attempts, so $TAG was never read. This says nothing about the payload." >&2
             return 1
           }
-          REL=$(read_release) || exit 1
+          # read_release writes its JSON to stdout and everything else to stderr: run 48738088686 failed here
+          # and printed nothing at all, because a function's messages inside a command substitution are
+          # captured with the value and thrown away. A guard that fails silently is worse than no guard.
+          REL=$(read_release) || { echo "FAIL: the payload release could not be read; the reason is above, on stderr"; exit 1; }
           fetch_asset() {
             local name="$1" url code
             url=$(echo "$REL" | jq -r --arg n "$name" '.assets[] | select(.name==$n) | .url')
