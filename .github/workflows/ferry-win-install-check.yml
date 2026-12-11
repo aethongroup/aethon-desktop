@@ -186,7 +186,11 @@ jobs:
           "shape B: /S /D into a folder a per-user install cannot write"
           $denied = 'C:\Program Files\FERRY-silent-check'
           Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
-          $codeDenied = Invoke-Installer $exe "/S /D=`"$denied`"" 240
+          # The trap: an UNQUOTED /D with a space in it is cut at the space by electron-builder 25.x.
+          # This is the shape a caller gets wrong by following the NSIS documentation instead of this
+          # repo's, so it is measured rather than assumed: the installer must not end up using a folder
+          # other than the one it was given.
+          $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
           "into Program Files: $codeDenied"
           # The marker is what says whether the include saw the folder at all: mode and INSTDIR are
           # written at customInit, before anything is extracted.
@@ -194,7 +198,7 @@ jobs:
           if (-not (Test-Path $bm)) { throw "FAIL: no marker for shape B - the include did not run at all" }
           $line = Get-Content $bm -Raw
           "shape B marker: $line"
-          $seen = if ($line -match 'INSTDIR=([^ ]+)') { $Matches[1] } else { '' }
+          $seen = if ($line -match 'INSTDIR=(.+?) CMDLINE=') { $Matches[1] } else { '' }
           "shape B: the caller named $denied, the installer used $seen"
           if ($seen -ne $denied) {
             throw "FAIL: the installer used $seen, not the folder the caller named ($denied). A /D with a space in it has to be quoted for electron-builder 25.x, and a caller that gets this wrong installs somewhere nobody asked for and reports success."
@@ -208,6 +212,8 @@ jobs:
           # the harness. Every path here is one the installer would actually use.
           $candidates = @(
             (Join-Path $denied 'ferry.exe'),
+            # where an unquoted /D with a space lands: the path cut at the space
+            'C:\Program\ferry.exe',
             (Join-Path $env:LOCALAPPDATA 'Programs\FERRY\ferry.exe'),
             (Join-Path $env:LOCALAPPDATA 'FERRY\ferry.exe'),
             (Join-Path $env:ProgramFiles 'FERRY\ferry.exe'),
