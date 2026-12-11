@@ -1,0 +1,54 @@
+name: Main push audit
+
+# What this is for, and what it is not.
+#
+# The obvious fix for "a red gate does not stop a push" is a required status check on main. That does not do what
+# it looks like: it refuses every direct push, green or red, because the check can only pass once the commit exists
+# on the branch. Proved on 11 December against a scratch branch and a throwaway ruleset - "Required status check
+# ... is expected. [remote rejected] (push declined due to repository rule violations)" - and then both were
+# deleted, so main is untouched.
+#
+# So this is the loud half instead: every commit that landed on main is re-judged by the same three commands the
+# push path runs, and each one that fails is named with its check and its reason, within the hour. Nothing is
+# blocked and no lane has to change how it works.
+#
+# It runs on a schedule and on dispatch, and never on push. A run that a later push can cancel is worse than no run
+# at all: it would go quiet exactly when main is busiest, which is when it matters. The concurrency group is unique
+# per run for the same reason.
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 'How many commits back from main to audit'
+        required: false
+        default: '8'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-push-audit-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: The last commits on main, judged by the push-path checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: each audited commit is exported with git archive, and a shallow clone cannot.
+          fetch-depth: 0
+          ref: main
+      - name: The audit still catches a commit that landed with a broken workflow
+        run: bash tools/ci/main-push-audit.sh --self-test
+      - name: Re-run the push-path checks over the last commits on main
+        env:
+          COUNT: ${{ inputs.count || '8' }}
+        run: |
+          set -o pipefail
+          git fetch --no-tags origin main
+          bash tools/ci/main-push-audit.sh --count "$COUNT" --ref origin/main
