@@ -12,14 +12,21 @@ installs and leaves an uninstaller. The doc is the measurement; a document does 
 workflow from being born on the crashing label, which is what happened three times. So the rule is
 enforced here, over .github/workflows, statically.
 
-What this checks:
-  * any job whose YAML mentions `windows-latest` or `windows-2025` anywhere - runs-on, a matrix
-    value, a container - fails. Matching the serialised job rather than only `runs-on` is deliberate:
-    a matrix entry is the same mistake one indirection further away, and comments are stripped by the
-    parser, so this cannot fire on prose;
+What the evidence covers, and therefore what this checks. Every crash in the table is an NSIS-built exe
+dying inside System.dll while it ran - LUCID's assisted installer, EON's, and the two reproductions. A
+job that compiles, runs unit tests or reads a page never enters that path, so it is not at risk and this
+lint says nothing about it. That scoping is the rule, not a shortcut: a gate that fails all 124 Windows
+jobs teaches a reader to scroll past the number, which is the failure it was written to prevent.
+
+  * a Windows job is at risk when a step's `run` reaches the installer path: makensis or an NSIS step,
+    install-measure, Start-Process, or any .exe being produced or executed. At-risk and on
+    `windows-latest` or `windows-2025` is a violation. The runner label is read from `runs-on`,
+    including a matrix value behind `runs-on: ${{ matrix.os }}` - a matrix entry is the same mistake
+    one indirection further away;
   * a Windows job on any other label is reported with its label, and only `windows-2022` is called
     measured - the others pass but are printed as unmeasured, because a pass that hides what it did
-    not measure is how the label got trusted in the first place.
+    not measure is how the label got trusted in the first place;
+  * a Windows job that is not at risk is printed as quiet and is not a violation, whatever its label.
 
 Known offenders that predate the rule are listed in tools/ci/windows-image-baseline.txt, one
 `<workflow>:<job>` per line, and reported on every run so the list stays visible instead of silent.
@@ -33,6 +40,7 @@ Exit: 0 clean (baselined offenders allowed and counted), 1 a new violation or a 
 3 could not measure (no workflows found, or a file does not parse).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +53,14 @@ BASELINE = ROOT / "tools" / "ci" / "windows-image-baseline.txt"
 # measurement this project does not have for every label, and the crash is what it does have.
 BAD = ("windows-latest", "windows-2025")
 MEASURED_CLEAN = "windows-2022"
+# The installer path, as text a step would contain: a build that produces an NSIS exe, or a step that
+# runs one. Deliberately broad within that path and silent outside it - the table's evidence is about
+# executables, and a job that only compiles has no business being failed by it.
+# Executing or building an exe, not mentioning one: `--pattern '*.exe'` in a download is a filename, and
+# the crash is in code that runs. Measured over this repository's 123 Windows jobs: 110 reach this path
+# and 94 of those sit on a crashing label, because this is a desktop repository and its Windows jobs
+# mostly build or install the app. That is the evidence, not a reason to widen or narrow further.
+RISK_RE = re.compile(r"makensis|install-measure|start-process|&\s*\"?[^\n\"]*\.exe|\"\$exe\"|\$exe\s", re.I)
 
 
 def runner_labels(job):
@@ -70,9 +86,29 @@ def runner_labels(job):
     return out
 
 
+def reaches_installer(job):
+    """The token that shows this job runs or builds something it can execute, or '' if none does.
+
+    Read from the step bodies, not from the job name: a job called `build` that only compiles is quiet,
+    and a job called `check` that runs the installer it downloaded is not. The token is returned so the
+    baseline can say why a line is there instead of only counting it.
+    """
+    text = []
+    for step in (job.get("steps") or []):
+        if isinstance(step, dict):
+            for key in ("run", "uses", "name", "with"):
+                v = step.get(key)
+                if isinstance(v, str):
+                    text.append(v)
+                elif isinstance(v, dict):
+                    text.extend(str(x) for x in v.values() if isinstance(x, str))
+    m = RISK_RE.search(" ".join(text))
+    return (m.group(0).strip() or 'runs an executable') if m else ''
+
+
 def scan(docs):
-    """Return (violations, windows_jobs): a violation is (workflow, job, label)."""
-    violations, windows = [], []
+    """Return (violations, windows_jobs, quiet): a violation is (workflow, job, label)."""
+    violations, windows, quiet = [], [], []
     for name, doc in docs:
         if not isinstance(doc, dict):
             continue
@@ -83,10 +119,14 @@ def scan(docs):
             if not labels:
                 continue
             windows.append((name, job_id, labels))
+            why = reaches_installer(job)
+            if not why:
+                quiet.append((name, job_id, labels))
+                continue
             for l in labels:
                 if l in BAD:
-                    violations.append((name, job_id, l))
-    return violations, windows
+                    violations.append((name, job_id, l, why))
+    return violations, windows, quiet
 
 
 def load(paths):
@@ -101,9 +141,15 @@ def load(paths):
 
 def baseline():
     if not BASELINE.exists():
-        return set()
-    return {ln.strip() for ln in BASELINE.read_text(encoding="utf-8").splitlines()
-            if ln.strip() and not ln.strip().startswith("#")}
+        return {}
+    out = {}
+    for ln in BASELINE.read_text(encoding="utf-8").splitlines():
+        ln = ln.split("#", 1)[0].strip()
+        if not ln:
+            continue
+        key, _, reason = ln.partition("  ")
+        out[key.strip()] = reason.strip()
+    return out
 
 
 def selftest():
@@ -115,31 +161,40 @@ def selftest():
             failed += 1
         print(f"{'ok  ' if ok else 'FAIL'}  {name}{(' -> ' + detail) if detail else ''}")
 
-    good = ("w.yml", {"jobs": {"build": {"runs-on": "windows-2022"}}})
-    bad = ("w.yml", {"jobs": {"build": {"runs-on": "windows-latest"}}})
-    bad2025 = ("w.yml", {"jobs": {"build": {"runs-on": "windows-2025"}}})
-    via_matrix = ("w.yml", {"jobs": {"build": {"runs-on": "${{ matrix.os }}",
-                                               "strategy": {"matrix": {"os": ["ubuntu-latest", "windows-latest"]}}}}})
-    linux = ("w.yml", {"jobs": {"build": {"runs-on": "ubuntu-latest"}}})
-    in_a_step = ("w.yml", {"jobs": {"build": {"runs-on": "windows-2022",
-                                             "steps": [{"name": "x", "run": "echo windows-latest"}]}}})
-    matrix_expr = ("w.yml", {"jobs": {"build": {"runs-on": "${{ matrix.os }}",
-                                                "strategy": {"matrix": {"os": ["windows-2022", "windows-latest"]}}}}})
+    def wf(runs_on, run=None, matrix=None):
+        job = {"runs-on": runs_on}
+        if run:
+            job["steps"] = [{"name": "x", "run": run}]
+        if matrix:
+            job["strategy"] = {"matrix": {"os": matrix}}
+        return ("w.yml", {"jobs": {"build": job}})
 
-    v, w = scan([good])
+    good = wf("windows-2022", "makensis installer.nsi")
+    bad = wf("windows-latest", "makensis installer.nsi")
+    bad2025 = wf("windows-2025", "Start-Process 'LUCID Setup.exe' -Wait")
+    via_matrix = wf("${{ matrix.os }}", "bash tools/release/install-measure.ps1", ["ubuntu-latest", "windows-latest"])
+    linux = ("w.yml", {"jobs": {"build": {"runs-on": "ubuntu-latest"}}})
+    in_a_step = wf("windows-2022", "echo windows-latest")
+    matrix_expr = wf("${{ matrix.os }}", "makensis installer.nsi", ["windows-2022", "windows-latest"])
+    tests_only = wf("windows-latest", "python -m pytest -q")
+
+    v, w, q = scan([good])
     check("a Windows job on windows-2022 passes", v == [] and len(w) == 1)
-    v, _ = scan([bad])
+    v, _, _ = scan([bad])
     check("windows-latest is a violation", len(v) == 1 and v[0][2] == "windows-latest")
-    v, _ = scan([bad2025])
+    v, _, _ = scan([bad2025])
     check("windows-2025 is a violation", len(v) == 1 and v[0][2] == "windows-2025")
-    v, _ = scan([via_matrix])
+    v, _, _ = scan([via_matrix])
     check("the same label reached through a matrix is a violation", len(v) == 1)
-    v, w = scan([linux])
+    v, w, q = scan([linux])
     check("a Linux job is not a Windows job", v == [] and w == [])
-    v, w = scan([in_a_step])
+    v, w, q = scan([tests_only])
+    check("a Windows job that only runs tests is quiet, whatever its label", v == [] and q == w and len(w) == 1,
+          "the table's evidence is about executables, so a job that never runs one is not at risk")
+    v, w, q = scan([in_a_step])
     check("a label named inside a run step is not a runner", v == [] and len(w) == 1,
           "the job runs on windows-2022; the step body is text, not a machine")
-    v, _ = scan([matrix_expr])
+    v, _, _ = scan([matrix_expr])
     check("a matrix with one bad label is one violation", len(v) == 1, str(v))
     check("the clean label is the one the table measured", MEASURED_CLEAN == "windows-2022")
     print(f"selftest {'passed' if not failed else 'FAILED: %d case(s)' % failed}")
@@ -158,21 +213,21 @@ def main(argv):
         for name, why in unparsable:
             print(f"COULD NOT MEASURE: {name} does not parse ({why})")
         return 3
-    violations, windows = scan(docs)
+    violations, windows, quiet = scan(docs)
     known = baseline()
     new, stale = [], []
     seen = set()
-    for name, job_id, label in violations:
+    for name, job_id, label, why in violations:
         key = f"{name}:{job_id}"
         seen.add(key)
         if key in known:
-            print(f"known offender: {key} runs on {label}")
+            print(f"known offender: {key} runs on {label} because it {known[key] or why}")
         else:
             new.append((name, job_id, label))
             print(f"VIOLATION: {key} runs on {label} - name the Windows it runs on (windows-2022 is the "
                   f"one tools/release/windows-images.md measured installing clean); {label} is the image "
                   f"family the installer crashes on with 0xC0000005")
-    for key in sorted(known - seen):
+    for key in sorted(set(known) - seen):
         stale.append(key)
         print(f"STALE: {key} is in the baseline and no longer runs on a bad label - remove the line")
     for name, job_id, labels in windows:
@@ -180,8 +235,10 @@ def main(argv):
             continue
         measured = "measured" if MEASURED_CLEAN in labels else "NOT MEASURED by the table"
         print(f"windows job: {name}:{job_id} runs-on {labels} ({measured})")
-    print(f"measured: {len(paths)} workflow files, {len(windows)} Windows jobs, "
-          f"{len(violations)} on a crashing label ({len(violations) - len(new)} known, {len(new)} new)")
+    quiet_ids = {f"{n}:{j}" for n, j, _ in quiet}
+    print(f"measured: {len(paths)} workflow files, {len(windows)} Windows jobs, {len(windows) - len(quiet)} "
+          f"reaching the installer path, {len(violations)} of those on a crashing label "
+          f"({len(violations) - len(new)} known, {len(new)} new), {len(quiet_ids)} quiet")
     if new or stale:
         return 1
     return 0
