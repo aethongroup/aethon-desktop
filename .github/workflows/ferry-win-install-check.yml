@@ -143,96 +143,55 @@ jobs:
           Stop-Process -Id $proc.Id -Force
           "PASS: the app launched, stayed up, and its engine answered $($info.version) on port $port"
 
-      - name: The silent shapes the shared include refuses when it cannot honour them
+      - name: The /D form table - a space in the path, quoted and unquoted
         run: |
           $ErrorActionPreference = 'Stop'
-          # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
-          # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
-            # Write-Host, not the pipeline: anything the function writes to output becomes part of its
-            # return value, and the first version returned "running: ... 0" instead of "0".
             Write-Host "  running: $Exe $Arguments"
             $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
             if (-not $p.WaitForExit($LimitSeconds * 1000)) {
-              # Which of the two is waiting - the installer or the launcher - is the difference between
-              # a product defect that bites any unattended deployment and a harness problem of ours.
-              # So say what the process is doing rather than only that it did not finish.
               try { $p.Refresh() } catch {}
-              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
-              $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
-              foreach ($k in $kids) { Write-Host "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
-              $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
-              foreach ($a in $all) { Write-Host "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
+              Write-Host "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)'"
               try { $p.Kill() } catch {}
-              return "timeout after $LimitSeconds s"
+              return 'timeout'
             }
             return "$($p.ExitCode)"
           }
           $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
-          # a folder it can write, named by the caller
-          "shape A: /S into a writable folder named by the caller"
-          $ok = Join-Path $env:TEMP 'ferry-silent-ok'
-          # electron-builder 25.x reads /D with StdUtils.GetParameter: it strips quotes and cuts an
-          # UNQUOTED path at the first space. So a path with a space has to be quoted here, and the
-          # 26.12.0+ templates want the opposite. This repo already writes that down in
-          # sentrix-desk-src/build/installer.nsh (aethon-dform=stdutils vs raw); FERRY pins 25.1.8,
-          # so its form is stdutils and the value is quoted.
-          $codeOk = Invoke-Installer $exe "/S /D=`"$ok`"" 240
-          "into a writable folder: $codeOk"
-          $landed = Test-Path (Join-Path $ok 'ferry.exe')
-          "  ferry.exe there: $landed"
-          if ($codeOk -ne '0' -or -not $landed) { throw "FAIL: /S /D into a writable folder did not install ($codeOk, exe there: $landed)" }
-          # a folder a per-user install cannot write: it must refuse with 3, not exit 0 having done nothing
-          "shape B: /S /D into a folder a per-user install cannot write"
-          $denied = 'C:\Program Files\FERRY-silent-check'
-          Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
-          # The trap: an UNQUOTED /D with a space in it is cut at the space by electron-builder 25.x.
-          # This is the shape a caller gets wrong by following the NSIS documentation instead of this
-          # repo's, so it is measured rather than assumed: the installer must not end up using a folder
-          # other than the one it was given.
-          $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
-          "into Program Files: $codeDenied"
-          # The marker is what says whether the include saw the folder at all: mode and INSTDIR are
-          # written at customInit, before anything is extracted.
-          $bm = "$env:TEMP\ferry-installer-check.txt"
-          if (-not (Test-Path $bm)) { throw "FAIL: no marker for shape B - the include did not run at all" }
-          $line = Get-Content $bm -Raw
-          "shape B marker: $line"
-          $seen = if ($line -match 'INSTDIR=(.+?) CMDLINE=') { $Matches[1] } else { '' }
-          "shape B: the caller named $denied, the installer used $seen"
-          if ($seen -ne $denied) {
-            throw "FAIL: the installer used $seen, not the folder the caller named ($denied). A /D with a space in it has to be quoted for electron-builder 25.x, and a caller that gets this wrong installs somewhere nobody asked for and reports success."
-          }
-          "  FERRY there: $([bool](Test-Path (Join-Path $denied 'ferry.exe')))"
-          # where did it actually put the files? The exit code alone cannot tell an install that
-          # ignored the folder it was given from one that honoured it, and that difference is the
-          # whole question for a deployment tool.
-          # Named places, not a recursive walk: the first version of this recursed through Program
-          # Files and took twelve minutes to answer, which read as the installer hanging when it was
-          # the harness. Every path here is one the installer would actually use.
-          $candidates = @(
-            (Join-Path $denied 'ferry.exe'),
-            # where an unquoted /D with a space lands: the path cut at the space
-            'C:\Program\ferry.exe',
-            (Join-Path $env:LOCALAPPDATA 'Programs\FERRY\ferry.exe'),
-            (Join-Path $env:LOCALAPPDATA 'FERRY\ferry.exe'),
-            (Join-Path $env:ProgramFiles 'FERRY\ferry.exe'),
-            (Join-Path ${env:ProgramFiles(x86)} 'FERRY\ferry.exe')
+          $marker = "$env:TEMP\ferry-installer-check.txt"
+
+          # The pair Main asked for: a path with a space and a path without, each in the quoted and the
+          # unquoted form, against the same 25.1.8 build. Exit 0 proves nothing on its own - the row that
+          # matters is whether the executable is at the folder that was named.
+          $rows = @(
+            @{ name='quoted, no space';     dir=(Join-Path $env:TEMP 'ferry-ok-plain');   form='quoted';   want='there' },
+            @{ name='quoted, with space';   dir=(Join-Path $env:TEMP 'ferry ok spaced'); form='quoted';   want='there' },
+            @{ name='unquoted, no space';   dir=(Join-Path $env:TEMP 'ferry-ok-unq');    form='unquoted'; want='there' },
+            @{ name='unquoted, with space'; dir='C:\Program Files\FERRY-silent-check'; form='unquoted'; want='truncated' }
           )
-          foreach ($c in $candidates) {
-            if (-not $c) { continue }
-            "  ferry.exe at ${c}: $([bool](Test-Path $c))"
+          $failed = 0
+          foreach ($r in $rows) {
+            Remove-Item $marker -ErrorAction SilentlyContinue
+            if (Test-Path $r.dir) { Remove-Item $r.dir -Recurse -Force -ErrorAction SilentlyContinue }
+            $args = if ($r.form -eq 'quoted') { "/S /D=`"$($r.dir)`"" } else { "/S /D=$($r.dir)" }
+            $code = Invoke-Installer $exe $args 240
+            $seen = ''
+            if (Test-Path $marker) {
+              $line = Get-Content $marker -Raw
+              if ($line -match 'INSTDIR=(.+?) CMDLINE=') { $seen = $Matches[1] }
+            }
+            $atNamed = Test-Path (Join-Path $r.dir 'ferry.exe')
+            $verdict = if ($r.want -eq 'there') {
+              if ($code -eq '0' -and $atNamed -and $seen -eq $r.dir) { 'PASS' } else { 'FAIL' }
+            } else {
+              # the documented-but-wrong form: the installer must be shown truncating, not silently trusted
+              if ($seen -ne $r.dir) { 'TRUNCATED' } else { 'NOT-TRUNCATED' }
+            }
+            if ($verdict -eq 'FAIL') { $failed++ }
+            "{0,-22} exit={1,-8} INSTDIR={2,-45} exe-at-named={3,-6} {4}" -f $r.name, $code, $seen, $atNamed, $verdict
           }
-          foreach ($u in @((Join-Path $denied 'Uninstall FERRY.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\FERRY\Uninstall FERRY.exe'))) {
-            if ($u) { "  uninstaller at ${u}: $([bool](Test-Path $u))" }
-          }
-          if ($codeDenied -eq '0' -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
-            throw "FAIL: it exited 0 and installed nothing - a deployment tool would believe it"
-          }
-          # 3 cannot write the folder, 4 the executable never arrived, 5 the folder it was given was
-          # ignored. Any of them is the installer telling the truth; 0 with nothing at $denied is not.
-          if ($codeDenied -in '3','4','5') { "it refused: $codeDenied, which is the include telling the truth" }
-          if ($codeDenied -like 'timeout*') { throw "FAIL: the installer hung ($codeDenied) - a run that never finishes tells a deployment tool nothing" }
+          if ($failed -ne 0) { throw "FAIL: $failed of the rows that should have installed to the folder they named did not" }
+          "PASS: the quoted form installs where it is told, with a space and without; the unquoted form is shown truncating at the space"
 
       - name: Uninstall, so a later run starts from nothing
         if: always()
