@@ -276,39 +276,13 @@ public class MainActivity extends Activity {
     /* ---- notifications --------------------------------------------------------------------------- */
     static final String CHANNEL = "cortex";
 
-    void ensureNotifyChannel() {
-        if (Build.VERSION.SDK_INT < 26) {
-            return;
-        }
-        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "CORTEX", android.app.NotificationManager.IMPORTANCE_DEFAULT));
-        }
-    }
-
     /* Posts one notification, asking for POST_NOTIFICATIONS first on API 33+ where Android requires it. */
     boolean postNotification(String title, String body) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            android.util.Log.i("CORTEX", "perm ask: notifications (POST_NOTIFICATIONS) at first use");
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PERM);
-            return false;
-        }
-        try {
-            ensureNotifyChannel();
-            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                    ? new android.app.Notification.Builder(this, CHANNEL)
-                    : new android.app.Notification.Builder(this);
-            b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(body).setAutoCancel(true);
-            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) {
-                return false;
-            }
-            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
-            return true;
-        } catch (Exception e) {
-            android.util.Log.w("CORTEX", "notification failed: " + e);
-            return false;
-        }
+        /* Off by the owner's rule of 2026-12-11: no program of ours appears in the notification shade.
+           The bridge stays, because the page calls it, and it posts nothing - a page that asks for a
+           notification gets a false and carries on. */
+        android.util.Log.i("CORTEX", "notification suppressed: " + title);
+        return false;
     }
 
     /* The page's own Notification API, mapped onto the shell. A WebView has no Notification object at all,
@@ -1262,7 +1236,6 @@ public class MainActivity extends Activity {
                 MainActivity.this.enqueueDownload(url, userAgent, contentDisposition, mimeType);
             }
         });
-        ensureNotifyChannel();
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
             @Override // android.webkit.WebViewClient
             public void onPageCommitVisible(WebView webView, String url) {

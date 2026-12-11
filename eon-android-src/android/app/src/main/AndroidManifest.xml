@@ -8,7 +8,6 @@
          MANAGE_EXTERNAL_STORAGE), overlay windows, usage stats and battery-optimisation exemption stay absent
          for the same reason, and the last four get an app rejected. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
 <application
         android:allowBackup="true"
