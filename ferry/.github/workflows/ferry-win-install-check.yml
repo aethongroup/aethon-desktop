@@ -58,8 +58,18 @@ jobs:
           # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
           # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            "  running: $Exe $Arguments"
             $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
             if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              # Which of the two is waiting - the installer or the launcher - is the difference between
+              # a product defect that bites any unattended deployment and a harness problem of ours.
+              # So say what the process is doing rather than only that it did not finish.
+              try { $p.Refresh() } catch {}
+              "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
+              $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
+              foreach ($k in $kids) { "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
+              $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
+              foreach ($a in $all) { "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
               try { $p.Kill() } catch {}
               return "timeout after $LimitSeconds s"
             }
@@ -132,8 +142,18 @@ jobs:
           # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
           # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            "  running: $Exe $Arguments"
             $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
             if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              # Which of the two is waiting - the installer or the launcher - is the difference between
+              # a product defect that bites any unattended deployment and a harness problem of ours.
+              # So say what the process is doing rather than only that it did not finish.
+              try { $p.Refresh() } catch {}
+              "  HUNG: pid $($p.Id) responding=$($p.Responding) window='$($p.MainWindowTitle)' threads=$($p.Threads.Count)"
+              $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
+              foreach ($k in $kids) { "  HUNG child: $($k.ProcessId) $($k.Name) $($k.CommandLine)" }
+              $all = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ferry|Un_A|Au_|nsis|elevate' }
+              foreach ($a in $all) { "  HUNG related process: $($a.ProcessName) pid=$($a.Id) responding=$($a.Responding) title='$($a.MainWindowTitle)'" }
               try { $p.Kill() } catch {}
               return "timeout after $LimitSeconds s"
             }
@@ -141,6 +161,7 @@ jobs:
           }
           $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
           # a folder it can write, named by the caller
+          "shape A: /S into a writable folder named by the caller"
           $ok = Join-Path $env:TEMP 'ferry-silent-ok'
           $codeOk = Invoke-Installer $exe "/S /D=$ok" 240
           "into a writable folder: $codeOk"
@@ -148,6 +169,7 @@ jobs:
           "  ferry.exe there: $landed"
           if ($codeOk -ne '0' -or -not $landed) { throw "FAIL: /S /D into a writable folder did not install ($codeOk, exe there: $landed)" }
           # a folder a per-user install cannot write: it must refuse with 3, not exit 0 having done nothing
+          "shape B: /S /D into a folder a per-user install cannot write"
           $denied = 'C:\Program Files\FERRY-silent-check'
           $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
           "into Program Files: $codeDenied"
