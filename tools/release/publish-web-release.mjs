@@ -124,10 +124,11 @@ async function uploadAsset(uploadUrl, token, name, bytes) {
      other pair              -> a genuinely different build, and the upload replaces it.
    A release with no pair in its body is an old one, and there a different sha still refuses: the pair is
    not known, so the conservative answer is the one that cannot publish two builds under one name. */
-export function planAssets({ existing, assetName, wantSha, existingPair, wantPair }) {
+export function planAssets({ existing, assetName, wantSha, existingPair, wantPair, wantVersion }) {
   const remove = [];
   const why = [];
   let needZip = true;
+  let skip = '';
   const zip = existing.get(assetName);
   if (zip) {
     const have = String(zip.digest || '').replace(/^sha256:/, '');
@@ -135,8 +136,17 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
     const samePair = known && !!(wantPair && wantPair.build)
       && existingPair.build === wantPair.build && existingPair.server === wantPair.server;
     if (have && have === wantSha) needZip = false;
-    else why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'} and this build is ${wantSha}; a tag names one build, and replacing the bytes under an existing tag makes every hash recorded against it a lie - so nothing is replaced here. The tag carries the pair, so a different build or a different server is a different tag`);
-    void samePair; void known;
+    else if (have && samePair) {
+      /* Same build, same server, different bytes. Every file the id covers is identical by definition of
+         the id, so what differs is a file the id excludes - and the only one of those that moves on its own
+         is version.json, the label. A label may lag the app; it may not run ahead of it. So the web
+         download stays as it is, and the line names the version the tag actually carries, because
+         "nothing happened" is not the same statement as "the row is serving 1.10.12". */
+      const carried = (existingPair && existingPair.version) || 'not recorded';
+      needZip = false;
+      skip = `the tag already carries ${assetName} for build ${wantPair.build} server ${wantPair.server}, published as version ${carried}, and this deploy advertises ${wantVersion || 'no version'}. The two zips differ only in files the build id excludes - the label - so nothing is republished and nothing is replaced. The web row keeps serving ${carried} until a change to the tree moves the build id`;
+    } else why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'} and this build is ${wantSha}; a tag names one build, and replacing the bytes under an existing tag makes every hash recorded against it a lie - so nothing is replaced here. The tag carries the pair, so a different build or a different server is a different tag`);
+    void known;
   }
   for (const [name, a] of existing) {
     if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push({ id: a.id, name });
@@ -147,7 +157,8 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
      way to put different bytes under it is to delete it first - which is the replacement this guard now
      refuses outright. A tag that already carries a different zip is a tag that cannot be published to. */
   void needZip;
-  return { refuse: why.join('; '), remove, needZip };
+  /* A skip writes nothing, so it also removes nothing: a release that is being left alone is left alone. */
+  return { refuse: why.join('; '), remove: skip ? [] : remove, needZip, skip };
 }
 
 /* Every release, so a guard can look past the one tag it is about to write. Bounded on purpose: the
@@ -349,10 +360,18 @@ async function main() {
     existing: have, assetName, wantSha,
     existingPair: pairFromBody(release.body),
     wantPair: { build: 'v' + build, server: server || '' },
+    wantVersion: version,
   });
   if (plan.refuse) {
     console.log('[web-release] FAIL: ' + plan.refuse);
     process.exit(1);
+  }
+  /* The label moved and the tree did not. The tag already promises this build, so there is nothing to
+     publish: say which version the tag carries and stop, rather than replacing bytes under a tag that
+     already names them. */
+  if (plan.skip) {
+    console.log('[web-release] NOTHING TO REPUBLISH: ' + plan.skip);
+    return;
   }
   const sums = Buffer.from(`${wantSha}  ${assetName}\n`, 'utf8');
   /* Before anything is written: does another tag already promise this same pair with different bytes? */
@@ -458,24 +477,44 @@ async function selftest() {
      existingPair is what the tag's release body records. A worker-only change moves server and must be
      accepted as a different build, while one pair with two different byte streams must still refuse. */
   const wantPair = { build: 'v814', server: 'v72227a6' };
-  const samePair = { build: 'v814', server: 'v72227a6' };
+  const samePair = { build: 'v814', server: 'v72227a6', version: '1.10.12' };
   const olderServer = { build: 'v814', server: 'v0212d1c' };
   const noPair = { build: '', server: '' };
   const planCases = [
     ['a fresh tag uploads the zip', new Map(), noPair, true, 0, ''],
     ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), samePair, false, 0, ''],
-    ['one pair with two different byte streams refuses', new Map([asset(1, 'bb')]), samePair, true, 0, 'refuses'],
+    ['one pair with a moved label republishes nothing and names the version the tag carries', new Map([asset(1, 'bb')]), samePair, false, 0, ''],
     ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), samePair, true, 0, 'refuses'],
     ['a moved server is a different tag, so this tag is left alone', new Map([asset(1, 'bb')]), olderServer, true, 0, 'refuses'],
     ['an old release with no recorded pair still refuses different bytes', new Map([asset(1, 'bb')]), noPair, true, 0, 'refuses'],
     ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), noPair, true, 1, ''],
   ];
   for (const [name, existing, existingPair, needZip, removeCount, refuse] of planCases) {
-    const got = planAssets({ existing, assetName: A, wantSha: 'aa', existingPair, wantPair });
-    const ok = got.needZip === needZip && got.remove.length === removeCount &&
+    const got = planAssets({
+      existing, assetName: A, wantSha: 'aa', existingPair, wantPair,
+      wantVersion: '1.10.13',
+    });
+    /* A refusal and a skip are different outcomes and both must write nothing. The skip must also name
+       the version the tag carries and the one this deploy advertises, or the run says "nothing happened"
+       without saying what the web row is serving. */
+    const wrote = got.needZip || got.remove.length > 0;
+    const names = !got.skip || (got.skip.includes('version 1.10.12') && got.skip.includes('advertises 1.10.13'));
+    const ok = got.needZip === needZip && got.remove.length === removeCount && names &&
       (refuse ? got.refuse.length > 0 : got.refuse === '');
     if (!ok) failed++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> upload ${got.needZip} remove ${got.remove.length} refuse "${got.refuse}"`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> upload ${got.needZip} remove ${got.remove.length} refuse "${got.refuse}" skip "${got.skip}"`);
+  }
+  /* The tag's body has no version, so the skip cannot name one: it must say so rather than print a blank
+     where a version goes. */
+  {
+    const got = planAssets({
+      existing: new Map([asset(1, 'bb')]), assetName: A, wantSha: 'aa',
+      existingPair: { build: 'v814', server: 'v72227a6', version: '' },
+      wantPair, wantVersion: '1.10.13',
+    });
+    const ok = got.skip.includes('not recorded') && got.skip.includes('advertises 1.10.13') && !got.needZip && got.remove.length === 0;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  a tag whose body records no version says "not recorded" -> "${got.skip}"`);
   }
   /* The same pair under two names. planAssets cannot see this because it only ever reads the tag it is
      about to write; the real shape of the 9 December fault is the first case below - an older tag with no
