@@ -73,8 +73,6 @@ hub-aethon4.yml:linux
 hub-aethon5.yml:build
 hub-aethon5.yml:linux
 ident-android.yml:build
-ident-desk-2224.yml:build
-ident-desk-2224.yml:linux
 ident-desktop-release.yml:build
 ident-desktop-release.yml:linux
 installer-all.yml:build

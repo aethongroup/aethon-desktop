@@ -1,4 +1,13 @@
-name: AETHON Setup Styled release IDENT desktop 2.2.16
+name: AETHON Setup Styled release IDENT desktop 2.2.24
+# The file name is historical: this desk was cut for 2.2.16 and has carried the IDENT Windows gate since.
+# It now cuts 2.2.24, because 2.2.24 is what sentrix-desk-src/package.json declares and the only version
+# with a CHANGELOG entry in both languages - a 2.2.16 build had no entry in any tree, so its What's new
+# screen led with 2.2.13. ident-desk-2224.yml claimed the tag ident-v2.2.24 as well and was deleted in the
+# same change: it carried none of the setup-kit work below (no kit pin, no NSIS template guard, no
+# --classify, no aethon-dform marker, no space-path assertion, no refusal steps), it last ran on
+# 2026-12-09 with three failures, and had it run again it would have published a 2.2.24 with none of
+# that. One tag, one workflow. The file name stays because renaming it would split the run history that
+# every proof in this gate lives in.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -38,7 +47,7 @@ jobs:
       matrix:
         include:
           - p: IDENT
-            ver: 2.2.16
+            ver: 2.2.24
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -1125,7 +1134,18 @@ jobs:
             console.log('version: '+JSON.stringify(ver));
             if(!ver||ver.version!=='${{ matrix.ver }}')fail('engine version wrong');
             const ch=await A.ev('fetch("/api/changelog").then(r=>r.json())');
-            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='${{ matrix.ver }}')fail('changelog missing 2.2.16');
+            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='${{ matrix.ver }}')fail('changelog missing 2.2.24');
+            console.log('changelog top: '+(ch&&ch.entries&&ch.entries[0]?ch.entries[0].version+' items='+ch.entries[0].items.length:'none'));
+            // The 2.2.13 entry kept the retired company name in its Arabic line while main had already
+            // changed it, and the app reads CHANGELOG.md at runtime, so a customer's What's new screen
+            // would have shown the old name. Read it back through the app's own endpoint, not off disk.
+            // Compared by code point so this file carries no Arabic of its own.
+            const e13=(ch&&ch.entries||[]).find(e=>e.version==='2.2.13');
+            if(!e13)fail('the changelog has no 2.2.13 entry, so the retired-name check has nothing to read');
+            const ar13=String((e13.items[0]||{}).ar||'');
+            console.log('changelog 2.2.13 ar: '+ar13.slice(0,140));
+            if(!ar13)fail('the 2.2.13 changelog entry has no Arabic line to read');
+            if(ar13.indexOf('\u0633\u064a\u0646\u062a\u0631\u0643\u0633')>=0)fail('the 2.2.13 Arabic line still names the retired company: '+ar13.slice(0,140));
             const fb=await A.ev('fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"idea",message:"gate probe message"})}).then(r=>r.status)');
             console.log('feedback endpoint status: '+fb);
             if(fb===404)fail('feedback endpoint missing');
@@ -1136,9 +1156,9 @@ jobs:
             if(body0<200)fail('console did not render');
             await A.ev('(function(){var as=document.querySelectorAll("a");for(var i=0;i<as.length;i++){if(as[i].textContent.indexOf("What")>=0){as[i].click();return 1}}return 0})()');
             await sleep(1500);
-            const wn=await A.ev('document.body.innerText.indexOf("2.2.16")>=0');
+            const wn=await A.ev('document.body.innerText.indexOf("2.2.24")>=0');
             await A.shot('a1-whatsnew');
-            if(!wn)fail('Whats new modal did not open with 2.2.16');
+            if(!wn)fail('Whats new modal did not open with 2.2.24');
             await A.ev('(function(){var bs=document.querySelectorAll("button");for(var i=0;i<bs.length;i++){if(bs[i].textContent.trim()==="Close"){bs[i].click();return 1}}return 0})()');
             const wf=await A.ev('fetch("/api/workflows",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"GateCheck",graph:{nodes:[{id:"t",type:"trigger.manual",ui:{x:20,y:20}},{id:"s",type:"logic.set",params:{values:{gate:"ok"}},ui:{x:220,y:20}}],edges:[{from:"t",to:"s"}]}})}).then(r=>r.json())');
             const wid=wf.id||(wf.workflow&&wf.workflow.id);
@@ -1237,7 +1257,7 @@ jobs:
             let bad=[];
             if(api!=='object')bad.push('aethonUpdater bridge missing');
             if(chk.available)bad.push('check says a newer version exists than the installed one');
-            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 2.2.16: '+JSON.stringify(chk));
+            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 2.2.24: '+JSON.stringify(chk));
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
@@ -1344,7 +1364,7 @@ jobs:
       matrix:
         include:
           - p: IDENT
-            ver: 2.2.16
+            ver: 2.2.24
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1409,8 +1429,8 @@ jobs:
       matrix:
         include:
           - p: IDENT
-            tag: ident-v2.2.16
-            ver: 2.2.16
+            tag: ident-v2.2.24
+            ver: 2.2.24
     permissions:
       contents: write
     steps:
@@ -1468,7 +1488,7 @@ jobs:
           # test an install over the last Sentrix build, and a re-run of this workflow needs it to exist.
           for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v2.2.16: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine."
+          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v2.2.24: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine."
       - name: Probe - prove this run published nothing
         if: ${{ inputs.probe_only }}
         env:
