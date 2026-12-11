@@ -26465,6 +26465,1419 @@
    ]
   },
   {
+   "id": "hubspot",
+   "name": "HubSpot",
+   "category": "crm",
+   "auth": "oauth2",
+   "licence": {
+    "declared": false
+   },
+   "from": "hubspot catalogue https://api.hubapi.com/public/api/spec/v1/specs",
+   "specs": 20,
+   "operations": [
+    {
+     "id": "hubspot.crm.get-crm-schemas-2027-03-beta-objects-objecttypeid-properties",
+     "name": "List properties",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie",
+     "name": "Create property",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-2",
+     "name": "Batch archive properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-3",
+     "name": "Batch create properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-4",
+     "name": "Batch purge properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/purge"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-5",
+     "name": "Batch read properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-6",
+     "name": "Batch restore properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/restore"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-schemas-2027-03-beta-objects-objecttypeid-propertie-7",
+     "name": "Batch update properties",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-schemas-2027-03-beta-objects-objecttypeid-properties-2",
+     "name": "Resolve externally sourced options",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/option-sources/{optionSource}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-schemas-2027-03-beta-objects-objecttypeid-properties-3",
+     "name": "Retrieve property",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/{propertyName}"
+     }
+    },
+    {
+     "id": "hubspot.crm.patch-crm-schemas-2027-03-beta-objects-objecttypeid-properti",
+     "name": "Update property",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/{propertyName}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-schemas-2027-03-beta-objects-objecttypeid-propert",
+     "name": "Delete property",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/schemas/2027-03-beta/objects/{objectTypeId}/properties/{propertyName}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-payment-links-2026-09-payment-links",
+     "name": "Retrieve all payment links",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/payment-links/2026-09/payment-links"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-payment-links-2026-09-payment-links",
+     "name": "Create a payment link",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/payment-links/2026-09/payment-links"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-payment-links-2026-09-payment-links-paymentlink",
+     "name": "Retrieve payment link",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/payment-links/2026-09/payment-links/{paymentLinkId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.patch-commerce-payment-links-2026-09-payment-links-paymentli",
+     "name": "Update a payment link",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/commerce/payment-links/2026-09/payment-links/{paymentLinkId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.delete-commerce-payment-links-2026-09-payment-links-paymentl",
+     "name": "Delete a payment link",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/commerce/payment-links/2026-09/payment-links/{paymentLinkId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid",
+     "name": "Retrieve custom action definitions",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.post-automation-actions-2026-03-appid",
+     "name": "Create a new custom action definition",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid",
+     "name": "Retrieve a custom action definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.patch-automation-actions-2026-03-appid-definitionid",
+     "name": "Update an existing action definition",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.delete-automation-actions-2026-03-appid-definitionid",
+     "name": "Delete an action definition",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-functions",
+     "name": "Retrieve functions for a given definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-functions-",
+     "name": "Retrieve functions by a type for a given definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}"
+     }
+    },
+    {
+     "id": "hubspot.automation.put-automation-actions-2026-03-appid-definitionid-functions-",
+     "name": "Insert a function for a definition",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}"
+     }
+    },
+    {
+     "id": "hubspot.automation.delete-automation-actions-2026-03-appid-definitionid-functio",
+     "name": "Delete a function for a definition",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-functions--2",
+     "name": "Retrieve a function from a given definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}/{functionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.put-automation-actions-2026-03-appid-definitionid-functions--2",
+     "name": "Update a function for a definition",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}/{functionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.delete-automation-actions-2026-03-appid-definitionid-functio-2",
+     "name": "Archive a function for a definition",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/functions/{functionType}/{functionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-requires-o",
+     "name": "Retrieve the object requirement status for a custom action definition.",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/requires-object"
+     }
+    },
+    {
+     "id": "hubspot.automation.post-automation-actions-2026-03-appid-definitionid-requires-",
+     "name": "Set the object requirement for a custom action definition.",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/requires-object"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-revisions",
+     "name": "Retrieve revisions for a given definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/revisions"
+     }
+    },
+    {
+     "id": "hubspot.automation.get-automation-actions-2026-03-appid-definitionid-revisions-",
+     "name": "Retrieve a specific revision of a definition",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/automation/actions/2026-03/{appId}/{definitionId}/revisions/{revisionId}"
+     }
+    },
+    {
+     "id": "hubspot.automation.post-automation-actions-callbacks-2026-03-complete",
+     "name": "Complete a batch of callbacks",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/automation/actions/callbacks/2026-03/complete"
+     }
+    },
+    {
+     "id": "hubspot.automation.post-automation-actions-callbacks-2026-03-callbackid-complet",
+     "name": "Completes a callback",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/automation/actions/callbacks/2026-03/{callbackId}/complete"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-batch-earliest-co",
+     "name": "Retrieve Batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/batch/earliest/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-batch-latest-coun",
+     "name": "Retrieve latest batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/batch/latest/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.post-webhooks-journal-journal-local-2026-03-batch-read",
+     "name": "Batch read",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-batch-offset-next",
+     "name": "Retrieve batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/batch/{offset}/next/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-earliest",
+     "name": "Retrieve earliest",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/earliest"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-latest",
+     "name": "Retrieve latest journal",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/latest"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-offset-offset-nex",
+     "name": "Retrieve Next Batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/offset/{offset}/next"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-local-2026-03-status-statusid",
+     "name": "Retrieve status",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal-local/2026-03/status/{statusId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-batch-earliest-count",
+     "name": "Retrieve Batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/batch/earliest/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-batch-latest-count",
+     "name": "Retrieve latest batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/batch/latest/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.post-webhooks-journal-journal-2026-03-batch-read",
+     "name": "Batch read",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-batch-offset-next-count",
+     "name": "Fetch Batch Entries",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/batch/{offset}/next/{count}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-earliest",
+     "name": "Retrieve earliest",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/earliest"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-latest",
+     "name": "Retrieve latest journal",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/latest"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-offset-offset-next",
+     "name": "Retrieve Next Batch",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/offset/{offset}/next"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-journal-2026-03-status-statusid",
+     "name": "Retrieve status",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/journal/2026-03/status/{statusId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.post-webhooks-journal-snapshots-2026-03-crm",
+     "name": "Create Snapshot",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/webhooks-journal/snapshots/2026-03/crm"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-subscriptions-2026-03",
+     "name": "Get Existing Subscriptions",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.post-webhooks-journal-subscriptions-2026-03",
+     "name": "Upsert Subscription",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.post-webhooks-journal-subscriptions-2026-03-filters",
+     "name": "Create Filter",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/filters"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-subscriptions-2026-03-filters-subscript",
+     "name": "Retrieve Filters",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/filters/subscription/{subscriptionId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-subscriptions-2026-03-filters-filterid",
+     "name": "Retrieve filter",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/filters/{filterId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.delete-webhooks-journal-subscriptions-2026-03-filters-filter",
+     "name": "Delete filter",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/filters/{filterId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.delete-webhooks-journal-subscriptions-2026-03-portals-portal",
+     "name": "Delete subscription",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/portals/{portalId}"
+     }
+    },
+    {
+     "id": "hubspot.webhooks.get-webhooks-journal-subscriptions-2026-03-subscriptionid",
+     "name": "Retrieve subscription",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/webhooks-journal/subscriptions/2026-03/{subscriptionId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2025-09-fees",
+     "name": "List",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees",
+     "name": "Create",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-batch-archive",
+     "name": "Archive a batch of fees by ID",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-batch-create",
+     "name": "Create a batch of fees",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-batch-read",
+     "name": "Read a batch of fees by internal ID, or unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-batch-update",
+     "name": "Update a batch of fees by internal ID, or unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-batch-upsert",
+     "name": "Create or update a batch of fees by unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/batch/upsert"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-fees-search",
+     "name": "Search for fees using specified criteria.",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/search"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2025-09-fees-feeid",
+     "name": "Read",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/{feeId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.patch-crm-objects-2025-09-fees-feeid",
+     "name": "Update",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/{feeId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-objects-2025-09-fees-feeid",
+     "name": "Archive",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/fees/{feeId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.put-crm-objects-2025-09-fromobjecttype-fromobjectid-associat",
+     "name": "put-/crm/objects/2025-09/{fromObjectType}/{fromObjectId}/associations/default/{toObjectTyp",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/{fromObjectType}/{fromObjectId}/associations/default/{toObjectType}/{toObjectId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.put-crm-objects-2025-09-objecttype-objectid-associations-too",
+     "name": "put-/crm/objects/2025-09/{objectType}/{objectId}/associations/{toObjectType}/{toObjectId}_",
+     "request": {
+      "method": "PUT",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/{objectType}/{objectId}/associations/{toObjectType}/{toObjectId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-objects-2025-09-objecttype-objectid-associations-",
+     "name": "delete-/crm/objects/2025-09/{objectType}/{objectId}/associations/{toObjectType}/{toObjectI",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/{objectType}/{objectId}/associations/{toObjectType}/{toObjectId}"
+     }
+    },
+    {
+     "id": "hubspot.account.get-account-info-v3-activity-audit-logs",
+     "name": "Retrieve audit logs",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/account-info/v3/activity/audit-logs"
+     }
+    },
+    {
+     "id": "hubspot.account.get-account-info-v3-activity-login",
+     "name": "Retrieve login activity",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/account-info/v3/activity/login"
+     }
+    },
+    {
+     "id": "hubspot.account.get-account-info-v3-activity-security",
+     "name": "Retrieve security history",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/account-info/v3/activity/security"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-collector-graphql-2027-03-beta",
+     "name": "Execute GraphQL",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/collector/graphql/2027-03-beta"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2026-03-0-410",
+     "name": "Retrieve courses",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410",
+     "name": "Create a course",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-batch-archive",
+     "name": "Batch archive courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-batch-create",
+     "name": "Batch create courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-batch-read",
+     "name": "Batch retrieve courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-batch-update",
+     "name": "Batch update courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-batch-upsert",
+     "name": "Upsert courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/batch/upsert"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-0-410-search",
+     "name": "Search for courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/search"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2026-03-0-410-courseid",
+     "name": "Retrieve a course",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/{courseId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.patch-crm-objects-2026-03-0-410-courseid",
+     "name": "Update a course",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/{courseId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-objects-2026-03-0-410-courseid",
+     "name": "Archive a course",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/0-410/{courseId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2026-03-courses-merge",
+     "name": "Merge two courses",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2026-03/courses/merge"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-payments-subscriptions-v1-subscriptions-crm-objectid-ca",
+     "name": "Cancel a subscription",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/payments-subscriptions/v1/subscriptions/crm/{objectId}/cancel"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-payments-subscriptions-v1-subscriptions-crm-objectid-pa",
+     "name": "Pause a subscription",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/payments-subscriptions/v1/subscriptions/crm/{objectId}/pause"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-payments-subscriptions-v1-subscriptions-crm-objectid-un",
+     "name": "Unpause a subscription.",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/payments-subscriptions/v1/subscriptions/crm/{objectId}/unpause"
+     }
+    },
+    {
+     "id": "hubspot.account.get-account-info-2026-03-api-usage-daily-private-apps",
+     "name": "Retrieve private app daily API usage",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/account-info/2026-03/api-usage/daily/private-apps"
+     }
+    },
+    {
+     "id": "hubspot.account.get-account-info-2026-03-details",
+     "name": "Retrieve account details",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/account-info/2026-03/details"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-groups",
+     "name": "List groups",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/groups"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-prompt-runs-runuuid",
+     "name": "Retrieve prompt run",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/prompt-runs/{runUuid}"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-prompts",
+     "name": "List prompts",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/prompts"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-prompts-promptid",
+     "name": "Retrieve prompt",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/prompts/{promptId}"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-prompts-promptid-runs",
+     "name": "List prompt runs",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/prompts/{promptId}/runs"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-recommendations",
+     "name": "List recommendations",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/recommendations"
+     }
+    },
+    {
+     "id": "hubspot.marketing.get-marketing-aeo-2026-09-beta-recommendations-recommendatio",
+     "name": "Retrieve recommendation",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/marketing/aeo/2026-09-beta/recommendations/{recommendationId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-v3-objects-contracts",
+     "name": "List",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/v3/objects/contracts"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-v3-objects-contracts-batch-read",
+     "name": "Read a batch of contracts by internal ID, or unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/v3/objects/contracts/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-v3-objects-contracts-contractid",
+     "name": "Read",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/v3/objects/contracts/{contractId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2025-09-0-420",
+     "name": "List",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420",
+     "name": "Create",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-batch-archive",
+     "name": "Archive a batch of listings by ID",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-batch-create",
+     "name": "Create a batch of listings",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-batch-read",
+     "name": "Read a batch of listings by internal ID, or unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-batch-update",
+     "name": "Update a batch of listings by internal ID, or unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-batch-upsert",
+     "name": "Create or update a batch of listings by unique property values",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/batch/upsert"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-objects-2025-09-0-420-search",
+     "name": "Search for listings using various criteria and filters.",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/search"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-objects-2025-09-0-420-listingid",
+     "name": "Read",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/{listingId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.patch-crm-objects-2025-09-0-420-listingid",
+     "name": "Update",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/{listingId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-objects-2025-09-0-420-listingid",
+     "name": "Archive",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/objects/2025-09/0-420/{listingId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-auto-associations-2027-03-beta-batch-upsert",
+     "name": "Batch upsert",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/auto-associations/2027-03-beta/batch/upsert"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-auto-associations-2027-03-beta-subjectobjecttype",
+     "name": "Retrieve Auto Association customization",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/auto-associations/2027-03-beta/{subjectObjectType}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-auto-associations-2027-03-beta-subjectobjecttype-def",
+     "name": "Retrieve Auto Association defaults",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/auto-associations/2027-03-beta/{subjectObjectType}/defaults"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-extensions-cards-dev-2026-03-sample-response",
+     "name": "Get sample card detail response",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/sample-response"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-extensions-cards-dev-2026-03-appid",
+     "name": "Get all cards",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-extensions-cards-dev-2026-03-appid",
+     "name": "Create a new card",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-extensions-cards-dev-2026-03-appid-views-migrate",
+     "name": "Migrate Card Views",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}/views/migrate"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-extensions-cards-dev-2026-03-appid-cardid",
+     "name": "Get a card.",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}/{cardId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.patch-crm-extensions-cards-dev-2026-03-appid-cardid",
+     "name": "Update a card",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}/{cardId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.delete-crm-extensions-cards-dev-2026-03-appid-cardid",
+     "name": "Delete a card",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/crm/extensions/cards-dev/2026-03/{appId}/{cardId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.post-crm-v3-exports-export-async",
+     "name": "Start an export",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/v3/exports/export/async"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-v3-exports-export-async-tasks-taskid-status",
+     "name": "Get the status of the export including the URL to download the file",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/v3/exports/export/async/tasks/{taskId}/status"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-crm-v3-exports-export-exportid",
+     "name": "Retrieve details of a specific export by its unique ID.",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/crm/v3/exports/export/{exportId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-price-books-2026-09-price-books",
+     "name": "Retrieve price books",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books",
+     "name": "Create price book",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-price-books-2026-09-price-books-pricebookid",
+     "name": "Retrieve price book",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.patch-commerce-price-books-2026-09-price-books-pricebookid",
+     "name": "Update price book",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.delete-commerce-price-books-2026-09-price-books-pricebookid",
+     "name": "Delete price book",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-ac",
+     "name": "Activate price book",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/activate"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-de",
+     "name": "Deactivate price book",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/deactivate"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-price-books-2026-09-price-books-pricebookid-ite",
+     "name": "List price book items",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-it",
+     "name": "Add price book items",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-it-2",
+     "name": "Batch archive price book items",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-it-3",
+     "name": "Batch create price book items",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-it-4",
+     "name": "Batch update price book items",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.commerce.get-commerce-price-books-2026-09-price-books-pricebookid-ite-2",
+     "name": "Retrieve price book item",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/{priceBookItemId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.patch-commerce-price-books-2026-09-price-books-pricebookid-i",
+     "name": "Update price book item",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/{priceBookItemId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.delete-commerce-price-books-2026-09-price-books-pricebookid-",
+     "name": "Delete price book item",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/items/{priceBookItemId}"
+     }
+    },
+    {
+     "id": "hubspot.commerce.post-commerce-price-books-2026-09-price-books-pricebookid-va",
+     "name": "Validate price book",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/commerce/price-books/2026-09/price-books/{priceBookId}/validate"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-blog-comments-2027-03-beta-comments",
+     "name": "Retrieve comments",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/blog-comments/2027-03-beta/comments"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-blog-comments-2027-03-beta-comments",
+     "name": "Create comment",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/blog-comments/2027-03-beta/comments"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-blog-comments-2027-03-beta-comments-commentid",
+     "name": "Retrieve comment",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/blog-comments/2027-03-beta/comments/{commentId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.patch-cms-blog-comments-2027-03-beta-comments-commentid",
+     "name": "Update comment",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/cms/blog-comments/2027-03-beta/comments/{commentId}"
+     }
+    },
+    {
+     "id": "hubspot.crm.get-notetaker-2026-09-conversation-recap-objecttypeid-object",
+     "name": "Retrieve conversation recap data",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/notetaker/2026-09/conversation/recap/{objectTypeId}/{objectId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-pages-2026-03-landing-pages",
+     "name": "Get all landing pages",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages",
+     "name": "Create a landing page",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-ab-test-create-variatio",
+     "name": "Create a new A/B test variation",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/ab-test/create-variation"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-ab-test-end",
+     "name": "End an active A/B test",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/ab-test/end"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-ab-test-rerun",
+     "name": "Rerun a previous A/B test",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/ab-test/rerun"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-batch-archive",
+     "name": "Delete landing pages",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-batch-create",
+     "name": "Create landing pages",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-batch-read",
+     "name": "Retrieve landing pages",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-batch-update",
+     "name": "Update landing pages",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-clone",
+     "name": "Clone a landing page",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/clone"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-pages-2026-03-landing-pages-folders",
+     "name": "Get all landing page folders",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders",
+     "name": "Create a landing page folder",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders-batch-archive",
+     "name": "Delete folders",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/batch/archive"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders-batch-create",
+     "name": "Create folders",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/batch/create"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders-batch-read",
+     "name": "Retrieve folders",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/batch/read"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders-batch-update",
+     "name": "Update folders",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/batch/update"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-pages-2026-03-landing-pages-folders-objectid",
+     "name": "Retrieve a landing page folder",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.patch-cms-pages-2026-03-landing-pages-folders-objectid",
+     "name": "Update a landing page folder",
+     "request": {
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.delete-cms-pages-2026-03-landing-pages-folders-objectid",
+     "name": "Delete a landing page folder",
+     "request": {
+      "method": "DELETE",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-pages-2026-03-landing-pages-folders-objectid-revisio",
+     "name": "Retrieves previous versions of a folder",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}/revisions"
+     }
+    },
+    {
+     "id": "hubspot.cms.get-cms-pages-2026-03-landing-pages-folders-objectid-revisio-2",
+     "name": "Retrieve a previous version of a folder",
+     "request": {
+      "method": "GET",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}/revisions/{revisionId}"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-folders-objectid-revisi",
+     "name": "Restore a previous version of a folder",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/folders/{objectId}/revisions/{revisionId}/restore"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-multi-language-attach-t",
+     "name": "Add a landing page to a multi-language group",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/multi-language/attach-to-lang-group"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-multi-language-create-l",
+     "name": "Create a new language variation",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/multi-language/create-language-variation"
+     }
+    },
+    {
+     "id": "hubspot.cms.post-cms-pages-2026-03-landing-pages-multi-language-detach-f",
+     "name": "Remove a landing page from a multi-language group",
+     "request": {
+      "method": "POST",
+      "url": "https://api.hubapi.com/cms/pages/2026-03/landing-pages/multi-language/detach-from-lang-group"
+     }
+    }
+   ]
+  },
+  {
    "id": "jirafe",
    "name": "Jirafe Events",
    "category": "marketing",

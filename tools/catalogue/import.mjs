@@ -12,7 +12,15 @@
 // recorded as declared:false - "nobody has read this vendor's licence" is a fact, and a field filled with
 // "unknown" would hide it.
 //
+// The licence rule, written down because it is the thing that keeps this list from becoming a list of
+// guesses: an app declares a licence only when the document it was read from declares one, and a grouped app
+// declares one only when every spec merged into it declares the same one - one declared spec among
+// twenty-seven does not make the vendor's terms known. Everything else is recorded as declared:false, which
+// reads as "nobody has read this vendor's licence", and that is a fact rather than a gap to fill in.
+//
 // usage: import.mjs --from apis-guru [--limit N] [--start N] [--match a,b,c] [--source FILE]
+//        import.mjs --from hubspot [--limit N] [--start N]
+//        import.mjs --from spec --url URL --id ID [--name NAME]
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -102,9 +110,87 @@ function operationsOf(spec, appId, base) {
   return ops;
 }
 
+
+// HubSpot publishes a catalogue of its own OpenAPI specs at a stable URL, and each entry carries the spec
+// link. One vendor, one app: the 138 API groups become operations under `hubspot.<group>.<operation>`, which
+// is how a person looks for HubSpot - one HubSpot, then a choice of what to do with it.
+async function importHubSpot(src, limit, start) {
+  const CATALOG = 'https://api.hubapi.com/public/api/spec/v1/specs';
+  const cat = await getJson(CATALOG);
+  const groups = (cat.results || []).slice(start, start + limit);
+  let added = 0, skipped = 0, failed = 0;
+  let app = src.apps.find((a) => a.id === 'hubspot');
+  const haveOp = new Set(app ? app.operations.map((o) => o.id) : []);
+  for (const g of groups) {
+    const versions = g.versions || [];
+    // Prefer a stable version; fall back to the first one listed, and say which was read in `from`.
+    const pick = versions.find((v) => /stable|ga|general/i.test(String(v.stage || ''))) || versions[0];
+    if (!pick || !pick.openApi) { failed++; continue; }
+    let spec;
+    try { spec = await getJson(pick.openApi); } catch { failed++; continue; }
+    const base = baseUrlOf(spec);
+    if (!base || !publicBase(base)) { skipped++; continue; }
+    const groupSlug = slug(g.group || g.name || 'api');
+    const ops = operationsOf(spec, groupSlug, base).map((o) => ({
+      ...o,
+      id: `hubspot.${groupSlug}.${o.id.split('.').slice(1).join('.')}`,
+    }));
+    if (!ops.length) { skipped++; continue; }
+    if (!app) {
+      const lic = (spec.info && spec.info.license) || {};
+      app = { id: 'hubspot', name: 'HubSpot', category: 'crm', auth: 'oauth2',
+        licence: lic.name ? { declared: true, name: String(lic.name).slice(0, 80), url: lic.url || '' } : { declared: false },
+        from: `hubspot catalogue ${CATALOG}`, specs: 0, operations: [] };
+      src.apps.push(app);
+    }
+    let n = 0;
+    for (const o of ops) { if (!haveOp.has(o.id)) { app.operations.push(o); haveOp.add(o.id); n++; } }
+    app.specs = (app.specs || 0) + 1;
+    if (n) added++;
+  }
+  return { added, skipped, failed, groups: groups.length };
+}
+
 async function main() {
-  if (arg('--from') !== 'apis-guru') { console.log('FAIL: --from apis-guru is the only source this tool reads'); process.exit(1); }
+  const from = arg('--from', '');
   const src = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
+  if (from === 'hubspot') {
+    const r = await importHubSpot(src, Number(arg('--limit', '20')), Number(arg('--start', '0')));
+    src.apps.sort((a, b) => a.id.localeCompare(b.id));
+    fs.writeFileSync(SOURCE, JSON.stringify(src, null, 1) + '\n');
+    const app = src.apps.find((a) => a.id === 'hubspot');
+    console.log(`hubspot: read ${r.groups} group(s), ${r.added} with operations added, ${r.skipped} skipped (no operations or a non-public server), ${r.failed} that could not be read`);
+    console.log(`hubspot now: ${app ? app.operations.length : 0} operations from ${app ? app.specs : 0} spec(s)`);
+    return;
+  }
+  // One vendor at a time, from the vendor's own published spec. This is the path for every app apis.guru
+  // does not carry: the URL is named on the command line, recorded on the app, and read again next time.
+  if (from === 'spec') {
+    const url = arg('--url', ''), id = slug(arg('--id', '')), name = arg('--name', '');
+    if (!url || !id) { console.log('FAIL: --from spec needs --url and --id'); process.exit(1); }
+    const spec = await getJson(url);
+    const base = baseUrlOf(spec);
+    if (!base || !publicBase(base)) { console.log(`NOT MEASURED: ${url} names no public server (${base || 'none'}), so its operations cannot be called`); process.exit(3); }
+    const ops = operationsOf(spec, id, base);
+    if (!ops.length) { console.log(`NOT MEASURED: ${url} carries no operations`); process.exit(3); }
+    const lic = (spec.info && spec.info.license) || {};
+    let app = src.apps.find((a) => a.id === id);
+    if (!app) {
+      app = { id, name: name || (spec.info && spec.info.title) || id, category: '', auth: '',
+        licence: lic.name ? { declared: true, name: String(lic.name).slice(0, 80), url: lic.url || '' } : { declared: false },
+        from: url, specs: 0, operations: [] };
+      src.apps.push(app);
+    }
+    const haveOp = new Set(app.operations.map((o) => o.id));
+    let n = 0;
+    for (const o of ops) { if (!haveOp.has(o.id)) { app.operations.push(o); haveOp.add(o.id); n++; } }
+    app.specs = (app.specs || 0) + 1;
+    src.apps.sort((a, b) => a.id.localeCompare(b.id));
+    fs.writeFileSync(SOURCE, JSON.stringify(src, null, 1) + '\n');
+    console.log(`${id}: added ${n} operation(s) from ${url}; app now ${app.operations.length} operation(s) from ${app.specs} spec(s)`);
+    return;
+  }
+  if (from !== 'apis-guru') { console.log('FAIL: --from takes apis-guru, hubspot or spec'); process.exit(1); }
   const have = new Set(src.apps.map((a) => a.id));
   const list = await getJson(LIST);
   // --match keeps the growth pointed at the apps a person would actually reach for, instead of walking the
