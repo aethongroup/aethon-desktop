@@ -111,7 +111,16 @@ EOF
     STATEDIR="$dir" ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --settle 0 >"$dir/out" 2>&1
     local got=$?
     total=$((total+1))
-    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS $name (exit $got)"; else echo "FAIL $name: exit $got, wanted $want"; sed -n '1,6p' "$dir/out"; fi
+    # One line per verdict, labelled as a self-test result: a case that passes and a case that fails are
+    # two different assertions, and the coverage record counts assertion lines - so they are not written
+    # on the same line, where only the failing half was visible to it.
+    if [ "$got" = "$want" ]; then
+      ok=$((ok+1))
+      echo "PASS self-test: $name (exit $got)"
+    else
+      echo "FAIL self-test: $name: exit $got, wanted $want"
+      sed -n '1,6p' "$dir/out"
+    fi
   }
   run "installs, starts and is in front" 0 'case "$1" in
   install) echo "Performing Streamed Install"; echo "Success" ;;
@@ -166,6 +175,28 @@ case "$1" in
   shell) case "$2" in
            pm) echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
            dumpsys) case "$3" in package) echo "    versionCode=20" ;; esac ;;
+         esac ;;
+esac'
+  # The downgrade refusal, reached without the removal: a package can be absent from `pm path` and still be
+  # carried for another user, and `install -r` then reports the downgrade. The gate has to name the conflict
+  # between two builds of the lane, not call it a device state to clear.
+  run "the removal found nothing and the install still reports a downgrade" 1 'case "$1" in
+  install) echo "Performing Streamed Install"; echo "adb: failed to install app.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 18 is older than current 20]"; exit 1 ;;
+  shell) case "$2" in pm) ;; esac ;;
+esac'
+  # A package that installs and resolves no launchable activity is not a build that opens. Nothing after
+  # this point can measure anything, so the gate stops here and says which of the two it saw.
+  run "installs but the device resolves no launchable activity" 1 'case "$1" in
+  install) echo "Success" ;;
+  shell) case "$2" in pm) ;; cmd) ;; esac ;;
+esac'
+  # A start that does not report Status: ok did not start, even when it prints no error.
+  run "starts but does not report Status: ok" 1 'case "$1" in
+  install) echo "Success" ;;
+  shell) case "$2" in
+           pm) ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: timeout" ;;
          esac ;;
 esac'
   echo "self-test: $ok/$total"
