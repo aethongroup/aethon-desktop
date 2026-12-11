@@ -33,7 +33,10 @@ const newest = (prefix) => REL.filter((r) => !r.draft && !r.prerelease && String
 const OSFAM = { windows: 'desktop-v', linux: 'desktop-v', 'linux-deb': 'desktop-v', mac: 'desktop-v', 'mac-intel': 'desktop-v', android: 'android-v' };
 function releaseAsset(p, os, fallback) {
   const fam = (OSFAM[os] || 'desktop-v');
-  const rel = newest(`${p}-${fam}`) || newest(fallback ? String(fallback).split('-v')[0] + '-' + fam : '');
+  /* No fallback to newest('') - an empty prefix matches every release in the repo, which is how the
+     first version of this assertion blamed FORGE's installer on STASH and orion-sim. A product with no
+     release of that kind simply has nothing to assert. */
+  const rel = newest(`${p}-${fam}`);
   if (!rel) return null;
   const want = { windows: /\.exe$/i, linux: /\.AppImage$/i, 'linux-deb': /\.deb$/i, mac: /arm64\.dmg$/i, 'mac-intel': /x64\.dmg$/i, android: /\.apk$/i }[os];
   const a = (rel.assets || []).find((x) => want && want.test(x.name));
@@ -71,6 +74,23 @@ for (const [p, v] of Object.entries(feed.products)) {
     rows.push({ p, os, expected: ref.size, served, sizeOk, shaOk, sha, want: ref.digest, refTag: ref.tag, feedTag: f.tag, ms: Date.now() - t0, err });
   }
 }
+/* Missing is not the same as wrong. The loop above walks the rows the feed has, so a product whose
+   newest release carries an installer and whose row has been withdrawn - withheld, or dropped - has no
+   route left to check and the sweep says clean. On 2026-12-11 that blindness covered FORGE desktop
+   disappearing from the live download page for half an hour. So every product whose newest release
+   carries an asset for a platform must appear as a build row in the feed, or it is named here. */
+const missing = [];
+for (const [p, v] of Object.entries(feed.products)) {
+  for (const os of ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android']) {
+    const ref = releaseAsset(p, os, null);
+    if (!ref) continue;
+    const row = (v.platforms || {})[os];
+    if (!row) {
+      const why = (v.unavailable || {})[os] || {};
+      missing.push(`${p}/${os}: the newest release ${ref.tag} carries ${ref.name}, and the feed has no build row (${why.code || why.status || 'no reason given'})`);
+    }
+  }
+}
 const w = (s, n) => String(s ?? '-').padEnd(n).slice(0, n);
 console.log(`${w('product',12)}${w('os',11)}${w('newest release',26)}${w('served bytes',14)}${w('asset bytes',14)}${w('size',7)}${HASH ? w('sha256', 10) : ''}ms`);
 let bad = 0;
@@ -81,4 +101,8 @@ for (const r of rows) {
   console.log(`${w(r.p,12)}${w(r.os,11)}${w(relcol,26)}${w(verdict,16)}${w(r.served,14)}${w(r.expected,14)}${w(r.sizeOk ? 'ok' : 'DIFF',7)}${HASH ? w(r.shaOk === null ? '-' : (r.shaOk ? 'match' : 'DIFF'), 10) : ''}${r.ms}`);
 }
 console.log(`\n${rows.length} route(s) read, ${bad} serving bytes that are not the asset the release list names`);
-process.exit(bad ? 1 : 0);
+if (missing.length) {
+  console.log(`\nMISSING ROWS: ${missing.length} platform(s) whose newest release carries an installer the feed does not offer:`);
+  for (const m of missing) console.log('  ' + m);
+}
+process.exit(bad || missing.length ? 1 : 0);
