@@ -1,1 +1,0 @@
-tools/release/alhayat-open-proof.sh: line 70: adb: command not found

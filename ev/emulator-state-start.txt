@@ -1,3 +1,0 @@
-anr=0
-kill=0
-tile=0
