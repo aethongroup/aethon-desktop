@@ -44,8 +44,8 @@ jobs:
     env:
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '862971365'
-      KIT_SHA_PIN: 'eb2680b05b94e7b8c9174da616319fc34356eb80b13c0b22d801c04946e99d91'
+      KIT_ASSET_PIN: '863152990'
+      KIT_SHA_PIN: '1e4de58a1b4653b17509b11ca10fb8490eb3ebdf128e388a90ebba864944c3d9'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,12 +124,30 @@ jobs:
           # instrument must say so, not disappear into a shell error.
           test -f gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out ($(git rev-parse HEAD)), so the NSIS template is unguarded and this build must not proceed"; exit 1; }
           bash gate-common/nsis-template-guard.sh work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+          # Which /D form this payload parses, written into the payload itself as a version key so the setup
+          # host can read it back before it installs. The value comes from the template this run resolved,
+          # not from the version string npm was asked for, and a template that carries neither form is a
+          # failure here rather than a default somewhere else.
+          form=$(bash gate-common/nsis-template-guard.sh --classify work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh) || {
+            echo "FAIL: the guard could not say which /D form this payload parses, so this payload must not be built with a form nobody established"; exit 1; }
+          echo "payload /D form: $form"
+          mkdir -p work/build
+          printf 'VIAddVersionKey /LANG=1033 "Comments" "aethon-dform=%s"\r\n' "$form" > work/build/dform.nsh
+          cat work/build/dform.nsh
           ok=0
           for a in 1 2 3; do if (cd work && npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
           # A failed build used to pass here because any .exe in dist satisfied the check, and the
           # run then carried a stale payload to the install steps and reported their failure as the
           # fault. The build either produced the installer or this step fails.
           if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
+          # The setup host refuses a payload that does not declare its /D form, so a payload built without
+          # the marker would fail at the person's install instead of here. Read the built file, not the plan.
+          comments=$(powershell.exe -NoProfile -Command "(Get-Item 'work/dist/${{ matrix.p }}-Payload.exe').VersionInfo.Comments" | tr -d '\r')
+          echo "payload version Comments: [$comments]"
+          case "$comments" in
+            *aethon-dform=$form*) echo "payload declares aethon-dform=$form" ;;
+            *) echo "FAIL: the payload's version Comments do not declare aethon-dform=$form (got [$comments]) - the setup host would refuse this installer by name"; exit 1 ;;
+          esac
           test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
           psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
           echo "payload bytes: $psize"
@@ -372,6 +390,70 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: Install into a folder with a space in its name
+        shell: pwsh
+        run: |
+          # The unquoted /D form is only right because NSIS takes everything after /D= to the end of the line,
+          # spaces included. That is exactly what a quoted form loses on a 26.12.0+ payload, and what the old
+          # StdUtils form got wrong the other way. So the folder under test has a space in it, and the check
+          # reads the folder that would exist if the path had been cut at the space.
+          $dir = "$env:RUNNER_TEMP\ident space 1"
+          $cut = "$env:RUNNER_TEMP\ident"
+          Remove-Item $dir,$cut -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
+          $env:AETHON_SETUP_SHOTS = "$PWD\evidence\space"
+          $env:AETHON_SETUP_DIR = $dir
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "the installer never ended: still running after 180 s" }
+          $hlog = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "" }
+          Write-Host $hlog
+          $form = if ($hlog -match 'payload dform (\S+)') { $Matches[1] } else { '<none>' }
+          $passed = if ($hlog -match 'payload args ([^\r\n]+)') { $Matches[1] } else { '<none>' }
+          Write-Host ("payload form the host read: {0}" -f $form)
+          Write-Host ("arguments the host passed: {0}" -f $passed)
+          if ($form -ne 'raw') { throw "the payload did not declare aethon-dform=raw, so this proves nothing about the unquoted form (host read '$form')" }
+          if ($passed -match '"') { throw "the host passed a quoted /D to a payload that parses /D itself: $passed" }
+          if (-not (Test-Path "$dir\${{ matrix.p }}.exe")) { throw "no exe in the folder with a space in its name ($dir), exit $($p.ExitCode)" }
+          if (Test-Path $cut) { throw "the install landed in $cut, so the path was cut at the space" }
+          Write-Host ("installed into a folder with a space: {0}, exit {1}" -f $dir, $p.ExitCode)
+
+      - name: The host refuses a payload it cannot identify
+        shell: pwsh
+        run: |
+          # The failure path is the one that will run in the field, so it is proved here rather than assumed.
+          # The payload is an exe with no aethon-dform marker: the host must refuse by name before it writes
+          # anything, in the language the wizard was driven in, and leave no folder behind.
+          if (Test-Path host-nomarker) { Remove-Item host-nomarker -Recurse -Force }
+          Copy-Item host -Destination host-nomarker -Recurse -Force
+          Copy-Item "host-nomarker\out1\AethonSetup.exe" "host-nomarker\res\payload.exe" -Force
+          Push-Location host-nomarker
+          dotnet build -c Release -o out2 2>&1 | Select-Object -Last 6 | Write-Host
+          Pop-Location
+          $exe = "host-nomarker\out2\AethonSetup.exe"
+          if (-not (Test-Path $exe)) { throw "the unmarked-payload host did not build at $exe, so nothing was proved about the refusal" }
+          $marker = (Get-Item $exe).VersionInfo.Comments
+          Write-Host ("payload Comments in the refusal build: [{0}]" -f $marker)
+          $dir = "$env:RUNNER_TEMP\refuse1"
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
+          $env:AETHON_SETUP_SHOTS = "$PWD\evidence\refuse"
+          $env:AETHON_SETUP_DIR = $dir
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $p = Start-Process -FilePath (Resolve-Path $exe) -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "the host never ended on a payload it cannot identify - a refusal that hangs is not a refusal" }
+          $hlog = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "" }
+          Write-Host $hlog
+          if ($hlog -notmatch 'refuse payload-form-unknown') { throw "the host did not refuse by name: the log has no 'refuse payload-form-unknown' line" }
+          if ($p.ExitCode -ne 1) { throw "the refusal exited $($p.ExitCode), not 1" }
+          if (Test-Path $dir) { throw "the host refused and still created $dir" }
+          Get-ChildItem "$PWD\evidence\refuse" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("refusal screenshot: {0} {1} bytes" -f $_.Name, $_.Length) }
+          Write-Host "refused by name, exit 1, nothing written"
+
       - name: The wizard's failure branch - a folder check that cannot answer ends the run, it does not hang
         # Runs even when an earlier step failed, as long as the setup host was built. This is the branch nobody has
         # watched execute: it was skipped in every run so far because the three-run loop failed first, and a branch
