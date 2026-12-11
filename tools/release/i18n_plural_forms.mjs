@@ -143,6 +143,42 @@ export function checkIcu(code, sourceValue, localeValue) {
   return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue ?? '').slice(0, 40) };
 }
 
+/* Everything wrong with the count strings on the SOURCE side, in one place, because the gate prints it and the
+ * census counts it and two copies of this rule would disagree within a week. Takes the source entries and the
+ * locale codes the product ships, and returns the defects with the reason each one is a defect. */
+export function sourceCountDefects(entries, localeCodes) {
+  const en = Object.fromEntries(entries.map((e) => [e.key, e.value]));
+  const keys = entries.map((e) => e.key);
+  const values = entries.map((e) => e.value);
+  const out = [];
+  for (const [shape, vals] of literalCountSets(values)) {
+    out.push({ kind: 'literal-count-set', shape: shape.replace(/\u0000N\u0000/g, '#'), strings: vals });
+  }
+  for (const e of entries) {
+    if (hasBareCount(e.value) && !hasIcu(e.value)) out.push({ kind: 'bare-count-template', key: e.key, value: String(e.value).slice(0, 60) });
+  }
+  const needed = new Set();
+  for (const c of localeCodes) { const n = CATS_OF(c); if (n) n.forEach((x) => needed.add(x)); }
+  for (const e of entries) {
+    if (!hasIcu(e.value)) continue;
+    const has = new Set(icuCategories(e.value));
+    const missing = [...needed].filter((c) => !has.has(c));
+    if (missing.length) out.push({ kind: 'icu-missing-categories', shape: e.key + ' [' + [...has].join(',') + ']', strings: missing, note: 'the template carries no form for these categories, which the locales it ships to need' });
+  }
+  for (const [base, fkeys] of formFamilies(keys, en)) {
+    const names = new Set(fkeys.map((k) => String(k).match(FORM_WORD)[2].toLowerCase()).filter((n) => n !== 'plural'));
+    const short = [];
+    for (const c of localeCodes) {
+      const need = CATS_OF(c);
+      if (!need) continue;
+      const missing = need.filter((x) => !names.has(x));
+      if (missing.length) short.push(c + ' (' + missing.join(',') + ')');
+    }
+    if (short.length) out.push({ kind: 'form-set-missing-categories', shape: base + ' [' + [...names].join(',') + ']', strings: short });
+  }
+  return out;
+}
+
 /* What a fill must not do, asked per cell before any request is built. A count string filled on its own
  * produces a value that is right for the number in it and wrong for every other number the language
  * distinguishes, and the damage is invisible to a key count and to a round-trip proof: "2 ядер" translates
@@ -303,37 +339,7 @@ for (const f of chosen) {
   }
 }
 
-const sourceDefects = [];
-for (const [shape, vals] of literals) sourceDefects.push({ kind: 'literal-count-set', shape: shape.replace(/\u0000N\u0000/g, '#'), strings: vals });
-for (const k of bareKeys) sourceDefects.push({ kind: 'bare-count-template', key: k, value: String(en[k]).slice(0, 60) });
-/* A form set keyed by English form names ("_one", "_other", "_zero") can only ever hold those forms. A language
-   that needs two, few or many gets one of the others where it needed its own, and no locale can fix that: the
-   keys, or one ICU template, decide it. Arabic is the case that matters here: with one/other/zero it says the
-   `other` form for 2 and for 3-10, which is not what a reader of Arabic expects. */
-/* The mirror of the per-locale check, on the source side: an ICU template must carry every category the
-   languages it is shipped to distinguish. One written for English (one, other) cannot serve Arabic, which
-   needs zero, two, few and many as well - the runtime has nothing to pick for 2 or for 3-10. */
-{
-  const needed = new Set();
-  for (const f of chosen) { const n = CATS_OF(path.basename(f, path.extname(f))); if (n) n.forEach((c) => needed.add(c)); }
-  for (const k of icuKeys) {
-    const has = new Set(icuCategories(en[k]));
-    const missing = [...needed].filter((c) => !has.has(c));
-    if (missing.length) sourceDefects.push({ kind: 'icu-missing-categories', shape: k + ' [' + [...has].join(',') + ']', strings: missing.map((c) => c), note: 'the source template carries no form for these categories, which the locales it ships to need' });
-  }
-}
-for (const [base, keys] of families) {
-  const names = new Set(keys.map((k) => String(k).match(FORM_WORD)[2].toLowerCase()).filter((n) => n !== 'plural'));
-  const short = [];
-  for (const f of chosen) {
-    const code = path.basename(f, path.extname(f));
-    const need = CATS_OF(code);
-    if (!need) continue;
-    const missing = need.filter((c) => !names.has(c));
-    if (missing.length) short.push(code + ' (' + missing.join(',') + ')');
-  }
-  if (short.length) sourceDefects.push({ kind: 'form-set-missing-categories', shape: base + ' [' + [...names].join(',') + ']', strings: short });
-}
+const sourceDefects = sourceCountDefects(entries, chosen.map((f) => path.basename(f, path.extname(f))));
 
 if (!flag('packs-only') && sourceDefects.length) {
   console.log('');

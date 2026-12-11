@@ -13,6 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { sourceCountDefects } from './i18n_plural_forms.mjs';
 
 const ROOT = '/tmp/m15';
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -67,6 +68,14 @@ const NOT_MEASURED = [
    without a pack on disk. Named here rather than inferred from an absence. */
 const INLINE = { PRISM: new Set(['ar', 'en', 'fx', 'kf']) };
 
+/* Count strings are the one place where a full pack can still be wrong: a plural is one phrase in several
+   states, and the states belong to the language. LUCID writes its counts into the sentences themselves
+   ("0 tokens", "1 tokens", "3 files"), so no locale can show its own plural forms; ORION keys its form sets
+   one/other/zero, so Arabic cannot say the dual or the few. Both are source defects, both are counted here
+   rather than in a commit message, and the rule itself lives in i18n_plural_forms.mjs so the gate and this
+   table cannot drift apart. The locale set used for the category comparison is the product's own, because a
+   product that ships no three-category language has no such defect. */
+const pluralRows = [];
 const unionUnreachable = new Set();
 console.log('locale state per product: produced / declared / unreachable\n');
 for (const [name, codes, packs, originFile] of PRODUCTS) {
@@ -83,8 +92,29 @@ for (const [name, codes, packs, originFile] of PRODUCTS) {
   console.log(`${name.padEnd(12)} offered ${String(rows.produced.length + rows.declared.length + rows.unreachable.length).padStart(3)}  produced ${String(rows.produced.length).padStart(3)}  declared ${String(rows.declared.length).padStart(2)}  unreachable ${String(rows.unreachable.length).padStart(2)}`);
   if (rows.declared.length) console.log(`             declared: ${rows.declared.join(' ')}`);
   if (rows.unreachable.length) console.log(`             unreachable: ${rows.unreachable.join(' ')}`);
+  /* The English key list is the product's own: these products key their packs by the English string, so the
+     keys of the packs are the sentences the product asks for. A product with no English pack (EON) is measured
+     from the union of its packs, which cannot see a key no pack carries yet - stated, not assumed. */
+  const keySet = new Set();
+  for (const pack of packs.values()) for (const k of Object.keys(pack || {})) if (typeof pack[k] === 'string' && /[A-Za-z]/.test(k)) keySet.add(k);
+  const entries = [...keySet].map((k) => ({ key: k, value: k }));
+  const defs = sourceCountDefects(entries, [...new Set(codes.map(base))]);
+  const by = { 'literal-count-set': 0, 'bare-count-template': 0, 'form-set-missing-categories': 0, 'icu-missing-categories': 0 };
+  for (const d of defs) by[d.kind] = (by[d.kind] || 0) + 1;
+  const affected = new Set();
+  for (const d of defs) if (d.kind === 'form-set-missing-categories') for (const x of d.strings) affected.add(x.split(' ')[0]);
+  pluralRows.push([name, defs.length, by]);
+  console.log(`             count strings that cannot carry a language's plural forms: ${String(defs.length).padStart(3)}`
+    + `  (literal sets ${by['literal-count-set']}, bare templates ${by['bare-count-template']}, form sets missing categories ${by['form-set-missing-categories']}, ICU missing categories ${by['icu-missing-categories']})`
+    + (affected.size ? `  locales affected: ${affected.size}` : ''));
 }
 for (const [name, why] of NOT_MEASURED) console.log(`${name.padEnd(12)} NOT MEASURED: ${why}`);
+{
+  const tot = pluralRows.reduce((a, r) => a + r[1], 0);
+  console.log(`\ncount strings that cannot carry plural forms: ${tot} across ${pluralRows.filter((r) => r[1]).length} of ${pluralRows.length} product(s) measured here`
+    + (tot ? ' (' + pluralRows.filter((r) => r[1]).map(([n, c]) => n + ' ' + c).join(', ') + ')' : ''));
+  console.log('  These are source shapes, not translations: a number written into a sentence, or a form set keyed one/other/zero. A locale cannot fix one, and no key count sees it.');
+}
 console.log(`\nproducts: ${PRODUCTS.length + NOT_MEASURED.length}  measured here: ${PRODUCTS.length}  not measured here: ${NOT_MEASURED.length}`
   + (NOT_MEASURED.length ? ' (' + NOT_MEASURED.map(([n]) => n).join(', ') + ')' : ''));
 console.log('\nlanguages unreachable in at least one product: ' + [...unionUnreachable].sort().join(' '));
