@@ -35,6 +35,10 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 
 if [ -z "$since" ]; then
   if [ -n "${GITHUB_RUN_ID:-}" ]; then
+    # A run whose createdAt cannot be read widens the window rather than narrowing it: the line below
+    # turns the empty read into 1970, and seeing more runs cannot make this wait report a publish that
+    # did not happen.
+    # no-fail: a failed read widens the window, and the next line is what turns the empty value into it.
     since="$(gh run view "$GITHUB_RUN_ID" --repo "$repo" --json createdAt --jq .createdAt 2>/dev/null || true)"
   fi
   [ -n "$since" ] || since="1970-01-01T00:00:00Z"
@@ -43,6 +47,10 @@ echo "publish-wait: tag=$tag need=$need watching since $since; siblings=${siblin
 
 not_started_printed=""
 for i in $(seq 1 "$checks"); do
+  # This is the poll. An empty read is either the release not existing yet or the call failing, and both
+  # are the state the loop exists to wait out: the emptiness is what `missing` reports below, so
+  # discarding the message loses no verdict.
+  # no-fail: the emptiness is the thing being waited for and is reported by `missing` on this pass.
   names="$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' 2>/dev/null || true)"
   missing=""
   for ext in ${need//,/ }; do
