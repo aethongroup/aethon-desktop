@@ -70,6 +70,7 @@ STUB
     if [ "$rc" != "0" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL concurrent-$side: exit $rc, wanted 0"; sed 's/^/    /' "$st/$side.out"; fi
   done
   created=$(grep -l 'created by this run' "$st/a.out" "$st/b.out" 2>/dev/null | wc -l)
+# no-fail: grep -c exits 1 when it counts zero, and zero is the count this line wants - the number is read on the next line, so a swallow here hides nothing
   actual=$(grep -c '^create$' "$st/race/creates" 2>/dev/null || true)
   actual=${actual:-0}
   if [ "$created" != "1" ] || [ "$actual" != "1" ]; then

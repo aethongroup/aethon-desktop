@@ -234,8 +234,13 @@ def main(argv):
     # did: lint-shared-gate-scripts printed "COULD-NOT-RUN: git could not list the tree" and exited 1 on an
     # exported base, so its silence was read as "the base has no findings" and every push was told it had
     # introduced them. The line is the fact, not the exit code.
-    unmeasured = [l for l in bout.splitlines()
-                  if 'COULD-NOT-RUN' in l or 'NOT MEASURED' in l]
+    # A gate whose own command does not exist in the base tree produces no findings, which reads exactly like a
+    # clean base. That is how a wrapper added in the same push as its first use accused 40 workflows of being
+    # new: the base could not run `gate-run.mjs`, node said "Cannot find module", and the comparison called the
+    # silence a clean base. The load failures are named here for the same reason the gates name theirs.
+    LOAD_FAILURE = re.compile(r'COULD-NOT-RUN|NOT MEASURED|Cannot find module|No such file or directory|'
+                              r"can't open file|ModuleNotFoundError|command not found", re.I)
+    unmeasured = [l for l in bout.splitlines() if LOAD_FAILURE.search(l)]
     if brc not in (0, 1) or unmeasured:
         # The base could not be measured, so whether this push introduced the finding is unknown. That is a
         # verdict of its own: COULD-NOT-RUN, exit 3. Reporting it as a red about this push was wrong in both
