@@ -196,6 +196,40 @@ if (process.argv.includes('--self-test')) {
     const newestItself = heldFor(rels, prefixes, rels[0], 'mac');
     if (newestItself) failures.push('the release that carries the platform was marked as held: ' + JSON.stringify(newestItself));
   }
+  // 3c. the parity table against the router's own families, platform by platform. This is the control for
+  // the fault the table actually had: eon mac read ['eon-mac-v'] while the router serves the macOS image from
+  // the desktop tag, so the check reported 1.11.8 where the feed served 1.12.14. A second copy of a table is
+  // how that happens, so the copy is compared to the original on every run.
+  for (const [product, fams] of Object.entries(PARITY_PRODUCTS)) {
+    const routerFams = R.PRODUCTS[product];
+    if (!routerFams) { failures.push(`the parity table knows a product the router does not: ${product}`); continue; }
+    for (const [plat, prefixes] of Object.entries(fams)) {
+      if (!prefixes) continue;
+      const theirs = routerFams[plat];
+      if (!Array.isArray(theirs)) { failures.push(`the parity table reads ${product}/${plat} and the router has no such family`); continue; }
+      if (prefixes.join(',') !== theirs.join(',')) {
+        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${theirs.join(', ')}]`);
+      }
+    }
+  }
+  // 3d. and the answer itself, in both directions: a product at three versions is one problem naming all
+  // three, and a product that agrees is none.
+  {
+    const rel = (tag, names) => ({ tag_name: tag, published_at: '2026-12-10T00:00:00Z', assets: names.map((name) => ({ name })) });
+    const drift = parityReport([
+      rel('ident-v2.2.13', ['IDENT-Setup-2.2.13.exe']),
+      rel('sentrix-mac-v2.2.16', ['IDENT-macOS-arm64.dmg']),
+      rel('ident-android-v2.2.29', ['IDENT-Android-2.2.29.apk']),
+    ], PARITY_PRODUCTS, 'ident');
+    if (!(drift.count === 1 && drift.problems[0].versions.join(',') === '2.2.13,2.2.16,2.2.29')) {
+      failures.push('a product at three versions was not reported as one problem naming all three: ' + JSON.stringify(drift.problems));
+    }
+    const agree = parityReport([
+      rel('forge-desktop-v1.0.27', ['FORGE-Setup.exe']),
+      rel('forge-mac-v1.0.27', ['FORGE-macOS-arm64.dmg']),
+    ], PARITY_PRODUCTS, 'forge');
+    if (agree.count !== 0) failures.push('a product that agrees on one version was reported as drift: ' + JSON.stringify(agree.problems));
+  }
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -288,7 +322,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees');
   process.exit(0);
 }
 
@@ -338,6 +372,7 @@ const NO_BUILD_REASON = {
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
+import { parityReport, PRODUCTS as PARITY_PRODUCTS } from './version-parity.mjs';
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -1447,6 +1482,40 @@ newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCom
 
 // The duplicate-name split, and the pair written together: both files carry this run's `generated`
 // and the writer refuses to publish them if the two stamps disagree.
+// One product, one version? The page can show a product at three versions side by side - IDENT read
+// Windows 2.2.13, macOS 2.2.16 and Android 2.2.29 on 2026-12-11 - and nothing in the fleet compared them:
+// the check that asks the question existed and was wired to nothing. It runs here because this job already
+// holds every release in both repos, so the answer costs no extra request, and the count goes into the
+// feed's own metadata so it is a number in a file rather than a line in a log somebody has to open.
+// It is a fact, not a gate: a drifted product still publishes its feed, it just stops being invisible.
+const parity = parityReport([].concat(...Object.values(feeds)), PARITY_PRODUCTS);
+// A platform behind the newest number is only a lie when nothing says why. The held marker is what says
+// why, so each lagging row is read against it: a platform carrying `held` naming the release that skipped
+// it is a platform the product is honest about, and one that is behind with no marker is the drift this
+// count exists to surface. Without this split the number would blame EON, whose macOS row is held for
+// 1.12.16 in the release note's own words, as loudly as a product that says nothing at all.
+const ROUTER_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'];
+const vnum = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
+const vcmp = (a, b) => {
+  const A = vnum(a), B = vnum(b);
+  for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
+  return 0;
+};
+for (const pr of parity.problems) {
+  const rows = ((all[pr.product] && all[pr.product].platforms) || {});
+  const seen = ROUTER_ROWS.filter((os) => rows[os] && rows[os].version).map((os) => ({ os, version: rows[os].version, held: (rows[os].held && rows[os].held.version) || null }));
+  const top = seen.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
+  pr.lagging = seen.filter((r) => vcmp(r.version, top) < 0);
+  pr.unexplained = pr.lagging.filter((r) => !r.held);
+  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.versions.join(', ')} - ${pr.platforms}`);
+  for (const r of pr.lagging) {
+    console.log(`  ${pr.product}/${r.os} is on ${r.version}, newest is ${top}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
+  }
+}
+const unexplained = parity.problems.filter((pr) => (pr.unexplained || []).length).length;
+parity.unexplained_count = unexplained;
+console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${unexplained} of them with a platform behind and no held marker saying why`);
+
 const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
 const duplicateBody = {
   generated,
@@ -1455,7 +1524,7 @@ const duplicateBody = {
   newest,
   duplicate_names: dupes.duplicate_names
 };
-const versionsBody = JSON.stringify({ generated, generator: GENERATOR, products: all }, null, 2) + '\n';
+const versionsBody = JSON.stringify({ generated, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n';
 writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
 console.log(summaryLine(dupes));
 
@@ -1796,7 +1865,7 @@ if (ASSETS_OUT) {
     // moved, because the edge read is the last thing that can change a row and the earlier write is
     // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
     // one generation.
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, generator: GENERATOR, products: all }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
   const kept = [];

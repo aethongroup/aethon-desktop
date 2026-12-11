@@ -39,6 +39,21 @@ It was rejected for three reasons, in order of weight.
    is a new class of drift standing in for the old one, and it is worse, because the tree would then claim a
    release that does not exist.
 
+## The condition the held marker supplies, without which this decision is worse than the drift
+
+A single product version is only honest if every platform either carries it or is marked as not carrying it.
+A platform that silently lags turns a visible drift into an invisible lie: the Windows build says 1.13.0, the
+macOS build is 1.11.8, and nothing on the page says why, so one number is now a claim about three packages that
+is false for one of them. Today's drift at least shows the user which number belongs to which platform.
+
+That condition is what `held: {version, reason}` on the feed row supplies (tools/release/held-marker.mjs,
+2026-12-11). A platform left out of a release carries a marker naming the release that skipped it and the
+release note's own sentence for why, on the row, in `version/<product>.json`, in `versions.json`, on the
+`/latest` rule and on the page. So when `products.json` becomes the single source, the rule that goes with it
+is: **a release that does not carry every platform of the product must mark the platform it left out, and the
+release path must refuse to publish without that marker.** Without the marker this decision would have had to
+wait; with it, a product can wear one version and still tell the truth about the platform that is behind.
+
 ## The four conditions that make it safe
 
 The cost of generate-at-build is real: **a checkout on its own can no longer tell you what version it would
