@@ -1,0 +1,73 @@
+name: The catalogue the source lists, and the catalogue a surface serves
+# The todo this serves: IDENT carries every app and node that n8n, Zapier and Make have, real and working.
+# A list that grows by hand in one place and is served from another loses entries quietly, so this counts
+# both and fails when the served copy carries less than the source. Counting only one side would pass on the
+# day the other was wrong.
+#
+# The source is tools/catalogue/source.json, derived on 2026-12-11 from the catalogue the app already ships
+# (android/sentrix/assets/catalog.js): 20 apps, 22 operations, 34 core nodes. The numbers are what is really
+# there, not a plan, and the run prints them every time so a change is visible as a change.
+on:
+  workflow_dispatch:
+    inputs:
+      served:
+        description: 'URL or path of the catalogue a surface serves (blank = the source leg only)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'tools/catalogue/**'
+      - '.github/workflows/catalogue-check.yml'
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          [ "$HEAD_SHA" = "$GITHUB_SHA" ] || { echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"; exit 1; }
+          echo "reading from $GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: What the source lists, and whether the gate is honest
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/catalogue/build.mjs
+          node tools/catalogue/check.mjs --self-test
+          # The same comparison on real data, so the gate is not only proven on fixtures: a copy of the built
+          # document with one app removed must fail, and must name the app.
+          python3 - <<'PY'
+          import json
+          d = json.load(open('tools/catalogue/dist/catalogue.json'))
+          dropped = d['apps'][0]['id']
+          d['apps'] = d['apps'][1:]
+          json.dump(d, open('/tmp/catalogue-minus-one.json', 'w'))
+          open('/tmp/dropped-app.txt', 'w').write(dropped)
+          PY
+          if node tools/catalogue/check.mjs --served /tmp/catalogue-minus-one.json > /tmp/minus.out 2>&1; then
+            echo "FAIL: the gate passed a catalogue with $(cat /tmp/dropped-app.txt) removed, so it cannot catch a catalogue that loses an entry"
+            cat /tmp/minus.out; exit 1
+          fi
+          grep -q "$(cat /tmp/dropped-app.txt)" /tmp/minus.out || { echo "FAIL: the gate refused the truncated catalogue but did not name the missing app"; cat /tmp/minus.out; exit 1; }
+          echo "PASS: the gate refuses a catalogue that dropped $(cat /tmp/dropped-app.txt) and names it"
+          node tools/catalogue/check.mjs --served tools/catalogue/dist/catalogue.json
+      - name: What the surface serves
+        shell: bash
+        env:
+          SERVED: ${{ inputs.served }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SERVED:-}" ]; then
+            echo "NOT MEASURED: no served surface was named, so this run says what the source lists and proves the gate, and says nothing about what production serves. Pass the catalogue URL to measure that leg."
+            exit 0
+          fi
+          node tools/catalogue/check.mjs --served "$SERVED"

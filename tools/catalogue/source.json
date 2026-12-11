@@ -1,0 +1,452 @@
+{
+ "version": 1,
+ "note": "The one list of what IDENT carries: every integration app with its operations, and every built-in node. Derived on 2026-12-11 from android/sentrix/assets/catalog.js, the catalogue the app already ships, so the starting numbers are what is really there and not a plan. licence.declared is false for every app because nobody has read that vendor licence and recorded it yet; the gate counts declared against none so the gap is visible rather than assumed.",
+ "apps": [
+  {
+   "id": "http",
+   "name": "HTTP",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "http.request",
+     "name": "Calls any web address (GET, POST and more) and returns the response"
+    }
+   ]
+  },
+  {
+   "id": "graphql",
+   "name": "GraphQL",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "graphql.request",
+     "name": "Sends a GraphQL query to an endpoint"
+    }
+   ]
+  },
+  {
+   "id": "rss",
+   "name": "RSS",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "rss.read",
+     "name": "Reads an RSS or Atom feed and returns its latest items"
+    }
+   ]
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "slack.webhook",
+     "name": "Posts a message to Slack through an incoming webhook URL"
+    }
+   ]
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "discord.webhook",
+     "name": "Posts a message to a Discord channel webhook"
+    }
+   ]
+  },
+  {
+   "id": "teams",
+   "name": "Microsoft Teams",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "teams.webhook",
+     "name": "Posts a message to a Microsoft Teams webhook"
+    }
+   ]
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "telegram.send",
+     "name": "Sends a Telegram message from your bot to a chat"
+    }
+   ]
+  },
+  {
+   "id": "whatsapp",
+   "name": "WhatsApp",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "whatsapp.cloud",
+     "name": "Sends a WhatsApp message through Meta Cloud API (text or approved template)"
+    }
+   ]
+  },
+  {
+   "id": "twilio",
+   "name": "Twilio",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "twilio.sms",
+     "name": "Sends an SMS through Twilio"
+    }
+   ]
+  },
+  {
+   "id": "ntfy",
+   "name": "ntfy",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "ntfy.push",
+     "name": "Sends a push notification to an ntfy topic"
+    }
+   ]
+  },
+  {
+   "id": "email",
+   "name": "Email (SMTP)",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "email.smtp",
+     "name": "Sends an email through an SMTP server (text and optional HTML)"
+    }
+   ]
+  },
+  {
+   "id": "sendgrid",
+   "name": "SendGrid",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "sendgrid.email",
+     "name": "Sends an email through SendGrid"
+    }
+   ]
+  },
+  {
+   "id": "resend",
+   "name": "Resend",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "resend.email",
+     "name": "Sends an email through Resend"
+    }
+   ]
+  },
+  {
+   "id": "gmail",
+   "name": "Gmail",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "gmail.send",
+     "name": "Sends an email from Gmail through the Gmail API"
+    },
+    {
+     "id": "gmail.list",
+     "name": "Lists message ids from Gmail, with an optional search like is:unread"
+    }
+   ]
+  },
+  {
+   "id": "sheets",
+   "name": "Google Sheets",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "sheets.appendRow",
+     "name": "Adds a row to a Google Sheet"
+    },
+    {
+     "id": "sheets.readRange",
+     "name": "Reads cells from a Google Sheet; rows come back keyed by the header row"
+    }
+   ]
+  },
+  {
+   "id": "airtable",
+   "name": "Airtable",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "airtable.create",
+     "name": "Creates a record in an Airtable table"
+    }
+   ]
+  },
+  {
+   "id": "notion",
+   "name": "Notion",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "notion.createPage",
+     "name": "Creates a page in a Notion database"
+    }
+   ]
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "github.createIssue",
+     "name": "Opens an issue in a GitHub repository"
+    }
+   ]
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "openai.chat",
+     "name": "Asks an OpenAI chat model a question and returns the answer"
+    }
+   ]
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic",
+   "category": "",
+   "auth": "",
+   "licence": {
+    "declared": false
+   },
+   "operations": [
+    {
+     "id": "anthropic.chat",
+     "name": "Asks a Claude model a question and returns the answer"
+    }
+   ]
+  }
+ ],
+ "core": [
+  {
+   "id": "trigger.manual",
+   "name": "Starts the workflow when you press Run or call the API"
+  },
+  {
+   "id": "trigger.webhook",
+   "name": "Starts the workflow when someone calls its URL"
+  },
+  {
+   "id": "trigger.cron",
+   "name": "Starts the workflow on a schedule, written as a cron line (min hour day month weekday)"
+  },
+  {
+   "id": "logic.if",
+   "name": "Compares two values and goes down the true or false path"
+  },
+  {
+   "id": "logic.switch",
+   "name": "Picks one of several paths by matching a value to cases"
+  },
+  {
+   "id": "logic.foreach",
+   "name": "Runs one node for every item of a list, one after the other"
+  },
+  {
+   "id": "logic.set",
+   "name": "Creates or changes values you want to use later"
+  },
+  {
+   "id": "logic.delay",
+   "name": "Waits a number of milliseconds, then continues"
+  },
+  {
+   "id": "logic.stop",
+   "name": "Ends the run on purpose with a message"
+  },
+  {
+   "id": "logic.noop",
+   "name": "Does nothing"
+  },
+  {
+   "id": "data.filter",
+   "name": "Keeps only the items that match a condition"
+  },
+  {
+   "id": "data.map",
+   "name": "Builds a new list by reshaping each item with {{item}} and {{index}}"
+  },
+  {
+   "id": "data.sort",
+   "name": "Sorts a list by a field, ascending or descending"
+  },
+  {
+   "id": "data.limit",
+   "name": "Keeps the first N items"
+  },
+  {
+   "id": "data.unique",
+   "name": "Removes duplicates, by a field or by whole item"
+  },
+  {
+   "id": "data.aggregate",
+   "name": "Counts, sums, averages, or finds the min or max of a field"
+  },
+  {
+   "id": "data.pick",
+   "name": "Keeps only the keys you name from an object"
+  },
+  {
+   "id": "data.merge",
+   "name": "Combines several objects into one"
+  },
+  {
+   "id": "data.split",
+   "name": "Cuts a list into batches of a given size"
+  },
+  {
+   "id": "data.text",
+   "name": "Text tools: upper, lower, trim, length, slice, replace, split, join, slug"
+  },
+  {
+   "id": "data.regex",
+   "name": "Finds a pattern in text and returns the matches"
+  },
+  {
+   "id": "data.math",
+   "name": "Adds, subtracts, multiplies, divides, rounds and more on numbers"
+  },
+  {
+   "id": "data.json",
+   "name": "Turns JSON text into data (parse), or data into JSON text (stringify)"
+  },
+  {
+   "id": "data.datetime",
+   "name": "Current time, date math (add days, hours) and formatting"
+  },
+  {
+   "id": "data.encode",
+   "name": "Base64 and URL encode or decode text"
+  },
+  {
+   "id": "data.random",
+   "name": "A random number between min and max"
+  },
+  {
+   "id": "data.template",
+   "name": "Builds a text from a template with {{values}} from earlier steps"
+  },
+  {
+   "id": "data.htmlTable",
+   "name": "Turns a list into an HTML table (and plain text) for email reports"
+  },
+  {
+   "id": "data.csv",
+   "name": "Parses CSV text into rows, or builds CSV text from rows"
+  },
+  {
+   "id": "data.lookup",
+   "name": "Finds the first item whose key equals a value, with an optional default"
+  },
+  {
+   "id": "ai.agent",
+   "name": "An AI agent: a model (Claude, OpenAI, Ollama"
+  },
+  {
+   "id": "review.approval",
+   "name": "Pauses the run until a person approves or rejects it"
+  },
+  {
+   "id": "wait.webhook",
+   "name": "Pauses the run until another system posts to a one-time URL"
+  },
+  {
+   "id": "flow.call",
+   "name": "Runs another workflow (by name or id) with a payload and returns its result"
+  }
+ ]
+}
