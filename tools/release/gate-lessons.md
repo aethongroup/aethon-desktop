@@ -1134,3 +1134,23 @@ instrument that is not there.
 So when auditing a product's checks: for each one that reads an artifact the product produces, ask whether this
 product can produce it. The ones that cannot are reporting green or red on nothing, and their colour is noise in
 both directions.
+## A check that is cancelled on main is indistinguishable from a check that is broken (11 Dec 2026)
+
+`workflow-hygiene-push.yml` runs on every push with `cancel-in-progress` on a group scoped to the ref, which is
+what keeps 37 jobs from queueing behind each other on a main that takes a push every thirty seconds. The cost is
+that the run a lane is waiting on is cancelled by the next push, and cancelled is not a verdict. On 11 December the
+Al-Mahdi lane was red for a dozen runs on a file it had already fixed, and the honest reading from outside was
+"the hygiene check is broken" - the thing it was complaining about never changed.
+
+Two ways to ask for a verdict that cannot be reached by a push, both giving the same run:
+
+- dispatch the workflow on any ref: `gh workflow run workflow-hygiene-push.yml --ref <branch>`. There is no base
+  commit, so every file is in scope, the same rule as a branch's first push.
+- push the same commit to a branch. The concurrency group is per ref, so a branch run cannot be cancelled by
+  main's pushes. Run 48806446320 on branch `hygiene-proof` came back green through the lints and measured another
+  lane's Worker-host check in CI for the first time.
+
+`cancel-in-progress` stays on main, and the reason is not convenience: this workflow cannot outrun the push rate
+there, so a queue grows without bound and a verdict an hour late is worse than a cancelled run plus a dispatch.
+When a lane reports "the gate is broken", read the run's conclusion first: CANCELLED is the scheduler, FAILED is
+the check, and only one of them is about the file.

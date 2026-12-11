@@ -10,8 +10,28 @@ name: Workflow hygiene - the push path
 # seconds, scoped to the files the push changed, and the full set still runs on the schedule and on demand in
 # workflow-hygiene.yml. Nothing was removed from that workflow: the count of jobs in it is the count that used
 # to run on push, and a check that no longer ran anywhere would be a mistake rather than a saving.
+#
+# How to get a verdict that cannot be cancelled. The concurrency group is per ref with cancel-in-progress, so
+# a push to main cancels the run the previous push started - on a busy main, every run. A lane can then be red
+# for a dozen runs without anything it changed being re-measured, and it reads as a broken check. Two ways out,
+# both of them the same run:
+#   - dispatch this workflow on any ref (Actions -> Run workflow, or `gh workflow run workflow-hygiene-push.yml
+#     --ref <branch>`). A dispatch has no base commit, so every file is in scope.
+#   - push the same commit to a branch: the group is per ref, so a branch run cannot be reached by main's pushes.
+# On 11 December the Al-Mahdi lane used the second and got run 48806446320 green through the lints, including
+# another lane's Worker-host check that had never reached a measurement in CI.
+#
+# Cancelling on main stays, and it is not an oversight: this workflow cannot outrun the push rate on main, so a
+# queue there falls further behind every minute and a verdict that arrives an hour late is worse than none. The
+# dispatch above is the path that asks for a verdict deliberately.
 on:
   push:
+  # A dispatch exists for one reason: a push to main is cancelled by the next push to main (the concurrency
+  # group below is per ref, cancel-in-progress), so a lane whose fix landed on a busy main can wait a dozen
+  # runs for a verdict that never arrives, and conclude the check is broken rather than that its run was
+  # superseded. A dispatch cannot be reached by the pushes on main, so it always reaches a verdict. There is
+  # no base commit to diff against, so every file is in scope - the same rule as a branch's first push.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -33,8 +53,8 @@ jobs:
           # github.event.before is all zeroes on a branch's first push, where there is no base to diff
           # against; the whole tree is then the honest answer.
           BEFORE='${{ github.event.before }}'
-          if printf '%s' "$BEFORE" | grep -qE '^0+$'; then
-            echo "first push on this ref, so every file is in scope"
+          if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            echo "no base commit on this ref (${{ github.event_name }}), so every file is in scope"
             git ls-files > changed.txt
           else
             git diff --name-only "$BEFORE" "${{ github.sha }}" > changed.txt || { echo "FAIL: could not diff $BEFORE..${{ github.sha }}"; exit 1; }
