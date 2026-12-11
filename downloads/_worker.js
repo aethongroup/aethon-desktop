@@ -29,7 +29,13 @@ const DOWNLOAD = /^\/dl\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/?$/;
 const ROLLUP = /^\/dl\/([a-z0-9][a-z0-9-]*)\/?$/;
 const METADATA = /^\/(version|sha256|latest)\//;
 
-const passThrough = (path, url) => Response.redirect(WORKER + path + url.search, 302);
+/* A redirect that carries no lifetime is a redirect every client pays for again on the next check.
+   The rules this replaced answered with `public, max-age=60`, and the deploy proof reads that header
+   back - losing it in the move to a worker would have been a silent cost, not a visible break. */
+const REDIRECT_HEADERS = { 'cache-control': 'public, max-age=60' };
+const passThrough = (path, url) => new Response(null, {
+  status: 302, headers: { ...REDIRECT_HEADERS, location: WORKER + path + url.search },
+});
 
 async function rowFor(product, os) {
   const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': 'datum-dl-download' } });
@@ -102,7 +108,7 @@ export default {
     /* /dl/<product> used to be a static copy of the product's rollup. It is a question about the
        releases, so it goes to the Worker that answers those - not to a file that can go stale. */
     const rollup = path.match(ROLLUP);
-    if (rollup) return Response.redirect(`${WORKER}/version/${rollup[1]}`, 302);
+    if (rollup) return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: `${WORKER}/version/${rollup[1]}` } });
 
     if (/^\/dl\/(version|sha256)\//.test(path)) return passThrough(path.replace(/^\/dl\//, '/'), url);
     if (METADATA.test(path)) return passThrough(path, url);
