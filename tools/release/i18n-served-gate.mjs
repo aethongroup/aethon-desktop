@@ -282,6 +282,8 @@ async function main() {
   console.log('served asked-key list: ' + asked.size + ' strings (declared ' + declared.length
     + ', LUCID_SRC ' + SRC.length + ', ' + notInSrc.length + ' asked outside the declared space)');
   const failures = [];
+  const declaredOnly = [];
+  let offeredCells = 0, declaredOnlyCells = 0, offeredShort = 0;
   if (notInSrc.length) {
     failures.push('the interface asks for ' + notInSrc.length + ' string(s) the declared key space (i18n-src.json) does not carry, so no language can translate them: '
       + notInSrc.slice(0, 8).map(x => JSON.stringify(x.en) + ' from ' + x.from).join(', ')
@@ -290,10 +292,13 @@ async function main() {
 
   /* The picker offers both lists, so both are measured. A pack the picker does not offer is only
      reported by --all. */
+  /* Two debts, and a reader who sees one will quote it as the whole. The picker offers HAVE+MACHINE;
+     the tree also ships packs for languages it declares but does not offer. A pack in the tree that the
+     picker does not list is still a pack that ships, so it is measured on every run and printed on its
+     own line, and the exit code comes from the larger number rather than the smaller one. --all used to
+     be the only way to see them, which is how a subset became "LUCID's gap" in someone else's report. */
   const offered = [...new Set(HAVE.concat(MACHINE))];
-  const codes = flag('all')
-    ? (LANGS || []).map(l => l[0]).filter(c => c !== 'en' && c !== 'en-US')
-    : offered.filter(c => c !== 'en');
+  const codes = (LANGS || []).map(l => l[0]).filter(c => c !== 'en' && c !== 'en-US');
 
   const results = [];
   let empty = 0;
@@ -313,9 +318,11 @@ async function main() {
           + r.wrong.slice(0, 4).map(w => JSON.stringify(w.key.slice(0, 40)) + ' -> ' + JSON.stringify(w.val.slice(0, 30))).join(', '));
       }
       if (bad) {
-        failures.push(code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
+        const line = code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
           + r.missing.concat(r.empty).slice(0, 6).map(k => JSON.stringify(k)).join(', ')
-          + (bad > 6 ? ' … (+' + (bad - 6) + ')' : ''));
+          + (bad > 6 ? ' … (+' + (bad - 6) + ')' : '');
+        if (offered.includes(code)) { failures.push(line); offeredCells += bad; offeredShort++; }
+        else { declaredOnly.push(line); declaredOnlyCells += bad; }
       }
     } catch (e) {
       console.log('ERROR ' + code + '  ' + e.message);
@@ -337,11 +344,25 @@ async function main() {
   }
 
   const ms = Date.now() - t0;
-  if (failures.length) {
+  /* Both numbers, labelled. A count that prints a subset becomes the quoted number downstream, so the
+     offered set and the whole tree are printed as separate lines and the exit code comes from the tree:
+     a pack the picker does not offer is still a pack that ships. */
+  const offeredList = offered.filter((c) => c !== 'en' && c !== 'en-US' && codes.includes(c));
+  const notOffered = codes.filter((c) => !offeredList.includes(c));
+  const treeCells = offeredCells + declaredOnlyCells;
+  console.log('\ndebt, offered set   : ' + offeredCells + ' cell(s) short across ' + offeredShort + ' of ' + offeredList.length + ' locale(s) the picker offers');
+  console.log('debt, whole tree    : ' + treeCells + ' cell(s) short across ' + (offeredShort + declaredOnly.length) + ' of ' + codes.length + ' declared locale(s), including ' + declaredOnlyCells + ' cells in ' + notOffered.length + ' pack(s) the picker does not offer');
+  if (declaredOnly.length) {
+    console.log('\ndeclared but not offered, and still shipped (' + declaredOnly.length + '):');
+    for (const d of declaredOnly) console.log('  - ' + d);
+  }
+
+  if (failures.length || declaredOnly.length) {
+    const all = failures.concat(declaredOnly);
     const known = knownDebt();
     const entries = (known && known.entries) || {};
     const seen = new Map();
-    for (const f of failures) {
+    for (const f of all) {
       const c = classify(f);
       seen.set(c.id, (seen.get(c.id) || 0) + c.count);
     }
@@ -358,22 +379,31 @@ async function main() {
       process.exit(1);
     }
     if (added.length || grew.length || shrank.length || gone.length) {
-      console.log('\nFAIL: ' + failures.length + ' problem(s) against the served site in ' + ms + 'ms, '
-        + recorded + ' of them recorded as known debt carried by ' + (known ? known.owner : 'nobody'));
+      console.log('\nFAIL: ' + all.length + ' problem(s) against the served site in ' + ms + 'ms, '
+        + recorded + ' of them recorded as known debt carried by ' + (known ? known.owner : 'nobody')
+        + '; measured ' + deficit + ' missing string(s) against ' + recorded + ' recorded');
       for (const [id, n] of added) console.log('  NEW      ' + id + '  ' + n + ' problem(s), not in the record');
       for (const [id, n] of grew) console.log('  GREW     ' + id + '  ' + n + ' problem(s), recorded ' + entries[id]);
       for (const [id, n] of shrank) console.log('  SHRANK   ' + id + '  ' + n + ' problem(s), recorded ' + entries[id]
         + ' - lower that entry in the commit that filled part of it');
       for (const id of gone) console.log('  GONE     ' + id + '  no longer fails, and is still recorded - remove that entry');
-      for (const f of failures) console.log('  - ' + f);
+      for (const f of all) console.log('  - ' + f);
       process.exit(1);
     }
-    console.log('\nKNOWN DEBT: ' + failures.length + ' problem(s) against the served site in ' + ms + 'ms, '
+    /* The per-entry comparison can pass while the total moved, if one locale fell and another rose by the
+       same amount. Both numbers are printed and a disagreement is red, because the recorded total is the
+       figure people quote. */
+    if (deficit !== recorded) {
+      console.log('\nFAIL: ' + deficit + ' missing string(s) measured, ' + recorded + ' recorded in ' + KNOWN_PATH
+        + '. The per-entry comparison found no change, so one of the two numbers is not the other.');
+      process.exit(1);
+    }
+    console.log('\nKNOWN DEBT: ' + all.length + ' problem(s) against the served site in ' + ms + 'ms, '
       + deficit + ' missing string(s), exactly as recorded in ' + KNOWN_PATH + ' and carried by '
       + (known ? known.owner : 'nobody') + '. The count may only shrink: one more missing string in any of these '
       + 'locales, or a locale not listed there, is red. This run is not green because the gap is filled; it is '
       + 'green because nothing new was found on top of it.');
-    for (const f of failures) console.log('  - ' + f);
+    for (const f of all) console.log('  - ' + f);
     process.exit(0);
   }
   /* Two numbers, one result, and a reader who sees only one of them will think something is missing:
@@ -383,4 +413,9 @@ async function main() {
     + ' strings it asks for, read from ' + BASE + ' (' + codes.length + ' locales, ' + ms + 'ms)');
 }
 
-main().catch(e => { console.log('FAIL: ' + e.message); process.exit(1); });
+main().catch(e => {
+  /* Unreachable is not a translation defect and not a pass. A rate-limited deploy read as a product fault
+     is how a gate teaches people to ignore it, and a blank reading read as green is worse. */
+  console.log('COULD-NOT-RUN: ' + e.message + ' -- NOT MEASURED. Nothing is known about the served site from this run.');
+  process.exit(3);
+});
