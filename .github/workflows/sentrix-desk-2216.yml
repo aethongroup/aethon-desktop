@@ -17,6 +17,10 @@ on:
         description: 'The commit gate-sentrix-desk-224 must be at. Blank builds whatever the branch is now and says which commit that was; a sha makes the run fail unless it is that commit.'
         required: false
         default: ''
+      kit_asset_override:
+        description: 'Only for proving the kit pin check: an asset id to try instead of the pinned kit. The head-of-line check still applies, so an old kit is refused by name - that is the point of the input.'
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -29,6 +33,11 @@ jobs:
             ver: 2.2.16
     runs-on: windows-latest
     timeout-minutes: 150
+    env:
+      # The kit this release builds its setup host from. The id and the hash are pinned, and the step
+      # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
+      KIT_ASSET_PIN: '862909444'
+      KIT_SHA_PIN: '3348a6a646e9a7d3b138e89a6ba4a4471c391885e0fa67760b295c9c4eff6246'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,6 +62,29 @@ jobs:
           else
             echo "payload commit not pinned by the caller; this run built $got"
           fi
+      - name: The kit this run pins is the newest kit
+        shell: bash
+        # A pinned asset id cannot report that it has been superseded. This workflow sat on setup-kit-v2 while
+        # v3, v4, v5 and v6 were published on 12-09, so four versions of work were invisible and every desk run
+        # reported on a kit that was no longer the head of its line. The pin now proves it is the head, and names
+        # both ids when it is not. Adopting a new kit stays deliberate - this fails rather than following the
+        # newest, because a silent follower is the same bug with a different trigger.
+        run: |
+          set -e
+          KIT_ASSET="${KIT_ASSET_PIN}"
+          if [ -n "${{ inputs.kit_asset_override }}" ]; then KIT_ASSET="${{ inputs.kit_asset_override }}"; fi
+          KIT_TOKEN="${{ secrets.GITHUB_TOKEN }}" python -c "import json,os,re,urllib.request as u;t=os.environ['KIT_TOKEN'];rs=[];[rs.extend(json.load(u.urlopen(u.Request('https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=%d'%p,headers={'Authorization':'Bearer '+t,'User-Agent':'aethon-desk'})))) for p in (1,2)];k=sorted([r for r in rs if re.match(r'^setup-kit-v[0-9]+$',r['tag_name'])],key=lambda r:int(r['tag_name'].split('-v')[-1]));h=k[-1];print(h['tag_name'],h['assets'][0]['id'] if h['assets'] else 'none')" > kit-head.txt
+          HEAD_TAG=$(cut -d' ' -f1 kit-head.txt); HEAD_ASSET=$(cut -d' ' -f2 kit-head.txt)
+          echo "newest kit: ${HEAD_TAG:-none} asset ${HEAD_ASSET:-none}"
+          echo "this run pins kit asset $KIT_ASSET"
+          if [ -z "$HEAD_TAG" ] || [ "$HEAD_ASSET" = "none" ]; then echo "FAIL: could not read the newest setup-kit release, so this run cannot say whether its pin is current"; cat kit-head.txt; exit 1; fi
+          if [ "$HEAD_ASSET" != "$KIT_ASSET" ]; then
+            PIN_TAG=$(curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" | sed -n 's|.*/releases/download/\([^/]*\)/.*|\1|p')
+            echo "FAIL: this run pins kit asset $KIT_ASSET (${PIN_TAG:-unknown tag}) and the newest kit is $HEAD_TAG (asset $HEAD_ASSET)."
+            echo "Adopt $HEAD_TAG deliberately, or keep the old pin and say why in the workflow - a stale pin cannot report itself."
+            exit 1
+          fi
+          echo "kit pin is the head of the kit line: $HEAD_TAG"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -104,8 +136,10 @@ jobs:
           # existed, so the desk was testing a folder rule that refuses the upgrade the rename step performs,
           # with none of the install verification those kits added. v7 carries v3..v6 plus the wizard that
           # waits for a state instead of sleeping fixed constants.
-          KIT_ASSET=862909444
-          KIT_SHA=3348a6a646e9a7d3b138e89a6ba4a4471c391885e0fa67760b295c9c4eff6246
+          # Pinned twice, and checked against the head of the kit line by the step above: the id says which
+          # file was asked for, the hash says what arrived, and a stale pin is refused by name before this runs.
+          KIT_ASSET="${KIT_ASSET_PIN}"
+          KIT_SHA="${KIT_SHA_PIN}"
           curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
           got=$(sha256sum kit.tgz | cut -d' ' -f1)
           echo "kit asset $KIT_ASSET sha256 $got"
