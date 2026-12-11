@@ -52,4 +52,7 @@ if [ -n "$opened" ]; then
   exit 0
 fi
 echo "MAC LAUNCH FAIL: neither bundle opened a debuggable window"
+# The evidence goes with the verdict, from here rather than from the workflow: a caller that forgets
+# to run the DIAG must not be able to leave a failure with nothing behind it.
+bash "$HERE/mac-diag.sh" || true
 exit 1

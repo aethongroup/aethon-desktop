@@ -154,7 +154,9 @@ jobs:
           # for why this is a comparison rather than one launch. The script is outside the workflow because
           # this job's inline script had already reached GitHub's 21000-character limit for a dispatched
           # workflow, and a run that cannot even be dispatched measures nothing.
-          if ! bash ../tools/release/mac-launch-check.sh; then mac_diag; exit 1; fi
+          # The launch check prints its own DIAG on failure (tools/release/mac-diag.sh), so this line
+          # carries no function and cannot lose one.
+          bash ../tools/release/mac-launch-check.sh || exit 1
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           node - <<'JSEOF'
