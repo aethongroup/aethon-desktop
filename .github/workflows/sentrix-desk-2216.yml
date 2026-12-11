@@ -99,8 +99,23 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          # The kit is a release asset, so it is pinned twice: the id says which file was asked for, the hash
+          # says what actually arrived. This line still pointed at setup-kit-v2 (asset 839052604) while v3..v6
+          # existed, so the desk was testing a folder rule that refuses the upgrade the rename step performs,
+          # with none of the install verification those kits added. v7 carries v3..v6 plus the wizard that
+          # waits for a state instead of sleeping fixed constants.
+          KIT_ASSET=862909444
+          KIT_SHA=3348a6a646e9a7d3b138e89a6ba4a4471c391885e0fa67760b295c9c4eff6246
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/$KIT_ASSET" -o kit.tgz
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          echo "kit asset $KIT_ASSET sha256 $got"
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: kit asset $KIT_ASSET is $got, this workflow pins $KIT_SHA"; exit 1; fi
           tar -xzf kit.tgz
+          # The hash pins the file; this pins the thing the file is for. A kit without autoFail is the old
+          # wizard, and every wizard assertion below would then be measuring the wrong build.
+          if ! grep -q 'autoFail' ui/wizard.js; then echo "FAIL: the kit's ui/wizard.js has no autoFail - this is not the kit that waits for a state"; exit 1; fi
+          if ! grep -q 'UiFailed' host/SetupForm.cs; then echo "FAIL: the kit's host has no UiFailed - a wizard failure would park the process instead of ending it"; exit 1; fi
+          echo "kit checked out: wizard.js $(wc -c < ui/wizard.js) bytes, host $(wc -c < host/SetupForm.cs) bytes"
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
           mkdir -p res
@@ -123,7 +138,11 @@ jobs:
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
           SIZE=$(cat ../unpacked.size)
-          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          # prevExe is what tells the host's folder check that a folder holding the last Sentrix build is this
+          # app under an earlier name, not another program's folder. Without it the check refuses the same-folder
+          # upgrade below, Install stays disabled and the auto-driver waits on a page that will never answer -
+          # which is exactly how the rename step died before this line existed.
+          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","prevExe":"Sentrix.exe","size":%s}' "$SIZE" > res/meta.json
           python -c "
           import zipfile,os
           z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
@@ -229,6 +248,10 @@ jobs:
                 $p.Kill()
               }
               if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+              # The wizard that waits for a state says so in its own log; the one that slept fixed constants said
+              # nothing at all. Without this line a run cannot tell the two kits apart, because both end in an
+              # install and both leave the same files behind.
+              if ($hlog -match 'ui ready' -and $hlog -notmatch 'auto wait ok after \d+ ms') { throw "run $i attempt $attempt: the UI came up but the wizard never logged waiting for a state - this build is not running the kit that waits" }
               if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
               if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
               Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
@@ -283,6 +306,42 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: The wizard's failure branch - a folder check that cannot answer ends the run, it does not hang
+        shell: pwsh
+        run: |
+          # The kit was rebuilt because a wizard whose folder check never answered clicked nothing and sat there
+          # forever with no message. The three-run loop above proves the success path; this proves the other half.
+          # Point the default folder at a drive that does not exist, drive the wizard automatically, and require
+          # a named failure inside the deadline: non-zero exit, the sentence on disk, a screenshot, no install.
+          $ev = "$PWD\evidence\wizfail"; New-Item -ItemType Directory -Force $ev | Out-Null
+          Remove-Item "$env:TEMP\aethon-setup-log.txt","$env:TEMP\aethon-setup-ui-error.txt" -ErrorAction SilentlyContinue
+          $env:AETHON_SETUP_SHOTS = $ev
+          $env:AETHON_SETUP_DIR = "Q:\IDENT-nope"
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+          # The wizard's own deadline for the folder check is 15 s. 60 s is four times that: long enough that a
+          # slow runner is not called a hang, short enough that a real hang is caught here instead of in a timeout.
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "the wizard never ended when the folder check could not answer: still running after 60 s. That is the hang the kit was rebuilt to remove." }
+          $sw.Stop()
+          $hlog = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "" }
+          Write-Host "--- host log"; Write-Host $hlog
+          Write-Host ("exit code " + $p.ExitCode + " after " + [math]::Round($sw.Elapsed.TotalSeconds,1) + " s")
+          if ($p.ExitCode -eq 0) { throw "the wizard gave up on the folder check and the process still reported success (exit 0)" }
+          if ($hlog -notmatch 'auto wait gave up after \d+ ms') { throw "the wizard never logged giving up on the folder check: the wait deadline is not doing its job" }
+          if ($hlog -notmatch 'auto failed: folder') { throw "no 'auto failed: folder' line in the host log" }
+          if ($hlog -notmatch 'fail ui ') { throw "the host did not take the wizard's failure as its own failure" }
+          if ($hlog -match 'install start') { throw "an install was started even though the folder check never answered" }
+          $msg = if (Test-Path "$env:TEMP\aethon-setup-ui-error.txt") { Get-Content "$env:TEMP\aethon-setup-ui-error.txt" -Raw } else { "" }
+          Write-Host ("message on disk: " + $msg)
+          if ($msg -notmatch 'AUTO FAILED \(folder\)') { throw "the message on disk does not name the failure: '$msg'" }
+          if ($msg -notmatch '[\u0600-\u06FF]') { throw "the run asked for ar and the failure message is not Arabic: '$msg'" }
+          $shot = Get-ChildItem $ev -Filter '*x-error.png' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $shot) { throw "no x-error screenshot in $ev - nothing shows what a person would have read" }
+          Write-Host ("screenshot " + $shot.Name + " " + $shot.Length + " bytes")
+          Remove-Item Env:AETHON_SETUP_AUTO,Env:AETHON_SETUP_DIR,Env:AETHON_SETUP_SHOTS,Env:AETHON_SETUP_AUTOCLOSE -ErrorAction SilentlyContinue
       - name: The rename - the last Sentrix build creates his data, then IDENT installs over it
         shell: pwsh
         run: |
@@ -640,7 +699,7 @@ jobs:
               try { (Get-Process -Id $p.Id -ErrorAction Stop).Threads | ForEach-Object { Write-Host ("  tid={0} state={1} wait={2} cpu={3}" -f $_.Id,$_.ThreadState,$_.WaitReason,($_.TotalProcessorTime)) } } catch { Write-Host "  could not read the threads: $($_.Exception.Message)" }
               Write-Host "--- the setup host's handles to processes it did not start:"
               try { $h = (Get-Process -Id $p.Id -ErrorAction Stop).HandleCount; Write-Host "  handle count $h" } catch { Write-Host "  handle count unread" }
-              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 240 s with /S"
+              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 240 s: the wizard never reached Install. It is driven by AETHON_SETUP_AUTO, not /S, so a folder check that never answers leaves it parked on the folder page."
             }
             Start-Sleep -Seconds 3
           }
