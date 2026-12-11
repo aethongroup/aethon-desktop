@@ -24,11 +24,29 @@
 #   0  installed
 #   3  the install folder could not be created or written, so nothing was installed
 #   4  the folder was writable but the app's own executable is not in it afterwards
+#   5  the caller named a folder with /D and the installer installed somewhere else
 #
 # Only silent runs are preflighted. An interactive install has a person in front of it and the installer's
 # own error dialog, and a writability test on a folder the user is still choosing would be noise.
+!include "FileFunc.nsh"
+
 !macro customInit
   ${If} ${Silent}
+    ; Did the installer go where it was told? A caller that names a folder with /D and gets exit 0
+    ; while the app lands somewhere else has been told it succeeded and been given nothing. This
+    ; checks the outcome instead of trusting that the argument was honoured, so it holds on any
+    ; electron-builder version, including ones that never read /D at all.
+    ${GetParameters} $R0
+    ${GetOptions} $R0 "/D=" $R1
+    ${IfNot} ${Errors}
+      ${If} $R1 != ""
+        ${If} $INSTDIR != $R1
+          DetailPrint "refusing: asked to install into $R1, this installer chose $INSTDIR"
+          SetErrorLevel 5
+          Quit
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
     ClearErrors
     CreateDirectory "$INSTDIR"
     ${If} ${Errors}
