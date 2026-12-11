@@ -105,11 +105,19 @@ try {
   $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
   $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+  # Windows PowerShell's ConvertTo-Json does not escape control characters: it writes them into the
+  # string literal raw, and the consumer's JSON.parse then dies on "Bad control character in string
+  # literal". Run 48702731485 read the screen, and the engine returned a line whose text ended in a
+  # literal BEL (0x07) - "\u0007" only after JSON-quoting, the byte itself in the payload - at position
+  # 2922 of 2970, so every OCR read on Windows came back as bad_json while the engine was working.
+  # OCR text is engine output, so the control bytes are noise here, not content: strip them at the
+  # producer, where every consumer benefits (the app, the shell and any log alike).
+  $clean = { param($t) if ($null -eq $t) { return '' } ([string]$t -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ' ') }
   $lines = @()
   foreach ($line in $result.Lines) {
     $words = @()
-    foreach ($w in $line.Words) { $words += @{ text = $w.Text; x = [int]$w.BoundingRect.X; y = [int]$w.BoundingRect.Y } }
-    $lines += @{ text = $line.Text; words = $words }
+    foreach ($w in $line.Words) { $words += @{ text = (& $clean $w.Text); x = [int]$w.BoundingRect.X; y = [int]$w.BoundingRect.Y } }
+    $lines += @{ text = (& $clean $line.Text); words = $words }
   }
   @{ ok = $true; lang = $tag; lines = $lines } | ConvertTo-Json -Compress -Depth 5
 } catch {
