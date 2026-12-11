@@ -147,6 +147,14 @@ jobs:
         # deploy's token either can see the account's buckets or it cannot, and the status is printed
         # rather than guessed. The second keeps the artifact routes honest while no bucket exists yet -
         # a route that only works once a bucket is bound is a route nobody has tested.
+        # The env is declared here and not inherited: the first run of this step died on
+        # "CLOUDFLARE_API_TOKEN: unbound variable" because the token is set per-step in this file, not
+        # at the job level, and a step that assumes an inherited secret fails in the deploy's way -
+        # before the deploy, with nothing wrong with the thing it was checking.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
           CODE=$(curl -sS -o /tmp/r2.json -w '%{http_code}' \
