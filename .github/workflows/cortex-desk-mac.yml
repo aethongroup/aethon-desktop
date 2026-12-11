@@ -24,7 +24,7 @@ on:
         default: ''
         type: string
       payload:
-        description: Leave empty for the newest cortex-payload-v* release. The build takes its version and its web build id from that payload.
+        description: The cortex-payload-v* tag this build takes its web tree from, for example cortex-payload-v36eb794. Required - a payload is named, never found by recency. The build takes its version and its web build id from it.
         required: false
         default: ''
         type: string
@@ -86,23 +86,26 @@ jobs:
           # release records the version and the web build id, and the build reads both from it rather
           # than from the checkout, so the package and the site are the same build and not two things
           # that happened to be near each other that day.
-          NEWEST=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName \
-            --jq '[.[].tagName|select(startswith("cortex-payload-v"))]|first')
+          # The payload is named, never found. "The newest cortex-payload-v* release" was a lookup by what
+          # happened to arrive last standing in for a lookup by identity, and on 2026-12-11 it would have
+          # handed a build the payload cortex-payload-v36eb794: cut at 5.87.1, with different bytes from the
+          # v55ffa52 the published 5.87.1 dmgs were built from. The build would have minted a second 5.87.1
+          # that no version number distinguishes from the one on people's machines, which is exactly what
+          # the payload provenance guard exists to refuse - and it passed, because a hash-suffixed tag had
+          # no predecessor for that guard to name. A superseded payload named on purpose is fine, because
+          # the web build it carries is still compared with the site below. A payload chosen by recency is
+          # not fine, because it makes that comparison the only thing standing between a rebuild and a
+          # silent second version.
           PT="${ORDERED_PAYLOAD:-}"
-          if [ -z "$PT" ]; then
-            PT="$NEWEST"
-          else
-            # A payload records the web tree a build carries. Building from a superseded payload ships a
-            # shell nobody is serving, and the version number cannot show it, because the version comes
-            # from the tag and the contents come from the payload. The APK workflows already refuse a
-            # payload that is not the newest for their product; this is that rule for the desktop. On
-            # 2026-12-10 5.87.1 had a payload at v3162aca and a second at v868f269, and the older one is
-            # kept only as a record of an attempt: nothing may build from it.
-            test "$PT" = "$NEWEST" || {
-              echo "FAIL: $PT is not the newest cortex-payload-v* release ($NEWEST). A build from a superseded payload carries a web tree the site is not serving, and nothing in the version number would say so. Pack a payload from the live tree instead."
-              exit 1; }
-          fi
-          test -n "$PT" || { echo "FAIL: there is no cortex-payload-v* release, so nothing records which web tree this build comes from"; exit 1; }
+          [ -n "$PT" ] || {
+            echo "FAIL: no payload named. This build takes its web tree from a payload release named as an input, not from the newest one in the list: a lookup by recency picks whatever arrived last, and two payloads at one version is exactly the case it gets wrong. Pass payload=cortex-payload-v<tag>."
+            exit 1; }
+          case "$PT" in
+            cortex-payload-v*) ;;
+            *) echo "FAIL: $PT is not a cortex-payload-v* tag, so it is not a CORTEX payload"; exit 1;;
+          esac
+          gh release view "$PT" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName >/dev/null 2>/tmp/ptr.err || {
+            echo "FAIL: $PT does not name a release in $GITHUB_REPOSITORY: $(head -1 /tmp/ptr.err 2>/dev/null || echo 'gh printed nothing')"; exit 1; }
           mkdir -p /tmp/pl
           # The manifest's name is the product's, declared once in products.json, not a literal here. This
           # step asked for "payload.json" and the packer writes "cortex-payload-manifest.json", so the run
