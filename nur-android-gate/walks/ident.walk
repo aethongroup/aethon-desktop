@@ -1,17 +1,9 @@
-# IDENT: the account form's fields are placeholders the window dump does expose - "Your name", "Email",
-# "Password" - and the 10 Dec run's error line ("name is required... a valid email is required") was the app
-# telling us the taps had missed them.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-tap Create account
-sleep 3
-tap Your name
-type $SCREENS_NAME
-tap Email
-type $SCREENS_EMAIL
-tap Password
-type $SCREENS_PW
-sleep 1
-shot ident-01|Sign up|The account form filled in, before it is submitted
-tap Sign up
-sleep 10
-shot ident-02|Workflows|The console after the account is made
+# IDENT 2.2.31 opens on a local-first home: Workflows, Runs, Approvals, Sync, Backup, and "Local data ready.
+# Server sync is optional." There is no account form in this build, so the walk that used to fill "Your name /
+# Email / Password" has nothing to tap and stopped the 18 Dec run at its first step. This one works from the
+# home the discovery pass printed, and the starter workflow is the app's own way of putting real steps on a
+# canvas without a connection.
+shot ident-01|Your workflows|IDENT's home: workflows, runs and approvals on the device
+tap Create a starter workflow
+sleep 8
+shot ident-02|trigger|The starter workflow the app built, with its steps on the canvas

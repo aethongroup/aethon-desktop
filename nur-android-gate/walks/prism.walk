@@ -1,16 +1,13 @@
-# PRISM 1.0.122 opens straight into a project editor with its settings panel open (PROJECT NAME, CANVAS
-# SIZE, FRAME RATE, CANVAS BACKGROUND). Run 18's walk looked for a project list this build does not show,
-# missed on its first tap, and stopped before a single frame. The walk below works from the glass that run
-# printed, in the order the panels are on it.
-shot prism-01|PROJECT NAME|Studio open on a project, with its settings panel
-tap PROJECT NAME
-sleep 1
-clear
-type Launch film
-sleep 2
-key BACK
-sleep 1
-shot prism-02|Launch film|The project named and the studio behind the panel
+# PRISM 1.0.122 opens straight into a project editor with its settings panel open, and the media panel
+# carries "Add sample clip" - the app's own way of putting a real clip on the timeline without importing a
+# file into the emulator. Run 18's walk looked for a project list this build does not show.
+shot prism-01|PROJECT NAME|The studio, with the project's settings panel open
+tap Add sample clip
+sleep 4
+shot prism-02|Media|A sample clip on the timeline with the media panel open
+tap Text templates
+sleep 3
+shot prism-03|Text templates|PRISM's text templates over a project with a clip on it
 tap Export
 sleep 5
-shot prism-03|SPLIT INTO PARTS|The export panel with its output settings
+shot prism-04|SPLIT INTO PARTS|The export panel with its output settings

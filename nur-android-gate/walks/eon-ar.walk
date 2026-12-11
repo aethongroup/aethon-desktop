@@ -1,9 +1,7 @@
-# EON in Arabic (the app follows the device locale).
-tap السماح
-sleep 4
-tap السماح
-sleep 3
-shot eon-ar-01|لا كيانات|قائمة الكيانات عند أول تشغيل بلا نافذة فوقها
+# EON in Arabic: the discovery pass printed the Arabic entity screen on an ar-EG device. The platform's
+# notification dialog is granted before the launch by screens.sh, so no step answers a dialog that is not
+# there.
+shot eon-ar-01|لا كيانات|قائمة الكيانات عند أول تشغيل، من غير أي نافذة فوقها
 swipe up 400
 sleep 2
-shot eon-ar-02|EON|قوالب الكيانات الجاهزة بعد التمرير
+shot eon-ar-02|EON|قوالب الكيانات الجاهزة في EON، بعد التمرير

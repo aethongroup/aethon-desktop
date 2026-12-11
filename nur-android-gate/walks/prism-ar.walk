@@ -1,13 +1,12 @@
-# PRISM in Arabic, from the frames of the 10 Dec capture run (the app follows the device locale).
-tap مشروع بدون عنوان
-sleep 2
-clear
-type Launch film
-sleep 2
-shot prism-ar-01|Launch film|الاستوديو بمشروع مسمّى ومقطع على المسار
+# PRISM in Arabic: the discovery pass printed the editor in Arabic on an ar-EG device, including
+# "إضافة مقطع تجريبي" (add sample clip), "قوالب النص" (text templates) and "تصدير" (export).
+shot prism-ar-01|اسم المشروع|الاستوديو مع لوحة إعدادات المشروع
+tap إضافة مقطع تجريبي
+sleep 4
+shot prism-ar-02|الوسائط|مقطع تجريبي على المسار مع لوحة الوسائط
+tap قوالب النص
+sleep 3
+shot prism-ar-03|قوالب النص|قوالب النص فوق مشروع فيه مقطع
 tap تصدير
 sleep 5
-shot prism-ar-02|تقسيم إلى أجزاء|لوحة التصدير مع إعدادات المخرجات فوق مقطع حقيقي
-tap تصدير
-sleep 8
-shot prism-ar-03|PRISM.mp4|تصدير حقيقي بدأ من لوحة التصدير
+shot prism-ar-04|تقسيم إلى أجزاء|لوحة التصدير مع إعدادات المخرجات

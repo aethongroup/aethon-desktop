@@ -1,5 +1,11 @@
-# LUCID in Arabic: the app follows the device locale (251 Arabic characters on an ar-EG device on 10 Dec).
+# LUCID in Arabic: the app follows the device locale. Same shape as the English walk - the chip is tapped,
+# the keyboard is put away, the send button is pressed, and the frame is kept only when the empty state's
+# line is gone, because on 18 Dec a frame named "a conversation with a real answer" was that empty screen.
 shot lucid-ar-01|اسألني أي حاجة|شاشة محادثة LUCID مع الاقتراحات
 tap اشرحلي فكرة صعبة
-sleep 25
-shot lucid-ar-02|اشرحلي فكرة صعبة|محادثة فيها إجابة حقيقية على السؤال
+sleep 2
+key BACK
+sleep 1
+tapxy 410 740
+sleep 30
+shot lucid-ar-02|!اسألني أي حاجة|محادثة فيها إجابة حقيقية على السؤال
