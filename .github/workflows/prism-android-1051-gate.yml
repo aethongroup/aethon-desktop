@@ -14,11 +14,19 @@ permissions:
   contents: write
 on:
   workflow_dispatch:
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-prism-android-1051
@@ -35,7 +43,7 @@ jobs:
           unzip -o -q PRISM-Android.apk 'assets/*' -d payload
           unzip -o -q PRISM-Android.apk 'classes*.dex' -d dex
           python3 p1051/visible_check.py payload/assets
-          strings dex/classes*.dex | grep -q 'aethon-dl.aethongroup.workers.dev'
+          strings dex/classes*.dex | grep -q "${DL_WORKER_HOST#https://}"
           if strings dex/classes*.dex | grep -q 'datum-dl.aethongroup.workers.dev'; then echo 'the dead update host (datum-dl) is still in the app'; exit 1; fi
           python3 - <<'PY'
           import json

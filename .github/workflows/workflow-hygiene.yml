@@ -1442,6 +1442,28 @@ jobs:
       - name: aethon-desktop's brand list and orion-web's hold the same names
         run: node tools/release/brand-terms-parity.mjs
 
+  worker-host:
+    name: The download Worker's host is written once, and an empty variable stops the run
+    # One fact typed into fifteen files until it drifts - the EON-labels shape. The host now lives in
+    # the repository variable DL_WORKER_HOST, and this job holds the three things that keep the move
+    # from becoming a new silent failure: no literal host under .github/, every workflow that reads a
+    # shimmed datum-dl path references the variable, and every workflow that uses it refuses to run
+    # when it is empty (an unset variable is an empty string, and a URL built on one fails like a
+    # network problem rather than a configuration one).
+    # Measured against the tree as it stood on 2026-12-11, before the change: 60 places in A (57 in
+    # workflows, 3 in .github/scripts), three in B (dl-worker-deploy, ident-android, orion-android),
+    # none in C, exit 1. That is this lint's proof that it can say no.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: No literal Worker host, every shim reader uses the variable, every user of it guards it
+        run: node .github/scripts/no-literal-worker-host.mjs .
+
   job-permissions:
     name: A job that only looks cannot change things
     # 11 Dec 2026: the PRISM android door job spent eight minutes failing on a comparator that could not

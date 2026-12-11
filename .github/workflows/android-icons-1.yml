@@ -10,17 +10,25 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-android-icons-1
       - name: Fetch the currently released apps
         run: |
-          B=https://aethon-dl.aethongroup.workers.dev
+          B=${{ vars.DL_WORKER_HOST }}
           for p in prism forge eon lucid sentrix; do
             u=$(curl -s $B/version/$p/android | python3 -c "import sys,json;print(json.load(sys.stdin)['url'])")
             curl -fsL "$u" -o old-$p.apk

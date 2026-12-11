@@ -26,11 +26,19 @@ on:
         default: '2.2.9'
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -143,7 +151,7 @@ jobs:
       - name: The download redirect keeps the query string
         run: |
           set -e
-          U="https://aethon-dl.aethongroup.workers.dev/dl/sentrix/android?utm_source=gate&probe=1"
+          U="${{ vars.DL_WORKER_HOST }}/dl/sentrix/android?utm_source=gate&probe=1"
           L=$(curl -sS -m 30 -o /dev/null -w '%{redirect_url}' "$U")
           echo "redirect: $L"
           case "$L" in
@@ -155,7 +163,7 @@ jobs:
           S=$(sha256sum /tmp/dl.apk | cut -d' ' -f1)
           echo "downloaded $N bytes sha256 $S"
           [ "$N" -gt 200000 ] || { echo "FAIL: the followed redirect served $N bytes, so the link does not deliver an app"; exit 1; }
-          curl -sS -m 30 "https://aethon-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/v.json
+          curl -sS -m 30 "${{ vars.DL_WORKER_HOST }}/version/sentrix/android?refresh=1" -o /tmp/v.json
           cat /tmp/v.json
           python3 -c "import json;d=json.load(open('/tmp/v.json'));v=d.get('version');u=d.get('url','');assert v,'no version in the answer';assert u.endswith('.apk'),'the version answer does not point at an apk: '+u;print('VERSION PASS: '+v+' at '+d['tag'])"
 

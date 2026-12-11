@@ -153,7 +153,7 @@ jobs:
             if (-not $vj) { $fails += "the packaged web has no version.json" }
             elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
             if ($datum -lt 1) { $fails += "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { $fails += "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch ($env:DL_WORKER_HOST -replace '^https://','')) { $fails += "update host is not aethon-dl: $ub" }
             if ($fails.Count) { throw ("run ${i}: " + ($fails -join "; ")) }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }

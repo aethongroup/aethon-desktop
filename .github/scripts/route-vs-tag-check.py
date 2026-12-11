@@ -16,7 +16,9 @@ import json, os, re, sys, urllib.request
 REPO = "aethongroup/aethon-desktop"
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 SENTRIX = os.environ.get("SENTRIX_BASE", "https://sentrix.aethongroup.workers.dev").rstrip("/")
-DATUM = os.environ.get("DATUM_DL_BASE", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
+DATUM = (os.environ.get("DATUM_DL_BASE") or os.environ.get("DL_WORKER_HOST") or "").rstrip("/")
+if not DATUM:
+    sys.exit("COULD-NOT-RUN: neither DATUM_DL_BASE nor DL_WORKER_HOST is set - refusing to guess the Worker host")
 
 def get(url):
     h = {"user-agent": "route-vs-tag-check", "accept": "application/json"}

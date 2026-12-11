@@ -70,6 +70,11 @@ jobs:
         # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
         # them, because this lint ran only in the full sweep, which was minutes behind the push.
         run: python3 tools/ci/lint-workflow-shape.py
+      - name: The Worker host is written once, in a variable, and nowhere else
+        # The lint that keeps DL_WORKER_HOST from drifting back into fifteen files. It reads the whole
+        # tree in about four seconds, so it is not scoped to the changed files: a file that stops
+        # naming the host is as much a violation as one that starts.
+        run: node .github/scripts/no-literal-worker-host.mjs .
       - name: The fixture-coverage check still catches a rule added without a fixture
         run: python3 tools/ci/lint-fixture-coverage.py --self-test
       - name: No gate gained a rule without a fixture that must fail it

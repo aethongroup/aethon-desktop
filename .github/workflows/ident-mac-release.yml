@@ -41,11 +41,19 @@ on:
 permissions:
   contents: read
 
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -402,7 +410,7 @@ jobs:
           echo "PUBLISHED BYTES PASS"
           echo "--- and the router must now name this tag for mac"
           for i in 1 2 3 4 5 6; do
-            OUT=$(curl -sS "https://aethon-dl.aethongroup.workers.dev/version/ident/mac" || true)
+            OUT=$(curl -sS "${{ vars.DL_WORKER_HOST }}/version/ident/mac" || true)
             echo "read $i: $OUT"
             echo "$OUT" | grep -q "$TAG" && { echo "ROUTER SERVES $TAG"; exit 0; }
             sleep 10

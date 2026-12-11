@@ -234,7 +234,7 @@ jobs:
             if (-not $vj) { $fails += "the packaged web has no version.json" }
             elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
             if ($datum -lt 1) { $fails += "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { $fails += "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch ($env:DL_WORKER_HOST -replace '^https://','')) { $fails += "update host is not aethon-dl: $ub" }
             $mj = (Get-FileHash rb$i\main.js -Algorithm MD5).Hash.ToLower()
             $wantMj = ((Get-Content web-taken.txt | Where-Object { $_ -match '^mainjs_md5=' }) -replace '^mainjs_md5=','').Trim()
             if ($mj -ne $wantMj) { $fails += "installed main.js is not the one this build wrote: got $mj want $wantMj" }

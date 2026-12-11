@@ -10,6 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   build:
     strategy:
@@ -23,6 +26,11 @@ jobs:
       PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-222
@@ -136,7 +144,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/latest/sentrix/windows" -OutFile $old
+          Invoke-WebRequest -Uri "${{ vars.DL_WORKER_HOST }}/latest/sentrix/windows" -OutFile $old
           $dir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""
           $env:AETHON_SETUP_AUTO = "en"

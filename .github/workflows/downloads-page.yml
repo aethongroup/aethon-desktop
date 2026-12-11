@@ -96,6 +96,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-dl
   SITE: https://datum-dl.pages.dev
@@ -117,6 +118,11 @@ jobs:
     outputs:
       run: ${{ steps.cmp.outputs.run }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -373,7 +379,7 @@ jobs:
               # release asset the Worker's /version names for this product and platform. The second is
               # not a loosening - the generator names the asset so an updater costs no Worker bytes,
               # and the tag and file still have to be this row's.
-              OURS = 'https://aethon-dl.aethongroup.workers.dev/gh/'
+              OURS = '${{ vars.DL_WORKER_HOST }}/gh/'
               ASSET = 'https://github.com/'
               ok = url.startswith(OURS) or (url.startswith(ASSET) and '/releases/download/' in url)
               assert ok, 'bad url for %s: %s' % (plat, url)
@@ -502,7 +508,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          WORKER=https://aethon-dl.aethongroup.workers.dev
+          WORKER=${{ vars.DL_WORKER_HOST }}
           mkdir -p downloads/kit
           for spec in \
             "setup-kit-v2/kit.tgz" \
@@ -711,7 +717,7 @@ jobs:
           # mistake the EON lane's page check made an hour before this one.
           HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/version/cortex")
           echo "/version/cortex -> $HOP"
-          case "$HOP" in 302\ https://aethon-dl.aethongroup.workers.dev/version/cortex) ;; *) echo "FAIL: /version/cortex answered '$HOP', not a redirect to the Worker - the mirror is answering from its own files again, which is the second surface this redirect exists to remove"; exit 1;; esac
+          case "$HOP" in 302\ ${{ vars.DL_WORKER_HOST }}/version/cortex) ;; *) echo "FAIL: /version/cortex answered '$HOP', not a redirect to the Worker - the mirror is answering from its own files again, which is the second surface this redirect exists to remove"; exit 1;; esac
           CT=$(curl -sSL -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
           echo "content-type after following the redirect: $CT"
           case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac

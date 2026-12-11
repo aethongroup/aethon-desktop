@@ -47,6 +47,9 @@ permissions:
 concurrency:
   group: ident-android
   cancel-in-progress: false
+env:
+  DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -57,6 +60,11 @@ jobs:
     outputs:
       tag_full: ${{ steps.tags.outputs.tag_full }}
     steps:
+      - name: The Worker host is configured
+        shell: bash
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -252,7 +260,7 @@ jobs:
           # aethon-dl is the router's own name. datum-dl answers too - it is the same script deployed under
           # the old name for IDENT 2.2.15 installs - but it is a temporary alias, so new code asks aethon-dl.
           # Measured 2026-12-10: both answer 200 on /version/*, 302 on /latest/*.
-          U=https://aethon-dl.aethongroup.workers.dev
+          U=${{ vars.DL_WORKER_HOST }}
           # The Worker answers first when it is up; the static feed is the fallback, because the
           # Worker daily allowance being spent must not read as "the route is broken".
           echo "GET $U/version/sentrix/android?refresh=1, falling back to https://datum-dl.pages.dev/version/sentrix/android"
