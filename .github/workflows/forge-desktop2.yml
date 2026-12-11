@@ -367,8 +367,19 @@ jobs:
           RUN_ID: ${{ inputs.publish_artifact_run_id || github.run_id }}
         run: |
           set -e
-          if ! gh run download "$RUN_ID" --repo "${{ github.repository }}" -n forge-probe -D probe 2>/dev/null; then
-            echo "no probe result: run $RUN_ID carries no forge-probe artifact, so the twenty-first-install probe never ran for these bytes and nothing is published"
+          # The probe log is an artifact of the very run that just finished, and artifact availability can lag
+          # the job that uploaded it by seconds. Run 48743845200 failed here at 10:26 with the probe present
+          # and its log saying "attempts 20, crashed 0, did not install 0" - because the download was tried
+          # once and its error was thrown away with 2>/dev/null. Retry, and print what gh said when it fails:
+          # a guard that reports "carries no artifact" without asking again is reporting a fact it did not check.
+          ok=0; err=""
+          for attempt in 1 2 3 4 5 6; do
+            if err=$(gh run download "$RUN_ID" --repo "${{ github.repository }}" -n forge-probe -D probe 2>&1); then ok=1; break; fi
+            echo "probe log not available yet (attempt $attempt of 6): $(printf '%s' "$err" | head -c 200)"
+            sleep 20
+          done
+          if [ "$ok" != "1" ]; then
+            echo "no probe result: run $RUN_ID's forge-probe artifact could not be downloaded after 6 attempts, so the twenty-first-install probe result cannot be read and nothing is published. gh said: $(printf '%s' "$err" | head -c 400)"
             exit 3
           fi
           test -f probe/probe.log || { echo "no probe result: the forge-probe artifact has no probe.log"; exit 3; }
