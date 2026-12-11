@@ -775,9 +775,13 @@ jobs:
           path: datumhq
           fetch-depth: 0
 
+      # Node 22, not 20: the site's own deploy.sh pins wrangler@4.171.0, and wrangler 4.171.0 refuses to
+      # run on anything below 22.12. On 20 the step died with "Wrangler requires at least Node.js v22.12.0"
+      # before it deployed anything, so the marketing site stopped taking deploys while the feed kept
+      # updating - the two live in different jobs and only this one had the old runtime.
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Deploy the site from the tree it holds, then read the alias back
         working-directory: datumhq
