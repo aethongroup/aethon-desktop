@@ -36,8 +36,17 @@ EXT = SHARED_EXT
 # rule has to know the helper by name or it reads correct code as a guard that carries on. 'cannot' is
 # the one in tools/release/emulator-provenance-gate.sh, and leaving it out made a correct guard a finding.
 CNR_HELPERS = ('stop', 'not_measured', 'gate_could_not_run', 'could_not_run', 'unmeasured', 'couldnot',
-               'harness_missing', 'cannot')
+               'harness_missing')
+# Helpers that are called rather than named. 'cannot' is an English word as well as a helper name, and a
+# guard whose message says "so the feed cannot be read" was skipped as if it had called it - which made
+# two real guards vanish from the scan and their baseline entries go stale. A call is || cannot "...".
+CNR_CALL_HELPERS = ('cannot',)
 GATE_MARKS = ('COULD-NOT-RUN', 'FAIL:', 'GATE:')
+# The words a guard uses to say it could not measure. The rule's question is "did this branch refuse to
+# answer", not "did it use one spelling": COULD NOT MEASURE and COULD NOT LOOK are written for a person
+# reading a log and read better than the token. A phrasing that means something else - "FAIL: no jq",
+# which claims a verdict about the thing being gated - is not here, and still reports.
+CNR_PHRASES = ('COULD-NOT-RUN', 'COULD NOT MEASURE', 'COULD NOT LOOK', 'CANNOT MEASURE', 'CANNOT LOOK')
 
 
 def gh(*args):
@@ -136,9 +145,11 @@ def absent_tool(path, text):
         window = ' '.join([s] + [x.strip().rstrip('\\').strip() for x in lines[n:n + 3]])
         if any(re.search(r'\b%s\b' % h, window) for h in CNR_HELPERS):
             continue
+        if any(re.search(r'\|\|\s*%s\b' % h, window) for h in CNR_CALL_HELPERS):
+            continue
         if re.search(r'return\s+(3|"?\$\{?GATE_COULD_NOT_RUN)', window):
             continue
-        if 'COULD-NOT-RUN' in window:
+        if any(ph in window for ph in CNR_PHRASES):
             continue
         ex = re.search(r'exit\s+(\d+)', window)
         found.append({'repo': None, 'path': path, 'line': n,
@@ -199,14 +210,20 @@ def self_test():
         # A command -v inside a message is prose, not a guard: this is the line from
         # build-lucid-desktop-linux.sh that the rule used to report.
         'aethongroup/inmessage': {'tools/gate.sh': '#!/bin/sh\n_WM=openbox\necho "COULD NOT MEASURE: $_WM is installed at $(command -v "$_WM") but no window manager is running"\nexit 3\n'},
+        # Each accepted phrasing, and the one that must still report: a guard that exits 3 but claims a
+        # verdict ("FAIL: no jq") instead of an inability is the shape this rule exists to catch.
+        'aethongroup/phrase-measure': {'tools/gate.sh': '#!/bin/sh\ncommand -v jq >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no jq here"; exit 3; }\n'},
+        'aethongroup/phrase-look': {'tools/gate.sh': '#!/bin/sh\ncommand -v gh >/dev/null 2>&1 || { echo "COULD NOT LOOK: no gh here"; exit 3; }\n'},
+        'aethongroup/phrase-cannot': {'tools/gate.sh': '#!/bin/sh\ncommand -v python3 >/dev/null 2>&1 || { echo "CANNOT MEASURE: python3 is not on this machine"; exit 3; }\n'},
+        'aethongroup/phrase-verdict': {'tools/gate.sh': '#!/bin/sh\ncommand -v jq >/dev/null 2>&1 || { echo "FAIL: no jq, so the gate did not pass"; exit 3; }\n'},
     }
     findings, unreadable, scanned = scan(Fixture(org))
     got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
-    want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1')]
+    want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1'), ('phrase-verdict', 'absent-tool-exit-3')]
     ok = got == want and not unreadable and scanned == len(org)
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
     print('')
-    print('self-test: %s' % ('the copy and the exit 1 are found, and the clean, exit-3, helper-exit-3 and message-only trees are not'
+    print('self-test: %s' % ('the copy, the exit 1 and the guard that claims a verdict are found, and the clean, exit-3, helper-exit-3, message-only and three-phrasing trees are not'
                              if ok else 'FAILED'))
     return 0 if ok else 1
 

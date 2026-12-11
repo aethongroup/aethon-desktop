@@ -1,8 +1,6 @@
 {
  "note": "frozen findings from tools/ci/org-gate-scripts.py; a copy is a finding until the copy is deleted, so an entry here is a debt, not an amnesty",
  "findings": [
-  "aethongroup/aethon-desktop|absent-tool-exit-3|tools/release/installer-sweep.sh|command -v curl >/dev/null 2>&1 || { echo \"COULD NOT MEASURE: no curl here, so no installer was fetched\"; exit 3; }",
-  "aethongroup/aethon-desktop|absent-tool-exit-3|tools/release/installer-sweep.sh|command -v jq >/dev/null 2>&1 || { echo \"COULD NOT MEASURE: no jq here, so the feed cannot be read\"; exit 3; }",
   "aethongroup/bench-alhayat|absent-tool-exit-1|tools/assert-list-join.sh|command -v google-chrome >/dev/null 2>&1 || { echo \"LIST ASSERT FAILED: no google-chrome\" >&2; exit 1; }",
   "aethongroup/bench-alhayat|absent-tool-exit-1|tools/assert-share-link.sh|command -v google-chrome >/dev/null 2>&1 || { echo \"SHARE ASSERT FAILED: no google-chrome\" >&2; exit 1; }",
   "aethongroup/datumhq|cross-repo-copy|tools/release/assert-pages-api.sh|",
