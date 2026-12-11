@@ -27,6 +27,43 @@ const sw = fs.readFileSync(path.join(app, 'sw.js'), 'utf8');
 
 let failed = 0;
 
+/* 0. The document starts with its doctype, and nothing else comes before it.
+ *
+ * Why this is a check and not a style note: on 10 Dec the live PRISM page opened with 512 bytes of raw
+ * CSS. Two @font-face rules had been prepended above <!DOCTYPE html>, and text before a doctype is not a
+ * doctype - the doctype was ignored, the page ran in quirks mode, and those 512 bytes rendered as the
+ * first thing on the screen, above the app's own toolbar. Every other check here read the page's content
+ * and none of them read the page's first byte, so the gate called a broken document PASS.
+ *
+ * The rule is about position, not about the doctype's spelling: browsers accept a doctype with any case,
+ * and the thing that broke was a prefix, not a variant. So the assertion is that the first thing in the
+ * file that is not whitespace is a doctype, and that it is at byte 0 once a leading BOM is allowed for.
+ * Anything before it - a comment, a newline-free rule, an XML prolog - fails, because anything before it
+ * is either rendered as text or is a parse error, and both are how this page looked wrong for an hour.
+ */
+{
+  const lead = html.replace(/^\uFEFF/, '');
+  const firstText = lead.search(/\S/);
+  if (firstText === -1) {
+    console.error('FAIL: index.html is empty or whitespace only');
+    failed++;
+  } else {
+    const head = lead.slice(firstText, firstText + 15);
+    if (!/^<!doctype html>/i.test(head)) {
+      const line = lead.slice(0, firstText + 80).split('\n')[0];
+      console.error(`FAIL: the page does not start with <!DOCTYPE html>; the first thing in it is ${JSON.stringify(line.slice(0, 80))}`);
+      console.error('FAIL: content before the doctype is not a doctype - the page runs in quirks mode and that content renders as body text');
+      failed++;
+    } else {
+      if (firstText !== 0) {
+        console.error(`FAIL: ${firstText} byte(s) of whitespace precede <!DOCTYPE html>`);
+        failed++;
+      }
+      console.log('doctype: first bytes of the document, nothing before it');
+    }
+  }
+}
+
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter((m) => !/\bsrc=/.test(m[1]) && !/type="text\/plain"/.test(m[1]))
   .map((m) => m[2])
