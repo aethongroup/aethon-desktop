@@ -352,6 +352,9 @@ function resolveOne(product, os) {
     if (!best) continue;
     const asset = rel.assets.find((a) => a.name === best);
     const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
+    // routerUrl refuses an incomplete binding and answers null. A rule cut from a null would be
+    // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
+    if (!url) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
     return {
       ok: true,
@@ -1280,6 +1283,17 @@ const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
 console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
 // The destination of a /latest rule, or null when this repo must not be named directly.
 const latestRuleTarget = (repo, r) => (repoPublic[repo] ? githubTarget(repo, r.tag, r.file) : null);
+// A static rule answers before the Worker does, so it carries the same binding: repo, tag, file. Two
+// releases can carry the same file name with different bytes (stash.apk in stash-android-v1.0.12 and
+// v1.0.13), and a rule naming only a file would be answered at the edge with none of our code in the
+// path to refuse it.
+const boundTarget = (t) => {
+  const router = String(t || '').match(/\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(.*)$/);
+  if (router) return router[3].split('/').filter(Boolean).length >= 2;
+  const gh = String(t || '').match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/(.*)$/);
+  if (gh) return gh[1].split('/').filter(Boolean).length >= 2;
+  return false;
+};
 
 // Redirects: /dl/<product>/<os> and /latest/<product>/<os> keep the shape an installed app already
 // calls, answered by a static rule that points at the release URL itself. A rule is only written
@@ -1293,8 +1307,10 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
+    if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
     lines.push(`/dl/${product}/${os} ${r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
+    if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
     lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
     if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 200`);

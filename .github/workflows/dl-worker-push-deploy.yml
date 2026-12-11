@@ -17,6 +17,7 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'

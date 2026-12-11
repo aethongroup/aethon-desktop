@@ -234,16 +234,80 @@ function repoFor(product) {
 // The one URL a client is sent to for an asset: GitHub's own release download path. It is stable -
 // unlike the signed objects.githubusercontent.com URL it redirects to, which expires in about an
 // hour - and GitHub answers ranges on it, so a paused download resumes without asking us again.
+// An asset is only ever selected with all three parts resolved: the repo it lives in, the tag that
+// carries it, and the file name. A name alone is not a selection. stash-android-v1.0.12 and
+// stash-android-v1.0.13 both ship stash.apk with different bytes, so a URL built without its tag can
+// only be answered later by matching a file name - which is the guess this rule exists to refuse.
+function boundAsset(repo, tag, asset) {
+  if (!repo || !tag || !asset) return null;
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(String(repo))) return null;
+  if (/^[.]+$/.test(String(tag)) || String(tag).indexOf("/") > -1) return null;
+  if (/^[.]+$/.test(String(asset)) || String(asset).indexOf("/") > -1) return null;
+  return { repo: String(repo), tag: String(tag), asset: String(asset) };
+}
+
 function githubAssetUrl(repo, tag, asset) {
+  var b = boundAsset(repo, tag, asset);
+  if (!b) return null;
   var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
-  return "https://github.com/" + repo + "/releases/download/" + encodeURIComponent(tag) + "/" + enc(asset);
+  return "https://github.com/" + b.repo + "/releases/download/" + encodeURIComponent(b.tag) + "/" + enc(b.asset);
 }
 
 // The URL every route hands a client: our own /gh path, never GitHub's. What answers it can change
 // without moving a published string.
 function routerUrl(origin, repo, tag, asset) {
+  var b = boundAsset(repo, tag, asset);
+  if (!b) return null;
   var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
-  return origin + "/gh/" + repo + "/" + encodeURIComponent(tag) + "/" + enc(asset);
+  return origin + "/gh/" + b.repo + "/" + encodeURIComponent(b.tag) + "/" + enc(b.asset);
+}
+
+// Every release that carries a given file name, for the repos this worker owns. This is the duplicate
+// index: it answers "which releases would a bare name be choosing between", and a caller that cannot
+// read it is told so rather than handed the newest match.
+function nameIndex(env, repo, refresh) {
+  return releases(env, repo, refresh).then(function (list) {
+    if (!Array.isArray(list)) throw new Error("the release list was not a list");
+    var idx = {};
+    list.forEach(function (r) {
+      (r.assets || []).forEach(function (a) {
+        (idx[a] = idx[a] || []).push(r.tag);
+      });
+    });
+    return idx;
+  });
+}
+
+// Any download URL in a cached answer that does not name its release. A stored row without its tag is
+// where a name-only URL survives a fix, so it is looked for rather than trusted.
+function unboundUrlIn(v) {
+  if (typeof v === "string") {
+    var m = v.match(/\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(.*)$/);
+    if (m) {
+      var rest = m[3].split("/");
+      if (!rest[0] || rest.length < 2) return v;
+    }
+    if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(v)) {
+      var tail = v.replace(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//, "").split("/");
+      if (!tail[0] || tail.length < 2) return v;
+    }
+    return null;
+  }
+  if (Array.isArray(v)) {
+    for (var i = 0; i < v.length; i++) {
+      var hit = unboundUrlIn(v[i]);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (v && typeof v === "object") {
+    for (var k in v) {
+      if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+      var got = unboundUrlIn(v[k]);
+      if (got) return got;
+    }
+  }
+  return null;
 }
 
 // Repos whose bytes this worker will carry. Anything else still gets a 302 to GitHub, so /gh cannot
@@ -733,12 +797,15 @@ function rowFor(origin, repo, prod, pl, c) {
   var r = resolve(c.list, prefixes, pl);
   if (!r.rel) return { error: "no_asset", tag: r.sawTag ? r.sawTag.rel.tag : null };
   if (!r.asset) return { error: "no_asset", tag: r.rel.tag };
-  var encv = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
+  var url = routerUrl(origin, repo, r.rel.tag, r.asset);
+  // The release the asset was chosen in has a tag, so this cannot happen today. If it ever does, the
+  // row says so instead of publishing a link that names a file and no release.
+  if (!url) return { error: "unbound_asset", tag: r.rel.tag || null, file: r.asset || null, message: "the release this file was chosen in has no tag, so there is no link to publish" };
   return {
     version: r.rel.tag.slice(r.prefix.length),
     tag: r.rel.tag,
     file: r.asset,
-    url: routerUrl(origin, repo, r.rel.tag, r.asset)
+    url: url
   };
 }
 
@@ -768,6 +835,16 @@ function readLastGood(scope, id) {
   return c.match(lgKey(scope, id)).then(function (hit) { return hit ? hit.json() : null; }).catch(function () { return null; });
 }
 function staleJson(body, why) {
+  // A cached answer is only served if every download it names still names its release. A name alone is
+  // not a selection, and the cache is where such a URL would outlive the fix that stopped writing it.
+  var unbound = unboundUrlIn(body);
+  if (unbound) {
+    return jsonOut({
+      error: "ambiguous_asset_name",
+      url: unbound,
+      message: "The last complete answer names a file without the release that carries it (" + unbound + "), and a file name is not a selection: two releases can carry the same name with different bytes. This worker will not guess which one was meant, so this answer is refused rather than served stale. Name the tag."
+    }, 409);
+  }
   var out = Object.assign({}, body, { stale: true, stale_reason: why });
   var r = jsonOut(out, 200);
   r.headers.set("cache-control", "public, max-age=30");
@@ -1115,6 +1192,42 @@ async function handle(request, env) {
       return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
     }
 
+    // A name is not a selection. /gh/<owner>/<repo>/<file> names a file and no release, and two
+    // releases can carry the same file name with different bytes. This route answers the question it
+    // was asked instead of turning it into a download: 409, no Location header, and the tags that
+    // carry the name. It never falls back to "the newest release that has a file called that",
+    // because that is the guess a person checking at 2am cannot see being made.
+    var nm = path.match(/^\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([^/]+)$/);
+    if (nm) {
+      var nrepo = nm[1] + "/" + nm[2];
+      var nfile = decodeURIComponent(nm[3]);
+      if (!ownRepo(nrepo)) {
+        return jsonOut({ error: "bad_path", message: "Use /gh/<owner>/<repo>/<tag>/<file>. This worker carries no " + nrepo + "." }, 404);
+      }
+      var idx = null;
+      try {
+        idx = await nameIndex(env, nrepo, refresh);
+      } catch (e) {
+        idx = null;
+      }
+      if (!idx) {
+        return jsonOut({
+          error: "ambiguous_asset_name",
+          file: nfile,
+          message: "The release list for " + nrepo + " could not be read, so which release carries " + nfile + " is unknown. This worker will not guess: name the tag, /gh/" + nrepo + "/<tag>/" + nfile
+        }, 409);
+      }
+      var carries = idx[nfile] || [];
+      return jsonOut({
+        error: carries.length > 1 ? "ambiguous_asset_name" : "asset_needs_tag",
+        file: nfile,
+        tags: carries,
+        message: carries.length > 1
+          ? nfile + " is carried by " + carries.length + " releases (" + carries.join(", ") + ") with different bytes, so the name alone does not say which file you meant. Name the tag: /gh/" + nrepo + "/<tag>/" + nfile
+          : "A file name is not a release. Name the tag: /gh/" + nrepo + "/<tag>/" + nfile
+      }, 409);
+    }
+
     var m = path.match(/^\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([^/]+)\/(.+)$/);
     if (!m) {
       return jsonOut({
@@ -1206,4 +1319,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn };

@@ -7,6 +7,7 @@ on:
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
+      - 'tests/dl-asset-binding.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
@@ -38,3 +39,7 @@ jobs:
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route reads the feed once and never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      - name: A name alone is never a selection
+        # Two releases can carry the same file name with different bytes. The tag has to be in the
+        # selection, in the cache and in every generated static rule, or a route picks by filename.
+        run: node tests/dl-asset-binding.mjs
