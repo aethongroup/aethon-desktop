@@ -82,6 +82,11 @@ i18n-half-strings: cortex packs hold no English sentence|node tools/release/i18n
 i18n-half-strings: prism pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir prism/desk-src/app/i18n --by-count --ext json|prism/
 i18n-half-strings: prism packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir prism/desk-src/app/i18n|prism/
 i18n-half-strings: lucid packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir lucid-web/i18n|lucid-web/
+# A plural is one phrase in several states, and the states belong to the language: Arabic has six categories
+# and English two, so a pack can carry one form for every state and pass every key count. --packs-only, because
+# the source-level half of the same instrument (counts written into sentences, form sets keyed one/other/zero)
+# is a source fix that is open and would otherwise make this rule a red nobody can close.
+i18n-plurals: no locale carries one form where its language needs several|node tools/release/i18n_plural_forms.mjs --dir lucid-web/i18n --en lucid-web/i18n-src.json --all --packs-only|lucid-web/
 i18n-half-strings: eon pack keys are the English keys, by count|node tools/release/i18n-key-identity.mjs --dir eon-android-src/www/i18n --by-count --ext js|eon-android-src/
 i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-english-words.mjs --dir eon-android-src/www/i18n|eon-android-src/
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands|lucid-web/

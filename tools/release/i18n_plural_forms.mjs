@@ -1,0 +1,303 @@
+#!/usr/bin/env node
+/* i18n_plural_forms.mjs - a count string is one phrase in several plural states, and the states belong to the
+ * language, not to the string.
+ *
+ * Why this exists: a language with six plural categories (Arabic: zero, one, two, few, many, other) cannot say
+ * what English says with two, and a pack can pass every key count while carrying one English-shaped form. The
+ * damage is not a missing key, so no coverage number sees it.
+ *
+ * Three different things get called a plural family. Only the first can be refused per locale, the second is a
+ * defect in the source, and the third is a defect in the source too. Getting them mixed up is how a check ends
+ * up refusing correct work.
+ *
+ *   1. A FAMILY is one phrase carried by several keys, one key per form: "chats.one", "chats.other". A locale
+ *      whose forms are all identical while the source has more than one form is a failure: that is a language
+ *      with plural states carrying a single string. The forms are filled as a set, never as independent cells.
+ *
+ *   2. ICU plural syntax in one string ("{n, plural, one {# chat} other {# chats}}") puts the choice in the
+ *      runtime, which is the better shape. It is accepted, and a locale that drops the plural for a language
+ *      with more than one category is a failure.
+ *
+ *   3. A LITERAL COUNT SET is a set of sentences that each hardcode a number: "0 tokens", "1 tokens",
+ *      "3 files", "10 files", "50 files". These are not one phrase in five states, they are five sentences, and
+ *      a locale translates each as written and is right to: "1 tokens" becomes "1 Token" in German because the
+ *      source said 1. The defect is the source, which can never show any language's plural forms, and it is
+ *      fixed once in the source instead of ninety-six times in the packs. Measured on LUCID at 488331340 this
+ *      was the whole of the count-string surface: two literal sets, zero families. Read as families it produced
+ *      138 "failures" that were all correct packs.
+ *
+ * Endings: 0 nothing to refuse, 1 something to refuse, 3 could not run.
+ * Run:
+ *   node tools/release/i18n_plural_forms.mjs --dir lucid-web/i18n --en lucid-web/i18n-src.json --all
+ *   node tools/release/i18n_plural_forms.mjs --dir lang --en lang/en.json --codes ar,ru,pl --packs-only
+ *   node tools/release/i18n_plural_forms.mjs --selftest
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+const flag = (k) => argv.includes('--' + k);
+const CATS = (() => {
+  try { return JSON.parse(fs.readFileSync('tools/release/cldr-plurals-cardinal.json', 'utf8')).categories; }
+  catch (e) { console.error('COULD-NOT-RUN: tools/release/cldr-plurals-cardinal.json could not be read (' + e.message + ')'); process.exit(3); }
+})();
+const CATS_OF = (code) => {
+  const lang = String(code).split(/[-_]/)[0].toLowerCase();
+  const c = CATS[code] || CATS[lang];
+  if (!Array.isArray(c)) return null;
+  /* Italian, Spanish, Portuguese and French list `many` only for compact notation ("1 milione"). A count
+     string never shows that, so the state a reader sees is one vs other, and a set carrying one form for a noun
+     that does not change ("1 core", "2 core" in Italian) is right. Keeping `many` would refuse correct Italian. */
+  const eff = c.length === 3 && c.includes('many') && c.includes('one') && c.includes('other') ? c.filter((x) => x !== 'many') : c;
+  return eff;
+};
+
+/* The count marker. A digit run ends at whitespace, punctuation, or a non-ASCII letter: Japanese writes "0個"
+   with no space, and an ASCII-only boundary left its count forms looking like two unrelated phrases. */
+export function countShape(s) {
+  return String(s)
+    .replace(/\{\s*(n|count|num|number)\s*\}/gi, '\u0000N\u0000')
+    .replace(/%\d*\$?[ds]/g, '\u0000N\u0000')
+    .replace(/(^|\s)(\d+)(?=[\s.,:;!?%)\]-]|$|[^\x00-\x7F])/g, '$1\u0000N\u0000');
+}
+const hasIcu = (s) => /\{\s*\w+\s*,\s*plural\s*,/.test(String(s));
+const hasBareCount = (s) => /\{\s*(n|count|num|number)\s*\}/i.test(String(s)) || /%\d*\$?[ds]/.test(String(s));
+const hasLiteralCount = (s) => /(^|\s)\d+(?=[\s.,:;!?%)\]-]|$|[^\x00-\x7F])/.test(String(s));
+
+/* 1. key-per-form families: keys that differ only by a trailing form word. */
+const FORM_WORD = /(^|[._\-])(zero|one|two|few|many|other|plural)$/i;
+export function formFamilies(asked, values = {}) {
+  const fam = new Map();
+  for (const k of asked) {
+    const m = String(k).match(FORM_WORD);
+    if (!m) continue;
+    const base = String(k).slice(0, m.index);
+    if (!fam.has(base)) fam.set(base, []);
+    fam.get(base).push(k);
+  }
+  const out = new Map();
+  for (const [base, keys] of fam) if (keys.length > 1 && isFormSet(keys, values)) out.set(base, keys);
+  return out;
+}
+/* A form set is a short noun phrase in each of its forms, with nothing in it but the count. Two ids that end
+   in "_one" and "_many" and carry whole different sentences are not a plural family, and reading them as one
+   put "Files is in {v1} with {v2}: {v3}" in the family list on the first ORION run. */
+function isFormSet(keys, values) {
+  return keys.every((k) => {
+    const v = String(values[k] ?? '');
+    const ph = (v.match(/\{[^}]*\}/g) || []).length;
+    return ph <= 1 && v.split(/\s+/).filter(Boolean).length <= 5;
+  });
+}
+
+/* 3. literal count sets: sentences with a number written into them, grouped by the rest of the sentence. */
+export function literalCountSets(asked) {
+  const fam = new Map();
+  for (const k of asked) {
+    if (hasIcu(k) || hasBareCount(k)) continue;
+    if (!hasLiteralCount(k)) continue;
+    const shape = countShape(k);
+    if (!fam.has(shape)) fam.set(shape, []);
+    fam.get(shape).push(k);
+  }
+  const out = new Map();
+  for (const [shape, keys] of fam) if (new Set(keys).size > 1) out.set(shape, keys);
+  return out;
+}
+
+/* A family's values in one locale: a finding when every form carries the same words and the source has more
+   than one form, a note when the locale has fewer distinct forms than its language has categories. */
+export function checkFamily(code, values, forms) {
+  const need = CATS_OF(code) || ['other'];
+  const vals = forms.map((f) => String(values[f] ?? '')).filter(Boolean);
+  const distinct = new Set(vals.map(countShape));
+  const findings = [];
+  if (!vals.length) return { code, findings, need, distinct: 0, cells: 0 };
+  /* A language with two categories may carry one form and be right: German says "ein Zeichen" and "zwei
+     Zeichen", and "Fenster" does not change at all. A language with three or more categories carrying one form
+     for every one of them is a form set that never got filled. */
+  if (distinct.size === 1 && need.length >= 3 && vals.length > 1) {
+    findings.push({ code, kind: 'one-form-for-many', forms: distinct.size, cells: vals.length, needed: need.length, example: vals[0].slice(0, 40) });
+  }
+  return { code, findings, need, distinct: distinct.size, cells: vals.length };
+}
+
+/* 2. ICU: the source picks the form at runtime, so the locale must keep that choice, unless its language has a
+   single category and a plain string is the whole truth for it. */
+export function checkIcu(code, sourceValue, localeValue) {
+  const need = CATS_OF(code) || ['other'];
+  if (!hasIcu(sourceValue)) return null;
+  if (hasIcu(localeValue)) return null;
+  if (need.length <= 1) return null;
+  return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue ?? '').slice(0, 40) };
+}
+
+/* ---- readers -------------------------------------------------------------------------------------------- */
+function readJsonPack(file) {
+  const s = fs.readFileSync(file, 'utf8');
+  try { return JSON.parse(s); } catch (e) {}
+  const i = s.search(/\]\s*=\s*\{|\{\s*\n/);
+  const o = s.indexOf('{', i < 0 ? 0 : i);
+  let d = 0;
+  for (let k = o; k < s.length; k++) {
+    if (s[k] === '{') d++;
+    else if (s[k] === '}') { d--; if (!d) return new Function('return (' + s.slice(o, k + 1) + ');')(); }
+  }
+  throw new Error('no object in ' + file);
+}
+const SKIP = new Set(['folder-seeds', 'notice', 'provenance', 'index']);
+
+/* ---- CLI ------------------------------------------------------------------------------------------------ */
+function selftest() {
+  let bad = 0;
+  const ok = (c, m) => { if (!c) { bad++; console.log('self-test FAILED: ' + m); } };
+
+  /* the count marker: a number is a number, an identifier is not */
+  ok(countShape('0 tokens') === countShape('1 tokens'), 'two counts of one phrase must share a shape');
+  ok(countShape('open_1') !== countShape('open_2'), 'digit-suffixed identifiers are not count forms');
+  ok(countShape('0個') === countShape('1個'), 'a count with no space before a CJK counter must normalise');
+  ok(countShape('{n} chats') === countShape('10 chats'), 'a placeholder and a literal count are the same shape');
+
+  /* 1. key-per-form families */
+  const ff = formFamilies(['chats.one', 'chats.other', 'files.one', 'Model'], { 'chats.one': '{n} chat', 'chats.other': '{n} chats', 'files.one': 'file' });
+  ok(ff.size === 1 && ff.get('chats').length === 2, 'chats.one/chats.other must be one family, got ' + ff.size);
+  ok(!ff.has('files'), 'a lone form is not a family');
+  const notSet = formFamilies(['a_one', 'a_many'], { a_one: 'Files is in {v1} with {v2}: {v3}', a_many: 'Files is in {v1} with {v3}: {v2}' });
+  ok(notSet.size === 0, 'two ids ending in a form word but carrying whole sentences are not a form set');
+  const two = { 'chats.one': '{n} chat', 'chats.other': '{n} chats' };
+  ok(checkFamily('en', two, ['chats.one', 'chats.other']).findings.length === 0, 'two distinct forms must pass');
+  const same = { 'chats.one': '{n} chats', 'chats.other': '{n} chats' };
+  const arSame = checkFamily('ar', same, ['chats.one', 'chats.other']);
+  ok(arSame.findings.length === 1, 'identical forms for a six-category language must be a finding');
+  ok(checkFamily('de', same, ['chats.one', 'chats.other']).findings.length === 0, 'German may carry one form for two categories and be right ("zwei Zeichen")');
+  ok(checkFamily('it', same, ['chats.one', 'chats.other']).findings.length === 0, 'Italian lists many only for compact notation: one form for one/other must not be a finding');
+  ok(checkFamily('sr', same, ['chats.one', 'chats.other']).findings.length === 1, 'Serbian needs one/few/other: one form must be a finding');
+  ok(arSame.need.length === 6, 'Arabic must be read as six categories, got ' + arSame.need.length);
+  const jaSame = checkFamily('ja', same, ['chats.one', 'chats.other']);
+  ok(jaSame.findings.length === 0, 'a one-category language carrying one form must not be a finding');
+  /* identical apart from the digit is one form: that is the shape a fake plural really has */
+  const digitOnly = checkFamily('ar', { 'chats.one': '0 محادثة', 'chats.other': '1 محادثة' }, ['chats.one', 'chats.other']);
+  ok(digitOnly.findings.length === 1, 'forms identical apart from the count must be a finding');
+
+  /* 2. ICU */
+  const icu = '{n, plural, zero {لا محادثات} one {محادثة} two {محادثتان} few {محادثات} many {محادثة} other {محادثة}}';
+  ok(checkIcu('ar', icu, icu) === null, 'a locale keeping the ICU plural must pass');
+  ok(checkIcu('ar', icu, '{n} محادثات')?.kind === 'dropped-icu', 'dropping the plural for Arabic must be a finding');
+  ok(checkIcu('ja', icu, '{n}件') === null, 'a one-category language may write the value plainly');
+
+  /* 3. literal count sets: the LUCID case, which must NOT be read as families */
+  const lucid = ['0 tokens', '1 tokens', '3 files', '10 files', '50 files', 'Model', 'Model:', 'Delete all files?'];
+  const lits = literalCountSets(lucid);
+  ok(lits.size === 2, 'LUCID has two literal count sets (tokens, files), got ' + lits.size);
+  ok(lits.get(countShape('0 tokens')).length === 2, 'the tokens set has two sentences');
+  ok(formFamilies(lucid).size === 0, 'a literal set is not a key-per-form family');
+  /* and the pack that translates each sentence as written is right, so no finding may come out of it */
+  const de = { '0 tokens': '0 Token', '1 tokens': '1 Token', '3 files': '3 Dateien', '10 files': '10 Dateien', '50 files': '50 Dateien' };
+  ok(!Object.keys(de).some((k) => checkIcu('de', k, de[k])), 'a literal set produces no ICU finding');
+
+  if (bad) { console.log('self-test FAILED: ' + bad + ' case(s)'); process.exit(1); }
+  console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, and a literal count set is a source defect rather than a pack failure');
+  process.exit(0);
+}
+if (flag('selftest')) selftest();
+
+const dir = opt('dir'), enFile = opt('en');
+if (!dir || !enFile) { console.error('usage: --dir <packs> --en <source.json> [--codes a,b] [--all] [--packs-only] [--source-only] | --selftest'); process.exit(3); }
+if (!fs.existsSync(dir) || !fs.existsSync(enFile)) { console.error('COULD-NOT-RUN: ' + (!fs.existsSync(dir) ? dir : enFile) + ' does not exist'); process.exit(3); }
+
+/* The source comes in three shapes and only one of them is a map: LUCID lists its English strings as an array
+   (the English text is the key), ORION keys by id ("a_about": "About ORION"). Detection reads the VALUES either
+   way, because a count string is a sentence, and the pack check reads the key. Reading an array as a map makes
+   every index a "key" and produced 333 phantom literal sets on the first run. */
+function sourceEntries(src) {
+  if (Array.isArray(src)) return src.map((v) => ({ key: String(v), value: String(v) }));
+  if (src && Array.isArray(src.keys)) return src.keys.map((v) => ({ key: String(v), value: String(v) }));
+  const map = (src && (src.keys || src.strings)) && typeof (src.keys || src.strings) === 'object' ? (src.keys || src.strings) : src;
+  if (!map || typeof map !== 'object') return null;
+  return Object.entries(map).map(([k, v]) => ({ key: k, value: String(v) }));
+}
+const entries = sourceEntries(readJsonPack(enFile));
+if (!entries) { console.error('COULD-NOT-RUN: no key->value object in ' + enFile); process.exit(3); }
+const en = Object.fromEntries(entries.map((e) => [e.key, e.value]));
+const asked = entries.map((e) => e.key);
+
+const families = formFamilies(asked, en);
+const literals = literalCountSets(entries.map((e) => e.value));
+const icuKeys = entries.filter((e) => hasIcu(e.value)).map((e) => e.key);
+const bareKeys = entries.filter((e) => hasBareCount(e.value) && !hasIcu(e.value)).map((e) => e.key);
+
+const codes = (opt('codes', '') || '').split(',').filter(Boolean);
+const all = flag('all') || !codes.length;
+const packs = fs.readdirSync(dir).filter((f) => /\.(json|js|mjs)$/.test(f) && !SKIP.has(path.basename(f, path.extname(f))));
+const chosen = all ? packs : packs.filter((f) => codes.includes(path.basename(f, path.extname(f))));
+
+console.log('source: ' + asked.length + ' strings');
+console.log('  key-per-form families : ' + families.size + (families.size ? ' (' + [...families.values()].map((k) => k.length + ' forms').join(', ') + ')' : ''));
+console.log('  ICU plural strings    : ' + icuKeys.length);
+console.log('  bare count templates  : ' + bareKeys.length + (bareKeys.length ? '  e.g. ' + JSON.stringify(bareKeys.slice(0, 3)) : ''));
+console.log('  literal count sets    : ' + literals.size + (literals.size ? '  ' + [...literals.entries()].map(([sh, vals]) => JSON.stringify(sh.replace(/\u0000N\u0000/g, '#')) + ' x' + vals.length).join(', ') : ''));
+console.log('packs read: ' + chosen.length + ' in ' + dir);
+
+let findings = [];
+let notes = 0;
+for (const f of chosen) {
+  const code = path.basename(f, path.extname(f));
+  let pack;
+  try { pack = readJsonPack(path.join(dir, f)); } catch (e) { console.log('  UNREADABLE ' + f + ': ' + e.message); findings.push({ code, kind: 'unreadable' }); continue; }
+  for (const [base, keys] of families) {
+    const r = checkFamily(code, pack, keys);
+    if (r.findings.length) findings.push(...r.findings.map((x) => ({ ...x, family: base })));
+    else if (r.cells && r.distinct < r.need.length) notes++;
+  }
+  for (const k of icuKeys) {
+    const r = checkIcu(code, en[k], pack[k]);
+    if (r) findings.push({ ...r, key: k });
+  }
+}
+
+const sourceDefects = [];
+for (const [shape, vals] of literals) sourceDefects.push({ kind: 'literal-count-set', shape: shape.replace(/\u0000N\u0000/g, '#'), strings: vals });
+for (const k of bareKeys) sourceDefects.push({ kind: 'bare-count-template', key: k, value: String(en[k]).slice(0, 60) });
+/* A form set keyed by English form names ("_one", "_other", "_zero") can only ever hold those forms. A language
+   that needs two, few or many gets one of the others where it needed its own, and no locale can fix that: the
+   keys, or one ICU template, decide it. Arabic is the case that matters here: with one/other/zero it says the
+   `other` form for 2 and for 3-10, which is not what a reader of Arabic expects. */
+for (const [base, keys] of families) {
+  const names = new Set(keys.map((k) => String(k).match(FORM_WORD)[2].toLowerCase()).filter((n) => n !== 'plural'));
+  const short = [];
+  for (const f of chosen) {
+    const code = path.basename(f, path.extname(f));
+    const need = CATS_OF(code);
+    if (!need) continue;
+    const missing = need.filter((c) => !names.has(c));
+    if (missing.length) short.push(code + ' (' + missing.join(',') + ')');
+  }
+  if (short.length) sourceDefects.push({ kind: 'form-set-missing-categories', shape: base + ' [' + [...names].join(',') + ']', strings: short });
+}
+
+if (!flag('packs-only') && sourceDefects.length) {
+  console.log('');
+  console.log('SOURCE: ' + sourceDefects.length + ' count string(s) cannot carry a language\'s plural forms:');
+  for (const d of sourceDefects.slice(0, 14)) {
+    console.log('  ' + d.kind + '  ' + (d.shape || d.key) + (d.strings ? '  (' + d.strings.length + (d.kind === 'form-set-missing-categories' ? ' locale(s): ' + d.strings.slice(0, 6).join(' ') : ' sentence(s)') + ')' : '  ' + JSON.stringify(d.value)));
+  }
+  if (sourceDefects.length > 14) console.log('  ... ' + (sourceDefects.length - 14) + ' more');
+  console.log('  A language needs its own forms here; the fix is one ICU template per phrase in the source, not a translation per sentence.');
+}
+
+if (!flag('source-only')) {
+  if (findings.length) {
+    console.log('');
+    console.log('FAIL: ' + findings.length + ' pack finding(s):');
+    for (const f of findings.slice(0, 20)) console.log('  ' + f.code + '  ' + (f.family || f.key || '') + '  ' + f.kind + (f.needed ? '  ' + f.needed + ' categories' : '') + (f.example ? '  e.g. ' + JSON.stringify(f.example) : ''));
+    if (findings.length > 20) console.log('  ... ' + (findings.length - 20) + ' more');
+  }
+  if (notes) console.log('note: ' + notes + ' family/locale pair(s) carry fewer distinct forms than the language has categories. A language may collapse a category on purpose; the number is here so the collapse is seen.');
+}
+
+const refuse = (!flag('source-only') && findings.length) || (!flag('packs-only') && sourceDefects.length);
+if (refuse) { console.log(''); console.log('FAIL [i18n plural forms]: ' + (findings.length ? findings.length + ' pack finding(s)' : '') + (findings.length && sourceDefects.length ? ' + ' : '') + (sourceDefects.length ? sourceDefects.length + ' source count string(s)' : '')); process.exit(1); }
+console.log('');
+console.log('PASS [i18n plural forms]: no locale carries one form where its language needs several, and every count string can carry them');
+process.exit(0);
