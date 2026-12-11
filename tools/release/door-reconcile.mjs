@@ -20,8 +20,11 @@
  *   node tools/release/door-reconcile.mjs [--report] [--fix] [--expect product/os=tag]
  *                                         [--door URL] [--truth URL] [--self-test]
  *
- * Exit: 0 the door agrees with the router (or --fix made it agree); 1 it disagrees and nothing was
- * fixed, or the fix did not converge; 2 the comparison could not be made. 2 is never 0.
+ * Exit: 0 the door agrees with the router (or --fix made it agree); 1 a well-formed answer names a
+ * different tag, so the door really does hand out the wrong build; 3 the comparison could not be made -
+ * a 5xx, a timeout, a connection failure, a 4xx that is not the door's own 404, an unparseable Location,
+ * or a bad argument. The fleet's scheme is 0 pass, 1 fail, 3 could-not-measure: 2 is not used anywhere,
+ * because a lane that reads another lane's code must not have to guess which scheme it is reading.
  */
 import { execFileSync } from 'node:child_process';
 
@@ -141,7 +144,7 @@ async function fix() {
     execFileSync('gh', ['workflow', 'run', 'downloads-page.yml', '--repo', 'aethongroup/aethon-desktop'], { encoding: 'utf8', stdio: 'inherit' });
   } catch (e) {
     console.log('FAIL: could not dispatch downloads-page.yml (' + String(e.message || e).split('\n')[0] + ') - the door has not moved');
-    process.exit(2);
+    process.exit(3);
   }
   // The run that was just queued is the newest one; watch it to a conclusion rather than sleeping a
   // guessed number of seconds, because a regenerate that failed must not read as a door that moved.
@@ -153,13 +156,13 @@ async function fix() {
       if (j[0] && j[0].databaseId) { id = String(j[0].databaseId); break; }
     } catch (e) { /* keep waiting: the run may not be listed yet */ }
   }
-  if (!id) { console.log('FAIL: the dispatch produced no run I could find - the door has not moved'); process.exit(2); }
+  if (!id) { console.log('FAIL: the dispatch produced no run I could find - the door has not moved'); process.exit(3); }
   console.log('watching downloads-page.yml run ' + id);
   try {
     execFileSync('gh', ['run', 'watch', id, '--repo', 'aethongroup/aethon-desktop', '--exit-status', '--interval', '10'], { stdio: 'inherit' });
   } catch {
     console.log('FAIL: downloads-page.yml run ' + id + ' did not conclude green - the door has not moved');
-    process.exit(2);
+    process.exit(3);
   }
 }
 
@@ -195,7 +198,7 @@ if (flag('self-test')) {
 let servedList;
 try { servedList = await served(); } catch (e) {
   console.log('FAIL: cannot read the routes the router serves: ' + e.message + ' - nothing was compared');
-  process.exit(2);
+  process.exit(3);
 }
 const routes = [];
 for (const product of servedList.products) for (const os of servedList.oses) routes.push({ product, os });
@@ -207,11 +210,11 @@ if (EXPECT) {
   // another product's door.
   const [key, want] = EXPECT.split('=');
   const [product, os] = key.split('/');
-  if (!product || !os || !want) { console.log('FAIL: --expect must be product/os=tag'); process.exit(2); }
+  if (!product || !os || !want) { console.log('FAIL: --expect must be product/os=tag'); process.exit(3); }
   const fresh = await read(`${TRUTH}/version/${product}/${os}?refresh=1`, true);
   let ftag = '';
   try { ftag = JSON.parse(fresh.text).tag || ''; } catch { /* reported below */ }
-  if (!ftag) { console.log('FAIL: the router gave no fresh resolution for ' + key + ' (HTTP ' + fresh.status + ') - the door cannot be judged against it'); process.exit(2); }
+  if (!ftag) { console.log('FAIL: the router gave no fresh resolution for ' + key + ' (HTTP ' + fresh.status + ') - the door cannot be judged against it'); process.exit(3); }
   let d = await read(`${DOOR}/latest/${product}/${os}`, false);
   let dtag = tagIn(d.loc);
   if (FIX && dtag !== want) {
@@ -224,11 +227,11 @@ if (EXPECT) {
   if (ftag !== want) { console.log('FAIL: the router resolves ' + key + ' to ' + ftag + ', not the ' + want + ' that was just published'); process.exit(1); }
   if (d.status === 0 || d.status >= 500 || (d.status >= 400 && d.status < 500 && d.status !== 404)) {
     console.log('FAIL: could not read the door for ' + key + ' (HTTP ' + d.status + ') - nothing was judged about the release');
-    process.exit(2);
+    process.exit(3);
   }
   if (!dtag && d.status === 302) {
     console.log('FAIL: could not read the door for ' + key + ' - it answered 302 to a Location this file cannot parse (' + d.loc + '). That is a comparator problem, not a publish problem, and nothing was judged.');
-    process.exit(2);
+    process.exit(3);
   }
   if (dtag !== want) {
     console.log('FAIL: the door hands out ' + (dtag || 'nothing (HTTP ' + d.status + ')') + ' for ' + key + ' and the build just published is ' + want);
@@ -248,7 +251,7 @@ if (bad.length && FIX) {
 const unreadable = rows.filter(r => r.couldNotRead);
 if (unreadable.length) {
   console.log('FAIL: ' + unreadable.length + ' of ' + rows.length + ' routes could not be read at all (' + unreadable.map(r => r.product + '/' + r.os + ': ' + r.problem).join('; ') + '). Could-not-read, not a mismatch: nothing here says a release is wrong.');
-  process.exit(2);
+  process.exit(3);
 }
 if (bad.length) {
   console.log('FAIL: ' + bad.length + ' of ' + rows.length + ' routes on the door disagree with the router');
