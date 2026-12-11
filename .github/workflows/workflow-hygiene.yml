@@ -1114,6 +1114,32 @@ jobs:
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
         run: python3 tools/ci/lint-utf8-stdout.py
 
+  windows-image:
+    name: A Windows leg names the Windows it runs on
+    # 11 Dec 2026: LUCID's Windows leg ran on windows-latest and its installer died with 0xC0000005 two
+    # seconds in, before a file landed - the same crash EON hit on the same label, and the same image
+    # family tools/release/windows-images.md measured crashing while windows-2022 installed clean. The
+    # table existed and did not stop it, because a table is not a rule and a new workflow is born on
+    # whatever label its author typed. So the table's finding is enforced here.
+    #
+    # The rule: no Windows job runs on windows-latest or windows-2025; name the Windows. Jobs that
+    # predate the rule are in tools/ci/windows-image-baseline.txt, printed on every run with their
+    # count, and may only shrink - a probe that exists to reproduce the crash is the one kind of entry
+    # that stays, with its reason beside it.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The rule still flags the crashing label, including through a matrix
+        run: python3 tools/ci/lint-windows-image.py --selftest
+      - name: No Windows job runs on the label the installer crashes on
+        run: python3 tools/ci/lint-windows-image.py
+
   publish-supersession-record:
     name: A cancelled run says which run covered its commit
     # The other half of cancel-in-progress above. A cancelled run is not red, not green and leaves
