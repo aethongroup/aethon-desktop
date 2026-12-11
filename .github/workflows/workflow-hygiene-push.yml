@@ -123,6 +123,23 @@ jobs:
         # on every run: 121 today. That number is the debt, and a number printed on every push is a number
         # somebody eventually lowers; a number in a file nobody opens is not.
         run: python3 tools/ci/lint-fixture-coverage.py
+      - name: A web tree whose bytes changed carries a stamp that is that tree
+        # CORTEX served a stale title and a stale build stamp for hours on 11 Dec because c5ab5e3c2 changed the
+        # page's bytes without re-stamping: the tree's four carriers still said v55ffa52 while the bytes derived
+        # v024123d. The guard refused it correctly, but the guard only ran at the deploy, so nothing forced the
+        # re-stamp and the site kept serving the old title until somebody ran build.mjs by hand. A gate that
+        # refuses at the deploy turns the fix into a habit; this runs where the commit happens, and the guard's
+        # failure names the carriers that disagree and the one command that writes them.
+        shell: bash
+        run: |
+          set -e
+          if ! grep -qE '^cortex/site-src/' changed.txt; then
+            echo "no web tree changed in this push, so no stamp was checked"
+            exit 0
+          fi
+          cd cortex/site-src
+          npm ci --no-audit --no-fund > /dev/null 2>&1 || { echo "COULD-NOT-RUN: npm ci failed in cortex/site-src, so the stamp was not measured"; exit 3; }
+          node tools/guard-build-stamp.mjs
       - name: The keystore-environment check still catches a job that reads a keystore without declaring it
         run: python3 tools/ci/lint-keystore-environment.py --self-test
       - name: Every job that reads a signing keystore declares the signing environment
