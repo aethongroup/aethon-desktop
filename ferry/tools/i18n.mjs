@@ -184,6 +184,32 @@ async function buildPack(code, en, names) {
 
 async function main() {
   const en = englishKeys();
+
+  /* --check-only: gate the packs that are already on disk (including ones written by hand) and
+   * rebuild index.json from what passed. No network. */
+  if (has('check-only')) {
+    const report = {};
+    const listed = [];
+    const names = JSON.parse(fs.readFileSync(path.join(here, 'lang-names.json'), 'utf8')).names;
+    for (const code of LANGS) {
+      if (code === 'en') { listed.push({ code: 'en', native: names.en.native, english: 'English', rtl: false }); continue; }
+      const file = path.join(I18N, code + '.json');
+      if (!fs.existsSync(file)) continue;
+      let pack;
+      try { pack = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { report[code] = { ok: false, problems: ['unreadable json'] }; continue; }
+      const problems = checkPack(code, en, pack);
+      if (problems.length) { report[code] = { ok: false, problems }; console.log('FAIL ' + code + ': ' + problems.join('; ')); continue; }
+      report[code] = { ok: true, strings: Object.keys(en).length };
+      const base = code.split('-')[0];
+      const n = names[code] || names[base];
+      listed.push({ code, native: n ? n.native : code, english: n ? n.en : code, rtl: RTL.test(base) });
+      console.log('ok   ' + code);
+    }
+    fs.writeFileSync(path.join(I18N, 'index.json'), JSON.stringify({ count: listed.length, languages: listed }, null, 1) + '\n');
+    fs.writeFileSync(path.join(here, 'i18n-report.json'), JSON.stringify(report, null, 1) + '\n');
+    console.log('\nlisted ' + listed.length + ' of ' + LANGS.length);
+    return;
+  }
   const names = JSON.parse(fs.readFileSync(path.join(here, 'lang-names.json'), 'utf8')).names;
   fs.mkdirSync(I18N, { recursive: true });
 

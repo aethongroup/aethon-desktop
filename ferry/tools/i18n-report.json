@@ -1,8 +1,4 @@
 {
- "de": {
-  "ok": true,
-  "strings": 59
- },
  "ar": {
   "ok": true,
   "strings": 59
@@ -12,6 +8,10 @@
   "strings": 59
  },
  "fr": {
+  "ok": true,
+  "strings": 59
+ },
+ "de": {
   "ok": true,
   "strings": 59
  },
@@ -159,52 +159,232 @@
   "ok": true,
   "strings": 59
  },
+ "mr": {
+  "ok": true,
+  "strings": 59
+ },
+ "ta": {
+  "ok": true,
+  "strings": 59
+ },
+ "te": {
+  "ok": true,
+  "strings": 59
+ },
+ "kn": {
+  "ok": true,
+  "strings": 59
+ },
+ "ml": {
+  "ok": true,
+  "strings": 59
+ },
+ "si": {
+  "ok": true,
+  "strings": 59
+ },
+ "ne": {
+  "ok": true,
+  "strings": 59
+ },
+ "zh-CN": {
+  "ok": true,
+  "strings": 59
+ },
+ "zh-TW": {
+  "ok": true,
+  "strings": 59
+ },
+ "ja": {
+  "ok": true,
+  "strings": 59
+ },
+ "ko": {
+  "ok": true,
+  "strings": 59
+ },
+ "th": {
+  "ok": true,
+  "strings": 59
+ },
+ "vi": {
+  "ok": true,
+  "strings": 59
+ },
+ "id": {
+  "ok": true,
+  "strings": 59
+ },
+ "ms": {
+  "ok": true,
+  "strings": 59
+ },
+ "tl": {
+  "ok": true,
+  "strings": 59
+ },
  "my": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "km": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "lo": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "mn": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "kk": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "uz": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "ky": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
  },
  "tg": {
-  "ok": false,
-  "problems": [
-   "HTTP 429"
-  ]
+  "ok": true,
+  "strings": 59
+ },
+ "sw": {
+  "ok": true,
+  "strings": 59
+ },
+ "am": {
+  "ok": true,
+  "strings": 59
+ },
+ "ha": {
+  "ok": true,
+  "strings": 59
+ },
+ "yo": {
+  "ok": true,
+  "strings": 59
+ },
+ "ig": {
+  "ok": true,
+  "strings": 59
+ },
+ "zu": {
+  "ok": true,
+  "strings": 59
+ },
+ "xh": {
+  "ok": true,
+  "strings": 59
+ },
+ "af": {
+  "ok": true,
+  "strings": 59
+ },
+ "so": {
+  "ok": true,
+  "strings": 59
+ },
+ "sn": {
+  "ok": true,
+  "strings": 59
+ },
+ "mg": {
+  "ok": true,
+  "strings": 59
+ },
+ "ny": {
+  "ok": true,
+  "strings": 59
+ },
+ "rw": {
+  "ok": true,
+  "strings": 59
+ },
+ "ht": {
+  "ok": true,
+  "strings": 59
+ },
+ "ceb": {
+  "ok": true,
+  "strings": 59
+ },
+ "haw": {
+  "ok": true,
+  "strings": 59
+ },
+ "sm": {
+  "ok": true,
+  "strings": 59
+ },
+ "la": {
+  "ok": true,
+  "strings": 59
+ },
+ "eo": {
+  "ok": true,
+  "strings": 59
+ },
+ "is": {
+  "ok": true,
+  "strings": 59
+ },
+ "ga": {
+  "ok": true,
+  "strings": 59
+ },
+ "cy": {
+  "ok": true,
+  "strings": 59
+ },
+ "mt": {
+  "ok": true,
+  "strings": 59
+ },
+ "sq": {
+  "ok": true,
+  "strings": 59
+ },
+ "mk": {
+  "ok": true,
+  "strings": 59
+ },
+ "bs": {
+  "ok": true,
+  "strings": 59
+ },
+ "ca": {
+  "ok": true,
+  "strings": 59
+ },
+ "eu": {
+  "ok": true,
+  "strings": 59
+ },
+ "gl": {
+  "ok": true,
+  "strings": 59
+ },
+ "lb": {
+  "ok": true,
+  "strings": 59
+ },
+ "fy": {
+  "ok": true,
+  "strings": 59
+ },
+ "yi": {
+  "ok": true,
+  "strings": 59
+ },
+ "sd": {
+  "ok": true,
+  "strings": 59
  }
 }
