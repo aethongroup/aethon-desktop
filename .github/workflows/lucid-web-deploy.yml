@@ -17,6 +17,11 @@ on:
       - 'tools/release/site-zip.mjs'
       - 'tools/release/verify-site.mjs'
       - 'tools/release/lucid-build-line.mjs'
+      # The workflow file itself. Every other push trigger in this repository lists its own path, which
+      # is why CORTEX, PRISM and the IDENT console each fired on the very commit that added their
+      # trigger. This one did not list itself, so the commit that added it could not fire it and the
+      # trigger's first real test would have been somebody else's next commit.
+      - '.github/workflows/lucid-web-deploy.yml'
   workflow_dispatch:
     inputs:
       expect_absent:

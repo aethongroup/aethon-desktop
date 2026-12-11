@@ -156,3 +156,49 @@ is wrong.
 comparing the two trees rather than by reasoning about which side is newer. On 2026-12-10 the desk copy of
 CORTEX carried 383 translations the source did not; a sync that pulled the source down over the desk tree
 would have deleted all 383 and reported a clean sync. The comparison found it; care would not have.
+
+## The hosts a person deploys by hand
+
+Measured 2026-12-11 at 03:41Z, from the Pages API on account 958e5017e0e74e6858938ea978382ae9, one
+deployments query per project, newest production record only. Five of these have no workflow at all and
+a sixth has one that publishes only when a human dispatches it.
+
+    host                          Pages project      newest production deploy   commit     trigger
+    alhayat-789.pages.dev         alhayat            2026-12-11T03:38:27Z       fd117ed2   ad_hoc
+    nur-bpc.pages.dev             nur                2026-12-11T03:38:35Z       22d955e8   ad_hoc
+    almahdy-store.pages.dev       almahdy-store      2026-12-11T00:42:10Z       5cb6ef56   ad_hoc
+    datum-legal.pages.dev         datum-legal        2026-12-11T01:35:09Z       5330cd16   ad_hoc
+    redline-monitor.pages.dev     redline-monitor    2026-12-09T23:50:26Z       cf749f64   ad_hoc
+    aethonforge.pages.dev         aethonforge        2026-12-11T00:31:50Z       a61374e2   ad_hoc
+
+Three things this table says that the hostnames do not.
+
+**Two project names are not their hostnames.** alhayat-789.pages.dev is the Pages project `alhayat`,
+and nur-bpc.pages.dev is `nur`. A query against the hostname answers "project not found", which reads
+as "this host is on an account this token cannot see" and is not: it is the wrong project name on the
+same account. Every row above was read with the aethon-pages-deploy token, the one every deploy script
+in this repository already uses.
+
+**Every deployment in the fleet records trigger=ad_hoc.** No Pages project here has a git integration,
+so a push never deploys a site by itself; each of these was uploaded by wrangler from a working copy on
+somebody's machine. That is the structural fact behind "every new version ships without asking": it is
+a property of workflow triggers, not of git. A hand-deployed host is a host that stops when the person
+stops, which is why these five have rows here rather than workflows tonight.
+
+**A deploy time is a measurement and it moves.** An earlier reading ten minutes before this one carried
+alhayat at 03:31:12Z and nur at 03:31:40Z. Both were true when read and both had moved by 03:38Z. Read
+the row, not a memory of the row.
+
+**aethonforge's two records disagree, and the disagreement is the row.** Its newest deployment is
+2026-12-11T00:31:50Z from commit a61374e2, whose own message is "build: forge-vab8b440 deployed to
+aethonforge.pages.dev". Its workflow, aethongroup/forge's forge-ship.yml, last ran at 2026-12-09T06:09:57Z
+(dispatch, success) and is dispatch-only by its own header: "CI is a parity check, not a second
+deployer." So the live bytes came from a hand-run scripts/ship.sh in a sandbox, not from the recorded
+workflow path. Both numbers belong in the row. The workflow's last run says when the recorded path was
+used; the deployment's time says when the host actually changed. When they diverge, something published
+outside the path that records it.
+
+**redline-monitor has two deployment records with no commit at all** (2026-12-09T23:49:18Z and
+2026-12-08T14:17:55Z, commit field empty), which is the anonymous-deploy shape tools/ship.sh in the
+ORION tree was changed to refuse: a build id anyone can wear is not an id. The newest one carries
+cf749f64, so the practice improved; the older two are still unattributable.
