@@ -596,3 +596,23 @@ because a reading taken on `google_apis` is a reading about a machine with Play 
 Rooms 1.0.1 displayed and was then killed by the system when a provider inside Play Services died, which
 says nothing about the same app on a phone that has no Play Services at all - and that is the population
 an AppGallery submission is for.
+
+## The read-scoped release probe, retired
+
+`release-endpoint-probe.yml` existed to answer one question: why did CORTEX's publish job get HTTP 403
+on a GET of `releases/tags` from a job that declared `contents: write` at both levels, while the same
+run read a release asset with the same token. It asked the API directly, printed the status, the scope
+headers and the body for one tag that exists and one that certainly does not, and asserted the pair so
+that a rate limit could not be read as a permission refusal.
+
+The answer is not a permission: it was the installation's hourly API budget - `core remaining 0 of 5000`
+- and the same 403 that made `kit-check` report exit 22 for two days. A job with `contents: write` gets
+the same 403 on a read when the installation has spent its quota, which is why the write token never
+explained it.
+
+It is retired rather than converted because its subject was a write-scoped token: the job-permissions
+rule wants a read-only token in a job that only reads, and this job's whole point was to measure what a
+write token is told. Narrowing it would have measured a different thing and printed a line that was no
+longer true. The question a write token actually raises - can this installation write a release at all
+- is answered by `release-write-probe.yml`, which creates one draft release and deletes it inside the
+same run.
