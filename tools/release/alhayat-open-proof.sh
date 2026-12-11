@@ -278,15 +278,30 @@ capture() {  # $1 = label ; empty capture is a failure
   if [ "$sz" -lt 20000 ]; then fail "$1: the capture is $sz bytes, which is not a screen"; else echo "PASS: $1 frame saved, $sz bytes"; fi
 }
 
-# Case 1: the emulator's own screen, portrait.
+# Case 1: a genuinely fresh install on the emulator's own screen, portrait.
+#
+# The door - the app's front page with its name, its promise, the centre's licence and one button -
+# appears on the very first launch only. On run 48901728685 the closed case had already opened the app,
+# so the case labelled "first launch" was really a second one and the door was never exercised: the
+# proof reported the app he asked for and never looked at the one he might not have. Uninstalling and
+# reinstalling here makes the label true.
+echo "--- fresh install: the door on the first launch, and into the document through it"
+adb uninstall "$PKG" >/dev/null 2>&1
+adb install -r "$APK" > ev/reinstall.txt 2>&1 || { cat ev/reinstall.txt; fail "the APK would not reinstall for the fresh-install case"; }
+grep -q "Success" ev/reinstall.txt || { cat ev/reinstall.txt; fail "the reinstall did not report Success"; }
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1
 adb shell settings put system user_rotation 0 >/dev/null 2>&1
 adb shell wm size reset >/dev/null 2>&1
 sleep 3
-launch webdebug || fail "the app did not come up for the native-screen case"
-enter_if_door "native, first launch"
-assert_case "native"
-capture "native"
+launch webdebug || fail "the app did not come up for the fresh-install case"
+enter_if_door "fresh install, first launch"
+if [ "$DOOR_SEEN" = yes ]; then
+  echo "PASS: the door is there on a genuinely first launch, and it was tapped"
+else
+  fail "no door on a genuinely fresh install - either the front page is gone or it needs a launch to appear, and both are findings for the product"
+fi
+assert_case "fresh install"
+capture "fresh"
 
 # Case 2: a short screen, still portrait.
 adb shell wm size 720x1280 >/dev/null 2>&1
