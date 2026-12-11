@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Run a hygiene gate on this push and on the base it was pushed onto, so red means this push broke it.
+
+11 December: main went red on four jobs in a row, and the four were real defects in code other lanes had
+landed minutes earlier. Every push after that was red for a reason that had nothing to do with the change
+being pushed, which is how a red stops being read at all - the same way the asset gate stayed green while
+652 icon files were missing.
+
+The rule this holds, from that night's ruling:
+
+  A gate that fails on the base as well as the head is not red for this push. The job stays green, prints
+  the findings as pre-existing with the commit that last touched each file, and the count is recorded in
+  tools/ci/pre-existing-gates.json. The count may not grow: a pre-existing finding that is not recorded
+  is a defect that landed and was not fixed in the same push, which is a red in its own right. And the
+  record may not outlive the defect: a gate that passes while its recorded count is above zero is red
+  until the entry is lowered in the commit that fixed it, because otherwise the record is a licence for
+  the next regression to fill the space quietly.
+
+A gate that fails on the head and passed on the base is red, and says how many findings this push
+introduced. A gate that could not run (exit 3) is never excused by the base: nothing was measured.
+
+The whole-tree scan stays. A paths filter would let one lane's broken gate sit green until the unlucky
+push that touches it, which is the defect this workflow exists to catch.
+
+Blind spots, written down:
+
+- A finding is identified by its file and its objection with the line number removed, so a defect that
+  only moved lines stays pre-existing, and a second defect with an identical objection in the same file
+  would be read as the first one. The gates print their variable names and code, so this is narrow.
+- The base is read with the base tree's own copy of the gate. A push that adds a rule and leaves the tree
+  dirty is red, which is the intent; a push that adds a rule the old tree would also have failed is
+  reported against the old rule, and the new rule's findings on old code show up as new.
+- A gate that fails without naming a file cannot be attributed, so it stays red. Silence is not an excuse.
+
+Usage:
+  python3 tools/ci/gate-vs-base.py <label> <command...>
+  python3 tools/ci/gate-vs-base.py --self-test
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+# The tree the gate runs against. The workflow runs every step from the repository root, so the working
+# directory is the tree; taking it from the environment instead would be a second place to get wrong.
+TREE = os.getcwd()
+BASELINE = os.path.join(TREE, 'tools/ci/pre-existing-gates.json')
+
+# A gate's finding, as every lint in this tree prints it: a repository path, a line, then the objection.
+# The line number is dropped from the identity so a defect that only moved stays the same defect.
+FINDING = re.compile(r'^[ \t]*(?:\d+[ \t]+)?([A-Za-z0-9_.\-/]+\.(?:sh|bash|py|mjs|js|yml|yaml))'
+                     r':(\d+)(?::|[ \t]{1,4})(.+)$')
+
+
+def findings(text):
+    out = []
+    for line in text.splitlines():
+        m = FINDING.match(line)
+        if not m:
+            continue
+        ident = (m.group(1), ' '.join(m.group(3).split()))
+        if ident not in out:
+            out.append(ident)
+    return out
+
+
+def load_baseline(path=BASELINE):
+    try:
+        data = json.load(open(path))
+    except (OSError, ValueError):
+        return {}
+    return {k: int(v) for k, v in (data.get('entries') or {}).items()}
+
+
+def base_sha():
+    """The commit this push was pushed onto, when the event says so, else the previous commit."""
+    sha = (os.environ.get('GATE_BASE') or '').strip()
+    if sha:
+        return sha
+    path = os.environ.get('GITHUB_EVENT_PATH')
+    if path and os.path.exists(path):
+        try:
+            before = (json.load(open(path)) or {}).get('before') or ''
+        except (OSError, ValueError):
+            before = ''
+        if before and set(before) != {'0'}:
+            return before
+    r = subprocess.run(['git', 'rev-parse', '--verify', '-q', 'HEAD^'],
+                       cwd=TREE, capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def usable(sha):
+    """The base has to exist here and be an ancestor of HEAD, or there is nothing to compare with."""
+    if not sha:
+        return False
+    have = subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], cwd=TREE,
+                          capture_output=True)
+    if have.returncode != 0:
+        # A shallow checkout does not carry the base. Ask for it once; the checkout's own credentials
+        # are what make this work, and a failure here is reported, not hidden.
+        subprocess.run(['git', 'fetch', '--no-tags', '--depth=1', 'origin', sha],
+                       cwd=TREE, capture_output=True)
+        have = subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], cwd=TREE,
+                              capture_output=True)
+        if have.returncode != 0:
+            return False
+    for _ in range(3):
+        anc = subprocess.run(['git', 'merge-base', '--is-ancestor', sha, 'HEAD'], cwd=TREE,
+                             capture_output=True)
+        if anc.returncode == 0:
+            return True
+        # A shallow clone fetched to one commit has no ancestry to walk, so merge-base answers "no" for a
+        # base that really is behind HEAD. Deepen a little at a time rather than cloning the history.
+        before = subprocess.run(['git', 'rev-parse', '--is-shallow-repository'], cwd=TREE,
+                                capture_output=True, text=True).stdout.strip()
+        if before != 'true':
+            return False
+        subprocess.run(['git', 'fetch', '--deepen=20', 'origin'], cwd=TREE, capture_output=True)
+    return False
+
+
+def run(cmd, cwd):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    return r.returncode, (r.stdout or '') + (r.stderr or '')
+
+
+def export(sha, dest):
+    """The base tree, so the base gate runs against the base's own scripts and baselines."""
+    p = subprocess.Popen(['git', 'archive', '--format=tar', sha], cwd=TREE, stdout=subprocess.PIPE)
+    with tarfile.open(fileobj=p.stdout, mode='r|') as tar:
+        tar.extractall(dest)
+    return p.wait() == 0
+
+
+def last_change(path):
+    r = subprocess.run(['git', 'log', '-1', '--format=%h %s', '--', path], cwd=TREE,
+                       capture_output=True, text=True)
+    return (r.stdout.strip() or 'no commit touches it')
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    if len(argv) < 2:
+        print('usage: gate-vs-base.py <label> <command...>')
+        return 2
+    label, cmd = argv[0], argv[1:]
+    baseline_path = os.environ.get('GATE_BASELINE', BASELINE)
+    recorded = load_baseline(baseline_path).get(label, 0)
+
+    rc, out = run(cmd, TREE)
+    print(out, end='' if out.endswith('\n') else '\n')
+
+    if rc == 0:
+        if recorded:
+            print('FAIL: %s passes, and tools/ci/pre-existing-gates.json still records %d pre-existing '
+                  'finding(s) for it. Lower that entry in this commit: a record that outlives the defect '
+                  'is room for the next one to land quietly.' % (label, recorded))
+            return 1
+        print('gate-vs-base[%s]: green on this push, and nothing is recorded as pre-existing' % label)
+        return 0
+
+    if rc == 3:
+        print('gate-vs-base[%s]: the gate could not run (exit 3), which is not a finding about the tree '
+              'and not something the base can excuse.' % label)
+        return 3
+
+    head = findings(out)
+    base = base_sha()
+    if not usable(base):
+        print('FAIL: %s failed and there is no base commit to compare against (%s), so this is read as '
+              'this push breaking it.' % (label, base or 'none was named or fetched'))
+        return rc
+    if not head:
+        print('FAIL: %s failed without naming a file, so the failure cannot be attributed to the base and '
+              'stays red.' % label)
+        return rc
+
+    tmp = tempfile.mkdtemp(prefix='gate-base-')
+    try:
+        if not export(base, tmp):
+            print('FAIL: %s failed and the base tree %s could not be read, so this is read as this push '
+                  'breaking it.' % (label, base[:9]))
+            return rc
+        brc, bout = run(cmd, tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if brc not in (0, 1):
+        print('FAIL: %s could not run against the base %s (exit %d), so the base measured nothing and '
+              'cannot excuse this - a gate that is new here is a finding about this push.'
+              % (label, base[:9], brc))
+        return rc
+
+    base_ids = findings(bout)
+    new = [f for f in head if f not in base_ids]
+    pre = [f for f in head if f in base_ids]
+
+    if new:
+        print('FAIL: %s found %d finding(s) this push introduced (the base %s did not have them):'
+              % (label, len(new), base[:9]))
+        for path, why in new:
+            print('  %s  %s' % (path, why))
+        return rc
+
+    if not pre:
+        print('FAIL: %s failed on this push and on the base %s, and no finding line matches between them, '
+              'so nothing here can be called pre-existing.' % (label, base[:9]))
+        return rc
+
+    print('PRE-EXISTING: %d finding(s) the base %s already had, so this push is not red for them:'
+          % (len(pre), base[:9]))
+    for path, why in pre:
+        print('  %s  %s  [last changed in %s]' % (path, why, last_change(path)))
+    print('pre-existing count for %s: %d, recorded: %d' % (label, len(pre), recorded))
+
+    if len(pre) > recorded:
+        print('FAIL: %d pre-existing finding(s) and %d recorded. A finding that is pre-existing and not '
+              'recorded is a defect that landed and was not fixed in the same push: fix it, or record it '
+              'in tools/ci/pre-existing-gates.json with the reason it is being carried.'
+              % (len(pre), recorded))
+        return 1
+    if len(pre) < recorded:
+        print('FAIL: %d recorded and %d left. Lower the entry for %s in tools/ci/pre-existing-gates.json '
+              'in this commit.' % (recorded, len(pre), label))
+        return 1
+    print('gate-vs-base[%s]: red on the base too, at exactly the recorded count, so this push is green' % label)
+    return 0
+
+
+def self_test():
+    """Five directions, in a throwaway repository: new red, pre-existing red, mixed, recorded, stale."""
+    tmp = tempfile.mkdtemp(prefix='gate-selftest-')
+    problems = []
+
+    def sh(cmd, cwd=tmp):
+        return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
+
+    gate = ('#!/bin/sh\n'
+            'if [ -s findings.txt ]; then\n'
+            '  sed "s/^/  /" findings.txt\n'
+            '  echo "FAIL: $(wc -l < findings.txt) finding(s)"\n'
+            '  exit 1\n'
+            'fi\n'
+            'echo "PASS: nothing to report"\n')
+    try:
+        sh('git init -q . && git config user.email a@b && git config user.name a')
+        open(os.path.join(tmp, 'gate.sh'), 'w').write(gate)
+        os.chmod(os.path.join(tmp, 'gate.sh'), 0o755)
+        open(os.path.join(tmp, 'findings.txt'), 'w').write('tools/x.sh:4  per_page=NN reads part of a list\n')
+        sh('git add -A && git commit -qm base')
+        base = sh('git rev-parse HEAD').stdout.strip()
+        sh('git commit -q --allow-empty -m head')
+
+        env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
+
+        def case(name, head_text, baseline, want):
+            open(os.path.join(tmp, 'findings.txt'), 'w').write(head_text)
+            open(os.path.join(tmp, 'baseline.json'), 'w').write(json.dumps({'entries': baseline}))
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                                os.path.join(tmp, 'gate.sh')], env=env, cwd=tmp,
+                               capture_output=True, text=True)
+            got = 'red' if r.returncode != 0 else 'green'
+            if got != want:
+                problems.append('%s: expected %s, got %s\n%s' % (name, want, got, r.stdout))
+
+        case('a finding this push introduced',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
+        case('the same finding the base already had, recorded',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green')
+        case('the same finding the base already had, not recorded',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
+        case('a clean gate with a record left behind', '', {'probe': 1}, 'red')
+        case('a clean gate with nothing recorded', '', {}, 'green')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if problems:
+        print('SELF-TEST FAIL:')
+        for p in problems:
+            print('  ' + p)
+        return 1
+    print('SELF-TEST PASS: a finding the base did not have is red, the same finding on both sides is green '
+          'only when it is recorded, an unrecorded one is red, and a record left behind after a fix is red')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

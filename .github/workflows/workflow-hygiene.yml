@@ -22,6 +22,16 @@ on:
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
+# Red means "this push broke something". Every check step below runs its gate through
+# tools/ci/gate-vs-base.py, which runs the same gate on the base this push was pushed onto. A gate that
+# fails on the base as well is not red for this push: the job stays green, names the findings as
+# pre-existing with the commit that last touched each file, and records the count in
+# tools/ci/pre-existing-gates.json. That count may not grow (a defect that landed and was not fixed in
+# the same push is red in its own right) and may not outlive the defect (a passing gate with a recorded
+# count above zero is red until the entry is lowered in the commit that fixed it). On 11 December main
+# was red for four pushes in a row over defects three other lanes had just landed, and a red nobody can
+# act on is a red nobody reads.
+#
 # Every push still gets a run against its own tree - nothing is filtered out, which is the point of
 # the note above. What goes away is the queue of runs whose tree has already been replaced: measured
 # 2026-12-10, 199 runs of this workflow in eight hours against 374 commits, so most of them were
@@ -42,6 +52,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -57,7 +68,7 @@ jobs:
       - name: The check still catches an unrecorded write, and still reports a stale entry
         run: node tests/no-version-writes.mjs --self-test
       - name: No workflow writes a version over the package it builds
-        run: node tests/no-version-writes.mjs
+        run: python3 tools/ci/gate-vs-base.py no-version-writes/no-version-writes.mjs node tests/no-version-writes.mjs
 
   publisher-call-sites:
     # 10 Dec 2026: e211847c5 routed the three desktop-release publish steps through the shared publisher by
@@ -72,6 +83,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -87,7 +99,7 @@ jobs:
       - name: The check still catches a relative call site, and a /tmp path with no fetch
         run: node tests/publisher-call-sites.mjs --self-test
       - name: Every publisher call site names a path that does not depend on the step's directory
-        run: node tests/publisher-call-sites.mjs
+        run: python3 tools/ci/gate-vs-base.py publisher-call-sites/publisher-call-sites.mjs node tests/publisher-call-sites.mjs
 
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
@@ -100,6 +112,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -112,7 +125,7 @@ jobs:
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-probe-guards.py --self-test
       - name: No probe can kill the step it reports on
-        run: python3 tools/ci/lint-probe-guards.py
+        run: python3 tools/ci/gate-vs-base.py probe-guards/lint-probe-guards.py python3 tools/ci/lint-probe-guards.py
 
   emulator-drift:
     # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an
@@ -131,6 +144,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -143,7 +157,7 @@ jobs:
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-emulator-drift.py --self-test
       - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
-        run: python3 tools/ci/lint-emulator-drift.py
+        run: python3 tools/ci/gate-vs-base.py emulator-drift/lint-emulator-drift.py python3 tools/ci/lint-emulator-drift.py
 
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
@@ -155,6 +169,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -167,7 +182,7 @@ jobs:
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-pagination.py --self-test
       - name: No listing is read for a fixed number of pages
-        run: python3 tools/ci/lint-pagination.py
+        run: python3 tools/ci/gate-vs-base.py pagination/lint-pagination.py python3 tools/ci/lint-pagination.py
 
   web-release-selftest:
     # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
@@ -180,6 +195,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -226,6 +242,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -238,13 +255,13 @@ jobs:
       - name: The checks still catch a planted case
         run: python3 tools/ci/lint-empty-verdict.py --self-test
       - name: No comparison can be decided by an empty read
-        run: python3 tools/ci/lint-empty-verdict.py --rule empty-read
+        run: python3 tools/ci/gate-vs-base.py empty-verdict-empty-read/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule empty-read
       - name: No one-shell-per-line block reads a variable from another line or a line it cannot run
-        run: python3 tools/ci/lint-empty-verdict.py --rule script-lines
+        run: python3 tools/ci/gate-vs-base.py empty-verdict-script-lines/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule script-lines
       - name: No count from a failing read is handed to a flag as a measurement
-        run: python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
+        run: python3 tools/ci/gate-vs-base.py empty-verdict-count-to-flag/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
       - name: No one-shell-per-line block sets -e where the runner gives every line its own shell
-        run: python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
+        run: python3 tools/ci/gate-vs-base.py empty-verdict-inert-set-e/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
 
   defaulted-inputs:
     # The worst thing found tonight, and it was inside the gate being quoted as proof: a blanked
@@ -268,6 +285,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -282,7 +300,7 @@ jobs:
       - name: The three real regressions are still caught on the line that was wrong
         run: python3 tools/ci/lint-defaulted-inputs.py --prove
       - name: No fallback turns a missing input into a plausible one
-        run: python3 tools/ci/lint-defaulted-inputs.py
+        run: python3 tools/ci/gate-vs-base.py defaulted-inputs/lint-defaulted-inputs.py python3 tools/ci/lint-defaulted-inputs.py
 
   swallowed-failures:
     # The same defect with a different word for "I do not want this to stop me". Twice tonight: an OCR
@@ -301,6 +319,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -313,7 +332,7 @@ jobs:
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-swallowed-failures.py --self-test
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
-        run: python3 tools/ci/lint-swallowed-failures.py
+        run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
 
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
@@ -336,6 +355,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -348,7 +368,7 @@ jobs:
       - name: The check still catches a planted case, and the real finalize job when its checkout is removed
         run: python3 tools/ci/lint-checkout.py --self-test
       - name: No job runs a repository file before checking the repository out
-        run: python3 tools/ci/lint-checkout.py
+        run: python3 tools/ci/gate-vs-base.py checkout/lint-checkout.py python3 tools/ci/lint-checkout.py
 
   forge-desk-source:
     # FORGE desk has no deploy script, and every FORGE workflow is workflow_dispatch, so nothing about
@@ -368,6 +388,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -383,7 +404,7 @@ jobs:
       - name: The check still catches the six defects it exists for
         run: node tools/release/forge-desk-source-gate.mjs --self-test
       - name: The FORGE desk source still holds what that work established
-        run: node tools/release/forge-desk-source-gate.mjs
+        run: python3 tools/ci/gate-vs-base.py forge-desk-source/forge-desk-source-gate.mjs node tools/release/forge-desk-source-gate.mjs
 
   no-stray-packs:
     # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
@@ -397,6 +418,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -431,6 +453,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -443,7 +466,7 @@ jobs:
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-config-reads.py --self-test
       - name: No checker reads a config file through an existence check
-        run: python3 tools/ci/lint-config-reads.py
+        run: python3 tools/ci/gate-vs-base.py config-reads/lint-config-reads.py python3 tools/ci/lint-config-reads.py
 
   absent-input:
     # The rule sentrix's build taught the fleet: `SITE=${SITE:-}` then `if [ -n "$SITE" ]; then sh
@@ -462,6 +485,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -480,9 +504,9 @@ jobs:
       - name: No check can be skipped by an input that never arrived
         run: |
           rc=0
-          python3 tools/ci/lint-absent-input.py || rc=$?
+          python3 tools/ci/gate-vs-base.py absent-input/lint-absent-input.py python3 tools/ci/lint-absent-input.py || rc=$?
           case "$rc" in
-            0) echo "### absent-input: PASS - the rule ran, and no check can be skipped by an input that never arrived" >> "$GITHUB_STEP_SUMMARY" ;;
+            0) echo "### absent-input: PASS - the rule ran, and nothing it found was introduced by this push (the log names any pre-existing finding)" >> "$GITHUB_STEP_SUMMARY" ;;
             1) echo "### absent-input: FAILED - the rule ran and found a check that exits 0 on an absent input" >> "$GITHUB_STEP_SUMMARY"
                echo "::error title=absent-input::the rule ran and found a violation" ;;
             *) echo "### absent-input: NOT MEASURED - the rule did not run (exit $rc), so this is not a pass" >> "$GITHUB_STEP_SUMMARY"
@@ -506,6 +530,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -542,6 +567,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
           fetch-depth: 0
       - name: The tree is the commit this run was created for
         shell: bash
@@ -557,7 +583,7 @@ jobs:
       - name: The three real files are still caught at the commit that broke them
         run: python3 tools/ci/lint-workflow-shape.py --prove
       - name: Every workflow file is one GitHub will run
-        run: python3 tools/ci/lint-workflow-shape.py
+        run: python3 tools/ci/gate-vs-base.py workflow-shape/lint-workflow-shape.py python3 tools/ci/lint-workflow-shape.py
 
   tree-check:
     # Two commits reached main on 9 Dec with unresolved conflict markers in a Python file - one from a
@@ -571,6 +597,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -597,6 +624,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -631,6 +659,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -643,7 +672,7 @@ jobs:
       - name: The check still catches a planted case, and leaves a guarded count alone
         run: python3 tools/ci/lint-pipefail-empty.py --self-test
       - name: No count dies on the empty case it exists to describe
-        run: python3 tools/ci/lint-pipefail-empty.py
+        run: python3 tools/ci/gate-vs-base.py pipefail-empty/lint-pipefail-empty.py python3 tools/ci/lint-pipefail-empty.py
 
   # A gate that reads a count out of a tool it never checked was there reports a measurement of nothing
   # as a measurement of the app. Al-Mahdi's recorder did exactly that on 10 Dec: no ffprobe on the
@@ -657,6 +686,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -669,7 +699,7 @@ jobs:
       - name: The check still catches a planted case, and still leaves an asserted tool alone
         run: python3 tools/ci/lint-tool-absence.py --self-test
       - name: Every gate asserts the tools it measures with
-        run: python3 tools/ci/lint-tool-absence.py
+        run: python3 tools/ci/gate-vs-base.py tool-absence/lint-tool-absence.py python3 tools/ci/lint-tool-absence.py
 
   # A gate script nothing runs is not a gate, and its commit message says otherwise. f5555c0e on 10 Dec
   # was titled "the gate reads a moving window: bounded idle wait, photograph fallback, and a probe that
@@ -688,6 +718,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
           # The push's own base sha is what the check compares against, so the history has to be there.
           fetch-depth: 0
       - name: The tree is the commit this run was created for
@@ -724,6 +755,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -736,7 +768,7 @@ jobs:
       - name: The check still catches planted cases and still leaves correct rows alone
         run: python3 tools/ci/lint-gate-rows.py --self-test
       - name: No new row reads once and calls it the state, and none sits after the exit it guards
-        run: python3 tools/ci/lint-gate-rows.py
+        run: python3 tools/ci/gate-vs-base.py gate-rows/lint-gate-rows.py python3 tools/ci/lint-gate-rows.py
 
   # A command handed the text of a cast instead of its value. Run 48472791922's uia-press notice printed
   # `pressed=[string]@{...}.pressed`: in PowerShell a cast without its own parentheses is not a cast in
@@ -751,6 +783,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -763,7 +796,7 @@ jobs:
       - name: The check still catches a planted cast, and leaves a real one alone
         run: python3 tools/ci/lint-powershell-casts.py --self-test
       - name: Every cast in a command argument carries its own parentheses
-        run: python3 tools/ci/lint-powershell-casts.py
+        run: python3 tools/ci/gate-vs-base.py powershell-casts/lint-powershell-casts.py python3 tools/ci/lint-powershell-casts.py
 
   # The gate-rules check is its own workflow (gate-rules.yml) since 2026-12-10, because this workflow
   # cancels in progress and that made the check uncatchable: five runs in a row cancelled after the merge
@@ -788,6 +821,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -800,7 +834,7 @@ jobs:
       - name: The rule still catches a planted copy and a planted exit 1
         run: python3 tools/ci/lint-shared-gate-scripts.py --self-test
       - name: No copy of a shared gate script, and every absent-tool branch exits 3
-        run: python3 tools/ci/lint-shared-gate-scripts.py
+        run: python3 tools/ci/gate-vs-base.py shared-gate-scripts/lint-shared-gate-scripts.py python3 tools/ci/lint-shared-gate-scripts.py
 
   red-says-why:
     name: A red gate says why in a line a person can act on
@@ -820,6 +854,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 2
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -832,4 +867,29 @@ jobs:
       - name: The check still catches a silent red exit, and still leaves a FAIL line above one alone
         run: python3 tools/ci/lint-red-says-why.py --self-test
       - name: Every gate this workflow runs prints FAIL before it exits 1
-        run: python3 tools/ci/lint-red-says-why.py
+        run: python3 tools/ci/gate-vs-base.py red-says-why/lint-red-says-why.py python3 tools/ci/lint-red-says-why.py
+
+  gate-vs-base:
+    name: A gate that fails on the base too is not red for this push
+    # The wrapper every other job's check step goes through. Its planted cases are the five directions
+    # that matter: a finding this push introduced is red, the same finding on both sides is green only
+    # when it is recorded, an unrecorded pre-existing finding is red, and a record left behind after a
+    # fix is red too. The wrapper's real behaviour is exercised by the 22 check steps above it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The wrapper still tells a new finding from one the base already had
+        run: python3 tools/ci/gate-vs-base.py --self-test
