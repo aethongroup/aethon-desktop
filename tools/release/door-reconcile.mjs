@@ -34,7 +34,13 @@ const DOOR = opt('door', 'https://datum-dl.pages.dev');
 const FIX = flag('fix');
 const EXPECT = opt('expect');
 
-const tagIn = (loc) => (String(loc || '').match(/\/gh\/[^/]+\/[^/]+\/([^/]+)\//) || [])[1] || '';
+/* Two shapes, because GitHub has two and the door uses the second one today. The download proxy serves
+   /gh/<owner>/<repo>/<tag>/<file>; a release asset redirect is
+   https://github.com/<owner>/<repo>/releases/download/<tag>/<file>. Only the first was recognised, so on
+   2026-12-11 the router and the door agreed on prism-android-v1.0.122 - both 302 to the same asset - and
+   this read both as "served no tag": the gate was red on a publish that was correct, and its own failure
+   path would have demoted the release. */
+const tagIn = (loc) => (String(loc || '').match(/\/gh\/[^/]+\/[^/]+\/([^/]+)\/|\/releases\/download\/([^/]+)\//) || []).slice(1).find(Boolean) || '';
 
 async function read(url, follow) {
   const r = await fetch(url, { redirect: follow ? 'follow' : 'manual', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'aethon-door-check' } });
@@ -136,6 +142,7 @@ if (flag('self-test')) {
   const cases = [
     ['agree', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 200, door: 'x-v1', doorStatus: 302, doorLoc: '/gh/a/b/x-v1/f', doorCarries: true }, false],
     ['door behind', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: 'x-v1', doorStatus: 302, doorLoc: '/gh/a/b/x-v1/f', doorCarries: true }, true],
+    ['agree, release-asset shape', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, door: 'x-v1', doorStatus: 302, doorLoc: 'https://github.com/a/b/releases/download/x-v1/f.apk', doorCarries: true }, false],
     ['door has no route it advertises', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: true }, true],
     ['hidden product absent from the door', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: false }, false],
   ];
