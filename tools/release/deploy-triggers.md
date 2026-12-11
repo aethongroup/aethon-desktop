@@ -237,6 +237,51 @@ grouped by `workflow_id` gives the red-today set; then
 gives the conclusion counts. A workflow whose success count is zero across every page is the
 never-green set.
 
+## The API budget, and instruments that can lie under load
+
+A gate whose job is to read run state can fail because the account's API budget is gone, and that
+failure looks exactly like a verdict. Seen once, measured:
+
+    2026-12-11T06:44:46Z  run 48730485719  "Hygiene coverage record" on 38c4510
+      gh: API rate limit exceeded for installation. ... (HTTP 403)
+      FAIL: could not read this workflow's runs, so no supersession could be recorded
+      its seven-case self-test had passed immediately before, so the instrument was sound and the
+      budget was not
+
+The budget that ran out is the GitHub App installation's, shared by every workflow in the org that
+reads the API, and the fleet spends it hard: 426 workflow files here, and "Gate red reaches a person"
+alone ran 116 times today. The agent's own personal token is a different budget - 2,948 of 5,000
+remaining at 06:45Z - so a green scan beside a red workflow is not a contradiction, and a 403 in one
+says nothing about the other.
+
+Which instruments can lie under load, read statically from the tree at 38c4510: of 426 workflow
+files, 33 read run state (`gh run view|list|watch|download`, `/actions/runs`, `gh workflow view`).
+For each, its own steps and every script it names by path were read for two things: whether it names
+the limit or a 403 at all, and whether it says "could not read" / could-not-run instead of a verdict.
+
+     9  name both, so a 403 becomes could-not-run rather than red
+        cortex-site-behind, dl-worker-deploy, dl-worker-push-deploy, feed-on-release, forge-desktop2,
+        nur-android, orion-android, release-payload, stash-release
+     5  name the limit but never say "could not read" - a 403 here reads as a red
+        dl-route-watch, downloads-page, feed-freshness, stash-android-emu, stash-share-twice
+     7  say "could not read" but never name a 403 - they handle the shape, not this cause
+        almahdy-android, forge-mac-1017, gate-red-reaches-a-person, installer-run-check,
+        lucid-control-gate, lucid-site-guard, web-drift
+    12  name neither, so under load they are indistinguishable from a product failure
+        apk-smoke-test, ident-payload-probe, lucid-diag-mac-launch, lucid-diag-oneclick,
+        lucid-installer-only, lucid-installer-rate, lucid-island-android-device,
+        lucid-uninstall-footprint, nur-android-device, omniverse-desktop19, orion-diagnose,
+        release-token-probe
+
+The five in the middle group are the ones to fix first: they already have a limit branch and only
+lack the words that turn it into could-not-run. The twelve at the bottom are mostly diagnostics that
+fetch an artifact or a log rather than gating on the answer, which is why they can get away with it.
+
+Limits of this read: it is text, not behaviour. A file that mentions 403 may not test for it on the
+path that matters, and a file that never mentions it may still surface the error honestly in words
+this scan does not look for. Scripts built by string concatenation and scripts inside reusable
+workflow files were not followed.
+
 ## What would make this file wrong
 
 A workflow added or retriggered after 2026-12-11 05:43 EET. Re-run the two reads this file is made
