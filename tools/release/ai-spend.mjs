@@ -26,6 +26,7 @@
  * would be a lie that makes the total look complete.
  */
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -121,8 +122,29 @@ export function book(row = {}) {
 
 /* Book one call and write it. Never throws: a product must not fail because its accounting did.
    `sink` takes the row and returns anything; the default appends one JSON line to the ledger file. */
+/* book.mjs in aethongroup/ai-spend is the only writer. A lane calls it; no lane appends to
+   ai-spend.jsonl itself, because two appenders to one file is the same defect as two ledgers, one layer
+   in. This machine has no checkout and no credentials, so the contract below is written from the rule and
+   not from the file: the row goes in as one JSON line on stdin, and the caller reads it back. If book.mjs
+   does not take a row that way, the spend guard in the fill exits 3 instead of falling back to an append,
+   so a wrong guess fails loudly rather than forking the ledger. Verify it once the checkout exists. */
+function bookViaFleet(row) {
+  const script = path.join(path.resolve(process.env.AI_SPEND_REPO), 'ledger', 'book.mjs');
+  if (!fs.existsSync(script)) return { ok: false, why: 'no ' + script };
+  const r = spawnSync(process.execPath, [script], { input: JSON.stringify(row) + '\n', encoding: 'utf8' });
+  if (r.status !== 0) return { ok: false, why: 'book.mjs exited ' + r.status + ': ' + String(r.stderr || '').slice(0, 200) };
+  return { ok: true, why: 'booked through book.mjs' };
+}
+
 export function spend(row = {}, sink) {
   const out = book(row);
+  /* One writer: with a checkout of the fleet ledger, book.mjs writes and this never touches the file. */
+  if (!sink && process.env.AI_SPEND_REPO && fs.existsSync(path.join(path.resolve(process.env.AI_SPEND_REPO), 'ledger', 'book.mjs'))) {
+    const r = bookViaFleet(out);
+    out.bookedVia = r.ok ? 'book.mjs' : 'FAILED: ' + r.why;
+    if (!r.ok) return out;
+    return out;
+  }
   const write = typeof sink === 'function'
     ? sink
     : (r) => {
