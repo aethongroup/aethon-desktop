@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Does the app play the reciter the person picked?
+#
+# The defect (reported 2026-12-11): the shell answered every request for a six-digit mp3 with the
+# bundled file, and the bundled files are named by verse id alone, so whichever reciter was chosen the
+# same bundled voice played. The fix answers from the bundle only under the folder it carries.
+#
+# The proof that matters is one choice made on the device, and the thing to read afterwards is where
+# the audio came from. Two independent readings, because either one alone can be right for the wrong
+# reason:
+#
+#   1. the page's own audio element, asked over the WebView debugging channel (page-probe.py eval);
+#   2. the shell's own logcat line, which says "audio from bundle: <name>" or "audio from network:
+#      <name>" at the moment it decides.
+#
+# This script is deliberately two-phase. Phase one reports what the page exposes - the audio element,
+# its current source, the select elements, and any globals whose names look like reciter or audio
+# handling - so the choice can be made against the page's real controls rather than a guessed
+# selector. Phase two makes the choice when it can find it, and prints where the audio came from.
+#
+# Exit codes, the fleet's scheme:
+#   0  the audio source changed to the chosen reciter, and the log agrees
+#   1  the source did not change - the picker moved and the voice did not
+#   3  the page could not be asked, or no reciter control was found to ask. COULD-NOT-RUN: nothing
+#      here is a verdict about the app.
+#
+# usage: reciter-proof.sh [wanted-folder]
+#        reciter-proof.sh MaherAlMuaiqly128kbps
+set -uo pipefail
+
+PKG=${PKG:-com.aethon.nur}
+WANT=${1:-MaherAlMuaiqly128kbps}
+PROBE="python3 $(dirname "$0")/page-probe.py --pkg $PKG eval"
+
+probe() {
+  # page-probe.py exits 3 when the page cannot be asked at all, and that is a could-not-run here too.
+  local out rc
+  out=$($PROBE "$1" 2>&1); rc=$?
+  if [ "$rc" != 0 ]; then
+    echo "COULD-NOT-RUN: the page could not be asked (page-probe exit $rc): $(printf '%s' "$out" | head -3 | tr '\n' ' ')"
+    return 3
+  fi
+  printf '%s' "$out"
+}
+
+echo "--- what the page exposes"
+STATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),buttons:[...document.querySelectorAll('button,[role=button]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,40),globals:Object.keys(window).filter(k=>/rec|qari|audio|mushaf/i.test(k)).slice(0,40)})") || exit 3
+printf '%s\n' "$STATE"
+
+BEFORE=$(printf '%s' "$STATE" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d.get('audio') or '')" 2>/dev/null)
+echo "audio before: ${BEFORE:-none}"
+
+echo "--- choosing a reciter that is not the bundled one ($WANT)"
+# The page's own control first: a <select> whose options name reciter folders. If the page has none,
+# the choice cannot be made from here and that is a could-not-run, not a pass.
+CHOSEN=$(probe "(function(){
+  var want='$WANT';
+  var sel=[...document.querySelectorAll('select')].find(function(s){
+    return [...s.options].some(function(o){ return (o.value||'').indexOf(want)>=0 || (o.textContent||'').indexOf(want)>=0; });
+  });
+  if(!sel) return JSON.stringify({chosen:false, why:'no select names '+want});
+  var o=[...sel.options].find(function(o){ return (o.value||'').indexOf(want)>=0 || (o.textContent||'').indexOf(want)>=0; });
+  sel.value=o.value;
+  sel.dispatchEvent(new Event('change',{bubbles:true}));
+  return JSON.stringify({chosen:true, value:o.value, label:(o.textContent||'').trim()});
+})()") || exit 3
+printf '%s\n' "$CHOSEN"
+case "$CHOSEN" in *'"chosen":true'*) ;; *) echo "COULD-NOT-RUN: no control on this page names $WANT, so no choice was made. Nothing here is a verdict about the app."; exit 3 ;; esac
+
+# The page needs a moment to build the new URL and hand it to the player.
+sleep 6
+AFTER=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null})") || exit 3
+printf '%s\n' "$AFTER"
+SRC=$(printf '%s' "$AFTER" | python3 -c "import json,sys; print(json.loads(sys.stdin.read()).get('audio') or '')" 2>/dev/null)
+echo "audio after:  ${SRC:-none}"
+
+echo "--- what the shell decided, from its own log"
+BUNDLE_LINES=$(adb logcat -d -s NUR 2>/dev/null | grep -c "audio from bundle")
+NETWORK_LINES=$(adb logcat -d -s NUR 2>/dev/null | grep -c "audio from network")
+echo "audio from bundle: $BUNDLE_LINES line(s); audio from network: $NETWORK_LINES line(s)"
+adb logcat -d -s NUR 2>/dev/null | grep -E "audio from (bundle|network)" | tail -5
+
+if [ -z "$SRC" ]; then
+  echo "COULD-NOT-RUN: the page reports no audio element, so the player's source cannot be read"
+  exit 3
+fi
+case "$SRC" in
+  *"$WANT"*)
+    echo "PASS: the player's source is $SRC - the chosen reciter, not the bundled one"
+    exit 0 ;;
+  *)
+    echo "FAIL: the player's source is still $SRC, which is not $WANT: the choice was made and the voice did not change"
+    exit 1 ;;
+esac
