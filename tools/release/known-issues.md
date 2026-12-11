@@ -82,6 +82,36 @@ read out of the archive it put on disk. The table below says they leave nothing 
 probe, not the installer - and the probe needed three fixes before it could see, each one found by the run
 before it.
 
+### Third measurement, 11 December 2026, 10:07 EET: the whole fleet, on the image the releases use
+
+Sweep run **48730937049** (job 149799830660), `windows-installer-first-install-sweep`, twenty true first
+installs per product against the **published** installers, image **windows-2022**. Result line:
+`every published Windows installer survived every first install`.
+
+```
+product version    attempts crashed installed
+forge   1.0.28        20       0        20
+eon     1.12.16       20       0        20
+lucid   1.10.13       20       0        20
+ident   2.2.24        20       0        20
+prism   1.0.122       20       0        20
+cortex  5.87.1-r29    20       0        20
+redline 0.8.41        20       0        20
+nur     0.1.5         20       0        20
+alhayat 2.6.13        20       0        20
+orion   0.5.3         20       0        20
+```
+
+Two hundred first installs, zero crashes, zero failures to install. This does not say the table below was
+wrong about the crashes: it says the crashes it recorded came from **windows-2025-vs2026/20261129.326**,
+and on windows-2022, which is what the release legs are pinned to, they do not reproduce on any of the ten.
+The image is part of the finding, and a number without its image is not a fleet number.
+
+**Instrument:** `windows-installer-first-install-sweep` as it stood at this run's commit, whose install
+detection is its own inline loop rather than `tools/release/first-install-probe.ps1` - which is why it read
+`installed True` for orion and alhayat while the shared probe was reporting nothing installed. Two
+instruments, two answers, one night; the sweep's is the one that was right.
+
 | product | crashed / 20 | bytes | sha256 |
 |---|---|---|---|
 | cortex  | 8 | 99150848  | 5d251e13da36d7afc968ee247b7d25659b03c59cf3a4aa65ca1bac9ee2ae61ee |
