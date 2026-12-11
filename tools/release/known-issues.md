@@ -3,6 +3,36 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## The public app catalogue we measured on 9 December cannot be located (recorded 2026-12-11)
+
+On 9 December a public catalogue was read at `/apps` on the console host: 524 apps and 61,823 operations
+(62,094 the next day), 107 apps naming a licence and 417 naming none, exclusions answered at
+`/api/apps/why?q=`, and a "Show more apps (40 / 524)" button that took 13 clicks to reach the end. On
+11 December `/apps` answers 404 on that host.
+
+What was checked, and what each check rules out:
+
+- the live console script (1,284,109 bytes, byte-identical to production) contains no `/apps`, no
+  `api/apps`, no `Show more apps`, no `operations`
+- the artefact of the 9 December deploy itself - run 48295782788, 2026-12-09T11:52:21Z, `ident-console-build`,
+  still unexpired, a 1,266,514-byte `worker.mjs` - contains none of them either, so the console worker did not
+  serve the catalogue on the day it was measured
+- Cloudflare holds one version and one deployment of the `sentrix` worker, so there is no dated route history
+  to reconstruct the page from
+- the Android app's offline `catalog.js` is the template library and node reference (33,540 bytes), not 524 apps
+- `datumhq.pages.dev` and `aethonforge.pages.dev` answer 404 for `/apps`, `/apps.html`, `/app`, `/catalog` and
+  `/integrations`
+- no workflow in this repository asserts "Show more apps" or `/api/apps/why`, and memory holds no record of
+  the reading
+
+So the surface was either outside this repository or was not the host that got recorded, and **nothing we
+ship today regressed because of it: there is nothing to restore.** The 9 December numbers are not evidence
+about what we ship and should not be cited as such until the surface is identified.
+
+`console-versions.yml` (read-only) lists every version of the worker with its script bytes and sha, and says
+`NOT DISTINGUISHED` when a preview probe cannot tell a route from a missing path - it is kept as the way to
+ask that question about any worker, not as evidence about this one.
+
 ## The SENTRIX src gate could not test its own update path (2026-12-10 to 2026-12-11)
 
 `tools/device/sentrix_src_gate_run.sh` proves the in-app update by building a fixture build, installing it,
