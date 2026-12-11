@@ -169,11 +169,22 @@ for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
 # what was running, and the display it was given, on any non-zero exit from here on.
 trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/app.log ] && echo "has $(wc -c < /tmp/app.log) bytes" || echo EMPTY-or-missing); app processes=$(ps aux | grep -iE "LUCID-.*AppImage|/lucid|electron" | grep -vc grep) running; crash reports=$(ls /tmp/*.core /var/crash 2>/dev/null | wc -l)"; echo "=== DIAG app.log:"; tail -60 /tmp/app.log 2>/dev/null; echo "=== DIAG processes:"; ps aux | grep -iE "lucid|electron|Xvfb|openbox" | grep -v grep | cut -c1-200 | head -15; echo "=== DIAG DISPLAY=$DISPLAY"; fi' EXIT
 ("$_WM" > /tmp/openbox.log 2>&1 &) ; sleep 3
-if [ "$(ps aux | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity')" -eq 0 ]; then
-  echo "COULD NOT MEASURE: $_WM is installed but no window manager is running, so the window has nothing to maximize it. This is the harness, not a verdict about the app."
+# The count is read into a variable and checked before it is compared. `[ "$(ps | grep -c ...)" -eq 0 ]`
+# is decided by nothing when ps fails or the pipeline reads empty: the substitution is an empty string,
+# `[ "" -eq 0 ]` is a syntax error that set -e can swallow, and the row that asks "did a manager come up"
+# answers without looking. The workflow hygiene gate caught this line (run on 3c5e400), which is the
+# second time in this file that a check could be decided by an empty read.
+_wm_running="$(ps aux 2>/dev/null | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity' || true)"
+case "$_wm_running" in
+  ''|*[!0-9]*)
+    echo "COULD NOT MEASURE: the window-manager count came back as '$_wm_running', which is not a number, so whether $_WM came up was not measured. This is the harness, not a verdict about the app."
+    exit 3 ;;
+esac
+if [ "$_wm_running" -eq 0 ]; then
+  echo "COULD NOT MEASURE: $_WM is installed at $(command -v "$_WM") but no window manager is running ($_wm_running found), so the window has nothing to maximize it. This is the harness, not a verdict about the app."
   exit 3
 fi
-echo "window manager running: $(ps aux | grep -E '[o]penbox|[f]luxbox|[i]cewm|[m]etacity' | head -1 | cut -c1-120)"
+echo "window manager running: $_WM ($(command -v "$_WM")), $_wm_running process(es): $(ps aux 2>/dev/null | grep -E '[o]penbox|[f]luxbox|[i]cewm|[m]etacity' | head -1 | cut -c1-100)"
 APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"
 mkdir -p ev
 # Software GL, forced. Xvfb has no GPU, and Electron exits its GPU process on this image with
