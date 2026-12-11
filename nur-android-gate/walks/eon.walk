@@ -16,6 +16,11 @@ sleep 2
 key BACK
 sleep 2
 shot eon-02|Northwind|EON's create form with the entity named in it
-tapexact CREATE AND VALIDATE
+# The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
+# tapped by substring because the exact-label match did not find it, which means the label node carries more
+# than the words.
+swipe up 400
+sleep 2
+tap CREATE AND VALIDATE
 sleep 10
 shot eon-03|Genome|The entity EON created from this form, with its genome and identity

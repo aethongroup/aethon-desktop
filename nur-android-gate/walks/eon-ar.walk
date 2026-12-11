@@ -12,6 +12,11 @@ sleep 2
 key BACK
 sleep 2
 shot eon-ar-02|Northwind|نموذج إنشاء الكيان في EON والاسم مكتوب فيه
-tapexact أنشئ وتحقق
+# The submit button sits below the form's fields, so the form is scrolled before it is pressed; and it is
+# tapped by substring because the exact-label match did not find it, which means the label node carries more
+# than the words.
+swipe up 400
+sleep 2
+tap أنشئ وتحقق
 sleep 10
 shot eon-ar-03|الجينوم|الكيان اللي EON عمله من النموذج، بجينومه وهويته
