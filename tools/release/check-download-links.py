@@ -38,11 +38,14 @@ DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 # answered 404, and this check read that 404 as "the Worker does not agree" - 22 rules refused for a
 # naming difference rather than a drift. The alias lives here because this is the file that has to
 # speak both names.
-OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel', 'macos': 'mac', 'osx': 'mac', 'win': 'windows', 'win64': 'windows'}
+# Empty on purpose: the Worker answers the feed's own platform names (mac-arm64, mac-x64) since
+# 2026-12-11, so this check asks for exactly what the rule names. An entry here would translate a name
+# the Worker 404s and let a broken mac link pass.
+OS_ALIAS = {}
 # The platform names the Worker answers. A name outside this set is not a disagreement to be read as
 # "the Worker says no" - it is this check not knowing the name, and it says so, because an alias table
 # that silently absorbs whatever it is given is how the next product's mac build gets called broken.
-KNOWN_OS = {'windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'}
+KNOWN_OS = {'windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'mac-arm64', 'mac-x64', 'android', 'web'}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

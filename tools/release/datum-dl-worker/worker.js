@@ -138,6 +138,12 @@ function normOs(os) {
   if (v === "apk") return "android";
   if (v === "exe" || v === "win" || v === "win64") return "windows";
   if (v === "macos" || v === "osx" || v === "darwin") return "mac";
+  // The feed names the two mac builds by architecture, and they are two different files: a single "mac"
+  // row cannot serve both. Until this mapping existed the Worker answered 404 for /dl/<p>/mac-arm64 and
+  // mac-x64 while its own asset route served those files perfectly, and the publisher refused 22 rows
+  // for it - so the feed could not rebuild and no installed desktop app could see a new release.
+  if (v === "mac-arm64" || v === "mac-arm" || v === "macos-arm64" || v === "darwin-arm64") return "mac";
+  if (v === "mac-x64" || v === "mac-intel" || v === "macos-x64" || v === "darwin-x64") return "mac-intel";
   return v;
 }
 
@@ -959,7 +965,7 @@ async function handle(request, env) {
     // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
     var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
 
-    var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (vm) {
       var product = vm[1].toLowerCase();
       var os = normOs(vm[2]);
@@ -1157,7 +1163,7 @@ async function handle(request, env) {
       return dvOut;
     }
 
-    var hm = path.match(/^\/sha256\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    var hm = path.match(/^\/sha256\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (hm) {
       var hp = hm[1].toLowerCase();
       var ho = normOs(hm[2]) || sniffOs(request);
@@ -1171,7 +1177,7 @@ async function handle(request, env) {
       return hr;
     }
 
-    var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z0-9-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (lm) {
       var product2 = lm[1].toLowerCase();
       var os2 = normOs(lm[2]) || sniffOs(request);
