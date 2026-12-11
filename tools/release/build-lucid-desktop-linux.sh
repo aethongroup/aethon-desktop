@@ -174,7 +174,17 @@ trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/
 # `[ "" -eq 0 ]` is a syntax error that set -e can swallow, and the row that asks "did a manager come up"
 # answers without looking. The workflow hygiene gate caught this line (run on 3c5e400), which is the
 # second time in this file that a check could be decided by an empty read.
-_wm_running="$(ps aux 2>/dev/null | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity' || true)"
+# Three states, not one: grep -c exits 1 when it matches nothing (no window manager: a real answer of 0)
+# and 2 when it cannot read its input (not measured). `|| true` collapsed those into the same empty string
+# and made the exit code unreachable, so the two are read apart here and the case below still refuses
+# anything that is not a number.
+_wm_rc=0
+_wm_running="$(ps aux 2>/dev/null | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity')" || _wm_rc=$?
+case $_wm_rc in
+  0) : ;;
+  1) _wm_running=0 ;;
+  *) _wm_running="" ;;
+esac
 case "$_wm_running" in
   ''|*[!0-9]*)
     echo "COULD NOT MEASURE: the window-manager count came back as '$_wm_running', which is not a number, so whether $_WM came up was not measured. This is the harness, not a verdict about the app."
