@@ -13,10 +13,13 @@ const BUDGET = 30;
 const SRC = 'tools/release/datum-dl-worker/worker.js';
 const realFetch = globalThis.fetch;
 let calls = 0;
+let saw403 = false;
 
 globalThis.fetch = async (input, init) => {
   calls++;
-  return realFetch(input, init);
+  const r = await realFetch(input, init);
+  if (r && r.status === 403) saw403 = true;
+  return r;
 };
 globalThis.caches = { default: { match: async () => undefined, put: async () => undefined } };
 
@@ -30,6 +33,22 @@ const body = await res.text();
 
 let failures = 0;
 const ok = (cond, what) => { console.log((cond ? 'PASS: ' : 'FAIL: ') + what); if (!cond) failures++; };
+
+/* A run with no GitHub allowance is not a measurement of this route. It used to print
+   "the versions table answers 200 on the real feed (got 502)", which sends the next person to the
+   Worker when the Worker was never the problem - the same shape as every other red today that named
+   the wrong component. COULD-NOT-RUN, exit 3, naming the credential. */
+let upstreamRefusal = null;
+if (res.status !== 200) {
+  try { const j = JSON.parse(body); upstreamRefusal = j && (j.message || j.error) || null; } catch { upstreamRefusal = body.slice(0, 200); }
+}
+const noCredential = !process.env.GH_TOKEN && !process.env.GITHUB_TOKEN;
+if (res.status !== 200 && saw403) {
+  console.error('COULD-NOT-RUN: the real release feed answered 403 to this run, so the table could not be read and the subrequest count means nothing. That is a credential or an allowance, not a verdict on the Worker.');
+  if (noCredential) console.error('  no GH_TOKEN or GITHUB_TOKEN was set, which is the usual reason.');
+  console.error('  set GH_TOKEN (or GITHUB_TOKEN) and run it again.');
+  process.exit(3);
+}
 
 ok(res.status === 200, 'the versions table answers 200 on the real feed (got ' + res.status + ')');
 ok(calls <= BUDGET, 'one /dl/versions request makes at most ' + BUDGET + ' upstream calls (made ' + calls + ')');
