@@ -69,25 +69,33 @@ jobs:
         run: |
           set -eu
 
-          # A count or a verdict is read out of a tool this script never checked was there: the rule
-          # this repo's own tool-absence check enforces on shell files applies to this block too.
+          # A count or a verdict is read out of a tool this script never checked was there: the rule this repo's
+          # own tool-absence check enforces on shell files applies to this block too.
           command -v gh >/dev/null 2>&1 || { echo "FAIL: gh is not on this runner, so a red could not be reported"; exit 1; }
+          command -v jq >/dev/null 2>&1 || { echo "FAIL: jq is not on this runner, so a receipt could not be built"; exit 1; }
 
-          # Which gate this is about. A report has to name its own workflow, or a red in one gate
-          # closes another gate's issue: the title is the key this script searches and comments on.
+          # DRY_RUN=1 turns every write into a line saying what it would have written, and nothing else changes.
+          # This block is otherwise reachable only from a failed run, which made it the one place in the repo
+          # nobody could try by hand; a reporter that cannot be run on purpose is a reporter nobody checks.
+          mut() {
+            if [ "${DRY_RUN:-0}" = 1 ]; then echo "DRY_RUN: would run: gh $*"; return 0; fi
+            gh "$@"
+          }
+
+          # Which gate this is about. A report has to name its own workflow, or a red in one gate closes another
+          # gate's issue: the title is the key this script searches and comments on.
           case "${WORKFLOW_NAME:-Workflow hygiene}" in
             "Workflow hygiene") TAG=hygiene; WF_FILE=workflow-hygiene.yml ;;
-            # Same gate, same issue: a red on the push path and a red in the sweep are the same defect
-            # reaching the same person. The streak is counted over the workflow the subject run came
-            # from, so a push-path red does not break a sweep's streak by arithmetic.
+            # Same gate, same issue: a red on the push path and a red in the sweep are the same defect reaching the
+            # same person. The streak is counted over the workflow the subject run came from, so a push-path red
+            # does not break a sweep's streak by arithmetic.
             "Workflow hygiene - the push path") TAG=hygiene; WF_FILE=workflow-hygiene-push.yml ;;
             "Gate rules")       TAG=gate-rules; WF_FILE=gate-rules.yml ;;
             *) echo "FAIL: this reporter was told about '${WORKFLOW_NAME}', which it has no tag for, so its red would be filed under another gate"; exit 1 ;;
           esac
-          TITLE="[$TAG] the gate is red"
 
-          # A hand-run report names its run. A scheduled one is told by the event. If neither says
-          # which run, stop and say so: a report about no run is worse than no report.
+          # A hand-run report names its run. A scheduled one is told by the event. If neither says which run,
+          # stop and say so: a report about no run is worse than no report.
           if [ -z "${RUN:-}" ]; then
             if [ -z "${INPUT_RUN_ID:-}" ]; then
               echo "FAIL: no run id. Dispatch this with run_id set to the gate run to report on."
@@ -95,38 +103,30 @@ jobs:
             fi
             RUN="$INPUT_RUN_ID"
           fi
-          # A hand-run dispatch supplies the id and nothing else; a called run supplies all four. Read
-          # the two the id can answer for rather than trusting a conclusion nobody passed.
+          # A hand-run dispatch supplies the id and nothing else; a called run supplies all four. Read the two the
+          # id can answer for rather than trusting a conclusion nobody passed.
           if [ -z "${CONCLUSION:-}" ] || [ -z "${SHA:-}" ]; then
             CONCLUSION=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .conclusion)
             SHA=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .head_sha)
           fi
           echo "run $RUN concluded '$CONCLUSION' at ${SHA:-unknown}"
 
-          # Three endings and no fourth: success is green, failure is red, cancelled and skipped
-          # measured nothing - COULD-NOT-RUN, never green. A watcher that reads only success and failure
-          # folds cancelled into green, and a commit then looks confirmed by a run that never looked at
-          # it. The clause that matters most sits inside cancelled: such a run can already have
-          # completed a job that failed. Run 48725961895 was cancelled by the next push after its
-          # tool-absence job had gone red, so a reader who takes a conclusion at face value loses a real
-          # finding. tools/ci/run-verdict.sh holds the mapping and a planted self-test for it, and it is
-          # proved there; the ten lines below are the same rule at the one place that must not depend on
-          # reading anything over the network to decide whether to speak.
+          # Three endings and no fourth: success is green, failure is red, cancelled and skipped measured nothing -
+          # COULD-NOT-RUN, never green. A watcher that reads only success and failure folds cancelled into green, and
+          # a commit then looks confirmed by a run that never looked at it. The clause that matters most sits inside
+          # cancelled: such a run can already have completed a job that failed. Run 48725961895 was cancelled by the
+          # next push after its tool-absence job had gone red, so a reader who takes a conclusion at face value loses
+          # a real finding. tools/ci/run-verdict.sh holds the mapping and a planted self-test for it, and it is
+          # proved there; the ten lines below are the same rule at the one place that must not depend on reading
+          # anything over the network to decide whether to speak.
           RED_IN_CANCELLED=no
           if [ "$CONCLUSION" = cancelled ] || [ "$CONCLUSION" = skipped ]; then
-            # Inlined, not fetched. The first version read tools/ci/run-verdict.sh from main on every
-            # cancelled run, and when the API budget ran out at 06:44Z the fetch failed and the reporter
-            # turned that into a red of its own - 19 of the 40 reds this workflow produced in an hour,
-            # every one of them a quota blip wearing a gate's badge. A reporter may not manufacture a red
-            # out of not being able to read something. The rule itself is still proved by
-            # tools/ci/run-verdict.sh --self-test in the sweep and in gates-local; this is ten lines of
-            # the same rule at the one place that must not depend on a network read.
             if ! JOBS_JSON=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100"); then
               echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and its jobs could not be read, so whether a red is buried in it is unknown - this is not a report and not a green"; exit 3
             fi
-            # One page is one hundred jobs, and this run's failures have to be inside it: a run with more
-            # than that would let a red sit on page two and this branch would answer "nothing to report",
-            # which is the one way an inlined rule can call a red green. Named, not guessed.
+            # One page is one hundred jobs, and this run's failures have to be inside it: a run with more than that
+            # would let a red sit on page two and this branch would answer "nothing to report", which is the one way
+            # an inlined rule can call a red green. Named, not guessed.
             JOBS_TOTAL=$(printf '%s' "$JOBS_JSON" | jq '.total_count // 0')
             if [ "${JOBS_TOTAL:-0}" -gt 100 ]; then
               echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and has $JOBS_TOTAL jobs, of which only the first 100 were read, so whether a red is buried in it is unknown"; exit 3
@@ -141,79 +141,169 @@ jobs:
             echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, so the run as a whole measured nothing - the red above is the only verdict in it, and the commit has none of its own"
           fi
 
-          # One issue per defect, not one per cycle. The identity of a defect is the failing check's
-          # job name: it is stable across a renamed message and across a sha, and a sha is a new
-          # instance of the same defect rather than a new defect. Measured 2026-12-11: 33 closed
-          # "[hygiene] the gate is red" issues, one per red-after-green cycle, for a handful of real
-          # defects. A list where one recurring defect fills thirty rows teaches people to stop reading
-          # the list, which is worse than having none.
+          # One issue per FILE, not one per failing check and not one per push. This used to key the receipt on the
+          # failing check's job name, and one check that names three files then filed one issue that stayed open until
+          # the slowest of the three was fixed - so the two that were fixed kept arriving as a reopened issue on every
+          # push, and a list that repeats itself is a list people mute. The identity of a defect is the path the check
+          # named: the same path is the same defect across shas, across a reworded message and across runs, and the
+          # issue closes the first run that stops naming it rather than the first run that is green everywhere.
           #
-          # The count lives in the comments - one per occurrence - so "seen N times" is the number of
-          # them and the newest sha is in the newest one. Nothing is rewritten in place, so two runs
-          # cannot race each other over a body.
+          # The count lives in the comments - one per occurrence - so "seen N times" is the number of them and the
+          # newest sha is in the newest one. Nothing is rewritten in place, so two runs cannot race over a body.
           if [ "$CONCLUSION" = success ]; then
-            OPEN_ALL=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[].number')
+            OPEN_ALL=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --limit 200 --json number -q '.[].number')
             if [ -z "${OPEN_ALL:-}" ]; then echo "green, and no open issue to close"; exit 0; fi
             for n in $OPEN_ALL; do
-              gh issue comment "$n" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
-              gh issue close "$n" --repo "$REPO"
+              mut issue comment "$n" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
+              mut issue close "$n" --repo "$REPO"
               echo "green: closed #$n"
             done
             exit 0
           fi
 
-          # Which checks failed, one per line: the same list the promotion clause above used, and the
-          # identity the issues are keyed on.
+          # Which checks failed, one per line: the fallback identity, for a check that names no file.
           gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure") | .name' > /tmp/jobs.txt
           if [ ! -s /tmp/jobs.txt ]; then
             echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and no failed job could be named, so nothing was filed"; exit 3
           fi
 
-          FILED=0
-          while read -r job; do
-            [ -n "$job" ] || continue
-            TITLE="[$TAG] $job"
-            NUM=$(gh issue list --repo "$REPO" --state all --search "$TITLE in:title" --json number,title \
-              -q "[.[] | select(.title == \"$TITLE\")] | sort_by(.number) | last | .number // empty")
-            if [ -z "${NUM:-}" ]; then
+          # The paths the failing checks named. Read once, from the failed log, and restricted to the directories
+          # this repo's checks name, so a stack trace, a runner path or a node_modules line cannot become a title.
+          # A log that cannot be read is not a red of its own: the receipt falls back to one issue per check, which
+          # is what it did before, and says so.
+          if gh run view "$RUN" --repo "$REPO" --log-failed > /tmp/failed.log 2>/dev/null; then
+            # The marker is part of the match on purpose. A first draft took every path the failed log mentioned and
+            # got 28 files out of a run that refused three: the gate prints the files it measured, the ones it improved
+            # and the ones other lanes left red, and a receipt for a file that is not refused is a false red with a
+            # person's name on it. Only a line a check refused on names a defect, so the refusal word has to be in
+            # front of the path, and the first segment has to be a directory this repo's checks read.
+            grep -aoE '(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]+(tools|tests|gate-common|\.github)/[A-Za-z0-9_./-]+\.(sh|yml|mjs|js|py)' /tmp/failed.log \
+              | sed -E 's/^(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]+//' \
+              | sort -u > /tmp/files.txt || true
+          else
+            echo "note: the failed log could not be read for run $RUN, so the receipt falls back to one issue per check"
+            : > /tmp/files.txt
+          fi
+
+          # The tag's existing issues, read once, so each file's lookup is local and a run cannot race itself.
+          # Listed, not searched: an issue created seconds ago is not in the search index yet, and the first version of
+          # this used --search, so two runs a minute apart filed the same three receipts twice. A listing has no index to
+          # catch up with. If the page fills, say so rather than dedupe against a truncated list.
+          gh issue list --repo "$REPO" --state all --limit 200 --json number,title,state > /tmp/issues-all.json
+          jq --arg tag "[$TAG] " '[.[] | select(.title | startswith($tag))]' /tmp/issues-all.json > /tmp/issues.json
+          if [ "$(jq 'length' /tmp/issues-all.json)" -ge 200 ]; then
+            echo "note: the issue list is at its 200-issue page, so a receipt older than that page could be filed twice"
+          fi
+
+          filed_for_file() {  # $1 = repo-relative path
+            local f=$1 title num body
+            title="[$TAG] $f"
+            num=$(jq -r --arg t "$title" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
+            if [ -z "${num:-}" ]; then
               {
-                echo "**\`$job\` is red.**"
+                echo "**\`$f\` is named by a check that will not pass.**"
                 echo
                 echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
                 echo
-                echo "## Files the check names"
+                echo "## The lines that name it"
                 echo
-                gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null \
-                  | grep -aoE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|yml|mjs|js|py):[0-9]+' \
-                  | sort -u | head -40 | sed 's/^/- /' || echo "- the failed log could not be read; open the run above"
+                grep -aF "$f" /tmp/failed.log 2>/dev/null | grep -aE 'FAIL|COULD-NOT-RUN' | head -20 | sed 's/^[^A-Za-z]*//' | sed 's/^/- /' \
+                  || echo "- the failed log named this file and its lines could not be re-read; open the run above"
                 echo
                 echo "## What this means"
                 echo
-                echo "Each line above is a file and a line the check will not pass. Fix the file. If the"
-                echo "check is wrong, fix the check: a check that is wrong is the same defect wearing a"
-                echo "badge, and switching it off is how the next one gets through."
+                echo "Fix the file, or fix the check: a check that is wrong is the same defect wearing a badge, and"
+                echo "switching it off is how the next one gets through. This issue closes on the first run whose"
+                echo "failing checks no longer name this file - it does not wait for the whole gate to be green."
                 echo
-                echo "One issue per failing check, reopened and counted rather than refiled. It closes"
-                echo "itself on the next green run."
+                echo "One issue per file, updated and counted rather than refiled."
               } > /tmp/body.md
-              gh issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
-              echo "opened an issue for: $job"
-              FILED=$((FILED + 1)); continue
+              mut issue create --repo "$REPO" --title "$title" --body-file /tmp/body.md >/dev/null
+              echo "opened an issue for: $f"
+              return 0
             fi
-            CJ=$(gh issue view "$NUM" --repo "$REPO" --json comments -q '.comments')
-            SEEN=$(printf '%s' "$CJ" | jq 'length')
-            DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
-            if [ "${DUP:-0}" != "0" ]; then
-              echo "already reported: #$NUM already names ${SHA:0:9} for: $job"
-              continue
+            local cj seen dup
+            cj=$(gh issue view "$num" --repo "$REPO" --json comments -q '.comments')
+            seen=$(printf '%s' "$cj" | jq 'length')
+            dup=$(printf '%s' "$cj" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
+            if [ "${dup:-0}" != "0" ]; then
+              echo "already reported: #$num already names ${SHA:0:9} for: $f"
+              return 0
             fi
-            gh issue reopen "$NUM" --repo "$REPO" >/dev/null 2>&1 || true
-            gh issue comment "$NUM" --repo "$REPO" \
-              --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((SEEN + 1)) time(s)."
-            echo "commented on #$NUM for: $job (seen $((SEEN + 1)))"
-            FILED=$((FILED + 1))
-          done < /tmp/jobs.txt
+            mut issue reopen "$num" --repo "$REPO" >/dev/null 2>&1 || true
+            mut issue comment "$num" --repo "$REPO" \
+              --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((seen + 1)) time(s)."
+            echo "commented on #$num for: $f (seen $((seen + 1)))"
+          }
 
-          echo "red: $FILED defect(s) filed or updated for run $RUN"
-          if [ "$FILED" -eq 0 ]; then echo "nothing new: every failing check was already reported for this commit"; fi
+          FILED=0
+          if [ -s /tmp/files.txt ]; then
+            while read -r f; do
+              [ -n "$f" ] || continue
+              filed_for_file "$f"
+              FILED=$((FILED + 1))
+            done < /tmp/files.txt
+          else
+            # A check that names no file keeps the old identity, so a red is never lost for want of a path.
+            while read -r job; do
+              [ -n "$job" ] || continue
+              TITLE="[$TAG] $job"
+              NUM=$(jq -r --arg t "$TITLE" '[.[] | select(.title == $t)] | sort_by(.number) | first | .number // empty' /tmp/issues.json)
+              if [ -z "${NUM:-}" ]; then
+                {
+                  echo "**\`$job\` is red.**"
+                  echo
+                  echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
+                  echo
+                  echo "This check named no file, so this issue is keyed on the check. A check that names the file it"
+                  echo "refuses gives its receipt an owner; that is the better shape and the one to move towards."
+                  echo
+                  echo "It closes on the next green run of this gate."
+                } > /tmp/body.md
+                mut issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md >/dev/null
+                echo "opened an issue for check: $job"
+              else
+                CJ=$(gh issue view "$NUM" --repo "$REPO" --json comments -q '.comments')
+                SEEN=$(printf '%s' "$CJ" | jq 'length')
+                DUP=$(printf '%s' "$CJ" | jq --arg s "${SHA:-no-sha}" '[.[] | select(.body | contains($s))] | length')
+                if [ "${DUP:-0}" != "0" ]; then
+                  echo "already reported: #$NUM already names ${SHA:0:9} for check: $job"
+                else
+                  mut issue reopen "$NUM" --repo "$REPO" >/dev/null 2>&1 || true
+                  mut issue comment "$NUM" --repo "$REPO" \
+                    --body "Red again: run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`. Seen $((SEEN + 1)) time(s)."
+                  echo "commented on #$NUM for check: $job (seen $((SEEN + 1)))"
+                fi
+              fi
+              FILED=$((FILED + 1))
+            done < /tmp/jobs.txt
+          fi
+
+          # A file issue whose file this run does not name is a fixed file, and it closes here rather than waiting for
+          # the whole gate to be green - the three files this gate refuses do not get fixed on the same day, and the
+          # two that are fixed should stop arriving as a receipt.
+          CLOSED=0
+          # gh --json reports state in capitals. Comparing it to "open" selected nothing and the close path then ran over
+          # an empty list and reported success, which is the shape-of-a-field defect this repo keeps meeting: the answer
+          # is the field's spelling, not the defect's. Compared case-insensitively, and the count of open receipts is
+          # printed so an empty list is visible rather than silent.
+          jq -r '.[] | select((.state | ascii_upcase) == "OPEN") | "\(.number)\t\(.title)"' /tmp/issues.json > /tmp/open.txt
+          echo "open receipts for $TAG: $(wc -l < /tmp/open.txt)"
+          while IFS="$(printf '\t')" read -r n t; do
+            [ -n "${n:-}" ] || continue
+            rel=${t#\[$TAG\] }
+            case "$rel" in
+              */*.*) ;;
+              *) continue ;;
+            esac
+            if ! grep -qxF "$rel" /tmp/files.txt; then
+              mut issue comment "$n" --repo "$REPO" \
+                --body "Run [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\` no longer names this file. Closing."
+              mut issue close "$n" --repo "$REPO"
+              echo "closed #$n: $rel is not named by this run"
+              CLOSED=$((CLOSED + 1))
+            fi
+          done < /tmp/open.txt
+
+          echo "red: $FILED file(s) filed or updated, $CLOSED closed for run $RUN"
