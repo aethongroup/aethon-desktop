@@ -102,9 +102,56 @@ ipcMain.handle('app:open', (ev, u) => {
   if (typeof u === 'string' && /^https:\/\//.test(u) && u.length <= 2048) shell.openExternal(u);
 });
 
+// The opening screen.
+//
+// Every product that uses this shell opened on the window background with no mark at all - main.js
+// read product, site, background and serveScheme and nothing else - while the Android half has had one
+// for weeks. This is that half, in the shell, so every product that uses the shell gets it rather than
+// each product growing its own again.
+//
+// It is the product's own icon.png - the same per-product icon the package already carries and the
+// installer already gates - on the product's own background, at 29.6% of the short side, which is the
+// proportion the Android launch drawable uses. Nothing new is invented and nothing is downloaded.
+//
+// Two rules make it safe to have at all. It never blocks: the main window is created hidden and the
+// splash goes the moment that window has painted, so a fast page shows no splash worth noticing. And
+// it never holds the product back: if the page has not painted by SPLASH_CAP_MS the splash is taken
+// away and the window is shown anyway, because an opening screen that delays a product is worse than
+// no opening screen.
+const SPLASH_CAP_MS = 2500;
+let splash = null;
+
+function showSplash() {
+  let icon;
+  try { icon = fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); } catch (e) {
+    // No icon in the package is not a reason to fail to open: the window opens on its background,
+    // which is exactly what every product did before this existed.
+    return;
+  }
+  const W = 360, H = 240;
+  const mark = Math.round(Math.min(W, H) * 0.296);
+  const html = '<!doctype html><html><head><meta charset="utf-8"><style>' +
+    'html,body{margin:0;height:100%;overflow:hidden;background:' + BACKGROUND + '}' +
+    '.w{height:100%;display:flex;align-items:center;justify-content:center}' +
+    'img{width:' + mark + 'px;height:' + mark + 'px}</style></head><body>' +
+    '<div class="w"><img src="data:image/png;base64,' + icon + '"></div></body></html>';
+  splash = new BrowserWindow({
+    width: W, height: H, frame: false, resizable: false, movable: true, show: true,
+    center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {});
+}
+
+function dropSplash() {
+  if (splash) { try { splash.destroy(); } catch (e) { /* already gone */ } splash = null; }
+}
+
 function create() {
+  showSplash();
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 420, minHeight: 600,
+    show: false,
     backgroundColor: BACKGROUND, title: PRODUCT,
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 } }
@@ -132,6 +179,15 @@ function create() {
     if (/^https:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // The handover: the splash goes at the moment the window has something to show, not on a timer.
+  // 'ready-to-show' is fired by Chromium after the first paint is ready, which is the gap a splash
+  // exists to cover; showing the window first and closing the splash after would leave the blank
+  // frame visible between the two.
+  win.once('ready-to-show', () => { dropSplash(); if (!win.isDestroyed()) win.show(); });
+  // The cap. A page that never paints still gets a window, because a splash that waits forever is a
+  // product that never opens.
+  const cap = setTimeout(() => { dropSplash(); if (!win.isDestroyed() && !win.isVisible()) win.show(); }, SPLASH_CAP_MS);
+  win.on('closed', () => { clearTimeout(cap); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
 }
