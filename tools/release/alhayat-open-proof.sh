@@ -123,13 +123,25 @@ echo "--- closed case: launched with no extra"
 launch "" || fail "the app never reported its layout in the closed case"
 PID=$(pid_of)
 test -n "$PID" || fail "the app is not running after a plain launch"
-N=$(sockets)
-if [ "${N:-0}" -eq 0 ]; then
-  echo "PASS: no webview_devtools_remote socket exists for a plain launch (pid ${PID:-none})"
+# The socket's NAME is not the signal. Chromium creates webview_devtools_remote_<pid> at WebView start
+# whatever the debugging flag says; what the flag decides is whether the endpoint behind it answers.
+# The first version of this check grepped /proc/net/unix and reported "the gate is open in a release
+# build" off a socket name on run 48899549771 - a verdict from the wrong signal, which is the same
+# disease as every other reader tonight. The check now asks the endpoint.
+endpoint_answers() {  # <port> -> prints the page targets it lists, or nothing
+  adb forward --remove "tcp:$1" >/dev/null 2>&1
+  adb forward "tcp:$1" "localabstract:webview_devtools_remote_$PID" >/dev/null 2>&1 || return 1
+  curl -s -m 6 "http://127.0.0.1:$1/json" 2>/dev/null | grep -c '"type": *"page"' || true
+}
+CLOSED=$(endpoint_answers 9223)
+if [ "${CLOSED:-0}" -eq 0 ]; then
+  echo "PASS: the devtools endpoint answers nothing on a plain launch (pid ${PID:-none}) - the gate is closed"
 else
-  adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep "webview_devtools_remote" | sed 's/^/    /' >&2
-  fail "a devtools socket exists on a plain launch: the gate is open in a release build"
+  echo "    the endpoint listed ${CLOSED} page target(s) with no extra passed"
+  curl -s -m 6 "http://127.0.0.1:9223/json" | head -5 | sed 's/^/    /' >&2
+  fail "the devtools endpoint answers on a plain launch: the gate is open in a release build"
 fi
+adb forward --remove tcp:9223 >/dev/null 2>&1 || true
 adb exec-out screencap -p > ev/closed.png 2>/dev/null
 note "closed frame: $(stat -c%s ev/closed.png 2>/dev/null || echo 0) bytes"
 
@@ -138,12 +150,13 @@ echo "--- open case: launched with --ez webdebug true"
 launch webdebug || fail "the app never reported its layout in the open case"
 PID=$(pid_of)
 test -n "$PID" || fail "the app is not running after the debug launch"
-N=$(sockets)
-if [ "${N:-0}" -ge 1 ]; then
-  echo "PASS: the devtools socket exists when the launcher asks for it (pid ${PID:-none})"
+OPENED=$(endpoint_answers 9224)
+if [ "${OPENED:-0}" -ge 1 ]; then
+  echo "PASS: the devtools endpoint lists ${OPENED} page target(s) when the launcher asks for it (pid ${PID:-none})"
 else
-  fail "no devtools socket with --ez webdebug true: the gate did not open, so the page cannot be asked"
+  fail "the devtools endpoint lists no page target with --ez webdebug true: the gate did not open, so the page cannot be asked"
 fi
+adb forward --remove tcp:9224 >/dev/null 2>&1 || true
 
 ask() { python3 "$PROBE" --pkg "$PKG" eval "$1" 2>/dev/null; }
 
@@ -153,9 +166,12 @@ ask() { python3 "$PROBE" --pkg "$PKG" eval "$1" 2>/dev/null; }
 assert_case() {  # $1 = label
   local label="$1" js out line
   js='(() => {
-    const t = document.body.innerText || "";
+    const t = document.body.textContent || "";
     const id = (x) => !!document.getElementById(x);
     const ed = document.getElementById("editor");
+    // textContent, not innerText: innerText drops anything the browser has not rendered, and on run
+    // 48899549771 the credit line was in the page and absent from innerText - a red row about the page
+    // that was really about the reader. The visible copy of the string is checked separately below.
     return JSON.stringify({
       title: document.title || "",
       editor: id("editor"),
@@ -206,6 +222,34 @@ launch webdebug || fail "the app did not come up for the short-screen case"
 assert_case "short"
 capture "short"
 adb shell wm size reset >/dev/null 2>&1
+
+# --- nothing in the shade, and back into the same document -----------------------------------------
+# The owner's rule of 2026-12-11: no program of ours idles in the background or appears in the
+# notification shade. This is measured on the device rather than read out of the manifest, because a
+# manifest can lose a line and a running service can survive one.
+echo "--- backgrounded: nothing in the shade, no service, and back into the same document"
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+sleep 4
+NOTIF=$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep -c "pkg=$PKG" || true)
+if [ "${NOTIF:-0}" -eq 0 ]; then
+  echo "PASS: no notification of $PKG in the shade while it is backgrounded"
+else
+  adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "pkg=$PKG" | head -3 | sed 's/^/    /' >&2
+  fail "a notification of $PKG is in the shade while the app is backgrounded"
+fi
+SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r' | grep -c "ServiceRecord.*$PKG" || true)
+if [ "${SVCS:-0}" -eq 0 ]; then
+  echo "PASS: no service of $PKG is registered while it is backgrounded"
+else
+  adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r' | grep "ServiceRecord.*$PKG" | head -3 | sed 's/^/    /' >&2
+  fail "a service of $PKG is registered while the app is backgrounded - the background path is back"
+fi
+adb exec-out screencap -p > ev/background.png 2>/dev/null
+note "background frame: $(stat -c%s ev/background.png 2>/dev/null || echo 0) bytes"
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 4
+assert_case "returned"
+capture "returned"
 
 echo
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
