@@ -12,3 +12,6 @@ sleep 2
 key BACK
 sleep 2
 shot eon-ar-02|Northwind|نموذج إنشاء الكيان في EON والاسم مكتوب فيه
+tapexact أنشئ وتحقق
+sleep 10
+shot eon-ar-03|الجينوم|الكيان اللي EON عمله من النموذج، بجينومه وهويته

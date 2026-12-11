@@ -16,3 +16,6 @@ sleep 2
 key BACK
 sleep 2
 shot eon-02|Northwind|EON's create form with the entity named in it
+tapexact CREATE AND VALIDATE
+sleep 10
+shot eon-03|Genome|The entity EON created from this form, with its genome and identity
