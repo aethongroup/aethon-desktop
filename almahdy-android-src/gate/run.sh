@@ -2380,12 +2380,18 @@ echo "--- control: does a synthetic tap reach this WebView at all"
 # to work. Run 48791917049 proved the camera button sits exactly at the tap point (the page's own hit
 # test named it) and still logged no click, so the last candidate is that no synthetic tap arrives in
 # this WebView at all - and that is a fact about this box, not about the app. A nav button answers it.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
-sleep 9
-adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
+# On the RUNNING instance, not a fresh launch. Run 48802424409 force-stopped the app here, the page
+# had to log in again, and nine seconds later there was no nav button to tap - so the control came back
+# could-not-measure on a technicality of my own making. By this point in the run the app has been up for
+# minutes and its nav is rendered, so the probe goes to the instance that is already there.
+adb shell am start -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
+NAV_WAIT=0
+for i in $(seq 1 10); do
+  sleep 2
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
+  if grep -q "probe=navbtn=" /tmp/almahdy-nav-log.txt; then NAV_WAIT=1; break; fi
+done
+echo "waited $(( i * 2 ))s for the page to report a nav button (found: $NAV_WAIT)"
 NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f3 || true)
 NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
 NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)

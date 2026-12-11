@@ -1370,7 +1370,8 @@ public class MainActivity extends Activity {
         }
         // The hit test asks the page what is at a point without disturbing it, so it arrives as a
         // second intent on the running instance rather than as a new launch.
-        if (intent != null && intent.getBooleanExtra("almahdy_hit_probe", false) && web != null) {
+        if (intent != null && (intent.getBooleanExtra("almahdy_hit_probe", false)
+                || intent.getBooleanExtra("almahdy_navprobe", false)) && web != null) {
             runGateProbe();
         }
     }
