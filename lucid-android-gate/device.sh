@@ -56,6 +56,27 @@ node_xy() {
   return 0
 }
 
+# The app asks for POST_NOTIFICATIONS right after the strip starts, and that dialog sits over the page
+# until someone answers it. Rows 8, 10 and 11 then read the page and find a dialog instead: run
+# 48751633673 and 48753072442 both reported "the 5 minutes control was not on the page", "the Ask LUCID
+# control was not on the page" and "the Stop control was not on the page" while the final dump held
+# nothing but "Allow LUCID Island to send you notifications?". The controls were never missing - the
+# harness was looking through a dialog it knew the app raises. Answer it the way a person would, and say
+# in the log that it was answered, so a row that still finds nothing is about the page.
+answer_notification_dialog() {
+  local out
+  dump_ui || return 0
+  out=$(python3 "$HERE/find.py" "$EV/ui.xml" "Allow LUCID Island to send you notifications" 2>/dev/null) || return 0
+  info "the notification permission dialog is up; answering it so the page can be read"
+  if python3 "$HERE/find.py" "$EV/ui.xml" "Allow" >/dev/null 2>&1; then
+    tap_node "Allow" >/dev/null 2>&1 || true
+  elif python3 "$HERE/find.py" "$EV/ui.xml" "Don" >/dev/null 2>&1; then
+    tap_node "Don" >/dev/null 2>&1 || true
+  fi
+  sleep 1
+  return 0
+}
+
 tap_node() {
   local label=$1; shift
   node_xy "$label" "$@" || return 1
@@ -324,6 +345,7 @@ sleep 2
 dump_ui
 tap_node "Start the island" >/dev/null 2>&1
 sleep 2
+answer_notification_dialog
 adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 3
 info "in front: $(fg)"
@@ -523,6 +545,7 @@ cnr 7 "the image carries no app that publishes a media session, so a title and w
 echo; echo "== row 8: the timer counts down"
 adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 2
+answer_notification_dialog
 dump_ui
 if tap_node "5 minutes"; then
   sleep 2
