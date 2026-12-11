@@ -31,27 +31,21 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# alhayat-web-2.6.9, and the evidence behind these three numbers, because a pin without it is just a
+# alhayat-web-2.6.10, and the evidence behind these three numbers, because a pin without it is just a
 # number someone typed:
-#   The five link contracts passed 5 of 5 on this cut against production, page hashed immediately
-#   before and after the run and identical both times, so the version tested is the version served.
-#   The production sweep is clean: eight combinations, 90 screenshots, all three courses opening and
-#   marking, and the progress line in the language of the screen.
-#   Re-measured here independently at 05:24 EET on 11 December: https://alhayat-789.pages.dev/
-#   answered HTTP 200, 907,609 bytes, sha256 5d02d3eff468f30003553b0167304916157f168982a593e22d4348fa9e497beb,
-#   and the page's own stamp reads alhayat-web-2.6.9 - the three values below, all three of them.
-# The artifact name was a hand-incremented counter that ran one ahead of the page stamp from the 2.6.6
-# cut onward, which is why this deploy's zip was called alhayat-site-2.6.10.zip while the page said
-# 2.6.9. Nothing else was built or deployed, the page always carried the stamp it said, and the cause
-# is fixed: deploy-alhayat.sh now refuses an artifact whose name disagrees with the page stamp, proved
-# in both directions, and the artifact is renamed alhayat-site-2.6.9-5d02d3ef.zip with the same bytes.
-# Two numbers for one deploy is a stop rather than a naming quirk, and it was treated as one.
-# The previous pin was alhayat-web-2.6.8 (897,099 bytes, 507183a5...), correct for its cut; the site
-# moved to 2.6.9 at about 05:22 EET and this fetcher then refused the tree until the pin moved, which
-# is the guard working.
-PINNED_SHA256 = '5d02d3eff468f30003553b0167304916157f168982a593e22d4348fa9e497beb'
-PINNED_BYTES = 907609
-PINNED_STAMP = 'alhayat-web-2.6.9'
+#   2.6.10 adds the sticky lesson row: the next lesson as the primary action, the lessons list beside
+#   it, verified inside the viewport at the bottom of the longest lesson in each of the three courses.
+#   It supersedes 2.6.9, which was pinned for about four minutes and never shipped in a package.
+#   Measured here at 05:34 EET on 11 December: https://alhayat-789.pages.dev/ answered HTTP 200,
+#   909,941 bytes, sha256 61f5769ecd63de93c129a9d938b83f18125056a03cc590e2de9e03f815667d13, and the
+#   page's own stamp reads alhayat-web-2.6.10 - the three values below, all three of them.
+#   Its artifact name matches its stamp, so the guard added in 378336f passed its first real cut.
+# The previous pins were alhayat-web-2.6.8 (897,099 bytes, 507183a5...) and alhayat-web-2.6.9 (907,609
+# bytes, 5d02d3ef...), each correct for its cut. The site has moved twice tonight, and each time this
+# fetcher refused the tree until the pin moved, which is the guard working rather than an obstacle.
+PINNED_SHA256 = '61f5769ecd63de93c129a9d938b83f18125056a03cc590e2de9e03f815667d13'
+PINNED_BYTES = 909941
+PINNED_STAMP = 'alhayat-web-2.6.10'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
