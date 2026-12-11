@@ -37,8 +37,13 @@ jobs:
         with:
           node-version: 22
       - name: Take the payload and prove its bytes
+        # RELEASE_TOKEN, not the default token: on 48774353509 this step answered "release not found" for
+        # lucide-payload-v890, which is published and public, so the token could not see it. A check that
+        # cannot read must not report the words of a fact it never established - here it said the release
+        # did not exist when the truth was that it was not allowed to look. The other LUCID workflows
+        # already use RELEASE_TOKEN for every release read and write.
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir /tmp/pl --clobber
