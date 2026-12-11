@@ -112,6 +112,18 @@ jobs:
             sleep 20
             adb shell screencap -p /sdcard/ferry-1.png
             adb pull /sdcard/ferry-1.png ev/ferry-1.png
+            adb shell wm size
+            adb shell wm density
+            adb shell dumpsys window | grep -aE "mCurrentFocus|mSystemGestureExclusion" > ev/window.txt || true
+            # the bottom of the page, where a footer under the navigation bar shows up
+            adb shell input swipe 400 1200 400 300 300
+            sleep 2
+            adb shell screencap -p /sdcard/ferry-bottom.png
+            adb pull /sdcard/ferry-bottom.png ev/ferry-bottom.png
+            adb shell input swipe 400 1200 400 300 300
+            sleep 2
+            adb shell screencap -p /sdcard/ferry-bottom2.png
+            adb pull /sdcard/ferry-bottom2.png ev/ferry-bottom2.png
             adb logcat -d -s FERRY:* > ev/logcat-ferry.txt || true
             adb logcat -d -b crash > ev/logcat-crash.txt || true
             adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > ev/logcat-fatal.txt || true
