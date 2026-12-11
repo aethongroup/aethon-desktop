@@ -1462,14 +1462,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Install actionlint, pinned by version and checksum
-        shell: bash
-        run: |
-          set -e
-          curl -sSL -o /tmp/actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
-          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tgz" | sha256sum -c -
-          sudo tar -xzf /tmp/actionlint.tgz -C /usr/local/bin actionlint
-          actionlint --version
+      # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
+      # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
       - name: The parse check still catches a workflow GitHub would refuse to load
         run: node tools/ci/lint-workflow-parse.mjs --self-test
       - name: Every workflow file parses, and uses only the contexts its position allows
