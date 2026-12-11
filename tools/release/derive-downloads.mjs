@@ -234,11 +234,27 @@ if (process.argv.includes('--self-test')) {
       failures.push(`visibility: ${name} read as ${JSON.stringify(got)}, wanted known=${wantKnown} public=${wantPublic} how containing "${needle}"`);
     }
   }
+  // 9. and the run stops on it. Both reads failing is the state that must not become a published
+  // family missing, so the decision is asserted directly rather than inferred from the read: a served
+  // tree with no /latest rule stops, and says which read failed; a probe does not stop, because it
+  // throws its generation away; a tree that wrote the family goes on.
+  const stopCases = [
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'] }, true, 'anonymous 403'],
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: [] }, true, 'every repo answered'],
+    [{ writesServedTree: true, latestRules: 94, visibilityUnknown: [] }, false, null],
+    [{ writesServedTree: false, latestRules: 0, visibilityUnknown: ['x (anonymous 403)'] }, false, null],
+  ];
+  for (const [args, wantStop, needle] of stopCases) {
+    const got = familyRefusal(args);
+    const stops = got !== null;
+    if (stops !== wantStop) failures.push(`familyRefusal(${JSON.stringify(args)}) returned ${JSON.stringify(got)}, wanted ${wantStop ? 'a reason to stop' : 'null'}`);
+    else if (wantStop && needle && !String(got).includes(needle)) failures.push(`familyRefusal stopped with a reason that does not name it (${needle}): ${got}`);
+  }
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed');
   process.exit(0);
 }
 
@@ -1539,11 +1555,20 @@ const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
 // family is empty for exactly one reason that is not a defect - every repo answered that it is not
 // reachable without our token - and a run in that state is a decision about what this page offers, not
 // a state to drift into. Everything else is a read that failed or a mapping that dropped the rows.
-if (WRITES_SERVED_TREE && !latestInFeed.length) {
-  console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
-  console.error('  ' + (visibilityUnknown.length
+// The decision itself, so the self-test can assert the stop rather than only the read: a run that
+// writes a tree somebody serves, with rows in the feed and no /latest rule in that tree, is a page
+// whose /latest routes are 404s. Returns the reason it must stop, or null when it may go on.
+export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown = [] }) {
+  if (!writesServedTree || latestRules > 0) return null;
+  return visibilityUnknown.length
     ? `the visibility of ${visibilityUnknown.join(', ')} could not be read, and a failed read is not the same answer as private`
-    : 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products'));
+    : 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
+}
+
+const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown });
+if (refusal) {
+  console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
+  console.error('  ' + refusal);
   process.exit(1);
 }
 // Who derives the edge rules from the Worker, and who must not:
