@@ -1141,11 +1141,22 @@ if [ -z "$ADHAN_FILE" ]; then
 elif printf '%s' "$ADHAN_FILE" | grep -Eq '(^|/)[0-9]{6}\.mp3$'; then
   echo "FAIL: the default adhan is $ADHAN_FILE, which is a Quran ayah file (surah+ayah), not an adhan"
   fail "the default adhan is a recitation"; ADHAN_OK=0
-elif ! unzip -l "$APK" 2>/dev/null | awk '{print $4}' | grep -qx "assets/www/$ADHAN_FILE"; then
-  echo "FAIL: adhan.json names $ADHAN_FILE but the APK does not carry assets/www/$ADHAN_FILE"
-  fail "the default adhan file is not in the APK"; ADHAN_OK=0
 else
-  echo "the default adhan the page declares: $ADHAN_FILE ($(unzip -l "$APK" | awk -v f="assets/www/$ADHAN_FILE" '$4==f{print $1}') bytes in the APK)"
+  # Read the archive's own index, not a formatted listing. `unzip -l | awk '{print $4}'` produced an
+  # empty column on this runner and the row turned that into "the APK does not carry
+  # assets/www/adhan/aqib-azeez.mp3" about a file the same APK had just read with unzip -p three lines
+  # above. An index that cannot be read is COULD-NOT-RUN; only an index that was read and does not
+  # name the file is a verdict about the package.
+  ADHAN_INDEX=$(unzip -Z1 "$APK" 2>/dev/null) || ADHAN_INDEX=""
+  if [ -z "$ADHAN_INDEX" ]; then
+    echo "COULD-NOT-RUN: the APK's own file index could not be read (unzip -Z1 printed nothing), so whether the package carries assets/www/$ADHAN_FILE was not established. Nothing on this row is a verdict about the APK."
+    ADHAN_OK=0
+  elif printf '%s\n' "$ADHAN_INDEX" | grep -qx "assets/www/$ADHAN_FILE"; then
+    echo "the default adhan the page declares: $ADHAN_FILE, and the APK's own index names it ($(printf '%s\n' "$ADHAN_INDEX" | grep -c . ) entries in the index)"
+  else
+    echo "FAIL: adhan.json names $ADHAN_FILE but the APK's own index has no assets/www/$ADHAN_FILE"
+    fail "the default adhan file is not in the APK"; ADHAN_OK=0
+  fi
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
