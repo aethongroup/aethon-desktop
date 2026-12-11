@@ -21,6 +21,7 @@ update for five hours. The gate was the stale half, not the generator.
 
 Usage: check-download-links.py <downloads-dir>
 """
+import json
 import re
 import sys
 import urllib.error
@@ -30,6 +31,7 @@ import urllib.request
 WORKER = 'https://aethon-dl.aethongroup.workers.dev'
 GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(download|latest/download)/')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
+DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -48,6 +50,19 @@ def ask(url, timeout=20):
         return r.status, r.headers.get('location') or r.geturl()
     except urllib.error.HTTPError as e:
         return e.code, e.headers.get('location') or url
+    except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
+        return None, 'unreadable: %s' % e
+
+
+def ask_json(url, timeout=20):
+    """The Worker's own answer for a JSON route: the url field of the row, or why it could not be read."""
+    req = urllib.request.Request(url, headers={'user-agent': 'datum-download-link-gate'})
+    try:
+        r = OPENER.open(req, timeout=timeout)
+        body = json.loads(r.read().decode('utf8'))
+        return r.status, body.get('url') or ('no url in the row: %r' % (list(body)[:6],))
+    except urllib.error.HTTPError as e:
+        return e.code, 'http %s' % e.code
     except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
         return None, 'unreadable: %s' % e
 
@@ -78,13 +93,22 @@ def main():
             continue
         src, dst, code = parts[0], parts[1], parts[2]
         if GITHUB_LINK.match(dst):
+            # Two routes may name the release asset, and both are proved the same way: ask the Worker
+            # what it answers for that product and platform, and require the static rule to name the
+            # same asset. /latest answers with a 302 to the asset; /version answers a JSON row whose
+            # url field is the asset. A rule that drifts from the Worker fails either way.
             m = LATEST_RULE.match(src)
-            if not m:
-                bad.append((src, dst, 'github.com target on a rule that is not /latest/<product>/<os>'))
-                continue
-            product, os_name = m.group(1), m.group(2)
-            wurl = '%s/latest/%s/%s' % (WORKER, product, os_name)
-            status, answer = ask(wurl)
+            wurl = None
+            if m:
+                wurl = '%s/latest/%s/%s' % (WORKER, m.group(1), m.group(2))
+                status, answer = ask(wurl)
+            else:
+                d = DL_RULE.match(src)
+                if not d:
+                    bad.append((src, dst, 'github.com target on a rule that is neither /latest/<product>/<os> nor /dl/<product>/<os>'))
+                    continue
+                wurl = '%s/version/%s/%s' % (WORKER, d.group(1), d.group(2))
+                status, answer = ask_json(wurl)
             if answer and shape(answer) == shape(dst):
                 allowed.append((src, dst, wurl, status))
             else:
