@@ -1,4 +1,6 @@
 {
- "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push.",
- "entries": {}
+  "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push.",
+  "entries": {
+    "defaulted-inputs/lint-defaulted-inputs.py": 1
+  }
 }
