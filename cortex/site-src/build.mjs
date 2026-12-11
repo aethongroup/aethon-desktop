@@ -69,6 +69,29 @@ await build({
 // on one. The files this build writes are exempt: they are its output, not its input.
 const GENERATED = new Set(['public/app.js', 'public/sw.js', 'public/version.json', 'public/manifest-files.json', 'public/index.html']);
 const PLACEHOLDER = 'vplaceholder';
+
+/* A build that dies must not leave the placeholder behind in the tree.
+   The id is written in two phases - placeholders first, then the real value once the tree has settled -
+   so a failure in between (a dirty tree, a guard, a crash) leaves three carriers that all say
+   "vplaceholder". They agree with each other, which is exactly why nothing noticed: on 2026-12-11 a
+   commit carried that state into main and the deploy compared version.json to sw.js, found two
+   placeholders, and went green. The carriers are restored on any non-zero exit, and
+   tools/release/assert-cortex-stamp.sh refuses to deploy a tree that still carries one. */
+const CARRIERS = ['public/sw.js', 'public/index.html', 'public/version.json'];
+const before = new Map(CARRIERS.map((f) => { try { return [f, readFileSync(f, 'utf8')]; } catch { return [f, null]; } }));
+let stamped = false;
+process.on('exit', (code) => {
+  if (code === 0 || stamped) return;
+  for (const [f, old] of before) {
+    if (old === null) continue;
+    try {
+      if (readFileSync(f, 'utf8') !== old) {
+        writeFileSync(f, old);
+        console.error('build: restored ' + f + ' - a failed build does not leave a placeholder where an id belongs');
+      }
+    } catch (e) { console.error('build: could not restore ' + f + ': ' + e.message); }
+  }
+});
 const deriveStamp = () => {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const root = git('rev-parse', '--show-toplevel');
@@ -183,6 +206,7 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
     if (after === before) { console.error('build id: FAIL - ' + f + ' never carried the placeholder, so the id is not in it'); process.exit(1); }
     writeFileSync(f, after);
   }
+  stamped = true;
   console.log('build id: ' + stamp);
 
 {

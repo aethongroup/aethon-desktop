@@ -32,6 +32,12 @@ cache_note() { # <path>
 echo "== 1/8 the tree is the build we mean to ship"
 [ -s "$OUT/wall-blur.png" ] || fail "the tree carries no wall-blur.png, so the wallpaper fix is not in it"
 grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall-blur.png"
+# The tree must be able to name itself before anything is uploaded. On 2026-12-11 this deploy published
+# build "vplaceholder": build.mjs writes a placeholder into four carriers and stamps the real id after
+# the tree settles, a build died in between, and the commit carried that state. The check below used to
+# compare version.json to sw.js, find two identical placeholders, and go green - every later step then
+# compared the host to the same placeholder. A check that reads a placeholder reports a pass.
+bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
 grep -q "cortex-${V}" "$OUT/sw.js" || fail "version.json says build $V and sw.js does not agree"
 cmp -s "$OUT/auth.html" tools/release/datum-auth-page.html || fail "/auth is not the shared template"
