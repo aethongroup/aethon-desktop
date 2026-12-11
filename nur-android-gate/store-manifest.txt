@@ -1,15 +1,9 @@
 # The four builds the AppGallery listings ship, in the order the spec walks them.
 # app|package|release tag|asset name|sha256 the listing's table gives
-# PRISM moved to 1.0.118 at 13:07:34Z on 10 Dec (published, feed serves it); 1.0.116 moved on 4 minutes after
-# this table was written, so the table follows the feed. The 1.0.115 and 1.0.116 frames are kept as findings, not as a set,
-# because a set shot from a build nobody can download is a listing for the wrong app.
-# LUCID stays on 1.10.7: 1.10.7 is the tested build with a payload newer than the site, so the draft was
-# published at 13:26:51Z on 10 Dec rather than moving the table down to the older 1.10.5. feed-check now
-# stops the run on a table row the feed does not serve, which is the class fix; this row is the instance.
-ident|app.sentrix|ident-android-v2.2.29|IDENT-Android-2.2.29.apk|38948289de35ebb57ca103090e539661a75e6a5fe0f0903e507b33eaa7615829
-prism|dev.aethongroup.prism|prism-android-v1.0.119|PRISM-Android-1.0.119-release.apk|451ec60c6bb258f775ebdaf613edb47a4d5031695adf7c4af6eb55481329959e
+# 11 Dec 2026: every row moved to the build the store paper set names. The feed serves each of these
+# four with exactly this sha256 (versions.json generated 09:12:56Z today). The rows this replaces were
+# 2.2.29 / 1.0.119 / 1.10.12 / 1.12.16, and every frame shot before today came from one of those.
+ident|app.sentrix|ident-android-v2.2.31|IDENT-Android-2.2.31.apk|522d9dab9c468da3b9318489a5379b543fed8f199ce98f9a0d484e81a3388c39
+prism|dev.aethongroup.prism|prism-android-v1.0.122|PRISM-Android-1.0.122-release.apk|0f412621b48c810126ebc9aa7901c38d746b251d7ae6661ebd9dd36054966239
 lucid|com.aethon.lucid|lucid-android-v1.10.12|LUCID-1.10.12-release.apk|277cc83de2e24d48f0ecb184a75626924ff4f66a8d17982c54a899aeeff4f0b0
-# EON moved to 1.12.16 at 18:52 EET on 10 Dec: both Worker routes select it, the sidecar matches the
-# staged APK and the manifest reads 1.12.16 / 11216. The 1.12.14 frames are findings, not a set. The
-# file this run installs is hashed here: 5,623,031 bytes, sha256 ec8a13a3bd1c496dcfca21e2d9bb95e0e1f32cf6f153ed4d6ff7f79a19fdcfc4.
-eon|com.aethon.eon|eon-android-v1.12.16|EON-Android-1.12.16.apk|ec8a13a3bd1c496dcfca21e2d9bb95e0e1f32cf6f153ed4d6ff7f79a19fdcfc4
+eon|com.aethon.eon|eon-android-v1.12.17|EON-Android-1.12.17.apk|2aa28c807d57c81489b1ead26f96f2b16328cb6a261081b75b629f07e19b7a2a
