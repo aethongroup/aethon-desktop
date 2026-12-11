@@ -122,6 +122,60 @@ push-started runs of brand-terms-parity recorded eight steps each and passed. Bo
 corrected. A stale blocker is worse than no note: it tells the next reader not to look, and this file
 had inherited it in the sentence that said orion-web could not host its own deploy.
 
+## Wired but unreachable, and standing red
+
+Two shapes that are not the same question as "does a push start it", and that both make a gate
+untrustworthy. Measured 2026-12-11 03:5xZ by reading every repo's last 100 runs (two pages) and
+counting the trailing run of failures per workflow; a workflow is listed here at three or more in a
+row, all from the same workflow and the same cause.
+
+Wired but unreachable: the caller names a real workflow and nothing runs.
+
+    downloads-page.yml  ->  gh workflow run deploy.yml --repo aethongroup/datumhq
+      datumhq has one workflow, auth-clients.yml. It had a deploy.yml until 2026-12-11 01:42:54Z,
+      when 9cd10ee deleted it: "delete the CI deploy workflow: it could never run, and it taught
+      people to ignore red / Private-repo Actions minutes are blocked on the account." datumhq is a
+      private repository, and a dispatched run there is refused before its first step:
+      "The job was not started because recent account payments have failed or your spending limit
+      needs to be increased." Measured again at 03:53Z by re-adding the workflow, dispatching it and
+      reading the annotation, then reverting (ad079b5). So the caller's rebuild step cannot be made
+      to reach anything until the account can run private-repo Actions: the fix is either minutes,
+      or running that deploy inside a public repo that checks datumhq out with RELEASE_TOKEN. The
+      caller hides the problem meanwhile: its site job is skipped on workflow_dispatch, so a manual
+      run of the caller is green.
+
+Standing red: failing on every run for a long time, same cause, so the red X has stopped meaning
+anything to whoever reads the list.
+
+    49/49  overdrive          .github/workflows/palette.yml            push
+    26/34  sentrix            .github/workflows/ci.yml                 push   (job: test)
+    20/55  eon                .github/workflows/hygiene.yml            push+dispatch+cron
+            job i18n-gate: "FAIL language-missing-keys (288)" - 288 untranslated keys across locales
+    18/91  overdrive          .github/workflows/build.yml              push
+    17/21  overdrive          .github/workflows/i18n-gate.yml          push
+    12/16  datumhq            .github/workflows/deploy.yml            dispatch (deleted; billing, above)
+    12/12  bench-alhayat      .github/workflows/alhayat-deploy.yml     push
+    10/20  almahdy            .github/workflows/apk.yml                push
+     7/7   overdrive          .github/workflows/android-safearea.yml   dispatch
+     6/6   prism              .github/workflows/prism-open-mark.yml    push
+            job check: "FAIL: index.html has no static #prismBoot block for the mark"
+     6/6   overdrive          .github/workflows/android-e2e.yml        dispatch
+     5/5   aethon-desktop     .github/workflows/feed-on-release.yml    release+workflow_run
+            job refresh: "It did not read the route, so it cannot say the Worker is stale"
+     5/5   aethon-desktop     .github/workflows/dl-route-watch.yml     push+release
+            job watch: routes that do not answer with a release asset
+     5/5   bench-alhayat      .github/workflows/alhayat-apk.yml        dispatch
+     4/4   lucid-desktop-agent .github/workflows/windows-verify.yml    dispatch+push
+     3/3   datumhq            .github/workflows/auth-clients.yml      cron+dispatch
+     3/3   forge              .github/workflows/forge-daily-sweep.yml cron+dispatch
+     3/149  orion-os          .github/workflows/build-iso.yml         push
+     3/7   overdrive          .github/workflows/android-locale.yml    dispatch
+
+The three worth acting on first are the ones that fire on push in a repo people are still pushing
+to: eon's i18n-gate (20), bench-alhayat's alhayat-deploy (12), and aethon-desktop's dl-route-watch
+(5). The rest are either a single repo nobody has touched since 2026-12-10 (overdrive accounts for
+six of the nineteen) or a dispatch-only workflow that only goes red when somebody asks it to.
+
 ## What would make this file wrong
 
 A workflow added or retriggered after 2026-12-11 05:43 EET. Re-run the two reads this file is made
