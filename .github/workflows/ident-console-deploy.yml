@@ -92,6 +92,8 @@ jobs:
         shell: bash
         env:
           CF: ${{ secrets.CF_API_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
           rm -rf bundlecheck && mkdir -p bundlecheck
@@ -104,40 +106,33 @@ jobs:
           echo "bundle this run would upload: $bytes bytes, sha256 $sha"
           echo "BUNDLE_BYTES=$bytes" >> "$GITHUB_ENV"
           echo "BUNDLE_SHA=$sha" >> "$GITHUB_ENV"
+          cd ..
+          # Read production with the same reader the drift gate and the record lane use. Until 16:20Z this
+          # step parsed the multipart answer itself - "everything after the first blank line" - and that
+          # includes the closing delimiter, so it hashed 68 bytes of boundary together with the script and
+          # reported a live script of 1,284,177 / c3a80ad5 that production has never served. Two readers of
+          # one endpoint gave two answers; there is one reader now.
+          node tools/release/console-drift.mjs --write /tmp/live.mjs
+          served_bytes=$(stat -c%s /tmp/live.mjs)
+          served_sha=$(sha256sum /tmp/live.mjs | cut -d' ' -f1)
           # Three numbers, and only one comparison is a verdict. The record must equal what the provider
           # SERVES: a record that disagrees with production is a lie about production, and this run cannot
           # account for the bytes it would replace. The tree's bundle differing from the record is normal -
           # that is what a deploy changes - so that one is printed and not refused.
-          CF="$CF" python3 - "$bytes" "$sha" "$ACCOUNT" "$WORKER" <<'PY'
-          import json, os, sys, hashlib, urllib.request
-          b, s = int(sys.argv[1]), sys.argv[2]
-          account, worker = sys.argv[3], sys.argv[4]
-          d = json.load(open('../ident-console/provenance.json'))['worker']
-          req = urllib.request.Request(
-              'https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/%s' % (account, worker),
-              headers={'Authorization': 'Bearer %s' % os.environ['CF']})
-          try:
-              raw = urllib.request.urlopen(req, timeout=30).read()
-          except Exception as e:
-              print('COULD-NOT-RUN: the live %s script could not be read (%s), so the record was not checked against production' % (worker, e))
-              raise SystemExit(3)
-          # The endpoint answers multipart: headers, a blank line, then the script.
-          i = raw.find(b'\r\n\r\n')
-          live = raw[i + 4:] if i >= 0 else raw
-          j = raw.find(b'\n\n')
-          if i < 0 and j >= 0:
-              live = raw[j + 2:]
-          served_bytes, served_sha = len(live), hashlib.sha256(live).hexdigest()
-          print('record:  %s bytes, %s  (built_by: %s)' % (d.get('bytes'), d.get('sha256'), d.get('built_by', '(not recorded)')))
-          print('served:  %d bytes, %s' % (served_bytes, served_sha))
+          python3 - "$bytes" "$sha" "$served_bytes" "$served_sha" <<'PY'
+          import json,sys
+          b,s,sb,ss=int(sys.argv[1]),sys.argv[2],int(sys.argv[3]),sys.argv[4]
+          d=json.load(open('ident-console/provenance.json'))['worker']
+          print('record:  %s bytes, %s  (built_by: %s)' % (d.get('bytes'), d.get('sha256'), d.get('built_by','(not recorded)').split('.')[0]))
+          print('served:  %d bytes, %s' % (sb, ss))
           print('this run:%d bytes, %s' % (b, s))
-          if (d.get('bytes'), d.get('sha256')) != (served_bytes, served_sha):
+          if (d.get('bytes'), d.get('sha256')) != (sb, ss):
               print('FAIL: the provenance record does not describe what production serves. record %s / %s, served %d / %s. '
                     'Nothing is deployed on a record that disagrees with the provider: either the record is stale, or '
                     'something deployed outside this workflow, and neither can be told apart from here.'
-                    % (d.get('bytes'), d.get('sha256'), served_bytes, served_sha))
+                    % (d.get('bytes'), d.get('sha256'), sb, ss))
               raise SystemExit(3)
-          print('the record describes production; this run would replace it with %d / %s' % (b, s))
+          print('the record describes production; this run would replace it with %d / %s' % (b,s))
           PY
 
       - name: The live script and its bindings, before
