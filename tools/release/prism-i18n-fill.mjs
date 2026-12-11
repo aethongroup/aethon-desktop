@@ -16,8 +16,12 @@
  * string or a cell someone has to look at, the second is a provider that was unavailable and
  * only needs waiting. Neither is ever written into a pack.
  *
- * Providers run in a fixed order and each cell records which one answered it. Retries are per
- * cell, so one bad string cannot lose the other thirty-seven. The state file is rewritten as
+ * Providers run in a fixed order and each cell records which one answered it. The worker is the only
+ * provider a run uses unless --allow-google is given: a fallback that switches provider on its own
+ * sends the interface strings to a third party with no decision behind it, fills a pack from a route
+ * nobody measured, and makes two runs incomparable. A cap or a spent allocation is a stop (exit 3,
+ * nothing written), never a reason to change provider. Retries are per cell, so one bad string cannot
+ * lose the other thirty-seven. The state file is rewritten as
  * the run goes, so a stopped run leaves a list of exactly what is left rather than a
  * half-filled pack that looks finished. Locales run concurrently, and a provider that fails
  * CONSEC_FAIL times in a row opens its breaker for the rest of the run.
@@ -32,6 +36,8 @@
  * --only      comma-separated locale codes to work on
  * --limit     stop after N locales this run, leaving the rest in the state file
  * --workers   locales in flight at once (default 6)
+ * --allow-google  use Google for cells the worker did not answer (off by default; each such cell is
+ *                 recorded with provider: google so the pack says where it came from)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,9 +55,12 @@ const WORKERS = Number(opt('workers', '6')) || 6;
 const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
-const WORKER = 'https://datum-tr.aethongroup.workers.dev/translate';
+const WORKER = (process.env.PRISM_TRANSLATE_URL || 'https://datum-tr.aethongroup.workers.dev') + '/translate';
+const GOOGLE_BASE = process.env.PRISM_GOOGLE_URL || 'https://translate.googleapis.com/translate_a/single';
 const DECLARE = argv.includes('--declare');
-const NO_GOOGLE = argv.includes('--no-google');
+/* Google is opt-in. --no-google still means what it always meant, so a caller that passes it is not
+   surprised by a flag that changed its default underneath it. */
+const ALLOW_GOOGLE = argv.includes('--allow-google') && !argv.includes('--no-google');
 const BATCH = Number(opt('batch', '38')) || 38;
 const REDO = argv.includes('--redo-declared');
 
@@ -90,6 +99,28 @@ const breakers = {
   worker: { fails: 0, open: false },
   google: { fails: 0, open: false },
 };
+
+/* A refusal about the account's ration, not about the string. The worker answers 429 rate_limited or
+   daily_cap_reached when this address or the route has spent its share, and a cell comes back rejected
+   account_quota when the day's allocation is gone. None of those is a verdict on a string and none of
+   them is a reason to ask a different provider, so a run that sees one stops with exit 3 and writes
+   nothing: a pack written half-way through a cap is a pack whose provenance is a lie. */
+let capped = null;
+async function capOf(r) {
+  if (r.status !== 429) return null;
+  try {
+    const b = await r.json();
+    if (b && (b.error === 'rate_limited' || b.error === 'daily_cap_reached')) return b;
+  } catch (e) { /* a 429 with no body is still a 429 */ }
+  return { error: 'rate_limited', message: 'http 429 with no body' };
+}
+function stopOnCap() {
+  if (!capped) return;
+  console.error(`\nSTOPPED: the worker refused with ${capped.error} - ${capped.message || 'no message'}`);
+  console.error('Nothing was written. A cap is not a verdict on a string and not a reason to ask another');
+  console.error('provider; the packs are untouched and this run exits 3 (could-not-measure).');
+  process.exit(3);
+}
 const noteProvider = (name, ok) => {
   const b = breakers[name];
   if (ok) { b.fails = 0; return; }
@@ -113,10 +144,19 @@ async function viaWorker(code, strings) {
         body: JSON.stringify({ source: 'en', target, strings }),
         signal: AbortSignal.timeout(25000),
       });
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (!r.ok) {
+        const cap = await capOf(r);
+        if (cap) { capped = cap; return {}; }
+        throw new Error('http ' + r.status);
+      }
       const j = await r.json();
       answered = true;
       const out = {};
+      if ((j.results || []).some((res) => res && res.rejected === 'account_quota')) {
+        const one = (j.results || []).find((res) => res && res.rejected === 'account_quota');
+        capped = { error: 'account_quota', message: one && one.message };
+        return {};
+      }
       (j.results || []).forEach((res, i) => {
         const v = res && typeof res.out === 'string' ? res.out.trim() : '';
         if (v) out[strings[i]] = v;
@@ -138,7 +178,7 @@ async function viaGoogle(code, one) {
   if (breakers.google.open) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${code}&dt=t&q=${encodeURIComponent(one)}`;
+      const url = `${GOOGLE_BASE}?client=gtx&sl=en&tl=${code}&dt=t&q=${encodeURIComponent(one)}`;
       const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12000) });
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
@@ -153,6 +193,7 @@ async function viaGoogle(code, one) {
 }
 
 const readPack = (code) => JSON.parse(fs.readFileSync(path.join(DIR, code + '.json'), 'utf8'));
+const packsToWrite = new Map();
 let packsWritten = 0;
 const writePack = (code, pack) => {
   packsWritten++;
@@ -188,7 +229,17 @@ async function doLocale(code) {
     return { code, todo: 0, ms: 0 };
   }
   const got = {};
-  for (let i = 0; i < todo.length; i += BATCH) Object.assign(got, await viaWorker(code, todo.slice(i, i + BATCH)));
+  for (let i = 0; i < todo.length; i += BATCH) {
+    Object.assign(got, await viaWorker(code, todo.slice(i, i + BATCH)));
+    if (capped) break;
+  }
+  if (capped) {
+    /* Nothing is recorded as filled, because nothing was written: these cells stay unfilled and the
+       run says why, so the next run asks for them again instead of trusting a record it did not earn. */
+    for (const en of todo) record(code, en, 'not-attempted', { provider: 'worker', reason: 'the route refused with a cap (' + capped.error + '); nothing was written' });
+    await saveQueued();
+    return { code, todo: todo.length, ms: Date.now() - t0, capped: true };
+  }
   const workerAsked = !breakers.worker.open;
   const left = [];
   for (const en of todo) {
@@ -197,7 +248,7 @@ async function doLocale(code) {
   }
   for (const en of left) {
     let v = null;
-    if (!NO_GOOGLE && !breakers.google.open) v = await viaGoogle(code, en);
+    if (ALLOW_GOOGLE && !breakers.google.open) v = await viaGoogle(code, en);
     if (v) { pack[en] = v; cleared.push([code, en]); record(code, en, 'filled', { provider: 'google' }); }
     else if (DECLARE && workerAsked) {
       /* The honest end for a language no provider carries: the pack holds the English and the
@@ -206,10 +257,12 @@ async function doLocale(code) {
       record(code, en, 'declared', { provider: 'none', reason: 'the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so' });
       declaredCells.push([code, en]);
     }
-    else if (!NO_GOOGLE && breakers.google.open) record(code, en, 'not-attempted', { provider: 'google', reason: 'the google breaker was open' });
+    else if (ALLOW_GOOGLE && breakers.google.open) record(code, en, 'not-attempted', { provider: 'google', reason: 'the google breaker was open' });
     else record(code, en, 'failed-empty', { provider: 'worker+google', reason: 'asked, and no provider gave a value' });
   }
-  if (WRITE) writePack(code, pack);
+  /* Held, not written: a cap in a later locale must leave every pack untouched, so the write happens
+     once, after every locale has finished and only if no cap was seen. */
+  if (WRITE) packsToWrite.set(code, pack);
   await saveQueued();
   const ms = Date.now() - t0;
   timings.push({ code, cells: todo.length, ms });
@@ -222,6 +275,8 @@ const running = [];
 for (let i = 0; i < WORKERS; i++) running.push((async () => { while (queue.length) { const c = queue.shift(); await doLocale(c); } })());
 await Promise.all(running);
 await saveState();
+stopOnCap();
+if (WRITE) for (const [code, pack] of packsToWrite) writePack(code, pack);
 
 /* A cell a provider finally answered must not keep the record that said it could not be. */
 if (WRITE && cleared.length) {
