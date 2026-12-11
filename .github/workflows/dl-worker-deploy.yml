@@ -285,6 +285,37 @@ jobs:
           print('PASS: %s -> %s, an asset that exists, with a sha256' % (tag, after['file']))
           PY
 
+      - name: The bytes a route sends, hashed, against the release it names
+        # A 302 to the right asset with the previous version's body behind it passes every check that
+        # only reads headers. Measured 2026-12-11: /latest/eon/windows answered 302 to the 1.12.17 exe
+        # and then served 82,038,605 bytes with age 3708s, which was 1.12.16 - the right name over the
+        # wrong bytes, the worst shape a download can fail in because it looks like success. FORGE was
+        # serving the same way minutes later. So this reads the newest release per family, asks the
+        # route, and compares size first (about 100ms a route) and then the sha256 of the bytes that
+        # actually arrive.
+        #
+        # There is no purge here because there is nothing to purge: these routes are answered by a
+        # Worker on workers.dev, which is not a zone, so no cache-purge API can name them. What the
+        # deploy can do is refuse to call itself finished while the edge is still handing out the
+        # previous body. It retries for two minutes, because an edge that is turning over does that on
+        # its own, and then fails naming the route and both sizes rather than going green.
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 5); do
+            node tools/release/served-bytes.mjs https://datum-dl.pages.dev > /tmp/served.txt 2>&1
+            code=$?
+            cat /tmp/served.txt
+            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names"; exit 0; fi
+            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked because the release list was unreadable. This is not a green and not a claim that the routes are wrong."; exit 3; fi
+            echo "attempt $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"
+            sleep 30
+          done
+          echo "FAIL: the deploy landed and at least one route still sends bytes that are not the asset the newest release names - the list above names each route with both sizes. A person clicking download gets the previous version under the new version's name."
+          exit 1
+
       - name: The static sidecar, regenerated here and made to agree
         # Two stores, one resolver, and the fix for drift is ordering rather than remembering: this run
         # regenerates the page and its /version/*.json, waits for it, and then refuses to go green

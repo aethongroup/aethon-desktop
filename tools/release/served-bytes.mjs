@@ -1,0 +1,84 @@
+// served-bytes.mjs - what a route actually sends, compared to the asset the release list names.
+// A 302 to the right asset with the wrong body behind it passes every check that only reads headers.
+// Usage: node served-bytes.mjs [base] [--hash] [--only product]
+const BASE = process.argv[2] && process.argv[2].startsWith('http') ? process.argv[2] : 'https://datum-dl.pages.dev';
+const HASH = process.argv.includes('--hash');
+const ONLY = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : null; })();
+const { createHash } = await import('node:crypto');
+const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store' })).json();
+/* The reference is the release list, not the feed. A route that agrees with a stale feed is wrong in a
+   way no consistency check can see: on 2026-12-11 the feed still named EON 1.12.16 while 1.12.17 had
+   been public for half an hour, so route-against-feed passed on a day a person got the wrong bytes. */
+const GH = process.env.GITHUB_TOKEN || '';
+const REL = [];
+{
+  for (let page = 1; page <= 12; page++) {
+    const r = await fetch(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, {
+      headers: GH ? { authorization: `Bearer ${GH}` } : {}, cache: 'no-store'
+    });
+    if (!r.ok) {
+      /* The reference is the release list. Without it this check cannot tell a stale route from a fresh
+         one, and a fallback to the feed would answer "all fine" on exactly the day the feed is the thing
+         that is stale. So it refuses instead: could-not-run is a real answer, a guess is not. */
+      console.log(`COULD-NOT-RUN: the release list could not be read (page ${page} answered ${r.status}), so no route was compared and nothing is claimed about the bytes being served`);
+      process.exit(3);
+    }
+    const batch = await r.json();
+    REL.push(...batch);
+    if (batch.length < 100) break;
+  }
+}
+const newest = (prefix) => REL.filter((r) => !r.draft && !r.prerelease && String(r.tag_name).startsWith(prefix))
+  .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0] || null;
+const OSFAM = { windows: 'desktop-v', linux: 'desktop-v', 'linux-deb': 'desktop-v', mac: 'desktop-v', 'mac-intel': 'desktop-v', android: 'android-v' };
+function releaseAsset(p, os, fallback) {
+  const fam = (OSFAM[os] || 'desktop-v');
+  const rel = newest(`${p}-${fam}`) || newest(fallback ? String(fallback).split('-v')[0] + '-' + fam : '');
+  if (!rel) return null;
+  const want = { windows: /\.exe$/i, linux: /\.AppImage$/i, 'linux-deb': /\.deb$/i, mac: /arm64\.dmg$/i, 'mac-intel': /x64\.dmg$/i, android: /\.apk$/i }[os];
+  const a = (rel.assets || []).find((x) => want && want.test(x.name));
+  return a ? { tag: rel.tag_name, name: a.name, size: a.size, digest: (a.digest || '').replace('sha256:', '') } : null;
+}
+const rows = [];
+for (const [p, v] of Object.entries(feed.products)) {
+  if (ONLY && p !== ONLY) continue;
+  for (const [os, f] of Object.entries(v.platforms || {})) {
+    const url = `${BASE}/dl/${p}/${os}`;
+    const t0 = Date.now();
+    let head, served = null, sha = null, err = null;
+    try {
+      if (HASH) {
+        head = await fetch(url, { redirect: 'follow', cache: 'no-store' });
+      } else {
+        head = await fetch(url, { redirect: 'follow', cache: 'no-store', method: 'HEAD' });
+      }
+      served = Number(head.headers.get('content-length'));
+      if (!served) {
+        const r = await fetch(url, { redirect: 'follow', cache: 'no-store', headers: { range: 'bytes=0-0' } });
+        const cr = r.headers.get('content-range');
+        served = cr ? Number(cr.split('/')[1]) : Number(r.headers.get('content-length'));
+        try { await r.arrayBuffer(); } catch {}
+      }
+      if (HASH && head.status === 200 && head.body) {
+        const h = createHash('sha256');
+        for await (const chunk of head.body) h.update(chunk);
+        sha = h.digest('hex');
+      } else { try { await head.arrayBuffer(); } catch {} }
+    } catch (e) { err = e.message; }
+    const ref = releaseAsset(p, os, f.tag) || { tag: f.tag, name: f.file, size: f.size, digest: f.sha256 };
+    const sizeOk = served === ref.size;
+    const shaOk = sha ? sha === ref.digest : null;
+    rows.push({ p, os, expected: ref.size, served, sizeOk, shaOk, sha, want: ref.digest, refTag: ref.tag, feedTag: f.tag, ms: Date.now() - t0, err });
+  }
+}
+const w = (s, n) => String(s ?? '-').padEnd(n).slice(0, n);
+console.log(`${w('product',12)}${w('os',11)}${w('newest release',26)}${w('served bytes',14)}${w('asset bytes',14)}${w('size',7)}${HASH ? w('sha256', 10) : ''}ms`);
+let bad = 0;
+for (const r of rows) {
+  const verdict = r.err ? 'ERROR ' + r.err : r.sizeOk ? (r.shaOk === false ? 'SHA-MISMATCH' : 'ok') : 'SIZE-MISMATCH';
+  if (verdict !== 'ok') bad++;
+  const relcol = r.refTag === r.feedTag ? r.refTag : `${r.refTag} (feed: ${r.feedTag})`;
+  console.log(`${w(r.p,12)}${w(r.os,11)}${w(relcol,26)}${w(verdict,16)}${w(r.served,14)}${w(r.expected,14)}${w(r.sizeOk ? 'ok' : 'DIFF',7)}${HASH ? w(r.shaOk === null ? '-' : (r.shaOk ? 'match' : 'DIFF'), 10) : ''}${r.ms}`);
+}
+console.log(`\n${rows.length} route(s) read, ${bad} serving bytes that are not the asset the release list names`);
+process.exit(bad ? 1 : 0);
