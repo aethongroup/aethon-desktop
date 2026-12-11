@@ -562,3 +562,34 @@ readback's own FAIL lines quoted in the body (captured to a file by the readback
 dies with the run), a copy in the run's step summary, and a `::error title=` annotation carrying the issue
 URL, so the run states the rollback in its own words. If the issue cannot be created, the step fails and
 says so, because a rollback with no record is the case this exists to prevent.
+
+## Exit codes: 0 pass, 1 fail, 3 could not measure, and 2 is a state rather than a pass
+
+Every gate in this fleet reads three codes: 0 the thing is right, 1 the thing is wrong, 3 the check
+could not look. The third exists because "nothing is stale" and "I could not ask" must never share a
+line in a log, and the reason a gate is worth trusting is that it refuses to pass on an answer it did
+not get.
+
+On 2026-12-11 a fourth was added, in datumhq's `tools/release/assert-feed-newest.mjs`, and it earns its
+place only because it is neither:
+
+    2  behind, but the feed could not have known. The feed was generated before the newer release
+       existed, so the row is stale and the row is not wrong.
+
+A caller that reads 2 as a pass is wrong in a specific way: it must print the state and continue, and
+that print is the whole difference between "behind" and "fine". datumhq's `tools/deploy.sh` does
+exactly that - 2 falls through with a line, 1 and 3 refuse the deploy - because that deploy publishes
+the site and not the feed.
+
+Two rules follow, and they are why this is here rather than in one script's header:
+
+- do not reuse 2 for a failure. A code that sometimes means "wrong" and sometimes "slow" gets read as
+  whichever one the reader expects, and the reader is usually the one who wrote the caller.
+- do not collapse 2 into 0. A gate that reports a state as a pass has stopped being able to report the
+  state at all.
+
+The same lesson from the other side: `assert-feed-newest.mjs` used 4 for could-not-ask and 3 for a
+wrong feed until that day, which is the reverse of every other gate here. Nothing invoked it, so
+nothing broke when it changed - but a log that treats 3 as "could not look" would have read "the feed
+is wrong" as "the releases were unreachable", which is a silent misread of exactly the kind these
+lessons are made of.
