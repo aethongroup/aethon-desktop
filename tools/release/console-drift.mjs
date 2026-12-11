@@ -25,11 +25,39 @@ const WRITE = process.argv.includes('--write');
 const REPO_FILE = process.argv.slice(2).filter((a) => a !== '--write')[0] || 'sentrix-engine/deployed/worker.mjs';
 const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json';
 
+/* The part-naming rule, with the cases that matter. A fixture is a multipart body as the API returns it,
+   so the cases run without a token and without a deployment. */
+function selfTest() {
+  const mk = (name, filename, body) =>
+    `--BOUND\r\nContent-Disposition: form-data; name="${name}"${filename ? `; filename="${filename}"` : ''}\r\nContent-Type: application/javascript+module\r\n\r\n${body}\r\n`;
+  const mapBody = 'x'.repeat(5000);
+  const scriptBody = 'var a = 1;';
+  const cases = [];
+  const check = (label, body, wantOk, wantWhy) => {
+    const got = scriptPart(body, 'BOUND');
+    const ok = got.ok === wantOk && (!wantWhy || String(got.why || '').includes(wantWhy));
+    cases.push({ label, ok, got: got.ok ? `picked ${got.part.name}/${got.part.filename}` : got.why });
+  };
+  check('script beside a source map, map last', mk('worker.mjs', '', scriptBody) + mk('', 'worker.js.map', mapBody) + '--BOUND--', true);
+  check('map first, script second', mk('', 'worker.js.map', mapBody) + mk('worker.mjs', '', scriptBody) + '--BOUND--', true);
+  check('two parts that could be the script', mk('worker.mjs', '', scriptBody) + mk('index.mjs', '', scriptBody) + '--BOUND--', false, 'could be the script');
+  check('only a source map', mk('', 'worker.js.map', mapBody) + '--BOUND--', false, 'none of them is named as the script');
+  check('a part with no name at all', mk('', '', scriptBody) + '--BOUND--', false, 'none of them is named as the script');
+  let bad = 0;
+  for (const c of cases) {
+    console.log((c.ok ? 'PASS ' : 'FAIL ') + c.label + ' -> ' + c.got);
+    if (!c.ok) bad++;
+  }
+  console.log(`console-drift part naming: ${cases.length - bad}/${cases.length}`);
+  return bad ? 1 : 0;
+}
+
 function notMeasured(why) {
   console.log('NOT MEASURED: ' + why);
   process.exit(1);
 }
 
+if (process.argv.includes('--self-test')) process.exit(selfTest());
 if (!TOKEN) notMeasured('no CF_API_TOKEN in the environment, so the live script was not read');
 // In --write mode the file is the destination, so it does not have to exist yet; every other mode is
 // comparing against it and must refuse when it is missing.
@@ -46,22 +74,43 @@ try {
 }
 if (!res.ok) notMeasured(`the Cloudflare API answered ${res.status} for ${SCRIPT}`);
 
-// The API returns multipart/form-data: the script is the part named after the worker file.
-const text = body.toString('utf8');
-const boundaryMatch = text.match(/^--([-\w]+)\r?\n/);
-if (!boundaryMatch) notMeasured('the API answer was not multipart, so the script part could not be found');
-const parts = text.split('--' + boundaryMatch[1]);
-let live = null;
-for (const p of parts) {
-  if (/name="[^"]*worker[^"]*"/.test(p.slice(0, 300))) {
+// The API returns multipart/form-data, and the part that carries the script is not always named the same
+// thing - and a deploy that emits a source map puts a SECOND part in the answer that is larger than the
+// script (wrangler 3 writes worker.js.map at 1.5 MB beside a 1.28 MB script). Picking "the longest part"
+// would then hash the map and call it the script, and a reader that cannot name what it read must not
+// report a verdict about it. So: parse every part's name, keep the script candidates, and refuse when
+// there is not exactly one.
+export function scriptPart(bodyText, boundary) {
+  const parts = bodyText.split('--' + boundary).filter((p) => p.trim() && p.trim() !== '--');
+  const named = parts.map((p) => {
+    const head = p.slice(0, 600);
+    const m = /name="([^"]*)"/.exec(head);
+    const fn = /filename="([^"]*)"/.exec(head);
     const idx = p.indexOf('\r\n\r\n');
     const cut = idx === -1 ? p.indexOf('\n\n') : idx;
-    if (cut === -1) continue;
-    live = p.slice(cut + (idx === -1 ? 2 : 4)).replace(/\r?\n-$/, '').replace(/(\r?\n)+$/, '');
-    break;
-  }
+    const body = cut === -1 ? '' : p.slice(cut + (idx === -1 ? 2 : 4)).replace(/\r?\n-$/, '').replace(/(\r?\n)+$/, '');
+    return { name: m ? m[1] : '', filename: fn ? fn[1] : '', bytes: Buffer.byteLength(body, 'utf8'), body };
+  });
+  const isMap = (x) => /\.map$/i.test(x.name) || /\.map$/i.test(x.filename);
+  const looksScript = (x) => !isMap(x) && (/\.(mjs|js)$/i.test(x.filename) || /\.(mjs|js)$/i.test(x.name) || /worker/i.test(x.name) || /worker/i.test(x.filename));
+  const scripts = named.filter(looksScript);
+  const describe = named.map((x) => `${x.name || '(no name)'}${x.filename ? '/' + x.filename : ''} ${x.bytes}B`).join(', ');
+  if (scripts.length === 1) return { ok: true, part: scripts[0], parts: named };
+  return {
+    ok: false,
+    parts: named,
+    why: scripts.length === 0
+      ? `the answer carries ${named.length} part(s) and none of them is named as the script (${describe})`
+      : `the answer carries ${scripts.length} parts that could be the script (${describe}); naming one of them is a guess, so nothing was compared`,
+  };
 }
-if (live === null) notMeasured('the multipart answer carried no script part');
+
+const boundaryMatch = text.match(/^--([-\w]+)\r?\n/);
+if (!boundaryMatch) notMeasured('the API answer was not multipart, so the script part could not be found');
+const picked = scriptPart(text, boundaryMatch[1]);
+if (!picked.ok) notMeasured(picked.why);
+const live = picked.part.body;
+if (!live) notMeasured('the script part of the multipart answer was empty');
 
 /* --write makes the record match production instead of reporting that it does not: the live script is
    written to REPO_FILE and the run says which bytes it recorded. It is the only way the repo can say what

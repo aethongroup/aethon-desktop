@@ -15,7 +15,8 @@
    "build": "ident-console/e79cb6a/c466cf19116a",
    "fetched_at": "2026-12-09T06:10:51Z",
    "note": "the page the worker answers with, fetched anonymously here: 270826 bytes of text/html, sha256 829a1317..., carrying <meta name=\"build\" content=\"ident-console/e79cb6a/c466cf19116a\">. This is the served page, not the script, and it is recorded so the two are never confused again."
-  }
+  },
+  "built_by": "npx wrangler@3 deploy --dry-run --outdir: the script Cloudflare serves is esbuild's bundle of sentrix-engine/deployed/worker.mjs, not that file. Compare this sha256 only with a bundle produced the same way - the join of ident-console/src/ is a different artifact (on 11 December the join was 1,277,822 / befa1d5b and the bundle of the same tree was 1,284,109 / 2ce891e6, which is what production served)."
  },
  "history": [
   {
