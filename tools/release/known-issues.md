@@ -680,3 +680,14 @@ up was running the packaged tree and finding the binary was not where the produc
 Any desktop lane using electron-builder should set `build.executableName` explicitly (FERRY now
 sets `"executableName": "ferry"`), and check the name of the binary in `linux-unpacked` rather
 than trusting the artifact filename.
+
+## A WebView paints its page over its own padding
+
+2026-12-11, FERRY. The Android app was inset from the status and navigation bars with
+`setPadding` on the WebView. The build succeeded, the padding was applied, and the screen still
+showed the brand sitting on the status bar clock and the footer cut by the navigation bar, because
+a WebView draws the page across its whole view and the padding only shrinks the view's content
+area for ordinary children. Nothing errors; it is visible only by looking at a frame of the app.
+
+Inset a WebView with **margins** on its layout params, not padding, and look at a screenshot at both
+ends of the screen. Any of our WebView products can have this and none of them would say so.
