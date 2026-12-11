@@ -36,7 +36,15 @@ on:
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
 concurrency:
-  group: dl-worker-deploy-${{ github.ref }}
+  # Per run, not per ref. A shared group does not serialise this workflow, it loses runs: GitHub keeps one
+  # in-progress and one pending run per group and an arrival cancels the pending one, so a dispatch per
+  # release inside a busy morning means most releases are never deployed. Measured 2026-12-11: between
+  # 08:52Z and 09:00Z this workflow was dispatched nine times, six came back cancelled with no job ever
+  # assigned, and two products ended up withheld on the live download page because the router still named
+  # the build before them. A deploy is idempotent - it only writes when the Worker is not serving what the
+  # release feed resolves - so two of them running at once is a wasted minute, while one of them being
+  # cancelled is a release nobody serves. The same shape as downloads-page.yml, for the same reason.
+  group: dl-worker-deploy-${{ github.run_id }}
   cancel-in-progress: false
 permissions:
   # actions: write, to dispatch the page and feed regeneration this deploy depends on. The page at
