@@ -19,6 +19,20 @@
   var ROW = s.getAttribute('data-row') || '[data-accent-row]';
   var NAMES = (s.getAttribute('data-palettes') || 'violet,silver,emerald,amber,rose,ocean').split(',');
 
+  /* Swatch names are read aloud, so they have to be in the language the page is in. data-labels carries
+     them per language - {"en":{...},"ar":{...}} - and the Arabic is written by hand, not transliterated.
+     A product that passes no labels falls back to the palette key, which is at least a word. */
+  var LABELS = {};
+  try {
+    var raw = JSON.parse(s.getAttribute('data-labels') || '{}');
+    var lang = (document.documentElement.lang || 'en').split('-')[0].toLowerCase();
+    LABELS = raw[lang] || raw.en || {};
+  } catch (e) { LABELS = {}; }
+  function labelFor(pal) {
+    var key = pal || 'current';
+    return LABELS[key] || key;
+  }
+
   function read() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function write(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) {} }
 
@@ -82,7 +96,8 @@
         if (!colour) colour = DEF;
         dot.style.setProperty('--c', colour);
         hit.appendChild(dot);
-        hit.setAttribute('aria-label', pal || 'current');
+        hit.setAttribute('aria-label', labelFor(pal));
+        hit.title = labelFor(pal);
         hit.dataset.pal = pal;
         hit.addEventListener('click', function () {
           write(pal);
