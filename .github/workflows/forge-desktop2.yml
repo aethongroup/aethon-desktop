@@ -320,7 +320,12 @@ jobs:
         if: ${{ inputs.publish_artifact_run_id != '' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # RELEASE_TOKEN for the artifact read only, falling back to the workflow token when it is absent.
+          # The installation token's budget is shared with every lane and was spent continuously on
+          # 2026-12-11, which blocked this publish three times while the artifacts were fine. It is not used
+          # for anything else here: run-status polling and log reads stay on the installation token, because
+          # moving those is what exhausted RELEASE_TOKEN last night.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
           mkdir -p out
