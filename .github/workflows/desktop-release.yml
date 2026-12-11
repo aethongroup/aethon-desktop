@@ -1062,8 +1062,23 @@ jobs:
           fi
           ls probe
           cat probe/*.log
-          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/*.log \
-            || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
+          # The probe writes its log on Windows, so every line ends CRLF. An anchored pattern read off the raw
+          # file cannot match it, and on 11 December that turned a probe which had just printed "attempts 20,
+          # crashed 0, did not install 0" into "the probe did not finish", in front of a publish. Strip the CR
+          # before matching. \r? is NOT the fix: GNU grep -E reads \r as a literal r, and on the released log
+          # both patterns found 0 lines. The strip has to happen in the pipe.
+          PROBE_FILES=$(ls probe/*.log)
+          # Read every log, not just the one the glob happens to expand to: a second probe log on a release
+          # would have made '< probe/*.log' an ambiguous redirect, which is a gate that breaks rather than reads.
+          LINES=$(for f in probe/*.log; do tr -d '\r' < "$f"; done | wc -l | tr -d ' ')
+          MATCHED=$(for f in probe/*.log; do tr -d '\r' < "$f"; done | grep -E '^attempts [0-9]+, crashed 0, did not install 0$' || true)
+          if [ -z "$MATCHED" ]; then
+            echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published."
+            echo "      looked at $LINES line(s) of $PROBE_FILES with CR stripped, and none read 'attempts N, crashed 0, did not install 0'."
+            echo "      That is a statement about the log this gate read, not about the installs: the probe's own lines are above."
+            exit 1
+          fi
+          echo "gate: matched '$MATCHED' among $LINES line(s) of $PROBE_FILES (CR stripped)"
           # Which instrument produced this result, printed beside it. Two of this probe's sentences were
           # wrong on 11 December - forty real installs reported as none, and a version it could not read
           # reported from a reader that assumed where the archive header started - and both read like
@@ -1405,20 +1420,36 @@ jobs:
           # naming 0.1.5) and then printed "is public and at least one route does not serve it" - a
           # claim about the world that nothing in this job had measured. A release that does not exist
           # has no routes, and that is its own sentence rather than a route failure.
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName > "$RUNNER_TEMP/rel.json" 2> "$RUNNER_TEMP/rel.err"; then
-            if grep -qiE 'release not found|HTTP 404' "$RUNNER_TEMP/rel.err"; then
-              echo "FAIL: $TAG does not exist, or this token cannot see it - a draft is invisible to a read-only token, so absence is not established here. Nothing is public and no route was checked."
+          # Three states, not two. This job holds contents: write so it CAN see a draft, and with that
+          # the ordinary cases are readable: public, or a draft that never got published. The 404 is what
+          # still needs care, because it is also what a token without write gets for a draft it is not
+          # allowed to see - and on 11 December this job turned that 404 into "does not exist, so it is not
+          # public" about a release that existed with every asset on it. So the tag decides: a ref is
+          # readable without write, and the publish path creates the tag before the release. Tag present
+          # means this job cannot say whether anything was published; tag absent means nothing was.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName > "$RUNNER_TEMP/rel.json" 2> "$RUNNER_TEMP/rel.err"; then
+            state=$(jq -r 'if .isDraft then "draft" else "public" end' "$RUNNER_TEMP/rel.json")
+            if [ "$state" = "draft" ]; then
+              echo "FAIL: $TAG exists and is a draft this token can see, so the run that asked to publish it did not finish. A draft has no routes to check and nothing was made public."
               exit 1
             fi
-            echo "COULD-NOT-RUN: $TAG could not be read ($(head -1 "$RUNNER_TEMP/rel.err")), so whether it is public, and what its routes serve, was not measured."
+            echo "$TAG exists and is public, so each route below is checked against the bytes on it"
+          else
+            if ! grep -qiE 'release not found|HTTP 404' "$RUNNER_TEMP/rel.err"; then
+              echo "COULD-NOT-RUN: $TAG could not be read ($(head -1 "$RUNNER_TEMP/rel.err")), so whether it is public, and what its routes serve, was not measured."
+              exit 3
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > "$RUNNER_TEMP/tag.json" 2> "$RUNNER_TEMP/tag.err"; then
+              echo "COULD-NOT-RUN: no release is visible to this token for $TAG, and the tag exists. This job holds contents: write, so a draft it is allowed to see would have been read; a 404 with the tag present means either a release this token cannot see or one that was never created. This job cannot tell which, it has measured neither, and no route was checked."
+              exit 3
+            fi
+            if grep -qiE 'not found|HTTP 404' "$RUNNER_TEMP/tag.err"; then
+              echo "FAIL: there is no tag $TAG and no release for it, so nothing was created, nothing is public, and there are no routes to check."
+              exit 1
+            fi
+            echo "COULD-NOT-RUN: the release answered 404 and the tag could not be read ($(head -1 "$RUNNER_TEMP/tag.err")), so whether anything exists for $TAG was not measured."
             exit 3
           fi
-          state=$(jq -r 'if .isDraft then "draft" else "public" end' "$RUNNER_TEMP/rel.json")
-          if [ "$state" = "draft" ]; then
-            echo "FAIL: $TAG is still a draft after a run that asked to publish it, so nothing is downloadable and no route can serve it."
-            exit 1
-          fi
-          echo "$TAG is public, so each route below is checked against the bytes on it"
           check_route windows '\.exe$|latest\.yml$'
           check_route linux '\.AppImage$'
           check_route linux-deb '\.deb$'
