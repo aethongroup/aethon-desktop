@@ -1,10 +1,10 @@
-# IDENT 2.2.31 opens on a local-first home. Run 20 kept two frames, and the second one was named "the starter
-# workflow with its steps on the canvas" while it was the home list showing the workflow it had just made -
-# the marker ("trigger") was matched by the home's own explanatory line. The names below say what is on the
-# glass, and the canvas is reached by Edit.
+# IDENT 2.2.31 opens on a local-first home. Run 22 kept the home and then photographed the phone's launcher:
+# after the create tap the app was gone, so the next shot was not the app at all. `ensure` brings it back, and
+# the canvas is reached by Edit.
 shot ident-01|Your workflows|IDENT's home: workflows, runs and approvals, all on the device
 tap Create a starter workflow
 sleep 6
+ensure
 shot ident-02|My first workflow|The workflow the app built, on its own row, with its step count
 tap Edit
 sleep 4

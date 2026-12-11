@@ -1,9 +1,12 @@
-# EON in Arabic: the discovery pass printed the Arabic home on an ar-EG device. Same path as the English
-# walk: the empty state is the before, and a starter entity is the after, because that is one tap.
+# EON in Arabic: the create form's fields are named in the app's own Arabic words (الاسم، الغرض، السمات،
+# المهارات، الأهداف). The entity is named and the form photographed with the name in it.
 shot eon-ar-01|لا يوجد أي كيان بعد|الصفحة الرئيسية في EON قبل إنشاء أي كيان
-swipe up 400
+tap إنشاء
+sleep 4
+tap الاسم
+sleep 1
+type Northwind
 sleep 2
-shot eon-ar-02|EON|قوالب الكيانات الجاهزة في EON، بعد التمرير
-tap Scout
-sleep 8
-shot eon-ar-03|Scout|الكيان اللي EON عمله من قالب جاهز، بهويته
+key BACK
+sleep 2
+shot eon-ar-02|Northwind|نموذج إنشاء الكيان في EON والاسم مكتوب فيه

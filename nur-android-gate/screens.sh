@@ -274,6 +274,14 @@ while IFS= read -r step <&3; do
     key\ *) # key <NAME>: one Android key event, e.g. key ENTER to send what was typed
              adb shell input keyevent "${step#key }" >/dev/null 2>&1 || echo "  NOT MEASURED: key ${step#key } failed"
              sleep 1 ;;
+    ensure\ *) # ensure: if the app is not the focused window, start it again. Run 22 lost IDENT's English
+             # pass to the launcher after the create tap: the app was gone and the next shot photographed the
+             # home screen. This brings it back instead of recording a phone's launcher as the app.
+             if ! adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+               echo "  the app is not in front ($(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')); starting it again"
+               adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+               sleep 6
+             fi ;;
     tapxy\ *) # tapxy <x> <y>: a control with no text of its own, at a coordinate the 450x800 panel fixes
               TX=${step#tapxy }; TX=${TX%% *}; TY=${step#tapxy }; TY=${TY#* }
               adb shell input tap "$TX" "$TY" >/dev/null 2>&1 || echo "  NOT MEASURED: tapxy $TX $TY failed"

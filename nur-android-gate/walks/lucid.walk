@@ -1,13 +1,13 @@
-# LUCID opens on its chat screen with suggestion chips. Two runs failed to get an answer frame, and both
-# failures were the harness believing a marker: run 18 kept the empty screen, and run 21 kept the microphone
-# permission dialog over the chat after a coordinate press landed on the keyboard's mic key. So: tap the chip,
-# send with the keyboard's own enter key, and keep the frame only when the empty state's line is gone and no
-# system dialog is on the glass (screens.sh now refuses a dialog whatever the marker says).
+# LUCID opens on its chat screen with suggestion chips. Three runs failed to get an answer frame: the first
+# kept the empty screen, the second kept a permission dialog, and the third opened the drawer - an ENTER key
+# event landed on a control, not the composer. So: tap the chip, dismiss the keyboard by tapping the message
+# area, then press the send button where it sits with the keyboard away (bottom right of the 450x800 panel),
+# and keep the frame only when the empty state's line is gone and no dialog is on the glass.
 shot lucid-01|Ask me anything|LUCID's chat screen with its suggestion chips
 tap Explain a hard idea
 sleep 3
-key ENTER
-sleep 3
-tapxy 410 678
+tapxy 225 250
+sleep 2
+tapxy 410 745
 sleep 30
 shot lucid-02|!Ask me anything|A conversation with a real answer to the question it was asked

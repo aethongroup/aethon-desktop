@@ -1,6 +1,9 @@
-# IDENT in Arabic: the discovery pass printed the whole home in Arabic on an ar-EG device, so the app
-# renders it. Same three screens as the English walk, tapped by the labels it actually shows.
+# IDENT in Arabic: same three screens as the English walk, tapped by the labels the device shows.
 shot ident-ar-01|سير العمل الخاص بك|الصفحة الرئيسية في IDENT: سير العمل والتشغيل والموافقات على الجهاز
 tap إنشاء سير عمل مبدئي
 sleep 6
+ensure
 shot ident-ar-02|سير العمل|سير العمل اللي التطبيق عمله، على صفه، بعدد خطواته
+tap تحرير
+sleep 4
+shot ident-ar-03|سير العمل|خطوات سير العمل على اللوحة، مفتوحة للتعديل

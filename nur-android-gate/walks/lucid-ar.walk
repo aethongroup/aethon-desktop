@@ -1,10 +1,10 @@
-# LUCID in Arabic: same shape as the English walk. The Arabic keyboard's enter key sits at the same place on
-# the 450x800 panel, and the frame is kept only when the empty state's line is gone.
+# LUCID in Arabic: same shape as the English walk - the keyboard is dismissed by tapping the message area and
+# the send button is pressed where it sits with the keyboard away.
 shot lucid-ar-01|اسألني أي حاجة|شاشة محادثة LUCID مع الاقتراحات
 tap اشرحلي فكرة صعبة
 sleep 3
-key ENTER
-sleep 3
-tapxy 410 678
+tapxy 225 250
+sleep 2
+tapxy 410 745
 sleep 30
 shot lucid-ar-02|!اسألني أي حاجة|محادثة فيها إجابة حقيقية على السؤال
