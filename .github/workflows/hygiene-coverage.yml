@@ -35,7 +35,9 @@ jobs:
       contents: read
       statuses: write
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
+    # of unrecorded cancellations took the dry run past two minutes. It settles as the backlog clears.
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

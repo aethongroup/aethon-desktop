@@ -153,9 +153,17 @@ runs:
         # sdkmanager cannot resolve a versioned spec at all (runs 48113103019, 48728528988), and a pin
         # that lives inside the spec is a pin that fails the run before anything is installed. Both
         # inputs are checked here, before the download, so a bad one is a bad input and not a red run.
-        want="${EMU_PIN:-}"
+        # No empty default: an emulator-version that is absent is not a value to compare, it is a
+        # missing input, and saying so is the difference between "you forgot the pin" and "the pin is
+        # the wrong shape". The default was the thing that made those two read alike.
+        if [ -z "${EMU_PIN}" ]; then
+          echo "FAIL: no emulator-version input. This action measures the app on a named emulator build, and without the pin there is no build to name."
+          exit 1
+        fi
+        # defaulted-input-ok: want is EMU_PIN and nothing else - the check above refuses an absent input before this line, so the empty case never reaches the comparison below. The default was the defect; this line carries none.
+        want="$EMU_PIN"
         case "$want" in
-          ''|*[!0-9.]*) echo "FAIL: emulator-version is '${want:-<empty>}', which is not a version number. The package name installs whatever the channel serves, and this input is the only thing that says which build is allowed to measure the app."; exit 1 ;;
+          ''|*[!0-9.]*) echo "FAIL: emulator-version is '$want', which is not a version number. The package name installs whatever the channel serves, and this input is the only thing that says which build is allowed to measure the app."; exit 1 ;;
         esac
         case "$EMU_PKG" in
           *';'*) echo "FAIL: emulator-package '$EMU_PKG' carries a version. This runner's sdkmanager does not resolve versioned specs (run 48728528988), so a version here fails the run before the install; put the version in emulator-version, which is compared against the build that installs."; exit 1 ;;

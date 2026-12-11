@@ -55,9 +55,14 @@ api() { gh api "$@"; }
 # commit without a record, never put a record on a commit no completed run covered, because ancestry is
 # checked before anything is written. In practice the run this one supersedes is the first or second.
 # pagination-cap-ok: a hundred runs is the bound, and a commit past it keeps no record rather than a wrong one.
-runs=$(api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=100" \
-  --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"') || {
-  echo "FAIL: could not read this workflow's runs, so no supersession could be recorded"; exit 1; }
+# Both workflows, because the split of 2026-12-11 sent every push to workflow-hygiene-push.yml: reading
+# only the sweep's runs would leave the commonest cancelled run in the repository unrecorded, which is
+# the same name-change trap the reporter fell into an hour earlier.
+runs=$({ api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=100" \
+  --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"'
+        api "repos/$REPO/actions/workflows/workflow-hygiene-push.yml/runs?branch=$BRANCH&per_page=100" \
+  --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"'; }) || {
+  echo "COULD-NOT-RUN: could not read the hygiene runs on $BRANCH, so no supersession was recorded and nothing about these commits was written"; exit 3; }
 
 # A conclusion is a verdict; anything else, including cancelled, timed_out and a run still going, is not.
 completed=$(printf '%s\n' "$runs" | awk '$3=="success" || $3=="failure"')
