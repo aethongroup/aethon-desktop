@@ -41,7 +41,7 @@ jobs:
           foreach ($i in 1,2,3) {
             $dir = "$env:RUNTIME_TEMP\x$i"; if (-not $env:RUNTIME_TEMP) { $dir = "$env:RUNNER_TEMP\x$i" }
             $start = Get-Date
-            $p = Start-Process -FilePath $exe -ArgumentList "/S","/D=$dir" -PassThru
+            $p = Start-Process -FilePath $exe -ArgumentList "/S","/D=`"$dir`"" -PassThru
             if (-not $p.WaitForExit(240000)) { $p.Kill(); $res += "attempt $i : TIMEOUT"; continue }
             Start-Sleep -Seconds 3
             $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$start} -ErrorAction SilentlyContinue | Select-Object -First 1

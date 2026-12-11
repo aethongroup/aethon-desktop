@@ -230,7 +230,7 @@ jobs:
           if (-not (Test-Path $d)) { throw "HARNESS: the Arabic-plus-space folder was not created at $d" }
           Write-Host "payload: $p"
           Write-Host "folder:  $d"
-          $argline = "/S /D=$d"
+          $argline = "/S /D=`"$d`""
           $pr = Start-Process -FilePath $p -ArgumentList $argline -PassThru
           if (-not $pr.WaitForExit(300000)) { $pr.Kill(); Write-Host "ROUTE: the payload alone TIMED OUT"; exit 0 }
           $code = $pr.ExitCode
@@ -593,7 +593,7 @@ jobs:
           # Two possibilities look identical from the host: a payload that refuses to install, and a
           # payload that is never asked to. This runs the payload itself and prints what it did.
           $d = "$env:RUNNER_TEMP\direct"
-          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru
+          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
           Start-Sleep 3
           Write-Host "direct payload exit: $($p.ExitCode)"

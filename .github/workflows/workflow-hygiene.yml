@@ -217,6 +217,20 @@ jobs:
         # actually checked on a push. The step list showed a name and a red, and the red was the runner.
         run: python3 tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
 
+  installer-check-copies:
+    # The outcome check that makes a silent install fail loudly instead of reporting success lives in one
+    # canonical file, tools/desktop/shell/nsis/installer-check.nsh, and is copied into each product that
+    # builds from its own desk-src. A copy that drifts from the canonical file is a product whose installer
+    # checks something nobody wrote, so the drift is caught here on every push rather than in five build
+    # workflows by hand. The patch that added the copies shipped them already out of date - the canonical
+    # file had moved - which is the drift this job exists to catch.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every installer-check copy matches the canonical file
+        run: node tools/release/sync-installer-check.mjs --check
+
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
     # `set -e` arrives as Set-Variable and the step dies before it checks anything. The icon gate in

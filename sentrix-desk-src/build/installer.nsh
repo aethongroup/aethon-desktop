@@ -198,3 +198,5 @@
   Pop $1
   Pop $0
 !macroend
+
+!include "installer-check.nsh"
