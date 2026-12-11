@@ -62,6 +62,16 @@ export function countShape(s) {
     .replace(/(^|\s)(\d+)(?=[\s.,:;!?%)\]-]|$|[^\x00-\x7F])/g, '$1\u0000N\u0000');
 }
 const hasIcu = (s) => /\{\s*\w+\s*,\s*plural\s*,/.test(String(s));
+/* The categories an ICU string actually carries, read from its own syntax. */
+export function icuCategories(s) {
+  const body = String(s).match(/\{\s*\w+\s*,\s*plural\s*,\s*([\s\S]*)\}\s*$/);
+  if (!body) return [];
+  const out = [];
+  const re = /(^|[\s{])(zero|one|two|few|many|other)\s*\{/g;
+  let m;
+  while ((m = re.exec(body[1]))) out.push(m[2]);
+  return out;
+}
 const hasBareCount = (s) => /\{\s*(n|count|num|number)\s*\}/i.test(String(s)) || /%\d*\$?[ds]/.test(String(s));
 const hasLiteralCount = (s) => /(^|\s)\d+(?=[\s.,:;!?%)\]-]|$|[^\x00-\x7F])/.test(String(s));
 
@@ -133,6 +143,28 @@ export function checkIcu(code, sourceValue, localeValue) {
   return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue ?? '').slice(0, 40) };
 }
 
+/* What a fill must not do, asked per cell before any request is built. A count string filled on its own
+ * produces a value that is right for the number in it and wrong for every other number the language
+ * distinguishes, and the damage is invisible to a key count and to a round-trip proof: "2 ядер" translates
+ * back to "2 cores" perfectly. So the fill asks this first, keeps the English, counts the cell, and names
+ * what the source needs instead.
+ *
+ * A literal count sentence ("0 tokens") is not refused: translating it as written is right, and its defect
+ * is that the source has no template at all, which is the source fix, not this cell's.
+ */
+export function fillRefusal(sourceText, allSources, targetCode) {
+  const need = CATS_OF(targetCode) || ['other'];
+  const src = String(sourceText);
+  const vals = Object.fromEntries(allSources.map((x) => [String(x), String(x)]));
+  for (const [base, keys] of formFamilies(allSources, vals)) {
+    if (keys.includes(src)) return { why: 'form-set', family: base, forms: keys.length, note: 'the forms of one phrase are filled as a set, never as separate cells' };
+  }
+  if (hasBareCount(src) && !hasIcu(src) && need.length >= 3) {
+    return { why: 'needs-icu', categories: need.length, note: 'this language distinguishes ' + need.length + ' plural categories and one string cannot carry them: the source needs one ICU template ("{n, plural, one {…} other {…}}") and the runtime picks the form' };
+  }
+  return null;
+}
+
 /* ---- readers -------------------------------------------------------------------------------------------- */
 function readJsonPack(file) {
   const s = fs.readFileSync(file, 'utf8');
@@ -185,6 +217,8 @@ function selftest() {
   ok(checkIcu('ar', icu, icu) === null, 'a locale keeping the ICU plural must pass');
   ok(checkIcu('ar', icu, '{n} محادثات')?.kind === 'dropped-icu', 'dropping the plural for Arabic must be a finding');
   ok(checkIcu('ja', icu, '{n}件') === null, 'a one-category language may write the value plainly');
+  ok(icuCategories(icu).join(',') === 'zero,one,two,few,many,other', 'the categories an ICU string carries must be read from its own syntax, got ' + icuCategories(icu).join(','));
+  ok(icuCategories('{n, plural, one {# chat} other {# chats}}').join(',') === 'one,other', 'an English-shaped ICU template carries two categories');
 
   /* 3. literal count sets: the LUCID case, which must NOT be read as families */
   const lucid = ['0 tokens', '1 tokens', '3 files', '10 files', '50 files', 'Model', 'Model:', 'Delete all files?'];
@@ -196,10 +230,23 @@ function selftest() {
   const de = { '0 tokens': '0 Token', '1 tokens': '1 Token', '3 files': '3 Dateien', '10 files': '10 Dateien', '50 files': '50 Dateien' };
   ok(!Object.keys(de).some((k) => checkIcu('de', k, de[k])), 'a literal set produces no ICU finding');
 
+  /* what a fill must refuse: the cell that cannot be right on its own */
+  const one = ['{n} chats', 'Model', '0 tokens', '1 tokens'];
+  ok(fillRefusal('{n} chats', one, 'ru')?.why === 'needs-icu', 'a bare count template for a four-category language must be refused a cell-by-cell fill');
+  ok(fillRefusal('{n} chats', one, 'de') === null, 'a two-category language may take one form of a bare count template');
+  ok(fillRefusal('0 tokens', one, 'ar') === null, 'a literal count sentence is translated as written: its defect is the source');
+  ok(fillRefusal('chats.one', ['chats.one', 'chats.other'], 'ar')?.why === 'form-set', 'a member of a form set must not be filled on its own');
   if (bad) { console.log('self-test FAILED: ' + bad + ' case(s)'); process.exit(1); }
-  console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, and a literal count set is a source defect rather than a pack failure');
+  console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, a literal count set is a source defect rather than a pack failure, and the fill is refused the cells that cannot be right on their own');
   process.exit(0);
 }
+/* This file is also imported, by the fill and by the gates, so its command line runs only when it is the
+   program that was asked for. Without this the import ran this file's self-test and exited 0, which is how
+   the fill's own self-test printed this file's message and passed without running a case. */
+const isMain = (() => {
+  try { return import.meta.url === new URL('file://' + fs.realpathSync(process.argv[1])).href; } catch (e) { return false; }
+})();
+if (isMain) {
 if (flag('selftest')) selftest();
 
 const dir = opt('dir'), enFile = opt('en');
@@ -263,6 +310,18 @@ for (const k of bareKeys) sourceDefects.push({ kind: 'bare-count-template', key:
    that needs two, few or many gets one of the others where it needed its own, and no locale can fix that: the
    keys, or one ICU template, decide it. Arabic is the case that matters here: with one/other/zero it says the
    `other` form for 2 and for 3-10, which is not what a reader of Arabic expects. */
+/* The mirror of the per-locale check, on the source side: an ICU template must carry every category the
+   languages it is shipped to distinguish. One written for English (one, other) cannot serve Arabic, which
+   needs zero, two, few and many as well - the runtime has nothing to pick for 2 or for 3-10. */
+{
+  const needed = new Set();
+  for (const f of chosen) { const n = CATS_OF(path.basename(f, path.extname(f))); if (n) n.forEach((c) => needed.add(c)); }
+  for (const k of icuKeys) {
+    const has = new Set(icuCategories(en[k]));
+    const missing = [...needed].filter((c) => !has.has(c));
+    if (missing.length) sourceDefects.push({ kind: 'icu-missing-categories', shape: k + ' [' + [...has].join(',') + ']', strings: missing.map((c) => c), note: 'the source template carries no form for these categories, which the locales it ships to need' });
+  }
+}
 for (const [base, keys] of families) {
   const names = new Set(keys.map((k) => String(k).match(FORM_WORD)[2].toLowerCase()).filter((n) => n !== 'plural'));
   const short = [];
@@ -301,3 +360,4 @@ if (refuse) { console.log(''); console.log('FAIL [i18n plural forms]: ' + (findi
 console.log('');
 console.log('PASS [i18n plural forms]: no locale carries one form where its language needs several, and every count string can carry them');
 process.exit(0);
+}
