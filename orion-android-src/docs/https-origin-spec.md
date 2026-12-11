@@ -142,9 +142,13 @@ Inert unless the launch intent carries them. They exist so the migration can be 
 
 `tools/release/gate/migration.sh` reads exactly three of these strings: `storage wrote keys=[0-9]` together with a line naming `file:///android_asset`, `storage migrated keys=`, and `storage readback .*appassets`. All three are emitted by the code above.
 
-## What is not used
+## What is not used, and is no longer shipped
 
-`assets/migrate/read.html` and `assets/migrate/write.html` ship inside the APK and **nothing loads them**. They are the shell author's originals from the first design, kept as shipped artifacts of it. If you are looking for the migration, it is in `MainActivity`, not in those two files.
+The first design's two pages, `assets/migrate/read.html` and `assets/migrate/write.html`, were carried
+inside the APK for a week with **nothing loading them**. They were removed from the tree on 11 December
+2026, so the APK no longer carries a migration that no code path can reach. If you are looking for the
+migration, it is in `MainActivity`: `readOldOrigin` reads the old origin and the write runs inline in
+`migrateOnPageFinished`, both through `evaluateJavascript`, and neither loads a page of its own.
 
 ## Behaviour that must be preserved
 
@@ -181,7 +185,7 @@ An earlier version of this document carried a hypothesis that `onPageCommitVisib
 
 # Appendix A: the superseded design, as written on 8 December 2026
 
-Kept verbatim. It describes a three-file unit in which `MainActivity` loads `assets/migrate/read.html` and then `assets/migrate/write.html` and passes the payload through a JavaScript interface. The wrapper that landed on 8 December (`d6ff1dd9`, `35df5e3a`, `ced7fe1a`, `61778485`) reads and writes the storage inline instead, from the pages it already has open, so the two migrate pages are never loaded. The problem statement below is still accurate; the mechanism is not what the code does.
+Kept verbatim, and nothing below it is how the app works. It describes a three-file unit in which `MainActivity` loads `assets/migrate/read.html` and then `assets/migrate/write.html` and passes the payload through a JavaScript interface. Those two pages were deleted on 11 December 2026; this appendix is the only place they still exist, and it exists so the next reader can see what was replaced rather than implement it. The wrapper that landed on 8 December (`d6ff1dd9`, `35df5e3a`, `ced7fe1a`, `61778485`) reads and writes the storage inline instead, from the pages it already has open, so the two migrate pages are never loaded. The problem statement below is still accurate; the mechanism is not what the code does.
 
 ---
 
