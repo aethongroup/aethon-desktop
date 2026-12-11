@@ -117,6 +117,19 @@ compile_gradle() {
     tail -15 "$OUT/$name-gradle.log" | sed 's/^/  /'
     return 3
   fi
+  # An ambiguous task name is not a compiler diagnostic. Gradle refused to guess which flavour to
+  # build, and a person reading this run should learn that in the check's own words rather than by
+  # parsing gradle's suggestion line (lucid gained direct and store flavours on 11 Dec, run 48747330397).
+  if grep -q "is ambiguous in project" "$OUT/$name-gradle.log"; then
+    local cands flavours
+    cands=$(sed -n "s/.*Candidates are: //p" "$OUT/$name-gradle.log" | head -1 | tr -d "'")
+    flavours=$(printf '%s' "$cands" | grep -oE 'compile[A-Za-z0-9]*ReleaseJavaWithJavac' | sed -E 's/^compile(.*)ReleaseJavaWithJavac$/\1/' | sort -u | paste -sd'/' -)
+    echo "FAIL: $name has more than one flavour and this check did not name one, so gradle refused to guess."
+    echo "  asked for: $tasks"
+    echo "  the flavours it offers: ${flavours:-unknown} ($cands)"
+    echo "  name every flavour's task on this wrapper's line, the way cortex's line does."
+    return 1
+  fi
   echo "FAIL: $name does not compile"
   # -A3 was too few: EON failed on 2026-12-08 with "Could not resolve kotlin-bom:1.9.10" and the line
   # that says WHY - the repository it was looked for in, or the status it got back - is the fourth
@@ -155,12 +168,14 @@ run() {
 
 # CORTEX has two flavours (plain and full) and no plain ":app:compileReleaseJavaWithJavac",
 # so both flavour tasks are named: gradle refuses an ambiguous task name (run 47846541732).
+# LUCID has the same shape since it gained direct and store flavours, and both are named for the same
+# reason: this check exists to prove what we ship compiles, and we ship both flavours (run 48747330397).
 run almahdy compile_gradle almahdy almahdy-android-src no :app:compileReleaseJavaWithJavac
 run cortex   compile_gradle cortex   cortex-android-src no :app:compilePlainReleaseJavaWithJavac :app:compileFullReleaseJavaWithJavac
 run orion    compile_gradle orion    orion-android-src no :app:compileReleaseJavaWithJavac
 run prism    compile_gradle prism    prism-android-src no :app:compileReleaseJavaWithJavac
 run eon      compile_gradle eon      eon-android-src/android node :app:compileReleaseJavaWithJavac
-run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileReleaseJavaWithJavac
+run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileDirectReleaseJavaWithJavac :app:compileStoreReleaseJavaWithJavac
 run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
 run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
 run nur      compile_gradle nur      nur-android-src no :app:compileReleaseJavaWithJavac
