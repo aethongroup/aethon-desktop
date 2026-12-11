@@ -716,10 +716,14 @@ jobs:
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
             BODY=$(curl -sS --max-time 20 "$SITE/" || true)
-            if printf '%s' "$BODY" | grep -q "generated ($STAMP)"; then echo "live page carries the stamp"; break; fi
+            # A herestring, not a pipe: `printf ... | grep -q` under `set -o pipefail` fails the pipeline
+            # when grep exits on the first match and printf takes SIGPIPE - measured 2026-12-12 on run
+            # 48887392892, which printed "live page carries the stamp" and then failed the same assertion
+            # one line later with "printf: write error: Broken pipe". The page was correct; the check was not.
+            if grep -q "generated ($STAMP)" <<< "$BODY"; then echo "live page carries the stamp"; break; fi
             echo "waiting for the live page to carry the stamp ($i)"; sleep 6
           done
-          printf '%s' "$BODY" | grep -q "generated ($STAMP)" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
+          grep -q "generated ($STAMP)" <<< "$BODY" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
 
           # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-11 the mirror
           # answers these paths with a redirect to the Worker, so the proof has two parts: the mirror's

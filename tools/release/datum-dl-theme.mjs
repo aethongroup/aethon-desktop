@@ -117,7 +117,6 @@ const LANG_PAIRS = [
   ['macOS (Apple silicon)', 'ماك (شريحة Apple)', 'NEW'],
   ['macOS (Intel)', 'ماك (Intel)', 'NEW'],
   ['no build published', 'لا يوجد بناء منشور', 'NEW'],
-  ['Reachable, not advertised', 'متاح، وغير معلن', 'NEW'],
   ['First time on Mac: right-click the app and choose Open, then Open again.',
    'أول مرة على ماك: انقر على التطبيق بالزر الأيمن واختر Open ثم Open مرة أخرى.', 'NEW'],
   /* The heading and the two platform names that stayed English on the live page while macOS and Linux
