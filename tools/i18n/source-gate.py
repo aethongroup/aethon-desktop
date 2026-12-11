@@ -126,8 +126,21 @@ def check(name, spec, known, strict):
         code = f[:-len(ext)]
         if code in ('index', 'notice', 'provenance', 'en'):
             continue
+        path = os.path.join(packs_dir, f)
+        # A generated file is not a hand-maintained pack. lucid-web/i18n/folder-seeds.js is written by
+        # tools/i18n/gen-folder-seeds.mjs and says so in its first line; reading it as a pack reported it
+        # as UNREADABLE on every run, which is a red that can never go green by fixing a translation.
+        # Named here rather than silently skipped, because a file this gate does not read is a fact the
+        # next person needs.
         try:
-            p = load_pack(os.path.join(packs_dir, f), spec.get('js'))
+            head = open(path, encoding='utf-8', errors='replace').read(400)
+        except Exception:
+            head = ''
+        if re.match(r'\s*/\*\s*GENERATED', head, re.I):
+            print('%-7s skipped generated file %s: not a pack' % (name, f))
+            continue
+        try:
+            p = load_pack(path, spec.get('js'))
         except Exception as e:
             print('%-7s UNREADABLE PACK %s: %s' % (name, code, e))
             continue
