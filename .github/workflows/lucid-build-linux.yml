@@ -182,6 +182,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The feed's own run owns whether the feed caught up. 1.10.16's mac leg and 1.10.17's linux
+          # and mac legs all ended red here while the release was public and the feed already answered
+          # the new version; a red everyone learns to ignore is how a real one gets missed.
+          FEED_REBUILD_WAIT: '0'
         run: bash tools/release/ask-feed-rebuild.sh
       - name: Verify the route this platform serves
         shell: bash
@@ -219,6 +223,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The feed's own run owns whether the feed caught up. 1.10.16's mac leg and 1.10.17's linux
+          # and mac legs all ended red here while the release was public and the feed already answered
+          # the new version; a red everyone learns to ignore is how a real one gets missed.
+          FEED_REBUILD_WAIT: '0'
         run: bash tools/release/ask-feed-rebuild.sh
       - uses: actions/upload-artifact@v4
         if: always()
