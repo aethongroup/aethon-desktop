@@ -1,0 +1,96 @@
+name: Windows self-update - does the updater need /D at all
+
+# The question this answers, with a build and a machine rather than an opinion: a one-click
+# installer lands in the same per-user directory every time and the updater runs it silently, so
+# /D may be a requirement invented when the install was going somewhere unexpected. This installs a
+# PUBLISHED build, lets it update itself to the next published build, and reads the version out of
+# the installed app.asar before and after. If the version moves, the update path needs no /D.
+#
+# The version is read from the installed archive, never from the window or the registry: a window
+# that says 1.12.17 can be a 1.12.16 payload, and that is the class of lie this file exists for.
+on:
+  workflow_dispatch:
+    inputs:
+      from_url:
+        description: 'Published installer to install first (its release download url)'
+        required: true
+      from_sha256:
+        description: 'sha256 of those bytes'
+        required: true
+      from_version:
+        description: 'The version that installer carries'
+        required: true
+      to_version:
+        description: 'The version the updater should reach'
+        required: true
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        default: 'EON'
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the older build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          $url = "${{ inputs.from_url }}"
+          $name = ($url.Split('/')[-1])
+          $out = Join-Path $env:RUNNER_TEMP $name
+          $h = @{ 'Accept' = 'application/octet-stream' }
+          if ($env:GH_TOKEN) { $h['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+          Invoke-WebRequest $url -Headers $h -OutFile $out -MaximumRedirection 10
+          $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
+          if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this run was told to install" }
+          $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
+          Write-Host ("installer exit: {0}" -f $p.ExitCode)
+          Start-Sleep -Seconds 5
+
+      - name: Read the installed version, before
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter *.exe -Recurse -ErrorAction SilentlyContinue |
+                 Where-Object { $_.Name -notlike 'Uninstall*' -and $_.Name -ne 'elevate.exe' } | Select-Object -First 1
+          if (-not $exe) { throw "no installed program was found under Programs after the install - could-not-measure" }
+          Write-Host ("installed: " + $exe.FullName)
+          $asar = Join-Path $exe.DirectoryName 'resources\app.asar'
+          if (-not (Test-Path $asar)) { throw "the installed app carries no resources\app.asar, so its version cannot be read" }
+          $v = (& node tools/release/read-asar-version.mjs $asar 2>&1 | Out-String).Trim()
+          Write-Host ("version before: '{0}'" -f $v)
+          if ($v -ne "${{ inputs.from_version }}") { throw "the installer was ${{ inputs.from_version }} and the installed archive reads '$v'" }
+          "APPEXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Let it update itself
+        shell: pwsh
+        run: |
+          # The updater checks on launch, downloads in the background and installs on quit. Two runs
+          # with a wait between them is what a person does: open it, leave it, open it again.
+          for ($round = 1; $round -le 3; $round++) {
+            Write-Host ("round {0}: launching" -f $round)
+            $p = Start-Process -FilePath $env:APPEXE -PassThru
+            Start-Sleep -Seconds 90
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 20
+            $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
+            Write-Host ("round {0}: installed version now '{1}'" -f $round, $v)
+            if ($v -eq "${{ inputs.to_version }}") { break }
+          }
+
+      - name: Read the installed version, after
+        shell: pwsh
+        run: |
+          $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
+          Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
+          if ($v -ne "${{ inputs.to_version }}") {
+            Write-Host "FAIL: the updater did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }} on a one-click install"
+            exit 1
+          }
+          Write-Host "PASS: a one-click install updated itself without /D"
