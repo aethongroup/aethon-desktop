@@ -97,6 +97,41 @@ jobs:
           test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
           echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
 
+      - name: The page comes from the repository that owns it, at a named commit
+        shell: bash
+        # The page used to be packed from a copy of it kept in this repository, and that copy lagged in
+        # silence: the site served forge-vab8b440 while the page itself had moved on in aethongroup/forge,
+        # and nothing in the artifact said which page it carried. The tree is now read from the owner repo
+        # at the commit this step records, and a read that fails FAILS the run - there is no fallback,
+        # because a fallback is how a copy survives.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -e
+          FROM_REPO=$(jq -r --arg p "$PRODUCT" '.[$p].web.from.repo // empty' tools/release/products.json)
+          FROM_PATH=$(jq -r --arg p "$PRODUCT" '.[$p].web.from.path // empty' tools/release/products.json)
+          FROM_REF=$(jq -r --arg p "$PRODUCT" '.[$p].web.from.ref // "main"' tools/release/products.json)
+          if [ -z "$FROM_REPO" ]; then
+            echo "this product declares no page source, so it packs the tree in this repository ($WEBDIR)"
+            exit 0
+          fi
+          COMMIT=$(curl -sf -m 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$FROM_REPO/commits/$FROM_REF" | jq -r '.sha // empty')
+          [ -n "$COMMIT" ] || { echo "FAIL: could not read $FROM_REPO at $FROM_REF, and this product packs its page from there. Nothing is packed from a copy."; exit 1; }
+          rm -rf "$RUNNER_TEMP/page" && mkdir -p "$RUNNER_TEMP/page"
+          git -c advice.detachedHead=false clone -q --depth 1 --branch "$FROM_REF" \
+            "https://x-access-token:$GH_TOKEN@github.com/$FROM_REPO.git" "$RUNNER_TEMP/page" \
+            || { echo "FAIL: cloning $FROM_REPO failed; this product packs its page from there and will not fall back to a copy"; exit 1; }
+          GOT=$(git -C "$RUNNER_TEMP/page" rev-parse HEAD)
+          [ "$GOT" = "$COMMIT" ] || { echo "FAIL: the clone is $GOT and the API named $COMMIT for $FROM_REPO@$FROM_REF"; exit 1; }
+          PAGE="$RUNNER_TEMP/page/$FROM_PATH"
+          [ -d "$PAGE" ] || { echo "FAIL: $FROM_REPO has no $FROM_PATH at $COMMIT"; exit 1; }
+          DIGEST=$(cd "$PAGE" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "page: $FROM_REPO@$COMMIT ($FROM_PATH), tree digest $DIGEST"
+          echo "WEBDIR=$PAGE" >> "$GITHUB_ENV"
+          echo "PAGE_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "PAGE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
+
       - name: The desktop package must carry the version being released
         shell: bash
         run: |
@@ -255,7 +290,8 @@ jobs:
         run: |
           set -e
           node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
-            --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload
+            --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload \
+            ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"}
           jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" '. + {site_build_at_pack: $site, site_url_at_pack: $url}' \
             "dist/payload/$MANIFEST" > /tmp/manifest.json
           mv /tmp/manifest.json "dist/payload/$MANIFEST"

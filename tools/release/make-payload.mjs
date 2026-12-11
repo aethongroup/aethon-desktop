@@ -83,6 +83,9 @@ const P = args.product || 'lucid';
 const CFG = PRODUCTS[P];
 if (!CFG) fail(`no product named ${P} in products.json (have: ${Object.keys(PRODUCTS).filter((k) => !k.startsWith('_')).join(', ')})`);
 for (const need of ['web', 'version', 'tag', 'out']) if (!args[need]) fail(`--${need} is required`);
+if (CFG.web && CFG.web.from && !args['page-commit']) {
+  fail(`${P} packs its page from ${CFG.web.from.repo}, so --page-commit is required: a payload that does not name the page commit cannot be compared with the site it is served from`);
+}
 
 const WEB = path.resolve(args.web);
 const DESK = path.resolve(args.desktop || CFG.desktop.dir);
@@ -354,6 +357,11 @@ const manifest = {
   payload_tag: args.tag,
   version: args.version,
   web_build: BUILD,
+  // Which page this payload packed, answerable from the artifact alone: the commit the tree came from and
+  // the digest of that tree. A payload that cannot say which page it carries is a payload nobody can
+  // compare against a served site.
+  page_commit: args['page-commit'] || null,
+  page_digest: args['page-digest'] || null,
   assets,
   desktop_files: desktopFiles,
 };
