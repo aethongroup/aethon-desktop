@@ -43,9 +43,9 @@ from concurrent.futures import ThreadPoolExecutor
 # The previous pins were alhayat-web-2.6.8 (897,099 bytes, 507183a5...) and alhayat-web-2.6.9 (907,609
 # bytes, 5d02d3ef...), each correct for its cut. The site has moved twice tonight, and each time this
 # fetcher refused the tree until the pin moved, which is the guard working rather than an obstacle.
-PINNED_SHA256 = '61f5769ecd63de93c129a9d938b83f18125056a03cc590e2de9e03f815667d13'
-PINNED_BYTES = 909941
-PINNED_STAMP = 'alhayat-web-2.6.10'
+PINNED_SHA256 = 'bb15f2c01692e24fbe6986c04135199cd57d6a255d8495a23e7cc82b754d4083'
+PINNED_BYTES = 911174
+PINNED_STAMP = 'alhayat-web-2.6.12'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
