@@ -439,6 +439,8 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The six planted verdicts behave, the absent one included
         run: bash gate-common/verdict-summary.sh --self-test
+      - name: The site probe says which of the three it was, and never calls a site error a network one
+        run: bash gate-common/probe-site.sh --self-test
       - name: The NSIS guard refuses the fixed-size read, and answers --classify
         # The fixture that can make it fail: a template carrying both the bounded copy and the old fixed-size
         # read. A fixed-only template also trips the guard's catch-all, so it cannot tell whether the old-read
