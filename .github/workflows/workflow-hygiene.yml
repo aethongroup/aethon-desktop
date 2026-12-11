@@ -212,7 +212,10 @@ jobs:
         # Through gate-run.mjs: on 11 December this lint died at load with a SyntaxError and node exited 1, which
         # the job read as "this push broke the gate" on a tree that was fine. A gate that cannot load is
         # COULD-NOT-RUN, exit 3, and gate-run is what tells the two apart.
-        run: node tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
+        # python3, not node: this step ran `node` on a Python file for its whole life, so it died with
+        # "SyntaxError: Invalid or unexpected token" at the docstring on line 2 and the kit rule was never
+        # actually checked on a push. The step list showed a name and a red, and the red was the runner.
+        run: python3 tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
 
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
