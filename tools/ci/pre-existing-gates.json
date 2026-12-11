@@ -1,12 +1,6 @@
 {
-  "carried": {
-    "empty-verdict-empty-read/lint-empty-verdict.py": "One finding, and which file it names depends on the tree: on 11 December the run named a comparison in tools/release/publish-release-asset.sh and the same tree here named one in tools/release/publish-wait.sh. Both are a comparison that an empty read can decide. Owner: the publish/release lane, which owns tools/release. This gate's findings could not be attributed to the base until 11 December. The count comes out in the same push that keeps the reason."
-  },
-  "entries": {
-    "empty-verdict-empty-read/lint-empty-verdict.py": 1
-  },
+  "carried": {},
+  "entries": {},
   "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it. Every entry also carries a deadline under \"deadlines\", a few days out and never a fortnight: the run goes red on the day it passes, because carried debt without a date is a defect filed where nobody looks again.",
-  "deadlines": {
-    "empty-verdict-empty-read/lint-empty-verdict.py": "2026-12-15"
-  }
+  "deadlines": {}
 }

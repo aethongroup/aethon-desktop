@@ -92,7 +92,13 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       echo "FAIL: the tree would pack $vt as ${idt:-nothing} and the deployment serves $vt as $idl - the same number over different bytes, so the site is not serving what this payload would pack"
       rm -rf "$tmp"; return 1
     fi
-    if [ "$(printf '%s\n%s\n' "$vt" "$vl" | sort -V | tail -1)" = "$vt" ]; then
+    # The ordering is computed first and asserted, because a comparison whose two sides are both derived
+    # can be decided by an empty read: sort of nothing prints nothing, and "nothing = $vt" is true only
+    # when $vt is empty too. Both versions are already known non-empty above; this makes the ordering
+    # itself answerable rather than assumed.
+    newest=$(printf '%s\n%s\n' "$vt" "$vl" | sort -V | tail -1)
+    [ -n "$newest" ] || { echo "FAIL: the newer of tree version $vt and site version $vl could not be read, so which one is newer is unknown"; rm -rf "$tmp"; return 1; }
+    if [ "$newest" = "$vt" ]; then
       echo "PRE-RELEASE: the tree packs $vt as $idt and the deployment serves $vl as $idl - a payload newer than the deployment is the window before the deploy publishes it, so it is allowed. The files were not compared: the two builds are different by definition, and the fetcher compares them after the deploy."
       rm -rf "$tmp"; return 0
     fi
