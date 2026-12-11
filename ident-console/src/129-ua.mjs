@@ -1,0 +1,1 @@
+var ua=navigator.userAgent,os=/android/i.test(ua)?'android':/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/windows/i.test(ua)?'windows':/mac/i.test(ua)?'mac':/linux|cros/i.test(ua)?'linux':'';

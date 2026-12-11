@@ -1,0 +1,4 @@
+async function api(m,p,b) {const r=await fetch(p,{method:m,headers:{'content-type':'application/json',...(KEY?{authorization:'Bearer '+KEY}:{}),...(WS&&WS!=='main'?{'x-workspace':WS}:{})},body:b===undefined?undefined:JSON.stringify(b)}).catch(function(net){throw new Error(errText(net))});const j=await r.json().catch(()=>({}));/* A status code is not a message. When the server answered without an error body this used to
+   throw the bare number, and the workflow list drew "404" where the list should be - the first
+   thing a person saw. Anything the server says in words is still shown exactly as it sent it. */
+if(!r.ok){const msg=(j.error||T((r.status===401||r.status===403)?'Connect first.':'The server could not answer just now. Try again.'))+(j.details?': '+j.details.join('; '):'');const err=new Error(msg);err.status=r.status;throw err}return j}

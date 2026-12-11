@@ -1,0 +1,1 @@
+function T(s){return (LANG==='ar'&&AR[s]!==undefined)?AR[s]:s}

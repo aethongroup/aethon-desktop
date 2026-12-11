@@ -1,0 +1,1 @@
+var enc = new TextEncoder();

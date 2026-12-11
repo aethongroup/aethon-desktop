@@ -1,0 +1,1 @@
+function trAll(){document.querySelectorAll('[data-t]').forEach(function(n){var s=n.textContent.trim();if(AR[s]!==undefined)n.textContent=T(s);else if(LANG==='ar'&&/^Download for (.+)$/.test(s)){var m=s.match(/^Download for (.+)$/);n.textContent=AR[s]||s}})}

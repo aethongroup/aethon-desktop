@@ -1,0 +1,1 @@
+function payloadOf(pl,id){let v;try{v=JSON.parse(pl.value||'{}')}catch(e){throw new Error('Payload is not valid JSON: '+e.message)}if(v===null||typeof v!=='object'||Array.isArray(v))throw new Error('Payload must be a JSON object, like {"name":"Ana"}');try{localStorage.setItem('sx-pl-'+id,pl.value)}catch{}return v}

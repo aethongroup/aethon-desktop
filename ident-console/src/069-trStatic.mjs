@@ -1,0 +1,1 @@
+function trStatic(root){if(LANG!=='ar')return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(n=>{const t=n.nodeValue.trim();if(t&&AR[t]!==undefined)n.nodeValue=n.nodeValue.replace(t,AR[t])});root.querySelectorAll('[placeholder]').forEach(e=>e.setAttribute('placeholder',T(e.getAttribute('placeholder'))))}

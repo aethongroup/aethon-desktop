@@ -1,0 +1,1 @@
+const LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';if(LANG==='en'&&!localStorage.getItem('sx-tl')){const m=document.createElement('meta');m.name='google';m.content='notranslate';document.head.append(m)}

@@ -1,0 +1,1 @@
+const fmt=v=>JSON.stringify(v,null,2);

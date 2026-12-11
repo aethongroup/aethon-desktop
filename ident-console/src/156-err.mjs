@@ -1,0 +1,1 @@
+var err = /* @__PURE__ */ __name22222222222((status, message, details) => Object.assign(new Error(message), { status, ...details ? { details } : {} }), "err");

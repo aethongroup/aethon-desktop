@@ -1,0 +1,1 @@
+var listProviders = /* @__PURE__ */ __name22222222222((env) => Object.entries(providers(env)).map(([id, c]) => ({ id, label: c.label })), "listProviders");

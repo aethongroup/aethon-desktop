@@ -1,0 +1,1 @@
+function drawTabs(){const t=$('#tabs');t.replaceChildren(...TABS.map(n=>el('button',{class:(n===tab?'on':'')+(tabsLocked?' off':''),title:tabsLocked?T('Log in first.'):'',onclick:()=>{tab=n;show()}},n)))}
