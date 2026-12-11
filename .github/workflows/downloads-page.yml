@@ -265,6 +265,9 @@ jobs:
       # edge-deploy concurrency group decides the order; this output says only "there is something to
       # deploy", never "it landed".
       deployed: ${{ steps.newer.outputs.deployed }}
+      # The generation the edge was already serving when this run found nothing to add, so the verdict can
+      # name what it compared instead of asserting a match nobody can check afterwards.
+      live: ${{ steps.newer.outputs.live }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -557,6 +560,7 @@ jobs:
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
+          echo "live=${live:-unreadable}" >> "$GITHUB_OUTPUT"
           if [ "$live" = "$GITHUB_SHA" ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
             echo "the edge already serves this generation: there is nothing to deploy"
@@ -987,7 +991,15 @@ jobs:
           # was nothing to publish, so a skipped site is its consequence and says so; 'yes' with a site that did
           # not pass is still a failure, and that is the whole check.
           if [ "${{ needs.page.outputs.deployed }}" = "no" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
-            echo "green: the edge already served this generation, so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
+            # The evidence, named: this run generated ${{ github.sha }}, the edge was serving
+            # '${{ needs.page.outputs.live }}' when it looked, and the page job compared the two and found
+            # them equal - which is why it had nothing to publish. 'unreadable' here means the comparison
+            # could not be made, so the quiet path is not taken on a read that failed.
+            if [ "${{ needs.page.outputs.live }}" = "unreadable" ] || [ -z "${{ needs.page.outputs.live }}" ]; then
+              echo "FAIL: the page job found nothing to deploy but could not read which generation the edge serves, so there is no evidence that this run matched it."
+              exit 1
+            fi
+            echo "green: generation ${{ github.sha }} matched the generation the edge already serves (${{ needs.page.outputs.live }}), so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
             exit 0
           fi
           if [ "${{ needs.site.result }}" != "success" ]; then
