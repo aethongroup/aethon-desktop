@@ -24,36 +24,38 @@ var __defProp2222222222 = Object.defineProperty;
 var __name2222222222 = /* @__PURE__ */ __name222222222((target, value) => __defProp2222222222(target, "name", { value, configurable: true }), "__name");
 var __defProp22222222222 = Object.defineProperty;
 var __name22222222222 = /* @__PURE__ */ __name2222222222((target, value) => __defProp22222222222(target, "name", { value, configurable: true }), "__name");
-var __create = Object.create;
 var __defProp222222222222 = Object.defineProperty;
+var __name222222222222 = /* @__PURE__ */ __name22222222222((target, value) => __defProp222222222222(target, "name", { value, configurable: true }), "__name");
+var __create = Object.create;
+var __defProp2222222222222 = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __commonJS = /* @__PURE__ */ __name22222222222((cb, mod) => /* @__PURE__ */ __name22222222222(/* @__PURE__ */ __name2222222222(/* @__PURE__ */ __name222222222(/* @__PURE__ */ __name22222222(/* @__PURE__ */ __name2222222(/* @__PURE__ */ __name222222(/* @__PURE__ */ __name22222(/* @__PURE__ */ __name2222(/* @__PURE__ */ __name222(/* @__PURE__ */ __name22(/* @__PURE__ */ __name2(/* @__PURE__ */ __name(function __require() {
+var __commonJS = /* @__PURE__ */ __name222222222222((cb, mod) => /* @__PURE__ */ __name222222222222(/* @__PURE__ */ __name22222222222(/* @__PURE__ */ __name2222222222(/* @__PURE__ */ __name222222222(/* @__PURE__ */ __name22222222(/* @__PURE__ */ __name2222222(/* @__PURE__ */ __name222222(/* @__PURE__ */ __name22222(/* @__PURE__ */ __name2222(/* @__PURE__ */ __name222(/* @__PURE__ */ __name22(/* @__PURE__ */ __name2(/* @__PURE__ */ __name(function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
-}, "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__commonJS");
-var __copyProps = /* @__PURE__ */ __name22222222222((to, from, except, desc) => {
+}, "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__require"), "__commonJS");
+var __copyProps = /* @__PURE__ */ __name222222222222((to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
       if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp222222222222(to, key, { get: /* @__PURE__ */ __name2222222222(() => from[key], "get"), enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+        __defProp2222222222222(to, key, { get: /* @__PURE__ */ __name22222222222(() => from[key], "get"), enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
   }
   return to;
 }, "__copyProps");
-var __toESM = /* @__PURE__ */ __name22222222222((mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = /* @__PURE__ */ __name222222222222((mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp222222222222(target, "default", { value: mod, enumerable: true }) : target,
+  isNodeMode || !mod || !mod.__esModule ? __defProp2222222222222(target, "default", { value: mod, enumerable: true }) : target,
   mod
 )), "__toESM");
 var require_buffer = __commonJS({
   "worker/shims/buffer.js"(exports, module) {
     "use strict";
     if (typeof globalThis.Buffer === "undefined") {
-      let wrap = /* @__PURE__ */ __name22222222222(function(bytes2) {
+      let wrap = /* @__PURE__ */ __name222222222222(function(bytes2) {
         bytes2.toString = function(encoding) {
           if (encoding === "base64") {
             let s = "";
@@ -64,7 +66,7 @@ var require_buffer = __commonJS({
           return dec.decode(bytes2);
         };
         return bytes2;
-      }, "wrap"), from = /* @__PURE__ */ __name22222222222(function(value, encoding) {
+      }, "wrap"), from = /* @__PURE__ */ __name222222222222(function(value, encoding) {
         if (typeof value === "string") {
           if (encoding === "base64") {
             const bin = atob(value);
@@ -99,7 +101,7 @@ var require_buffer = __commonJS({
         byteLength(s) {
           return enc3.encode(String(s)).length;
         },
-        isBuffer: /* @__PURE__ */ __name2222222222((b) => b instanceof Uint8Array, "isBuffer")
+        isBuffer: /* @__PURE__ */ __name22222222222((b) => b instanceof Uint8Array, "isBuffer")
       };
     }
     module.exports = globalThis.Buffer;
@@ -108,7 +110,7 @@ var require_buffer = __commonJS({
 var require_diff = __commonJS({
   "src/diff.js"(exports, module) {
     "use strict";
-    var flat = /* @__PURE__ */ __name22222222222((v, path = "", out = {}) => {
+    var flat = /* @__PURE__ */ __name222222222222((v, path = "", out = {}) => {
       if (v !== null && typeof v === "object") {
         const keys = Array.isArray(v) ? v.map((_, i) => i) : Object.keys(v);
         if (!keys.length)
@@ -119,8 +121,8 @@ var require_diff = __commonJS({
         out[path] = v;
       return out;
     }, "flat");
-    var same2 = /* @__PURE__ */ __name22222222222((a, b) => JSON.stringify(a) === JSON.stringify(b), "same2");
-    var edgeKey = /* @__PURE__ */ __name22222222222((e) => `${e.from} > ${e.to}${e.port ? " [" + e.port + "]" : ""}`, "edgeKey");
+    var same2 = /* @__PURE__ */ __name222222222222((a, b) => JSON.stringify(a) === JSON.stringify(b), "same2");
+    var edgeKey = /* @__PURE__ */ __name222222222222((e) => `${e.from} > ${e.to}${e.port ? " [" + e.port + "]" : ""}`, "edgeKey");
     function diffGraphs(a, b) {
       const A = new Map((a.nodes || []).map((n) => [n.id, n])), B = new Map((b.nodes || []).map((n) => [n.id, n]));
       const added = [], removed = [], changed = [], moved = [];
@@ -165,6 +167,7 @@ var require_diff = __commonJS({
     __name222222222(diffGraphs, "diffGraphs");
     __name2222222222(diffGraphs, "diffGraphs");
     __name22222222222(diffGraphs, "diffGraphs");
+    __name222222222222(diffGraphs, "diffGraphs");
     module.exports = { diffGraphs };
   }
 });
@@ -177,7 +180,7 @@ var require_crypto = __commonJS({
       let hex2 = "";
       for (let i = 0; i < a.length; i++)
         hex2 += a[i].toString(16).padStart(2, "0");
-      return { length: n, toString: /* @__PURE__ */ __name2222222222(() => hex2, "toString") };
+      return { length: n, toString: /* @__PURE__ */ __name22222222222(() => hex2, "toString") };
     }
     __name(randomBytes, "randomBytes");
     __name2(randomBytes, "randomBytes");
@@ -191,6 +194,7 @@ var require_crypto = __commonJS({
     __name222222222(randomBytes, "randomBytes");
     __name2222222222(randomBytes, "randomBytes");
     __name22222222222(randomBytes, "randomBytes");
+    __name222222222222(randomBytes, "randomBytes");
     function randomUUID() {
       return crypto.randomUUID();
     }
@@ -206,6 +210,7 @@ var require_crypto = __commonJS({
     __name222222222(randomUUID, "randomUUID");
     __name2222222222(randomUUID, "randomUUID");
     __name22222222222(randomUUID, "randomUUID");
+    __name222222222222(randomUUID, "randomUUID");
     module.exports = { randomBytes, randomUUID };
   }
 });
@@ -298,6 +303,7 @@ var require_graph = __commonJS({
     __name222222222(validateGraph, "validateGraph");
     __name2222222222(validateGraph, "validateGraph");
     __name22222222222(validateGraph, "validateGraph");
+    __name222222222222(validateGraph, "validateGraph");
     function reachable(graph, startId) {
       const seen = /* @__PURE__ */ new Set([startId]);
       const q = [startId];
@@ -323,6 +329,7 @@ var require_graph = __commonJS({
     __name222222222(reachable, "reachable");
     __name2222222222(reachable, "reachable");
     __name22222222222(reachable, "reachable");
+    __name222222222222(reachable, "reachable");
     module.exports = { validateGraph, reachable };
   }
 });
@@ -357,6 +364,7 @@ var require_template = __commonJS({
     __name222222222(parsePath, "parsePath");
     __name2222222222(parsePath, "parsePath");
     __name22222222222(parsePath, "parsePath");
+    __name222222222222(parsePath, "parsePath");
     function get(obj, path) {
       const parts = parsePath(path);
       if (!parts)
@@ -387,6 +395,7 @@ var require_template = __commonJS({
     __name222222222(get, "get");
     __name2222222222(get, "get");
     __name22222222222(get, "get");
+    __name222222222222(get, "get");
     function stringify(v) {
       if (v === void 0 || v === null)
         return "";
@@ -406,6 +415,7 @@ var require_template = __commonJS({
     __name222222222(stringify, "stringify");
     __name2222222222(stringify, "stringify");
     __name22222222222(stringify, "stringify");
+    __name222222222222(stringify, "stringify");
     function render2(value, ctx) {
       if (typeof value === "string") {
         const one = value.match(ONE);
@@ -438,6 +448,7 @@ var require_template = __commonJS({
     __name222222222(render2, "render2");
     __name2222222222(render2, "render2");
     __name22222222222(render2, "render2");
+    __name222222222222(render2, "render2");
     module.exports = { render: render2, get, stringify };
   }
 });
@@ -447,7 +458,7 @@ var require_executor = __commonJS({
     var crypto2 = require_crypto();
     var { render: render2 } = require_template();
     var { reachable } = require_graph();
-    var realSleep = /* @__PURE__ */ __name22222222222((ms) => new Promise((r) => setTimeout(r, ms)), "realSleep");
+    var realSleep = /* @__PURE__ */ __name222222222222((ms) => new Promise((r) => setTimeout(r, ms)), "realSleep");
     function redactDeep(v, secrets) {
       if (!secrets.length)
         return v;
@@ -479,6 +490,7 @@ var require_executor = __commonJS({
     __name222222222(redactDeep, "redactDeep");
     __name2222222222(redactDeep, "redactDeep");
     __name22222222222(redactDeep, "redactDeep");
+    __name222222222222(redactDeep, "redactDeep");
     function clip(v, max = 2e4) {
       const s = JSON.stringify(v);
       if (s === void 0 || s.length <= max)
@@ -497,6 +509,7 @@ var require_executor = __commonJS({
     __name222222222(clip, "clip");
     __name2222222222(clip, "clip");
     __name22222222222(clip, "clip");
+    __name222222222222(clip, "clip");
     async function withTimeout(fn, ms) {
       const ac = new AbortController();
       let t;
@@ -526,6 +539,7 @@ var require_executor = __commonJS({
     __name222222222(withTimeout, "withTimeout");
     __name2222222222(withTimeout, "withTimeout");
     __name22222222222(withTimeout, "withTimeout");
+    __name222222222222(withTimeout, "withTimeout");
     function renderNode(conn, params, ctx) {
       const raw = conn && conn.raw || [];
       if (!raw.length)
@@ -551,6 +565,7 @@ var require_executor = __commonJS({
     __name222222222(renderNode, "renderNode");
     __name2222222222(renderNode, "renderNode");
     __name22222222222(renderNode, "renderNode");
+    __name222222222222(renderNode, "renderNode");
     var LOCAL = /^(trigger|logic|data|review|flow|wait)\./;
     function dryWrap(registry) {
       return {
@@ -579,8 +594,9 @@ var require_executor = __commonJS({
     __name222222222(dryWrap, "dryWrap");
     __name2222222222(dryWrap, "dryWrap");
     __name22222222222(dryWrap, "dryWrap");
-    async function execute({ run, graph, startNodeId, registry, dryRun = false, engine = null, depth = 0, secrets = {}, smtp, sleep = realSleep, allowPrivate = false, onUpdate = /* @__PURE__ */ __name22222222222(() => {
-    }, "onUpdate"), prior = null, agentResume = null, now = /* @__PURE__ */ __name22222222222(() => Date.now(), "now") }) {
+    __name222222222222(dryWrap, "dryWrap");
+    async function execute({ run, graph, startNodeId, registry, dryRun = false, engine = null, depth = 0, secrets = {}, smtp, sleep = realSleep, allowPrivate = false, onUpdate = /* @__PURE__ */ __name222222222222(() => {
+    }, "onUpdate"), prior = null, agentResume = null, now = /* @__PURE__ */ __name222222222222(() => Date.now(), "now") }) {
       const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
       const reach = reachable(graph, startNodeId);
       const edges = graph.edges.filter((e) => reach.has(e.from) && reach.has(e.to));
@@ -594,7 +610,7 @@ var require_executor = __commonJS({
       const ctx = { trigger: run.trigger.payload, nodes: {}, last: void 0, secrets, run: { id: run.id, workflowId: run.workflowId }, smtp };
       const queue = [startNodeId];
       run.status = "running";
-      const decide = /* @__PURE__ */ __name22222222222((e, isLive, out) => {
+      const decide = /* @__PURE__ */ __name222222222222((e, isLive, out) => {
         decided.set(e.to, decided.get(e.to) + 1);
         if (isLive) {
           live.set(e.to, live.get(e.to) + 1);
@@ -603,7 +619,7 @@ var require_executor = __commonJS({
         if (decided.get(e.to) === incoming.get(e.to).length)
           queue.push(e.to);
       }, "decide");
-      const route = /* @__PURE__ */ __name22222222222((id, port, out, anyLive) => {
+      const route = /* @__PURE__ */ __name222222222222((id, port, out, anyLive) => {
         for (const e of edges.filter((x) => x.from === id))
           decide(e, anyLive && (e.port || "main") === (port || "main"), out);
       }, "route");
@@ -653,7 +669,7 @@ var require_executor = __commonJS({
             const t0 = now();
             step.attempts.push(rec);
             try {
-              result = await withTimeout((signal) => conn.run(params, ctx, { signal, allowPrivate, sleep, registry, engine, depth, dryRun, resume: agentResume && agentResume.nodeId === id ? agentResume : null, redact: /* @__PURE__ */ __name2222222222((v) => redactDeep(v, secretValues), "redact") }), node.timeoutMs || conn.defaultTimeoutMs || 3e4);
+              result = await withTimeout((signal) => conn.run(params, ctx, { signal, allowPrivate, sleep, registry, engine, depth, dryRun, resume: agentResume && agentResume.nodeId === id ? agentResume : null, redact: /* @__PURE__ */ __name22222222222((v) => redactDeep(v, secretValues), "redact") }), node.timeoutMs || conn.defaultTimeoutMs || 3e4);
               rec.durationMs = now() - t0;
               lastErr = null;
               break;
@@ -724,6 +740,7 @@ var require_executor = __commonJS({
     __name222222222(execute, "execute");
     __name2222222222(execute, "execute");
     __name22222222222(execute, "execute");
+    __name222222222222(execute, "execute");
     module.exports = { execute, redactDeep };
   }
 });
@@ -769,6 +786,7 @@ var require_cron = __commonJS({
     __name222222222(parseField, "parseField");
     __name2222222222(parseField, "parseField");
     __name22222222222(parseField, "parseField");
+    __name222222222222(parseField, "parseField");
     function parse(expr) {
       const f = String(expr).trim().split(/\s+/);
       if (f.length !== 5)
@@ -790,6 +808,7 @@ var require_cron = __commonJS({
     __name222222222(parse, "parse");
     __name2222222222(parse, "parse");
     __name22222222222(parse, "parse");
+    __name222222222222(parse, "parse");
     var WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
     function parts(date, tz) {
       if (!tz || tz === "UTC") {
@@ -813,6 +832,7 @@ var require_cron = __commonJS({
     __name222222222(parts, "parts");
     __name2222222222(parts, "parts");
     __name22222222222(parts, "parts");
+    __name222222222222(parts, "parts");
     function matches(parsed, date, tz) {
       const p = parts(date, tz);
       if (!parsed.minute.has(p.minute) || !parsed.hour.has(p.hour) || !parsed.month.has(p.month))
@@ -834,6 +854,7 @@ var require_cron = __commonJS({
     __name222222222(matches, "matches");
     __name2222222222(matches, "matches");
     __name22222222222(matches, "matches");
+    __name222222222222(matches, "matches");
     module.exports = { parse, matches };
   }
 });
@@ -841,7 +862,7 @@ var require_core = __commonJS({
   "src/connectors/core.js"(exports, module) {
     "use strict";
     var { get } = require_template();
-    var trig = /* @__PURE__ */ __name22222222222((type, validate2) => ({ type, validate: validate2 || (() => []), async run(p, ctx) {
+    var trig = /* @__PURE__ */ __name222222222222((type, validate2) => ({ type, validate: validate2 || (() => []), async run(p, ctx) {
       return { output: ctx.trigger };
     } }), "trig");
     function compare(left, op, right) {
@@ -882,8 +903,9 @@ var require_core = __commonJS({
     __name222222222(compare, "compare");
     __name2222222222(compare, "compare");
     __name22222222222(compare, "compare");
+    __name222222222222(compare, "compare");
     var OPS = ["eq", "neq", "contains", "startsWith", "gt", "gte", "lt", "lte", "exists", "truthy"];
-    var sleepDefault = /* @__PURE__ */ __name22222222222((ms) => new Promise((r) => setTimeout(r, ms)), "sleepDefault");
+    var sleepDefault = /* @__PURE__ */ __name222222222222((ms) => new Promise((r) => setTimeout(r, ms)), "sleepDefault");
     var MAX_ITEMS = 1e3;
     var foreach = {
       type: "logic.foreach",
@@ -905,7 +927,7 @@ var require_core = __commonJS({
           e.push(`params.maxItems must be 1-${MAX_ITEMS}`);
         return e;
       },
-      async run(p, ctx, { registry, signal, allowPrivate, sleep = sleepDefault, redact = /* @__PURE__ */ __name22222222222((v) => v, "redact") }) {
+      async run(p, ctx, { registry, signal, allowPrivate, sleep = sleepDefault, redact = /* @__PURE__ */ __name222222222222((v) => v, "redact") }) {
         const { render: render2 } = require_template();
         const items = p.items === void 0 || p.items === null ? [] : p.items;
         if (!Array.isArray(items))
@@ -950,14 +972,14 @@ var require_core = __commonJS({
     };
     var approval = {
       type: "review.approval",
-      validate: /* @__PURE__ */ __name2222222222((p) => typeof p.title === "string" && p.title ? [] : ["params.title is required"], "validate"),
+      validate: /* @__PURE__ */ __name22222222222((p) => typeof p.title === "string" && p.title ? [] : ["params.title is required"], "validate"),
       async run(p) {
         return { pause: { kind: "approval", title: String(p.title), message: p.message === void 0 ? "" : String(p.message), assignee: p.assignee === void 0 ? "" : String(p.assignee) } };
       }
     };
     var flowCall = {
       type: "flow.call",
-      validate: /* @__PURE__ */ __name2222222222((p) => typeof p.workflow === "string" && p.workflow ? p.payload !== void 0 && (typeof p.payload !== "object" || p.payload === null) ? ["params.payload must be an object"] : [] : ["params.workflow (id or name) is required"], "validate"),
+      validate: /* @__PURE__ */ __name22222222222((p) => typeof p.workflow === "string" && p.workflow ? p.payload !== void 0 && (typeof p.payload !== "object" || p.payload === null) ? ["params.payload must be an object"] : [] : ["params.workflow (id or name) is required"], "validate"),
       async run(p, ctx, { engine, depth = 0, dryRun = false }) {
         if (!engine)
           throw Object.assign(new Error("sub-workflows are not available here"), { retryable: false });
@@ -978,7 +1000,7 @@ var require_core = __commonJS({
     };
     var waitWebhook = {
       type: "wait.webhook",
-      validate: /* @__PURE__ */ __name2222222222((p) => p.timeoutMinutes !== void 0 && !(Number(p.timeoutMinutes) > 0 && Number(p.timeoutMinutes) <= 43200) ? ["params.timeoutMinutes must be 1 to 43200"] : [], "validate"),
+      validate: /* @__PURE__ */ __name22222222222((p) => p.timeoutMinutes !== void 0 && !(Number(p.timeoutMinutes) > 0 && Number(p.timeoutMinutes) <= 43200) ? ["params.timeoutMinutes must be 1 to 43200"] : [], "validate"),
       async run(p) {
         const token2 = require_crypto().randomBytes(24).toString("hex");
         return { pause: { kind: "webhook", title: p.title ? String(p.title) : "Waiting for an event", message: p.message === void 0 ? "" : String(p.message), token: token2, ...p.timeoutMinutes ? { expiresAt: new Date(Date.now() + Number(p.timeoutMinutes) * 6e4).toISOString() } : {} } };
@@ -1001,7 +1023,7 @@ var require_core = __commonJS({
       }),
       {
         type: "logic.if",
-        validate: /* @__PURE__ */ __name2222222222((p) => OPS.includes(p.op) ? [] : [`params.op must be one of ${OPS.join(", ")}`], "validate"),
+        validate: /* @__PURE__ */ __name22222222222((p) => OPS.includes(p.op) ? [] : [`params.op must be one of ${OPS.join(", ")}`], "validate"),
         async run(p) {
           const r = compare(p.left, p.op, p.right);
           return { output: { result: r }, port: r ? "true" : "false" };
@@ -1009,14 +1031,14 @@ var require_core = __commonJS({
       },
       {
         type: "logic.set",
-        validate: /* @__PURE__ */ __name2222222222((p) => p.values && typeof p.values === "object" ? [] : ["params.values must be an object"], "validate"),
+        validate: /* @__PURE__ */ __name22222222222((p) => p.values && typeof p.values === "object" ? [] : ["params.values must be an object"], "validate"),
         async run(p) {
           return { output: { ...p.values } };
         }
       },
       {
         type: "logic.delay",
-        validate: /* @__PURE__ */ __name2222222222((p) => Number(p.ms) >= 0 && Number(p.ms) <= 6e4 ? [] : ["params.ms must be 0-60000"], "validate"),
+        validate: /* @__PURE__ */ __name22222222222((p) => Number(p.ms) >= 0 && Number(p.ms) <= 6e4 ? [] : ["params.ms must be 0-60000"], "validate"),
         async run(p, ctx, { sleep }) {
           await sleep(Number(p.ms));
           return { output: { waitedMs: Number(p.ms) } };
@@ -1031,21 +1053,21 @@ var require_data = __commonJS({
     "use strict";
     var { render: render2, get } = require_template();
     var { compare } = require_core();
-    var bad2 = /* @__PURE__ */ __name22222222222((msg) => Object.assign(new Error(msg), { retryable: false }), "bad2");
-    var arr = /* @__PURE__ */ __name22222222222((v, name = "items") => {
+    var bad2 = /* @__PURE__ */ __name222222222222((msg) => Object.assign(new Error(msg), { retryable: false }), "bad2");
+    var arr = /* @__PURE__ */ __name222222222222((v, name = "items") => {
       if (!Array.isArray(v))
         throw bad2(`${name} must be an array`);
       return v;
     }, "arr");
-    var num = /* @__PURE__ */ __name22222222222((v) => {
+    var num = /* @__PURE__ */ __name222222222222((v) => {
       const n = Number(v);
       if (Number.isNaN(n))
         throw bad2(`not a number: ${JSON.stringify(v)}`);
       return n;
     }, "num");
-    var must = /* @__PURE__ */ __name22222222222((key, kind) => (p) => p[key] !== void 0 && (!kind || typeof p[key] === kind) ? [] : [`params.${key} is required`], "must");
-    var node = /* @__PURE__ */ __name22222222222((type, validate2, run, raw) => ({ type, validate: validate2, ...raw ? { raw } : {}, run: /* @__PURE__ */ __name2222222222(async (p, ctx, o) => ({ output: await run(p, ctx, o) }), "run") }), "node");
-    var perItem = /* @__PURE__ */ __name22222222222((tpl, item, index, ctx) => render2(tpl, { ...ctx, item, index }), "perItem");
+    var must = /* @__PURE__ */ __name222222222222((key, kind) => (p) => p[key] !== void 0 && (!kind || typeof p[key] === kind) ? [] : [`params.${key} is required`], "must");
+    var node = /* @__PURE__ */ __name222222222222((type, validate2, run, raw) => ({ type, validate: validate2, ...raw ? { raw } : {}, run: /* @__PURE__ */ __name22222222222(async (p, ctx, o) => ({ output: await run(p, ctx, o) }), "run") }), "node");
+    var perItem = /* @__PURE__ */ __name222222222222((tpl, item, index, ctx) => render2(tpl, { ...ctx, item, index }), "perItem");
     var DAY = 864e5;
     function addDate(d, unit, amount) {
       const x = new Date(d);
@@ -1083,8 +1105,9 @@ var require_data = __commonJS({
     __name222222222(addDate, "addDate");
     __name2222222222(addDate, "addDate");
     __name22222222222(addDate, "addDate");
+    __name222222222222(addDate, "addDate");
     function fmtDate(d, f) {
-      const p = /* @__PURE__ */ __name22222222222((n, l = 2) => String(n).padStart(l, "0"), "p");
+      const p = /* @__PURE__ */ __name222222222222((n, l = 2) => String(n).padStart(l, "0"), "p");
       const m = { YYYY: p(d.getUTCFullYear(), 4), MM: p(d.getUTCMonth() + 1), DD: p(d.getUTCDate()), HH: p(d.getUTCHours()), mm: p(d.getUTCMinutes()), ss: p(d.getUTCSeconds()) };
       return String(f).replace(/YYYY|MM|DD|HH|mm|ss/g, (t) => m[t]);
     }
@@ -1100,6 +1123,7 @@ var require_data = __commonJS({
     __name222222222(fmtDate, "fmtDate");
     __name2222222222(fmtDate, "fmtDate");
     __name22222222222(fmtDate, "fmtDate");
+    __name222222222222(fmtDate, "fmtDate");
     function stats(values) {
       const n = values.map(num);
       const sum = n.reduce((a, b) => a + b, 0);
@@ -1117,10 +1141,11 @@ var require_data = __commonJS({
     __name222222222(stats, "stats");
     __name2222222222(stats, "stats");
     __name22222222222(stats, "stats");
+    __name222222222222(stats, "stats");
     module.exports = [
       {
         type: "logic.switch",
-        validate: /* @__PURE__ */ __name2222222222((p) => Array.isArray(p.cases) && p.cases.length && p.cases.every((c) => c && typeof c.port === "string") ? [] : ["params.cases must be a list of { value, port }"], "validate"),
+        validate: /* @__PURE__ */ __name22222222222((p) => Array.isArray(p.cases) && p.cases.length && p.cases.every((c) => c && typeof c.port === "string") ? [] : ["params.cases must be a list of { value, port }"], "validate"),
         async run(p) {
           const hit = p.cases.find((c) => String(c.value) === String(p.value));
           const port = hit ? hit.port : p.default || "default";
@@ -1142,7 +1167,7 @@ var require_data = __commonJS({
       }, ["value"]),
       node("data.sort", must("items"), async (p) => {
         const items = [...arr(p.items)], dir = p.order === "desc" ? -1 : 1;
-        const key = /* @__PURE__ */ __name22222222222((x) => p.by ? get(x, p.by) : x, "key");
+        const key = /* @__PURE__ */ __name222222222222((x) => p.by ? get(x, p.by) : x, "key");
         items.sort((a, b) => {
           const x = key(a), y = key(b);
           return (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""))) * dir;
@@ -1167,7 +1192,7 @@ var require_data = __commonJS({
       node("data.aggregate", must("items"), async (p) => stats(arr(p.items).map((x) => p.field ? get(x, p.field) : x))),
       node("data.pick", must("from"), async (p) => {
         const keys = Array.isArray(p.keys) ? p.keys : String(p.keys || "").split(",").map((s) => s.trim()).filter(Boolean);
-        const one = /* @__PURE__ */ __name22222222222((o) => Object.fromEntries(keys.map((k) => [k, get(o, k)]).filter(([, v]) => v !== void 0)), "one");
+        const one = /* @__PURE__ */ __name222222222222((o) => Object.fromEntries(keys.map((k) => [k, get(o, k)]).filter(([, v]) => v !== void 0)), "one");
         return Array.isArray(p.from) ? { items: p.from.map(one) } : one(p.from);
       }),
       node("data.merge", must("objects"), async (p) => ({ ...arr(p.objects, "objects").reduce((a, o) => ({ ...a, ...o && typeof o === "object" ? o : {} }), {}) })),
@@ -1211,11 +1236,11 @@ var require_data = __commonJS({
       }),
       node("data.math", must("op"), async (p) => {
         const a = num(p.a), b = p.b === void 0 ? void 0 : num(p.b);
-        const r = { add: /* @__PURE__ */ __name2222222222(() => a + b, "add"), sub: /* @__PURE__ */ __name2222222222(() => a - b, "sub"), mul: /* @__PURE__ */ __name2222222222(() => a * b, "mul"), div: /* @__PURE__ */ __name2222222222(() => {
+        const r = { add: /* @__PURE__ */ __name22222222222(() => a + b, "add"), sub: /* @__PURE__ */ __name22222222222(() => a - b, "sub"), mul: /* @__PURE__ */ __name22222222222(() => a * b, "mul"), div: /* @__PURE__ */ __name22222222222(() => {
           if (b === 0)
             throw bad2("division by zero");
           return a / b;
-        }, "div"), mod: /* @__PURE__ */ __name2222222222(() => a % b, "mod"), pow: /* @__PURE__ */ __name2222222222(() => a ** b, "pow"), round: /* @__PURE__ */ __name2222222222(() => Math.round(a * 10 ** (b || 0)) / 10 ** (b || 0), "round"), floor: /* @__PURE__ */ __name2222222222(() => Math.floor(a), "floor"), ceil: /* @__PURE__ */ __name2222222222(() => Math.ceil(a), "ceil"), abs: /* @__PURE__ */ __name2222222222(() => Math.abs(a), "abs"), min: /* @__PURE__ */ __name2222222222(() => Math.min(a, b), "min"), max: /* @__PURE__ */ __name2222222222(() => Math.max(a, b), "max") }[p.op];
+        }, "div"), mod: /* @__PURE__ */ __name22222222222(() => a % b, "mod"), pow: /* @__PURE__ */ __name22222222222(() => a ** b, "pow"), round: /* @__PURE__ */ __name22222222222(() => Math.round(a * 10 ** (b || 0)) / 10 ** (b || 0), "round"), floor: /* @__PURE__ */ __name22222222222(() => Math.floor(a), "floor"), ceil: /* @__PURE__ */ __name22222222222(() => Math.ceil(a), "ceil"), abs: /* @__PURE__ */ __name22222222222(() => Math.abs(a), "abs"), min: /* @__PURE__ */ __name22222222222(() => Math.min(a, b), "min"), max: /* @__PURE__ */ __name22222222222(() => Math.max(a, b), "max") }[p.op];
         if (!r)
           throw bad2(`unknown math op "${p.op}"`);
         return { result: r() };
@@ -1268,8 +1293,8 @@ var require_data = __commonJS({
       }),
       node("data.encode", must("op"), async (p) => {
         const s = String(p.text ?? "");
-        const b64 = /* @__PURE__ */ __name22222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(str))), "b64");
-        const unb64 = /* @__PURE__ */ __name22222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "base64").toString("utf8") : decodeURIComponent(escape(atob(str))), "unb64");
+        const b64 = /* @__PURE__ */ __name222222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(str))), "b64");
+        const unb64 = /* @__PURE__ */ __name222222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "base64").toString("utf8") : decodeURIComponent(escape(atob(str))), "unb64");
         switch (p.op) {
           case "base64":
             return { text: b64(s) };
@@ -1285,8 +1310,8 @@ var require_data = __commonJS({
       }),
       node("data.htmlTable", must("items"), async (p) => {
         const items = arr(p.items);
-        const esc = /* @__PURE__ */ __name22222222222((v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), "esc");
-        const cell = /* @__PURE__ */ __name22222222222((v) => v !== null && typeof v === "object" ? JSON.stringify(v) : v, "cell");
+        const esc = /* @__PURE__ */ __name222222222222((v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), "esc");
+        const cell = /* @__PURE__ */ __name222222222222((v) => v !== null && typeof v === "object" ? JSON.stringify(v) : v, "cell");
         let cols = Array.isArray(p.columns) ? p.columns : typeof p.columns === "string" && p.columns.trim() ? p.columns.split(",") : null;
         cols = (cols || [...new Set(items.flatMap((i) => i && typeof i === "object" ? Object.keys(i) : []))]).map((c) => String(c).trim()).filter(Boolean);
         const dir = p.rtl ? ' dir="rtl"' : "";
@@ -1359,7 +1384,7 @@ var require_data = __commonJS({
           const items = arr(p.items);
           let cols = Array.isArray(p.columns) ? p.columns : typeof p.columns === "string" && p.columns.trim() ? p.columns.split(",") : [...new Set(items.flatMap((i) => i && typeof i === "object" ? Object.keys(i) : []))];
           cols = cols.map((c) => String(c).trim()).filter(Boolean);
-          const cell = /* @__PURE__ */ __name22222222222((v) => {
+          const cell = /* @__PURE__ */ __name222222222222((v) => {
             let t = v === null || v === void 0 ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
             if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t))
               t = "'" + t;
@@ -1417,6 +1442,7 @@ var require_netguard = __commonJS({
     __name222222222(isPrivateHost, "isPrivateHost");
     __name2222222222(isPrivateHost, "isPrivateHost");
     __name22222222222(isPrivateHost, "isPrivateHost");
+    __name222222222222(isPrivateHost, "isPrivateHost");
     function checkUrl(urlStr, allowPrivate) {
       let u;
       try {
@@ -1450,6 +1476,7 @@ var require_netguard = __commonJS({
     __name222222222(checkUrl, "checkUrl");
     __name2222222222(checkUrl, "checkUrl");
     __name22222222222(checkUrl, "checkUrl");
+    __name222222222222(checkUrl, "checkUrl");
     module.exports = { isPrivateHost, checkUrl };
   }
 });
@@ -1497,6 +1524,7 @@ var require_http = __commonJS({
     __name222222222(guardedFetch, "guardedFetch");
     __name2222222222(guardedFetch, "guardedFetch");
     __name22222222222(guardedFetch, "guardedFetch");
+    __name222222222222(guardedFetch, "guardedFetch");
     function parseBody(res, text) {
       const ct = res.headers.get("content-type") || "";
       if (ct.includes("json") && text) {
@@ -1519,6 +1547,7 @@ var require_http = __commonJS({
     __name222222222(parseBody, "parseBody");
     __name2222222222(parseBody, "parseBody");
     __name22222222222(parseBody, "parseBody");
+    __name222222222222(parseBody, "parseBody");
     function statusError(status, body) {
       const e = new Error(`HTTP ${status}`);
       e.retryable = status >= 500 || status === 429 || status === 408;
@@ -1537,6 +1566,7 @@ var require_http = __commonJS({
     __name222222222(statusError, "statusError");
     __name2222222222(statusError, "statusError");
     __name22222222222(statusError, "statusError");
+    __name222222222222(statusError, "statusError");
     module.exports = {
       type: "http.request",
       validate(p) {
@@ -1576,10 +1606,10 @@ var require_services = __commonJS({
   "src/connectors/services.js"(exports, module) {
     "use strict";
     var { guardedFetch, parseBody, statusError } = require_http();
-    var bad2 = /* @__PURE__ */ __name22222222222((msg) => Object.assign(new Error(msg), { retryable: false }), "bad2");
-    var need = /* @__PURE__ */ __name22222222222((...keys) => (p) => keys.filter((k) => p[k] === void 0 || p[k] === null || p[k] === "").map((k) => `params.${k} is required`), "need");
-    var q = /* @__PURE__ */ __name22222222222((o) => Object.entries(o).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&"), "q");
-    var basic = /* @__PURE__ */ __name22222222222((u, pw) => `Basic ${typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(`${u}:${pw}`).toString("base64") : btoa(`${u}:${pw}`)}`, "basic");
+    var bad2 = /* @__PURE__ */ __name222222222222((msg) => Object.assign(new Error(msg), { retryable: false }), "bad2");
+    var need = /* @__PURE__ */ __name222222222222((...keys) => (p) => keys.filter((k) => p[k] === void 0 || p[k] === null || p[k] === "").map((k) => `params.${k} is required`), "need");
+    var q = /* @__PURE__ */ __name222222222222((o) => Object.entries(o).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&"), "q");
+    var basic = /* @__PURE__ */ __name222222222222((u, pw) => `Basic ${typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(`${u}:${pw}`).toString("base64") : btoa(`${u}:${pw}`)}`, "basic");
     function api(type, required, build, shape = (body, res) => ({ status: res.status, body })) {
       return {
         type,
@@ -1617,7 +1647,8 @@ var require_services = __commonJS({
     __name222222222(api, "api");
     __name2222222222(api, "api");
     __name22222222222(api, "api");
-    var root = /* @__PURE__ */ __name22222222222((p, dflt) => String(p.baseUrl || dflt).replace(/\/+$/, ""), "root");
+    __name222222222222(api, "api");
+    var root = /* @__PURE__ */ __name222222222222((p, dflt) => String(p.baseUrl || dflt).replace(/\/+$/, ""), "root");
     var gcache = /* @__PURE__ */ new Map();
     async function googleToken(p, { signal, allowPrivate }) {
       if (p.token)
@@ -1647,12 +1678,13 @@ var require_services = __commonJS({
     __name222222222(googleToken, "googleToken");
     __name2222222222(googleToken, "googleToken");
     __name22222222222(googleToken, "googleToken");
-    var google = /* @__PURE__ */ __name22222222222((type, required, build, shape) => {
+    __name222222222222(googleToken, "googleToken");
+    var google = /* @__PURE__ */ __name222222222222((type, required, build, shape) => {
       const base = api(type, required, build, shape);
       return {
         ...base,
-        validate: /* @__PURE__ */ __name2222222222((p) => [...need(...required)(p), ...p.token || p.clientId && p.clientSecret && p.refreshToken ? [] : ["params.token, or params.clientId + clientSecret + refreshToken, is required"]], "validate"),
-        run: /* @__PURE__ */ __name2222222222(async (p, ctx, o) => base.run({ ...p, token: await googleToken(p, o) }, ctx, o), "run")
+        validate: /* @__PURE__ */ __name22222222222((p) => [...need(...required)(p), ...p.token || p.clientId && p.clientSecret && p.refreshToken ? [] : ["params.token, or params.clientId + clientSecret + refreshToken, is required"]], "validate"),
+        run: /* @__PURE__ */ __name22222222222(async (p, ctx, o) => base.run({ ...p, token: await googleToken(p, o) }, ctx, o), "run")
       };
     }, "google");
     module.exports = [
@@ -1693,9 +1725,9 @@ var require_services = __commonJS({
       google("gmail.send", ["to", "subject"], (p) => {
         if (p.text === void 0 && !p.html)
           throw bad2("params.text or params.html is required");
-        const b64 = /* @__PURE__ */ __name22222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(str))), "b64");
-        const url64 = /* @__PURE__ */ __name22222222222((str) => b64(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "url64");
-        const clean = /* @__PURE__ */ __name22222222222((v) => String(v).replace(/[\r\n]+/g, " "), "clean");
+        const b64 = /* @__PURE__ */ __name222222222222((str) => typeof Buffer !== "undefined" && Buffer.from ? Buffer.from(str, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(str))), "b64");
+        const url64 = /* @__PURE__ */ __name222222222222((str) => b64(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "url64");
+        const clean = /* @__PURE__ */ __name222222222222((v) => String(v).replace(/[\r\n]+/g, " "), "clean");
         const to = (Array.isArray(p.to) ? p.to : String(p.to).split(",")).map((x) => clean(x).trim()).filter(Boolean);
         if (!to.length)
           throw bad2("no recipients");
@@ -1704,7 +1736,7 @@ var require_services = __commonJS({
         if (p.html) {
           const bnd = "sx" + Math.random().toString(36).slice(2, 12);
           head.push(`Content-Type: multipart/alternative; boundary="${bnd}"`);
-          const part = /* @__PURE__ */ __name22222222222((t, c) => `--${bnd}\r
+          const part = /* @__PURE__ */ __name222222222222((t, c) => `--${bnd}\r
 Content-Type: ${t}; charset=UTF-8\r
 Content-Transfer-Encoding: base64\r
 \r
@@ -1731,7 +1763,7 @@ ${b64(c).replace(/.{76}/g, "<script>\r\n")}\r
           const { res, text } = await guardedFetch(p.url, { method: "GET", headers: { accept: "application/rss+xml, application/atom+xml, text/xml" } }, { signal, allowPrivate });
           if (!res.ok)
             throw statusError(res.status, text.slice(0, 300));
-          const tag = /* @__PURE__ */ __name22222222222((s, t) => {
+          const tag = /* @__PURE__ */ __name222222222222((s, t) => {
             const m = s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i"));
             return m ? m[1].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim() : "";
           }, "tag");
@@ -1785,7 +1817,7 @@ var require_smtp = __commonJS({
     var net = require_empty();
     var tls = require_empty();
     var crypto2 = require_crypto();
-    var bad2 = /* @__PURE__ */ __name22222222222((s) => /[\r\n]/.test(String(s)), "bad2");
+    var bad2 = /* @__PURE__ */ __name222222222222((s) => /[\r\n]/.test(String(s)), "bad2");
     function perr(msg, retryable) {
       const e = new Error(msg);
       e.retryable = retryable;
@@ -1803,14 +1835,15 @@ var require_smtp = __commonJS({
     __name222222222(perr, "perr");
     __name2222222222(perr, "perr");
     __name22222222222(perr, "perr");
-    var addrOf = /* @__PURE__ */ __name22222222222((s) => {
+    __name222222222222(perr, "perr");
+    var addrOf = /* @__PURE__ */ __name222222222222((s) => {
       const m = String(s).match(/<([^<>]+)>/);
       return (m ? m[1] : String(s)).trim();
     }, "addrOf");
-    var isAddr = /* @__PURE__ */ __name22222222222((a) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a) || /^[^\s@<>]+@localhost$/.test(a), "isAddr");
-    var b64 = /* @__PURE__ */ __name22222222222((s) => Buffer.from(s, "utf8").toString("base64"), "b64");
-    var enc3 = /* @__PURE__ */ __name22222222222((s) => /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`, "enc3");
-    var wrap76 = /* @__PURE__ */ __name22222222222((s) => s.replace(/(.{76})/g, "$1\r\n"), "wrap76");
+    var isAddr = /* @__PURE__ */ __name222222222222((a) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a) || /^[^\s@<>]+@localhost$/.test(a), "isAddr");
+    var b64 = /* @__PURE__ */ __name222222222222((s) => Buffer.from(s, "utf8").toString("base64"), "b64");
+    var enc3 = /* @__PURE__ */ __name222222222222((s) => /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`, "enc3");
+    var wrap76 = /* @__PURE__ */ __name222222222222((s) => s.replace(/(.{76})/g, "$1\r\n"), "wrap76");
     function buildMessage({ from, to, subject, text, html, date = /* @__PURE__ */ new Date(), messageId }) {
       for (const [k, v] of [["from", from], ["subject", subject], ...to.map((t) => ["to", t])])
         if (bad2(v))
@@ -1821,7 +1854,7 @@ var require_smtp = __commonJS({
       if (html) {
         const bnd = "sx" + crypto2.randomBytes(8).toString("hex");
         h.push(`Content-Type: multipart/alternative; boundary="${bnd}"`);
-        const part = /* @__PURE__ */ __name22222222222((type, content) => `--${bnd}\r
+        const part = /* @__PURE__ */ __name222222222222((type, content) => `--${bnd}\r
 Content-Type: ${type}; charset=utf-8\r
 Content-Transfer-Encoding: base64\r
 \r
@@ -1847,7 +1880,8 @@ ${wrap76(b64(content))}\r
     __name222222222(buildMessage, "buildMessage");
     __name2222222222(buildMessage, "buildMessage");
     __name22222222222(buildMessage, "buildMessage");
-    var Conn = /* @__PURE__ */ __name22222222222(class {
+    __name222222222222(buildMessage, "buildMessage");
+    var Conn = /* @__PURE__ */ __name222222222222(class {
       constructor(socket) {
         this.s = socket;
         this.buf = "";
@@ -1925,6 +1959,7 @@ ${wrap76(b64(content))}\r
     __name222222222(isLoopback, "isLoopback");
     __name2222222222(isLoopback, "isLoopback");
     __name22222222222(isLoopback, "isLoopback");
+    __name222222222222(isLoopback, "isLoopback");
     async function sendMail(o) {
       const { host, port = 587, secure = false, user, pass, from, to, raw, timeoutMs = 2e4, hostname = "sentrix.local", requireTls = false, rejectUnauthorized = true } = o;
       const envFrom = addrOf(from), rcpts = to.map(addrOf);
@@ -1937,7 +1972,7 @@ ${wrap76(b64(content))}\r
         const t = setTimeout(() => {
           reject(perr("SMTP connect timeout", true));
         }, timeoutMs);
-        const done = /* @__PURE__ */ __name22222222222((s2) => {
+        const done = /* @__PURE__ */ __name222222222222((s2) => {
           clearTimeout(t);
           resolve(s2);
         }, "done");
@@ -2017,6 +2052,7 @@ ${wrap76(b64(content))}\r
     __name222222222(sendMail, "sendMail");
     __name2222222222(sendMail, "sendMail");
     __name22222222222(sendMail, "sendMail");
+    __name222222222222(sendMail, "sendMail");
     module.exports = {
       type: "email.smtp",
       buildMessage,
@@ -2066,12 +2102,12 @@ var require_agent = __commonJS({
   "src/connectors/agent.js"(exports, module) {
     "use strict";
     var { guardedFetch, parseBody } = require_http();
-    var bad2 = /* @__PURE__ */ __name22222222222((m) => Object.assign(new Error(m), { retryable: false }), "bad2");
+    var bad2 = /* @__PURE__ */ __name222222222222((m) => Object.assign(new Error(m), { retryable: false }), "bad2");
     var PROVIDERS = ["anthropic", "openai", "ollama", "openai-compatible"];
     var TOOLS = ["http", "workflow", "db", "search"];
     var SEARCH = ["brave", "tavily", "serpapi"];
-    var list = /* @__PURE__ */ __name22222222222((v) => Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : [], "list");
-    var clip = /* @__PURE__ */ __name22222222222((v, n) => {
+    var list = /* @__PURE__ */ __name222222222222((v) => Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : [], "list");
+    var clip = /* @__PURE__ */ __name222222222222((v, n) => {
       let s;
       try {
         s = typeof v === "string" ? v : JSON.stringify(v);
@@ -2082,7 +2118,7 @@ var require_agent = __commonJS({
         return "";
       return s.length > n ? s.slice(0, n) + "...[truncated]" : s;
     }, "clip");
-    var q = /* @__PURE__ */ __name22222222222((o) => Object.entries(o).filter(([, v]) => v !== void 0 && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&"), "q");
+    var q = /* @__PURE__ */ __name222222222222((o) => Object.entries(o).filter(([, v]) => v !== void 0 && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&"), "q");
     function urlAllowed(url, prefixes) {
       let u;
       try {
@@ -2113,6 +2149,7 @@ var require_agent = __commonJS({
     __name222222222(urlAllowed, "urlAllowed");
     __name2222222222(urlAllowed, "urlAllowed");
     __name22222222222(urlAllowed, "urlAllowed");
+    __name222222222222(urlAllowed, "urlAllowed");
     async function post(url, headers, body, o) {
       const { res, text } = await guardedFetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", ...headers }, body: JSON.stringify(body) }, { signal: o.signal, allowPrivate: o.allowPrivate });
       const j = parseBody(res, text);
@@ -2138,6 +2175,7 @@ var require_agent = __commonJS({
     __name222222222(post, "post");
     __name2222222222(post, "post");
     __name22222222222(post, "post");
+    __name222222222222(post, "post");
     async function callAnthropic(p, st, tools, o) {
       const base = String(p.baseUrl || "https://api.anthropic.com").replace(/\/+$/, "");
       const body = { model: p.model || "claude-sonnet-5-5", max_tokens: Number(p.maxTokens) || 1024, messages: st.messages };
@@ -2161,6 +2199,7 @@ var require_agent = __commonJS({
     __name222222222(callAnthropic, "callAnthropic");
     __name2222222222(callAnthropic, "callAnthropic");
     __name22222222222(callAnthropic, "callAnthropic");
+    __name222222222222(callAnthropic, "callAnthropic");
     async function callOpenAI(p, st, tools, o) {
       let base = String(p.baseUrl || (p.provider === "ollama" ? "http://localhost:11434" : "https://api.openai.com/v1")).replace(/\/+$/, "");
       if (p.provider === "ollama" && !/\/v1$/.test(base))
@@ -2194,10 +2233,11 @@ var require_agent = __commonJS({
     __name222222222(callOpenAI, "callOpenAI");
     __name2222222222(callOpenAI, "callOpenAI");
     __name22222222222(callOpenAI, "callOpenAI");
-    var callModel = /* @__PURE__ */ __name22222222222((p, st, tools, o) => (p.provider === "anthropic" ? callAnthropic : callOpenAI)(p, st, tools, o), "callModel");
-    var resultMessages = /* @__PURE__ */ __name22222222222((provider, calls, results) => provider === "anthropic" ? [{ role: "user", content: calls.map((c, i) => ({ type: "tool_result", tool_use_id: c.id, content: results[i].content, ...results[i].isError ? { is_error: true } : {} })) }] : calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: results[i].content })), "resultMessages");
+    __name222222222222(callOpenAI, "callOpenAI");
+    var callModel = /* @__PURE__ */ __name222222222222((p, st, tools, o) => (p.provider === "anthropic" ? callAnthropic : callOpenAI)(p, st, tools, o), "callModel");
+    var resultMessages = /* @__PURE__ */ __name222222222222((provider, calls, results) => provider === "anthropic" ? [{ role: "user", content: calls.map((c, i) => ({ type: "tool_result", tool_use_id: c.id, content: results[i].content, ...results[i].isError ? { is_error: true } : {} })) }] : calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: results[i].content })), "resultMessages");
     async function search(p, query, count, o) {
-      const key = p.searchKey, n = Math.min(10, Math.max(1, Number(count) || 5)), root = /* @__PURE__ */ __name22222222222((d) => String(p.searchUrl || d).replace(/\/+$/, ""), "root");
+      const key = p.searchKey, n = Math.min(10, Math.max(1, Number(count) || 5)), root = /* @__PURE__ */ __name222222222222((d) => String(p.searchUrl || d).replace(/\/+$/, ""), "root");
       let req;
       if (p.searchProvider === "brave")
         req = { url: `${root("https://api.search.brave.com")}/res/v1/web/search?${q({ q: query, count: n })}`, headers: { "x-subscription-token": key, accept: "application/json" } };
@@ -2224,9 +2264,10 @@ var require_agent = __commonJS({
     __name222222222(search, "search");
     __name2222222222(search, "search");
     __name22222222222(search, "search");
+    __name222222222222(search, "search");
     function buildTools(p, ctx, o) {
       const T = /* @__PURE__ */ new Map(), on = new Set(Array.isArray(p.tools) ? p.tools : []);
-      const add = /* @__PURE__ */ __name22222222222((name, description, schema, sensitive, run) => T.set(name, { name, description, schema, sensitive, run }), "add");
+      const add = /* @__PURE__ */ __name222222222222((name, description, schema, sensitive, run) => T.set(name, { name, description, schema, sensitive, run }), "add");
       if (on.has("http")) {
         const allow = list(p.httpAllow);
         add(
@@ -2268,12 +2309,12 @@ var require_agent = __commonJS({
       }
       if (on.has("db")) {
         const cols = list(p.dbCollections), write = p.dbMode !== "read";
-        const rec = /* @__PURE__ */ __name22222222222(() => {
+        const rec = /* @__PURE__ */ __name222222222222(() => {
           if (!o.engine || !o.engine.records)
             throw bad2("database tools are not available in this environment");
           return o.engine.records;
         }, "rec");
-        const col = /* @__PURE__ */ __name22222222222((a) => {
+        const col = /* @__PURE__ */ __name222222222222((a) => {
           const c = String(a.collection || "");
           if (cols.length && !cols.includes(c))
             throw bad2("collection not allowed. Allowed: " + cols.join(", "));
@@ -2303,6 +2344,7 @@ var require_agent = __commonJS({
     __name222222222(buildTools, "buildTools");
     __name2222222222(buildTools, "buildTools");
     __name22222222222(buildTools, "buildTools");
+    __name222222222222(buildTools, "buildTools");
     module.exports = {
       type: "ai.agent",
       defaultTimeoutMs: 18e4,
@@ -2342,8 +2384,8 @@ var require_agent = __commonJS({
         const tools = buildTools(p, ctx, o), defs = [...tools.values()];
         const maxSteps = Math.min(20, Math.max(1, Number(p.maxSteps) || 8)), approval = p.approval || "sensitive";
         const st = o.resume ? o.resume.state : { messages: [{ role: "user", content: String(p.prompt) }], usage: { in: 0, out: 0 }, trace: [], iter: 0, pending: null, text: "" };
-        const needsApproval = /* @__PURE__ */ __name22222222222((c) => approval === "always" || approval === "sensitive" && !!tools.get(c.name) && tools.get(c.name).sensitive(c.args || {}), "needsApproval");
-        const exec = /* @__PURE__ */ __name22222222222(async (c) => {
+        const needsApproval = /* @__PURE__ */ __name222222222222((c) => approval === "always" || approval === "sensitive" && !!tools.get(c.name) && tools.get(c.name).sensitive(c.args || {}), "needsApproval");
+        const exec = /* @__PURE__ */ __name222222222222(async (c) => {
           const t = tools.get(c.name);
           if (!t)
             return { content: `Error: unknown tool "${c.name}"`, isError: true };
@@ -2353,12 +2395,12 @@ var require_agent = __commonJS({
             return { content: "Error: " + clip(String(e && e.message || e), 500), isError: true };
           }
         }, "exec");
-        const record = /* @__PURE__ */ __name22222222222((c, r, how) => {
+        const record = /* @__PURE__ */ __name222222222222((c, r, how) => {
           st.pending.results.push(r);
           st.trace.push({ tool: c.name, args: clip(c.args, 300), result: clip(r.content, 300), ...r.isError ? { error: true } : {}, ...how ? { approval: how } : {} });
           st.pending.idx++;
         }, "record");
-        const finish2 = /* @__PURE__ */ __name22222222222((stopReason) => ({ output: { text: st.text, stopReason, steps: st.iter, usage: { inputTokens: st.usage.in, outputTokens: st.usage.out }, toolCalls: st.trace } }), "finish2");
+        const finish2 = /* @__PURE__ */ __name222222222222((stopReason) => ({ output: { text: st.text, stopReason, steps: st.iter, usage: { inputTokens: st.usage.in, outputTokens: st.usage.out }, toolCalls: st.trace } }), "finish2");
         if (o.resume) {
           const c = st.pending.calls[st.pending.idx], d = o.resume.decision;
           if (d.decision === "approved")
@@ -2433,6 +2475,7 @@ var require_connectors = __commonJS({
     __name222222222(createRegistry, "createRegistry");
     __name2222222222(createRegistry, "createRegistry");
     __name22222222222(createRegistry, "createRegistry");
+    __name222222222222(createRegistry, "createRegistry");
     module.exports = { createRegistry };
   }
 });
@@ -2441,7 +2484,7 @@ var require_store = __commonJS({
     "use strict";
     var fs = require_empty();
     var path = require_empty();
-    var Store = /* @__PURE__ */ __name22222222222(class {
+    var Store = /* @__PURE__ */ __name222222222222(class {
       constructor(file) {
         this.file = file || null;
         this.data = { workflows: {}, runs: [] };
@@ -2485,7 +2528,7 @@ var require_engine = __commonJS({
     var { createRegistry } = require_connectors();
     var { Store } = require_store();
     var MAX_RUNS2 = 1e3;
-    var Engine2 = /* @__PURE__ */ __name22222222222(class {
+    var Engine2 = /* @__PURE__ */ __name222222222222(class {
       constructor(opts = {}) {
         this.store = opts.store || new Store(opts.file);
         this.registry = opts.registry || createRegistry();
@@ -2765,7 +2808,7 @@ var require_engine = __commonJS({
         const done = (noSlot ? Promise.resolve() : this.slot()).then(async () => {
           try {
             run.startedAt = (/* @__PURE__ */ new Date()).toISOString();
-            await execute({ run, graph: v.graph, startNodeId: trig.id, registry: this.registry, dryRun, engine: this, depth, secrets: this.secrets, smtp: this.smtp, sleep: this.sleep, allowPrivate: this.allowPrivate, prior, agentResume, onUpdate: /* @__PURE__ */ __name2222222222(() => this.store.save(), "onUpdate") });
+            await execute({ run, graph: v.graph, startNodeId: trig.id, registry: this.registry, dryRun, engine: this, depth, secrets: this.secrets, smtp: this.smtp, sleep: this.sleep, allowPrivate: this.allowPrivate, prior, agentResume, onUpdate: /* @__PURE__ */ __name22222222222(() => this.store.save(), "onUpdate") });
           } catch (e) {
             run.status = "failed";
             run.error = String(e.message);
@@ -2893,8 +2936,8 @@ var require_engine = __commonJS({
         const since = Date.now() - days * 864e5;
         const runs = this.store.data.runs.filter((r) => !r.dryRun && Date.parse(r.startedAt) >= since && (!workflowId || r.workflowId === workflowId));
         const done = runs.filter((r) => r.status === "succeeded" || r.status === "failed");
-        const count = /* @__PURE__ */ __name22222222222((st) => runs.filter((r) => r.status === st).length, "count");
-        const avg = /* @__PURE__ */ __name22222222222((a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null, "avg");
+        const count = /* @__PURE__ */ __name222222222222((st) => runs.filter((r) => r.status === st).length, "count");
+        const avg = /* @__PURE__ */ __name222222222222((a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null, "avg");
         const durs = done.map((r) => r.durationMs).filter((x) => typeof x === "number").sort((a, b) => a - b);
         const byWf = {};
         for (const r of runs) {
@@ -2969,7 +3012,7 @@ var require_engine = __commonJS({
       }
       /** Run history as CSV text (one row per run), same filters as listRuns. */
       runsCsv(filters = {}) {
-        const q = /* @__PURE__ */ __name22222222222((v) => {
+        const q = /* @__PURE__ */ __name222222222222((v) => {
           const t = v === void 0 || v === null ? "" : String(v);
           return /[",\n\r]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : "") + t.replace(/"/g, '""') + '"' : t;
         }, "q");
@@ -3000,6 +3043,7 @@ var require_engine = __commonJS({
     __name222222222(httpError, "httpError");
     __name2222222222(httpError, "httpError");
     __name22222222222(httpError, "httpError");
+    __name222222222222(httpError, "httpError");
     module.exports = { Engine: Engine2, httpError };
   }
 });
@@ -3007,7 +3051,7 @@ var require_scheduler = __commonJS({
   "src/scheduler.js"(exports, module) {
     "use strict";
     var cron = require_cron();
-    var Scheduler2 = /* @__PURE__ */ __name22222222222(class {
+    var Scheduler2 = /* @__PURE__ */ __name222222222222(class {
       constructor(engine, opts = {}) {
         this.engine = engine;
         this.fired = /* @__PURE__ */ new Set();
@@ -3075,9 +3119,9 @@ var require_scheduler = __commonJS({
 var require_templates = __commonJS({
   "src/templates.js"(exports, module) {
     "use strict";
-    var T = /* @__PURE__ */ __name22222222222((id, x = 20, y = 20) => ({ id, type: "trigger.manual", ui: { x, y } }), "T");
-    var N = /* @__PURE__ */ __name22222222222((id, type, params, x, y, extra = {}) => ({ id, type, params, ui: { x, y }, ...extra }), "N");
-    var E = /* @__PURE__ */ __name22222222222((from, to, port) => ({ from, to, ...port ? { port } : {} }), "E");
+    var T = /* @__PURE__ */ __name222222222222((id, x = 20, y = 20) => ({ id, type: "trigger.manual", ui: { x, y } }), "T");
+    var N = /* @__PURE__ */ __name222222222222((id, type, params, x, y, extra = {}) => ({ id, type, params, ui: { x, y }, ...extra }), "N");
+    var E = /* @__PURE__ */ __name222222222222((from, to, port) => ({ from, to, ...port ? { port } : {} }), "E");
     var TEMPLATES = [
       {
         id: "webhook-to-slack",
@@ -3319,8 +3363,8 @@ var require_templates = __commonJS({
         graph: { nodes: [N("tick", "trigger.cron", { cron: "0 * * * *" }, 20, 40), N("get", "http.request", { method: "GET", url: "https://example.com/status.json" }, 200, 40, { retry: { max: 2, backoffMs: 1e3 } }), N("say", "slack.webhook", { url: "{{secrets.SLACK_URL}}", text: "Status: {{nodes.get.output.status}}" }, 410, 40)], edges: [E("tick", "get"), E("get", "say")] }
       }
     ];
-    var list = /* @__PURE__ */ __name22222222222(() => TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category, description: t.description, needs: t.needs, nodes: t.graph.nodes.length, runnable: t.runnable })), "list");
-    var get = /* @__PURE__ */ __name22222222222((id) => TEMPLATES.find((t) => t.id === id), "get");
+    var list = /* @__PURE__ */ __name222222222222(() => TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category, description: t.description, needs: t.needs, nodes: t.graph.nodes.length, runnable: t.runnable })), "list");
+    var get = /* @__PURE__ */ __name222222222222((id) => TEMPLATES.find((t) => t.id === id), "get");
     module.exports = { TEMPLATES, list, get };
   }
 });
@@ -3392,6 +3436,7 @@ var require_explain = __commonJS({
     __name222222222(explainRun, "explainRun");
     __name2222222222(explainRun, "explainRun");
     __name22222222222(explainRun, "explainRun");
+    __name222222222222(explainRun, "explainRun");
     module.exports = { explainRun };
   }
 });
@@ -3457,7 +3502,7 @@ var require_nodehelp = __commonJS({
       ["flow.call", "Runs another workflow (by name or id) with a payload and returns its result.", "\u0628\u064A\u0634\u063A\u0651\u0644 \u0623\u062A\u0645\u062A\u0629 \u062A\u0627\u0646\u064A\u0629 (\u0628\u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0640ID) \u0628\u0628\u064A\u0627\u0646\u0627\u062A \u0648\u064A\u0631\u062C\u0651\u0639 \u0646\u062A\u064A\u062C\u062A\u0647\u0627.", "result of the other workflow"]
     ];
     var HELP = Object.fromEntries(D.map(([type, en, ar, out]) => [type, { type, en, ar, out }]));
-    module.exports = { HELP, list: /* @__PURE__ */ __name2222222222(() => D.map(([type]) => HELP[type]), "list") };
+    module.exports = { HELP, list: /* @__PURE__ */ __name22222222222(() => D.map(([type]) => HELP[type]), "list") };
   }
 });
 var require_api = __commonJS({
@@ -3465,7 +3510,7 @@ var require_api = __commonJS({
     "use strict";
     async function handleApi2(engine, m, seg, query, readJson, actor = "api") {
       const wait = query.get("wait") !== "0";
-      const finish2 = /* @__PURE__ */ __name22222222222(async (run, done) => {
+      const finish2 = /* @__PURE__ */ __name222222222222(async (run, done) => {
         if (wait)
           await done;
         return { status: wait ? 200 : 202, body: run };
@@ -3616,6 +3661,7 @@ var require_api = __commonJS({
     __name222222222(handleApi2, "handleApi2");
     __name2222222222(handleApi2, "handleApi2");
     __name22222222222(handleApi2, "handleApi2");
+    __name222222222222(handleApi2, "handleApi2");
     module.exports = { handleApi: handleApi2 };
   }
 });
@@ -3937,6 +3983,22 @@ function hookBox(w,id,out){const hs=w.graph.nodes.filter(n=>n.type==='trigger.we
   const curl=\`curl -X \${m} '\${url}?wait=1' -H 'content-type: application/json' -d '\${body.value.replace(/\\s+/g,' ')}'\`;const cp=el('pre',{},curl);body.onchange=()=>{cp.textContent=\`curl -X \${m} '\${url}?wait=1' -H 'content-type: application/json' -d '\${body.value.replace(/\\s+/g,' ')}'\`};
   const res=el('pre',{style:'display:none'});
   return el('div',{class:'card',style:'margin-bottom:8px'},el('div',{},el('b',{},m+' '),url),el('div',{class:'mut'},w.active?'Active: this URL accepts calls.':'Not active yet: press Activate first, otherwise the URL answers 404.'+(n.params.secret?' ':'')),n.params.secret?el('div',{class:'mut'},'Signed: calls need the x-sentrix-signature header, so the test button below will be rejected. Use your own client.'):'',body,cp,el('div',{class:'row',style:'margin-top:6px'},el('button',{class:'g',onclick:async()=>{res.style.display='';try{const r=await fetch(url+'?wait=1',{method:m,headers:{'content-type':'application/json'},body:m==='GET'?undefined:body.value});res.textContent=r.status+' '+(await r.text())}catch(e){res.textContent=T('Could not reach the URL: '+e.message)}}},'Send test'),el('button',{class:'g',onclick:()=>navigator.clipboard&&navigator.clipboard.writeText(cp.textContent)},'Copy curl')),res)}))}
+/* After a manual run: put the run in the list, refresh the sidebar's last-run line, and bring the result
+   into view. Before this, pressing Run rendered the run below Recent runs and Version history and refreshed
+   neither the list nor the sidebar, so the page looked unchanged and the evidence was a scroll away. */
+function afterRun(r,out,graph){
+  try{
+    const rb=$('#runs');
+    if(rb){
+      const n=Array.isArray(r.steps)?r.steps.length:(r.steps||0);
+      const row=el('div',{class:'row wf',onclick:async()=>showRun(await api('GET','/api/runs/'+r.id),out,graph)},el('span',{class:'pill '+r.status},r.status),r.source||'manual',el('span',{class:'mut'},new Date(r.startedAt||Date.now()).toLocaleString()+' \xB7 '+n+' steps'));
+      const keep=rb.textContent==='No runs yet.'?[]:[...rb.children];
+      rb.replaceChildren(row,...keep);
+    }
+    loadList();
+    out.scrollIntoView({block:'start'});
+  }catch(e){}
+}
 async function open(id){cur=id;loadList();const w=await api('GET','/api/workflows/'+id);const{runs}=await api('GET','/api/runs?workflowId='+id+'&limit=15');const D=$('#detail');D.className='card';D.replaceChildren();
  const EDW=el('div'),ED={get:null};const pl=el('textarea',{style:'min-height:60px'});pl.value=(()=>{try{return localStorage.getItem('sx-pl-'+id)||'{}'}catch{return'{}'}})();const msg=el('div',{class:'mut'});const out=el('div');
  const say=(t,bad)=>{msg.textContent=T(t);msg.style.color=bad?'var(--bad)':'var(--ok)'};ED.get=visualEditor(w.graph,EDW,say);
@@ -3946,8 +4008,8 @@ async function open(id){cur=id;loadList();const w=await api('GET','/api/workflow
   act(w.archived?'Unarchive':'Archive',async()=>{await api('POST',\`/api/workflows/\${id}/\${w.archived?'unarchive':'archive'}\`);if(!w.archived)say('Archived and switched off. Find it under Archived.');await loadList();open(id)},1),act('Duplicate',async()=>{const c=await api('POST',\`/api/workflows/\${id}/duplicate\`);cur=c.id;await loadList();open(c.id)},1),act('Export',async()=>{const f=await api('GET',\`/api/workflows/\${id}/export\`);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(f,null,2)],{type:'application/json'}));a.download=w.name.replace(/[^\\w\\-]+/g,'_')+'.ident.json';document.body.append(a);a.click();a.remove();say('Exported (keep the file private if it has raw keys inside)')},1),
   act('Delete',async()=>{if(confirm('Delete this workflow and keep its runs?')){await api('DELETE','/api/workflows/'+id);cur=null;D.textContent=T('Deleted.');loadList()}},1))),
   el('div',{class:'mut'},'Webhook URLs: '+w.graph.nodes.filter(n=>n.type==='trigger.webhook').map(n=>location.origin+'/hooks/'+id+n.params.path).join(', ')||'none'),tagsBox(w,id,say),hookBox(w,id,out),el('h3',{style:'margin-top:12px'},'Editor'),EDW,el('div',{class:'row',style:'margin-top:6px'},act('Save as new version',async()=>{const u=await api('PUT','/api/workflows/'+id,{graph:ED.get()});say('Saved, now v'+u.version);open(id)})),
-  el('h3',{style:'margin-top:12px'},'Run now (trigger payload)'),pl,el('div',{class:'row',style:'margin-top:6px'},act('Run',async()=>{const r=await api('POST',\`/api/workflows/\${id}/run\`,{payload:payloadOf(pl,id)});say('Run '+r.status);showRun(r,out,w.graph)}),act('Dry run',async()=>{const r=await api('POST',\`/api/workflows/\${id}/run\`,{payload:payloadOf(pl,id),dryRun:true});say('Dry run '+r.status+': nothing was sent');showRun(r,out,w.graph)},1),act('Fill sample data',async()=>{pl.value=JSON.stringify(samplePayload(w.graph),null,2);say('Sample built from the {{trigger...}} fields this workflow uses. Edit it as you like.')},1),act('Format',async()=>{pl.value=JSON.stringify(payloadOf(pl,id),null,2)},1)),msg,
-  versionsBox(w,id,say,()=>open(id)),alertBox(w,id,say),el('h3',{style:'margin-top:12px'},'Recent runs'),el('div',{id:'runs'},runs.length?runs.map(r=>el('div',{class:'row wf',onclick:async()=>showRun(await api('GET','/api/runs/'+r.id),out,w.graph)},el('span',{class:'pill '+r.status},r.status),r.source,el('span',{class:'mut'},new Date(r.startedAt).toLocaleString()+' \xB7 '+r.steps+' steps'))):'No runs yet.'),out)}
+  el('h3',{style:'margin-top:12px'},'Run now (trigger payload)'),pl,el('div',{class:'row',style:'margin-top:6px'},act('Run',async()=>{const r=await api('POST',\`/api/workflows/\${id}/run\`,{payload:payloadOf(pl,id)});say('Run '+r.status);showRun(r,out,w.graph);afterRun(r,out,w.graph)}),act('Dry run',async()=>{const r=await api('POST',\`/api/workflows/\${id}/run\`,{payload:payloadOf(pl,id),dryRun:true});say('Dry run '+r.status+': nothing was sent');showRun(r,out,w.graph)},1),act('Fill sample data',async()=>{pl.value=JSON.stringify(samplePayload(w.graph),null,2);say('Sample built from the {{trigger...}} fields this workflow uses. Edit it as you like.')},1),act('Format',async()=>{pl.value=JSON.stringify(payloadOf(pl,id),null,2)},1)),msg,
+  out,versionsBox(w,id,say,()=>open(id)),alertBox(w,id,say),el('h3',{style:'margin-top:12px'},'Recent runs'),el('div',{id:'runs'},runs.length?runs.map(r=>el('div',{class:'row wf',onclick:async()=>showRun(await api('GET','/api/runs/'+r.id),out,w.graph)},el('span',{class:'pill '+r.status},r.status),r.source,el('span',{class:'mut'},new Date(r.startedAt).toLocaleString()+' \xB7 '+r.steps+' steps'))):'No runs yet.'))}
 function showRun(r,box,graph){box.replaceChildren(el('h3',{style:'margin-top:12px'},'Run '+r.id.slice(0,8)+' ',el('span',{class:'pill '+r.status},r.status),r.dryRun?el('span',{class:'pill'},'dry'):'',r.resumedFrom?' (resumed from '+r.resumedFrom.slice(0,8)+')':''),graphSvg(graph,r.steps),r.error?el('div',{class:'failed'},r.error):'',r.explain?el('div',{class:'card',style:'margin:8px 0;border-color:var(--bad)'},el('b',{},'Why it failed'),el('div',{},document.documentElement.dir==='rtl'&&r.explain.adviceAr?r.explain.adviceAr:r.explain.advice),el('div',{class:'mut'},r.explain.summary),r.explain.canResume?el('div',{class:'mut'},T('Fix it, then press Resume below: {{n}} finished steps are not repeated.').replace('{{n}}',r.explain.stepsDone)):''):'',
  ...r.steps.map(s=>el('div',{class:'step'},el('b',{},s.nodeId),' ',el('span',{class:s.status},s.status),s.reused?' (reused)':'',el('span',{class:'mut'},' '+s.type+(s.attempts&&s.attempts.length>1?' \xB7 '+s.attempts.length+' attempts':'')),s.error?el('div',{class:'failed'},s.error):'',s.output&&s.output.dryRun?el('div',{class:'mut'},'not sent (dry run)'):'',
   s.attempts&&s.attempts.length>1?el('div',{class:'mut'},s.attempts.map(a=>'#'+a.n+(a.error?' '+a.error:' ok')+(a.retryInMs?' (retry in '+a.retryInMs+'ms)':'')).join(' | ')):'',s.output!==undefined?el('pre',{},fmt(s.output)):'')),
@@ -4207,6 +4269,7 @@ __name22222222(bytes, "bytes");
 __name222222222(bytes, "bytes");
 __name2222222222(bytes, "bytes");
 __name22222222222(bytes, "bytes");
+__name222222222222(bytes, "bytes");
 var GET_PAGE = `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Get the IDENT app</title>
 <link rel="icon" href="/icon-192.png?v=3"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#06070d">
 <style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:#06070d;color:#eef1fa;font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
@@ -4305,6 +4368,7 @@ async function buildGetPage() {
 }
 __name(buildGetPage, "buildGetPage");
 __name2(buildGetPage, "buildGetPage");
+__name22(buildGetPage, "buildGetPage");
 function pwaResponse(path) {
   if (path === "/privacy")
     return new Response(null, { status: 302, headers: { location: "https://datum-legal.pages.dev/ident/privacy", "cache-control": "public, max-age=300" } });
@@ -4339,6 +4403,7 @@ __name22222222(pwaResponse, "pwaResponse");
 __name222222222(pwaResponse, "pwaResponse");
 __name2222222222(pwaResponse, "pwaResponse");
 __name22222222222(pwaResponse, "pwaResponse");
+__name222222222222(pwaResponse, "pwaResponse");
 var REPO = "aethongroup/aethon-desktop";
 var CACHE_KEY = "https://sentrix-dl.edge-cache/v3/releases";
 async function routerVersion() {
@@ -4358,6 +4423,7 @@ __name2(routerVersion, "routerVersion");
 __name22(routerVersion, "routerVersion");
 __name222(routerVersion, "routerVersion");
 __name2222(routerVersion, "routerVersion");
+__name22222(routerVersion, "routerVersion");
 async function latestReleases(env) {
   const cache = caches.default;
   const hit = await cache.match(CACHE_KEY);
@@ -4370,15 +4436,15 @@ async function latestReleases(env) {
   if (!res.ok)
     throw new Error("release feed answered " + res.status);
   const list = (await res.json()).filter((r) => !r.draft && !r.prerelease);
-  const pick = /* @__PURE__ */ __name22222222222((prefix) => list.find((r) => String(r.tag_name || "").startsWith(prefix)) || null, "pick");
-  const slim = /* @__PURE__ */ __name22222222222((r) => r && { tag: r.tag_name, url: r.html_url, assets: r.assets.map((a) => ({ name: a.name, url: "https://aethon-dl.aethongroup.workers.dev/gh/" + REPO + "/" + encodeURIComponent(r.tag_name) + "/" + a.name.split("/").map(encodeURIComponent).join("/") })) }, "slim");
+  const pick = /* @__PURE__ */ __name222222222222((prefix) => list.find((r) => String(r.tag_name || "").startsWith(prefix)) || null, "pick");
+  const slim = /* @__PURE__ */ __name222222222222((r) => r && { tag: r.tag_name, url: r.html_url, assets: r.assets.map((a) => ({ name: a.name, url: "https://aethon-dl.aethongroup.workers.dev/gh/" + REPO + "/" + encodeURIComponent(r.tag_name) + "/" + a.name.split("/").map(encodeURIComponent).join("/") })) }, "slim");
   const gh = { accept: "application/vnd.github+json", "user-agent": "sentrix-dl-redirect", ...env && env.GH_TOKEN ? { authorization: "Bearer " + env.GH_TOKEN } : {} };
-  const byPrefix = /* @__PURE__ */ __name22222222222(async (prefix) => {
+  const byPrefix = /* @__PURE__ */ __name222222222222(async (prefix) => {
     try {
       const rr = await fetch(`https://api.github.com/repos/${REPO}/git/matching-refs/tags/${prefix}`, { headers: gh, signal: AbortSignal.timeout(8e3) });
       if (!rr.ok)
         return pick(prefix);
-      const num = /* @__PURE__ */ __name22222222222((t) => (String(t).slice(prefix.length).match(/\d+/g) || []).map(Number), "num");
+      const num = /* @__PURE__ */ __name222222222222((t) => (String(t).slice(prefix.length).match(/\d+/g) || []).map(Number), "num");
       const tags = (await rr.json()).map((x) => String(x.ref).replace("refs/tags/", "")).filter((t) => /^\d+\.\d+\.\d+$/.test(t.slice(prefix.length)));
       tags.sort((a, b) => {
         const x = num(a), y = num(b);
@@ -4417,6 +4483,7 @@ __name22222222(latestReleases, "latestReleases");
 __name222222222(latestReleases, "latestReleases");
 __name2222222222(latestReleases, "latestReleases");
 __name22222222222(latestReleases, "latestReleases");
+__name222222222222(latestReleases, "latestReleases");
 function detectOs(ua) {
   ua = String(ua || "");
   if (/android/i.test(ua))
@@ -4443,6 +4510,7 @@ __name22222222(detectOs, "detectOs");
 __name222222222(detectOs, "detectOs");
 __name2222222222(detectOs, "detectOs");
 __name22222222222(detectOs, "detectOs");
+__name222222222222(detectOs, "detectOs");
 async function hubPlatforms() {
   try {
     const r = await fetch("https://datum-dl.pages.dev/versions", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8e3) });
@@ -4457,12 +4525,14 @@ async function hubPlatforms() {
 }
 __name(hubPlatforms, "hubPlatforms");
 __name2(hubPlatforms, "hubPlatforms");
+__name22(hubPlatforms, "hubPlatforms");
 function hubVersion(entry) {
   const v = entry && String(entry.version || String(entry.tag || "").replace(/^.*-v/, ""));
   return /^\d+\.\d+\.\d+$/.test(v) ? v : null;
 }
 __name(hubVersion, "hubVersion");
 __name2(hubVersion, "hubVersion");
+__name22(hubVersion, "hubVersion");
 var HUB_PLATFORM = { windows: "windows", linux: "linux", "linux-deb": "linux-deb", "mac-arm64": "mac", "mac-x64": "mac-intel", android: "android" };
 async function dlResponse(path, request, env) {
   const q = new URL(request.url).search || "";
@@ -4475,7 +4545,7 @@ async function dlResponse(path, request, env) {
       if (hub)
         return new Response(JSON.stringify({ desk: hubVersion(hub.windows), mac: hubVersion(hub.mac), android: hubVersion(hub.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
       const r = await latestReleases(env);
-      const v = /* @__PURE__ */ __name2222222222((x) => x ? String(x.tag).replace(/^.*-v/, "") : null, "v");
+      const v = /* @__PURE__ */ __name22222222222((x) => x ? String(x.tag).replace(/^.*-v/, "") : null, "v");
       const _rv = await routerVersion();
       return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
     } catch (e) {
@@ -4527,6 +4597,7 @@ __name22222222(dlResponse, "dlResponse");
 __name222222222(dlResponse, "dlResponse");
 __name2222222222(dlResponse, "dlResponse");
 __name22222222222(dlResponse, "dlResponse");
+__name222222222222(dlResponse, "dlResponse");
 function mailReady(env) {
   return !!(env.RESEND_API_KEY && env.MAIL_FROM && String(env.MAIL_DOMAIN_VERIFIED) === "1");
 }
@@ -4542,6 +4613,7 @@ __name22222222(mailReady, "mailReady");
 __name222222222(mailReady, "mailReady");
 __name2222222222(mailReady, "mailReady");
 __name22222222222(mailReady, "mailReady");
+__name222222222222(mailReady, "mailReady");
 async function sendVerification(env, user, code, fetchImpl = fetch) {
   if (!mailReady(env))
     return { sent: false, reason: "email sending is not set up yet" };
@@ -4564,18 +4636,19 @@ __name22222222(sendVerification, "sendVerification");
 __name222222222(sendVerification, "sendVerification");
 __name2222222222(sendVerification, "sendVerification");
 __name22222222222(sendVerification, "sendVerification");
+__name222222222222(sendVerification, "sendVerification");
 var ROLES = ["admin", "editor", "viewer"];
 var TTL = 12 * 3600 * 1e3;
 var MAX_FAILS = 5;
 var LOCK_MS = 15 * 60 * 1e3;
 var enc = new TextEncoder();
-var err = /* @__PURE__ */ __name22222222222((status, message, details) => Object.assign(new Error(message), { status, ...details ? { details } : {} }), "err");
-var hex = /* @__PURE__ */ __name22222222222((u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join(""), "hex");
-var unhex = /* @__PURE__ */ __name22222222222((h) => new Uint8Array((h.match(/.{2}/g) || []).map((x) => parseInt(x, 16))), "unhex");
-var b64u = /* @__PURE__ */ __name22222222222((u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64u");
-var unb64u = /* @__PURE__ */ __name22222222222((t) => Uint8Array.from(atob(String(t).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "unb64u");
-var rid = /* @__PURE__ */ __name22222222222((n = 6) => hex(crypto.getRandomValues(new Uint8Array(n))), "rid");
-var same = /* @__PURE__ */ __name22222222222((a, b) => {
+var err = /* @__PURE__ */ __name222222222222((status, message, details) => Object.assign(new Error(message), { status, ...details ? { details } : {} }), "err");
+var hex = /* @__PURE__ */ __name222222222222((u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join(""), "hex");
+var unhex = /* @__PURE__ */ __name222222222222((h) => new Uint8Array((h.match(/.{2}/g) || []).map((x) => parseInt(x, 16))), "unhex");
+var b64u = /* @__PURE__ */ __name222222222222((u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64u");
+var unb64u = /* @__PURE__ */ __name222222222222((t) => Uint8Array.from(atob(String(t).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "unb64u");
+var rid = /* @__PURE__ */ __name222222222222((n = 6) => hex(crypto.getRandomValues(new Uint8Array(n))), "rid");
+var same = /* @__PURE__ */ __name222222222222((a, b) => {
   a = String(a);
   b = String(b);
   if (a.length !== b.length)
@@ -4585,7 +4658,7 @@ var same = /* @__PURE__ */ __name22222222222((a, b) => {
     r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }, "same");
-var secretKey = /* @__PURE__ */ __name22222222222((env) => env.SENTRIX_ENC_KEY || "", "secretKey");
+var secretKey = /* @__PURE__ */ __name222222222222((env) => env.SENTRIX_ENC_KEY || "", "secretKey");
 async function derive(env, purpose) {
   const k = secretKey(env);
   if (!k)
@@ -4604,6 +4677,7 @@ __name22222222(derive, "derive");
 __name222222222(derive, "derive");
 __name2222222222(derive, "derive");
 __name22222222222(derive, "derive");
+__name222222222222(derive, "derive");
 async function pbkdf2(password, saltHex) {
   const key = await crypto.subtle.importKey("raw", enc.encode(String(password)), "PBKDF2", false, ["deriveBits"]);
   return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: 1e5 }, key, 256)));
@@ -4620,6 +4694,7 @@ __name22222222(pbkdf2, "pbkdf2");
 __name222222222(pbkdf2, "pbkdf2");
 __name2222222222(pbkdf2, "pbkdf2");
 __name22222222222(pbkdf2, "pbkdf2");
+__name222222222222(pbkdf2, "pbkdf2");
 async function hmac(env, text) {
   const key = await crypto.subtle.importKey("raw", await derive(env, "session"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(text))));
@@ -4636,6 +4711,7 @@ __name22222222(hmac, "hmac");
 __name222222222(hmac, "hmac");
 __name2222222222(hmac, "hmac");
 __name22222222222(hmac, "hmac");
+__name222222222222(hmac, "hmac");
 function validate({ name, email, password, role }, partial = false) {
   const bad2 = [];
   if (!partial || name !== void 0) {
@@ -4669,7 +4745,8 @@ __name22222222(validate, "validate");
 __name222222222(validate, "validate");
 __name2222222222(validate, "validate");
 __name22222222222(validate, "validate");
-var pub = /* @__PURE__ */ __name22222222222((u, role) => ({ id: u.id, name: u.name, email: u.email, role, disabled: !!u.disabled, verified: u.verified === void 0 ? true : !!u.verified, createdAt: u.created_at }), "pub");
+__name222222222222(validate, "validate");
+var pub = /* @__PURE__ */ __name222222222222((u, role) => ({ id: u.id, name: u.name, email: u.email, role, disabled: !!u.disabled, verified: u.verified === void 0 ? true : !!u.verified, createdAt: u.created_at }), "pub");
 async function userCount(env) {
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
   return Number(r && r.n) || 0;
@@ -4686,6 +4763,7 @@ __name22222222(userCount, "userCount");
 __name222222222(userCount, "userCount");
 __name2222222222(userCount, "userCount");
 __name22222222222(userCount, "userCount");
+__name222222222222(userCount, "userCount");
 async function byEmail(env, email) {
   return env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(String(email).trim().toLowerCase()).first();
 }
@@ -4701,6 +4779,7 @@ __name22222222(byEmail, "byEmail");
 __name222222222(byEmail, "byEmail");
 __name2222222222(byEmail, "byEmail");
 __name22222222222(byEmail, "byEmail");
+__name222222222222(byEmail, "byEmail");
 async function byId(env, id) {
   return env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
 }
@@ -4716,6 +4795,7 @@ __name22222222(byId, "byId");
 __name222222222(byId, "byId");
 __name2222222222(byId, "byId");
 __name22222222222(byId, "byId");
+__name222222222222(byId, "byId");
 async function membershipsOf(env, id) {
   const r = await env.DB.prepare("SELECT ws_id, role FROM members WHERE user_id = ?").bind(id).all();
   return r.results || [];
@@ -4732,6 +4812,7 @@ __name22222222(membershipsOf, "membershipsOf");
 __name222222222(membershipsOf, "membershipsOf");
 __name2222222222(membershipsOf, "membershipsOf");
 __name22222222222(membershipsOf, "membershipsOf");
+__name222222222222(membershipsOf, "membershipsOf");
 async function login(env, email, password) {
   if (!String(email || "").trim())
     throw err(400, "email is required");
@@ -4764,6 +4845,7 @@ __name22222222(login, "login");
 __name222222222(login, "login");
 __name2222222222(login, "login");
 __name22222222222(login, "login");
+__name222222222222(login, "login");
 async function sign(env, u) {
   const p = b64u(enc.encode(JSON.stringify({ u: u.id, tv: u.tv, exp: Date.now() + TTL })));
   return p + "." + await hmac(env, p);
@@ -4780,6 +4862,7 @@ __name22222222(sign, "sign");
 __name222222222(sign, "sign");
 __name2222222222(sign, "sign");
 __name22222222222(sign, "sign");
+__name222222222222(sign, "sign");
 async function verifyToken(env, token2) {
   const [p, sig] = String(token2 || "").split(".");
   if (!p || !sig || !secretKey(env))
@@ -4809,6 +4892,7 @@ __name22222222(verifyToken, "verifyToken");
 __name222222222(verifyToken, "verifyToken");
 __name2222222222(verifyToken, "verifyToken");
 __name22222222222(verifyToken, "verifyToken");
+__name222222222222(verifyToken, "verifyToken");
 async function listWorkspaces(env, readDoc2) {
   const { value } = await readDoc2(env, "workspaces");
   const extra = value && Array.isArray(value.list) ? value.list : [];
@@ -4826,6 +4910,7 @@ __name22222222(listWorkspaces, "listWorkspaces");
 __name222222222(listWorkspaces, "listWorkspaces");
 __name2222222222(listWorkspaces, "listWorkspaces");
 __name22222222222(listWorkspaces, "listWorkspaces");
+__name222222222222(listWorkspaces, "listWorkspaces");
 async function createWorkspace(env, readDoc2, writeDoc2, name) {
   const n = String(name || "").trim();
   if (!n || n.length > 60)
@@ -4851,6 +4936,7 @@ __name22222222(createWorkspace, "createWorkspace");
 __name222222222(createWorkspace, "createWorkspace");
 __name2222222222(createWorkspace, "createWorkspace");
 __name22222222222(createWorkspace, "createWorkspace");
+__name222222222222(createWorkspace, "createWorkspace");
 async function deleteWorkspace(env, readDoc2, writeDoc2, id) {
   if (id === "main")
     throw err(400, "the main workspace cannot be deleted");
@@ -4874,6 +4960,7 @@ __name22222222(deleteWorkspace, "deleteWorkspace");
 __name222222222(deleteWorkspace, "deleteWorkspace");
 __name2222222222(deleteWorkspace, "deleteWorkspace");
 __name22222222222(deleteWorkspace, "deleteWorkspace");
+__name222222222222(deleteWorkspace, "deleteWorkspace");
 async function usersIn(env, ws) {
   const r = await env.DB.prepare("SELECT u.*, m.role AS role FROM users u JOIN members m ON m.user_id = u.id WHERE m.ws_id = ? ORDER BY u.created_at").bind(ws).all();
   return (r.results || []).map((u) => pub(u, u.role));
@@ -4890,6 +4977,7 @@ __name22222222(usersIn, "usersIn");
 __name222222222(usersIn, "usersIn");
 __name2222222222(usersIn, "usersIn");
 __name22222222222(usersIn, "usersIn");
+__name222222222222(usersIn, "usersIn");
 async function addUser(env, ws, body) {
   validate({ ...body, password: body.password === void 0 ? "x".repeat(8) : body.password });
   const email = String(body.email).trim().toLowerCase();
@@ -4917,6 +5005,7 @@ __name22222222(addUser, "addUser");
 __name222222222(addUser, "addUser");
 __name2222222222(addUser, "addUser");
 __name22222222222(addUser, "addUser");
+__name222222222222(addUser, "addUser");
 async function updateUser(env, ws, id, body) {
   const u = await byId(env, id);
   const m = u && (await membershipsOf(env, id)).find((x) => x.ws_id === ws);
@@ -4971,6 +5060,7 @@ __name22222222(updateUser, "updateUser");
 __name222222222(updateUser, "updateUser");
 __name2222222222(updateUser, "updateUser");
 __name22222222222(updateUser, "updateUser");
+__name222222222222(updateUser, "updateUser");
 async function removeUser(env, ws, id) {
   const u = await byId(env, id);
   const ms = u ? await membershipsOf(env, id) : [];
@@ -4996,6 +5086,7 @@ __name22222222(removeUser, "removeUser");
 __name222222222(removeUser, "removeUser");
 __name2222222222(removeUser, "removeUser");
 __name22222222222(removeUser, "removeUser");
+__name222222222222(removeUser, "removeUser");
 async function changeOwnPassword(env, u, current, password) {
   validate({ password }, true);
   if (!same(await pbkdf2(current || "", u.salt), u.hash))
@@ -5016,6 +5107,7 @@ __name22222222(changeOwnPassword, "changeOwnPassword");
 __name222222222(changeOwnPassword, "changeOwnPassword");
 __name2222222222(changeOwnPassword, "changeOwnPassword");
 __name22222222222(changeOwnPassword, "changeOwnPassword");
+__name222222222222(changeOwnPassword, "changeOwnPassword");
 async function aesKey(env) {
   return crypto.subtle.importKey("raw", await derive(env, "secrets"), "AES-GCM", false, ["encrypt", "decrypt"]);
 }
@@ -5031,6 +5123,7 @@ __name22222222(aesKey, "aesKey");
 __name222222222(aesKey, "aesKey");
 __name2222222222(aesKey, "aesKey");
 __name22222222222(aesKey, "aesKey");
+__name222222222222(aesKey, "aesKey");
 async function loadSecrets(env, readDoc2, ws) {
   const { value } = await readDoc2(env, ws === "main" ? "secrets" : "ws:" + ws + ":secrets");
   const out = {};
@@ -5057,6 +5150,7 @@ __name22222222(loadSecrets, "loadSecrets");
 __name222222222(loadSecrets, "loadSecrets");
 __name2222222222(loadSecrets, "loadSecrets");
 __name22222222222(loadSecrets, "loadSecrets");
+__name222222222222(loadSecrets, "loadSecrets");
 async function secretNames(env, readDoc2, ws) {
   const { value } = await readDoc2(env, ws === "main" ? "secrets" : "ws:" + ws + ":secrets");
   return Object.keys(value || {}).sort();
@@ -5073,6 +5167,7 @@ __name22222222(secretNames, "secretNames");
 __name222222222(secretNames, "secretNames");
 __name2222222222(secretNames, "secretNames");
 __name22222222222(secretNames, "secretNames");
+__name222222222222(secretNames, "secretNames");
 async function putSecret(env, readDoc2, writeDoc2, ws, name, plain) {
   if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(name))
     throw err(400, "secret names are UPPER_CASE letters, digits and underscores");
@@ -5101,6 +5196,7 @@ __name22222222(putSecret, "putSecret");
 __name222222222(putSecret, "putSecret");
 __name2222222222(putSecret, "putSecret");
 __name22222222222(putSecret, "putSecret");
+__name222222222222(putSecret, "putSecret");
 async function removeSecret(env, readDoc2, writeDoc2, ws, name) {
   const dkey = ws === "main" ? "secrets" : "ws:" + ws + ":secrets";
   for (let i = 0; i < 3; i++) {
@@ -5126,7 +5222,8 @@ __name22222222(removeSecret, "removeSecret");
 __name222222222(removeSecret, "removeSecret");
 __name2222222222(removeSecret, "removeSecret");
 __name22222222222(removeSecret, "removeSecret");
-var allowed = /* @__PURE__ */ __name22222222222((role, method, seg) => {
+__name222222222222(removeSecret, "removeSecret");
+var allowed = /* @__PURE__ */ __name222222222222((role, method, seg) => {
   if (seg[0] === "users" || seg[0] === "secrets")
     return role === "admin";
   if (seg[0] === "runs" && method === "DELETE")
@@ -5152,6 +5249,7 @@ __name22222222(getSettings, "getSettings");
 __name222222222(getSettings, "getSettings");
 __name2222222222(getSettings, "getSettings");
 __name22222222222(getSettings, "getSettings");
+__name222222222222(getSettings, "getSettings");
 async function putSettings(env, readDoc2, writeDoc2, patch) {
   const next = { ...await getSettings(env, readDoc2) };
   if (patch.signupOpen !== void 0)
@@ -5181,7 +5279,8 @@ __name22222222(putSettings, "putSettings");
 __name222222222(putSettings, "putSettings");
 __name2222222222(putSettings, "putSettings");
 __name22222222222(putSettings, "putSettings");
-var code6 = /* @__PURE__ */ __name22222222222(() => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"), "code6");
+__name222222222222(putSettings, "putSettings");
+var code6 = /* @__PURE__ */ __name222222222222(() => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"), "code6");
 async function signup(env, readDoc2, writeDoc2, body, ip) {
   const st = await getSettings(env, readDoc2);
   if (!st.signupOpen)
@@ -5225,6 +5324,7 @@ __name22222222(signup, "signup");
 __name222222222(signup, "signup");
 __name2222222222(signup, "signup");
 __name22222222222(signup, "signup");
+__name222222222222(signup, "signup");
 async function verifyEmail(env, u, code) {
   if (u.verified)
     return true;
@@ -5245,6 +5345,7 @@ __name22222222(verifyEmail, "verifyEmail");
 __name222222222(verifyEmail, "verifyEmail");
 __name2222222222(verifyEmail, "verifyEmail");
 __name22222222222(verifyEmail, "verifyEmail");
+__name222222222222(verifyEmail, "verifyEmail");
 async function setVerified(env, id, v) {
   await env.DB.prepare("UPDATE users SET verified = ? WHERE id = ?").bind(v ? 1 : 0, id).run();
 }
@@ -5260,6 +5361,7 @@ __name22222222(setVerified, "setVerified");
 __name222222222(setVerified, "setVerified");
 __name2222222222(setVerified, "setVerified");
 __name22222222222(setVerified, "setVerified");
+__name222222222222(setVerified, "setVerified");
 async function restricted(env, w) {
   if (!w || !w.public)
     return false;
@@ -5278,6 +5380,7 @@ __name22222222(restricted, "restricted");
 __name222222222(restricted, "restricted");
 __name2222222222(restricted, "restricted");
 __name22222222222(restricted, "restricted");
+__name222222222222(restricted, "restricted");
 var LIMITS = { workflows: 20, active: 3, runsPerMonth: 500 };
 var SENDING = ["discord.webhook", "teams.webhook", "telegram.send", "whatsapp.cloud", "twilio.sms", "sendgrid.email", "resend.email", "ntfy.push", "gmail.send", "slack.webhook", "email.smtp"];
 var mac = hmac;
@@ -5311,6 +5414,7 @@ __name22222222(loginExternal, "loginExternal");
 __name222222222(loginExternal, "loginExternal");
 __name2222222222(loginExternal, "loginExternal");
 __name22222222222(loginExternal, "loginExternal");
+__name222222222222(loginExternal, "loginExternal");
 async function encText(env, plain) {
   const key = await aesKey(env), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(plain)));
@@ -5328,6 +5432,7 @@ __name22222222(encText, "encText");
 __name222222222(encText, "encText");
 __name2222222222(encText, "encText");
 __name22222222222(encText, "encText");
+__name222222222222(encText, "encText");
 async function decText(env, packed) {
   const [iv, ct] = String(packed).split(".");
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(iv) }, await aesKey(env), unb64u(ct)));
@@ -5344,6 +5449,7 @@ __name22222222(decText, "decText");
 __name222222222(decText, "decText");
 __name2222222222(decText, "decText");
 __name22222222222(decText, "decText");
+__name222222222222(decText, "decText");
 async function loginOrg(env, idn, cfg) {
   if (!idn.email || !idn.verified)
     throw err(403, "the provider did not confirm your email");
@@ -5376,11 +5482,12 @@ __name22222222(loginOrg, "loginOrg");
 __name222222222(loginOrg, "loginOrg");
 __name2222222222(loginOrg, "loginOrg");
 __name22222222222(loginOrg, "loginOrg");
+__name222222222222(loginOrg, "loginOrg");
 var NAME = /^[A-Za-z0-9_-]{1,40}$/;
 var MAX_RECORD = 16 * 1024;
 var MAX_ROWS = 5e3;
-var bad = /* @__PURE__ */ __name22222222222((m, status = 400) => Object.assign(new Error(m), { status }), "bad");
-var D1Records = /* @__PURE__ */ __name22222222222(class {
+var bad = /* @__PURE__ */ __name222222222222((m, status = 400) => Object.assign(new Error(m), { status }), "bad");
+var D1Records = /* @__PURE__ */ __name222222222222(class {
   constructor(db, ws) {
     this.db = db;
     this.ws = ws;
@@ -5447,11 +5554,11 @@ var D1Records = /* @__PURE__ */ __name22222222222(class {
   }
 }, "D1Records");
 var enc2 = new TextEncoder();
-var b64u2 = /* @__PURE__ */ __name22222222222((u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64u2");
-var rnd = /* @__PURE__ */ __name22222222222((n) => b64u2(crypto.getRandomValues(new Uint8Array(n))), "rnd");
-var fromB64u = /* @__PURE__ */ __name22222222222((s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "fromB64u");
-var fail = /* @__PURE__ */ __name22222222222((status, message) => Object.assign(new Error(message), { status }), "fail");
-var trim = /* @__PURE__ */ __name22222222222((s) => String(s).replace(/\/+$/, ""), "trim");
+var b64u2 = /* @__PURE__ */ __name222222222222((u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64u2");
+var rnd = /* @__PURE__ */ __name222222222222((n) => b64u2(crypto.getRandomValues(new Uint8Array(n))), "rnd");
+var fromB64u = /* @__PURE__ */ __name222222222222((s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), "fromB64u");
+var fail = /* @__PURE__ */ __name222222222222((status, message) => Object.assign(new Error(message), { status }), "fail");
+var trim = /* @__PURE__ */ __name222222222222((s) => String(s).replace(/\/+$/, ""), "trim");
 var COOKIE = "sx_oauth";
 function providers(env) {
   const p = {};
@@ -5475,7 +5582,8 @@ __name22222222(providers, "providers");
 __name222222222(providers, "providers");
 __name2222222222(providers, "providers");
 __name22222222222(providers, "providers");
-var listProviders = /* @__PURE__ */ __name22222222222((env) => Object.entries(providers(env)).map(([id, c]) => ({ id, label: c.label })), "listProviders");
+__name222222222222(providers, "providers");
+var listProviders = /* @__PURE__ */ __name222222222222((env) => Object.entries(providers(env)).map(([id, c]) => ({ id, label: c.label })), "listProviders");
 async function postForm(url, params) {
   const r = await fetch(url, { redirect: "manual", method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new URLSearchParams(params).toString() });
   const j = await r.json().catch(() => ({}));
@@ -5495,6 +5603,7 @@ __name22222222(postForm, "postForm");
 __name222222222(postForm, "postForm");
 __name2222222222(postForm, "postForm");
 __name22222222222(postForm, "postForm");
+__name222222222222(postForm, "postForm");
 async function getJson(url, headers) {
   const r = await fetch(url, { redirect: "manual", headers: { accept: "application/json", "user-agent": "sentrix", ...headers } });
   if (!r.ok)
@@ -5513,6 +5622,7 @@ __name22222222(getJson, "getJson");
 __name222222222(getJson, "getJson");
 __name2222222222(getJson, "getJson");
 __name22222222222(getJson, "getJson");
+__name222222222222(getJson, "getJson");
 async function discover(c) {
   const d = await getJson(trim(c.issuer) + "/.well-known/openid-configuration");
   if (trim(d.issuer) !== trim(c.issuer))
@@ -5534,7 +5644,8 @@ __name22222222(discover, "discover");
 __name222222222(discover, "discover");
 __name2222222222(discover, "discover");
 __name22222222222(discover, "discover");
-var sha256b64u = /* @__PURE__ */ __name22222222222(async (s) => b64u2(new Uint8Array(await crypto.subtle.digest("SHA-256", enc2.encode(s)))), "sha256b64u");
+__name222222222222(discover, "discover");
+var sha256b64u = /* @__PURE__ */ __name222222222222(async (s) => b64u2(new Uint8Array(await crypto.subtle.digest("SHA-256", enc2.encode(s)))), "sha256b64u");
 async function start(env, id, base, org = null) {
   const c = org || providers(env)[id];
   if (!c)
@@ -5566,6 +5677,7 @@ __name22222222(start, "start");
 __name222222222(start, "start");
 __name2222222222(start, "start");
 __name22222222222(start, "start");
+__name222222222222(start, "start");
 async function finish(env, id, query, cookieHeader, base, orgLookup = null) {
   const m = new RegExp("(?:^|; )" + COOKIE + "=([^;]+)").exec(cookieHeader || "");
   const [body, sig] = m ? m[1].split(".") : [];
@@ -5618,10 +5730,11 @@ __name22222222(finish, "finish");
 __name222222222(finish, "finish");
 __name2222222222(finish, "finish");
 __name22222222222(finish, "finish");
-var fail2 = /* @__PURE__ */ __name22222222222((status, message) => Object.assign(new Error(message), { status }), "fail2");
+__name222222222222(finish, "finish");
+var fail2 = /* @__PURE__ */ __name222222222222((status, message) => Object.assign(new Error(message), { status }), "fail2");
 var DOMAIN = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 var ROLES2 = ["viewer", "editor", "admin"];
-var token = /* @__PURE__ */ __name22222222222(() => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), "token");
+var token = /* @__PURE__ */ __name222222222222(() => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), "token");
 async function view(env, ws) {
   const c = await env.DB.prepare("SELECT issuer, client_id AS clientId, role FROM sso_configs WHERE ws_id = ?").bind(ws).first();
   if (!c)
@@ -5641,6 +5754,7 @@ __name22222222(view, "view");
 __name222222222(view, "view");
 __name2222222222(view, "view");
 __name22222222222(view, "view");
+__name222222222222(view, "view");
 async function set(env, ws, b) {
   let issuer;
   try {
@@ -5683,6 +5797,7 @@ __name22222222(set, "set");
 __name222222222(set, "set");
 __name2222222222(set, "set");
 __name22222222222(set, "set");
+__name222222222222(set, "set");
 async function txtRecords(name) {
   const r = await fetch("https://cloudflare-dns.com/dns-query?type=TXT&name=" + encodeURIComponent(name), { headers: { accept: "application/dns-json" } });
   if (!r.ok)
@@ -5702,6 +5817,7 @@ __name22222222(txtRecords, "txtRecords");
 __name222222222(txtRecords, "txtRecords");
 __name2222222222(txtRecords, "txtRecords");
 __name22222222222(txtRecords, "txtRecords");
+__name222222222222(txtRecords, "txtRecords");
 async function verify(env, ws, domain, lookup = txtRecords) {
   domain = String(domain || "").toLowerCase();
   const row = await env.DB.prepare("SELECT token, verified_at AS v FROM sso_domains WHERE ws_id = ? AND domain = ?").bind(ws, domain).first();
@@ -5735,6 +5851,7 @@ __name22222222(verify, "verify");
 __name222222222(verify, "verify");
 __name2222222222(verify, "verify");
 __name22222222222(verify, "verify");
+__name222222222222(verify, "verify");
 async function remove(env, ws) {
   await env.DB.batch([env.DB.prepare("DELETE FROM sso_configs WHERE ws_id = ?").bind(ws), env.DB.prepare("DELETE FROM sso_domains WHERE ws_id = ?").bind(ws)]);
 }
@@ -5750,6 +5867,7 @@ __name22222222(remove, "remove");
 __name222222222(remove, "remove");
 __name2222222222(remove, "remove");
 __name22222222222(remove, "remove");
+__name222222222222(remove, "remove");
 async function any(env) {
   return !!await env.DB.prepare("SELECT 1 AS x FROM sso_configs LIMIT 1").first();
 }
@@ -5765,6 +5883,7 @@ __name22222222(any, "any");
 __name222222222(any, "any");
 __name2222222222(any, "any");
 __name22222222222(any, "any");
+__name222222222222(any, "any");
 async function config(env, ws) {
   const c = await env.DB.prepare("SELECT issuer, client_id AS id, secret, role FROM sso_configs WHERE ws_id = ?").bind(ws).first();
   if (!c)
@@ -5784,6 +5903,7 @@ __name22222222(config, "config");
 __name222222222(config, "config");
 __name2222222222(config, "config");
 __name22222222222(config, "config");
+__name222222222222(config, "config");
 async function byEmail2(env, email) {
   const d = String(email || "").toLowerCase().split("@")[1];
   if (!d)
@@ -5803,6 +5923,7 @@ __name22222222(byEmail2, "byEmail2");
 __name222222222(byEmail2, "byEmail2");
 __name2222222222(byEmail2, "byEmail2");
 __name22222222222(byEmail2, "byEmail2");
+__name222222222222(byEmail2, "byEmail2");
 async function alert(env, msg) {
   const url = env.SENTRIX_ALERT_WEBHOOK || "";
   if (!url)
@@ -5826,6 +5947,7 @@ __name22222222(alert, "alert");
 __name222222222(alert, "alert");
 __name2222222222(alert, "alert");
 __name22222222222(alert, "alert");
+__name222222222222(alert, "alert");
 var VERSION = "2.1.4";
 var CHANGELOG_TEXT = `## 2.1.3 - 2026-12-05
 - The email-not-verified badge no longer sits next to an admin, and it now says what it really does: sending nodes stay off in that workspace until the email is verified // \u0634\u0627\u0631\u0629 \xAB\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0624\u0643\u062F\xBB \u0645\u0627\u0628\u0642\u062A\u0634 \u062C\u0646\u0628 \u0627\u0644\u0623\u062F\u0645\u0646\u060C \u0648\u0628\u0642\u062A \u0628\u062A\u0642\u0648\u0644 \u0627\u0644\u0644\u064A \u0628\u064A\u0639\u0645\u0644\u0647 \u0641\u0639\u0644\u0627\u064B: \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0628\u064A\u062A\u0648\u0642\u0641 \u0641\u064A \u0627\u0644\u0648\u0631\u0643 \u0633\u0628\u064A\u0633 \u062F\u0647 \u0644\u062D\u062F \u0645\u0627 \u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u064A\u062A\u0623\u0643\u062F
@@ -5880,7 +6002,8 @@ __name22222222(changelog, "changelog");
 __name222222222(changelog, "changelog");
 __name2222222222(changelog, "changelog");
 __name22222222222(changelog, "changelog");
-var cmp = /* @__PURE__ */ __name22222222222((a, b) => {
+__name222222222222(changelog, "changelog");
+var cmp = /* @__PURE__ */ __name222222222222((a, b) => {
   const x = String(a).replace(/^v/, "").split(".").map(Number), y = String(b).replace(/^v/, "").split(".").map(Number);
   for (let i = 0; i < 3; i++) {
     if ((x[i] || 0) !== (y[i] || 0))
@@ -5895,7 +6018,7 @@ async function checkUpdate(env, { force } = {}) {
   if (!explicit && !listUrl)
     return { configured: false, current: VERSION };
   const PREFIX = "sentrix-v";
-  const pick = /* @__PURE__ */ __name((r) => {
+  const pick = /* @__PURE__ */ __name2((r) => {
     let t = String(r.tag_name || r.version || "");
     if (t.startsWith(PREFIX))
       t = t.slice(PREFIX.length);
@@ -5936,6 +6059,7 @@ __name22222222(checkUpdate, "checkUpdate");
 __name222222222(checkUpdate, "checkUpdate");
 __name2222222222(checkUpdate, "checkUpdate");
 __name22222222222(checkUpdate, "checkUpdate");
+__name222222222222(checkUpdate, "checkUpdate");
 var VERSION2 = VERSION;
 var MAX_RUNS = 80;
 var MAX_RUNS_BYTES = 800 * 1024;
@@ -5960,6 +6084,7 @@ __name22222222(jsonResponse, "jsonResponse");
 __name222222222(jsonResponse, "jsonResponse");
 __name2222222222(jsonResponse, "jsonResponse");
 __name22222222222(jsonResponse, "jsonResponse");
+__name222222222222(jsonResponse, "jsonResponse");
 var __cspCache = /* @__PURE__ */ new Map();
 async function __cspFor(body) {
   const hit = __cspCache.get(body);
@@ -5997,6 +6122,7 @@ __name22222222(__cspFor, "__cspFor");
 __name222222222(__cspFor, "__cspFor");
 __name2222222222(__cspFor, "__cspFor");
 __name22222222222(__cspFor, "__cspFor");
+__name222222222222(__cspFor, "__cspFor");
 async function htmlResponse(body, status = 200) {
   return new Response(body, {
     status,
@@ -6020,6 +6146,7 @@ __name22222222(htmlResponse, "htmlResponse");
 __name222222222(htmlResponse, "htmlResponse");
 __name2222222222(htmlResponse, "htmlResponse");
 __name22222222222(htmlResponse, "htmlResponse");
+__name222222222222(htmlResponse, "htmlResponse");
 function safeEqual(a, b) {
   a = String(a || "");
   b = String(b || "");
@@ -6042,6 +6169,7 @@ __name22222222(safeEqual, "safeEqual");
 __name222222222(safeEqual, "safeEqual");
 __name2222222222(safeEqual, "safeEqual");
 __name22222222222(safeEqual, "safeEqual");
+__name222222222222(safeEqual, "safeEqual");
 function keyOf(request) {
   const auth = request.headers.get("authorization") || "";
   const bearer = auth.replace(/^Bearer\s+/i, "");
@@ -6066,6 +6194,7 @@ __name22222222(keyOf, "keyOf");
 __name222222222(keyOf, "keyOf");
 __name2222222222(keyOf, "keyOf");
 __name22222222222(keyOf, "keyOf");
+__name222222222222(keyOf, "keyOf");
 function connectPage(ok, token2, msg) {
   const title = ok ? "Sign in to IDENT" : "Link not valid";
   const text = ok ? "Tap the button to sign in on this device." : msg || "This link does not match the engine key. Ask for a fresh link.";
@@ -6088,6 +6217,7 @@ __name22222222(connectPage, "connectPage");
 __name222222222(connectPage, "connectPage");
 __name2222222222(connectPage, "connectPage");
 __name22222222222(connectPage, "connectPage");
+__name222222222222(connectPage, "connectPage");
 async function readDoc(env, key) {
   const row = await env.DB.prepare("SELECT json, rev FROM docs WHERE key = ?").bind(key).first();
   if (!row)
@@ -6110,6 +6240,7 @@ __name22222222(readDoc, "readDoc");
 __name222222222(readDoc, "readDoc");
 __name2222222222(readDoc, "readDoc");
 __name22222222222(readDoc, "readDoc");
+__name222222222222(readDoc, "readDoc");
 async function writeDoc(env, key, value, rev) {
   const text = JSON.stringify(value);
   if (!rev) {
@@ -6131,7 +6262,8 @@ __name22222222(writeDoc, "writeDoc");
 __name222222222(writeDoc, "writeDoc");
 __name2222222222(writeDoc, "writeDoc");
 __name22222222222(writeDoc, "writeDoc");
-var dk = /* @__PURE__ */ __name22222222222((ws, name) => ws === "main" ? name : "ws:" + ws + ":" + name, "dk");
+__name222222222222(writeDoc, "writeDoc");
+var dk = /* @__PURE__ */ __name222222222222((ws, name) => ws === "main" ? name : "ws:" + ws + ":" + name, "dk");
 async function loadState(env, ws = "main") {
   const [wf, runs] = await Promise.all([readDoc(env, dk(ws, "workflows")), readDoc(env, dk(ws, "runs"))]);
   const rv = runs.value || {};
@@ -6150,6 +6282,7 @@ __name22222222(loadState, "loadState");
 __name222222222(loadState, "loadState");
 __name2222222222(loadState, "loadState");
 __name22222222222(loadState, "loadState");
+__name222222222222(loadState, "loadState");
 async function mintToken(env, ttlMs) {
   const al = "abcdefghjkmnpqrstuvwxyz23456789";
   const rb = crypto.getRandomValues(new Uint8Array(10));
@@ -6172,6 +6305,7 @@ __name22222222(mintToken, "mintToken");
 __name222222222(mintToken, "mintToken");
 __name2222222222(mintToken, "mintToken");
 __name22222222222(mintToken, "mintToken");
+__name222222222222(mintToken, "mintToken");
 async function consumeToken(env, token2) {
   if (!token2)
     return false;
@@ -6193,6 +6327,7 @@ __name22222222(consumeToken, "consumeToken");
 __name222222222(consumeToken, "consumeToken");
 __name2222222222(consumeToken, "consumeToken");
 __name22222222222(consumeToken, "consumeToken");
+__name222222222222(consumeToken, "consumeToken");
 function mergeWorkflows(local, remote, baseIds) {
   const out = { ...remote || {} };
   for (const id of baseIds || [])
@@ -6217,6 +6352,7 @@ __name22222222(mergeWorkflows, "mergeWorkflows");
 __name222222222(mergeWorkflows, "mergeWorkflows");
 __name2222222222(mergeWorkflows, "mergeWorkflows");
 __name22222222222(mergeWorkflows, "mergeWorkflows");
+__name222222222222(mergeWorkflows, "mergeWorkflows");
 function mergeRuns(local, remote) {
   const seen = /* @__PURE__ */ new Map();
   for (const r of [...local || [], ...remote || []])
@@ -6236,6 +6372,7 @@ __name22222222(mergeRuns, "mergeRuns");
 __name222222222(mergeRuns, "mergeRuns");
 __name2222222222(mergeRuns, "mergeRuns");
 __name22222222222(mergeRuns, "mergeRuns");
+__name222222222222(mergeRuns, "mergeRuns");
 function trimRuns(runs) {
   let out = runs.slice(0, MAX_RUNS);
   while (out.length > 1 && JSON.stringify(out).length > MAX_RUNS_BYTES)
@@ -6254,8 +6391,9 @@ __name22222222(trimRuns, "trimRuns");
 __name222222222(trimRuns, "trimRuns");
 __name2222222222(trimRuns, "trimRuns");
 __name22222222222(trimRuns, "trimRuns");
+__name222222222222(trimRuns, "trimRuns");
 var USAGE = /* @__PURE__ */ new WeakMap();
-var monthKey = /* @__PURE__ */ __name22222222222((ws) => "usage:" + ws + ":" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 7), "monthKey");
+var monthKey = /* @__PURE__ */ __name222222222222((ws) => "usage:" + ws + ":" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 7), "monthKey");
 async function saveUsage(env, state) {
   const u = USAGE.get(state);
   if (!u || !u.added)
@@ -6281,6 +6419,7 @@ __name22222222(saveUsage, "saveUsage");
 __name222222222(saveUsage, "saveUsage");
 __name2222222222(saveUsage, "saveUsage");
 __name22222222222(saveUsage, "saveUsage");
+__name222222222222(saveUsage, "saveUsage");
 async function persistState(env, state, ws = "main") {
   await saveUsage(env, state);
   state.runs = trimRuns(state.runs);
@@ -6316,6 +6455,7 @@ __name22222222(persistState, "persistState");
 __name222222222(persistState, "persistState");
 __name2222222222(persistState, "persistState");
 __name22222222222(persistState, "persistState");
+__name222222222222(persistState, "persistState");
 function secretsOf(env, ws, stored) {
   const s = {};
   if (ws === "main") {
@@ -6337,6 +6477,7 @@ __name22222222(secretsOf, "secretsOf");
 __name222222222(secretsOf, "secretsOf");
 __name2222222222(secretsOf, "secretsOf");
 __name22222222222(secretsOf, "secretsOf");
+__name222222222222(secretsOf, "secretsOf");
 function makeEngine(env, state, ws = "main", stored = {}, restricted2 = false) {
   const store = { data: state, save() {
   } };
@@ -6345,7 +6486,7 @@ function makeEngine(env, state, ws = "main", stored = {}, restricted2 = false) {
     secrets: secretsOf(env, ws, stored),
     allowPrivate: false,
     keepInFlight: true,
-    sleep: /* @__PURE__ */ __name2222222222((ms) => new Promise((r) => setTimeout(r, Math.min(Number(ms) || 0, 5e3))), "sleep")
+    sleep: /* @__PURE__ */ __name22222222222((ms) => new Promise((r) => setTimeout(r, Math.min(Number(ms) || 0, 5e3))), "sleep")
   });
   engine.records = new D1Records(env.DB, ws);
   const OFF = new Set(String(env.SENTRIX_FEATURES_OFF || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
@@ -6354,7 +6495,7 @@ function makeEngine(env, state, ws = "main", stored = {}, restricted2 = false) {
   if (smtp)
     engine.registry.set("email.smtp", {
       ...smtp,
-      run: /* @__PURE__ */ __name2222222222(async () => {
+      run: /* @__PURE__ */ __name22222222222(async () => {
         throw Object.assign(new Error("email.smtp needs the Node build: Cloudflare Workers cannot open SMTP. Use resend.email, sendgrid.email or gmail.send here."), { retryable: false });
       }, "run")
     });
@@ -6362,7 +6503,7 @@ function makeEngine(env, state, ws = "main", stored = {}, restricted2 = false) {
     for (const type of SENDING) {
       const node = engine.registry.get(type);
       if (node)
-        engine.registry.set(type, { ...node, run: /* @__PURE__ */ __name2222222222(async () => {
+        engine.registry.set(type, { ...node, run: /* @__PURE__ */ __name22222222222(async () => {
           throw Object.assign(new Error(type + " is off on new accounts until your email is verified (verification is coming soon)."), { retryable: false });
         }, "run") });
     }
@@ -6380,6 +6521,7 @@ __name22222222(makeEngine, "makeEngine");
 __name222222222(makeEngine, "makeEngine");
 __name2222222222(makeEngine, "makeEngine");
 __name22222222222(makeEngine, "makeEngine");
+__name222222222222(makeEngine, "makeEngine");
 async function engineFor(env, state, wsId, list) {
   const w = (list || await listWorkspaces(env, readDoc)).find((x) => x.id === wsId);
   const engine = makeEngine(env, state, wsId, await loadSecrets(env, readDoc, wsId), await restricted(env, w));
@@ -6408,6 +6550,7 @@ __name22222222(engineFor, "engineFor");
 __name222222222(engineFor, "engineFor");
 __name2222222222(engineFor, "engineFor");
 __name22222222222(engineFor, "engineFor");
+__name222222222222(engineFor, "engineFor");
 async function hmacHex(secret, text) {
   const enc3 = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc3.encode(String(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -6426,6 +6569,7 @@ __name22222222(hmacHex, "hmacHex");
 __name222222222(hmacHex, "hmacHex");
 __name2222222222(hmacHex, "hmacHex");
 __name22222222222(hmacHex, "hmacHex");
+__name222222222222(hmacHex, "hmacHex");
 async function handleHook({ request, url, path, engine }) {
   const rest = path.slice("/hooks/".length);
   const method = request.method.toUpperCase();
@@ -6492,6 +6636,7 @@ __name22222222(handleHook, "handleHook");
 __name222222222(handleHook, "handleHook");
 __name2222222222(handleHook, "handleHook");
 __name22222222222(handleHook, "handleHook");
+__name222222222222(handleHook, "handleHook");
 async function locate(env, path) {
   const rest = path.slice("/hooks/".length);
   const list = await listWorkspaces(env, readDoc);
@@ -6524,8 +6669,9 @@ __name22222222(locate, "locate");
 __name222222222(locate, "locate");
 __name2222222222(locate, "locate");
 __name22222222222(locate, "locate");
+__name222222222222(locate, "locate");
 async function accountRoute({ env, request, url, method, seg, ws, principal, workspaces, visible }) {
-  const body = /* @__PURE__ */ __name22222222222(async () => {
+  const body = /* @__PURE__ */ __name222222222222(async () => {
     const t = await request.text();
     if (!t)
       return {};
@@ -6650,7 +6796,7 @@ async function accountRoute({ env, request, url, method, seg, ws, principal, wor
       return jsonResponse(403, { error: "only admins manage company login" });
     if (method === "GET")
       return jsonResponse(200, { sso: await view(env, ws), callbackUrl: url.origin + "/auth/org/callback" });
-    const body2 = /* @__PURE__ */ __name22222222222(async () => {
+    const body2 = /* @__PURE__ */ __name222222222222(async () => {
       try {
         return JSON.parse(await request.text() || "{}");
       } catch {
@@ -6707,10 +6853,11 @@ __name22222222(accountRoute, "accountRoute");
 __name222222222(accountRoute, "accountRoute");
 __name2222222222(accountRoute, "accountRoute");
 __name22222222222(accountRoute, "accountRoute");
+__name222222222222(accountRoute, "accountRoute");
 async function handleApiRoute({ request, url, path, env, engine, principal }) {
   const seg = path.split("/").filter(Boolean).slice(1);
   const method = request.method.toUpperCase();
-  const readJson = /* @__PURE__ */ __name22222222222(async () => {
+  const readJson = /* @__PURE__ */ __name222222222222(async () => {
     const text = await request.text();
     if (!text)
       return {};
@@ -6739,6 +6886,7 @@ __name22222222(handleApiRoute, "handleApiRoute");
 __name222222222(handleApiRoute, "handleApiRoute");
 __name2222222222(handleApiRoute, "handleApiRoute");
 __name22222222222(handleApiRoute, "handleApiRoute");
+__name222222222222(handleApiRoute, "handleApiRoute");
 var FRAME_ANCESTORS = "frame-ancestors https://orion-2t5.pages.dev https://*.orion-2t5.pages.dev";
 var SECURITY_HEADERS = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": FRAME_ANCESTORS, "strict-transport-security": "max-age=31536000" };
 function secured(res) {
@@ -6760,6 +6908,7 @@ __name22222222(secured, "secured");
 __name222222222(secured, "secured");
 __name2222222222(secured, "secured");
 __name22222222222(secured, "secured");
+__name222222222222(secured, "secured");
 var handler = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -6817,7 +6966,7 @@ var handler = {
       const isKey = safeEqual(token2, env.SENTRIX_API_KEY);
       const isApi = path.startsWith("/api/");
       if (method === "GET" && /^\/auth\/[a-z]+(\/callback)?$/.test(path)) {
-        const id = path.split("/")[2], back = /* @__PURE__ */ __name22222222222((frag) => new Response(null, { status: 302, headers: { location: "/#" + frag, "set-cookie": "sx_oauth=; Path=/auth; Max-Age=0; HttpOnly; Secure", "cache-control": "no-store" } }), "back");
+        const id = path.split("/")[2], back = /* @__PURE__ */ __name222222222222((frag) => new Response(null, { status: 302, headers: { location: "/#" + frag, "set-cookie": "sx_oauth=; Path=/auth; Max-Age=0; HttpOnly; Secure", "cache-control": "no-store" } }), "back");
         try {
           if (id === "org") {
             if (!path.endsWith("/callback")) {
@@ -6877,7 +7026,7 @@ var handler = {
       const workspaces = await listWorkspaces(env, readDoc);
       const mine = user ? await membershipsOf(env, user.id) : [];
       const platformAdmin = isKey || mine.some((m) => m.ws_id === "main" && m.role === "admin");
-      const roleIn = /* @__PURE__ */ __name22222222222((id) => platformAdmin ? "admin" : (mine.find((m) => m.ws_id === id) || {}).role || null, "roleIn");
+      const roleIn = /* @__PURE__ */ __name222222222222((id) => platformAdmin ? "admin" : (mine.find((m) => m.ws_id === id) || {}).role || null, "roleIn");
       const visible = workspaces.filter((w) => roleIn(w.id)).map((w) => ({ ...w, role: roleIn(w.id) }));
       const asked = request.headers.get("x-workspace") || url.searchParams.get("workspace") || "";
       const ws = asked || (roleIn("main") ? "main" : visible[0] && visible[0].id || "main");
@@ -6939,7 +7088,7 @@ var entry_default = {
   async fetch(request, env, ctx) {
     return secured(await handler.fetch(request, env, ctx));
   },
-  scheduled: /* @__PURE__ */ __name2222222222((event, env, ctx) => handler.scheduled(event, env, ctx), "scheduled")
+  scheduled: /* @__PURE__ */ __name22222222222((event, env, ctx) => handler.scheduled(event, env, ctx), "scheduled")
 };
 export {
   entry_default as default
