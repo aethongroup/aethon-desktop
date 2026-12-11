@@ -58,6 +58,21 @@ jobs:
             echo "NOTE: no aapt on this image, so the APK's own manifest was not read here."
           fi
           echo "candidate sha256 $(sha256sum candidate.apk | cut -d' ' -f1), $(stat -c%s candidate.apk) bytes"
+      - name: The probe's own dependency
+        shell: bash
+        run: |
+          # page-probe.py asks the page over the WebView devtools socket, and that needs websocket-client.
+          # The image does not carry it, and without it the probe exits 3 with "No module named
+          # 'websocket'" - which reads like the app refusing to be asked (run 48777016180, whose evidence
+          # file only became readable after the reason was kept). Installed here rather than assumed.
+          set -uo pipefail
+          if python3 -c 'import websocket' 2>/dev/null; then
+            echo "websocket-client is already present"
+          else
+            python3 -m pip install --quiet --disable-pip-version-check websocket-client \
+              || { echo "COULD-NOT-RUN: websocket-client could not be installed, so the page cannot be asked and nothing here is a verdict about the app"; exit 3; }
+            python3 -c 'import websocket; print("websocket-client installed")'
+          fi
       - name: Install, open, and choose a reciter that is not the bundled one
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
