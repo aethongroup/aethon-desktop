@@ -37,7 +37,12 @@ probe() {
   local out rc
   out=$($PROBE "$1" 2>&1); rc=$?
   if [ "$rc" != 0 ]; then
-    echo "COULD-NOT-RUN: the page could not be asked (page-probe exit $rc): $(printf '%s' "$out" | head -3 | tr '\n' ' ')"
+    # On stderr, not stdout. Every caller is `STATE=$(probe ...) || exit 3`, so a reason printed on
+    # stdout is captured into the variable and then thrown away by the exit - which is exactly what
+    # happened in run 48773939133: the evidence file held the heading "--- what the page exposes" and
+    # nothing else, and the proof failed with no reason to argue with. A could-not-run with a reason is
+    # a fixable thing; without one it is a mystery.
+    echo "COULD-NOT-RUN: the page could not be asked (page-probe exit $rc): $(printf '%s' "$out" | head -5 | tr '\n' ' ')" >&2
     return 3
   fi
   printf '%s' "$out"
@@ -55,7 +60,8 @@ echo "--- what the page exposes"
 STATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),buttons:[...document.querySelectorAll('button,[role=button]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,40),globals:Object.keys(window).filter(k=>/rec|qari|audio|mushaf/i.test(k)).slice(0,40)})") || exit 3
 printf '%s\n' "$STATE"
 
-BEFORE=$(printf '%s' "$STATE" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d.get('audio') or '')" 2>/dev/null)
+BEFORE=$(printf '%s' "$STATE" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d.get('audio') or '')" 2>/tmp/before.err) || {
+  echo "NOTE: the page's state could not be parsed as JSON, so 'audio before' is unknown: $(head -2 /tmp/before.err | tr '\n' ' ')"; }
 echo "audio before: ${BEFORE:-none}"
 
 echo "--- choosing a reciter that is not the bundled one ($WANT)"
@@ -79,14 +85,21 @@ case "$CHOSEN" in *'"chosen":true'*) ;; *) echo "COULD-NOT-RUN: no control on th
 sleep 6
 AFTER=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null})") || exit 3
 printf '%s\n' "$AFTER"
-SRC=$(printf '%s' "$AFTER" | python3 -c "import json,sys; print(json.loads(sys.stdin.read()).get('audio') or '')" 2>/dev/null)
+SRC=$(printf '%s' "$AFTER" | python3 -c "import json,sys; print(json.loads(sys.stdin.read()).get('audio') or '')" 2>/tmp/after.err) || {
+  echo "NOTE: the page's state after the choice could not be parsed as JSON: $(head -2 /tmp/after.err | tr '\n' ' ')"; }
 echo "audio after:  ${SRC:-none}"
 
 echo "--- what the shell decided, from its own log"
-BUNDLE_LINES=$(adb logcat -d -s NUR 2>/dev/null | grep -c "audio from bundle")
-NETWORK_LINES=$(adb logcat -d -s NUR 2>/dev/null | grep -c "audio from network")
+# adb's own complaints are kept: a logcat read that failed is why a row says "no line from the shell",
+# and swallowing it turns "adb could not read the log" into "the shell never logged anything".
+LOGCAT=$(adb logcat -d -s NUR 2>/tmp/logcat.err); LOGCAT_RC=$?
+if [ "$LOGCAT_RC" != 0 ] || [ -s /tmp/logcat.err ]; then
+  echo "NOTE: adb logcat exited $LOGCAT_RC and said: $(head -2 /tmp/logcat.err | tr '\n' ' ')"
+fi
+BUNDLE_LINES=$(printf '%s\n' "$LOGCAT" | grep -c "audio from bundle")
+NETWORK_LINES=$(printf '%s\n' "$LOGCAT" | grep -c "audio from network")
 echo "audio from bundle: $BUNDLE_LINES line(s); audio from network: $NETWORK_LINES line(s)"
-adb logcat -d -s NUR 2>/dev/null | grep -E "audio from (bundle|network)" | tail -5
+printf '%s\n' "$LOGCAT" | grep -E "audio from (bundle|network)" | tail -5
 
 if [ -z "$SRC" ]; then
   echo "COULD-NOT-RUN: the page reports no audio element, so the player's source cannot be read"
