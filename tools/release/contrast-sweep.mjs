@@ -31,6 +31,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -94,47 +95,106 @@ async function connect(page) {
   return { ws, send, ev };
 }
 
-// The measurement itself. Runs in the page.
-const SWEEP = `(() => {
-  const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(',').map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
-  const over = (t, b) => ({ r: t.r*t.a + b.r*(1-t.a), g: t.g*t.a + b.g*(1-t.a), b: t.b*t.a + b.b*(1-t.a), a: 1 });
-  const lin = (v) => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); };
-  const L = (c) => 0.2126*lin(c.r) + 0.7152*lin(c.g) + 0.0722*lin(c.b);
-  const ratio = (a, b) => { const la = L(a), lb = L(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
-  const rgb = (c) => 'rgb(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ')';
-  function surface(el) {
-    let e = el, stack = [];
-    while (e) { const cs = getComputedStyle(e);
-      // A gradient cannot be read as one colour here, so the element is left out rather than guessed at.
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
-      const c = parse(cs.backgroundColor); if (c && c.a > 0) stack.push(c);
-      e = e.parentElement; }
-    let base = { r: 255, g: 255, b: 255, a: 1 };
-    for (let i = stack.length - 1; i >= 0; i--) base = over(stack[i], base);
-    return base;
+/* The pixels on the screen, decoded from the screenshot Chrome returns. A CSS walk can only see what the
+ * stylesheet says: a gradient, a wallpaper image and a backdrop blur all read as "no colour" to it, and
+ * those are exactly the surfaces glass is made of. The screenshot is the composite, so it answers for
+ * every one of them the same way. No dependency: Chrome sends 8-bit RGBA, which is zlib plus a
+ * per-row filter, and both are in node's standard library. */
+function decodePng(buf) {
+  let pos = 8, width = 0, height = 0, bitDepth = 8, colorType = 6;
+  const idat = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos), type = buf.toString('ascii', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); bitDepth = data[8]; colorType = data[9]; }
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + len;
   }
-  let checked = 0; const failures = []; const seen = new Set();
-  for (const el of document.querySelectorAll('body *')) {
-    if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
-    if (el.closest('[hidden]')) continue;
-    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1);
-    if (!own) continue;
-    const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
-    const bg = surface(el); if (!bg) continue;
-    const fg = parse(cs.color); if (!fg) continue;
-    checked++;
-    const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 600;
-    const floor = (size >= 24 || (size >= 18.66 && bold)) ? ${FLOOR_LARGE} : ${FLOOR_BODY};
-    const r = ratio(fg, bg);
-    if (r < floor) {
-      const sel = el.tagName.toLowerCase() + '.' + (el.className && typeof el.className === 'string' ? el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
-      const sig = sel + rgb(fg) + rgb(bg);
-      if (!seen.has(sig)) { seen.add(sig); failures.push({ sel, ratio: Number(r.toFixed(2)), floor, fg: rgb(fg), bg: rgb(bg), text: (el.textContent || '').trim().slice(0, 40) }); }
+  if (bitDepth !== 8) throw new Error('screenshot is ' + bitDepth + '-bit, this decoder reads 8');
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  if (!bpp) throw new Error('screenshot colour type ' + colorType + ' is not RGB or RGBA');
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * bpp, out = Buffer.alloc(width * height * 4);
+  let prev = Buffer.alloc(stride), i = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[i++];
+    const line = Buffer.from(raw.subarray(i, i + stride)); i += stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? line[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0;
+      if (filter === 1) line[x] = (line[x] + a) & 255;
+      else if (filter === 2) line[x] = (line[x] + b) & 255;
+      else if (filter === 3) line[x] = (line[x] + ((a + b) >> 1)) & 255;
+      else if (filter === 4) {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        line[x] = (line[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      }
     }
+    for (let x = 0; x < width; x++) {
+      const si = x * bpp, di = (y * width + x) * 4;
+      out[di] = line[si]; out[di + 1] = line[si + 1]; out[di + 2] = line[si + 2];
+      out[di + 3] = bpp === 4 ? line[si + 3] : 255;
+    }
+    prev = line;
+  }
+  return { width, height, data: out };
+}
+
+const relLum = (r, g, b) => {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const ratioOf = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/* Worst-case contrast around one element: its own text colour against the lightest and darkest pixel in
+ * a thin ring just outside its box. The ring is the local background - it follows a gradient across the
+ * surface, and it does not contain the element's own glyphs, which is what would make an interior sample
+ * compare the text with itself and report 1:1 for perfectly readable text. */
+function pixelContrast(img, box, fg) {
+  const pad = 3;
+  const x0 = Math.max(0, Math.round(box.x) - pad), y0 = Math.max(0, Math.round(box.y) - pad);
+  const x1 = Math.min(img.width - 1, Math.round(box.x + box.width) + pad), y1 = Math.min(img.height - 1, Math.round(box.y + box.height) + pad);
+  if (x1 - x0 < 3 || y1 - y0 < 3) return null;
+  let min = Infinity, max = -Infinity, n = 0;
+  const consider = (x, y) => {
+    const i = (y * img.width + x) * 4;
+    const l = relLum(img.data[i], img.data[i + 1], img.data[i + 2]);
+    if (l < min) min = l; if (l > max) max = l; n++;
+  };
+  for (let x = x0; x <= x1; x++) { consider(x, y0); consider(x, y1); }
+  for (let y = y0; y <= y1; y++) { consider(x0, y); consider(x1, y); }
+  if (!n) return null;
+  const fgL = relLum(fg.r, fg.g, fg.b);
+  return { worst: Math.min(ratioOf(fgL, min), ratioOf(fgL, max)), againstLight: ratioOf(fgL, max), againstDark: ratioOf(fgL, min) };
+}
+
+// The measurement itself. Runs in the page.
+// Every element on screen that carries its own text, with its box and its rendered text colour. The
+// colour comes from the DOM; the background comes from the screenshot, because the stylesheet cannot
+// describe a gradient, a wallpaper or a blur.
+const COLLECT = fs.readFileSync(path.join(HERE, 'contrast-sweep-collect.js'), 'utf8');
+
+async function measure(send, ev) {
+  const dpr = await ev('window.devicePixelRatio || 1');
+  const candidates = await ev(COLLECT);
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  const img = decodePng(Buffer.from(shot.data, 'base64'));
+  if (process.env.DEBUG_PIXELS) console.error(`debug: ${candidates.length} candidates, image ${img.width}x${img.height}, dpr ${dpr}, ` +
+    `ui=${await ev('document.body.dataset.ui')}, cls=${await ev('document.body.className')}, ` +
+    `texts=${await ev(`(() => { let n=0, vis=0; for (const el of document.querySelectorAll('body *')) { if (![...el.childNodes].some(x=>x.nodeType===3&&x.textContent.trim().length>1)) continue; n++; const r=el.getBoundingClientRect(); if (r.width>=6&&r.height>=6) vis++; } return n + '/' + vis; })()`)}`);
+  const failures = [];
+  let checked = 0;
+  for (const c of candidates) {
+    const box = { x: c.x * dpr, y: c.y * dpr, width: c.w * dpr, height: c.h * dpr };
+    const got = pixelContrast(img, box, { r: c.r, g: c.g, b: c.b });
+    if (!got) continue;
+    checked++;
+    const floor = (c.size >= 24 || (c.size >= 18.66 && c.bold)) ? FLOOR_LARGE : FLOOR_BODY;
+    if (got.worst < floor) failures.push({ sel: c.sel, text: c.text, ratio: Number(got.worst.toFixed(2)), floor,
+      fg: `rgb(${c.r},${c.g},${c.b})`, againstLight: Number(got.againstLight.toFixed(2)), againstDark: Number(got.againstDark.toFixed(2)) });
   }
   return { checked, failures };
-})()`;
+}
 
 // Each surface: how a person opens it, and how to tell it actually opened.
 const SURFACES = [
@@ -156,7 +216,7 @@ const CLICK_TILE = `window.__clickTile = (name) => { const els = [...document.qu
   const hit = els.filter(e => (e.textContent || '').trim().toLowerCase() === name.toLowerCase());
   if (!hit.length) return false; hit[0].click(); return true; }; 1`;
 
-async function sweepTheme(ev, url, theme, rows) {
+async function sweepTheme(send, ev, url, theme, rows) {
   await ev(`location.href = ${JSON.stringify(url)}`);
   await sleep(4200);
   await ev(`(() => { localStorage.setItem('omni.theme', JSON.stringify(${JSON.stringify(theme)})); document.dispatchEvent(new CustomEvent('omni:theme')); })()`);
@@ -168,13 +228,13 @@ async function sweepTheme(ev, url, theme, rows) {
       const ok = await ev(s.visible);
       if (!ok) { rows.push({ theme, surface: s.name, checked: 0, failures: [], measured: false, why: 'it did not open' }); continue; }
     }
-    const r = await ev(SWEEP);
+    const r = await measure(send, ev);
     rows.push({ theme, surface: s.name, checked: r.checked, failures: r.failures, measured: r.checked >= 3,
       why: r.checked >= 3 ? null : 'nothing on screen carried text' });
   }
 }
 
-async function negativeControl(ev, url) {
+async function negativeControl(send, ev, url) {
   await ev(`location.href = ${JSON.stringify(url)}`);
   await sleep(4200);
   await ev(`(() => { localStorage.setItem('omni.theme', JSON.stringify('frost')); document.dispatchEvent(new CustomEvent('omni:theme')); })()`);
@@ -182,16 +242,16 @@ async function negativeControl(ev, url) {
   await ev(CLICK_TILE);
   await ev(`__clickTile('Settings')`);
   await sleep(1800);
-  const before = await ev(SWEEP);
+  const before = await measure(send, ev);
   // The exact rule this sweep was written to catch: one dark green window surface over a light theme.
   await ev(`(() => { const s = document.createElement('style'); s.id = '__contrast_control';
     s.textContent = 'body:not([data-ui="phone"]) .window{background:rgba(6,24,17,.95)!important}';
     document.head.appendChild(s); })()`);
   await sleep(400);
-  const forced = await ev(SWEEP);
+  const forced = await measure(send, ev);
   await ev(`(() => { const s = document.getElementById('__contrast_control'); if (s) s.remove(); })()`);
   await sleep(300);
-  const after = await ev(SWEEP);
+  const after = await measure(send, ev);
   return { before, forced, after };
 }
 
@@ -202,9 +262,9 @@ async function main() {
   let chrome, profile;
   try {
     const launched = await launchChrome(); chrome = launched.chrome; profile = launched.profile;
-    const { ws, ev } = await connect(launched.page);
+    const { ws, send, ev } = await connect(launched.page);
     const rows = [];
-    for (const theme of THEMES) await sweepTheme(ev, url, theme, rows);
+    for (const theme of THEMES) await sweepTheme(send, ev, url, theme, rows);
 
     const unmeasured = rows.filter(r => !r.measured);
     const failed = rows.filter(r => r.failures.length);
@@ -218,7 +278,7 @@ async function main() {
     }
 
     if (SELF_TEST) {
-      const control = await negativeControl(ev, url);
+      const control = await negativeControl(send, ev, url);
       const controlOk = control.before.failures.length === 0 && control.forced.failures.length > 0 && control.after.failures.length === 0;
       console.log(`negative control: as shipped ${control.before.checked} checked/${control.before.failures.length} below, ` +
         `with the dark window surface forced back ${control.forced.checked} checked/${control.forced.failures.length} below, ` +
