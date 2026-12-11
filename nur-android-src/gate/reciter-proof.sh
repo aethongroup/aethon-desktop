@@ -160,8 +160,16 @@ case "$RECT" in
   *'"found":true'*) ;;
   *) echo "COULD-NOT-RUN: the first surah's row could not be put back in view after the scroll, so there was no coordinate to tap. Nothing here is a verdict about the app."; exit 3 ;;
 esac
-TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);r=float(d.get('dpr') or 1);print(int(round(d['x']*r)), int(round(d['y']*r)))")
-echo "tapping the first surah at $TX (CSS ${RECT%%,\"top\"*} scaled by the page's own device pixel ratio)"
+TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);r=float(d.get('dpr') or 1);print(int(round(d['x']*r)), int(round(d['y']*r)))" 2>/dev/null)
+# Two whole numbers or no tap. Run 48811622053 printed an empty rect, fell through this line and ran
+# `adb shell input tap` with no arguments at all - "Argument expected after \"tap\"" from the device,
+# which the script then read as the app having died. A tap with no coordinates is not a tap, and the
+# row has to say so rather than blame the app for the shell's own mistake.
+if ! printf '%s' "$TX" | grep -qE '^[0-9]+ [0-9]+$'; then
+  echo "COULD-NOT-RUN: the row's rect came back empty (\"$RECT\"), so there were no coordinates to tap and no tap was sent. Nothing here is a verdict about the app."
+  exit 3
+fi
+echo "tapping the first surah at $TX (scaled by the page's own device pixel ratio)"
 adb shell input tap $TX || echo "NOTE: the tap did not register"
 sleep 5
 
