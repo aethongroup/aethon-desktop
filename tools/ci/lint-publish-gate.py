@@ -227,8 +227,22 @@ def load_baseline():
         return []
 
 
+# A site is the file, the rule and the step it sits in. It is NOT the line number inside that step: the
+# baseline used to key on the whole `where` string, which carries "(line N of the step)", so adding a line
+# above a publish in a long step turned recorded debt into a brand new site and workflow hygiene went red on
+# a change that added no publish at all. That happened on 2026-12-11 with the held-marker edit in
+# desktop-release.yml, and the honest fix is to stop measuring where the debt sits rather than to keep
+# patching the number. Two entries whose step name differs are still two sites, so a real new publish is
+# still new.
+SITE_LINE = re.compile(r'\s*\(line \d+ of the step\)\s*$')
+
+
+def site(where):
+    return SITE_LINE.sub('', str(where)).strip()
+
+
 def key(entry):
-    return (entry['file'], entry['rule'], entry['where'])
+    return (entry['file'], entry['rule'], site(entry['where']))
 
 
 def scan():
@@ -241,7 +255,7 @@ def scan():
             findings.append((os.path.relpath(p, ROOT), 'could not be read', str(e)))
             continue
         findings.extend(findings_for(os.path.relpath(p, ROOT), text))
-    return paths, [{'file': f, 'rule': r, 'where': w} for f, r, w in findings]
+    return paths, [{'file': f, 'rule': r, 'where': w, 'site': site(w)} for f, r, w in findings]
 
 
 def check_repo():
