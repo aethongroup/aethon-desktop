@@ -30,6 +30,44 @@
 # setup host reads this value back out of the built payload, so the payload declares what its own build
 # resolved rather than what someone remembered.
 set -u
+# The self-test runs this script against templates that carry each form, because a guard that has never been
+# seen refusing is a guard nobody has seen work. Four planted cases: the bounded copy alone passes, the old
+# fixed-size read fails, both together fail (the old read is still there), and neither fails rather than
+# passing - and --classify answers raw, stdutils, and 3 when it cannot tell.
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  bounded='  System::Call "kernel32::lstrcpynW(w .r0, p r2, i ${NSIS_MAX_STRLEN})"'
+  fixed='  System::Call '"'"'*$2(&w${NSIS_MAX_STRLEN} .s)'"'"''
+  printf '%s\n' "$bounded" > "$st/bounded.nsh"
+  printf '%s\n' "$fixed" > "$st/fixed.nsh"
+  printf '%s\n%s\n' "$bounded" "$fixed" > "$st/both.nsh"
+  printf 'nothing here\n' > "$st/neither.nsh"
+  bad=0
+  run() { # name, file, want-exit, extra-arg
+    out=$(bash "$0" ${4:-} "$2" 2>&1); rc=$?
+    if [ "$rc" = "$3" ]; then echo "PASS self-test: $1 -> exit $3"; else
+      bad=$((bad+1)); echo "SELF-TEST FAIL: $1 -> exit $rc, wanted $3"; printf '%s\n' "$out" | sed 's/^/    /'; fi
+  }
+  run "bounded copy only" "$st/bounded.nsh" 0
+  run "the fixed-size read" "$st/fixed.nsh" 1
+  # Both forms at once is the case that isolates the old-read rule: a fixed-only template also trips the
+  # catch-all below it, so it cannot tell whether that rule fired or the file merely looked unfamiliar.
+  run "both forms (isolates the old-read rule)" "$st/both.nsh" 1
+  run "neither form" "$st/neither.nsh" 1
+  run "a missing template" "$st/absent.nsh" 1
+  run "classify: bounded" "$st/bounded.nsh" 0 --classify
+  run "classify: fixed" "$st/fixed.nsh" 0 --classify
+  run "classify: neither" "$st/neither.nsh" 3 --classify
+  # --classify must ANSWER, not just exit: the word it prints is what the setup host reads back.
+  got=$(bash "$0" --classify "$st/bounded.nsh" 2>&1)
+  [ "$got" = "raw" ] || { bad=$((bad+1)); echo "SELF-TEST FAIL: classify(bounded) printed '$got', wanted 'raw'"; }
+  got=$(bash "$0" --classify "$st/fixed.nsh" 2>&1)
+  [ "$got" = "stdutils" ] || { bad=$((bad+1)); echo "SELF-TEST FAIL: classify(fixed) printed '$got', wanted 'stdutils'"; }
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: the bounded copy passes, the fixed-size read fails, both together fail (which is the case that proves the old-read rule itself fires), neither fails, a missing template fails, and --classify answers raw and stdutils and exits 3 when it cannot tell"
+  exit 0
+fi
 mode="check"
 if [ "${1:-}" = "--classify" ]; then mode="classify"; shift; fi
 f="${1:?usage: nsis-template-guard.sh [--classify] <path to app-builder-lib templates/nsis/multiUser.nsh>}"
