@@ -42,7 +42,10 @@ const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i
 const SELF_TEST = argv.includes('--self-test');
 const AS_JSON = argv.includes('--json');
 const THEMES = SELF_TEST ? ['frost'] : String(arg('themes', 'frost,lavender,arctic,emerald')).split(',').map(s => s.trim()).filter(Boolean);
-const DEBUG_PORT = Number(arg('port', '9444'));
+// A fixed port is how a killed run poisons the next one: the tool attaches to the dead run's Chrome, whose
+// page is about:blank from a profile that no longer exists, and hangs before it measures anything. Measured
+// on 2026-12-11: 280 headless Chromes had accumulated in the box this way.
+const DEBUG_PORT = Number(arg('port', String(9500 + Math.floor(Math.random() * 400))));
 const FLOOR_BODY = 4.5, FLOOR_LARGE = 3;
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
@@ -75,6 +78,12 @@ async function launchChrome() {
     `--remote-debugging-port=${DEBUG_PORT}`, '--window-size=1280,900',
     `--user-data-dir=${profile}`, 'about:blank'
   ], { stdio: 'ignore' });
+  // A run killed by a timeout never reaches the finally block, so the browser it started keeps the debug
+  // port and its profile. Reap on the signals that actually end a timed-out run.
+  const reap = () => { try { chrome.kill('SIGKILL'); } catch {} try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} };
+  process.on('SIGTERM', () => { reap(); process.exit(3); });
+  process.on('SIGINT', () => { reap(); process.exit(3); });
+  process.on('exit', reap);
   for (let i = 0; i < 60; i++) {
     try { const t = JSON.parse(await get(`http://127.0.0.1:${DEBUG_PORT}/json`)); const page = t.find(x => x.type === 'page'); if (page) return { chrome, profile, page }; } catch {}
     await sleep(250);
