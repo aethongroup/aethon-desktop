@@ -700,7 +700,9 @@ jobs:
             echo "              read. Not a pass, not a failure of this build."
             exit 0
           fi
-          if [ "$(printf '%s' "$BODY" | jq -r '.draft // false')" = "true" ]; then
+          DRAFT=$(printf '%s' "$BODY" | jq -r '.draft // false' 2>/dev/null || true)
+          test -n "$DRAFT" || { echo "NOT MEASURED: the release body for $TAG carried no draft flag that jq could read, so whether it is published cannot be said and there is no baseline to compare against"; exit 0; }
+          if [ "$DRAFT" = "true" ]; then
             echo "NOT MEASURED: $TAG exists only as a draft release, so there is no published build to compare against"
             exit 0
           fi
