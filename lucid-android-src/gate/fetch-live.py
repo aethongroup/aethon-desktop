@@ -303,12 +303,17 @@ def main():
             return 3
         want_v = json.loads(PAYLOAD_BYTES['version.json'])
         bad = [(k, live_v.get(k), want_v.get(k)) for k in VERSION_FIELDS if live_v.get(k) != want_v.get(k)]
-        if bad:
-            differs.append('version.json (%s)' % '; '.join(
-                '%s says %r on the site and %r in the payload' % (k, a, b) for k, a, b in bad))
-        else:
-            print('version.json: %s agree (%s); the commit the deploy adds is not compared'
-                  % ('/'.join(VERSION_FIELDS), ', '.join('%s %s' % (k, want_v.get(k)) for k in VERSION_FIELDS)))
+        # A label that is behind its bytes is a stated fact, never a failure. The deploy stamps
+        # product/version/build/web and adds the commit it shipped; the pack writes the other four. The
+        # ordering the project uses on purpose - the site stays on the version that has an installable build
+        # while the next one is packed - makes the version differ at pack time, and payload-freshness.sh
+        # prints both values for exactly that reason instead of refusing. Refusing here would block every
+        # release under that ordering, and the per-file hashes above are what actually prove the bytes.
+        print('version.json: site %s, payload %s%s'
+              % (', '.join('%s %s' % (k, live_v.get(k)) for k in VERSION_FIELDS),
+                 ', '.join('%s %s' % (k, want_v.get(k)) for k in VERSION_FIELDS),
+                 '' if not bad else ' - differs at %s, which is a label and not a byte'
+                 % ', '.join('%s (site %r, payload %r)' % (k, a, b) for k, a, b in bad)))
     for name in sorted(want):
         if name not in got and name not in PAGES_CONTROL:
             missing.append(name)

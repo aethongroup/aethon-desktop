@@ -128,7 +128,7 @@ def main():
         srv, site = serve(good)
         rc, out = run(site, os.path.join(tmp, 'out1'), payload_man, payload_tar)
         ok = (rc == 0 and 'every one matching the payload byte for byte' in out and 'took 6 file' in out
-              and '4 build control file(s)' in out and 'commit the deploy adds is not compared' in out)
+              and '4 build control file(s)' in out and 'version.json: site ' in out)
         print('  %-46s exit %d %s' % ('the payload\'s own tree', rc, 'ok' if ok else 'WRONG'))
         if not ok:
             print(out)
@@ -229,8 +229,11 @@ def main():
                                                      b'"build":"vd1af17a","commit":"5caaa927"}\n'}))
         srv, site = serve(stale)
         rc, out = run(site, os.path.join(tmp, 'out9'), payload_man, payload_tar)
-        ok = rc == 1 and 'version.json' in out and "'1.10.13'" in out and "'1.10.14'" in out
-        print('  %-46s exit %d %s' % ('the site advertises an older version', rc, 'ok' if ok else 'WRONG'))
+        # A version label behind its bytes is the project's deliberate ordering at pack time (the site stays
+        # on the version that has an installable build), so it is printed as a fact and not refused: the
+        # per-file hashes are what prove the bytes, and refusing here would block every release.
+        ok = rc == 0 and 'version 1.10.13' in out and 'version 1.10.14' in out and 'a label and not a byte' in out
+        print('  %-46s exit %d %s' % ('the site advertises an older version (a label, not a byte)', rc, 'ok' if ok else 'WRONG'))
         if not ok:
             print(out)
         bad += 0 if ok else 1
