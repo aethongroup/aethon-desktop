@@ -1,0 +1,8 @@
+{
+  "_note": "The stores still deriving their web build id under an older definition. This list may only shrink: a product moving to id_def 3 comes off it, and nothing is ever added. tools/release/id-def-ratchet.mjs refuses a regression, a new store, and (with --require-shrink) a cut that moved nothing. Written 12 December 2026, after LUCID moved to definition 3.",
+  "lucid": 3,
+  "prism": 2,
+  "cortex": 2,
+  "forge": 2,
+  "eon": 2
+}
