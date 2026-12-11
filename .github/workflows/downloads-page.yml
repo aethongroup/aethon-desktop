@@ -341,6 +341,15 @@ jobs:
           RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/_redirects)
           echo "redirect rules: $RULES"
           test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rules"; exit 1; }
+          # Counted on its own, because the line above cannot see this family at all: a /latest rule names
+          # the release asset on github.com, not the Worker's /gh/ route, so it never matches that pattern.
+          # On 2026-12-11 the family went to zero and this step printed "94 redirect rules" and passed:
+          # the tree it deployed answered /latest and every legacy /<product>/<os> with a 404, because
+          # nothing runs behind the page's edge. The generator refuses that state now; this is the count
+          # that would have said so out loud.
+          LATEST=$(grep -c '^/latest/' downloads/_redirects || true)
+          echo "/latest rules: $LATEST"
+          test "$LATEST" -ge 40 || { echo "FAIL: only $LATEST static /latest rule(s) in the tree that is about to deploy; a page with none of them answers /latest with a 404"; exit 1; }
           # A rule for a platform with no build would hand out an older file, so there must be none.
           if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1

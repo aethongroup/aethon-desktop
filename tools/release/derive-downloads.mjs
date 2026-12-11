@@ -43,6 +43,12 @@ const OUT = resolve(String(arg('out', 'downloads')));
 const TOKEN_FILE = arg('token', process.env.GITHUB_TOKEN_FILE || '');
 const CHECK_LINKS = !!arg('check-links', false);
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
+// Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
+// decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a
+// missing family is a 404, because nothing runs behind the edge there; on the Worker host the same
+// missing family falls through to the Worker's own resolution and still answers.
+const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
+const WRITES_SERVED_TREE = Boolean(ASSETS_OUT) || EDGE_FROM_WORKER;
 
 // Import the router's own data and functions. worker.js is an ES module that ends in an export
 // default; append the names we need and import it from a temporary file next to it, so its
@@ -203,11 +209,36 @@ if (process.argv.includes('--self-test')) {
       else if (needle && !threw.includes(needle)) failures.push(`edge rule: the ${name} Worker failed with a message that does not name the reason (${needle}): ${threw}`);
     }
   }
+  // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
+  // dropped every /latest rule, and went green because there was then nothing to compare with the
+  // Worker. Each answer below is one of the states that read can come back in.
+  const vis = {
+    'anon-public': async () => ({ status: 200, body: { private: false } }),
+    'anon-private': async () => ({ status: 200, body: { private: true } }),
+    'anon-404': async () => ({ status: 404, body: null }),
+    'anon-403-token-public': async (u, withToken) => (withToken ? { status: 200, body: { private: false } } : { status: 403, body: null }),
+    'anon-403-token-403': async () => ({ status: 403, body: null }),
+    'anon-network': async () => ({ status: 'network error boom', body: null }),
+  };
+  const visCases = [
+    ['anon-public', true, true, 'anonymous'],
+    ['anon-private', true, false, 'anonymous'],
+    ['anon-404', true, false, 'anonymous 404'],
+    ['anon-403-token-public', true, true, 'token'],
+    ['anon-403-token-403', false, false, '403'],
+    ['anon-network', false, false, 'network error'],
+  ];
+  for (const [name, wantKnown, wantPublic, needle] of visCases) {
+    const got = await readVisibility('aethongroup/aethon-desktop', vis[name]);
+    if (got.known !== wantKnown || got.public !== wantPublic || !String(got.how).includes(needle)) {
+      failures.push(`visibility: ${name} read as ${JSON.stringify(got)}, wanted known=${wantKnown} public=${wantPublic} how containing "${needle}"`);
+    }
+  }
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token');
   process.exit(0);
 }
 
@@ -1295,21 +1326,59 @@ for (const product of Object.keys(PRODUCTS)) {
 }
 
 // A /latest rule names the asset on github.com, so it is only written for a repo a person can reach
-// without our token. One unauthenticated read per repo answers that; a repo that does not answer
-// anonymously is treated as private, gets no /latest rule on either host, and its /latest requests
-// fall through to the Worker, which carries a token and answers. The answer is printed, so the run
-// says which repos it treated as public instead of leaving it to be inferred from the rule count.
-const repoPublic = {};
-for (const repo of repos) {
-  let pub = false;
+// without our token. That read has three answers, not two, and the difference is not academic:
+//
+// On 2026-12-11 the anonymous read answered 403 to the page job - GitHub allows 60 unauthenticated
+// requests an hour per address, and a runner shares its address - while the same read answered 200 in
+// the decide job ninety seconds earlier. The 403 was read as "not public", so every /latest rule was
+// dropped. With no rules there was nothing left to compare against the Worker, so the step that
+// refuses a page disagreeing with the router had nothing to refuse, and the run went green. The tree
+// it deployed answered /latest/<product>/<os> with a 404, and every legacy /<product>/<os> link, which
+// is a 301 onto /latest, ended there too.
+//
+// A refused read is not an answer. 200 is an answer, 404 is an answer (a private repo is not there
+// without our token), and anything else is asked again with the token, which is authenticated per
+// account and cannot be refused by address. If neither read answers, the publisher stops below rather
+// than shipping a tree with a family missing.
+async function askGitHubVisibility(url, withToken) {
+  const h = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
+  if (withToken && token) h.authorization = 'Bearer ' + token;
   try {
-    const res = await fetch(`https://api.github.com/repos/${repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' } });
-    pub = res.ok && (await res.json()).private === false;
-    if (!res.ok) console.log(`visibility: ${repo} answered ${res.status} without a token, so its assets are treated as not public`);
+    const res = await fetch(url, { headers: h });
+    let body = null;
+    try { body = await res.json(); } catch { body = null; }
+    return { status: res.status, body };
   } catch (e) {
-    console.log(`visibility: ${repo} could not be read without a token (${String((e && e.message) || e).slice(0, 80)}), so its assets are treated as not public`);
+    return { status: 'network error ' + String((e && e.message) || e).slice(0, 60), body: null };
   }
-  repoPublic[repo] = pub;
+}
+
+export async function readVisibility(repo, ask = askGitHubVisibility) {
+  const url = `https://api.github.com/repos/${repo}`;
+  const anon = await ask(url, false);
+  if (anon && anon.status === 200 && anon.body && typeof anon.body.private === 'boolean') {
+    return { known: true, public: anon.body.private === false, how: 'anonymous' };
+  }
+  if (anon && anon.status === 404) return { known: true, public: false, how: 'anonymous 404' };
+  const authed = await ask(url, true);
+  if (authed && authed.status === 200 && authed.body && typeof authed.body.private === 'boolean') {
+    return { known: true, public: authed.body.private === false, how: `token, after the anonymous read answered ${anon ? anon.status : 'nothing'}` };
+  }
+  return { known: false, public: false, how: `anonymous ${anon ? anon.status : 'nothing'}, token ${authed ? authed.status : 'nothing'}` };
+}
+
+const repoPublic = {};
+const visibilityUnknown = [];
+for (const repo of repos) {
+  const v = await readVisibility(repo);
+  repoPublic[repo] = v.public;
+  if (!v.known) {
+    visibilityUnknown.push(`${repo} (${v.how})`);
+    console.log(`visibility: ${repo} could not be read (${v.how}), so that is not an answer and no /latest rule is written for it`);
+    continue;
+  }
+  if (!v.public) console.log(`visibility: ${repo} is not reachable without our token (${v.how}), so no /latest rule names it`);
+  else if (v.how !== 'anonymous') console.log(`visibility: ${repo} is public (${v.how})`);
 }
 const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
 console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
@@ -1465,6 +1534,18 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
 }
 
 const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
+// A tree with no /latest rules is published by nobody: the page has nothing behind the edge, so every
+// /latest route answers 404, and every legacy shape that redirects onto /latest ends there too. The
+// family is empty for exactly one reason that is not a defect - every repo answered that it is not
+// reachable without our token - and a run in that state is a decision about what this page offers, not
+// a state to drift into. Everything else is a read that failed or a mapping that dropped the rows.
+if (WRITES_SERVED_TREE && !latestInFeed.length) {
+  console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
+  console.error('  ' + (visibilityUnknown.length
+    ? `the visibility of ${visibilityUnknown.join(', ')} could not be read, and a failed read is not the same answer as private`
+    : 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products'));
+  process.exit(1);
+}
 // Who derives the edge rules from the Worker, and who must not:
 //   * the PUBLISHER (downloads-page.yml, --edge-from-worker) writes the Pages _redirects that will be
 //     served, so it asks the Worker what each /latest route answers. A rule written from a second
@@ -1477,7 +1558,8 @@ const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
 //   * the WORKER's own table (--assets, dl-worker-deploy) is computed from the feed and never asked of
 //     the Worker: a generator that learns what the Worker serves from the Worker freezes at whatever it
 //     last served and looks correct for ever.
-const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
+// EDGE_FROM_WORKER is read once, at the top of the file, because the refusal it decides happens
+// before this block.
 if (ASSETS_OUT) {
   console.log(`the Worker's own /latest table: ${latestInFeed.length} rule(s), computed from the release feed, not asked of the Worker`);
 } else if (!EDGE_FROM_WORKER) {
