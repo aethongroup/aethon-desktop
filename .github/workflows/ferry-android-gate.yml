@@ -43,10 +43,10 @@ jobs:
           # app already on the phone, and the phone says "App not installed" while the old app stays.
           # It is never minted here - build.sh refuses to mint unless FERRY_ALLOW_NEW_KEY=1.
           test -n "$FERRY_KEYSTORE_B64" || { echo "FAIL: FERRY_KEYSTORE_B64 is not set"; exit 1; }
-          printf '%s' "$FERRY_KEYSTORE_B64" | base64 -d > "$HOME/ferry-release.jks"
-          printf '%s' "$FERRY_KS_PASS" > "$HOME/.ferry-ks-pass"
-          chmod 600 "$HOME/ferry-release.jks" "$HOME/.ferry-ks-pass"
-          FP=$(keytool -list -v -keystore "$HOME/ferry-release.jks" -storepass "$(cat "$HOME/.ferry-ks-pass")" -alias ferry 2>/dev/null | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-Z' 'a-z')
+          printf '%s' "$FERRY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ferry-ci.jks"
+          printf '%s' "$FERRY_KS_PASS" > "$RUNNER_TEMP/ks-pass"
+          chmod 600 "$RUNNER_TEMP/ferry-ci.jks" "$RUNNER_TEMP/ks-pass"
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/ferry-ci.jks" -storepass "$(cat "$RUNNER_TEMP/ks-pass")" -alias ferry 2>/dev/null | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-Z' 'a-z')
           echo "keystore fingerprint: $FP"
           WANT=62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045
           test "$FP" = "$WANT" || { echo "FAIL: the restored keystore is $FP, the app's identity is $WANT"; exit 1; }
@@ -58,7 +58,6 @@ jobs:
           set -e
           cd ferry/android
           VN=$(sed 's/^v//' ../VERSION)
-          printf 'ferry-ci-only\n' > "$RUNNER_TEMP/ks-pass"
           export KS="$RUNNER_TEMP/ferry-ci.jks" KS_PASS_FILE="$RUNNER_TEMP/ks-pass"
           export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" VC=1000 VN="$VN"
           sh build.sh
