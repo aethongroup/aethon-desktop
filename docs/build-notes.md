@@ -639,6 +639,21 @@ Rule: name a row after the measurement it took, not the feature it sits near. Th
 kept with the run's evidence, because pid alive plus focus naming our window is what let the two
 readings be told apart at all.
 
+## Two DATUM traces in the Al-Hayat desktop package that are not credit (11 Dec, 2.6.12)
+
+Both were found while checking the built package for the credit rule. Neither is a breach, and the
+distinction is the point: credit on a page a user reads is the product's own identity; a hostname in
+config is plumbing.
+
+| trace | where | why it is not credit |
+|---|---|---|
+| `updateFeed: https://datum-dl.pages.dev/alhayat/latest.json` | `app-config.json` inside the package | the download feed every product uses; a user seeing a feed URL is not a user being told who made their app |
+| `Maintainer: Al-Hayat <hello@aethongroup.pages.dev>` | the .deb control, derived from `tools/desktop/shell/package.json.tmpl` | names aethongroup, the old company name, not DATUM; it is package metadata a user can read in a package manager |
+
+The Maintainer is a **shared** line: the email is hardcoded in the shell template that serves all four
+desktop products, so changing it changes EON's, Nur's and ORION's package metadata too. Not a
+free fix and not done here.
+
 ## The desktop finalize's NOTE path is unexercised on a live run as of 2.6.12
 
 The finalize step used to refuse a release whose note named a different shell than the site serves.
