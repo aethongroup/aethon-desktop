@@ -11,14 +11,15 @@
 #
 #   bash tools/release/deploy-version-has-release.sh <tree> [--repo owner/name] [--tag-prefix lucid-desktop-v]
 #
-# The release may still be a draft: the ship order puts the site's version up after the draft exists and
-# before the publish, so requiring a published release here would deadlock that order. What it will not
-# accept is no release at all.
+# The release must be published, not merely present. The ship order puts the publish before the site deploy,
+# so a published release is exactly what the deploy should find. A draft is refused in its own words: a draft
+# is a build nobody can download, so every link on the page would 404 for the person who tapped it. What it
+# will not accept is no release at all, which is a third sentence, distinct from the draft refusal.
 #
 # Endings, from tools/gate/codes.json:
-#   0  a release exists for the version the tree would serve (draft or published), and it is named
-#   3  nothing was deployed: the tree's version has no release behind it, or the release list could not be
-#      read, or the tree does not say which version it would serve
+#   0  a published release exists for the version the tree would serve, and the log names it as published
+#   3  nothing was deployed: the release is absent, is only a draft, the release list could not be read, or
+#      the tree does not say which version it would serve
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 . "$HERE/../gate/verdict.sh" 2>/dev/null || true
