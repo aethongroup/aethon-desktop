@@ -1,0 +1,70 @@
+#!/bin/bash
+# Write the platform set onto a release, so a draft that is missing a platform says so on the
+# release itself instead of only in a log somebody has to go and read.
+#
+#   tools/release/annotate-platforms.sh <tag> [--repo owner/repo]
+#
+# Why: 2.6.14 carried a .deb, two .dmg and an AppImage with no .exe, and the only place that was
+# visible was the run log of a leg nobody was watching. The publish gate refused to make it public,
+# which is right, but a draft is what people read while they decide what to do next, and it said
+# nothing. The block this writes is replaced in place on every run, so it is always the state of the
+# tag rather than a growing pile of comments.
+set -euo pipefail
+tag="${1:?usage: tools/release/annotate-platforms.sh <tag> [--repo owner/repo]}"
+repo=""
+while [ $# -gt 1 ]; do
+  case "$1" in --repo) repo="$2"; shift 2 ;; *) shift ;; esac
+done
+
+if ! gh release view "$tag" ${repo:+--repo "$repo"} --json assets,body > /tmp/rel.json 2>/dev/null; then
+  echo "NO RELEASE: $tag does not exist, so there is no platform set to write"
+  exit 0
+fi
+
+python3 - "$tag" <<'PY' > /tmp/block.md
+import json, sys
+rel = json.load(open('/tmp/rel.json'))
+names = [a['name'] for a in rel.get('assets', [])]
+groups = [
+    ('windows', ['.exe', '-windows.sha256', 'latest.yml']),
+    ('linux',   ['.AppImage', '.deb', '-linux.sha256']),
+    ('mac',     ['.dmg', '-mac.sha256']),
+]
+lines = ['<!-- platform-set:start -->', 'Platforms on this release, read from its own assets:', '']
+missing = []
+for plat, pats in groups:
+    found, absent = [], []
+    for p in pats:
+        hit = [n for n in names if n.endswith(p)]
+        if hit:
+            found.extend(hit)
+        else:
+            absent.append(p.lstrip('.'))
+    if absent:
+        missing.append(plat)
+        lines.append('- **%s: MISSING** (%s not on the release)' % (plat, ', '.join(absent)))
+    else:
+        lines.append('- %s: %s' % (plat, ', '.join(sorted(set(found)))))
+if missing:
+    lines += ['', 'This release is incomplete: %s. It cannot be published as it stands.' % ', '.join(missing)]
+else:
+    lines += ['', 'Every platform this product builds for is on this release.']
+lines.append('<!-- platform-set:end -->')
+print('\n'.join(lines))
+PY
+
+python3 - /tmp/block.md <<'PY'
+import json, re, sys
+block = open(sys.argv[1], encoding='utf-8').read().rstrip('\n')
+rel = json.load(open('/tmp/rel.json'))
+body = rel.get('body') or ''
+pat = re.compile(r'<!-- platform-set:start -->.*?<!-- platform-set:end -->', re.S)
+if pat.search(body):
+    body = pat.sub(lambda m: block, body)
+else:
+    body = (body.rstrip() + '\n\n' + block) if body.strip() else block
+open('/tmp/body.md', 'w', encoding='utf-8').write(body + '\n')
+PY
+
+gh release edit "$tag" ${repo:+--repo "$repo"} --notes-file /tmp/body.md >/dev/null
+cat /tmp/block.md

@@ -1625,3 +1625,25 @@ jobs:
             exit 1
           fi
           echo "$TAG is public, every route serves an asset of it byte for byte, and every version endpoint names $VERSION"
+
+  platforms-note:
+    # A release says which platforms are on it, and which are missing. 2.6.14 carried a .deb, two .dmg
+    # and an AppImage with no .exe, and the only place that was visible was the run log of the leg
+    # nobody was watching: the publish gate was right to refuse it, but the draft said nothing, so the
+    # shape of the release was a fact you had to go and look for.
+    #
+    # After finalize, because the body is written with --notes there and anything earlier would be
+    # overwritten. On always(), because the case this exists for is the leg that never published.
+    needs: [finalize]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The release says which platforms are on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/annotate-platforms.sh "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY"
