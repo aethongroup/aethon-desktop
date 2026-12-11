@@ -146,3 +146,59 @@ jobs:
             exit 1
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
+
+      - name: Is the edge serving the newest release at all?
+        # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only
+        # runs when a deploy runs. On 2026-12-11 the edge sat on a generation from 00:05:18 for two
+        # hours while four publisher runs came and went: three failed for reasons that had nothing to do
+        # with the edge, and one went green having yielded to a newer run. Nothing asked whether the
+        # edge was serving the newest release at all, so nothing noticed that every /latest route on it
+        # named a file that had been replaced.
+        #
+        # The question is asked of the route, not of a clock: take the newest row in the feed this job
+        # has just generated, and ask the edge what /latest/<product>/<os> answers. If it names a
+        # different file, the edge is behind - the age of the release only decides whether it has had
+        # time to catch up yet.
+        #
+        # The anchor is the generated feed, not the releases API: the newest thirty releases in this
+        # repo are all drafts from other lanes, so a list of releases answers "no published release"
+        # while a dozen are live.
+        if: always()
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -euo pipefail
+          # A release younger than this may legitimately still be in the publisher's queue: the measured
+          # publish-to-pointer latency is about ten minutes, and a run waits behind other lanes' jobs.
+          # Past it, the edge naming the older file is not a slow deploy, it is a pipeline that stopped.
+          TOLERANCE_MIN="${TOLERANCE_MIN:-45}"
+          test -f downloads/versions.json || { echo "FAIL: this run has no generated feed to compare the edge against, so its freshness was not measured"; exit 1; }
+          row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]
+                        | select(.value.published != null and .value.file != null)
+                        | {p: $p, os: .key, published: .value.published, file: .value.file}]
+                       | sort_by(.published) | .[-1]
+                       | "\(.published)|\(.p)|\(.os)|\(.file)"' downloads/versions.json)
+          test -n "$row" && test "$row" != "null" || { echo "FAIL: the generated feed carries no published row, so there is nothing to compare the edge against"; exit 1; }
+          rel_at=${row%%|*}; rest=${row#*|}
+          p=${rest%%|*}; rest=${rest#*|}
+          os=${rest%%|*}; file=${rest#*|}
+          age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
+          echo "the newest release in the feed is ${p}/${os}, ${file}, published ${rel_at} (${age} minute(s) ago)"
+          if [ "$age" -le "$TOLERANCE_MIN" ]; then
+            echo "that is inside the ${TOLERANCE_MIN}-minute window a release has to reach the edge, so freshness is not judged yet"
+            exit 0
+          fi
+          loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+          test -n "$loc" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
+          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
+          echo "the edge answers /latest/${p}/${os} with: ${loc}"
+          case "$loc" in
+            *"$want") echo "the edge names the newest release's own file, so the edge is fresh" ;;
+            *)
+              echo "FAIL: the newest release is ${age} minutes old and the edge still answers /latest/${p}/${os} with"
+              echo "      ${loc}"
+              echo "      which is not ${file}. Every app that reads this route is offered the older build."
+              echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
+              echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
+              exit 1 ;;
+          esac
