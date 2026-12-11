@@ -62,6 +62,9 @@ jobs:
       version: ${{ steps.r.outputs.version }}
       publish: ${{ steps.r.outputs.publish }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: Work out what to build
         id: r
         shell: bash
@@ -74,7 +77,19 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             test -n "${{ inputs.payload_tag }}" -a -n "${{ inputs.tag }}" -a -n "${{ inputs.version }}" -a -n "${{ inputs.publish }}" \
               || { echo "FAIL: a manual run needs payload_tag, tag, version and publish"; exit 1; }
-            echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+            # A manual run names the payload and the version as two separate inputs, so they can
+            # disagree: one payload's bytes with another version's number is a build that passes every
+            # downstream check because each one asks about the number it was given. The payload's own
+            # manifest is the only thing that settles it, so it is read before anything is built.
+            gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern prism-payload-manifest.json --dir /tmp/m --clobber
+            node tools/release/payload-identity.mjs --tag "${{ inputs.payload_tag }}" --version "${{ inputs.version }}" --manifest /tmp/m/prism-payload-manifest.json
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "payload_tag=${{ inputs.payload_tag }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "publish=${{ inputs.publish }}" >> "$GITHUB_OUTPUT"
+            echo "manual run: building ${{ inputs.version }} from ${{ inputs.payload_tag }}, identity checked"
+            exit 0
           fi
           # release event: only a prism payload counts; every other release in this repo ends here, quietly.
           case "$REL_TAG" in
@@ -84,6 +99,9 @@ jobs:
           gh release download "$REL_TAG" --repo "${{ github.repository }}" --pattern prism-payload-manifest.json --dir /tmp/m --clobber
           V=$(jq -r '.version // empty' /tmp/m/prism-payload-manifest.json)
           echo "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "FAIL: the manifest in $REL_TAG carries no x.y.z version (read '$V'), so there is nothing to name the installers by"; exit 1; }
+          # The version here comes from the manifest, so it cannot disagree with itself; the tag can, if a
+          # release ever carries a manifest cut for another one. Same check, same script, both paths.
+          node tools/release/payload-identity.mjs --tag "$REL_TAG" --version "$V" --manifest /tmp/m/prism-payload-manifest.json
           echo "go=true" >> "$GITHUB_OUTPUT"
           echo "payload_tag=$REL_TAG" >> "$GITHUB_OUTPUT"
           echo "tag=prism-desktop-v$V" >> "$GITHUB_OUTPUT"
