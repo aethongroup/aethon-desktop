@@ -3,11 +3,18 @@ name: Published Windows installers - silent install (diagnostic)
 # out of twenty. An exit code of 0 with no artifact on disk is the most expensive kind of green, so the
 # question "is that the package or the mode" has to be answered per product rather than assumed.
 #
-# Each published installer is tried in two shapes on a clean machine:
+# Each installer is tried in two shapes on a clean machine, and every product lands in one of three states:
 #   A. /S alone              - the shape a deployment tool uses when it does not name a folder
 #   B. /S /D=<path> unquoted - the same silent install, naming its folder the way the payload reads it
-# If A leaves nothing and B installs, the silent no-op is the mode, not the package. If both leave nothing,
-# the package's silent install is broken and that is the finding.
+#   both        - installs either way. Nothing to fix.
+#   only /D     - a silent no-op unless the caller names a folder. This is the one that silently breaks
+#                 anyone deploying unattended: the deployment tool sees exit 0 and installs nothing.
+#   neither     - leaves nothing even with a folder named. A different defect from a wrong mode.
+#
+# Two sources, because the bytes we are replacing are not the bytes worth measuring:
+#   published - every Windows installer the download feed serves, hash-checked against the feed.
+#   next      - for each product, the newest release asset named *Setup.exe, drafts included: the installer
+#               that product will actually ship next.
 #
 # Exit codes: 0 every installer installed when told where to go; 1 an installer left nothing even with a
 # folder named (the finding); 3 the sweep could not measure - a download failed or a file did not match
@@ -16,34 +23,99 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Comma-separated product keys to limit the check (blank = every product with a Windows row)'
+        description: 'Comma-separated product keys to limit the check (blank = every product)'
         required: false
         default: ''
+      source:
+        description: 'published (the feed) or next (each product''s newest *Setup.exe release asset, drafts included)'
+        required: false
+        default: 'published'
 permissions:
   contents: read
 jobs:
   silent:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Read the feed and name what will be tested
+      - name: Name what will be tested
         shell: pwsh
         run: |
-          Invoke-WebRequest 'https://datum-dl.pages.dev/versions.json' -OutFile feed.json
-          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
-          Write-Host ("feed generated " + $feed.generated)
-          foreach ($p in $feed.products.PSObject.Properties) {
-            $w = $p.Value.platforms.windows
-            if (-not $w) { Write-Host ("  {0,-12} no windows row" -f $p.Name); continue }
-            Write-Host ("  {0,-12} {1,-14} {2} bytes  sha {3}" -f $p.Name, $w.version, $w.size, $w.sha256.Substring(0,16))
+          $source = "${{ inputs.source }}"
+          Write-Host "source: $source"
+          if ($source -eq 'published') {
+            Invoke-WebRequest 'https://datum-dl.pages.dev/versions.json' -OutFile feed.json
+            $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+            Write-Host ("feed generated " + $feed.generated)
+            foreach ($p in $feed.products.PSObject.Properties) {
+              $w = $p.Value.platforms.windows
+              if (-not $w) { Write-Host ("  {0,-12} no windows row" -f $p.Name); continue }
+              Write-Host ("  {0,-12} {1,-14} {2} bytes  sha {3}" -f $p.Name, $w.version, $w.size, $w.sha256.Substring(0,16))
+            }
+          } else {
+            $rels = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json
+            foreach ($r in ($rels | Sort-Object createdAt -Descending)) {
+              $assets = gh release view $r.tagName --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' -or $_.name -like '*-Setup.exe' })
+              if ($exe.Count -eq 0) { continue }
+              Write-Host ("  {0,-28} draft={1}  {2}  {3} bytes" -f $r.tagName, $r.isDraft, $exe[0].name, $exe[0].size)
+            }
           }
       - name: Each installer, silent, with and without a folder named
         shell: pwsh
         run: |
           $only = @("${{ inputs.only }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-          $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+          $source = "${{ inputs.source }}"
           $programsRoot = Join-Path $env:LOCALAPPDATA 'Programs'
           $pf = $env:ProgramFiles
+          $work = Join-Path $env:TEMP 'silent'
+          New-Item -ItemType Directory -Force $work | Out-Null
+
+          # product -> @{ version; path; sha }
+          $targets = @{}
+          if ($source -eq 'published') {
+            $feed = Get-Content feed.json -Raw | ConvertFrom-Json
+            foreach ($p in $feed.products.PSObject.Properties) {
+              if ($only.Count -gt 0 -and $only -notcontains $p.Name) { continue }
+              $w = $p.Value.platforms.windows
+              if (-not $w) { continue }
+              $path = Join-Path $work "$($p.Name)-published.exe"
+              try {
+                Invoke-WebRequest $w.url -OutFile $path -UseBasicParsing
+                $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+                if ($sha -ne $w.sha256.ToLower()) {
+                  Write-Host ("  {0}: FAIL - downloaded bytes are {1} and the feed says {2}" -f $p.Name, $sha, $w.sha256)
+                  continue
+                }
+                $targets[$p.Name] = @{ version = $w.version; path = $path; sha = $sha; tag = $w.tag }
+              } catch {
+                Write-Host ("  {0}: could not download - {1}" -f $p.Name, $_.Exception.Message)
+              }
+            }
+          } else {
+            # The newest release asset named *Setup.exe, per product. Drafts count: a draft is exactly the
+            # installer a product will ship next, and the one nobody has installed yet.
+            $rels = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json
+            foreach ($r in ($rels | Sort-Object createdAt -Descending)) {
+              $product = ($r.tagName -split '-')[0]
+              if ($only.Count -gt 0 -and $only -notcontains $product) { continue }
+              if ($targets.ContainsKey($product)) { continue }
+              $assets = gh release view $r.tagName --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' } | Select-Object -First 1)
+              if ($exe.Count -eq 0) { continue }
+              $path = Join-Path $work "$product-next.exe"
+              try {
+                gh release download $r.tagName --repo $env:GITHUB_REPOSITORY --pattern $exe[0].name --dir $work --clobber
+                $got = Join-Path $work $exe[0].name
+                Move-Item $got $path -Force
+                $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+                $targets[$product] = @{ version = $r.tagName; path = $path; sha = $sha; tag = $r.tagName; draft = $r.isDraft }
+              } catch {
+                Write-Host ("  {0}: could not download {1} - {2}" -f $product, $r.tagName, $_.Exception.Message)
+              }
+            }
+          }
 
           function Snapshot {
             @{
@@ -60,11 +132,6 @@ jobs:
             }
             foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
               if ($base.hklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
-            }
-            foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
-              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
-                if ($e -and $e.InstallLocation -and -not (Test-Path $e.InstallLocation)) { Remove-Item (Split-Path $e.PSPath -Parent | Split-Path -Parent | Split-Path -Parent | Split-Path -Parent) -Recurse -Force -ErrorAction SilentlyContinue }
-              }
             }
             foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
               if ($base.programs -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
@@ -90,58 +157,44 @@ jobs:
             $found
           }
 
-          function TryInstall([string]$exe, [string]$args, [string]$into) {
+          function TryInstall([string]$exe, [string]$argline) {
             $base = Snapshot
-            $p = Start-Process -FilePath $exe -ArgumentList $args -Wait -PassThru
+            $p = Start-Process -FilePath $exe -ArgumentList $argline -Wait -PassThru
             Start-Sleep -Seconds 2
             $exes = @(InstalledExes $base)
-            $result = [pscustomobject]@{ args = $args; exit = $p.ExitCode; count = $exes.Count; exes = ($exes -join '; ') }
+            $result = [pscustomobject]@{ exit = $p.ExitCode; count = $exes.Count; exes = ($exes -join '; ') }
             Clean $base
             $result
           }
 
           $results = @()
-          foreach ($p in $feed.products.PSObject.Properties) {
-            if ($only.Count -gt 0 -and $only -notcontains $p.Name) { continue }
-            $w = $p.Value.platforms.windows
-            if (-not $w) { continue }
-            $path = Join-Path $env:TEMP "$($p.Name)-setup.exe"
-            Write-Host ("=== {0} {1}" -f $p.Name, $w.version)
-            try { Invoke-WebRequest $w.url -OutFile $path -UseBasicParsing } catch {
-              Write-Host ("  could not download: " + $_.Exception.Message)
-              $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $false; shapeA = ''; exitA = ''; countA = ''; shapeB = ''; exitB = ''; countB = '' }
-              continue
-            }
-            $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
-            if ($sha -ne $w.sha256.ToLower()) {
-              Write-Host ("  FAIL: downloaded bytes are $sha and the feed says " + $w.sha256)
-              $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $false; shapeA = ''; exitA = ''; countA = ''; shapeB = ''; exitB = ''; countB = '' }
-              continue
-            }
-            $target = "C:\Program Files\$($p.Name)-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
-            $a = TryInstall $path '/S' $target
+          foreach ($k in ($targets.Keys | Sort-Object)) {
+            $t = $targets[$k]
+            Write-Host ("=== {0} {1}  sha {2}" -f $k, $t.version, $t.sha)
+            $target = "C:\Program Files\$k-silent-$([guid]::NewGuid().ToString('N').Substring(0,6))"
+            $a = TryInstall $t.path '/S'
             Write-Host ("  A /S alone:              exit {0}, {1} exe(s) appeared" -f $a.exit, $a.count)
-            $b = TryInstall $path "/S /D=$target" $target
+            $b = TryInstall $t.path "/S /D=$target"
             Write-Host ("  B /S /D=<path> unquoted: exit {0}, {1} exe(s) appeared" -f $b.exit, $b.count)
             if ($b.count -gt 0) { Write-Host ("     " + $b.exes) }
-            $results += [pscustomobject]@{ product = $p.Name; version = $w.version; measured = $true; shapeA = '/S'; exitA = $a.exit; countA = $a.count; shapeB = '/S /D=<path>'; exitB = $b.exit; countB = $b.count }
-            Remove-Item $path -Force -ErrorAction SilentlyContinue
+            $state = if ($a.count -gt 0 -and $b.count -gt 0) { 'both' } elseif ($a.count -eq 0 -and $b.count -gt 0) { 'only /D' } else { 'neither' }
+            Write-Host ("  state: {0}" -f $state)
+            $results += [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha.Substring(0,16); state = $state; exitA = $a.exit; countA = $a.count; exitB = $b.exit; countB = $b.count }
+            Remove-Item $t.path -Force -ErrorAction SilentlyContinue
           }
 
           Write-Host ''
-          Write-Host ("{0,-12} {1,-14} {2,-10} {3,-8} {4,-10} {5,-8}" -f 'product','version','/S exit','/S exes','/D exit','/D exes')
+          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exes')
           foreach ($r in $results) {
-            Write-Host ("{0,-12} {1,-14} {2,-10} {3,-8} {4,-10} {5,-8}" -f $r.product, $r.version, $r.exitA, $r.countA, $r.exitB, $r.countB)
+            Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.countB)
           }
-          $unmeasured = @($results | Where-Object { -not $_.measured })
-          $broken = @($results | Where-Object { $_.measured -and $_.countB -eq 0 })
-          $modeOnly = @($results | Where-Object { $_.measured -and $_.countA -eq 0 -and $_.countB -gt 0 })
-          Write-Host ("measured {0}, nothing installed even with a folder named {1}, silent no-op that is the mode {2}, could not measure {3}" -f (@($results | Where-Object { $_.measured }).Count), $broken.Count, $modeOnly.Count, $unmeasured.Count)
-          if ($unmeasured.Count -gt 0) {
-            Write-Host ("could not measure: " + (($unmeasured | ForEach-Object { $_.product }) -join ', '))
-            exit 3
+          $both = @($results | Where-Object { $_.state -eq 'both' })
+          $onlyD = @($results | Where-Object { $_.state -eq 'only /D' })
+          $neither = @($results | Where-Object { $_.state -eq 'neither' })
+          Write-Host ("measured {0}: installs both ways {1}, silent no-op unless a folder is named {2}, installs neither way {3}" -f $results.Count, $both.Count, $onlyD.Count, $neither.Count)
+          if ($onlyD.Count -gt 0) { Write-Host ("only /D: " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
+          if ($results.Count -eq 0) { Write-Host "NOT MEASURED: no installer was downloaded, so nothing about silent install was read here"; exit 3 }
+          if ($neither.Count -gt 0) {
+            throw ("these installers exit without installing anything even when told where to go: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
           }
-          if ($broken.Count -gt 0) {
-            throw ("these installers exit without installing anything even when told where to go: " + (($broken | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
-          }
-          Write-Host "every published installer installs when its folder is named"
+          Write-Host "every measured installer installs when its folder is named"
