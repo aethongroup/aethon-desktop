@@ -31,6 +31,15 @@
 !include "FileFunc.nsh"
 
 !macro customInit
+  ; A marker, so a run can prove this include is in the installer instead of inferring it from an exit
+  ; code. No marker means the include is absent; marker plus 0 means present and not refusing; marker
+  ; plus a non-zero code means present and working. The path is fixed and readable from outside.
+  ClearErrors
+  FileOpen $R8 "$TEMP\ferry-installer-check.txt" w
+  ${IfNot} ${Errors}
+    FileWrite $R8 "customInit ran: INSTDIR=$INSTDIR silent=${Silent}$\r$\n"
+    FileClose $R8
+  ${EndIf}
   ${If} ${Silent}
     ; Did the installer go where it was told? A caller that names a folder with /D and gets exit 0
     ; while the app lands somewhere else has been told it succeeded and been given nothing. Check the

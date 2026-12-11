@@ -76,7 +76,12 @@ jobs:
             return "$($p.ExitCode)"
           }
           $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
+          # Was the include even in the installer? A marker is proof; an exit code is not.
+          Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
           $code = Invoke-Installer $exe '/S' 240
+          $marker = "$env:TEMP\ferry-installer-check.txt"
+          if (Test-Path $marker) { "installer-check marker: $(Get-Content $marker -Raw)" }
+          else { "installer-check marker: ABSENT - the include is not in this installer" }
           "silent install result: $code"
           if ($code -ne '0') { throw "FAIL: /S gave $code - it did not install" }
           Start-Sleep -Seconds 6

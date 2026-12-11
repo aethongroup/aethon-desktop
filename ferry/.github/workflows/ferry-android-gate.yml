@@ -123,7 +123,13 @@ jobs:
       - name: The APK that was built and proven carries that identity
         run: |
           APK=$(ls "$PWD"/ferry/android/FERRY-*.apk | head -1)
-          FP=$(apksigner verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          # apksigner is not on PATH by default on the runner; find the newest build-tools one, the
+          # same way build.sh does. Without this the fingerprint came out empty and the check failed
+          # on its own plumbing, after the APK had already installed and opened on the emulator.
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          test -n "$APKSIGNER" || { echo "COULD-NOT-RUN: no apksigner under $ANDROID_HOME/build-tools"; exit 3; }
+          FP=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          test -n "$FP" || { echo "COULD-NOT-RUN: apksigner printed no certificate for $APK"; exit 3; }
           echo "apk: $APK"
           echo "apk certificate: $FP"
           WANT=62a3b71f2de6b5eccd671c13cc2d8fe2f883163f77f5211c19eee8c434428045
