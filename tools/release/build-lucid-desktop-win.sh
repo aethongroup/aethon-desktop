@@ -454,5 +454,13 @@ bash "$(dirname "$0")/ensure-release.sh" "$TAG" aethongroup/aethon-desktop -- \
   || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
 # A gate must never validate one build and ship another: if this release already carries an
 # .exe, it is from an earlier attempt and may already have been downloaded and tested.
-node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe work/dist/*.exe.sha256
-gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+# electron-builder writes its own sidecar - "<hash> *LUCID Setup 1.9.35.exe" - a name we do not control,
+# with a binary marker and spaces where the asset has dots. On 1.10.16 that sidecar reached the release
+# because the step that rewrites it died earlier, and a person running `sha256sum -c` beside the download
+# got "no such file": a checksum file that refuses the file it names looks like verification and is worse
+# than none. It is removed here, before anything can upload it. The sidecar on the release is the one the
+# workflow writes from the published bytes, which names exactly that file - the same rule as macOS, whose
+# own sidecar is written the same way.
+rm -f work/dist/*.exe.sha256
+node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe
+gh release upload "$TAG" work/dist/*.exe --repo aethongroup/aethon-desktop --clobber
