@@ -63,7 +63,14 @@ MEASURED_CLEAN = "windows-2022"
 # the crash is in code that runs. Measured over this repository's 123 Windows jobs: 110 reach this path
 # and 94 of those sit on a crashing label, because this is a desktop repository and its Windows jobs
 # mostly build or install the app. That is the evidence, not a reason to widen or narrow further.
-RISK_RE = re.compile(r"makensis|install-measure|start-process|&\s*\"?[^\n\"]*\.exe|\"\$exe\"|\$exe\s", re.I)
+RISK_RE = re.compile(r"makensis|install-measure|start-process|&\s*\"?[^\n\"]*\.exe|\"\$exe\"|\$exe\s"
+                      r"|rcedit|\.exe['\"]?\s*,|\.exe|electron-builder|msbuild|dotnet (publish|build|pack)"
+                      r"|makeappx|signtool|appx", re.I)
+# What counts as reaching an executable, widened on 11 December after the check called six jobs "quiet" that
+# plainly were not: a job that packages or rewrites a .exe is at risk on the crash family exactly like one that
+# runs the installer. The tokens below were all invisible before - rcedit called through `node -e`, a bare
+# `dist/*.exe` in a copy, electron-builder, msbuild, dotnet publish, makeappx, signtool - so the check printed
+# them as "NOT MEASURED by the table", which is a pass that measured nothing: the thing this check exists for.
 
 
 def runner_labels(job):
@@ -275,12 +282,18 @@ def main(argv):
     for key in sorted(set(known) - seen):
         stale.append(key)
         print(f"STALE: {key} is in the baseline and no longer runs on a bad label - remove the line")
+    quiet_ids = {f"{n}:{j}" for n, j, _ in quiet}
     for name, job_id, labels in windows:
         if f"{name}:{job_id}" in seen:
             continue
+        if f"{name}:{job_id}" in quiet_ids:
+            # A job with nothing in it that runs or builds an executable cannot be crashed by the image, so
+            # its label is not an unmeasured pass - it is not a measurement at all. Printing it as "NOT
+            # MEASURED by the table" made six quiet jobs read like six blind spots.
+            print(f"windows job: {name}:{job_id} runs-on {labels} (quiet: nothing in it runs or builds an executable)")
+            continue
         measured = "measured" if MEASURED_CLEAN in labels else "NOT MEASURED by the table"
         print(f"windows job: {name}:{job_id} runs-on {labels} ({measured})")
-    quiet_ids = {f"{n}:{j}" for n, j, _ in quiet}
     print(f"measured: {len(paths)} workflow files, {len(windows)} Windows jobs, {len(windows) - len(quiet)} "
           f"reaching the installer path, {len(violations)} of those on a crashing label "
           f"({len(violations) - len(new)} known, {len(new)} new), {len(quiet_ids)} quiet")

@@ -33,7 +33,6 @@ ident-payload-crash-probe.yml:probe  # Start-Process until 2027-01-15
 ident-payload-cycle-probe.yml:probe  # Start-Process until 2027-01-15
 ident-payload-probe.yml:probe  # Start-Process until 2027-01-15
 install-probe-win.yml:image-label  # Start-Process until 2027-01-15
-install-probe-win.yml:image-label  # Start-Process until 2027-01-15
 install-probe-win.yml:install  # Start-Process until 2027-01-15
 install-probe-win.yml:lucid-wizard  # Start-Process until 2027-01-15
 installer-all.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
@@ -48,7 +47,10 @@ lucid-diag-ocr.yml:ocr  # & powershell.exe until 2027-01-15
 lucid-diag-oneclick.yml:diag  # $exe until 2027-01-15
 lucid-installer-only.yml:install  # $exe until 2027-01-15
 lucid-installer-rate.yml:install  # & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH -ExeName 'LUCID.exe until 2027-01-15
+lucid-island-verify.yml:verify  # node and a .exe in the device gate until 2027-01-15
 lucid-real-desktop.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+lucid-uninstall-footprint.yml:footprint  # runs the published .exe to measure what it leaves behind until 2027-01-15
+msix.yml:msix  # packages a .exe into an msix until 2027-01-15
 prism-win-window-probe.yml:win  # $exe until 2027-01-15
 sentrix-215.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
 sentrix-216.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
@@ -95,4 +97,3 @@ styled-sentrix-210.yml:build  # && npx --yes electron-builder@25.1.8 --win --pub
 styled-sentrix-211.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
 styled-sentrix-212.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
 win-readback.yml:readback  # $exe until 2027-01-15
-windows-installer-first-install-sweep.yml:sweep  # Start-Process until 2027-01-15
