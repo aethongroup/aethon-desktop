@@ -1142,6 +1142,34 @@ public class MainActivity extends Activity {
                 }
             }, 4000);
         }
+        final boolean loginProbe = intent.getBooleanExtra("almahdy_login_probe", false);
+        if (loginProbe) {
+            // The gate has been running signed out, which is why the back-button row has never seen a
+            // second history entry and the nav button has never existed to tap. The session is the
+            // page's own: the same two fields a person types, and the page's own submit. The PIN is
+            // never logged - the row reports only whether a token came back.
+            final String ln = intent.getStringExtra("almahdy_login_name");
+            final String lp = intent.getStringExtra("almahdy_login_pin");
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (ln == null || ln.isEmpty() || lp == null || lp.isEmpty()) {
+                        Log.i(TAG, "probe=login=fail reason=no-credentials");
+                        return;
+                    }
+                    String n = ln.replace("\\", "\\\\").replace("'", "\\'");
+                    String k = lp.replace("\\", "\\\\").replace("'", "\\'");
+                    web.evaluateJavascript(
+                            "(function(){try{var a=document.getElementById('ln'),b=document.getElementById('lp');"
+                          + "if(!a||!b){AlmahdyProbe.report('login=fail reason=no-form');return 'no-form';}"
+                          + "a.value='" + n + "';b.value='" + k + "';"
+                          + "try{doLogin2()}catch(e){AlmahdyProbe.report('login=fail reason=submit-threw');return 'threw';}"
+                          + "setTimeout(function(){try{AlmahdyProbe.report('login='+(localStorage.getItem('mh_tok')?'ok':'fail'));}catch(e){}},5000);"
+                          + "return 'submitted';}catch(e){AlmahdyProbe.report('login=fail reason=outer');return 'err';}})()",
+                            null);
+                }
+            }, 3000);
+        }
         final boolean navProbe = intent.getBooleanExtra("almahdy_navprobe", false);
         if (navProbe) {
             // The control: does a synthetic tap reach this WebView at all? It asks the same question
@@ -1187,7 +1215,16 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     web.evaluateJavascript(
-                            "(function(){try{var d=window.devicePixelRatio||1;"
+                            "(function(){try{"
+                          // Re-install the click listener right before the tap, and say so. It is
+                          // installed once at launch by the capture probe, and a page reload in
+                          // between wipes it - so a tap that arrived would log nothing and read as a
+                          // tap that never arrived. Armed here, the row below can tell the difference.
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
+                          + "AlmahdyProbe.report('clicklistener armed=2');"
+                          + "var d=window.devicePixelRatio||1;"
                           + "var x=Math.round(" + hx + "/d),y=Math.round(" + hy + "/d);"
                           + "var e=document.elementFromPoint(x,y);"
                           + "if(!e){AlmahdyProbe.report('hit none at='+x+','+y);return 'none';}"
@@ -1371,7 +1408,8 @@ public class MainActivity extends Activity {
         // The hit test asks the page what is at a point without disturbing it, so it arrives as a
         // second intent on the running instance rather than as a new launch.
         if (intent != null && (intent.getBooleanExtra("almahdy_hit_probe", false)
-                || intent.getBooleanExtra("almahdy_navprobe", false)) && web != null) {
+                || intent.getBooleanExtra("almahdy_navprobe", false)
+                || intent.getBooleanExtra("almahdy_login_probe", false)) && web != null) {
             runGateProbe();
         }
     }

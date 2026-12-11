@@ -2110,6 +2110,31 @@ fi
 # the emulator can fail for its own reasons; when the thing being tested is what
 # the page does with a photo, a run that dies at the back button costs seven
 # minutes and answers nothing.
+echo "--- session: the gate signs in, or says it cannot"
+# Three rows below need a session and have never had one: the back button needs a second history entry,
+# the control tap needs the nav bar, and the camera rows need a page that is not the login screen. Run
+# 48806371711 showed the nav answering "none" and the back row red on a page that was simply signed out.
+# The session is the page's own login, with the fixture account that exists on staging; the PIN is read
+# from the environment and never printed, and the row reports only whether a token came back.
+SESSION=0
+if [ -z "${FIX_NAME:-}" ] || [ -z "${FIX_PIN:-}" ]; then
+  row COULD-NOT-MEASURE "$(inp "session:not given")" "no fixture name and PIN reached this run, so the page is signed out and every row that needs a session - the back button's history, the nav button, the control tap - cannot be measured. Nothing about them is judged here."
+else
+  adb shell am start -n "$ACT" --ez almahdy_login_probe true --es almahdy_login_name "$FIX_NAME" --es almahdy_login_pin "$FIX_PIN" >/dev/null 2>&1 || true
+  for i in $(seq 1 12); do
+    sleep 2
+    adb logcat -d -s ALMAHDY:I > /tmp/almahdy-login-log.txt 2>/dev/null || true
+    grep -q "probe=login=ok" /tmp/almahdy-login-log.txt && { SESSION=1; break; }
+    grep -q "probe=login=fail" /tmp/almahdy-login-log.txt && break
+  done
+  grep -o "probe=login=[a-z]*\( reason=[a-z-]*\)\?" /tmp/almahdy-login-log.txt 2>/dev/null | tail -2 || true
+  if [ "$SESSION" = "1" ]; then
+    row PASS "$(inp "login log:read")" "the gate signed in through the page's own form and the session is live"
+  else
+    row COULD-NOT-MEASURE "$(inp "login log:read")" "the page did not accept the fixture sign-in, so the back button, the nav button and the control tap are not judged in this run"
+  fi
+fi
+
 if [ "${ALMAHDY_FAST:-0}" != "1" ]; then
 # The app no longer puts a card of its own over the page, but Android's dialog
 # can still be up if a permission was left unanswered. BACK pressed with that
@@ -2389,7 +2414,9 @@ NAV_WAIT=0
 for i in $(seq 1 10); do
   sleep 2
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
-  if grep -q "probe=navbtn=" /tmp/almahdy-nav-log.txt; then NAV_WAIT=1; break; fi
+  # A real rect, not the word: "probe=navbtn=none" also matches a bare "probe=navbtn=", and run
+  # 48806371711 read that as "found" and then found no coordinates to tap.
+  if grep -qE "probe=navbtn=x=[0-9]+" /tmp/almahdy-nav-log.txt; then NAV_WAIT=1; break; fi
 done
 echo "waited $(( i * 2 ))s for the page to report a nav button (found: $NAV_WAIT)"
 NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f3 || true)
@@ -2397,7 +2424,9 @@ NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1
 NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
 NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
 echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
-if [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
+if [ "${SESSION:-0}" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page is signed out, so there is no nav bar to tap and whether a synthetic tap reaches this WebView is not measured here"
+elif [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
   adb shell input tap $(( NX + ${NOX:-0} )) $(( NY + ${NOY:-0} ))
   sleep 5
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log2.txt 2>/dev/null || true
