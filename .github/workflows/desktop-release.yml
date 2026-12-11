@@ -592,7 +592,18 @@ jobs:
             }
           }
           function Clean([hashtable]$base, [string]$extra) {
-            Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path -like "$programsRoot\*" -or $_.Path -like "$pf\*" -or ($extra -and $_.Path -like "$extra\*")) } | Stop-Process -Force -ErrorAction SilentlyContinue
+            # Only the directories THIS install created, never everything under Program Files. The first
+            # version killed every process whose path was under $pf, which includes
+            # C:\Program Files\PowerShell\7\pwsh.exe and C:\Program Files\Git\bin\git.exe - it killed
+            # the shell running it, and the step died with exit code -1 straight after shape A
+            # (alhayat 2.6.14, run 48784499367). A cleanup that can reach the harness is not a cleanup.
+            $ours = @()
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) { if ($base.programs -notcontains $d.Name) { $ours += $d.FullName } }
+            foreach ($d in @(Get-ChildItem $pf -ErrorAction SilentlyContinue)) { if ($base.pf -notcontains $d.Name) { $ours += $d.FullName } }
+            if ($extra) { $ours += $extra }
+            foreach ($o in $ours) {
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($o, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
             Start-Sleep -Seconds 1
             foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
               if ($base.hkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
