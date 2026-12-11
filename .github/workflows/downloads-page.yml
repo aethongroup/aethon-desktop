@@ -230,9 +230,9 @@ jobs:
       # Empty unless this generation quarantined a row: the generator exits 1 for that on purpose, after
       # writing everything else, and the quarantine job at the end is what fails the run.
       quarantined: ${{ steps.gen.outputs.quarantined }}
-      # yes only when this generation was the one that deployed. A superseded run builds, says so, and
-      # stops; everything after the deploy has to know the difference, because a run that uploaded
-      # nothing cannot read its own commit back off the edge.
+      # yes when this generation is handed to the deploy job. The deploy job does the deploying, and the
+      # edge-deploy concurrency group decides the order; this output says only "there is something to
+      # deploy", never "it landed".
       deployed: ${{ steps.newer.outputs.deployed }}
     steps:
       - uses: actions/checkout@v4
@@ -429,72 +429,32 @@ jobs:
         if: ${{ inputs.skip_deploy != 'true' }}
         run: node tools/release/check-deploy.mjs downloads
 
-      # The one place that decides whether this generation is the one that lands. Everything above this
-      # line builds; only the newest generation deploys, so two rebuilds can never race into the same
-      # Pages project and an older one cannot overwrite a newer one. A run that is superseded says so in
-      # its own log and exits green: it was not cancelled, it was overtaken.
-      - name: Is a newer generation already on its way?
+      # Does the edge already serve this generation? That is the only question left in this job, and it is
+      # not a yield. This step used to ask "is a newer generation already on its way?" and stand down if so,
+      # which starves under a steady release stream: every run is newest for a moment and every one defers
+      # to the next. Measured 2026-12-11, four runs went green between 00:29:46 and 00:33:02 and the edge
+      # build.json never moved off 084b8501 from 00:25:56; the Pages snapshot fell three prism-web builds
+      # behind the Worker, so every /latest link a person clicked on datum-dl.pages.dev landed on an older
+      # build than the router names. Serialising the deploy is the deploy job's job now, through a
+      # concurrency group - GitHub's queue, not a hand-rolled check.
+      - name: Is the edge already serving this generation?
         id: newer
         if: ${{ inputs.skip_deploy != 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
           SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          # Two different questions, and the second one is the one that was wrong.
-          #
-          # 1. Is a newer generation still moving? Then yield to it: two rebuilds racing into the same
-          #    Pages project is the thing this step exists to prevent.
-          # pagination-cap-ok: the run list is newest-first and this only counts runs with an id greater
-          # than this one, so every run it is looking for is on the first page; a second page could only
-          # hold older runs, which cannot be newer than this one. A full page here is not a truncated list.
-          n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
-            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | map(.id) | join(\" \")")
-          # 2. Has a newer generation already landed? A newer run that finished green has NOT
-          #    necessarily deployed: an overtaken run skips the upload and exits green on purpose, and
-          #    this step used to count that green as "already deployed this feed". Measured 2026-12-10:
-          #    every run after 14:09 saw a newer green run, skipped its own deploy, and the live build
-          #    stayed at 47e2758b all afternoon while the feed it was meant to serve went stale. The edge
-          #    knows which commit it is serving, so ask the edge instead of inferring a deploy from a
-          #    green run.
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
-          landed=0
-          if [ -n "$live" ]; then
-            # pagination-cap-ok: same list and the same newest-first argument as above - only runs with an
-            # id greater than this one are counted, so every candidate is on the first page.
-            landed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
-              --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select(.conclusion == \"success\") | select(.head_sha == \"${live}\")] | length")
-          fi
-          echo "newer in flight: ${n:-none}; newer already live: ${landed} (the edge serves ${live:-an unreadable build.json})"
-          # A deferral has to name the run it deferred to, or a page left stale by a newer run that then
-          # failed is a dead end nobody can follow. Terminal failures never count as in flight - only
-          # queued, in progress, waiting, pending and requested do - and if all of those end red, the
-          # daily cron is what deploys this tree next.
-          if [ "$n" != "" ]; then
+          echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
+          if [ "$live" = "$GITHUB_SHA" ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
-            echo "a newer generation is on its way, not deploying: run(s) ${n} are newer than ${GITHUB_RUN_ID} and queued or running"
-            # A green run that did not deploy reads, in the run list, exactly like one that did. On
-            # 2026-12-11 that cost an hour: 48679656777 went green at 00:13:36 having deliberately
-            # skipped its deploy, the edge kept serving the 00:05:18 generation (built before the
-            # 1.12.17 APK existed), and the only thing that said so was a line in a step log. The
-            # annotation is what a person sees, and it names the run expected to deploy this feed, so a
-            # deferral chain that ends in a failure has a last link somebody can follow.
-            echo "::warning::NOT DEPLOYED: this generation is valid, but run(s) ${n} are newer and still moving, so this run yielded. The edge serves ${live:-an unreadable build.json}."
-            {
-              echo "### Not deployed"
-              echo ""
-              echo "This generation is valid and was **not** published: newer run(s) ${n} are queued or running and this run yielded to them."
-              echo ""
-              echo "The edge currently serves generation \`${live:-unreadable}\`."
-            } >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$landed" -gt 0 ]; then
-            echo "deployed=no" >> "$GITHUB_OUTPUT"
-            echo "a newer generation is already on the edge, not deploying: ${live}"
-            echo "::notice::NOT DEPLOYED: a newer generation is already live (${live}); this run had nothing to add."
+            echo "the edge already serves this generation: there is nothing to deploy"
+            echo "::notice::NOT DEPLOYED: the edge already serves ${GITHUB_SHA}; this run had nothing to add."
           else
             echo "deployed=yes" >> "$GITHUB_OUTPUT"
-            echo "this is the newest generation and the edge is not serving anything newer: deploying"
+            echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
+            echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
           fi
 
       - name: What the edge serves when this run did not deploy
@@ -503,14 +463,70 @@ jobs:
           SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          # Read the edge back rather than trusting the deferral: the run this one yielded to is the
-          # claim, and the edge is the fact. Printed, never asserted - a deferral is not a failure - so a
-          # person reading a green run can see which generation is actually being served.
+          # Read the edge back rather than trusting the record: build.json is the fact. Printed, never
+          # asserted - a run that found its own generation already live is not a failure - so a person
+          # reading a green run can see which generation is actually being served.
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
           echo "the edge serves: ${live:-unreadable}"
           test -n "$live" || { echo "::warning::the edge's build.json could not be read, so what is deployed right now is unknown"; }
+
+      # The tree the deploy job publishes. Uploaded here because the deploy is its own job now: the build
+      # and every gate above it stay parallel across runs, and only the upload to the project is serialised.
+      - name: Hand the gated tree to the deploy job
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-tree
+          path: downloads
+          retention-days: 1
+          if-no-files-found: error
+
+  # The deploy, and only the deploy, is serialised - by GitHub's queue, not by a check of ours.
+  #
+  # The hand-rolled version asked "is a newer generation already on its way?" and stood down if so. Under a
+  # steady release stream every run is newest for a moment and every one defers to the next, so nothing
+  # ever deploys: measured 2026-12-11, four runs went green between 00:29:46 and 00:33:02 while the edge
+  # build.json stayed at 084b8501 from 00:25:56, each logging "newer in flight: <run>, not deploying".
+  #
+  # A concurrency group with cancel-in-progress false is what the check was reaching for: one deploy runs,
+  # one waits, and a newly queued deploy replaces the waiting one rather than stacking behind it. So the
+  # newest generation always deploys, immediately after the running one finishes, and two never run at
+  # once. The build above still runs in parallel - the group is on this job alone.
+  #
+  # One thing this job must not do is deploy an older tree over a newer one. It cannot: GitHub starts the
+  # waiting deploy only after the running one finishes, and a third arrival replaces the waiting one, so
+  # the deploy order follows arrival order and the last deploy of a burst is the newest generation.
+  deploy:
+    needs: [decide, page]
+    if: needs.page.result == 'success' && needs.page.outputs.deployed == 'yes' && inputs.skip_deploy != 'true'
+    concurrency:
+      group: edge-deploy
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: This deploy's place in the queue
+        run: |
+          set -euo pipefail
+          # The queue's evidence is in the timings: this job's started_at against the run's created_at.
+          echo "deploy job started at $(date -u +%FT%TZ)"
+          echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
+          echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: edge-tree
+          path: downloads
+
       - name: Deploy to the datum-dl Pages project
-        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
@@ -525,7 +541,6 @@ jobs:
         # and fail because the edge is still serving the run that overtook it. That is what happened
         # to 48574464031 and 48574559339: both declined to deploy, both then waited thirty times for
         # their own commit and both went red with "the edge never served this run's commit".
-        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         run: |
           set -euo pipefail
           # A Pages deploy that uploads the static files but no Functions bundle answers every API path
@@ -536,7 +551,6 @@ jobs:
           bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
 
       - name: Read the live page and feeds back
-        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         run: |
           set -euo pipefail
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
@@ -665,8 +679,8 @@ jobs:
   # out. So the publish path ends by rebuilding the site. The pins check is not repeated here: it
   # runs inside datumhq's own deploy, once, against the page it just served.
   site:
-    needs: [decide, page]
-    if: needs.page.result == 'success' && github.event_name != 'workflow_dispatch'
+    needs: [decide, page, deploy]
+    if: needs.deploy.result == 'success' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -707,7 +721,7 @@ jobs:
   # attempt per feed state is enough, so the runs still queued when this one finishes are cancelled and
   # named. Nothing that has started is cancelled: it is already measuring.
   quarantine:
-    needs: [decide, page, site]
+    needs: [decide, page, deploy, site]
     if: always() && needs.page.outputs.quarantined != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -744,10 +758,11 @@ jobs:
           printf '%s' "$Q" | jq -r '.[] | "  \(.key): \(.verdict) (\(.detail)) kept \(.kept.version // "nothing, never published")"' || true
           echo "FAIL: a feed row named a file that is not there, so this run is not green."
           if [ "${DEPLOYED:-}" = "yes" ]; then
-            echo "      Everything else in the feed was generated and deployed, redirects included."
+            echo "      Everything else in the feed was generated and handed to the deploy job, redirects included."
           else
-            echo "      This generation was overtaken and uploaded nothing, so the deploy above belongs to"
-            echo "      a newer run; this one still fails, because it is the attempt that found the row."
+            echo "      This generation was not deployed - the edge already served it, or this run was asked"
+            echo "      to generate only - so any deploy belongs to another run; this one still fails, because"
+            echo "      it is the attempt that found the row."
           fi
           echo "      The quarantined row keeps its last published value and carries \"stale\" in the feed,"
           echo "      with the reason and this run's id. Fix the asset or the row; the next run clears the mark."
