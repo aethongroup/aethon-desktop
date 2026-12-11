@@ -1445,6 +1445,39 @@ jobs:
       - name: aethon-desktop's brand list and orion-web's hold the same names
         run: node tools/release/brand-terms-parity.mjs
 
+  workflow-parse:
+    name: Every workflow file GitHub has to load parses, and every context it names is allowed there
+    # The silent failure this exists for: on 2026-12-11 a job-level `env: X: ${{ runner.temp }}` in
+    # desktop-assemble-smoke.yml made the file stop loading. GitHub does not allow the runner context
+    # in jobs.<id>.env, so every push created a run with zero jobs, no log, and the file path as its
+    # name. Nothing was red; it read as backlog. A parser refuses that file before the push.
+    # actionlint's own older tables (macos-15-intel, the workflow_dispatch input cap) are counted and
+    # printed, never gated, because failing every push over a label the runner accepts teaches people
+    # to ignore the check.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install actionlint, pinned by version and checksum
+        shell: bash
+        run: |
+          set -e
+          curl -sSL -o /tmp/actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/actionlint.tgz -C /usr/local/bin actionlint
+          actionlint --version
+      - name: The parse check still catches a workflow GitHub would refuse to load
+        run: node tools/ci/lint-workflow-parse.mjs --self-test
+      - name: Every workflow file parses, and uses only the contexts its position allows
+        # 2026-12-11: a job-level `env: X: ${{ runner.temp }}` made desktop-assemble-smoke.yml stop
+        # loading. Nothing went red - each push created a run with zero jobs and the file path as its
+        # name, which reads as queue depth. This is the check that would have refused it before the push.
+        run: node tools/ci/lint-workflow-parse.mjs
+
   worker-host:
     name: The download Worker's host is written once, and an empty variable stops the run
     # One fact typed into fifteen files until it drifts - the EON-labels shape. The host now lives in

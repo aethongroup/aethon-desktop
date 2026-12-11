@@ -1,0 +1,35 @@
+{
+  "note": "Findings that predate tools/ci/lint-workflow-parse.mjs, dated 2026-12-11. Each one is a gating kind (syntax-check or expression) in a file this check was added over, so it is carried rather than fixed here: none of these files belongs to the lane that added the check. The list may only shrink - an entry that stops appearing fails the check until its line is deleted, and a new finding of a gating kind fails outright.",
+  "entries": [
+    {
+      "file": ".github/workflows/forge-android.yml",
+      "kind": "expression",
+      "message": "property \"android\" is not defined in object type {}",
+      "why": "an expression over a needs/matrix object whose shape actionlint cannot infer; the workflow runs today"
+    },
+    {
+      "file": ".github/workflows/forge-desk-1015.yml",
+      "kind": "expression",
+      "message": "property \"tag\" is not defined in object type {p: string; ver: string}",
+      "why": "same class: the object is built by a step, so actionlint sees only its literal members"
+    },
+    {
+      "file": ".github/workflows/forge-main-source-check.yml",
+      "kind": "expression",
+      "message": "property \"expected_index_md5\" is not defined in object type {}",
+      "why": "an input declared on the caller, not on this file; the run reads it and works"
+    },
+    {
+      "file": ".github/workflows/orion-android.yml",
+      "kind": "syntax-check",
+      "message": "env should not be empty. please remove this section if it's unnecessary",
+      "why": "an `env: {}` block on one job; it parses and GitHub accepts it, and removing it is that lane's call"
+    },
+    {
+      "file": ".github/workflows/prism-main-source-check.yml",
+      "kind": "expression",
+      "message": "property \"expected_index_md5\" is not defined in object type {}",
+      "why": "the same input class as forge-main-source-check.yml"
+    }
+  ]
+}
