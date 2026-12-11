@@ -90,15 +90,28 @@ jobs:
           node -e "const f='package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const before=j.version;j.homepage=j.homepage||'https://github.com/aethongroup/aethon-desktop';j.author=j.author||{name:'DATUM',email:'aethontechgroup@gmail.com'};if(j.version!==before){console.error('FAIL: version changed during the build step');process.exit(1)}require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never
           ls -l dist
+          # Pick the app this runner can actually execute. --x64 --arm64 produces two bundles, and
+          # choosing one by glob order runs the wrong one: on an intel runner the arm64 binary fails
+          # with "Bad CPU type in executable", which is a launch failure that says nothing about the app.
+          HOST=$(uname -m)
+          PN=$(node -p "require('./package.json').productName")
+          APP_PATH=""
+          for c in dist/mac*/*.app; do
+            BIN="$c/Contents/MacOS/$(basename "$c" .app)"
+            ARCH=$(file -b "$BIN" | sed -n 's/.*executable \([a-z0-9_]*\).*/\1/p')
+            echo "candidate: $c  arch=$ARCH  host=$HOST"
+            if [ "$ARCH" = "$HOST" ]; then APP_PATH="$c"; break; fi
+          done
+          [ -n "$APP_PATH" ] || { echo "FAIL: no built bundle matches the runner architecture $HOST"; ls -d dist/*; exit 1; }
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
           shasum -a 256 dist/*.dmg | tee ../IDENT-macOS.sha256
           cp dist/*.dmg ../
       - name: Check the app icon inside the built app
         run: |
           set -e
           cd work
-          PN=$(node -p "require('./package.json').productName")
-          APP=$(ls -d "dist/mac"*/"$PN.app" 2>/dev/null | head -1)
-          [ -n "$APP" ] || { echo "FAIL: no $PN.app under dist/mac*"; ls -d dist/*; exit 1; }
+          APP="$APP_PATH"
+          [ -n "$APP" ] && [ -d "$APP" ] || { echo "FAIL: APP_PATH is empty or missing ($APP)"; ls -d dist/*; exit 1; }
           echo "app: $APP"
           ls -l "$APP/Contents/Resources" | head -20
           ICNS=$(ls "$APP/Contents/Resources"/*.icns | head -1)
@@ -130,8 +143,8 @@ jobs:
           set -eo pipefail
           cd work
           PN=$(node -p "require('./package.json').productName")
-          APP=$(ls -d "dist/mac"*/"$PN.app" 2>/dev/null | head -1); echo "app: $APP"
-          [ -n "$APP" ] || { echo "FAIL: no $PN.app under dist/mac*"; exit 1; }
+          APP="$APP_PATH"; echo "app: $APP"
+          [ -n "$APP" ] && [ -d "$APP" ] || { echo "FAIL: APP_PATH is empty or missing ($APP)"; exit 1; }
           BIN="$APP/Contents/MacOS/$PN"
           ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
           ok=""
