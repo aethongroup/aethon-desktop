@@ -1,0 +1,66 @@
+# Check-named jobs that hold a write permission, as measured when the rule was introduced
+# (2026-12-11). One `<workflow>:<job>` per line. The lint reports these on every run and fails on
+# anything not listed here, so the list can only shrink. An entry that no longer violates is
+# reported as stale and must be removed.
+#
+# The sweep that clears this list is the workflow-hygiene lane's, not PRISM's: 49 of the 56 belong to
+# other products in this repo. The seven PRISM entries below are retired one-off gates for versions
+# 1.0.35 to 1.0.60 whose job is named `test` or `gate` while it creates and publishes a release - the
+# write is needed and the name is wrong. Renaming them is a separate change, because a job id can be
+# a required status check and a rename would silently drop that requirement.
+android-icons-1.yml:test
+apk-smoke-test.yml:smoke
+cortex-apk-511.yml:test
+cortex-apk-512.yml:test
+cortex-apk-5121.yml:test
+cortex-apk-5150.yml:test
+cortex-desk-publish.yml:gate
+dl-worker-push-deploy.yml:tests
+eon-android-offline-test.yml:test
+eon-apk-160.yml:test
+forge-apk-103.yml:test
+forge-apk-107.yml:gate
+forge-apk-108.yml:gate
+installer-audit.yml:audit
+lucid-flow-gate.yml:test
+lucid-offline-test.yml:test
+lucid-panel-restart-probe.yml:probe
+lucid-v53-gate.yml:gate
+lucid-v55-gate.yml:gate
+lucid-v56-gate.yml:gate
+lucid-v57-gate.yml:gate
+lucid-v58-gate.yml:gate
+omniverse-flow.yml:test
+omniverse-flow2.yml:test
+omniverse-flow3.yml:test
+omniverse-flow52.yml:test
+orion-android.yml:release-gate
+prism-android-1051-gate.yml:gate
+prism-android-1052-gate.yml:gate
+prism-android-1060-gate.yml:gate
+prism-apk-1035.yml:test
+prism-apk-1037.yml:test
+prism-apk-1038.yml:test
+prism-apk-149.yml:gate
+publish-sha256.yml:checksum
+release-token-probe.yml:probe
+retired-eon-android-1123b-gate.yml:gate
+retired-eon-android-1125-gate.yml:gate
+retired-eon-android-1127-gate.yml:gate
+retired-eon-android-124-gate.yml:gate
+retired-eon-apk-1100.yml:test
+retired-eon-apk-1110.yml:test
+retired-eon-apk-1120.yml:gate
+sentrix-android-223-gate.yml:gate
+sentrix-android-224-gate.yml:gate
+sentrix-android-225-gate.yml:gate
+sentrix-android-226-gate.yml:gate
+sentrix-android-227-gate.yml:gate
+sentrix-android-228-gate.yml:gate
+sentrix-android-229-gate.yml:gate
+sentrix-android-src-gate.yml:gate
+sentrix-apk-220.yml:gate
+sentrix-apk-221.yml:gate
+sentrix-offline-test.yml:test
+stash-share-twice.yml:probe
+styled-lucid-flow.yml:test
