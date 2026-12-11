@@ -13,7 +13,9 @@ JAVA_HOME=${JAVA_HOME:-$HOME/jdk}
 export JAVA_HOME; export PATH=$JAVA_HOME/bin:$PATH
 SDK=${SDK:-${ANDROID_HOME:-$HOME/sdk}}
 BT=${BT:-$SDK/build-tools/34.0.0}
-AJ=$SDK/platforms/android-34/android.jar
+AJ=${AJ:-$SDK/platforms/android-34/android.jar}
+[ -d "$BT" ] || BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+[ -f "$AJ" ] || AJ=$(ls -d "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
 KS=${KS:-$HOME/ferry-release.jks}
 KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.ferry-ks-pass}
 [ -d "$BT" ] || { echo "FAIL: no build-tools at $BT"; exit 1; }
