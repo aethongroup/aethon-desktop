@@ -145,6 +145,40 @@ What a gate now requires: the Windows leg puts that probe log on the release as
 `<PRODUCT>-<VERSION>-windows-probe.log`, and the job that makes a release public downloads it and refuses
 in three named ways without it (8f532fa3). A missing probe is exit 3, not a pass.
 
+## The installation token may only write a ref at the current tip of a branch
+
+Measured on 11 December 2026 with one workflow, one commit and one set of permissions, so that only the
+token differed:
+
+| write | `${{ github.token }}` (installation, `contents=write`) | user token (`RELEASE_TOKEN`, `contents: write`) |
+|---|---|---|
+| draft release, no target (lands on the tip) | 201 | - |
+| draft release with `target_commitish` = an ancestor commit | **403 `Resource not accessible by integration`** | - |
+| tag ref at an ancestor commit | **403 `Resource not accessible by integration`** | **201** |
+| tag ref at main's tip | 201 | - |
+
+The refusals carry `x-accepted-github-permissions: contents=write; contents=write,workflows=write`, so they
+are not a permission block, not a ruleset (the only one here is on the default branch), not an environment,
+and not the rate limit - the rate limit says "API rate limit exceeded for installation" and this does not.
+
+That single rule explains every 403 of the night: a publish creates its release with
+`--target "$GITHUB_SHA"`, the SHA the run was dispatched at, and this fleet rebases `main` constantly, so by
+the time a ten-minute build finishes that commit is an ancestor and the create is refused. IDENT and FORGE
+published because they are fast enough that their commit was still the tip; CORTEX builds for ten minutes
+and lost the race every time. Two different error messages, `API rate limit exceeded for installation` when
+the budget really was spent and `Resource not accessible by integration` when it was this, were reported for
+hours as if they were the same thing.
+
+What a publish path does about it (cortex-desk-584.yml, `bc8ded89`): create the tag at the end of the build
+job with the user token while the built commit is named, create the release against that existing tag with
+no `--target`, and delete the tag on failure as well as on success when no release exists behind it. The
+download feed is built from the releases API, so a tag with no release behind it is invisible to the world
+until the release exists - that is what makes an early tag safe rather than a leak.
+
+**Cost to keep in view:** `RELEASE_TOKEN` is the secret that should be narrowed, not widened. It is used in
+those three write steps only - never for reads and never for run-status polling, which is what exhausted its
+rate limit on the night of 10 December.
+
 ## LUCID on Android: main thread blocks at launch under load
 
 Observed on the google_apis emulator during the 1.9.10 build (run 47615341041 and earlier): the app's
