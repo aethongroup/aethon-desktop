@@ -12,7 +12,7 @@
 // recorded as declared:false - "nobody has read this vendor's licence" is a fact, and a field filled with
 // "unknown" would hide it.
 //
-// usage: import.mjs --from apis-guru [--limit N] [--start N] [--source FILE]
+// usage: import.mjs --from apis-guru [--limit N] [--start N] [--match a,b,c] [--source FILE]
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,6 +22,21 @@ const SOURCE = arg('--source', path.join(here, 'source.json'));
 const LIMIT = Number(arg('--limit', '25'));
 const START = Number(arg('--start', '0'));
 const LIST = 'https://api.apis.guru/v2/list.json';
+
+
+// One vendor, one app. A person looking for AWS expects one AWS and then a choice of what to do with it, so
+// the twenty-seven amazonaws.com specs become one app whose operations keep their service in the id
+// (aws.acm.<operation>). The test for adding a row here is the question a person asks: would you look for
+// this under one name? Operations stay separate - that is what the list is for - but the app is one.
+const GROUPS = [
+  { test: /^amazonaws\.com/, id: 'aws', name: 'Amazon Web Services', category: 'cloud' },
+  { test: /^googleapis\.com/, id: 'google', name: 'Google APIs', category: 'productivity' },
+  { test: /^azure\.com/, id: 'azure', name: 'Microsoft Azure', category: 'cloud' },
+  { test: /^microsoft\.com/, id: 'microsoft', name: 'Microsoft', category: 'productivity' },
+  { test: /^windows\.net/, id: 'windows', name: 'Windows APIs', category: 'system' },
+];
+const groupOf = (key) => GROUPS.find((g) => g.test.test(key)) || null;
+const serviceOf = (key) => slug(key.replace(/^[^/]*\/?/, '')) || 'api';
 
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const opSlug = (m, p) => slug(`${m} ${p}`) || `${m}`;
@@ -89,11 +104,18 @@ async function main() {
   const src = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
   const have = new Set(src.apps.map((a) => a.id));
   const list = await getJson(LIST);
-  const keys = Object.keys(list).sort().slice(START, START + LIMIT);
+  // --match keeps the growth pointed at the apps a person would actually reach for, instead of walking the
+  // alphabet. Substrings are matched against the spec key, case-insensitively.
+  const match = (arg('--match', '') || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const all = Object.keys(list).sort();
+  const keys = (match.length ? all.filter((k) => match.some((m) => k.toLowerCase().includes(m))) : all)
+    .slice(match.length ? 0 : START, match.length ? LIMIT : START + LIMIT);
   let added = 0, skippedNoOps = 0, skippedKnown = 0, failed = 0;
   for (const key of keys) {
-    const appId = slug(key.replace(/\.(com|io|org|net|co|ai|dev|app|gov|edu|us|uk|de|fr|nl|se|ca|au)$/i, ''));
-    if (!appId || have.has(appId)) { skippedKnown++; continue; }
+    const g = groupOf(key);
+    const appId = g ? g.id : slug(key.replace(/\.(com|io|org|net|co|ai|dev|app|gov|edu|us|uk|de|fr|nl|se|ca|au)$/i, ''));
+    if (!appId) { skippedKnown++; continue; }
+    if (!g && have.has(appId)) { skippedKnown++; continue; }
     const v = list[key];
     const pv = v.versions[v.preferred];
     if (!pv || !pv.swaggerUrl) { failed++; continue; }
@@ -104,17 +126,33 @@ async function main() {
     if (!ops.length) { skippedNoOps++; continue; }
     const info = pv.info || spec.info || {};
     const lic = info.license || {};
-    src.apps.push({
-      id: appId,
-      name: String(info.title || key).slice(0, 80),
-      category: (Array.isArray(info['x-apisguru-categories']) ? info['x-apisguru-categories'][0] : '') || '',
-      auth: '',
-      licence: lic.name ? { declared: true, name: String(lic.name).slice(0, 80), url: lic.url || '' } : { declared: false },
-      from: `apis.guru ${pv.swaggerUrl}`,
-      operations: ops,
-    });
-    have.add(appId);
-    added++;
+    const licBlock = lic.name ? { declared: true, name: String(lic.name).slice(0, 80), url: lic.url || '' } : { declared: false };
+    const service = serviceOf(key);
+    const prefixed = g ? ops.map((o) => ({ ...o, id: `${appId}.${service}.${o.id.split('.').slice(1).join('.')}` })) : ops;
+    let app = g ? src.apps.find((a) => a.id === appId) : null;
+    if (app) {
+      const haveOp = new Set(app.operations.map((o) => o.id));
+      let n = 0;
+      for (const o of prefixed) { if (!haveOp.has(o.id)) { app.operations.push(o); haveOp.add(o.id); n++; } }
+      app.specs = (app.specs || 1) + 1;
+      // A grouped app declares a licence only when every spec merged into it declares the same one. One
+      // declared spec among twenty does not make the vendor's terms known.
+      if (!licBlock.declared || app.licence.name !== licBlock.name) app.licence = { declared: false };
+      if (n) added++;
+    } else {
+      src.apps.push({
+        id: appId,
+        name: g ? g.name : String(info.title || key).slice(0, 80),
+        category: g ? g.category : ((Array.isArray(info['x-apisguru-categories']) ? info['x-apisguru-categories'][0] : '') || ''),
+        auth: '',
+        licence: licBlock,
+        from: `apis.guru ${pv.swaggerUrl}`,
+        specs: 1,
+        operations: prefixed,
+      });
+      have.add(appId);
+      added++;
+    }
   }
   src.apps.sort((a, b) => a.id.localeCompare(b.id));
   fs.writeFileSync(SOURCE, JSON.stringify(src, null, 1) + '\n');
