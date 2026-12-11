@@ -283,6 +283,24 @@ jobs:
       - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
         run: python3 tools/ci/gate-vs-base.py emulator-drift/lint-emulator-drift.py python3 tools/ci/lint-emulator-drift.py
 
+  apk-install-evidence:
+    # An APK that goes public with nothing behind it: no device, no emulator, and no sentence saying so.
+    # Six lanes do that today and the six are frozen by name; the count is printed on every run so the
+    # list is visible rather than remembered. A new publisher that installs nothing fails the day it is
+    # written. This job reads the workflows; the publishers themselves call the same script with
+    # --release <tag> after they publish, which reads the body a person actually sees.
+    name: Every APK publish installs what it publishes, or says plainly that it did not
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The check still catches the planted cases
+        run: python3 tools/ci/apk-install-evidence.py --self-test
+      - name: No new publisher ships an APK with no install evidence and no statement
+        run: python3 tools/ci/lint-apk-install-evidence.py
+
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
     # complete one. Three scripts here read a fixed number of pages of the release list - 3, 5 and 10 -
