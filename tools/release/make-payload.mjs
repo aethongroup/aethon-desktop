@@ -243,7 +243,7 @@ copyTree(WEB, webStage);
  * fetch fails on file:// - which is how a translated pack becomes an English screen. So every staged
  * web tree gets its packs generated here, at the moment the payload is packed, from the same .json the
  * gates read. */
-emitPacks(webStage);
+const packsWeb = emitPacks(webStage);
 emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
 if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
 /* The service worker cache name is the other half of the identity, and it is a hash of the tree: a
@@ -272,6 +272,21 @@ const stampedDesk = stampPage(path.join(stageDesk, CFG.desktop.web_dir), BUILD);
 if (stageAnd) stampPage(path.join(stageAnd, CFG.android.web_dir), BUILD);
 if (stampedWeb) console.log(`build stamp ${stampedWeb} written into the web and desktop trees`);
 else console.log('build stamp: this product\'s page carries no <meta name="build">, nothing stamped');
+/* The count that is printed must be the count that was written.
+ *
+ * make-payload used to print the number it walked and the tarball carried more: emitPacks wrote
+ * i18n/<report>.js for LUCID's four report files, the summary said "253 web files" while 257 were packed,
+ * and because nothing compared the two numbers nobody saw the four files for weeks. The staged tree is now
+ * asserted against the tree plus exactly the packs generated from it, and the number that gets reported is
+ * the number of files that went into the archive. */
+const stagedWeb = walk(webStage).sort();
+const expectedWeb = [...webFiles, ...packsWeb.packs].sort();
+const notStaged = expectedWeb.filter((rel) => !stagedWeb.includes(rel));
+const notExpected = stagedWeb.filter((rel) => !expectedWeb.includes(rel));
+if (notStaged.length || notExpected.length) {
+  fail(`the staged web tree is not the tree plus its generated packs: ${notStaged.length} missing (${notStaged.slice(0, 5).join(', ') || '-'}), ${notExpected.length} unexpected (${notExpected.slice(0, 5).join(', ') || '-'}). ${webFiles.length} in the tree, ${packsWeb.packs.length} pack(s) generated, ${stagedWeb.length} staged`);
+}
+console.log(`web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and ${packsWeb.packs.length} pack .js generated from it`);
 execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
 execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
 // What is tarred is what was staged, not a list written here. The list was package.json, preload.js,
@@ -306,4 +321,4 @@ const manifest = {
 fs.writeFileSync(path.join(OUT, CFG.manifest), JSON.stringify(manifest, null, 2) + '\n');
 for (const d of [stageDesk, stageAnd, webStage]) if (d) fs.rmSync(d, { recursive: true, force: true });
 
-console.log(`payload ${args.tag} (${P}): version ${args.version}, web build ${BUILD}, ${webFiles.length} web files, ${Object.keys(desktopFiles).length} desktop files, assets ${Object.keys(assets).join(' ')}`);
+console.log(`payload ${args.tag} (${P}): version ${args.version}, web build ${BUILD}, ${stagedWeb.length} web files, ${Object.keys(desktopFiles).length} desktop files, assets ${Object.keys(assets).join(' ')}`);

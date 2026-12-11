@@ -311,6 +311,22 @@ jobs:
       - name: No fallback turns a missing input into a plausible one
         run: python3 tools/ci/gate-vs-base.py defaulted-inputs/lint-defaulted-inputs.py python3 tools/ci/lint-defaulted-inputs.py
 
+  pack-allowlist:
+    # Every .json in i18n/ used to be a pack, so emitPacks wrote a window.__I18NPACK=<report>; sibling for
+    # LUCID's four report files into every staged tree: the payload carried 257 web files while the site
+    # served 253, and the summary printed the count it walked rather than the count it wrote. The rule is
+    # now an allowlist - a code-named file the product declares - and this job plants the cases that decide
+    # whether it holds, including a fifth invented report name that only the allowlist can refuse.
+    name: A report file in i18n/ is not a language pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The allowlist refuses a report and keeps a nested pack
+        run: node tools/i18n/pack_source.selftest.mjs
+
   verdict-summary:
     # Both LUCID gates published their verdict with `case "${GATE_EXIT:-missing}" in ... *) FAILED`, so a
     # gate that never wrote its exit code - a step that failed earlier, a job cut off - was reported as a
