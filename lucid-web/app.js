@@ -318,6 +318,7 @@ const DICT = {
     you: 'You', saved: 'Saved', deleted: 'Deleted', rename: 'Rename', del: 'Delete',
     pin: 'Pin', unpin: 'Unpin', folder: 'Folder', moveTo: 'Move to',
     noFolder: 'No folder', exportChat: 'Export chat', micDenied: 'Microphone permission needed',
+    account: 'Account', signIn: 'Sign in',
     voiceUnsupported: 'Voice is not supported in this browser. Try Chrome.',
     listening: 'Listening…', speaking: 'Speaking…', waitReply: 'Thinking…'
   }
@@ -2354,6 +2355,11 @@ function applyTheme() {
      document, which is where "no Arabic, direction ltr" came from. */
   document.documentElement.dir = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang) ? 'rtl' : 'ltr';
   document.querySelector('meta[name=theme-color]').setAttribute('content', th === 'light' ? '#F6F7F9' : '#07070c');
+  /* The account button is a shared component outside this tree, so its two words are handed to it here,
+     from LUCID's own dictionary, in the language the interface is in. It reads the global once, and this
+     runs on every theme and language pass, so a switch is picked up on the next paint and a fresh load is
+     right from the start. Leaving it unset keeps the component exactly as it was. */
+  try { window.DATUM_ACCOUNT_STRINGS = { account: t('account'), signIn: t('signIn') }; } catch (e) {}
   $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
   $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
   /* Every attribute that carries text a person can read goes through the same pass, so adding a
