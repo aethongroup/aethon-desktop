@@ -28,7 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Pinned to the commit that triggered the run: a deploy that takes whatever main is when the job
+      # starts deploys a tree nobody asked for, and the pages below are written from this checkout.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        run: bash tools/ci/assert-tree-sha.sh
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

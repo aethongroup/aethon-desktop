@@ -443,8 +443,11 @@ jobs:
       # the payload's manifest. So on every payload run the desktop assets published, the web step then
       # failed with "jq: error: Could not open file tools/release/products.json", and the run went red
       # after a release that was already out. Sparse: the job needs that one directory, not the tree.
+      # Pinned for the same reason as the build checkout above: this job reads tools/release from the
+      # tree, and an unpinned checkout could hand it a publisher from a commit this run never built.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           sparse-checkout: tools/release
           persist-credentials: false
       - uses: actions/download-artifact@v4
