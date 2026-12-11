@@ -24,6 +24,58 @@ test('a plain task runs end to end and reports what it did', async () => {
   assert.strictEqual(h.steps().filter((s) => s.status === 'done').length, 1);
 });
 
+test('a reader that could not answer does not report the screen as empty', async () => {
+  // Run 48693385110: the OCR script's output never parsed, the step said "no text was read off the
+  // screen", and the string the engine printed was dropped between the script and the log. Two claims
+  // are separated here - the screen had nothing on it, versus the reader failed - and the raw travels.
+  const win = fakeWin({
+    screen: {
+      capture: async () => ({ ok: true, path: '/tmp/shot.png' }),
+      understand: async () => ({ ok: false, reason: 'no_vision' }),
+      ocr: async () => ({ ok: false, reason: 'bad_json', available: ['ar-SA'], raw: 'At line:1 char:1 + <garbage>' })
+    }
+  });
+  const r = await executors.run(makeStep('screenshot', {}), { win }, {});
+  assert.strictEqual(r.ok, true);
+  assert.match(r.summary_ar, /قارئ العربية ما رجّعش رد مفهوم \(bad_json\)/);
+  assert.doesNotMatch(r.summary_ar, /مفيش كلام اتقرأ منها/);
+  assert.strictEqual(r.data.ocr_reason, 'bad_json');
+  assert.strictEqual(r.data.ocr_raw, 'At line:1 char:1 + <garbage>');
+  assert.deepStrictEqual(r.data.ocr_available, ['ar-SA']);
+  assert.strictEqual(r.data.read_text, '');
+
+  // The same step on a screen that really was empty keeps the other sentence, so the two are not one.
+  const empty = fakeWin({
+    screen: {
+      capture: async () => ({ ok: true, path: '/tmp/shot.png' }),
+      understand: async () => ({ ok: false, reason: 'no_vision' }),
+      ocr: async () => ({ ok: true, lines: [] })
+    }
+  });
+  const r2 = await executors.run(makeStep('screenshot', {}), { win: empty }, {});
+  assert.match(r2.summary_ar, /مفيش كلام اتقرأ منها \(no_text_found\)/);
+  assert.strictEqual(r2.data.ocr_raw, '');
+});
+
+test('the step event carries what the reader said, so a log outside the app can print it', async () => {
+  const h = new Harness({
+    win: fakeWin({
+      screen: {
+        capture: async () => ({ ok: true, path: '/tmp/shot.png' }),
+        understand: async () => ({ ok: false, reason: 'no_vision' }),
+        ocr: async () => ({ ok: false, reason: 'bad_json', raw: '{"ok":false,"rea' })
+      }
+    })
+  });
+  const plan = await h.task('شوف الشاشة');
+  assert.deepStrictEqual(plan.steps.map((s) => s.kind), ['screenshot']);
+  await h.approve(plan.planId);
+  const step = h.events.filter((e) => e.event === 'step' && e.status === 'done').pop();
+  assert.ok(step, 'the step settled');
+  assert.strictEqual(step.ocr_reason, 'bad_json');
+  assert.strictEqual(step.ocr_raw, '{"ok":false,"rea');
+});
+
 test('a screen read with no Arabic OCR pack says so and names the capability', async () => {
   const win = fakeWin({
     screen: {

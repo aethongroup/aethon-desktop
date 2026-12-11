@@ -445,7 +445,17 @@ class Agent {
         // The file the step produced, when it produced one. Without this the card can say a screenshot was
         // taken and cannot point at it, and a reader outside the app has no effect to check - the path was
         // in the executor's own result and was dropped here.
-        const produced = result.data && result.data.path ? { path: result.data.path } : {};
+        const produced = {};
+        if (result.data) {
+          if (result.data.path) produced.path = result.data.path;
+          // A read that came back empty has to carry what the reader said. On run 48693385110 the event
+          // carried the sentence and nothing else, so the only record of why was the word bad_json, and
+          // the string the engine printed was gone. These three fields are that record.
+          if (result.data.ocr_reason) produced.ocr_reason = result.data.ocr_reason;
+          if (result.data.ocr_raw) produced.ocr_raw = String(result.data.ocr_raw).slice(0, 400);
+          if (result.data.ocr_error) produced.ocr_error = String(result.data.ocr_error).slice(0, 300);
+          if (result.data.ocr_available) produced.ocr_available = result.data.ocr_available;
+        }
         this.emit(Object.assign({ event: 'step', planId: plan.planId, stepId: step.id, kind: step.kind, label_ar: step.label_ar, status: 'done', summary_ar: result.summary_ar }, produced));
         done.push(step.id);
       } catch (e) {

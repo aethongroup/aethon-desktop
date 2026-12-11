@@ -113,12 +113,23 @@ async function run(step, deps, ctx) {
       // to read. A read that produced no text says so, and names why.
       if (!text) {
         const why = (ocr && !ocr.ok) ? (ocr.reason || 'ocr_failed') : 'no_text_found';
-        return ok('شوفت الشاشة، بس مفيش كلام اتقرأ منها (' + why + ')', {
+        // A reader that could not answer is not a screen with nothing written on it. Both used to print
+        // the same sentence, and on run 48693385110 it said "no text was read" about an OCR call whose
+        // output never parsed - a claim about the screen made by a reader that had failed. The reason
+        // stays in the sentence (it is the one thing a person can report), and what the engine printed
+        // rides in the result so the row outside the app can print it instead of guessing.
+        const sentence = (ocr && !ocr.ok)
+          ? 'شوفت الشاشة، بس قارئ العربية ما رجّعش رد مفهوم (' + why + ')'
+          : 'شوفت الشاشة، بس مفيش كلام اتقرأ منها (' + why + ')';
+        return ok(sentence, {
           path: cap.path,
           elements: understood.ok ? understood.elements : [],
           text: '',
           read_text: '',
-          ocr_reason: why
+          ocr_reason: why,
+          ocr_available: (ocr && ocr.available) || [],
+          ocr_raw: (ocr && ocr.raw) || '',
+          ocr_error: (ocr && ocr.error) || ''
         });
       }
       return ok('قرأت الشاشة - ' + text.slice(0, 160), {

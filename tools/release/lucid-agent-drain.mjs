@@ -144,7 +144,12 @@ async function main() {
     out('FAIL: no step arrived within 90 s after approve - the approve was acked and then no step, result or idle state came back, so the packaged shell did not carry the command out and back');
     return 1;
   }
-  out('step settled as: ' + JSON.stringify({ event: settled.event, status: settled.status, state: settled.state, code: settled.code, summary_ar: settled.summary_ar }));
+  out('step settled as: ' + JSON.stringify({ event: settled.event, status: settled.status, state: settled.state, code: settled.code, summary_ar: settled.summary_ar, ocr_reason: settled.ocr_reason, ocr_available: settled.ocr_available, ocr_error: settled.ocr_error }));
+  // What the reader said, in its own words, whenever it said anything. A row that prints only the reason
+  // tells the next person nothing they can act on: run 48693385110 printed bad_json and the string the
+  // engine actually returned was dropped in three places between the engine and this log.
+  if (settled.ocr_reason) out('the reader said: reason=' + settled.ocr_reason + (settled.ocr_error ? ' error=' + settled.ocr_error : '') + (settled.ocr_available ? ' available=' + JSON.stringify(settled.ocr_available) : ''));
+  if (settled.ocr_raw) out('raw from the OCR script (first 400 chars, JSON-quoted): ' + JSON.stringify(String(settled.ocr_raw)));
   // What the step actually read off the screen, separated from its own fixed sentence: the summary is
   // "<sentence> - <the text it read>", so the part after the dash is the reading. Printed either way, so a
   // missing Arabic pack is a line in this log rather than an absence someone has to infer.

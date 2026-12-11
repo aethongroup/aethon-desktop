@@ -16,7 +16,10 @@ async function capture(opts) {
 
 async function ocr(imagePath, lang) {
   const r = await ps.run('ocr.ps1', { Path: imagePath, Lang: lang || 'ar' }, { timeoutMs: 20000 });
-  if (!r.ok) return { ok: false, reason: r.reason, available: r.available || [] };
+  // raw and error travel with a refusal. Run 48693385110 is why: the row said bad_json, and nothing
+  // anywhere kept the text the engine actually printed, so the one string that names the cause was
+  // dropped at this line and could not be recovered from any log afterwards.
+  if (!r.ok) return { ok: false, reason: r.reason, available: r.available || [], raw: r.raw || '', error: r.error || '' };
   return { ok: true, lines: r.lines || [] };
 }
 
