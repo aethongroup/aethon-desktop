@@ -286,6 +286,16 @@ def main():
         out = page.ev(LANG_SWITCH)
     elif cmd == "eval":
         out = page.ev(" ".join(args[1:]))
+        # A page that returns JSON as a string used to be printed a second time, so a caller that
+        # json.loads() the output got a string instead of the object it asked for. Unwrap exactly one
+        # level when the string really is JSON; anything else is printed as it came back.
+        if isinstance(out, str):
+            try:
+                json.loads(out)
+                print(out)
+                return 0
+            except Exception:
+                pass
     else:
         print("unknown command: " + cmd)
         return 2

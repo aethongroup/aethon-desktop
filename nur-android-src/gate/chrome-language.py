@@ -98,6 +98,17 @@ def main():
     except Exception:
         print('COULD-NOT-RUN: the page answered with something that is not JSON: %s' % raw[:300])
         return 3
+    # The probe hands back whatever the page returned, and a page that returns a string gives this
+    # script a string: on run 48759877558 that string went straight into .get() below, the script died
+    # with an AttributeError, and the exit code was read as "chrome is still Arabic" when nothing had
+    # been measured. Refuse here, name what came back, and print no verdict - the same rule as the
+    # empty-chrome case below, because an unread page is not a clean page.
+    if not isinstance(data, dict):
+        shown = repr(data)[:300]
+        print('COULD-NOT-RUN: the page answered with %s, not an object: %s'
+              % (type(data).__name__, shown))
+        print('  Nothing about the chrome was judged on this exit.')
+        return 3
 
     chrome = list(data.get('chrome') or []) + list(data.get('options') or [])
     page_lang = (data.get('lang') or '').split('-')[0].lower()
