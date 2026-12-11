@@ -78,14 +78,20 @@ jobs:
           fi
           if [ -n "$RUNID" ]; then
             rm -rf /tmp/ci-build; mkdir -p /tmp/ci-build
-            gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build
+            if ! gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build 2>/tmp/fetch.err; then
+              echo "COULD-NOT-RUN: the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was probed."
+              exit 3
+            fi
             APK=$(find /tmp/ci-build -name '*.apk' | head -1)
             [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
             cp "$APK" stash.apk
             echo "apk from CI run $RUNID: $(basename "$APK")"
           else
-            gh api -H "Accept: application/octet-stream" \
-              "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk
+            if ! gh api -H "Accept: application/octet-stream" \
+              "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk 2>/tmp/fetch.err; then
+              echo "COULD-NOT-RUN: release asset $ASSET could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was probed."
+              exit 3
+            fi
           fi
           GOT=$(sha256sum stash.apk | cut -d' ' -f1)
           echo "apk: $(stat -c%s stash.apk) bytes sha256 $GOT"

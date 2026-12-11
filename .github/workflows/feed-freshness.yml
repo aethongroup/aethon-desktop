@@ -130,16 +130,31 @@ jobs:
           # those runs failed, so five hours in which no installed app in the fleet could be offered an
           # update read as green here. A dispatch is a question, not an answer. This waits for the run
           # it created and fails when that run fails.
-          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || echo 0)
+          # A read that is refused is not a zero. On 2026-12-11 the account's installation API budget
+          # ran out and gh answered "API rate limit exceeded for installation ... (HTTP 403)"; with
+          # `|| echo 0` that read became "no runs exist", and the wait below would then have watched
+          # whichever run the list happened to name. So the read has to succeed before anything else
+          # is claimed about this dispatch.
+          if ! before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId' 2>/tmp/before.err); then
+            echo "COULD-NOT-RUN: the run list could not be read before dispatching ($(tail -1 /tmp/before.err 2>/dev/null || echo no reason given)), so this run cannot tell a dispatch that produced nothing from a read the account's API budget refused. Nothing was said about whether the feed was published."
+            exit 3
+          fi
+          before=${before:-0}
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
           id=""
           for _ in $(seq 1 24); do
             sleep 5
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 --json databaseId -q '.[].databaseId' 2>/dev/null | awk -v b="${before:-0}" '$1 > b {print; exit}' || true)
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 --json databaseId -q '.[].databaseId' 2>/tmp/list.err | awk -v b="${before:-0}" '$1 > b {print; exit}' || true)
             if [ -n "${id:-}" ]; then break; fi
           done
           if [ -z "${id:-}" ]; then
+            # "No run appeared" and "the list would not answer" look the same from here unless the
+            # reason is read, and only one of them is a finding about the publisher.
+            if grep -qiE 'rate limit|HTTP 403' /tmp/list.err 2>/dev/null; then
+              echo "COULD-NOT-RUN: downloads-page.yml was dispatched but the run list could not be read ($(tail -1 /tmp/list.err)), so whether the feed was published was not measured. This is not the publisher failing."
+              exit 3
+            fi
             echo "FAIL: downloads-page.yml was dispatched and no run appeared within two minutes, so nothing can be said about whether the feed was published"
             exit 1
           fi

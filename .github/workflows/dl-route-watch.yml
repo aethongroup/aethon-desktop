@@ -274,9 +274,15 @@ jobs:
           TITLE="Download routes: a route is not serving, or a release no route can see"
           # When it last worked, without anybody having to go and date it by hand: the previous green
           # run of this same watch, and what the live directory says about itself.
-          gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-route-watch.yml \
-            --status success --limit 10 --json createdAt,url > /tmp/runs.json 2>/dev/null || true
-          LAST_OK=$(jq -r --arg now "$RUN_URL" '[.[] | select(.url != $now)] | if length > 0 then "\(.[0].createdAt) (\(.[0].url))" else "no green run of this watch recorded" end' /tmp/runs.json 2>/dev/null || echo unknown)
+          # A refused read is not "there has never been a green run". On 2026-12-11 the account's
+          # installation API budget answered "API rate limit exceeded for installation ... (HTTP 403)",
+          # and with the error swallowed this line would have told the issue that no green run exists.
+          if gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-route-watch.yml \
+            --status success --limit 10 --json createdAt,url > /tmp/runs.json 2>/tmp/runs.err; then
+            LAST_OK=$(jq -r --arg now "$RUN_URL" '[.[] | select(.url != $now)] | if length > 0 then "\(.[0].createdAt) (\(.[0].url))" else "no green run of this watch recorded" end' /tmp/runs.json 2>/dev/null || echo unknown)
+          else
+            LAST_OK="unknown: the run list could not be read ($(tail -1 /tmp/runs.err 2>/dev/null || echo no reason given)), so the last green run of this watch was not measured"
+          fi
           LIVE=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null | jq -r '"generated \(.generated) from commit \(.commit)"' 2>/dev/null || echo "no build.json")
           {
             echo "The scheduled read of $SITE found routes that do not answer with a release asset."

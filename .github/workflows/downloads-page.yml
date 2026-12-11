@@ -140,8 +140,15 @@ jobs:
           # pagination-cap-ok: the run list is newest-first and only the most recent successful run is
           # read, so the newest page is the whole answer; a second page could only hold older runs, which
           # are never the newest.
-          newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
-            --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/dev/null || true)
+          # A refused read is not "the edge is behind". With `|| true` a 403 made newest empty, the
+          # comparison below fell to behind=true, and the sweep generated and deployed a generation
+          # because the account's API budget would not answer. On 2026-12-11 that is exactly what the
+          # installation limit did: "API rate limit exceeded for installation ... (HTTP 403)".
+          if ! newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/tmp/newest.err); then
+            echo "COULD-NOT-RUN: the newest successful generation could not be read ($(tail -1 /tmp/newest.err 2>/dev/null || echo no reason given)), so this sweep cannot tell an edge that is behind from a list it was refused. Nothing was generated and nothing was deployed."
+            exit 3
+          fi
           echo "live generation: ${live:-an unreadable build.json}; newest successful generation: ${newest:-unknown}"
           if [ -n "$live" ] && [ -n "$newest" ] && [ "$live" = "$newest" ]; then
             echo "the edge already serves the newest successful generation, so there is nothing to deploy: the sweep stops here and reads no release list"
