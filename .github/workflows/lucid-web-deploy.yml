@@ -14,6 +14,14 @@ on:
     branches: [main]
     paths:
       - 'lucid-web/**'
+      # One file inside lucid-web is excluded from the trigger, and it is the label rather than the
+      # site: version.json and the desk package must move together before a build of that version
+      # exists, and a deploy at that moment would advertise a version with no installable release
+      # behind it - which the check below refuses, correctly. So the label does not deploy itself: the
+      # deploy that carries it is dispatched once the build it names is published, and until then the
+      # site keeps the older label, which is visible rather than a claim about a release nobody has.
+    paths-ignore:
+      - 'lucid-web/version.json'
       - 'tools/release/site-zip.mjs'
       - 'tools/release/verify-site.mjs'
       - 'tools/release/lucid-build-line.mjs'
