@@ -231,6 +231,18 @@ jobs:
           if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present declared none, the tree is not asked to carry anything new in index.html"
           else grep -qF -- "$EXPECT_PRESENT" lucid-web/index.html || { echo "FAIL: the tree does not carry '$EXPECT_PRESENT', so the change is not there to ship"; exit 1; }; fi
 
+      - name: The version this deploy would serve has a build behind it
+        # A docs push from another lane once triggered this deploy against a tree whose version.json already
+        # said 1.10.15 while no build for 1.10.15 existed. A person cancelled it in time, and "whoever pushes
+        # next needs to know" is a rule that lives in a message instead of in the deploy. This is that rule,
+        # in the deploy: the site may not serve a version ahead of a build that exists. It is the same
+        # assertion the publish boundary makes, pointed one step earlier.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: bash tools/release/deploy-version-has-release.sh lucid-web --repo "$REPO"
+
       - name: No page in this tree is an empty file, before any of it is uploaded
         run: node tools/release/check-deploy.mjs lucid-web
 

@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# deploy-version-has-release.sh - a site may not serve a version no build exists for.
+#
+# Why: on 11 Dec a docs push from another lane triggered lucid-web-deploy against a tree whose
+# version.json already said 1.10.15, while the desktop build for 1.10.15 had not been cut. The deploy was
+# still pending, so a person cancelled it - and "whoever pushes next needs to know" is a rule that lives in
+# a message instead of in the deploy. This puts it in the deploy: the site's version must have a release
+# behind it before anything is served, so a stray push cannot put a visitor ahead of a build that exists.
+#
+# It is the same assertion the publish boundary already makes, pointed one step earlier.
+#
+#   bash tools/release/deploy-version-has-release.sh <tree> [--repo owner/name] [--tag-prefix lucid-desktop-v]
+#
+# The release may still be a draft: the ship order puts the site's version up after the draft exists and
+# before the publish, so requiring a published release here would deadlock that order. What it will not
+# accept is no release at all.
+#
+# Endings, from tools/gate/codes.json:
+#   0  a release exists for the version the tree would serve (draft or published), and it is named
+#   3  nothing was deployed: the tree's version has no release behind it, or the release list could not be
+#      read, or the tree does not say which version it would serve
+set -uo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+. "$HERE/../gate/verdict.sh" 2>/dev/null || true
+
+die3() { echo "COULD NOT MEASURE: $*"; exit 3; }
+
+# --self-test is a tree argument on the way in and a dispatch at the bottom, because the functions it needs
+# are defined further down: reading it as a tree is what the first run did, and it reported could-not-measure
+# about a directory called "--self-test".
+TREE=${1:-}
+shift || true
+REPO=${REPO:-aethongroup/aethon-desktop}
+PREFIX=lucid-desktop-v
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO=$2; shift 2 ;;
+    --tag-prefix) PREFIX=$2; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+version_of() {  # version_of <tree>: the version.json the deploy would serve, or empty
+  [ -r "$1/version.json" ] || return 0
+  jq -r '.version // empty' "$1/version.json" 2>/dev/null | head -1
+}
+
+self_test() {
+  local d fails=0 rc out
+  d=$(mktemp -d) || { echo "self-test: no temp dir"; return 3; }
+  mkdir -p "$d/tree" "$d/fixtures"
+  printf '{"product":"lucid","version":"1.10.15","build":"vd1af17a"}\n' > "$d/tree/version.json"
+  # A release list with the tag in it, and one without: the lookup is a directory of tag names, so the
+  # self-test exercises the same code path the workflow does without touching the network.
+  printf '%s\n' lucid-desktop-v1.10.14 lucid-desktop-v1.10.15 > "$d/fixtures/has"
+  printf '%s\n' lucid-desktop-v1.10.14 > "$d/fixtures/lacks"
+
+  out=$(RELEASES_FILE="$d/fixtures/has" check "$d/tree"); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a version with a release behind it was refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '1.10.15' || { echo "self-test FAILED: the pass does not name the version"; fails=$((fails+1)); }
+
+  out=$(RELEASES_FILE="$d/fixtures/lacks" check "$d/tree"); rc=$?
+  [ $rc -eq 3 ] || { echo "self-test FAILED: a version with no release behind it was not stopped (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'the tree says 1.10.15' || { echo "self-test FAILED: the refusal does not name the tree's version"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'lucid-desktop-v1.10.15' || { echo "self-test FAILED: the refusal does not name the release it looked for"; fails=$((fails+1)); }
+
+  out=$(RELEASES_FILE="$d/fixtures/nonexistent" check "$d/tree"); rc=$?
+  [ $rc -eq 3 ] || { echo "self-test FAILED: an unreadable release list was not stopped (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'could not be read' || { echo "self-test FAILED: an unreadable release list does not say so"; fails=$((fails+1)); }
+
+  mkdir -p "$d/noversion"; printf '{}\n' > "$d/noversion/version.json"
+  out=$(RELEASES_FILE="$d/fixtures/has" check "$d/noversion"); rc=$?
+  [ $rc -eq 3 ] || { echo "self-test FAILED: a tree that does not say its version was not stopped (rc=$rc)"; fails=$((fails+1)); }
+
+  rm -rf "$d"
+  if [ $fails -ne 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
+  echo "self-test passed: a version with a release passes and names it; a version with no release is stopped naming both; an unreadable release list is could-not-measure; a tree that does not say its version is stopped"
+  return 0
+}
+
+check() {  # check <tree>; 0 or 3
+  local tree=$1 v tag
+  v=$(version_of "$tree")
+  [ -n "$v" ] || die3 "the tree does not say which version it would serve (no version.json, or no .version in it), so whether a build exists for it cannot be asked"
+  tag="$PREFIX$v"
+  if [ -n "${RELEASES_FILE:-}" ]; then
+    [ -r "$RELEASES_FILE" ] || die3 "the release list could not be read ($RELEASES_FILE), so whether $tag exists was not measured - nothing is deployed on a guess"
+    if ! grep -qx "$tag" "$RELEASES_FILE"; then
+      die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
+    fi
+  else
+    command -v gh >/dev/null 2>&1 || die3 "no gh here, so whether $tag exists could not be asked - nothing is deployed on a guess"
+    if ! gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>/tmp/.dvr.err; then
+      if grep -q 'HTTP 404' /tmp/.dvr.err 2>/dev/null; then
+        die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
+      fi
+      die3 "the release list could not be read ($(tail -1 /tmp/.dvr.err 2>/dev/null)), so whether $tag exists was not measured - nothing is deployed on a guess"
+    fi
+  fi
+  echo "the tree would serve $v, and a release exists for it: $tag"
+  return 0
+}
+
+if [ "$TREE" = "--self-test" ]; then self_test; exit $?; fi
+[ -n "$TREE" ] || { echo "usage: deploy-version-has-release.sh <tree> [--repo owner/name] [--tag-prefix P] | --self-test" >&2; exit 2; }
+check "$TREE"
