@@ -1,0 +1,63 @@
+name: Workflow hygiene - the push path
+# Why this is a second workflow and not a paths filter inside the first.
+#
+# Workflow hygiene used to run all 37 of its jobs on every push. Measured 2026-12-11: 58 runs queued in the
+# repository at once, most of them hygiene runs, and the release legs waited behind them - a backlog that
+# keeps a release waiting is its own finding. The nightly sweep is the guarantee and it stays whole; what
+# changes is that a push stops queueing thirty-odd jobs to answer a question about two files.
+#
+# So the split is by event, not by path: this workflow answers "did this push break something it touched" in
+# seconds, scoped to the files the push changed, and the full set still runs on the schedule and on demand in
+# workflow-hygiene.yml. Nothing was removed from that workflow: the count of jobs in it is the count that used
+# to run on push, and a check that no longer ran anywhere would be a mistake rather than a saving.
+on:
+  push:
+permissions:
+  contents: read
+concurrency:
+  group: hygiene-push-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  touched:
+    name: The files this push changed, and the two lints that read them
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which files this push touched
+        shell: bash
+        run: |
+          set -e
+          # github.event.before is all zeroes on a branch's first push, where there is no base to diff
+          # against; the whole tree is then the honest answer.
+          BEFORE='${{ github.event.before }}'
+          if printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            echo "first push on this ref, so every file is in scope"
+            git ls-files > changed.txt
+          else
+            git diff --name-only "$BEFORE" "${{ github.sha }}" > changed.txt || { echo "FAIL: could not diff $BEFORE..${{ github.sha }}"; exit 1; }
+          fi
+          echo "changed files: $(wc -l < changed.txt)"
+          cat changed.txt
+      - name: The continuation lint still catches a planted case
+        run: python3 tools/ci/lint-continuation-comments.py --self-test
+      - name: No continuation in a changed file carries a comment inside the command
+        shell: bash
+        run: |
+          set -e
+          # Scoped to the files this push touched, which is the question a push can answer. A file this
+          # push did not touch is the sweep's business, and the sweep runs every night.
+          mapfile -t FILES < <(grep -E '\.(yml|yaml|sh)$' changed.txt || true)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "this push touched no workflow or shell file, so there is nothing here for this lint to read"
+            exit 0
+          fi
+          python3 tools/ci/lint-continuation-comments.py "${FILES[@]}"
+      - name: The shell-declaration lint still catches a planted case
+        run: python3 tools/ci/lint-shell-declarations.py --self-test
+      - name: Every bash body on a Windows-capable job declares its shell
+        # Whole-tree, and deliberately: the lint reads every workflow file and takes seconds. Scoping it to
+        # changed files would miss a job that a changed file's shell declaration now covers.
+        run: python3 tools/ci/lint-shell-declarations.py

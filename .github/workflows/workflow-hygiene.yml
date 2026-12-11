@@ -9,8 +9,15 @@ name: Workflow hygiene
 # because it reports on the pushes it was pointed at rather than on the thing that matters. The list
 # also proved the point within hours of existing, growing four entries in other hands while the
 # checks themselves glob the repo at run time and need none of them.
+# The push trigger is gone from this file on 2026-12-11, and it was not weakened: it moved.
+# Workflow hygiene used to run all 37 of its jobs on every push. Measured 2026-12-11: 58 runs queued at
+# once, most of them hygiene runs, and the release legs waited behind them - a backlog that keeps a
+# release waiting is its own finding. A push now goes to workflow-hygiene-push.yml, which runs the two
+# lints that answer "did this push break something it touched", scoped to the files the push changed, in
+# seconds. Every check below still runs on the schedule and on demand, and the count of jobs here is the
+# count that used to run on push: nothing was dropped, because a check that no longer runs anywhere is a
+# mistake rather than a saving.
 on:
-  push:
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
   # The paths it names are covered by the push trigger above, which is alive. Kept rather than
