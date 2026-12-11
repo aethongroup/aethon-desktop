@@ -292,6 +292,11 @@ const stampVersion = (dir, version) => {
   try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { fail(`${f} is not JSON: ${e.message}`); }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) fail(`${f} is not a JSON object: ${JSON.stringify(doc)}`);
   doc.version = version;
+  // Where this page came from is the PAGE's commit, not the commit that packed it. A field that answers
+  // "where did this come from" with another repository's commit is worse than no field, because it looks
+  // authoritative. The packer's own commit gets its own name so the two can never be confused again.
+  if (args['page-commit']) doc.source_commit = args['page-commit'];
+  if (args['packer-commit']) doc.packed_by_commit = args['packer-commit'];
   fs.writeFileSync(f, JSON.stringify(doc) + '\n');
   const back = JSON.parse(fs.readFileSync(f, 'utf8'));
   if (back.version !== version) fail(`${f} does not carry version ${version} after writing it: ${JSON.stringify(back.version)}`);

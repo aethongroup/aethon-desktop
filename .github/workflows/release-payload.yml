@@ -304,7 +304,8 @@ jobs:
           set -e
           node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
             --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload \
-            ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"}
+            ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"} \
+            --packer-commit "$GITHUB_SHA"
           jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" --arg fresh "${FRESHNESS:-measured}" \
              '. + {site_build_at_pack: $site, site_url_at_pack: $url, freshness_at_pack: $fresh}' \
             "dist/payload/$MANIFEST" > /tmp/manifest.json
