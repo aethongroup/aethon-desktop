@@ -562,6 +562,24 @@ jobs:
           echo "the edge serves: ${live:-unreadable}"
           test -n "$live" || { echo "::warning::the edge's build.json could not be read, so what is deployed right now is unknown"; }
 
+      # The mirror must not be a second opinion. The generator emits its own /version and /sha256 files,
+      # and on 2026-12-11 those said eon 1.12.17 with a /gh link while the Worker answered 1.12.19 with
+      # the release asset: a person reading the site's copy was told an older version was current, and
+      # the router's own deploy proof read the mirror and failed for it. Two rules at the top of the
+      # generated _redirects make the host answer those paths from the Worker, which is the only thing
+      # that knows what is current. The generator's own emission is left alone.
+      - name: The mirror answers /version and /sha256 from the Worker
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/mirror-version-redirects.mjs --dir downloads
+          head -3 downloads/_redirects
+          grep -qE '^/version/\* https://aethon-dl\.aethongroup\.workers\.dev/version/:splat 302$' downloads/_redirects \
+            || { echo "FAIL: the generated _redirects does not carry the /version rule, so the mirror would answer those paths itself"; exit 1; }
+          grep -qE '^/sha256/\* https://aethon-dl\.aethongroup\.workers\.dev/sha256/:splat 302$' downloads/_redirects \
+            || { echo "FAIL: the generated _redirects does not carry the /sha256 rule"; exit 1; }
+
       # The tree the deploy job publishes. Uploaded here because the deploy is its own job now: the build
       # and every gate above it stay parallel across runs, and only the upload to the project is serialised.
       - name: Hand the gated tree to the deploy job
