@@ -101,6 +101,16 @@ def check_workflow(path, only_job=None):
     return rows
 
 
+def judge_body(body):
+    """The reader's side of the rule, as a function so the cases can be tested without a network."""
+    body = body or ""
+    if NOT_MEASURED.search(body):
+        return "STATED NOT MEASURED", NOT_MEASURED.search(body).group(0)[:120]
+    if MEASURED_STATEMENT.search(body):
+        return "STATES A MEASUREMENT", MEASURED_STATEMENT.search(body).group(0)[:120]
+    return "SILENT", " ".join(body.split())[:200]
+
+
 def check_release(tag, repo, token):
     url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
@@ -110,15 +120,15 @@ def check_release(tag, repo, token):
     except Exception as e:  # noqa: BLE001 - any failure here is "could not measure"
         print(f"NOT MEASURED: could not read release {tag}: {e}")
         return 3
-    body = data.get("body") or ""
-    if NOT_MEASURED.search(body):
-        print(f"STATED NOT MEASURED: {tag} says so in its own body")
+    verdict, detail = judge_body(data.get("body"))
+    if verdict == "STATED NOT MEASURED":
+        print(f"STATED NOT MEASURED: {tag} says so in its own body: {detail}")
         return 0
-    if MEASURED_STATEMENT.search(body):
-        print(f"STATES A MEASUREMENT: {tag} names where it was installed: " + MEASURED_STATEMENT.search(body).group(0)[:120])
+    if verdict == "STATES A MEASUREMENT":
+        print(f"STATES A MEASUREMENT: {tag} names where it was installed: {detail}")
         return 0
     print(f"SILENT: {tag} says nothing about being installed anywhere, and nothing says it was not")
-    print("  body: " + " ".join(body.split())[:300])
+    print("  body: " + detail)
     return 1
 
 
@@ -180,7 +190,23 @@ def self_test():
         ok = got == want
         print(("PASS " if ok else "FAIL ") + f"{name}: {got}")
         bad += 0 if ok else 1
-    print(f"self-test: {len(cases) - bad}/{len(cases)}")
+    # The reader's side, with the case that caught a real bug: FERRY's body says "the CI emulator gate
+    # (API 30, pixel_2, /dev/kvm) installed this APK, opened it", which the first version read as SILENT
+    # because it only knew the other order of the same two facts.
+    bodies = [
+        ("silent body", "IDENT for Android 2.2.31 - the build that updates itself.", "SILENT"),
+        ("stated absence", "This build was NOT MEASURED: there is no emulator in this lane.", "STATED NOT MEASURED"),
+        ("installed then emulator", "It was installed on an emulator and opened.", "STATES A MEASUREMENT"),
+        ("ferry phrasing", "Proven: the CI emulator gate (API 30, pixel_2, /dev/kvm) installed this APK, opened it, reached page finished.", "STATES A MEASUREMENT"),
+        ("prism body", "PRISM 1.0.122 for Android, built from prism-payload-v161.", "SILENT"),
+    ]
+    for name, body, want in bodies:
+        got, _ = judge_body(body)
+        ok = got == want
+        print(("PASS " if ok else "FAIL ") + f"body: {name}: {got}")
+        bad += 0 if ok else 1
+    total = len(cases) + len(bodies)
+    print(f"self-test: {total - bad}/{total}")
     return 1 if bad else 0
 
 
