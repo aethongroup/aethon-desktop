@@ -170,10 +170,11 @@ jobs:
           else { Write-Host "the app exited" }
 
       - name: The app's own update log, whatever happened
-        if: ${{ steps.instrument.outputs.present == 'true' }}
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
         # run then said only "no notice appeared", which is the one thing the log would have explained.
-        if: always()
+        # Gated on the instrument as well: with no writer in the installed build there is no log to print,
+        # and always() alone would have run this step anyway.
+        if: ${{ always() && steps.instrument.outputs.present == 'true' }}
         shell: pwsh
         run: |
           $p = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
