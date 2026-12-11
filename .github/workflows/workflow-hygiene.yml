@@ -684,6 +684,8 @@ jobs:
           node-version: 22
       - name: A lower version published later still trips the ordering check
         run: node tools/release/derive-downloads.mjs --self-test
+      - name: A dispatch below the published version is refused, and so is a feed it cannot read
+        run: bash tools/release/android-dispatch-guard.sh --self-test
 
   pipefail-empty:
     # From the Almahdy gate's own finding: REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l) under

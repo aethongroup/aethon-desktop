@@ -14,30 +14,29 @@ name: IDENT Android build, verify and publish
 on:
   workflow_dispatch:
     inputs:
+      # No defaults, on purpose. A workflow_dispatch default is a static literal, so it cannot read the
+      # published version: it can only be a number somebody typed once, and on 2026-12-11 these said 2.2.18 and
+      # 2.2.19 while 2.2.29 had shipped. A dispatch that trusted them would have tried to publish a downgrade.
+      # The first step of the build refuses a version that is not above the published one, so the operator gets
+      # told which number is wrong instead of being handed a stale guess.
       vc_store:
         description: versionCode for the store build (must be above 20)
         required: true
-        default: '26'
       vn_store:
         description: versionName for the store build
         required: true
-        default: '2.2.18'
       tag_store:
-        description: release tag for the store build
-        required: true
-        default: 'ident-android-store-v2.2.18'
+        description: release tag for the store build (left empty, it is ident-android-store-v<versionName>)
+        required: false
       vc_full:
         description: versionCode for the updater build (above the store build)
         required: true
-        default: '27'
       vn_full:
         description: versionName for the updater build
         required: true
-        default: '2.2.19'
       tag_full:
-        description: release tag for the updater build
-        required: true
-        default: 'ident-android-v2.2.19'
+        description: release tag for the updater build (left empty, it is ident-android-v<versionName>)
+        required: false
       site:
         description: the site whose build must be inside the APK
         required: true
@@ -60,6 +59,34 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: This dispatch publishes a version above the one that shipped
+        shell: bash
+        env:
+          WANTED: ${{ inputs.vn_full }}
+          STORE_VN: ${{ inputs.vn_store }}
+          STORE_VC: ${{ inputs.vc_store }}
+          FULL_VC: ${{ inputs.vc_full }}
+          GIVEN_STORE_TAG: ${{ inputs.tag_store }}
+          GIVEN_FULL_TAG: ${{ inputs.tag_full }}
+        run: |
+          set -euo pipefail
+          # The version and the two tags are decided here, from what the feed says has shipped, rather than
+          # taken from a default that cannot know it. Nothing is built if this refuses.
+          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$WANTED"
+          # The tags are derived, so a tag cannot name a different version from the build under it.
+          TAG_STORE="${GIVEN_STORE_TAG:-ident-android-store-v$STORE_VN}"
+          TAG_FULL="${GIVEN_FULL_TAG:-ident-android-v$WANTED}"
+          case "$TAG_STORE" in *"$STORE_VN"*) ;; *) echo "FAIL: tag_store '$TAG_STORE' does not name the store version $STORE_VN, so the tag would describe a build it does not carry"; exit 1 ;; esac
+          case "$TAG_FULL" in *"$WANTED"*) ;; *) echo "FAIL: tag_full '$TAG_FULL' does not name the version $WANTED, so the tag would describe a build it does not carry"; exit 1 ;; esac
+          # The channel build sits one code above the store build; that is the workflow's own rule and a
+          # dispatch that breaks it publishes two packages that cannot both install.
+          [ "$FULL_VC" -gt "$STORE_VC" ] || { echo "FAIL: vc_full $FULL_VC is not above vc_store $STORE_VC"; exit 1; }
+          {
+            echo "TAG_STORE=$TAG_STORE"
+            echo "TAG_FULL=$TAG_FULL"
+          } >> "$GITHUB_ENV"
+          echo "publishing $WANTED as $TAG_FULL (store build $STORE_VN as $TAG_STORE)"
 
       - name: The release key the phones already trust
         run: |
@@ -114,7 +141,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; TAG="${{ inputs.tag_store }}"
+          VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; TAG="${TAG_STORE:?the guard did not decide the store tag}"
           F="apk/IDENT-Android-$VN-store.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
@@ -146,7 +173,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VN="${{ inputs.vn_full }}"; VC="${{ inputs.vc_full }}"; TAG="${{ inputs.tag_full }}"
+          VN="${{ inputs.vn_full }}"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
           F="apk/IDENT-Android-$VN.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
@@ -232,4 +259,4 @@ jobs:
       - name: The door hands out the build that was just published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/release/door-reconcile.mjs --fix --expect ident/android=${{ inputs.tag_full }}
+        run: node tools/release/door-reconcile.mjs --fix --expect "ident/android=${TAG_FULL:?the guard did not decide the channel tag}"
