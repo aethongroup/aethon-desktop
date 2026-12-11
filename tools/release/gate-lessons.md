@@ -750,3 +750,17 @@ The general form, because it will come back: a guard between two derived values 
 either derivation. Both names are now read into variables, each asserted non-empty with its own
 message, and only then compared - so a failure in either derivation stops the check instead of making
 two failures look like agreement.
+
+## A workflow that takes a subset of another ref's tree is a list, and the list drifts
+
+11 December. `lucid-build-win.yml` builds the app from `gate-lucid-v58-desktop` and takes the release
+tools from `main` with `git checkout origin/main -- tools`. The NSIS template guard landed in
+`gate-common/`, so run 48729348774 stopped on the build's own first line: "gate-common/nsis-template-guard.sh
+is not in the tree this run checked out, so the NSIS template is unguarded and this build must not
+proceed". The guard was right and the plumbing was missing - the third time an edited list has bitten
+this step, after a per-file list that had to be edited every time a gate was added.
+
+The fix was `tools gate-common` in both workflows that do this, but the durable form is the rule: when a
+workflow takes part of another ref's tree, the set is named in one place and the workflows read that
+place. A list of directories written into each workflow drifts the moment a gate lands in a directory
+nobody thought to add, and the drift reads as a failed check rather than a missing file.
