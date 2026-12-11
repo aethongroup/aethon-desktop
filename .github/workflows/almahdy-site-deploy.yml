@@ -8,14 +8,10 @@ name: Deploy the Mahdy site to Pages
 # five times on 11 Dec: 00:42, 04:09, 05:31, 08:20, 10:28Z). aethon-desktop is public and its runners
 # work, so the deploy runs here and reads the site with a token (ALMAHDY_REPO_TOKEN, scope repo).
 #
-# What that costs, said plainly: the trigger is a push here, so a site change deploys on the next push
-# to this repository or on a manual run. The build is tagged from the site's own commit, so the same
-# site commit always builds the same bytes and the same content id, and a run where the store is
-# already serving that id uploads nothing.
-#
-# Order: build from source, assemble the exact tree that uploads, run the four gates that need no
-# network, derive the content id, name the payload, deploy a PREVIEW, prove the preview renders and
-# answers, then promote and prove production. Production is never the first thing to see a build.
+# What that costs, said plainly: the trigger is a push here, so a site change reaches production on
+# the next push to this repository or on a manual run. Every run builds and deploys a PREVIEW; only a
+# run whose build is consistent with what the store serves promotes it, and a promotion follows the
+# same proof the local deploy did (content guard, then the API answers as an API).
 on:
   push:
     branches: [main]
@@ -95,8 +91,12 @@ jobs:
           set -euo pipefail
           D=/tmp/dist
           rm -rf "$D"; mkdir -p "$D"
-          # The files the page asks for by name. A missing one is a 404 on his phone, not a cosmetic
-          # gap, so each is checked rather than copied with a wildcard and hoped for.
+          # Every file the page asks for by name. A missing one is a 404 on his phone, not a cosmetic
+          # gap, so each is checked rather than copied with a wildcard and hoped for. This list is the
+          # page's own references, not the shorter list the local deploy script checks: on 11 Dec the
+          # store's live tree was missing four of these (favicon-16, favicon-32, favicon.ico,
+          # logo-hdr.png) and still served them from an older upload, which is a 404 waiting for the
+          # next fresh project.
           for f in index.html _worker.js sw.js version.json 404.html _routes.json manifest.webmanifest \
                    icon-192.png icon-512.png apple-touch-icon.png mark-512.png favicon.ico \
                    favicon-16.png favicon-32.png logo-hdr.png; do
@@ -109,7 +109,7 @@ jobs:
           done
           test -s "$D/fonts/fonts.css" || { echo "FAIL: the fonts are not in the upload"; exit 1; }
           test -s "$D/tess/ara.traineddata" || { echo "FAIL: the on-phone reader's Arabic data is not in the upload, so the camera would read nothing"; exit 1; }
-          echo "upload tree: $(ls "$D" | tr '\n' ' ')"
+          echo "upload tree: $(find "$D" -type f | wc -l) file(s), $(du -sb "$D" | cut -f1) bytes"
 
       - name: Gates that need no network
         shell: bash
@@ -139,32 +139,7 @@ jobs:
           python3 site/mkmanifest.py --dir "$D" --tag "$TAG" --out /tmp/dist-payload \
             || { echo "FAIL: the payload manifest was not written, so this deploy would release an unnamed payload"; exit 1; }
 
-      - name: Is the store already serving these bytes
-        id: live
-        shell: bash
-        run: |
-          set -euo pipefail
-          LIVE=$(curl -s "$BASE/version.json?cb=$RANDOM$GITHUB_RUN_ID" || true)
-          LIVE_ID=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
-          LIVE_TAG=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
-          echo "live id ${LIVE_ID:-none} tag ${LIVE_TAG:-none}; built id $BUILT_ID tag $TAG"
-          # Two different situations wearing the same numbers, kept apart on purpose. Same id: the
-          # store already serves these bytes and there is nothing to upload. Same TAG with a different
-          # id: the site changed without the tag moving, so the app would read one release name for two
-          # different builds - refused here rather than discovered on his phone.
-          if [ -n "$LIVE_TAG" ] && [ "$LIVE_TAG" = "$TAG" ] && [ "$LIVE_ID" != "$BUILT_ID" ]; then
-            echo "FAIL: the store serves tag $LIVE_TAG with id $LIVE_ID, and this commit builds tag $TAG with id $BUILT_ID. The site changed without bumping the tag in version.json, so two different builds would carry one name."
-            exit 1
-          fi
-          if [ "$LIVE_ID" = "$BUILT_ID" ] && [ "${{ inputs.preview_only }}" != "true" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "NOTHING TO DEPLOY: the store is already serving $BUILT_ID, which is what this commit builds."
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Deploy a preview
-        if: steps.live.outputs.skip != 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -181,7 +156,6 @@ jobs:
           echo "preview: $URL"
 
       - name: Prove the preview before production sees it
-        if: steps.live.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -195,7 +169,44 @@ jobs:
             || { echo "FAIL: the preview answers an API path as the shell page, so the worker is not in the upload"; exit 1; }
           echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API"
 
+      - name: What production would get, and whether it may have it
+        id: live
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIVE=$(curl -s "$BASE/version.json?cb=$RANDOM$GITHUB_RUN_ID" || true)
+          LIVE_ID=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
+          LIVE_TAG=$(printf '%s' "$LIVE" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
+          echo "live id ${LIVE_ID:-none} tag ${LIVE_TAG:-none}; built id $BUILT_ID tag $TAG"
+          if [ "$LIVE_ID" = "$BUILT_ID" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "NOTHING TO DEPLOY: the store is already serving $BUILT_ID, which is what this commit builds."
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          # Two different situations wearing the same numbers, kept apart on purpose. Same id: the
+          # store already serves these bytes. Same TAG with a different id: two different builds would
+          # carry one release name, so the app's own version card would read one label for two builds.
+          # Refused here, before production, with what differs said out loud.
+          if [ -n "$LIVE_TAG" ] && [ "$LIVE_TAG" = "$TAG" ]; then
+            echo "--- which files the store serves differently"
+            cd /tmp/dist
+            for f in $(find . -type f | sed 's|^\./||' | sort); do
+              case "$f" in _worker.js|_routes.json) continue ;; esac   # not public assets: one is the function, one is the router
+              S=$(curl -s -o /tmp/served -w '%{http_code}' "$BASE/$f?cb=$RANDOM" || true)
+              if [ "$S" != "200" ]; then
+                echo "  not served by the store: $f"
+              elif [ "$(md5sum < /tmp/served | cut -d' ' -f1)" != "$(md5sum < "$f" | cut -d' ' -f1)" ]; then
+                echo "  different bytes: $f"
+              fi
+            done
+            echo "FAIL: the store serves tag $LIVE_TAG with id $LIVE_ID, and this commit builds tag $TAG with id $BUILT_ID. Two different builds would carry one release name, so nothing was promoted. Bump the tag in the site's version.json and run again."
+            exit 1
+          fi
+          echo "PRODUCTION WOULD RECEIVE: tag $TAG, id $BUILT_ID (the store serves ${LIVE_TAG:-none} / ${LIVE_ID:-none})"
+
       - name: Promote to production
+        id: promote
         if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
         shell: bash
         env:
@@ -230,6 +241,7 @@ jobs:
           echo "content guard ok after $(( $(date +%s) - T0 ))s: served html md5 $A carries $TAG"
 
       - name: The site's API answers as an API
+        id: api
         if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
         shell: bash
         run: |
@@ -249,10 +261,18 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ "${{ steps.live.outputs.skip }}" = "true" ]; then
-            echo "RESULT: nothing to deploy, the store already serves $BUILT_ID"
+          # This line is derived from what happened, not written beside it. The first version of it
+          # printed "promoted to https://..." on a run whose promote step was skipped, which is the
+          # same defect as a PASS row printed over a red check: a summary that can disagree with the
+          # rows is the thing people read.
+          if [ "${{ steps.live.outcome }}" = "failure" ]; then
+            echo "RESULT: stopped before production. Nothing was promoted; the red step above says why."
+          elif [ "${{ steps.live.outputs.skip }}" = "true" ]; then
+            echo "RESULT: nothing to deploy, the store already serves $BUILT_ID."
           elif [ "${{ inputs.preview_only }}" = "true" ]; then
-            echo "RESULT: preview proven at ${PREVIEW_URL:-none}, production untouched"
+            echo "RESULT: preview proven at ${PREVIEW_URL:-none}, production untouched."
+          elif [ "${{ steps.promote.outcome }}" = "success" ] && [ "${{ steps.api.outcome }}" = "success" ]; then
+            echo "RESULT: built $TAG ($BUILT_ID), preview proven, promoted to $BASE and its API answers as an API."
           else
-            echo "RESULT: built $TAG ($BUILT_ID), preview proven, promoted to $BASE"
+            echo "RESULT: the promote or the API proof did not finish (promote=${{ steps.promote.outcome }} api=${{ steps.api.outcome }}); the red step above says why."
           fi
