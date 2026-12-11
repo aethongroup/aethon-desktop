@@ -626,7 +626,15 @@ async function main() {
       console.log('\nFAIL: ' + all.length + ' problem(s) against the served site in ' + ms + 'ms, '
         + recorded + ' of them recorded as known debt carried by ' + (known ? known.owner : 'nobody')
         + '; measured ' + deficit + ' missing string(s) against ' + recorded + ' recorded');
-      for (const [id, n] of added) console.log('  NEW      ' + id + '  ' + n + ' problem(s), not in the record');
+      /* A locale the record does not carry is not folded into the known set and does not get a baseline
+         invented for it: it is named, with its count, and it stays red until somebody fills it. The
+         language lane owns the fill; this file only says what is known, and these are not. */
+      for (const [id, n] of added) console.log('  NEW      ' + id + '  ' + n + ' problem(s), never recorded, no owner');
+      if (added.length) {
+        console.log('  UNRECORDED SET: ' + added.length + ' locale(s) short and never written down - '
+          + added.map(([id, n]) => id.replace(' short', '') + ' ' + n).join(', ')
+          + '. A fill job for the language lane, not an entry for this record: filling them makes this red go away by itself.');
+      }
       for (const [id, n] of grew) console.log('  GREW     ' + id + '  ' + n + ' problem(s), recorded ' + entries[id]);
       for (const [id, n] of shrank) console.log('  SHRANK   ' + id + '  ' + n + ' problem(s), recorded ' + entries[id]
         + ' - lower that entry in the commit that filled part of it');
