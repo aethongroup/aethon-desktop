@@ -198,6 +198,22 @@ jobs:
             echo "  This is not a stale route: nothing about the route was measured. Fix the read and run again."
             exit 1
           fi
+          # One dispatch per movement, not one per caller. A run already queued or running will deploy the
+          # same feed this step would ask for, and a second one adds a runner, a readback and another entry
+          # in the concurrency queue that the next arrival can cancel. Measured 2026-12-11: nine dispatches
+          # between 08:52Z and 09:00Z, six cancelled with no job ever assigned, and two products withheld on
+          # the live page because the router still named the build before their release. An unreadable list
+          # is not "nothing queued": it dispatches, because the cost of a duplicate is one wasted deploy
+          # while the cost of skipping is a release nobody serves.
+          busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$W" --limit 10 --json status \
+                   --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="requested" or .status=="waiting" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
+          case "$busy" in
+            unreadable) echo "the router deploy's run list could not be read, so a duplicate cannot be ruled out: dispatching" ;;
+            0) : ;;
+            *) echo "a router deploy is already $busy run(s) queued or running, and it will deploy this same feed: not dispatching a second one" | tee -a "$GITHUB_STEP_SUMMARY"
+               echo "router deploy: covered by the run already in the queue"
+               exit 0 ;;
+          esac
           echo "dispatching the router deploy so the static /latest rules are regenerated from the same feed"
 
           # The run this step started, found the way the sidecar step in dl-worker-deploy.yml finds the
