@@ -288,9 +288,14 @@ jobs:
           foreach ($f in @(Get-ChildItem -Recurse -Filter 'silent-*.json' shapes)) {
             foreach ($r in @(Get-Content $f.FullName -Raw | ConvertFrom-Json)) {
               if (-not $rows.ContainsKey($r.product)) {
-                $rows[$r.product] = [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; exitA = ''; countA = ''; exitB = ''; countB = '' }
+                $rows[$r.product] = [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; exitA = ''; countA = ''; exitB = ''; countB = ''; exitC = ''; countC = '' }
               }
+              # THREE shapes, three columns. The else branch used to catch B and C together, so whichever
+              # file was read last overwrote the other and the joined table showed one of them twice. On
+              # 11 Dec that hid the most useful row in the run: shape C (a writable /D) installed all three
+              # products into the folder it was told, which is the proof that /D itself works.
               if ($r.shape -eq 'A') { $rows[$r.product].exitA = $r.exit; $rows[$r.product].countA = $r.count }
+              elseif ($r.shape -eq 'C') { $rows[$r.product].exitC = $r.exit; $rows[$r.product].countC = $r.count }
               else { $rows[$r.product].exitB = $r.exit; $rows[$r.product].countB = $r.count }
             }
           }
@@ -313,8 +318,9 @@ jobs:
             $out += [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; state = $state; exitA = $r.exitA; countA = $r.countA; exitB = $r.exitB; countB = $r.countB }
           }
           Write-Host ''
-          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f 'product','version','sha256','state','/S exit','/S exes','/D exit','/D exes')
-          foreach ($r in $out) { Write-Host ("{0,-12} {1,-26} {2,-16} {3,-10} {4,-8} {5,-8} {6,-8} {7,-6}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.exitB, $r.countB) }
+          Write-Host ("{0,-12} {1,-26} {2,-16} {3,-11} {4,-7} {5,-7} {6,-7} {7,-7} {8,-9} {9,-7}" -f 'product','version','sha256','state','/S exit','/S exe','/D! exit','/D! exe','/D ok exit','/D ok exe')
+          Write-Host '  (/D! is a folder under Program Files that a per-user install cannot write; /D ok is a writable folder under the user profile)'
+          foreach ($r in $out) { Write-Host ("{0,-12} {1,-26} {2,-16} {3,-11} {4,-7} {5,-7} {6,-7} {7,-7} {8,-9} {9,-7}" -f $r.product, $r.version, $r.sha, $r.state, $r.exitA, $r.countA, $r.exitB, $r.countB, $r.exitC, $r.countC) }
           $both = @($out | Where-Object { $_.state -eq 'both' })
           $refuses = @($out | Where-Object { $_.state -eq 'refuses /D' })
           $onlyD = @($out | Where-Object { $_.state -eq 'only /D' })
