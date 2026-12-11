@@ -64,22 +64,61 @@ BEFORE=$(printf '%s' "$STATE" | python3 -c "import json,sys; d=json.loads(sys.st
   echo "NOTE: the page's state could not be parsed as JSON, so 'audio before' is unknown: $(head -2 /tmp/before.err | tr '\n' ' ')"; }
 echo "audio before: ${BEFORE:-none}"
 
+# The reciter picker is not on the home screen. Run 48777973152 asked the page and got back the home
+# screen's own buttons and an empty select list, so the proof now opens the screen a person would open
+# first and asks again there.
+#
+# It drives the UI, not the page's internals. MK_RECITERS is exposed as a global and driving it directly
+# would be easier - and it would test the repaint while skipping the picker, so it could pass with the
+# control a person taps missing or broken. A proof that bypasses the UI is a proof of our own internals.
+echo "--- opening the Quran screen, where the reciter is chosen"
+OPENED=$(probe "(function(){
+  var wanted=['القرآن الكريم','القرآن','Quran','Qur\'an'];
+  var els=[...document.querySelectorAll('button,[role=button],a,[onclick]')];
+  var hit=els.find(function(e){var t=(e.textContent||'').trim(); return wanted.some(function(w){return t.indexOf(w)>=0;});});
+  if(!hit) return JSON.stringify({opened:false, why:'no control on this screen opens the Quran screen', seen:els.map(function(e){return (e.textContent||'').trim().slice(0,30);}).filter(Boolean).slice(0,30)});
+  hit.click();
+  return JSON.stringify({opened:true, label:(hit.textContent||'').trim().slice(0,50)});
+})()") || exit 3
+printf '%s\n' "$OPENED"
+case "$OPENED" in
+  *'"opened":true'*) ;;
+  *) echo "FAIL: the home screen has no control that opens the Quran screen, so the reciter cannot be chosen by a person at all. That is a finding about the app, not a could-not-run."; exit 1 ;;
+esac
+sleep 4
+
+echo "--- what the Quran screen exposes"
+QSTATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),buttons:[...document.querySelectorAll('button,[role=button]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,40),globals:Object.keys(window).filter(k=>/rec|qari|audio|mushaf/i.test(k)).slice(0,40)})") || exit 3
+printf '%s\n' "$QSTATE"
+
 echo "--- choosing a reciter that is not the bundled one ($WANT)"
-# The page's own control first: a <select> whose options name reciter folders. If the page has none,
-# the choice cannot be made from here and that is a could-not-run, not a pass.
+# The page's own control: a <select> whose options name reciter folders. If the Quran screen has none,
+# that is a finding about the app - the picker a person needs does not exist where it belongs - and it is
+# reported as one rather than as a could-not-run.
 CHOSEN=$(probe "(function(){
   var want='$WANT';
   var sel=[...document.querySelectorAll('select')].find(function(s){
     return [...s.options].some(function(o){ return (o.value||'').indexOf(want)>=0 || (o.textContent||'').indexOf(want)>=0; });
   });
-  if(!sel) return JSON.stringify({chosen:false, why:'no select names '+want});
+  if(!sel){
+    // A picker does not have to be a <select>. Look for anything a person can tap whose text names the
+    // reciter, and tap it. Only when neither exists is the picker missing.
+    var els=[...document.querySelectorAll('button,[role=button],[role=option],li,option,a,[onclick],[data-folder],[data-reciter]')];
+    var hit=els.find(function(e){var t=((e.textContent||'')+' '+(e.getAttribute('data-folder')||'')+' '+(e.getAttribute('data-reciter')||'')+' '+(e.getAttribute('value')||'')); return t.indexOf(want)>=0;});
+    if(!hit) return JSON.stringify({chosen:false, why:'no select and no tappable element names '+want, seen:els.map(function(e){return (e.textContent||'').trim().slice(0,24);}).filter(Boolean).slice(0,25)});
+    hit.click();
+    return JSON.stringify({chosen:true, by:'click', label:(hit.textContent||'').trim().slice(0,40)});
+  }
   var o=[...sel.options].find(function(o){ return (o.value||'').indexOf(want)>=0 || (o.textContent||'').indexOf(want)>=0; });
   sel.value=o.value;
   sel.dispatchEvent(new Event('change',{bubbles:true}));
   return JSON.stringify({chosen:true, value:o.value, label:(o.textContent||'').trim()});
 })()") || exit 3
 printf '%s\n' "$CHOSEN"
-case "$CHOSEN" in *'"chosen":true'*) ;; *) echo "COULD-NOT-RUN: no control on this page names $WANT, so no choice was made. Nothing here is a verdict about the app."; exit 3 ;; esac
+case "$CHOSEN" in
+  *'"chosen":true'*) ;;
+  *) echo "FAIL: nothing on the Quran screen names $WANT - no select and nothing tappable - so a person cannot pick that reciter. The page's own words about what it does carry are above. This is a finding about the app."; exit 1 ;;
+esac
 
 # The page needs a moment to build the new URL and hand it to the player.
 sleep 6
