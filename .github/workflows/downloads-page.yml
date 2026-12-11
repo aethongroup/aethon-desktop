@@ -581,6 +581,11 @@ jobs:
         run: |
           set -euo pipefail
           node tools/release/mirror-version-redirects.mjs --dir downloads
+          # The page is dark-only unless this runs: a light theme, a visible toggle, and the contrast
+          # numbers measured in both themes. A theme that misses 4.5:1 does not ship, so --check is a
+          # gate and not a note.
+          node tools/release/datum-dl-theme.mjs --dir downloads
+          node tools/release/datum-dl-theme.mjs --dir downloads --check
           head -3 downloads/_redirects
           grep -qE '^/version/\* https://aethon-dl\.aethongroup\.workers\.dev/version/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the generated _redirects does not carry the /version rule, so the mirror would answer those paths itself"; exit 1; }

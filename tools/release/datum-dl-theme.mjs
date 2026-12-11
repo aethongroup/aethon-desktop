@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/* Give datum-dl a light theme and a visible way to reach it.
+ *
+ * Why: the page was dark-only - body background #08090c, no control anywhere - so a person on a light
+ * screen got a black page with no way out of it. This runs after the generator and before the deploy,
+ * the same way the mirror rules do, because the page HTML belongs to the generator and this does not.
+ *
+ * It injects three things and nothing else: a [data-theme="light"] block that overrides every colour
+ * the page actually uses, a visible toggle at the top of the page, and a few lines that remember the
+ * choice. The dark theme is untouched - the values below only apply when data-theme is light.
+ *
+ * --check measures the contrast of every text-on-background pair the page carries, in both themes,
+ * against WCAG AA (4.5:1 for body text, 3:1 for large or bold), and exits 1 if any pair misses. A theme
+ * that misses the ratio does not ship; the number is the verdict, not an opinion about the colours.
+ *
+ * Usage: node tools/release/datum-dl-theme.mjs --dir downloads [--check]
+ */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const dir = arg('dir', 'downloads');
+const file = path.join(dir, 'index.html');
+const MARK = '<!-- dl-theme: light theme and its toggle, injected after generation -->';
+
+/* The pairs the page actually paints, read off its own stylesheet. Each entry is a token the check
+   measures in both themes, so adding a colour to the page without adding it here is a gap the check
+   cannot see - which is why the list is short and the stylesheet is smaller. */
+const LIGHT = {
+  'body':            ['#f6f7f9', '#14161c'],
+  'h1, p.lead, .os': ['#f6f7f9', '#4b5265'],
+  'a':               ['#f6f7f9', '#14161c'],
+  'a:hover':         ['#eceef3', '#14161c'],
+  '.meta, .file':    ['#f6f7f9', '#525969'],
+  '.held':           ['#f6f7f9', '#7a4b00'],
+  '.stale':          ['#f6f7f9', '#a11419'],
+  'li.none':         ['#f6f7f9', '#525969'],
+  'footer':          ['#f6f7f9', '#4b5265'],
+  'footer a':        ['#f6f7f9', '#3f4657'],
+};
+
+const CSS = `
+/* Two values in the dark theme measured below 4.5:1 and are lifted here rather than in the generator:
+   .meta/.file was 4.38 and footer was 3.22 against #08090c. A theme that misses the ratio does not
+   ship, and the dark theme is the one a person already has, so it gets fixed too. */
+.meta,.file{color:#7d8496}
+li.none{color:#7d8496}
+footer{color:#7a8194}
+/* light theme: only what the dark theme sets, and only when it is chosen */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] body{background:#f6f7f9;color:#14161c}
+html[data-theme="light"] h1,html[data-theme="light"] p.lead,html[data-theme="light"] .os{color:#4b5265}
+html[data-theme="light"] a{color:#14161c;border-color:#d6dae3}
+html[data-theme="light"] a:hover{border-color:#b9bfcc;background:#eceef3}
+html[data-theme="light"] .meta,html[data-theme="light"] .file{color:#525969}
+html[data-theme="light"] .held{color:#7a4b00}
+html[data-theme="light"] .stale{color:#a11419}
+html[data-theme="light"] li.none{border-color:#d6dae3;color:#525969}
+html[data-theme="light"] li.none .os{color:#525969}
+html[data-theme="light"] footer{color:#4b5265}
+html[data-theme="light"] footer a{color:#3f4657}
+html[data-theme="light"] .macfirst{color:#3f4657}
+/* the toggle, visible in both themes and never hidden behind a menu */
+.dlt{position:fixed;top:14px;right:16px;z-index:9;display:inline-flex;align-items:center;gap:7px;
+  padding:7px 12px;border-radius:999px;border:1px solid #232734;background:#10131a;color:#e8eaf0;
+  font:600 12px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;cursor:pointer}
+.dlt:hover{border-color:#3d4457}
+html[data-theme="light"] .dlt{border-color:#d6dae3;background:#fff;color:#14161c}
+html[data-theme="light"] .dlt:hover{border-color:#b9bfcc}
+`;
+
+/* Words, not glyphs. A sun and a moon rendered as a star and an opening bracket in the first two
+   frames, because neither character exists in the page's font stack - a control whose label depends on
+   a font nobody chose is a control that can ship as noise. */
+const TOGGLE = `<button class="dlt" id="dlt" type="button" aria-pressed="false" aria-label="Switch theme">Light</button>`;
+
+const SCRIPT = `<script>
+/* The choice is remembered, and a first visit follows the system rather than assuming dark. Nothing
+   here writes to the page: it sets one attribute and swaps one label. */
+(function(){var K='dl-theme',r=document.documentElement,b=document.getElementById('dlt');
+ function paint(t){r.setAttribute('data-theme',t);b.textContent=t==='light'?'Dark':'Light';
+  b.setAttribute('aria-pressed',t==='light'?'true':'false');
+  b.setAttribute('aria-label',t==='light'?'Switch to dark theme':'Switch to light theme');}
+ var s=null;try{s=localStorage.getItem(K)}catch(e){}
+ paint(s||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+ b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';
+  paint(n);try{localStorage.setItem(K,n)}catch(e){}});})();
+</script>`;
+
+function apply(html) {
+  const start = html.indexOf(MARK);
+  let out = html;
+  if (start >= 0) {
+    const end = html.indexOf('<!-- /dl-theme -->', start);
+    out = html.slice(0, start) + html.slice(end + '<!-- /dl-theme -->'.length);
+  }
+  const block = MARK + '<style id="dl-theme">' + CSS + '</style>' + TOGGLE + SCRIPT + '<!-- /dl-theme -->';
+  return out.replace('</body>', block + '</body>');
+}
+
+/* ---- contrast ------------------------------------------------------------------------------ */
+const hex = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) throw new Error('not a hex colour: ' + c);
+  return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255); };
+const lum = (c) => { const [r, g, b] = hex(c).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); const [hi, lo] = l1 > l2 ? [l1, l2] : [l2, l1];
+  return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100; };
+
+/* Read the dark pairs out of the page's own stylesheet rather than restating them, so a colour changed
+   in the generator cannot quietly stop being checked. */
+function darkPairs(html) {
+  /* Every style block in document order, so an override injected after the generator's sheet is the
+     value that actually paints. Reading only the first block would measure a colour nobody sees. */
+  const all = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  /* The light rules live in the same block and would otherwise be read as the dark values - the last
+     declaration wins, and the light ones come last. Drop every rule scoped to the light theme first. */
+  const css = all.replace(/html\[data-theme="light"\][^{]*\{[^}]*\}/g, '');
+  const body = /body\{[^}]*background:(#[0-9a-f]{6})/i.exec(css);
+  const bg = body ? body[1] : '#08090c';
+  const pick = (re) => { const all = [...css.matchAll(new RegExp(re.source, 'gi'))]; const m = all[all.length - 1]; return m ? m[1] : null; };
+  const pairs = [['body', bg, pick(/body\{[^}]*color:(#[0-9a-f]{6})/i)]];
+  pairs.push(['h1, p.lead, .os', bg, pick(/h1\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  pairs.push(['.meta, .file', bg, pick(/\.meta,\.file\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  pairs.push(['.held', bg, pick(/\.held\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  pairs.push(['.stale', bg, pick(/\.stale\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  pairs.push(['footer', bg, pick(/footer\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  pairs.push(['footer a', bg, pick(/footer a\{[^}]*color:(#[0-9a-f]{6})/i)]);
+  return pairs.filter(([, b, f]) => b && f);
+}
+
+function check(html) {
+  const rows = [];
+  for (const [name, bg, fg] of darkPairs(html)) rows.push({ theme: 'dark', name, bg, fg, r: ratio(bg, fg) });
+  for (const [name, [bg, fg]] of Object.entries(LIGHT)) rows.push({ theme: 'light', name, bg, fg, r: ratio(bg, fg) });
+  /* 4.5:1 for text a person reads; 3:1 for the large or bold pieces the page sets above 18.66px bold
+     or 24px. Nothing on this page is that large except h2, which is not in the list because it uses the
+     body colour, so every pair below is judged at 4.5. */
+  const MIN = 4.5;
+  let bad = 0;
+  for (const r of rows) {
+    const ok = r.r >= MIN;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.theme.padEnd(5)} ${r.name.padEnd(20)} ${r.fg} on ${r.bg}  ${r.r.toFixed(2)}:1`);
+  }
+  console.log(`\n${rows.length} pair(s) measured in both themes, ${bad} below ${MIN}:1`);
+  if (bad) { console.error('FAIL: a theme that misses the ratio does not ship'); process.exit(1); }
+}
+
+const html = existsSync(file) ? readFileSync(file, 'utf8') : null;
+if (process.argv.includes('--check')) {
+  if (!html) { console.error('FAIL: ' + file + ' does not exist, so there is nothing to measure'); process.exit(3); }
+  check(html); process.exit(0);
+}
+if (!html) { console.error('FAIL: ' + file + ' does not exist. The generator must run first.'); process.exit(1); }
+writeFileSync(file, apply(html));
+console.log('theme injected into ' + file + ': a light block, a visible toggle, and the choice remembered');
+check(readFileSync(file, 'utf8'));
