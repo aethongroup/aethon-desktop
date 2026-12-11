@@ -1,0 +1,853 @@
+{
+ "files": {
+  "gate-common/nsis-template-guard.sh": {
+   "cases": 7,
+   "refusals": 8
+  },
+  "gate-common/probe-site.sh": {
+   "cases": 4,
+   "refusals": 3
+  },
+  "gate-common/release-notes.sh": {
+   "cases": 15,
+   "refusals": 28
+  },
+  "gate-common/verdict-summary.sh": {
+   "cases": 2,
+   "refusals": 16
+  },
+  "tools/alhayat-publish.sh": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/android/self-update-proof.sh": {
+   "cases": 2,
+   "refusals": 4
+  },
+  "tools/check-versioncode.py": {
+   "cases": 7,
+   "refusals": 4
+  },
+  "tools/ci/apk-install-evidence.py": {
+   "cases": 4,
+   "refusals": 3
+  },
+  "tools/ci/apk-permissions.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/ci/assert-tree-sha.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/ci/findings.mjs": {
+   "cases": 5,
+   "refusals": 5
+  },
+  "tools/ci/findings.py": {
+   "cases": 6,
+   "refusals": 4
+  },
+  "tools/ci/gate-vs-base.py": {
+   "cases": 4,
+   "refusals": 17
+  },
+  "tools/ci/gate_verdict.py": {
+   "cases": 3,
+   "refusals": 3
+  },
+  "tools/ci/gates-local.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/ci/install-pre-push-hook.sh": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/ci/lint-absent-input.py": {
+   "cases": 6,
+   "refusals": 7
+  },
+  "tools/ci/lint-apk-install-evidence.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/ci/lint-build-checkout-pin.py": {
+   "cases": 4,
+   "refusals": 12
+  },
+  "tools/ci/lint-config-reads.py": {
+   "cases": 4,
+   "refusals": 4
+  },
+  "tools/ci/lint-continuation-comments.py": {
+   "cases": 4,
+   "refusals": 4
+  },
+  "tools/ci/lint-defaulted-inputs.py": {
+   "cases": 5,
+   "refusals": 14
+  },
+  "tools/ci/lint-empty-verdict.py": {
+   "cases": 23,
+   "refusals": 9
+  },
+  "tools/ci/lint-finding-shape.py": {
+   "cases": 12,
+   "refusals": 11
+  },
+  "tools/ci/lint-gate-rows.py": {
+   "cases": 2,
+   "refusals": 11
+  },
+  "tools/ci/lint-job-permissions.py": {
+   "cases": 2,
+   "refusals": 7
+  },
+  "tools/ci/lint-kit-downloads.mjs": {
+   "cases": 3,
+   "refusals": 4
+  },
+  "tools/ci/lint-lost-reason.py": {
+   "cases": 3,
+   "refusals": 5
+  },
+  "tools/ci/lint-orphan-scripts.py": {
+   "cases": 6,
+   "refusals": 4
+  },
+  "tools/ci/lint-pagination.py": {
+   "cases": 8,
+   "refusals": 7
+  },
+  "tools/ci/lint-pipe-status.py": {
+   "cases": 3,
+   "refusals": 5
+  },
+  "tools/ci/lint-powershell-casts.py": {
+   "cases": 4,
+   "refusals": 3
+  },
+  "tools/ci/lint-publish-gate.py": {
+   "cases": 3,
+   "refusals": 8
+  },
+  "tools/ci/lint-red-says-why.py": {
+   "cases": 3,
+   "refusals": 10
+  },
+  "tools/ci/lint-release-guard.py": {
+   "cases": 4,
+   "refusals": 14
+  },
+  "tools/ci/lint-shared-gate-scripts.py": {
+   "cases": 3,
+   "refusals": 13
+  },
+  "tools/ci/lint-shell-declarations.py": {
+   "cases": 3,
+   "refusals": 7
+  },
+  "tools/ci/lint-swallowed-failures.py": {
+   "cases": 14,
+   "refusals": 3
+  },
+  "tools/ci/lint-tool-absence.py": {
+   "cases": 7,
+   "refusals": 3
+  },
+  "tools/ci/lint-utf8-stdout.py": {
+   "cases": 2,
+   "refusals": 3
+  },
+  "tools/ci/lint-windows-image.py": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/ci/lint-workflow-keys.py": {
+   "cases": 4,
+   "refusals": 3
+  },
+  "tools/ci/lint-workflow-needs.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/ci/lint-workflow-readers.py": {
+   "cases": 4,
+   "refusals": 6
+  },
+  "tools/ci/lint-workflow-shape.py": {
+   "cases": 10,
+   "refusals": 3
+  },
+  "tools/ci/org-gate-scripts.py": {
+   "cases": 3,
+   "refusals": 14
+  },
+  "tools/ci/pre-push-consistency.sh": {
+   "cases": 11,
+   "refusals": 22
+  },
+  "tools/ci/run-verdict.sh": {
+   "cases": 6,
+   "refusals": 10
+  },
+  "tools/ci/web-deploy-order-test.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/ci/wrapper-compile.sh": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/desktop/assemble.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/desktop/splash-frames.mjs": {
+   "cases": 4,
+   "refusals": 12
+  },
+  "tools/device/apk_smoke_run.sh": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/device/arabic_check.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/device/click_check.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/device/eon_1127_gate_run.sh": {
+   "cases": 0,
+   "refusals": 8
+  },
+  "tools/device/locale_frames.py": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/device/prism_1060_gate_run.sh": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/device/prism_legal_row.py": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/device/prism_update_check_run.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/device/sentrix_223_run.sh": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/device/sentrix_224_run.sh": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/device/sentrix_225_run.sh": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/device/sentrix_226_run.sh": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/device/sentrix_227_run.sh": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/device/sentrix_228_run.sh": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/device/sentrix_229_run.sh": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/device/sentrix_src_gate_run.sh": {
+   "cases": 0,
+   "refusals": 18
+  },
+  "tools/device/update_check.py": {
+   "cases": 3,
+   "refusals": 3
+  },
+  "tools/gate/verdict-test.sh": {
+   "cases": 0,
+   "refusals": 12
+  },
+  "tools/gate/verdict.sh": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/i18n-name-gate.mjs": {
+   "cases": 4,
+   "refusals": 3
+  },
+  "tools/i18n-pack-gate.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/i18n/gen-folder-seeds.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/i18n/gen-lang-names.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/i18n/names-intact.py": {
+   "cases": 2,
+   "refusals": 3
+  },
+  "tools/i18n/pack_source.mjs": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/lang-census.mjs": {
+   "cases": 0,
+   "refusals": 11
+  },
+  "tools/live-web-guard.sh": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/packs/packs.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/ai-account-spend.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/android-dispatch-guard.sh": {
+   "cases": 7,
+   "refusals": 14
+  },
+  "tools/release/android_insets_assert.py": {
+   "cases": 5,
+   "refusals": 10
+  },
+  "tools/release/android_raf_assert.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/apk-icon-pixels.py": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/apk-install-proof.sh": {
+   "cases": 5,
+   "refusals": 4
+  },
+  "tools/release/apk-page-digest.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/ask-feed-rebuild.sh": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/release/assert-published.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/assert-stamp.sh": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/asset-baseline.mjs": {
+   "cases": 3,
+   "refusals": 6
+  },
+  "tools/release/brand-terms-parity.mjs": {
+   "cases": 1,
+   "refusals": 3
+  },
+  "tools/release/build-lucid-desktop-linux.sh": {
+   "cases": 0,
+   "refusals": 94
+  },
+  "tools/release/build-lucid-desktop-win.sh": {
+   "cases": 0,
+   "refusals": 109
+  },
+  "tools/release/build-prism-apk.sh": {
+   "cases": 0,
+   "refusals": 17
+  },
+  "tools/release/build-refusal-probe.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/check-cache-version.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/check-cortex-routes.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/check-crlf-guards.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/check-deploy.mjs": {
+   "cases": 1,
+   "refusals": 5
+  },
+  "tools/release/check-inline-csp.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/check-package-matches-deployment.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/check-update-pointer.py": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/check-www-refs.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/console-clean.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/console-gate.sh": {
+   "cases": 6,
+   "refusals": 7
+  },
+  "tools/release/datum-oauth-single-source.mjs": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/release/deploy-prism.sh": {
+   "cases": 0,
+   "refusals": 24
+  },
+  "tools/release/deploy-version-has-release.sh": {
+   "cases": 14,
+   "refusals": 12
+  },
+  "tools/release/deployguard.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/derive-downloads.mjs": {
+   "cases": 5,
+   "refusals": 21
+  },
+  "tools/release/dl-worker-drift.mjs": {
+   "cases": 0,
+   "refusals": 8
+  },
+  "tools/release/door-reconcile.mjs": {
+   "cases": 0,
+   "refusals": 14
+  },
+  "tools/release/dots-audit.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/emulator-provenance-gate.sh": {
+   "cases": 12,
+   "refusals": 15
+  },
+  "tools/release/ensure-release.sh": {
+   "cases": 11,
+   "refusals": 10
+  },
+  "tools/release/export-clean-check.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/forge-desk-source-gate.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/gate/build-refapp.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/gate/device-lib.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/gate/device-setup.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/gate/first-frame.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/gate/harness-smoke.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/gate/helper-order-report.sh": {
+   "cases": 6,
+   "refusals": 4
+  },
+  "tools/release/gate/ident-verify.sh": {
+   "cases": 0,
+   "refusals": 34
+  },
+  "tools/release/gate/launch-ratio.sh": {
+   "cases": 0,
+   "refusals": 15
+  },
+  "tools/release/gate/logcat-attribution.sh": {
+   "cases": 1,
+   "refusals": 5
+  },
+  "tools/release/gate/migration.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/gate/opening-ms.sh": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/release/gate/opening.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/gate/prism-device.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/gate/prism-parity.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/gate/web-parity-device.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/gate/web-parity.sh": {
+   "cases": 0,
+   "refusals": 12
+  },
+  "tools/release/guard-published.sh": {
+   "cases": 0,
+   "refusals": 8
+  },
+  "tools/release/i18n-english-words.mjs": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/release/i18n-key-identity.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/i18n-key-parity.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/i18n-script-gate.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/i18n-served-gate.mjs": {
+   "cases": 2,
+   "refusals": 6
+  },
+  "tools/release/i18n_drop_keys.mjs": {
+   "cases": 2,
+   "refusals": 3
+  },
+  "tools/release/i18n_english_identical.mjs": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/release/i18n_fragment_lint.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/i18n_pack_diff.mjs": {
+   "cases": 1,
+   "refusals": 4
+  },
+  "tools/release/i18n_pack_reach.mjs": {
+   "cases": 0,
+   "refusals": 8
+  },
+  "tools/release/i18n_plural_forms.mjs": {
+   "cases": 2,
+   "refusals": 9
+  },
+  "tools/release/i18n_product_gate.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/i18n_roundtrip_prover.mjs": {
+   "cases": 1,
+   "refusals": 6
+  },
+  "tools/release/i18n_route_fill.mjs": {
+   "cases": 1,
+   "refusals": 3
+  },
+  "tools/release/i18n_served_gate.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/installer-sweep.sh": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/release/launch_phases.py": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/layout-widths.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/lucid-chat-chain.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/lucid-control-selftest.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/lucid-stamp.mjs": {
+   "cases": 0,
+   "refusals": 7
+  },
+  "tools/release/mac-bundle-identity.sh": {
+   "cases": 11,
+   "refusals": 12
+  },
+  "tools/release/mac-ui-check.mjs": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/release/mirror-live.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/mirror-version-redirects.mjs": {
+   "cases": 1,
+   "refusals": 3
+  },
+  "tools/release/nur-manifest-from-deploy.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/ota-card-shot.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/package-requires-guard.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/page-integrity.mjs": {
+   "cases": 0,
+   "refusals": 12
+  },
+  "tools/release/page-run-verdict.mjs": {
+   "cases": 0,
+   "refusals": 8
+  },
+  "tools/release/pages-routes.sh": {
+   "cases": 10,
+   "refusals": 5
+  },
+  "tools/release/payload-file-guard.sh": {
+   "cases": 0,
+   "refusals": 11
+  },
+  "tools/release/payload-freshness.sh": {
+   "cases": 23,
+   "refusals": 31
+  },
+  "tools/release/payload-identity.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/payload-provenance.sh": {
+   "cases": 27,
+   "refusals": 48
+  },
+  "tools/release/payload-readback.sh": {
+   "cases": 18,
+   "refusals": 17
+  },
+  "tools/release/platform-freshness.sh": {
+   "cases": 8,
+   "refusals": 17
+  },
+  "tools/release/prism-fill-keys.mjs": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/release/prism-i18n-fill.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/prism-packs-gate.mjs": {
+   "cases": 0,
+   "refusals": 10
+  },
+  "tools/release/provenance-step.sh": {
+   "cases": 17,
+   "refusals": 16
+  },
+  "tools/release/publish-gate-corpus.sh": {
+   "cases": 6,
+   "refusals": 12
+  },
+  "tools/release/publish-gate.sh": {
+   "cases": 1,
+   "refusals": 22
+  },
+  "tools/release/publish-log-gate.sh": {
+   "cases": 8,
+   "refusals": 13
+  },
+  "tools/release/publish-release-asset.sh": {
+   "cases": 17,
+   "refusals": 34
+  },
+  "tools/release/publish-wait.sh": {
+   "cases": 12,
+   "refusals": 19
+  },
+  "tools/release/publish-web-release.mjs": {
+   "cases": 1,
+   "refusals": 17
+  },
+  "tools/release/published-bytes.sh": {
+   "cases": 14,
+   "refusals": 14
+  },
+  "tools/release/read-package-credit.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/release-exists.sh": {
+   "cases": 8,
+   "refusals": 8
+  },
+  "tools/release/returning-user.mjs": {
+   "cases": 1,
+   "refusals": 3
+  },
+  "tools/release/safearea.py": {
+   "cases": 0,
+   "refusals": 9
+  },
+  "tools/release/sha256-from-release.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/splash-order.mjs": {
+   "cases": 1,
+   "refusals": 6
+  },
+  "tools/release/stamp-build.mjs": {
+   "cases": 0,
+   "refusals": 14
+  },
+  "tools/release/stamp-id.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/tag-exact.sh": {
+   "cases": 1,
+   "refusals": 11
+  },
+  "tools/release/tree-carries-its-id.mjs": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/release/tree-parity.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/release/tree-version.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/updater-host-check.mjs": {
+   "cases": 0,
+   "refusals": 11
+  },
+  "tools/release/vendored-live-gate.sh": {
+   "cases": 4,
+   "refusals": 5
+  },
+  "tools/release/verify-published.mjs": {
+   "cases": 3,
+   "refusals": 4
+  },
+  "tools/release/verify-release-exact.sh": {
+   "cases": 1,
+   "refusals": 19
+  },
+  "tools/release/version-has-release.sh": {
+   "cases": 2,
+   "refusals": 33
+  },
+  "tools/release/version-parity.mjs": {
+   "cases": 2,
+   "refusals": 3
+  },
+  "tools/release/versioncode-floor.sh": {
+   "cases": 6,
+   "refusals": 7
+  },
+  "tools/release/window-dots.mjs": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/release/window-title-rule.mjs": {
+   "cases": 3,
+   "refusals": 3
+  },
+  "tools/smoke/lucid-island-touch.sh": {
+   "cases": 0,
+   "refusals": 6
+  },
+  "tools/smoke/nur-back-row.sh": {
+   "cases": 0,
+   "refusals": 5
+  },
+  "tools/splash/eon-offline.sh": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/splash/splash-check.sh": {
+   "cases": 2,
+   "refusals": 9
+  },
+  "tools/splash/splash-mark.sh": {
+   "cases": 0,
+   "refusals": 3
+  },
+  "tools/sw-precache-check.mjs": {
+   "cases": 0,
+   "refusals": 4
+  },
+  "tools/translation-worker/assert-deployed-names.mjs": {
+   "cases": 1,
+   "refusals": 5
+  },
+  "tools/translation-worker/test-invariant-names.mjs": {
+   "cases": 0,
+   "refusals": 5
+  }
+ },
+ "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; a ratio that may only improve. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. What this record catches is a change that adds a refusal without adding a case."
+}
