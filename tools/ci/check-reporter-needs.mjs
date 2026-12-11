@@ -120,6 +120,62 @@ function selfTest() {
 const argv = process.argv.slice(2);
 if (argv.includes('--self-test')) selfTest();
 
+/* Was a given red even testing this change?
+ *
+ * The question comes from 11 Dec: workflow-hygiene-push run 48791229148 concluded failure at 13:21:33Z, and
+ * it filed nothing - but its head_sha was a commit that does not contain the change at all, so it ran the
+ * old file and its silence says nothing about the new one. A red is only a test of a change when the file
+ * that ran contains it. Reading the run's conclusion is not enough; the file at that run's own head_sha is
+ * the artifact that was tested.
+ *
+ * Usage: node tools/ci/check-reporter-needs.mjs --run <run_id>
+ *   exit 0  the file at that run's head_sha carries a reporter, so a red there tested it
+ *   exit 1  the file at that run's head_sha carries no reporter, so that red tested the old behaviour
+ *   exit 3  the run or its file could not be read, so nothing is known
+ */
+async function checkRun(runId) {
+  const { execFileSync } = await import('node:child_process');
+  const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const repo = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
+  let run;
+  try {
+    run = JSON.parse(gh(['api', `repos/${repo}/actions/runs/${runId}`]));
+  } catch (e) {
+    console.log(`COULD-NOT-RUN: run ${runId} could not be read (${String(e.stderr || e.message).trim().split('\n')[0]})`);
+    process.exit(3);
+  }
+  const sha = run.head_sha;
+  const wf = String(run.path || '').replace(/^\.github\/workflows\//, '');
+  console.log(`run ${runId}: ${run.name} concluded ${run.conclusion || 'none'} at ${run.head_sha ? sha.slice(0, 9) : 'unknown'}, workflow file ${wf || 'unknown'}`);
+  if (!wf) {
+    console.log('COULD-NOT-RUN: the run does not name its workflow file, so the artifact it tested cannot be read');
+    process.exit(3);
+  }
+  let text;
+  try {
+    text = gh(['api', `repos/${repo}/contents/.github/workflows/${wf}?ref=${sha}`, '-H', 'Accept: application/vnd.github.raw']);
+  } catch (e) {
+    console.log(`COULD-NOT-RUN: the workflow file at ${sha.slice(0, 9)} could not be read (${String(e.stderr || e.message).trim().split('\n')[0]})`);
+    process.exit(3);
+  }
+  const res = analyse(text);
+  const carries = !res.couldNotRun && res.perReporter.length > 0;
+  if (carries) {
+    console.log(`PASS: the file at ${sha.slice(0, 9)} carries ${res.perReporter.map((r) => r.reporter).join(' and ')}, so a red in this run tested the change`);
+    process.exit(0);
+  }
+  console.log(`FAIL: the file at ${sha.slice(0, 9)} carries no reporter job (${res.couldNotRun || 'no report-red or report-cancelled'}), so this red tested the OLD behaviour and its silence says nothing about the change`);
+  process.exit(1);
+}
+
+if (argv.includes('--run')) {
+  const i = argv.indexOf('--run');
+  const id = argv[i + 1];
+  if (!id) { console.error('usage: --run <run_id>'); process.exit(2); }
+  await checkRun(id);
+}
+
+
 const files = argv.length ? argv : DEFAULT;
 let failed = 0;
 let couldNotRun = 0;
