@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# A release's version comes from the tree, and a dispatch cannot disagree with it.
+#
+# On 11 Dec forge-desktop-v1.0.28 went public from a dispatch whose VER said 1.0.28 while the tree it was
+# built from, d0ea67e2, said 1.0.27 in forge-desk-src/package.json. The run's own log reads "packaging
+# version 1.0.28" over that tree: the packaged package.json and the app's version.json were stamped from
+# the input alone, so a public release named a number the tree never carried. Same family as EON's site
+# advertising a version its feed did not serve.
+#
+# products.json already declares where each product's desktop tree lives (desktop.dir), and that tree's
+# package.json is where its version lives - true for lucid, prism, cortex and forge. A product may declare
+# version_from (and version_field) instead when its number lives somewhere else. A product that declares
+# neither is SKIPPED OUT LOUD, naming the product and the number it could not check: a check that cannot
+# apply says so rather than passing as if it had looked.
+#
+# usage: tree-version.sh <product> <version the release claims>
+set -euo pipefail
+P=$(printf '%s' "${1:?product}" | tr '[:upper:]' '[:lower:]')
+WANT="${2:?the version this release claims}"
+PJ=tools/release/products.json
+test -f "$PJ" || { echo "HARNESS: $PJ is missing, so nothing was compared"; exit 3; }
+jq -e --arg p "$P" 'has($p)' "$PJ" >/dev/null || { echo "FAIL: $PJ has no $P entry, so there is no declaration to read"; exit 1; }
+FROM=$(jq -r --arg p "$P" '.[$p].version_from // (if (.[$p].desktop.dir // null) then (.[$p].desktop.dir + "/package.json") else empty end)' "$PJ")
+if [ -z "$FROM" ]; then
+  echo "SKIP: $PJ declares no desktop tree and no version_from for $P, so there is no tree version to compare $WANT against"
+  exit 0
+fi
+test -f "$FROM" || { echo "FAIL: $P's version is declared to live in $FROM and that file is not in this checkout, so nothing was compared"; exit 1; }
+FIELD=$(jq -r --arg p "$P" '.[$p].version_field // "version"' "$PJ")
+HAVE=$(jq -r --arg f "$FIELD" '.[$f] // empty' "$FROM")
+test -n "$HAVE" || { echo "FAIL: $FROM carries no $FIELD, so there is no tree version to compare $WANT against"; exit 1; }
+if [ "$HAVE" != "$WANT" ]; then
+  echo "FAIL: this release says $WANT and $FROM says $HAVE."
+  echo "      The tree is the source. Set the version in the tree, commit it, then release again."
+  exit 1
+fi
+echo "the tree says $HAVE in $FROM, and this release agrees"

@@ -157,6 +157,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # Every product's desktop release goes through this file, and every one of them can be stamped by a
+      # typed version: forge-desktop-v1.0.28 named 1.0.28 while its tree said 1.0.27. The declaration of
+      # where the number lives is products.json, and this refuses a release that disagrees with it.
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: bash tools/release/tree-version.sh "$PRODUCT" "$VERSION"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -364,6 +370,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # Every product's desktop release goes through this file, and every one of them can be stamped by a
+      # typed version: forge-desktop-v1.0.28 named 1.0.28 while its tree said 1.0.27. The declaration of
+      # where the number lives is products.json, and this refuses a release that disagrees with it.
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: bash tools/release/tree-version.sh "$PRODUCT" "$VERSION"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -613,6 +625,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # Every product's desktop release goes through this file, and every one of them can be stamped by a
+      # typed version: forge-desktop-v1.0.28 named 1.0.28 while its tree said 1.0.27. The declaration of
+      # where the number lives is products.json, and this refuses a release that disagrees with it.
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: bash tools/release/tree-version.sh "$PRODUCT" "$VERSION"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -828,6 +846,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # Every product's desktop release goes through this file, and every one of them can be stamped by a
+      # typed version: forge-desktop-v1.0.28 named 1.0.28 while its tree said 1.0.27. The declaration of
+      # where the number lives is products.json, and this refuses a release that disagrees with it.
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: bash tools/release/tree-version.sh "$PRODUCT" "$VERSION"
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
