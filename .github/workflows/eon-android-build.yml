@@ -258,6 +258,34 @@ jobs:
           node tools/payload-stamp-check.mjs --self-test
           node tools/payload-stamp-check.mjs --tree eon-tree/web/public --package eon-android-src/android/app/src/main/assets/public --version "$VERSION" --label "the APK's assets/public"
 
+      - name: The build identity goes inside the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A tag is a claim about provenance that nobody checked, and until now EON's APK carried nothing
+          # that could check it: tools/release/verify-release-exact.sh could only answer exit 3, NOT
+          # MEASURED, for every EON release - which reads as verified to anyone skimming a green run.
+          # Every other product's APK carries this file; this is EON's, written before Gradle packages the
+          # assets, and the read-back below refuses unless it names this run's own commit.
+          mkdir -p eon-android-src/android/app/src/main/assets
+          python3 - "$GITHUB_SHA" "$VERSION" "$VCODE" "${{ inputs.eon_ref }}" "$GITHUB_RUN_ID" <<'PY'
+          import json, sys, datetime
+          commit, version, code, payload, run = sys.argv[1:6]
+          ident = {
+              "product": "eon",
+              "commit": commit,
+              "versionName": version,
+              "versionCode": int(code),
+              "payload": payload,
+              "runId": run,
+              "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          path = "eon-android-src/android/app/src/main/assets/build-identity.json"
+          with open(path, "w") as f:
+              json.dump(ident, f, indent=1, sort_keys=True)
+          print("build identity stamped: " + json.dumps(ident, sort_keys=True))
+          PY
+
       - name: Cut the opening mark from the site's own icon
         shell: bash
         run: |
@@ -397,6 +425,21 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
+          # The APK carries its own build identity, and it names THIS run's commit. A green run that
+          # cannot say which commit it shipped is the shape this whole step exists to refuse.
+          unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null \
+            || { echo "FAIL: the APK carries no assets/build-identity.json, so nothing can prove which commit it came from"; exit 1; }
+          cat /tmp/ident.json
+          python3 - "$GITHUB_SHA" /tmp/ident.json "$VERSION" "$VCODE" <<'PY'
+          import json, sys
+          want, path, version, code = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+          d = json.load(open(path))
+          bad = [k for k, v in (("commit", want), ("versionName", version), ("versionCode", code)) if d.get(k) != v]
+          if bad:
+              print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
+              sys.exit(1)
+          print("build identity in the APK names commit " + d["commit"] + ", version " + d["versionName"] + " (" + str(d["versionCode"]) + "), payload " + str(d.get("payload")))
+          PY
           # The web app's version is not pinned here: it belongs to the tree. What
           # is checked is that the bundle inside the APK is the tree's own, so a
           # build that packaged a stale or wrong www fails rather than a build
@@ -633,7 +676,10 @@ jobs:
               SKIP_UPLOAD=1
             fi
           else
-            gh release create eon-android-v$VERSION --repo ${{ github.repository }} \
+            # --target pins the tag to the commit this APK was built from. Without it GitHub tags whatever
+            # main was when the release was created, and a tag that names another commit is a label on a
+            # range: 1.12.17's tag named 3c5e4000 while the APK was built from ad9ed7e2, for this reason.
+            gh release create eon-android-v$VERSION --repo ${{ github.repository }} --target "$GITHUB_SHA" \
               --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app $(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")."
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -641,6 +687,9 @@ jobs:
             # rule rather than a local check above and a bare upload here.
             bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" EON-Android-$VERSION.apk EON-Android-$VERSION.sha256
           fi
+          # The tag exists at the built commit, and this refuses if it names anything else. Read here, where
+          # the release was just created, rather than left to the provenance step after the job may fail.
+          bash "$GITHUB_WORKSPACE/tools/release/tag-exact.sh" --tag "$TAG" --commit "$GITHUB_SHA" --create
           # What the release actually carries, read back out of the published asset.
           # A build that reports green while installing as another version is the
           # fault this step exists for: the tree said 1.12.6, the gradle file said
@@ -703,8 +752,23 @@ jobs:
             git -C "$GITHUB_WORKSPACE" commit -m "EON: published $VERSION as versionCode $VCODE (floor)"
             # another build may have landed while this one was running; the floor
             # must not fail to rise because of a race with an unrelated commit
-            git -C "$GITHUB_WORKSPACE" push origin HEAD:main \
-              || { git -C "$GITHUB_WORKSPACE" pull --rebase --autostash origin main && git -C "$GITHUB_WORKSPACE" push origin HEAD:main; }
+            # Main moves under this job: on 1.12.17 it moved twice between the rebase and the push, so a
+            # run that was green through sign and publish went red on a bookkeeping push and left the floor
+            # reading the old code. Bounded retries, each one printed, and a loud stop when they run out.
+            for attempt in 1 2 3 4 5; do
+              if git -C "$GITHUB_WORKSPACE" push origin HEAD:main; then
+                echo "floor pushed on attempt $attempt"
+                break
+              fi
+              echo "attempt $attempt: main moved under this job; rebasing onto it and trying again"
+              git -C "$GITHUB_WORKSPACE" pull --rebase --autostash origin main \
+                || { echo "FAIL: the floor could not be rebased onto main on attempt $attempt"; exit 1; }
+              if [ "$attempt" = 5 ]; then
+                echo "FAIL: the floor was not pushed after 5 attempts. The release is public and its floor still reads the old code;"
+                echo "      push it by hand before the next build of this package."
+                exit 1
+              fi
+            done
             echo "floor now $VCODE"
           fi
 
