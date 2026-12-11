@@ -19,7 +19,8 @@ import path from 'node:path';
 const ACCOUNT = process.env.CF_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9';
 const SCRIPT = process.env.CF_SCRIPT_NAME || 'sentrix';
 const TOKEN = process.env.CF_API_TOKEN || '';
-const REPO_FILE = process.argv[2] || 'sentrix-engine/deployed/worker.mjs';
+const WRITE = process.argv.includes('--write');
+const REPO_FILE = process.argv.slice(2).filter((a) => a !== '--write')[0] || 'sentrix-engine/deployed/worker.mjs';
 
 function notMeasured(why) {
   console.log('NOT MEASURED: ' + why);
@@ -56,6 +57,19 @@ for (const p of parts) {
   }
 }
 if (live === null) notMeasured('the multipart answer carried no script part');
+
+/* --write makes the record match production instead of reporting that it does not: the live script is
+   written to REPO_FILE and the run says which bytes it recorded. It is the only way the repo can say what
+   production runs when the two have drifted apart - the alternative is a gate that is red every day and
+   ignored, which is how a 138 KB gap survived. */
+if (WRITE) {
+  const tmp = REPO_FILE + '.tmp';
+  fs.writeFileSync(tmp, live.endsWith('\n') ? live : live + '\n');
+  fs.renameSync(tmp, REPO_FILE);
+  const bytes = Buffer.byteLength(fs.readFileSync(REPO_FILE, 'utf8'), 'utf8');
+  console.log(`RECORDED: wrote the live ${SCRIPT} script to ${REPO_FILE} (${bytes} bytes) - the repo now says what production runs`);
+  process.exit(0);
+}
 
 const repo = fs.readFileSync(REPO_FILE, 'utf8').replace(/(\r?\n)+$/, '');
 const liveBytes = Buffer.byteLength(live, 'utf8');

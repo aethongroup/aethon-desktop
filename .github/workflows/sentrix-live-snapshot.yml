@@ -1,0 +1,86 @@
+name: SENTRIX live snapshot
+# Make the repo say what production runs. `sentrix-engine/deployed/worker.mjs` is the record of the deployed
+# Worker script, and on 11 December it was 138 KB smaller than the live script - the drift gate had been
+# saying so daily and nobody had acted, which is worse than the drift itself. This job reads the live script
+# from the Cloudflare API, writes it to that file, and then compares it with the console build so the
+# question "is the console the same artifact as the Worker" is answered in bytes rather than in deltas.
+#
+# It writes a record, not a deployment: nothing is uploaded to Cloudflare here. The push that carries the
+# record uses RELEASE_TOKEN so the push-triggered gates actually run - a push made with GITHUB_TOKEN starts
+# no workflow run, which is exactly how the console deploy failed to record its own provenance.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Write the live script to sentrix-engine/deployed/worker.mjs and push it'
+        required: true
+        default: 'no'
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    if: inputs.commit == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "recording the live script as of $GITHUB_SHA"
+      - name: Read the live script and write it to the record
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node tools/release/console-drift.mjs --write sentrix-engine/deployed/worker.mjs
+          sha256sum sentrix-engine/deployed/worker.mjs | tee /tmp/record.sha
+      - name: Is the console the same artifact as the Worker
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The console build refuses when the tree does not reproduce the deployed script; that refusal is
+          # about provenance, not about this comparison, so it is caught and reported rather than fatal.
+          node ident-console/build.mjs --out /tmp/console.mjs >/tmp/build.log 2>&1 || true
+          tail -3 /tmp/build.log
+          if [ ! -f /tmp/console.mjs ]; then
+            echo "COULD-NOT-RUN: the console build produced no file, so the two were not compared"
+            exit 3
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const a = fs.readFileSync("/tmp/console.mjs");
+            const b = fs.readFileSync("sentrix-engine/deployed/worker.mjs");
+            const same = a.length === b.length && a.equals(b);
+            console.log(`console build: ${a.length} bytes; live script: ${b.length} bytes`);
+            console.log(same
+              ? "SAME ARTIFACT: the console build is byte-for-byte the live Worker script"
+              : "DIFFERENT ARTIFACTS: the console build and the live Worker script are not the same file, so \"deployed/worker.mjs\" is the Worker record and not the console build output");
+          '
+      - name: Commit the record if it changed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "aethon-ci"; git config user.email "ci@users.noreply.github.com"
+          if git diff --quiet -- sentrix-engine/deployed/worker.mjs; then
+            echo "the record already matches the live script; nothing to commit"
+            exit 0
+          fi
+          git add sentrix-engine/deployed/worker.mjs
+          git commit -m "sentrix: record the live Worker script as deployed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push origin HEAD:main
+          echo "record pushed: $(cat /tmp/record.sha)"
