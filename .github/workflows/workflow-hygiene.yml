@@ -39,6 +39,15 @@ on:
 # no half-done state, because this job writes nothing: permissions is contents: read, and no step
 # pushes, releases or deploys. Cancelled is also not read as red anywhere - main has no branch
 # protection and no ruleset (checked with the API on 2026-12-10), and no badge names this workflow.
+#
+# Cancelled is not read as green either, and it is not allowed to be read as nothing. The run that
+# supersedes a cancelled one writes a record on the cancelled one's commit - the status
+# hygiene/superseded, state error, naming the run id and the commit that run was created for - so a
+# reader on that commit lands on the run that covered its tree. See publish-supersession-record at the
+# bottom of this file for the rule and its limits. Ancestor coverage is sound for the tree, because
+# this workflow reads the whole tree at run time and nothing is filtered by path; it is not sound for
+# attribution, because a red in the later run belongs to the later commit unless somebody reads it
+# back. The record is what makes that read possible without guessing.
 concurrency:
   group: workflow-hygiene-${{ github.ref }}
   cancel-in-progress: true
@@ -1028,3 +1037,45 @@ jobs:
         run: python3 tools/ci/lint-utf8-stdout.py --self-test
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
         run: python3 tools/ci/lint-utf8-stdout.py
+
+  publish-supersession-record:
+    name: A cancelled run says which run covered its commit
+    # The other half of cancel-in-progress above. A cancelled run is not red, not green and leaves
+    # nothing on the commit it was created for, so the only way to know whether that commit's tree was
+    # ever checked is to go looking - and a reader who does not go looking reads cancelled as fine.
+    # Measured 2026-12-11: 11 runs of this workflow on main concluded cancelled in a few hours, each of
+    # them a commit with no verdict anywhere.
+    #
+    # So the run that supersedes writes the record, on the commit it superseded: a commit status,
+    # context hygiene/superseded, state error (it is not a pass; calling it one would be the lie this
+    # exists to prevent), naming this run's id and the commit this run was created for, with a link.
+    # Only ancestors of this run's own commit are recorded - a cancelled run on a commit that never
+    # reached this one is not covered by it, and saying it was would be worse than silence.
+    #
+    # This is a write job, so it is named as one and it holds exactly one write: statuses, on commits
+    # only. It reads no contents, pushes nothing, and its failure is red rather than quiet, because a
+    # record that silently did not get written is the same silence it was meant to end.
+    permissions:
+      contents: read
+      statuses: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'push'
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: Each cancelled run on an ancestor of this commit gets a record naming the run that covers it
+        run: bash tools/ci/record-superseded-runs.sh
