@@ -275,9 +275,32 @@ const stampCache = (dir) => {
 stampCache(webStage);
 stampCache(path.join(stageDesk, CFG.desktop.web_dir));
 if (stageAnd) stampCache(path.join(stageAnd, CFG.android.web_dir));
+/* The payload says which version it is, in the one file the page already reads for its build id.
+ *
+ * version.json is the only thing a page can learn a version from at runtime, and until now the payload's
+ * copy carried the build and deploy ids and nothing else: an APK packed from it could name the page it
+ * carries but not the version it is, so the number came from the workflow's --version input rather than
+ * from the bytes. Written here, once, and read back. A tree with no version.json, or one that is not a
+ * JSON object, fails: a payload that cannot say what it is should not be cut. */
+const stampVersion = (dir, version) => {
+  const f = path.join(dir, 'version.json');
+  if (!fs.existsSync(f)) fail(`${dir} has no version.json, so this payload could not say which version it is`);
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { fail(`${f} is not JSON: ${e.message}`); }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) fail(`${f} is not a JSON object: ${JSON.stringify(doc)}`);
+  doc.version = version;
+  fs.writeFileSync(f, JSON.stringify(doc) + '\n');
+  const back = JSON.parse(fs.readFileSync(f, 'utf8'));
+  if (back.version !== version) fail(`${f} does not carry version ${version} after writing it: ${JSON.stringify(back.version)}`);
+  return back;
+};
 const stampedWeb = stampPage(webStage, BUILD);
 const stampedDesk = stampPage(path.join(stageDesk, CFG.desktop.web_dir), BUILD);
 if (stageAnd) stampPage(path.join(stageAnd, CFG.android.web_dir), BUILD);
+const vWeb = stampVersion(webStage, args.version);
+stampVersion(path.join(stageDesk, CFG.desktop.web_dir), args.version);
+if (stageAnd) stampVersion(path.join(stageAnd, CFG.android.web_dir), args.version);
+console.log(`version ${args.version} written into the payload's version.json: ${JSON.stringify(vWeb)}`);
 if (stampedWeb) console.log(`build stamp ${stampedWeb} written into the web and desktop trees`);
 else console.log('build stamp: this product\'s page carries no <meta name="build">, nothing stamped');
 /* The count that is printed must be the count that was written.
