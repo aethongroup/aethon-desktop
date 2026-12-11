@@ -76,65 +76,57 @@ jobs:
       - name: Press Update now
         shell: pwsh
         run: |
-          Add-Type -AssemblyName UIAutomationClient
-          Add-Type -AssemblyName UIAutomationTypes
-          $root = [System.Windows.Automation.AutomationElement]::RootElement
-          $isButton = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Button)
-
+          # The press is a key, not a UI-automation lookup. On 2026-12-11 two runs of this file reported "no
+          # notice appeared" for a notice the app had logged as offered, and the follow-up that enumerated
+          # every button on the desktop found none at all - the dialog is there (the app's own log says so),
+          # but the runner's UI automation cannot see inside it. The notice's default button IS Update now
+          # (defaultId 0), so a person pressing Enter is the same press, and it needs no automation tree.
+          #
+          # What this step proves is read from the app's log, not from the screen: the line that says the
+          # notice was offered, and then the line that says the bytes were verified and the install handed over.
+          $log = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
           $p = Start-Process -FilePath $env:APPEXE -PassThru
           Write-Host ("launched pid {0}; the notice is due 12 s after launch" -f $p.Id)
-          $end = (Get-Date).AddSeconds(150)
-          $pressed = $false
-          while ((Get-Date) -lt $end) {
-            # Matched on a substring, not on an exact name. A Win32 dialog labels its default button with an
-            # accelerator mnemonic - "&Update now" - and an equality match against "Update now" then finds
-            # nothing while the button sits on the screen. On 2026-12-11 this step reported "no notice
-            # appeared" twice for a notice the app had logged as offered at 11:36:17.
-            $b = $null
-            foreach ($cand in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
-              if ($cand.Current.Name -like '*Update now*') { $b = $cand; break }
+
+          function Wait-Log($pattern, $seconds) {
+            $end = (Get-Date).AddSeconds($seconds)
+            while ((Get-Date) -lt $end) {
+              if (Test-Path $log) {
+                if (Select-String -Path $log -Pattern $pattern -Quiet) { return $true }
+              }
+              Start-Sleep -Seconds 3
             }
-            if ($b) {
-              # The dialog is named with its own text, and it says both versions: print it, because a
-              # run that says "the dialog appeared" without saying what it said is the green exit that
-              # proves nothing.
-              $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($b)
-              Write-Host ("notice: '" + $w.Current.Name + "'")
-              $texts = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-                (New-Object System.Windows.Automation.PropertyCondition(
-                  [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                  [System.Windows.Automation.ControlType]::Text)))
-              foreach ($t in $texts) { Write-Host ("  text: " + $t.Current.Name) }
-              $pat = $null
-              if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) {
-                $pat.Invoke()
-                Write-Host "pressed Update now"
-                $pressed = $true
-              } else { throw "the Update now button carries no Invoke pattern, so it could not be pressed" }
-              break
-            }
-            Start-Sleep -Seconds 3
+            return $false
           }
-          if (-not $pressed) {
-            # What was on screen, so "no dialog" is a measured absence rather than an assumption.
-            Write-Host "windows that were open:"
-            foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-              if ($w.Current.Name) { Write-Host ("  - " + $w.Current.Name) }
-            }
-            # And every button that exists anywhere, by name: a miss then says what was on screen instead of
-            # leaving the next reader to guess whether the dialog was absent or merely called something else.
-            Write-Host "buttons that were on screen:"
-            foreach ($cand in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
-              if ($cand.Current.Name) { Write-Host ("  - [" + $cand.Current.Name + "]") }
-            }
-            throw "no notice offering Update now appeared within 150 s, so the update was never offered - this is not a pass"
+
+          if (-not (Wait-Log 'offering ' 150)) {
+            Write-Host "the app's log never says it offered the update:"
+            if (Test-Path $log) { Get-Content $log | ForEach-Object { Write-Host ("  " + $_) } } else { Write-Host "  (no log at all)" }
+            throw "no notice was offered within 150 s - this is not a pass"
           }
-          # The app quits as soon as it hands the install over; the detached command runs the installer
-          # silently and starts the app again. Give that the time a person would.
+          Write-Host "the app says it offered the update; pressing the default button"
+          $ws = New-Object -ComObject WScript.Shell
+          $title = "${{ inputs.label }} by DATUM"
+          $activated = $ws.AppActivate($title)
+          if (-not $activated) {
+            Start-Sleep -Seconds 2
+            $p.Refresh()
+            $activated = $ws.AppActivate($p.Id)
+          }
+          Write-Host ("focus: AppActivate('" + $title + "') -> " + $activated)
+          if (-not $activated) { throw "the notice could not be focused, so the button could not be pressed" }
+          Start-Sleep -Seconds 2
+          $ws.SendKeys('{ENTER}')
+          Write-Host "sent ENTER to the default button"
+
+          if (-not (Wait-Log 'verified; handing' 240)) {
+            Write-Host "the press did not reach the handoff. The app's log:"
+            if (Test-Path $log) { Get-Content $log | ForEach-Object { Write-Host ("  " + $_) } }
+            throw "ENTER on the notice did not reach the hash check and handoff within 240 s"
+          }
+          Write-Host "the app verified the bytes and handed the install over; waiting for it to go"
           if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
-          else { Write-Host ("the app exited {0} s after the press" -f [int]((Get-Date) - $p.StartTime).TotalSeconds) }
+          else { Write-Host "the app exited" }
 
       - name: The app's own update log, whatever happened
         # The press step can fail before the log is ever read - it did on the first run of this file, and the
