@@ -52,6 +52,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -113,15 +114,101 @@ TARGET = re.compile(r'(\badb\s+install\b|\bam\s+start\b|--pkg\b|\binstall\b|\bcd
                     r'\bwrangler\b|\bcurl\b|\bpages\s+deploy\b|--url\b|\bnode\s|\bbash\s)')
 
 
+SUFFIXES = tuple('.' + t.rsplit('.', 1)[1] for t in TARGETS)
+
+
+def wanted(rel):
+    """Whether this check would read a repository path: one of its suffixes, outside the skipped trees."""
+    rel = rel.replace(os.sep, '/')
+    if not rel.endswith(SUFFIXES):
+        return False
+    return not any(part in SKIP_DIRS or part.startswith(SKIP_PREFIXES) for part in rel.split('/'))
+
+
 def files():
+    """Every path on disk this check reads.
+
+    This used to be glob.glob('**/*.yml', recursive=True), which does not descend into a directory whose
+    name starts with a dot. Measured on 2026-12-11: the tree held 2128 files this check reads and the walk
+    found 1695 - the 433 it never opened were every file under .github, including all 424 workflows and
+    every composite action. A check about an input that arrives empty had never read a workflow. os.walk
+    descends into them, and the skip list is applied to the directory names, so .git is still not read.
+    """
     out = []
-    for pat in TARGETS:
-        for p in glob.glob(os.path.join(ROOT, pat), recursive=True):
+    for base, dirs, names in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(SKIP_PREFIXES)]
+        for name in names:
+            p = os.path.join(base, name)
             rel = os.path.relpath(p, ROOT)
-            if any(part in SKIP_DIRS or part.startswith(SKIP_PREFIXES) for part in rel.split(os.sep)):
-                continue
-            out.append(p)
+            if wanted(rel):
+                out.append(p)
     return sorted(set(out))
+
+
+def git_lines(*args, **kw):
+    """Lines of a git command run at the repository root: (lines, error). No shell, no guess."""
+    try:
+        r = subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True, text=True,
+                           timeout=kw.get('timeout', 120))
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, 'git could not be run (%s)' % exc
+    if r.returncode != 0:
+        return None, 'git %s failed: %s' % (' '.join(args), (r.stderr or r.stdout).strip()[:160] or 'no output')
+    return [l for l in r.stdout.splitlines() if l.strip()], None
+
+
+def tree_state():
+    """What HEAD says this tree holds, and what is in the index: (sha, tree, index, error)."""
+    sha, err = git_lines('rev-parse', '--short', 'HEAD')
+    if err:
+        return None, None, None, err
+    tree, err = git_lines('ls-tree', '-r', 'HEAD', '--name-only')
+    if err:
+        return sha[0], None, None, err
+    index, err = git_lines('ls-files')
+    if err:
+        return sha[0], tree, None, err
+    return sha[0], tree, index, None
+
+
+def judge_tree(sha, tree, index, walked, walked_paths=None):
+    """Did this run read the whole tree, and did the walk see every file the tree has?
+
+    Two different shortfalls, and they are not the same finding:
+
+      * a file HEAD has that git ls-files does not list is a partial checkout - a sparse clone, a
+        filtered fetch. Nothing here is wrong with the check; the run simply did not have the tree, so
+        it must refuse rather than answer about the part it got (2026-12-10: a stub tree of 1547 files
+        got a confident verdict about a repository it had never opened);
+      * a file that is in the index, on disk, and outside what this check's patterns matched is a hole
+        in the check itself. That is a red, and it names the paths.
+    """
+    if tree is None or index is None:
+        print('defaulted-inputs: COULD-NOT-RUN - %s, so this run cannot tell whether it read the whole '
+              'tree, and a count of files it happened to find is not an answer.' % (walked_paths or 'git '
+              'did not answer'))
+        return 3
+    want = [p for p in tree if wanted(p)]
+    in_index = set(index)
+    missing_from_checkout = [p for p in want if p not in in_index]
+    if missing_from_checkout:
+        print('defaulted-inputs: REFUSED - %d of the %d file(s) this check reads are in HEAD at %s and not '
+              'in the index (git ls-files), so this checkout is partial and this run did not see the tree. '
+              'First few: %s'
+              % (len(missing_from_checkout), len(want), sha, ', '.join(missing_from_checkout[:5])))
+        return 3
+    walked_set = set()
+    if walked_paths:
+        walked_set = {p.replace(os.sep, '/') for p in walked_paths}
+        missed = [p for p in want if p not in walked_set]
+        if missed:
+            print('defaulted-inputs: FAIL - %d file(s) in HEAD at %s are on disk and outside the patterns '
+                  'this check walks, so a green line here would be about a tree it did not read: %s'
+                  % (len(missed), sha, ', '.join(missed[:5])))
+            return 1
+    print('defaulted-inputs: HEAD %s holds %d file(s), %d of them this check reads, %d walked on disk'
+          % (sha, len(tree), len(want), walked))
+    return 0
 
 
 def host_of(default):
@@ -605,6 +692,12 @@ def main(argv):
               'repository tree and nothing here is an answer. Run it from the repository root.'
               % (len(paths), MIN_FILES))
         return 3
+    sha, tree, index, git_error = tree_state()
+    tree_rc = judge_tree(sha, tree, index, len(paths), [os.path.relpath(x, ROOT) for x in paths])
+    if tree_rc == 3:
+        print('defaulted-inputs: COULD-NOT-RUN - %s' % git_error if git_error else
+              'defaulted-inputs: COULD-NOT-RUN - this run could not read the whole tree, so it has no verdict')
+        return 3
     hits = []
     for path in paths:
         hits.extend(scan(path))
@@ -613,7 +706,8 @@ def main(argv):
         print('defaulted-inputs: %d entr%s frozen in %s'
               % (n, 'y' if n == 1 else 'ies', os.path.relpath(EXC_PATH, ROOT)))
         return 0
-    return judge(hits, load_exceptions(), len(paths))
+    fallback_rc = judge(hits, load_exceptions(), len(paths))
+    return 1 if (tree_rc or fallback_rc) else 0
 
 
 def judge(hits, frozen, walked):
@@ -631,20 +725,24 @@ def judge(hits, frozen, walked):
     for f, v in sorted(stale):
         print('%s: the frozen entry for %s no longer matches anything - delete it, the list only shrinks'
               % (f, v))
-    if fresh or stale:
-        print('\ndefaulted-inputs: %d new fallback(s), %d stale frozen entr%s, %d frozen entr%s, '
-              '%d hit(s) matched by them.'
-              % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies',
-                 len(frozen), 'y' if len(frozen) == 1 else 'ies', len(hits) - len(fresh)))
-        print('FAIL: %d fallback(s) turn a missing input into a plausible value, and %d frozen entr%s no '
-              'longer match anything - each line above names the file, the line and the variable.'
-              % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies'))
-        print('Either stop and say the input is missing, or write "%s <reason>" above the line.'
-              % MARKER)
-        return 1
-    print('defaulted-inputs: %d files walked, %d frozen entr%s, no fallback turns a missing input into '
-          'a plausible one.' % (walked, len(frozen), 'y' if len(frozen) == 1 else 'ies'))
-    return 0
+    # Two findings with two verdict lines, because they need two different repairs: a new fallback is a
+    # line to fix or a decision to record, a stale entry is a decision recorded against a line that is
+    # gone. One combined FAIL line let a tree with one of each read as a single problem.
+    if fresh:
+        print('defaulted-inputs: %d new fallback(s) - FAIL: a missing input becomes a plausible value. Each '
+              'line above names the file, the line and the variable. Either stop and say the input is '
+              'missing, or write "%s <reason>" above the line.' % (len(fresh), MARKER))
+    else:
+        print('defaulted-inputs: 0 new fallback(s) - ok: %d hit(s), all of them frozen with a reason, none '
+              'turning a missing input into a plausible value.' % len(hits))
+    if stale:
+        print('defaulted-inputs: %d stale frozen entr%s - FAIL: the list may only shrink, and an entry that '
+              'matches nothing is a decision recorded against a line that is gone. Delete it in the commit '
+              'that removed the line.' % (len(stale), 'y' if len(stale) == 1 else 'ies'))
+    else:
+        print('defaulted-inputs: 0 stale frozen entries - ok: every one of the %d frozen entr%s still '
+              'matches a line.' % (len(frozen), 'y' if len(frozen) == 1 else 'ies'))
+    return 1 if (fresh or stale) else 0
 
 
 if __name__ == '__main__':
