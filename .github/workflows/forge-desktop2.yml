@@ -325,7 +325,23 @@ jobs:
           set -e
           mkdir -p out
           rid='${{ inputs.publish_artifact_run_id }}'
-          gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" --jq '.artifacts[] | "\(.name) \(.archive_download_url)"' > /tmp/arts.txt
+          # The installation's API limit is shared with every other lane, and at 08:27:11Z on 11 Dec it was
+          # spent: this step died on "API rate limit exceeded for installation" while carrying a run whose
+          # artifacts were fine. Wait it out, and name it as a rate limit rather than as a broken artifact.
+          ok=0; err=""
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if err=$(gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" --jq '.artifacts[] | "\(.name) \(.archive_download_url)"' 2>&1 > /tmp/arts.txt); then ok=1; break; fi
+            if printf '%s' "$err" | grep -qi 'rate limit'; then
+              echo "RATE LIMITED reading run $rid's artifacts (attempt $attempt of 8): waiting $(( attempt * 15 ))s"
+              sleep $(( attempt * 15 )); continue
+            fi
+            break
+          done
+          if [ "$ok" != "1" ]; then
+            echo "FAIL: run $rid's artifacts could not be read: $(printf '%s' "$err" | head -c 300)"
+            echo "      If that is a rate limit, nothing is wrong with the artifacts; re-dispatch when the installation is quieter."
+            exit 1
+          fi
           grep -q 'forge2-win' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-win artifact, so the Windows installer was never tested"; exit 1; }
           grep -q 'forge2-linux' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-linux artifact"; exit 1; }
           while read -r name url; do
