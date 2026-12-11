@@ -372,6 +372,23 @@ async function selftest() {
   ok('a record taken against the same key set compares', ksSame.ok === true);
   ok('a record taken against a different key set refuses to compare, exit 3', ksMoved.ok === false && ksMoved.code === 3);
   ok('a record with counts and no key set refuses to compare, exit 3', ksNone.ok === false && ksNone.code === 3);
+  /* The recorded transition, both ways: the far side of a named change compares and says so, and a key set
+     that is neither the pinned one nor the expected one still refuses - a transition entry must not become a
+     hole that accepts anything. */
+  const ksAfter = checkKeyset('(selftest)', {
+    asked_keys: Object.assign(describeKeyset(['a', 'b', 'c', 'd', 'e']), {
+      also_expected: [Object.assign(describeKeyset(['a', 'b', 'c']), { for_build: 'the next build', why: 'two strings deleted' })]
+    })
+  }, ['a', 'b', 'c'], 'key set', { quiet: true });
+  const ksStray = checkKeyset('(selftest)', {
+    asked_keys: Object.assign(describeKeyset(['a', 'b', 'c', 'd', 'e']), {
+      also_expected: [Object.assign(describeKeyset(['a', 'b', 'c']), { for_build: 'the next build' })]
+    })
+  }, ['a', 'b', 'x'], 'key set', { quiet: true });
+  ok('a key set named as the expected far side of a recorded transition compares, and is labelled as a transition',
+    ksAfter.ok === true && !!ksAfter.transition && ksAfter.transition.count === 3);
+  ok('a key set that is neither the pinned one nor the expected one still refuses, exit 3',
+    ksStray.ok === false && ksStray.code === 3);
   /* And the record this tree ships with has to state its own key set, or the rule above has nothing to check. */
   const recNow = knownDebt();
   if (recNow && recNow.entries && Object.keys(recNow.entries).length) {

@@ -40,9 +40,25 @@ export function checkKeyset(file, baseline, keys, what = 'key set', opts = {}) {
     say('refuses to compare rather than report the difference as debt. Record it with --record-keyset.');
     return { ok: false, code: 3, now, recorded: null };
   }
+  /* A recorded transition: the record pins the key set it counted and also names the key set it knows is
+     coming, with the build that brings it. Without this, a known change spends a day as a red that looks
+     exactly like a defect, and a gate people learn to walk past is worse than no gate. Matching the far
+     side compares, because a smaller key set cannot add a missing string: the counts can only shrink. */
   if (rec.sha256 !== now.sha256) {
+    const alt = Array.isArray(rec.also_expected) ? rec.also_expected : [];
+    const match = alt.find((a) => a && a.sha256 === now.sha256);
+    if (match) {
+      say('\nOTHER SIDE OF A RECORDED TRANSITION: ' + file + ' pins ' + rec.count + ' strings and also expects '
+        + match.count + (match.for_build ? ' once build ' + match.for_build + ' deploys' : '') + '; this run reads '
+        + now.count + ' (' + now.sha256.slice(0, 8) + ').');
+      if (match.why) say('  ' + match.why);
+      say('Comparing rather than refusing: a smaller ' + what + ' cannot add a missing string, so the counts below');
+      say('can only shrink. The deploy commit re-records them with --record-keyset and drops this entry.');
+      return { ok: true, code: 0, now, recorded: rec, transition: match };
+    }
     say('\nNOT COMPARABLE: ' + file + ' was recorded against a different ' + what + '.');
     say('  recorded: ' + rec.count + ' strings, sha256 ' + rec.sha256 + (rec.recorded_at ? '  (' + rec.recorded_at + ')' : ''));
+    if (alt.length) say('  also expected: ' + alt.map((a) => a.count + ' strings, sha256 ' + a.sha256 + (a.for_build ? ' (after ' + a.for_build + ')' : '')).join('; '));
     say('  current : ' + now.count + ' strings, sha256 ' + now.sha256);
     say('The counts in that file describe the ' + what + ' it was taken against, so comparing them with this');
     say('one would report the difference as debt. Fill the new strings, then re-record with --record-keyset in');
