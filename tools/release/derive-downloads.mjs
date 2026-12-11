@@ -308,8 +308,12 @@ if (process.argv.includes('--self-test')) {
       if (!prefixes) continue;
       const theirs = routerFams[plat];
       if (!Array.isArray(theirs)) { failures.push(`the parity table reads ${product}/${plat} and the router has no such family`); continue; }
-      if (prefixes.join(',') !== theirs.join(',')) {
-        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${theirs.join(', ')}]`);
+      // What the router serves for mac is p.mac concat p.desk, not p.mac alone. Comparing the table to the
+      // raw family would have passed a table that reads only -mac- tags while the feed answers from the
+      // desktop release, which is the fault this control exists for.
+      const effective = plat === 'mac' ? [...new Set((routerFams.mac || []).concat(routerFams.desk || []))] : theirs;
+      if (prefixes.join(',') !== effective.join(',')) {
+        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${effective.join(', ')}]`);
       }
     }
   }

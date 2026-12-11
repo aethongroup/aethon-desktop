@@ -33,12 +33,16 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 // the feed served 1.12.14. derive-downloads --self-test now compares this table against the
 // router's, platform by platform, so the same staleness cannot come back unnoticed.
 export const PRODUCTS = {
-  forge: { desk: ['forge-desktop-v'], mac: ['forge-mac-v'], android: ['forge-android-v', 'forge-v'], web: ['forge-web-v'] },
+  // mac is the router's answer, not the -mac- family alone: prefixesFor('mac') returns p.mac.concat(p.desk),
+  // because the pipelines put the dmgs in the desktop release. A table that lists only the -mac- family
+  // reads a build two releases old and calls it drift - that was eon at 1.11.8 and prism at 1.0.68 while
+  // the feed served 1.12.17 and 1.0.122.
+  forge: { desk: ['forge-desktop-v'], mac: ['forge-mac-v', 'forge-desktop-v'], android: ['forge-android-v', 'forge-v'], web: ['forge-web-v'] },
   eon: { desk: ['eon-desktop-v'], mac: ['eon-mac-v', 'eon-desktop-v'], android: ['eon-android-v'], web: ['eon-web-v'] },
-  lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
+  lucid: { desk: ['lucid-desktop-v'], mac: ['lucid-mac-v', 'lucid-desktop-v'], android: ['lucid-android-v'], web: ['lucid-web-v'] },
   ident: { desk: ['ident-v', 'sentrix-v'], mac: ['ident-mac-v', 'sentrix-mac-v', 'ident-v', 'sentrix-v'], android: ['ident-android-v', 'sentrix-android-v'], web: ['ident-web-v', 'sentrix-web-v'] },
-  prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
-  cortex: { desk: ['cortex-desktop-v', 'omniverse-v'], mac: null, android: ['cortex-android-v'], web: null },
+  prism: { desk: ['prism-v', 'prism-desktop-v'], mac: ['prism-mac-v', 'prism-v', 'prism-desktop-v'], android: ['prism-android-v'], web: ['prism-web-v'] },
+  cortex: { desk: ['cortex-desktop-v', 'omniverse-v'], mac: ['cortex-desktop-v', 'omniverse-v'], android: ['cortex-android-v'], web: null },
   almahdy: { android: ['almahdy-android-v'] },
   nur: { android: ['nur-android-v'] },
   orion: { android: ['orion-android-v'], desk: ['orion-desktop-v'] },
