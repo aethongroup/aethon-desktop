@@ -1467,7 +1467,7 @@ jobs:
       - name: Probe - record the release state this run starts from
         if: ${{ !inputs.publish }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           echo "PROBE ONLY: this run builds and tests the installer and publishes nothing."
@@ -1495,7 +1495,7 @@ jobs:
       - name: Publish release
         if: ${{ inputs.publish }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # Fail closed, in the step itself rather than only in its condition: unless publish was asked
@@ -1530,7 +1530,7 @@ jobs:
       - name: Probe - prove this run published nothing
         if: ${{ !inputs.publish }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           gh release list --repo ${{ github.repository }} --limit 100 > probe-releases-after.txt

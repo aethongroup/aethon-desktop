@@ -157,7 +157,7 @@ jobs:
           path: mac
       - name: Add the dmg to the existing 2.1.4 release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -lR mac | head -30
