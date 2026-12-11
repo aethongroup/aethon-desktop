@@ -349,10 +349,19 @@ public class MainActivity extends Activity {
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
                         + " cutoutRight=" + cutoutRight + " statusTop=" + statusTop
                         + " padTop=" + top + " padBottom=" + bottom);
-                // The page is kept out of the bars and the cutout by padding the window rather
-                // than by CSS: with the viewport clear of them the WebView reports a zero safe
-                // area, so nothing is counted twice.
-                v.setPadding(cutoutLeft, top, cutoutRight, bottom);
+                // The page is kept out of the bars and the cutout by giving the WebView a viewport
+                // that begins below them - margins on the WebView, not padding on this container.
+                // Padding was the old way and it does not move a WebView's content: on run
+                // 48889927790 the shell reported padTop=126 under the cutout and the page laid out
+                // from 63, the status-bar height, because the WebView painted its page over the
+                // padding. FERRY found the same mechanism in its own footer. The numbers are kept
+                // on the fields so the WebView, which is created after the first frame, gets them
+                // too; nothing in the page has to compute an inset of its own.
+                insetTop = top;
+                insetBottom = bottom;
+                insetLeft = cutoutLeft;
+                insetRight = cutoutRight;
+                applyWebInsets();
                 // Nothing hides the bars from here. When a swipe brings them
                 // back, Android draws them over the page for a few seconds and
                 // takes them away itself; hiding them at this point would kill
@@ -370,6 +379,20 @@ public class MainActivity extends Activity {
                 createWeb();
             }
         }, 32);
+    }
+
+    private int insetTop = 0, insetBottom = 0, insetLeft = 0, insetRight = 0;
+
+    /** Puts the bars' space on the WebView itself, where a page cannot paint over it. */
+    private void applyWebInsets() {
+        if (web == null) return;
+        android.view.ViewGroup.LayoutParams lp = web.getLayoutParams();
+        if (!(lp instanceof android.widget.FrameLayout.LayoutParams)) return;
+        android.widget.FrameLayout.LayoutParams f = (android.widget.FrameLayout.LayoutParams) lp;
+        if (f.topMargin == insetTop && f.bottomMargin == insetBottom
+                && f.leftMargin == insetLeft && f.rightMargin == insetRight) return;
+        f.setMargins(insetLeft, insetTop, insetRight, insetBottom);
+        web.setLayoutParams(f);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -479,6 +502,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        applyWebInsets();
 
         /* The page's own account of itself: what it painted, how many cards, which build, and which
            theme it chose against which theme the system reports. Without a bridge those lines are
