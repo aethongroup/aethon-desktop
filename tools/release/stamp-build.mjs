@@ -84,7 +84,12 @@ if (out !== src) fs.cpSync(src, out, { recursive: true });
 /* The packs are generated before the id is derived, because they are part of the tree the id names: a
  * derivation that ran first would hash a tree that did not yet hold its own packs, and the second stamp
  * would disagree with the first. */
-emitPacks(out);
+const prodCfg = (JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8')) || {})[product] || {};
+const specEmitPackScripts = !(prodCfg.web && prodCfg.web.emit_pack_scripts === false);
+/* A product whose page loads i18n/<code>.json (products.json emit_pack_scripts: false) must not have .js
+ * packs written into its tree: running this stamper over FORGE's source tree put 98 untracked .js files
+ * there, one commit away from being committed. The emission is skipped for those products outright. */
+if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: this product loads the .json form, so no .js pack was generated'); }
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
 if (spec.content_addressed) {
@@ -132,13 +137,16 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
 /* The product version comes from package.json next to the app tree (prism/desk-src/package.json), the same
  * file the desktop and Android builds are held to, so every platform reports one number and nobody types
  * it here. A tree with no readable semver fails the build rather than publishing a null. */
-const pkgPath = path.join(src, '..', 'package.json');
-let productVersion = '';
-try { productVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || ''; } catch (e) { /* reported below */ }
-if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
-  console.error(`FAIL [stamp-build]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
-  process.exit(1);
-}
+/* The app version is NOT the page stamper's business. It belongs to the payload pack, which is the only
+ * thing that knows what version it is packing, and make-payload writes it into this file. The stamper owns
+ * the page's content id. Asking the page's package.json for a version failed FORGE outright - the page repo
+ * carries no version, because the version belongs to the app - and the answer is not to invent one here.
+ * An existing `version` field is preserved untouched; a missing one is written as null, not demanded. */
+let productVersion = null;
+try {
+  const prev = JSON.parse(fs.readFileSync(path.join(out, 'version.json'), 'utf8'));
+  if (prev && typeof prev.version === 'string' && prev.version) productVersion = prev.version;
+} catch (e) { /* no previous version.json, or not JSON: null is the honest answer */ }
 /* The commit these bytes were built from. A content id is a hash, so it carries no order: publish time
  * says which deploy came last, not which tree is newer, and a cut that wraps an older tree would then
  * become latest by being pushed last. The commit is the only thing that can answer "is this newer than
@@ -178,4 +186,4 @@ if (reread.build !== build || reread.product !== product || reread.version !== p
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
-console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion}, id definition ${idDef}`);
+console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion === null ? 'none (the payload pack writes it)' : productVersion}, id definition ${idDef}`);
