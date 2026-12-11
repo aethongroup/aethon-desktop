@@ -18,6 +18,7 @@ about: a change that adds a refusal without adding a case.
     python3 tools/ci/lint-fixture-coverage.py --report    # print the worst files and say what the count means
     python3 tools/ci/lint-fixture-coverage.py --self-test
 """
+import datetime
 import glob
 import json
 import os
@@ -57,6 +58,15 @@ def measure(path):
     return rel, {'refusals': refusals, 'cases': cases}
 
 
+def head_commit():
+    """The commit the record was first written at, so its date is a fact and not a guess."""
+    try:
+        return subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True,
+                              text=True).stdout.strip() or 'unknown'
+    except OSError:
+        return 'unknown'
+
+
 def snapshot():
     out = {}
     for p in gate_files():
@@ -71,14 +81,36 @@ def main(argv):
         return self_test()
     now = snapshot()
     if '--write' in argv:
+        try:
+            prior = json.load(open(RECORD))
+        except (OSError, ValueError):
+            prior = {'files': {}}
+        # The record keeps its date and its commit, and its only movement is downward. A file that was not in it
+        # may join only if it brings a case: otherwise --write is a slot to buy and a new gate arrives recorded
+        # rather than proved. A file with no refusals is not measured here at all, so it lands freely.
+        added_without_case = sorted(rel for rel, cur in now.items()
+                                    if rel not in prior.get('files', {}) and cur['cases'] == 0)
+        if added_without_case:
+            for rel in added_without_case:
+                print('FAIL: %s is new, has %d refusal(s) and no self-test case, so --write will not record it. '
+                      'A refusal nobody has seen fire is a refusal that may not work. Land the case with the rule, '
+                      'or land the file without the refusals and add both together later - a file with no refusals '
+                      'has nothing to prove and lands freely.' % (rel, now[rel]['refusals']))
+            print('FAIL: %d new file(s) would enter the record without a case; nothing was written'
+                  % len(added_without_case))
+            return 1
         json.dump({'note': 'refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; '
                            'a ratio that may only improve. Both numbers are counts of text, not proof of coverage: '
                            'a refusal in a shared helper is counted at the helper, and one assertion can exercise '
                            'several rules. What this record catches is a change that adds a refusal without adding '
                            'a case.',
+                   'recorded_at': prior.get('recorded_at') or datetime.date.today().isoformat(),
+                   'recorded_commit': prior.get('recorded_commit') or head_commit(),
                    'files': now}, open(RECORD, 'w'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
-        print('recorded %d file(s) to %s' % (len(now), os.path.relpath(RECORD, ROOT)))
+        print('recorded %d file(s) to %s (recorded_at %s, from %s)'
+              % (len(now), os.path.relpath(RECORD, ROOT),
+                 prior.get('recorded_at') or 'today', prior.get('recorded_commit') or head_commit()))
         return 0
     try:
         was = json.load(open(RECORD))['files']
@@ -92,8 +124,10 @@ def main(argv):
         old = was.get(rel)
         if old is None:
             if cur['refusals'] > 0 and cur['cases'] == 0:
-                bad.append('%s: %d refusal(s) and no self-test at all, and this file is not in the record'
-                           % (rel, cur['refusals']))
+                bad.append('%s: %d refusal(s) and no self-test at all, and this file is not in the record. '
+                           'A new file must bring a case for its refusals; a file with no refusals has nothing '
+                           'to prove and lands freely, so a lane that cannot write the case yet lands the file '
+                           'without the refusals and adds both together later' % (rel, cur['refusals']))
             continue
         # The rule: a new refusal needs a new case. One new case may cover one new rule, so the comparison is
         # against the growth, not against parity.
@@ -132,6 +166,12 @@ def self_test():
              {'a.sh': {'refusals': 4, 'cases': 2}}, 0),
             ('a case added without a refusal passes', {'a.sh': {'refusals': 4, 'cases': 3}},
              {'a.sh': {'refusals': 4, 'cases': 2}}, 0),
+            # A file that was not in the record may not buy a slot in it: the comparison above is about growth in
+            # a file already recorded, this one about a file arriving with refusals and no case.
+            ('a new file with refusals and no case fails', {'b.sh': {'refusals': 3, 'cases': 0}},
+             {'a.sh': {'refusals': 4, 'cases': 2}}, 1),
+            ('a new file that brings a case passes', {'b.sh': {'refusals': 3, 'cases': 2}},
+             {'a.sh': {'refusals': 4, 'cases': 2}}, 0),
         ]
         for name, now, was, want in cases:
             snapshot = lambda n=now: n
@@ -148,7 +188,8 @@ def self_test():
             os.unlink(tmp)
             if rc != want:
                 problems.append('%s: exit %d, wanted %d' % (name, rc, want))
-            elif want == 1 and 'without a fixture that must fail it' not in buf.getvalue():
+            elif want == 1 and 'refusal' not in buf.getvalue():
+                # Both failure shapes must name the refusals they are about: the growth one and the new-file one.
                 problems.append('%s: failed but did not say why' % name)
     finally:
         snapshot = real
@@ -157,8 +198,8 @@ def self_test():
         for p in problems:
             print('  ' + p)
         return 1
-    print('self-test: a refusal added without a case fails the check, the same refusal with a case passes, and a '
-          'case added on its own passes')
+    print('self-test: a refusal added without a case fails the check, the same refusal with a case passes, a '
+          'case added on its own passes, a file new to the record fails without a case and passes with one')
     return 0
 
 
