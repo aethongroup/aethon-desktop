@@ -46,9 +46,18 @@ jobs:
       - name: The identity this proof installs
         shell: bash
         run: |
-          set -euo pipefail
-          command -v aapt >/dev/null || aapt=$(find "$ANDROID_HOME" -name aapt 2>/dev/null | head -1)
-          aapt dump badging candidate.apk | grep -E "^package:|^launchable-activity:" | head -3
+          # aapt is not on every runner image and its absence is not a failure of the proof: the
+          # identity is read off the installed package in the emulator step below, which is the one
+          # that matters because it describes the bytes that actually ran.
+          set -uo pipefail
+          AAPT=$(command -v aapt || true)
+          [ -n "$AAPT" ] || AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt 2>/dev/null | head -1)
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging candidate.apk | grep -E "^package:|^launchable-activity:" | head -3 || true
+          else
+            echo "NOTE: no aapt on this image, so the APK's own manifest was not read here."
+          fi
+          echo "candidate sha256 $(sha256sum candidate.apk | cut -d' ' -f1), $(stat -c%s candidate.apk) bytes"
       - name: Install, open, and choose a reciter that is not the bundled one
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
@@ -57,6 +66,7 @@ jobs:
           script: |
             set -x
             adb install -r "$GITHUB_WORKSPACE/candidate.apk"
+            adb shell dumpsys package com.aethon.nur | grep -E "versionName|versionCode" | head -2
             adb shell am start -n com.aethon.nur/.MainActivity
             sleep 15
             mkdir -p ev
