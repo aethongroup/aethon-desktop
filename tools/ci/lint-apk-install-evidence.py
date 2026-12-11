@@ -26,16 +26,20 @@ def main():
         baseline = json.load(fh)
     known = {f"{b['workflow']}:{b['job']}" for b in baseline["silent"]}
     silent = []
+    unreadable = []
     for path in sorted(glob.glob(os.path.join(ROOT, ".github/workflows/*.yml"))):
         try:
             rows = mod.check_workflow(path)
-        except Exception as e:  # noqa: BLE001 - an unreadable workflow is reported, not skipped
-            print(f"CANNOT MEASURE: {os.path.basename(path)}: {e}")
-            continue
+        except Exception as e:  # noqa: BLE001 - a workflow that cannot be read is a finding, not a skip
+            # A file that does not parse is a lane that does not run. Counting it as "not a publisher"
+            # would hide it, which is how a dead workflow sits in a repo looking like coverage.
+            unreadable.append(f"{os.path.basename(path)}: {e.__class__.__name__}: {str(e).splitlines()[0]}")
         for wf, job, verdict in rows:
             if verdict == "SILENT":
                 silent.append(f"{wf}:{job}")
     silent = sorted(set(silent))
+    for u in unreadable:
+        print(f"  UNREADABLE {u}")
     print(f"publishers that publish an APK with no install evidence and no statement: {len(silent)}")
     for s in silent:
         print(("  known  " if s in known else "  NEW    ") + s)
@@ -45,6 +49,9 @@ def main():
         print(f"  gone   {g} (measured now, or no longer publishes - remove it from the baseline)")
     if gone:
         print("FAIL: the baseline names publishers that are no longer silent. Shrink it in this commit.")
+        return 1
+    if unreadable:
+        print(f"FAIL: {len(unreadable)} workflow(s) cannot be parsed, so whether they publish an APK with nothing behind it is unknown")
         return 1
     if new:
         print(f"FAIL: {len(new)} publisher(s) publish an APK with nothing behind it: install it on a device")

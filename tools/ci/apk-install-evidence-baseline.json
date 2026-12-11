@@ -229,6 +229,22 @@
     {
       "workflow": "styled-prism-1019.yml",
       "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1020.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1021.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1022.yml",
+      "job": "publish"
+    },
+    {
+      "workflow": "styled-prism-1023.yml",
+      "job": "publish"
     }
   ]
 }

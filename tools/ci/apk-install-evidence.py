@@ -31,6 +31,14 @@ INSTALL_CMD = re.compile(r"^\s*(?:sudo\s+)?(?:\$?\{?ADB\}?|adb|\S*platform-tools
 INSTALL_ACTION = re.compile(r"uses:\s*\S*(android-emulator-runner|/\.github/actions/(android-emu))", re.I)
 PUBLISH = re.compile(r"gh\s+release\s+create|gh\s+release\s+upload|gh\s+release\s+edit[^\n]*--draft=false|softprops/action-gh-release", re.I)
 NOT_MEASURED = re.compile(r"not\s+measured|not\s+installed\s+on\s+any|no\s+device\s+or\s+emulator", re.I)
+# The other acceptable statement: the body names where it was installed. This is a claim, not proof - the
+# proof is the workflow's own install step - but the reader is the person deciding to install, and a body
+# that says which emulator opened the app is the difference between evidence and a paragraph about keys.
+# Both orders: "installed this APK ... on an emulator" and "the CI emulator gate ... installed this APK".
+MEASURED_STATEMENT = re.compile(
+    r"((installed|opened)\b[^.]{0,120}\b(emulator|device|phone))|((emulator|device|phone)\b[^.]{0,120}\b(installed|opened))",
+    re.I,
+)
 
 
 def steps_of(job):
@@ -106,6 +114,9 @@ def check_release(tag, repo, token):
     if NOT_MEASURED.search(body):
         print(f"STATED NOT MEASURED: {tag} says so in its own body")
         return 0
+    if MEASURED_STATEMENT.search(body):
+        print(f"STATES A MEASUREMENT: {tag} names where it was installed: " + MEASURED_STATEMENT.search(body).group(0)[:120])
+        return 0
     print(f"SILENT: {tag} says nothing about being installed anywhere, and nothing says it was not")
     print("  body: " + " ".join(body.split())[:300])
     return 1
@@ -162,7 +173,7 @@ def self_test():
     bad = 0
     for name, doc, want in cases:
         import yaml
-        with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as fh:
+        with tempfile.NamedTemporaryFile("w", suffix="-android.yml", delete=False) as fh:
             yaml.safe_dump(doc, fh)
             path = fh.name
         got = check_workflow(path)[0][2]

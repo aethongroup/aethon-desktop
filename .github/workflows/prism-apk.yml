@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-jobs:  apk:
+jobs:
+  apk:
     runs-on: ubuntu-latest
     steps:
       - name: Upload APK to release

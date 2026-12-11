@@ -34,7 +34,8 @@ permissions:
 concurrency:
   group: prism-web-release-${{ inputs.build }}
   cancel-in-progress: false
-jobs:  release:
+jobs:
+  release:
     runs-on: ubuntu-latest
     # Above the 20-minute wait in the last step, with room for the build and the publish before it.
     timeout-minutes: 30

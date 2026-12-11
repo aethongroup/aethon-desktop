@@ -52,7 +52,8 @@ on:
         required: false
         type: string
 
-jobs:  publish:
+jobs:
+  publish:
     needs: [prepare, build, resolve]
     if: ${{ always() && needs.prepare.result == 'success' && (inputs.publish || needs.resolve.outputs.publish) == 'true' && (needs.build.result == 'success' || inputs.allow_missing_mac == 'true') }}
     runs-on: ubuntu-latest
