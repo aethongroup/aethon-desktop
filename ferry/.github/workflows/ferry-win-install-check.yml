@@ -172,7 +172,12 @@ jobs:
           # a folder it can write, named by the caller
           "shape A: /S into a writable folder named by the caller"
           $ok = Join-Path $env:TEMP 'ferry-silent-ok'
-          $codeOk = Invoke-Installer $exe "/S /D=$ok" 240
+          # electron-builder 25.x reads /D with StdUtils.GetParameter: it strips quotes and cuts an
+          # UNQUOTED path at the first space. So a path with a space has to be quoted here, and the
+          # 26.12.0+ templates want the opposite. This repo already writes that down in
+          # sentrix-desk-src/build/installer.nsh (aethon-dform=stdutils vs raw); FERRY pins 25.1.8,
+          # so its form is stdutils and the value is quoted.
+          $codeOk = Invoke-Installer $exe "/S /D=`"$ok`"" 240
           "into a writable folder: $codeOk"
           $landed = Test-Path (Join-Path $ok 'ferry.exe')
           "  ferry.exe there: $landed"
@@ -181,12 +186,19 @@ jobs:
           "shape B: /S /D into a folder a per-user install cannot write"
           $denied = 'C:\Program Files\FERRY-silent-check'
           Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
-          $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
+          $codeDenied = Invoke-Installer $exe "/S /D=`"$denied`"" 240
           "into Program Files: $codeDenied"
           # The marker is what says whether the include saw the folder at all: mode and INSTDIR are
           # written at customInit, before anything is extracted.
-          if (Test-Path "$env:TEMP\ferry-installer-check.txt") { "shape B marker: $(Get-Content "$env:TEMP\ferry-installer-check.txt" -Raw)" }
-          else { "shape B marker: ABSENT" }
+          $bm = "$env:TEMP\ferry-installer-check.txt"
+          if (-not (Test-Path $bm)) { throw "FAIL: no marker for shape B - the include did not run at all" }
+          $line = Get-Content $bm -Raw
+          "shape B marker: $line"
+          $seen = if ($line -match 'INSTDIR=([^ ]+)') { $Matches[1] } else { '' }
+          "shape B: the caller named $denied, the installer used $seen"
+          if ($seen -ne $denied) {
+            throw "FAIL: the installer used $seen, not the folder the caller named ($denied). A /D with a space in it has to be quoted for electron-builder 25.x, and a caller that gets this wrong installs somewhere nobody asked for and reports success."
+          }
           "  FERRY there: $([bool](Test-Path (Join-Path $denied 'ferry.exe')))"
           # where did it actually put the files? The exit code alone cannot tell an install that
           # ignored the folder it was given from one that honoured it, and that difference is the
