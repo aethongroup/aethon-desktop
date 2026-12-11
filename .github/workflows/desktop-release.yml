@@ -916,6 +916,59 @@ jobs:
           grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/*.log \
             || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
           echo "probe result held: every attempt installed and none crashed"
+      # A release may not go public while one of its platform legs did not measure. This job runs with
+      # always() so a leg that never started is still accounted for, and the probe gate above only knows
+      # about the Windows probe. On 11 December Nur 0.1.6 came one step from publishing with its linux
+      # and mac legs dead on a 403 and its windows probe installing nothing; the only objection in the
+      # whole run came from the route check afterwards, which is a reader, not a gate. The rule this
+      # step adds: publishing is something a partially-failed run cannot reach.
+      - name: Every platform leg this release carries finished green
+        shell: bash
+        env:
+          LINUX_RESULT: ${{ needs.linux.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          MAC_RESULT: ${{ needs.mac.result }}
+          ALLOW: ${{ inputs.allow_missing }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -uo pipefail
+          bad=0
+          leg() {
+            local name="$1" result="$2"
+            case "$result" in
+              success)
+                echo "ok   the $name leg finished green" ;;
+              skipped)
+                if [ "$PLATFORMS" != "all" ] && [ "$PLATFORMS" != "$name" ]; then
+                  echo "ok   the $name leg was not asked for (platforms=$PLATFORMS)"
+                elif [ "$ALLOW" = "mac" ] && [ "$name" = "mac" ]; then
+                  echo "ok   the mac leg did not run and allow_missing=mac says the note describes that"
+                else
+                  echo "FAIL: the $name leg did not run, and this release is meant to carry it - a leg that never started measured nothing"
+                  bad=1
+                fi ;;
+              failure|cancelled)
+                if [ "$ALLOW" = "mac" ] && [ "$name" = "mac" ]; then
+                  # The one platform a release note may describe as missing. The note and the assets are
+                  # compared a few steps below, so this path cannot publish a mac build the note denies.
+                  echo "ok   the mac leg ended '$result' and allow_missing=mac says so; the note is checked against the assets below"
+                else
+                  echo "FAIL: the $name leg ended '$result', so what it built was not measured - a release may not go public on a leg that did not measure"
+                  bad=1
+                fi ;;
+              *)
+                echo "FAIL: the $name leg ended '$result', which is not a green finish, so what it built was not measured"
+                bad=1 ;;
+            esac
+          }
+          leg linux "$LINUX_RESULT"
+          leg windows "$WINDOWS_RESULT"
+          leg mac "$MAC_RESULT"
+          if [ "$bad" -ne 0 ]; then
+            echo "REFUSING TO PUBLISH: $TAG stays a draft. Re-run the leg named above, then publish again - a leg that did not measure is not a platform this release can claim."
+            exit 1
+          fi
+          echo "every platform leg this release carries finished green, so the checks below run on measured assets"
       - name: Publish only when every platform's assets are on the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1161,6 +1214,26 @@ jobs:
               --product "$SLUG" --tag "$TAG" --route "$route" --route-only \
               --only "$only" --version "$VERSION" --version-endpoint "$BASE/version/$SLUG/$os" || bad=1
           }
+          # What state the release is in, before any sentence about what a route serves. This job runs
+          # with !cancelled() after a finalize that can fail, so it can arrive at a tag that was never
+          # created. On 11 December it did exactly that (Nur 0.1.6: no tag, no release, a feed still
+          # naming 0.1.5) and then printed "is public and at least one route does not serve it" - a
+          # claim about the world that nothing in this job had measured. A release that does not exist
+          # has no routes, and that is its own sentence rather than a route failure.
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName > "$RUNNER_TEMP/rel.json" 2> "$RUNNER_TEMP/rel.err"; then
+            if grep -qiE 'release not found|HTTP 404' "$RUNNER_TEMP/rel.err"; then
+              echo "FAIL: $TAG does not exist, so it is not public and it has no routes to check. The job that publishes it did not finish, and nothing was made public."
+              exit 1
+            fi
+            echo "COULD-NOT-RUN: $TAG could not be read ($(head -1 "$RUNNER_TEMP/rel.err")), so whether it is public, and what its routes serve, was not measured."
+            exit 3
+          fi
+          state=$(jq -r 'if .isDraft then "draft" else "public" end' "$RUNNER_TEMP/rel.json")
+          if [ "$state" = "draft" ]; then
+            echo "FAIL: $TAG is still a draft after a run that asked to publish it, so nothing is downloadable and no route can serve it."
+            exit 1
+          fi
+          echo "$TAG is public, so each route below is checked against the bytes on it"
           check_route windows '\.exe$|latest\.yml$'
           check_route linux '\.AppImage$'
           check_route linux-deb '\.deb$'

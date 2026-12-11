@@ -41,13 +41,56 @@ const ONLY = arg('only', '');
 const ROUTE_ONLY = has('route-only');
 const VERSION = arg('version', '');
 const VEP = arg('version-endpoint', '');
-if (!PRODUCT || !TAG) { console.error('verify-published: need --product and --tag'); process.exit(2); }
+/* --self-test exercises the release-read classifier and needs no product, so it passes this gate. */
+if (!has('self-test') && (!PRODUCT || !TAG)) { console.error('verify-published: need --product and --tag'); process.exit(2); }
 
 const work = mkdtempSync(join(tmpdir(), 'verify-' + PRODUCT + '-'));
 const sh = (cmd) => run('bash', ['-lc', cmd], { cwd: work }).toString();
 
+/* Reading the release is the first thing that can fail, and until 11 December every way it could fail
+   looked the same. The exception escaped this file, the step that called it printed its own sentence,
+   and that sentence said Nur 0.1.6 "is public" when no such release existed: no tag, no release, and a
+   feed still naming 0.1.5. One answer means there is nothing to verify - gh saying the release was not
+   found. Everything else (a 403, a rate limit, a network read) means this check did not run, and that
+   is exit 3, not a finding about anybody's bytes. */
+const NOT_FOUND = /release not found|\bNot Found\b.*404|HTTP 404/i;
+function viewRelease(tag) {
+  try {
+    return { ok: true, json: JSON.parse(sh('gh release view ' + tag + ' --repo aethongroup/aethon-desktop --json assets,isDraft,tagName')) };
+  } catch (e) {
+    const text = ((e && e.stderr) ? String(e.stderr) : '') + ' ' + ((e && e.message) ? String(e.message) : '');
+    return { ok: false, absent: NOT_FOUND.test(text), why: (text.trim().split('\n')[0] || 'no message') };
+  }
+}
+/* The classifier is the part that was wrong, so it is tested on both sides of the line: an absence and
+   four ways of failing to measure. A self-test that only proves the not-found path would pass on a
+   classifier that called every 403 an absence, which is the mistake this file is being fixed for. */
+if (has('self-test')) {
+  const cases = [
+    ['release not found\n', true],
+    ['gh: Not Found (HTTP 404)\n', true],
+    ['HTTP 403: API rate limit exceeded for installation ID 1234.', false],
+    ['error checking for existing release: HTTP 403', false],
+    ['', false],
+  ];
+  let n = 0;
+  for (const [text, want] of cases) {
+    const got = NOT_FOUND.test(text);
+    if (got !== want) { console.error('SELF-TEST FAIL: "' + text.trim().slice(0, 48) + '" read as absent=' + got + ', expected ' + want); n++; }
+  }
+  console.log(n ? 'self-test: ' + n + ' of ' + cases.length + ' wrong' : 'self-test: ' + cases.length + ' cases, only a not-found reads as absence');
+  process.exit(n ? 1 : 0);
+}
+
 /* gh is how the published bytes come down; nothing here trusts a local build output. */
-const assets = JSON.parse(sh('gh release view ' + TAG + ' --repo aethongroup/aethon-desktop --json assets'));
+const view = viewRelease(TAG);
+if (!view.ok) {
+  if (view.absent) { console.error('FAIL the release ' + TAG + ' does not exist, so it has no published bytes to verify (' + view.why + ')'); process.exit(1); }
+  console.error('COULD-NOT-RUN reading the release ' + TAG + ': ' + view.why);
+  console.error('verify-published: the release could not be read, so nothing about its bytes was measured');
+  process.exit(3);
+}
+const assets = view.json;
 if (!assets.assets || !assets.assets.length) fail('the release ' + TAG + ' has no assets');
 const names = assets.assets.map(a => a.name);
 console.log('assets: ' + names.join(', '));

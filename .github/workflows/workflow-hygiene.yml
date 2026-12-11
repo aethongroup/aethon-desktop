@@ -127,6 +127,12 @@ jobs:
         run: node tests/publisher-call-sites.mjs --self-test
       - name: Every publisher call site names a path that does not depend on the step's directory
         run: python3 tools/ci/gate-vs-base.py publisher-call-sites/publisher-call-sites.mjs node tests/publisher-call-sites.mjs
+      # The classifier that tells "this release does not exist" from "this release could not be read"
+      # is the thing that was wrong on 11 December: both answers escaped as the same throw, and the
+      # step around it turned a missing release into "is public and at least one route does not serve
+      # it". Only one of those two answers is a finding about anybody's bytes.
+      - name: A missing release reads as absence, and a 403 reads as could-not-measure
+        run: node tools/release/verify-published.mjs --self-test
 
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
