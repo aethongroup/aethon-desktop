@@ -54,8 +54,13 @@ def verdict(text):
             continue                      # another repository: its sha is not ours to pin
         if re.search(r'^\s+ref:', body, re.M):
             continue                      # pinned
-        if re.search(r'#\s*builds-main:', body):
+        m = re.search(r'#\s*builds-main:\s*(\S.*)$', body, re.M)
+        if m and m.group(1).strip():
             continue                      # deliberate, and it says why
+        if re.search(r'#\s*builds-main', body):
+            # A hatch with no reason is a shrug: it silences the check without saying what for.
+            found.append(line)
+            continue
         found.append(line)
     return found
 
@@ -88,6 +93,8 @@ def self_test():
             ('deliberate main', 'name: x\njobs:\n  b:\n    steps:\n      - uses: actions/checkout@v4\n'
              '        # builds-main: nightly drift check, the newest tree is the subject\n'
              '      - run: ./gradlew assembleRelease\n', 0),
+            ('builds-main with no reason', 'name: x\njobs:\n  b:\n    steps:\n      - uses: actions/checkout@v4\n'
+             '        # builds-main\n      - run: ./gradlew assembleRelease\n', 1),
             ('unpinned, ships only', 'name: x\njobs:\n  b:\n    steps:\n      - uses: actions/checkout@v4\n'
              '      - run: gh release upload v1 app.apk\n', 1),
         ]
@@ -104,8 +111,8 @@ def self_test():
             print('self-test: FAILED on %d case(s)' % bad)
             return 1
         print('self-test: all cases behaved - an unpinned build fails, a pinned one passes, a workflow that '
-              'neither builds nor ships is not judged, another repository is not ours to pin, a deliberate '
-              'builds-main says so, and an unpinned ship fails')
+              'neither builds nor ships is not judged, another repository is not ours to pin, a builds-main '
+              'with a reason passes and one without a reason fails, and an unpinned ship fails')
         return 0
     finally:
         import shutil
@@ -120,8 +127,19 @@ def main(argv):
         print('COULD-NOT-RUN: no workflow files were found, so nothing was judged')
         return 3
     found = scan(ROOT)
-    print('build-checkout-pin: %d workflow file(s) read, %d unpinned checkout(s) in workflows that build or ship'
-          % (len(files), len(found)))
+    judged = 0
+    for path in files:
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        if BUILD.search(text) or SHIP.search(text):
+            judged += 1
+    # A workflow that ships by some command this rule does not know is not clean, it is unjudged. Printing
+    # the split every run makes that visible instead of letting it read as a pass.
+    print('build-checkout-pin: %d workflow file(s) read, %d judged as build-or-ship, %d skipped as neither, '
+          '%d unpinned checkout(s) among the judged'
+          % (len(files), judged, len(files) - judged, len(found)))
     for f in found:
         print('FAIL: %s:%d takes a same-repo checkout with no ref, in a workflow that builds or ships'
               % (f['file'], f['line']))
