@@ -803,3 +803,31 @@ out. Deleted on 2026-12-11, with its six assets: `EON-1.12.15-arm64.dmg`, `EON-1
 `EON-1.12.15-amd64.deb`, `EON-1.12.15-x86_64.AppImage`, `EON-1.12.15-mac.sha256`,
 `EON-1.12.15-linux.sha256`. The version is reproducible from its commit if it is ever wanted; the
 ambiguity is not. The 1.12.16 release body already carries the 1.12.15 history in its own words.
+
+## A count written into a string is English-shaped: CORTEX has six of them, and none is wrong yet (11 Dec)
+
+Measured 2026-12-11, from a fleet i18n sweep that reported them as `literal set "#-hour" (2 cells)` and
+`literal set "# days" (2 cells)`.
+
+What they are. The desk app's auditor access-duration select offers `1 hour`, `24 hours`, `3 days` and
+`7 days` as four fixed option labels, and the clock toggle shows `12-hour` or `24-hour`. Six strings, the
+number baked into each one.
+
+Why nothing is wrong today, which is the trap. Because the numbers are fixed, the packs are correct for
+exactly those numbers: ru `24 часа`, pl `24 godziny`, cs `24 hodin`, uk `24 години`, ar `3 أيام` and
+`7 أيام` all read correctly. A sweep that reports the shape is reporting a latent risk, not a bug, and the
+next person to see those lines should know which one it is.
+
+The exact conditions that make it real. Either (1) a number that varies - a duration computed from a
+setting, a lock-screen countdown, a retention window the user picks - or (2) a fifth option added to that
+select. Then the label is wrong in every language whose plural rules have more than two forms, and Arabic
+needs six.
+
+Why it cannot be fixed inside CORTEX. The pack format has no plural mechanism: packs are flat maps from the
+exact English string to one translation, the runtime's only substitution is `{name}` token replacement, and
+no pack in the 98 carries a variant form. An ICU template is therefore a format change for every product,
+not a string change for one, and it is the shared i18n lane's to design. Do not hand-roll a plural helper
+inside the minified desktop bundle, and do not machine-fill 98 packs with six forms.
+
+One thing that looks like the same defect and is not: `12-hour` and `24-hour` are clock-format names, not
+counts. They were swept up with the duration labels because they share the shape.
