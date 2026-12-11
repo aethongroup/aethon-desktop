@@ -416,7 +416,9 @@ jobs:
           echo "probe result held: every one of the attempts installed and none crashed"
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # A release write, not a status read: the installation token's shared budget refused this at
+          # 08:42 with HTTP 403 after every gate had passed, so the release goes out on RELEASE_TOKEN.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           ls -l out
           test -n "$(ls out/*.exe 2>/dev/null)" || { echo "the release would have no Windows installer"; exit 1; }
