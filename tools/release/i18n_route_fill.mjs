@@ -3,6 +3,7 @@ import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
+import { spend } from './ai-spend.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -91,6 +92,11 @@ const onlyKey = opt('key');
 const provFile = opt('provenance');
 const prov = provFile ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
 if (provFile) console.log('provenance: ' + provFile);
+/* No provenance file means no memory: the candidate set is "every value still identical to its English
+   key", so a run without this file pays again for every cell it filled last time, including the ones whose
+   answer legitimately is the English. It is not refused, because a first run has nothing to remember, but
+   it says so loudly and the spend is booked. */
+if (!provFile) console.error('WARNING: no --provenance file, so this run has no memory of what was already filled and will pay for those cells again next run');
 const sourcesFile = opt('sources-file');
 const sourcesByLocale = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : null;
 if (sourcesFile) console.log('sources-file: ' + sourcesFile);
@@ -161,6 +167,14 @@ for (const code of (list.length ? list : codes)) {
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));
+    /* Book the spend at the call site: the account's allowance is shared by every product, and a fill
+       that does not book its own rows is why nobody could say which lane spent the day. Tokens are
+       estimated from the characters when the route does not return a count, and the row says so. */
+    try {
+      const inTok = Math.round(batch.join(' ').length / 4);
+      const outTok = Math.round(((j.results || []).map((x) => String(x.out || '')).join(' ').length) / 4);
+      spend({ product: name.toLowerCase(), route: 'i18n-fill-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: inTok, outTokens: outTok, estimated: true, strings: batch.length, ok: !!(j.results || []).length, refused: !(j.results || []).length, note: j.error || (j.results || [])[0] && (j.results || [])[0].rejected || '' });
+    } catch (e) { /* accounting never breaks the fill */ }
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
@@ -176,6 +190,9 @@ for (const code of (list.length ? list : codes)) {
           body: JSON.stringify({ strings: asked.map((x) => String(x.out)), source: target, target: 'en' }),
         });
         const bj = await br.json().catch(() => ({}));
+        try {
+          spend({ product: name.toLowerCase(), route: 'i18n-proof-' + (route === 'translate' ? 'm2m' : 'instruct'), model: route === 'translate' ? '@cf/meta/m2m100-1.2b' : '@cf/meta/llama-3.1-8b-instruct', inTokens: Math.round(asked.map((x) => String(x.out)).join(' ').length / 4), outTokens: Math.round(((bj.results || []).map((x) => String(x.out || '')).join(' ').length) / 4), estimated: true, strings: asked.length, ok: (bj.results || []).length === asked.length });
+        } catch (e) { /* same */ }
         backs = (bj.results || []).length === asked.length ? bj.results : [];
         if (!backs.length) console.error(`${code}: the back-translation did not come back for ${asked.length} cell(s); they keep their English this batch`);
       }
