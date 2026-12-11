@@ -177,14 +177,23 @@ jobs:
           # where did it actually put the files? The exit code alone cannot tell an install that
           # ignored the folder it was given from one that honoured it, and that difference is the
           # whole question for a deployment tool.
-          $candidates = @($denied, (Join-Path $env:LOCALAPPDATA 'Programs\FERRY'), $env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          # Named places, not a recursive walk: the first version of this recursed through Program
+          # Files and took twelve minutes to answer, which read as the installer hanging when it was
+          # the harness. Every path here is one the installer would actually use.
+          $candidates = @(
+            (Join-Path $denied 'ferry.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\FERRY\ferry.exe'),
+            (Join-Path $env:LOCALAPPDATA 'FERRY\ferry.exe'),
+            (Join-Path $env:ProgramFiles 'FERRY\ferry.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'FERRY\ferry.exe')
+          )
           foreach ($c in $candidates) {
-            if (-not $c -or -not (Test-Path $c)) { continue }
-            $found = Get-ChildItem $c -Recurse -Filter 'ferry.exe' -ErrorAction SilentlyContinue | Select-Object -First 3
-            foreach ($f in $found) { "  ferry.exe found: $($f.FullName) $($f.Length) bytes $($f.LastWriteTime)" }
+            if (-not $c) { continue }
+            "  ferry.exe at ${c}: $([bool](Test-Path $c))"
           }
-          $unins = Get-ChildItem 'C:\Program Files' -Recurse -Filter 'Uninstall*FERRY*' -ErrorAction SilentlyContinue | Select-Object -First 3
-          foreach ($u in $unins) { "  uninstaller: $($u.FullName)" }
+          foreach ($u in @((Join-Path $denied 'Uninstall FERRY.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\FERRY\Uninstall FERRY.exe'))) {
+            if ($u) { "  uninstaller at ${u}: $([bool](Test-Path $u))" }
+          }
           if ($codeDenied -eq '0' -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
             throw "FAIL: it exited 0 and installed nothing - a deployment tool would believe it"
           }

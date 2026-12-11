@@ -70,7 +70,7 @@
       "artifactName": "FERRY-${env.FERRY_BUILD}-win-${arch}.${ext}"
     },
     "nsis": {
-      "include": "build/installer-check.nsh",
+      "include": "./build/installer-check.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
