@@ -39,6 +39,12 @@ fi
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" 2>&1 | tail -1
+# A permission dialog is the platform asking, not the app showing a screen, so it is answered before the
+# launch instead of being taught to the walk: EON's notification prompt sat over both frames of run 18 and
+# one of them was dropped for it. Granting it here keeps the platform's question out of the glass.
+for P in android.permission.POST_NOTIFICATIONS android.permission.RECORD_AUDIO; do
+  adb shell pm grant "$PKG" "$P" >/dev/null 2>&1 || true
+done
 INSTALLED_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
 echo "  installed: ${INSTALLED_VER:-unread}"
 
