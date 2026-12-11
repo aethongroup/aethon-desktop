@@ -1,0 +1,1 @@
+old=dv=5.6.0 fp=7A5285E59A31 new=dv=5.87.1 fp=B656B081387D entriesAfterOld=1 entriesAfterNew=1 markerKept=True setupLanguageFile=es
