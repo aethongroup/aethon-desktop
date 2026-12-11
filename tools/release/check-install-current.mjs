@@ -40,7 +40,24 @@ function readFromAsar(file) {
   const buf = fs.readFileSync(file);
   const headerSize = buf.readUInt32LE(4);
   const jsonStart = buf.indexOf(0x7b, 8);
-  const header = JSON.parse(buf.subarray(jsonStart, 8 + headerSize).toString('utf8'));
+  // The header is a JSON object followed by the pickle's own padding, so JSON.parse over the whole
+  // slice fails with "Unexpected non-whitespace character after JSON" - the first version of this did
+  // exactly that and reported a good package as unreadable. Find where the object ends and parse that.
+  let depth = 0, inStr = false, esc = false, end = -1;
+  for (let i = jsonStart; i < 8 + headerSize; i++) {
+    const c = buf[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === 0x5c) esc = true;
+      else if (c === 0x22) inStr = false;
+      continue;
+    }
+    if (c === 0x22) inStr = true;
+    else if (c === 0x7b || c === 0x5b) depth++;
+    else if (c === 0x7d || c === 0x5d) { depth--; if (depth === 0) { end = i + 1; break; } }
+  }
+  if (end < 0) throw new Error('the asar header has no complete JSON object');
+  const header = JSON.parse(buf.subarray(jsonStart, end).toString('utf8'));
   const base = 8 + headerSize;
   const node = header.files && header.files.renderer && header.files.renderer.files && header.files.renderer.files['index.html'];
   if (!node || node.offset === undefined) return '';
