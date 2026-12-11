@@ -1,0 +1,75 @@
+name: Nur reciter proof
+# The defect (reported 2026-12-11): the shell answered every request for a six-digit mp3 with the
+# bundled file, and the bundled files are named by verse id alone, so whichever reciter was picked the
+# same bundled voice played. The fix answers from the bundle only under the folder it carries.
+#
+# The proof is one choice on a device, so this exists to make that choice cheap: it takes an APK from
+# the build run that made it, boots the emulator the other Android gates use, installs, opens, and runs
+# the reciter proof. It publishes nothing and signs nothing.
+#
+# Exit codes are the proof script's own: 0 the source changed to the chosen reciter, 1 it did not,
+# 3 the page could not be asked or no control names that reciter (COULD-NOT-RUN).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run holding the APK artifact
+        required: true
+        default: '48748178185'
+        type: string
+      reciter:
+        description: Reciter folder to choose (must not be the bundled one)
+        required: true
+        default: MaherAlMuaiqly128kbps
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the APK from the build run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -D dl
+          APK=$(find dl -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to prove"; exit 1; }
+          cp "$APK" candidate.apk
+          echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
+      - name: The identity this proof installs
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v aapt >/dev/null || aapt=$(find "$ANDROID_HOME" -name aapt 2>/dev/null | head -1)
+          aapt dump badging candidate.apk | grep -E "^package:|^launchable-activity:" | head -3
+      - name: Install, open, and choose a reciter that is not the bundled one
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          audio: 'true'
+          script: |
+            set -x
+            adb install -r "$GITHUB_WORKSPACE/candidate.apk"
+            adb shell am start -n com.aethon.nur/.MainActivity
+            sleep 15
+            mkdir -p ev
+            adb exec-out screencap -p > ev/01-opened.png || true
+            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" 2>&1 | tee ev/reciter-proof.txt
+            rc=${PIPESTATUS[0]}
+            adb exec-out screencap -p > ev/02-after-choice.png || true
+            echo "reciter-proof exit $rc"
+            exit $rc
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-reciter-proof
+          path: ev
+          if-no-files-found: error
