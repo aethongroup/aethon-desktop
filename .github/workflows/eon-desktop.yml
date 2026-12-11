@@ -70,6 +70,11 @@ jobs:
   release:
     needs: guard
     uses: ./.github/workflows/desktop-release.yml
+    # The shared publish path writes a tag and a release with RELEASE_TOKEN: the installation token may
+    # only write a ref at the current tip of a branch, which a long build has usually left behind. A
+    # reusable workflow does not inherit secrets unless the caller says so, and without it the token is
+    # empty - which surfaced as a 401 on the tag read, not as a missing secret.
+    secrets: inherit
     with:
       product: EON
       slug: eon
