@@ -746,6 +746,16 @@ jobs:
       # it read Android's "isn't responding" dialog as a page and tapped that dialog's "Close app" button,
       # which killed the app mid-run. The planted dumps below include every one of those shapes, and the
       # ANR cases have to come back with Wait or with nothing - never with Close app.
+      # The theme row went red on 48707002098 for a page that had restored its theme: a hardcoded grey
+      # threshold disagreed with the dark grey the same crop had read a moment earlier. The verdict now
+      # reads the app's own state first and the pixels as corroboration, and this runs the planted cases
+      # before the emulator - including the one that matters, a build that comes back light, which must
+      # still fail. A row that has only ever been seen to pass has not been shown to be able to fail.
+      - name: The theme persistence row can go red on a build that does not persist
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/theme-persist-selftest.sh
       - name: The chooser opens a card, answers a not-responding dialog with Wait, and never taps a way out
         shell: bash
         run: |

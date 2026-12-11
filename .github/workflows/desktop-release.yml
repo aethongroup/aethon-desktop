@@ -899,6 +899,22 @@ jobs:
             echo "      reaches an installed app through its own update path. $TAG publishes with the shell its"
             echo "      own assets carry, which the check above proved the note names."
           fi
+          # The package's own credit, read out of the built package rather than out of the source it
+          # came from, and in front of the publish rather than after it. On 11 December this check did
+          # not exist anywhere: the Al-Hayat 2.6.12 package passed every check in this job - its body
+          # agreed with its assets and with the site - and still carried "Published by DATUM" inside
+          # its privacy screen, because that page is the site's and nobody opened the package. It was
+          # found by hand, in front of a publish a person then had to stop.
+          #
+          # The order is the fix, not the flag. Three lanes hit the same shape in one night: FORGE's
+          # mac leg published its dmgs and failed a build-number check eight minutes later, the
+          # Al-Hayat deploy reported red about a probe that finished after the deploy had succeeded,
+          # and this one. In all three the check sat on the wrong side of the irreversible step.
+          CREDIT_DEB=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | endswith(".deb")) | .name' | head -1)
+          [ -n "$CREDIT_DEB" ] || { echo "FAIL: $TAG carries no .deb, so the package's own credit was not read - nothing publishes on a check that did not run"; exit 1; }
+          rm -rf pkg-credit && mkdir -p pkg-credit
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$CREDIT_DEB" --dir pkg-credit --clobber
+          node tools/release/read-package-credit.mjs --deb "pkg-credit/$CREDIT_DEB" --credit "${CREDIT:-none}"
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0

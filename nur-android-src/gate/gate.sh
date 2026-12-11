@@ -1201,15 +1201,21 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
     sleep 8
     shot ev/theme-after-relaunch.png
     MR=$(mean_grey ev/theme-after-relaunch.png "$CROP")
-    if [ -z "$MR" ]; then
-      echo "    NOT MEASURED: the relaunch screenshot could not be read, so persistence was not measured"
-    elif [ -z "$DARK_BEFORE" ]; then
+    TA=$(page_theme)
+    if [ -z "$DARK_BEFORE" ]; then
       echo "    NOT MEASURED: the page was not dark before the relaunch (page said '${TD:-nothing}', mean grey ${MDB:-unread}), so whether a dark choice survives was not measured"
-    elif [ "$MR" -lt 110 ]; then
-      echo "    PASS: the theme survived a relaunch (mean grey $MR after the kill)"
     else
-      echo "    FAIL: the theme was dark before the relaunch and the page came back at mean grey $MR"
-      fail "the theme does not survive a relaunch"
+      # The verdict is its own file so it can be tested without an emulator, and so the case that
+      # proves it can go red - a build that comes back light - is a case rather than a hope:
+      # theme-persist-selftest.sh. It went red on 48707002098 for a page that had restored its theme,
+      # because a hardcoded 110 disagreed with the 139 the same crop had read while it was dark.
+      VOUT=$(bash nur-android-src/gate/theme-persist-verdict.sh "$TA" "$MR" "${MDB:-}") && VRC=0 || VRC=$?
+      printf '    %s\n' "$VOUT"
+      case $VRC in
+        0) ;;
+        3) ;;
+        *) fail "the theme does not survive a relaunch" ;;
+      esac
     fi
     # Leave the app the way it was found: tap back towards the opening reading.
     for i in 1 2 3; do
