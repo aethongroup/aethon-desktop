@@ -56,6 +56,7 @@ Usage:
 """
 import datetime
 import json
+import glob
 import os
 import re
 import shlex
@@ -66,7 +67,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import findings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'workflow-hygiene.yml')
+# The hygiene family, not one file. A gate added to workflow-hygiene-push.yml is still a gate this check
+# is about, and a lint that names one file stops covering a sibling the day the sibling appears.
+WORKFLOWS = sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', 'workflow-hygiene*.yml')))
 FIXTURES = os.path.join(ROOT, 'tools', 'ci', 'finding-fixtures.json')
 INVOCATION = re.compile(r'gate-vs-base\.py\s+(\S+)\s+(.+)$')
 
@@ -85,14 +88,23 @@ def load_fixtures(path=None):
 
 
 def invocations():
-    """Every (label, command) the workflow runs through gate-vs-base, in file order."""
+    """Every (label, command) the hygiene family runs through gate-vs-base, in file order."""
     out = []
-    text = open(WORKFLOW, encoding='utf-8').read()
-    for raw in text.splitlines():
-        m = INVOCATION.search(raw.strip())
-        if m:
-            out.append((m.group(1), m.group(2).strip()))
+    for wf in WORKFLOWS:
+        try:
+            text = open(wf, encoding='utf-8').read()
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            m = INVOCATION.search(raw.strip())
+            if m:
+                out.append((m.group(1), m.group(2).strip()))
     return out
+
+
+def family_read():
+    """The files that were read, so a run says what it covered rather than implying it covered all."""
+    return [os.path.relpath(wf, ROOT) for wf in WORKFLOWS if os.path.exists(wf)]
 
 
 def run_gate(cmd, timeout=180):
@@ -296,4 +308,5 @@ if __name__ == '__main__':
         sys.exit(self_test())
     if '--record-fixtures' in sys.argv:
         sys.exit(record(invocations()))
+    print('linted %d hygiene workflow file(s): %s' % (len(family_read()), ', '.join(family_read()) or 'none'))
     sys.exit(judge(invocations()))

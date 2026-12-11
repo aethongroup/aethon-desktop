@@ -25,6 +25,7 @@ Usage:
   python3 tools/ci/lint-red-says-why.py --self-test # prove the check still catches a planted case
 """
 import ast
+import glob
 import os
 import re
 import sys
@@ -32,7 +33,10 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-WORKFLOW = os.path.join(ROOT, '.github/workflows/workflow-hygiene.yml')
+# The hygiene family, not one file: on 2026-12-11 the push path became workflow-hygiene-push.yml, and a
+# lint that names one file silently stops covering a file it never named. Globbed, and the glob is
+# reported on every run so a new sibling is visible the moment it appears.
+WORKFLOWS = sorted(glob.glob(os.path.join(ROOT, '.github/workflows/workflow-hygiene*.yml')))
 JS_WINDOW = 15
 
 PY_REF = re.compile(r'\bpython3\s+(tools/ci/[A-Za-z0-9_.-]+\.py)')
@@ -40,21 +44,26 @@ JS_REF = re.compile(r'\bnode\s+((?:tools|tests)/[A-Za-z0-9_./-]+\.(?:mjs|js))')
 
 
 def gates():
-    """The gate scripts this workflow runs, in the order the workflow names them."""
-    try:
-        text = open(WORKFLOW, encoding='utf-8').read()
-    except OSError:
-        return None
+    """The gate scripts the hygiene family runs, in file order, and the files that were read."""
+    if not WORKFLOWS:
+        return None, []
     seen = []
-    for m in PY_REF.finditer(text):
-        seen.append(m.group(1))
-    for m in JS_REF.finditer(text):
-        seen.append(m.group(1))
+    read = []
+    for wf in WORKFLOWS:
+        try:
+            text = open(wf, encoding='utf-8').read()
+        except OSError:
+            continue
+        read.append(os.path.relpath(wf, ROOT))
+        for m in PY_REF.finditer(text):
+            seen.append(m.group(1))
+        for m in JS_REF.finditer(text):
+            seen.append(m.group(1))
     out = []
     for rel in seen:
         if rel not in out:
             out.append(rel)
-    return out
+    return out, read
 
 
 def _const_text(node):
@@ -190,11 +199,11 @@ def self_test():
 def main(argv):
     if '--self-test' in argv:
         return self_test()
-    rels = gates()
+    rels, read = gates()
     if rels is None:
-        print('REFUSED: %s could not be read, so the set of gates is unknown'
-              % os.path.relpath(WORKFLOW, ROOT))
+        print('REFUSED: no workflow-hygiene*.yml could be read, so the set of gates is unknown')
         return 3
+    print('linted %d hygiene workflow file(s): %s' % (len(read), ', '.join(read) or 'none'))
     if not rels:
         print('REFUSED: the workflow names no gate script, so this check would report on nothing')
         return 3
