@@ -165,6 +165,14 @@ jobs:
         run: python3 tools/ci/lint-shell-declarations.py --self-test
       - name: Every bash body on a Windows-capable job declares its shell
         run: python3 tools/ci/lint-shell-declarations.py
+      # A # inside a line-continued command is not a comment on the next line: bash removes the
+      # backslash-newline first, so the # comments out the rest of the command. That killed the publish
+      # step of three products on 2026-12-11 with no output at all. The lint has to be able to fail, so
+      # its planted case runs first and the sweep runs second.
+      - name: The continuation lint still catches a planted case
+        run: python3 tools/ci/lint-continuation-comments.py --self-test
+      - name: No line continuation carries a comment inside the command
+        run: python3 tools/ci/lint-continuation-comments.py $(ls .github/workflows/*.yml) $(find tools gate-common -name '*.sh')
 
   emulator-drift:
     # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an

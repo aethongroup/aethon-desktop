@@ -132,13 +132,28 @@ judge_guard() {  # judge_guard <current> <previous-or-empty>; 0 allowed, 1 refus
 }
 guard() { judge_guard "$1" "$2"; local rc=$?; case $rc in 0) exit "$GATE_PASS";; 3) exit "$GATE_COULD_NOT_RUN";; *) exit "$GATE_FAIL";; esac; }
 
+payload_prefix() {  # payload_prefix <tag> - the release prefix the tag's payload line shares
+  local tag=$1
+  case "$tag" in
+    *-payload-*) printf '%s' "${tag%%-payload-*}-payload-" ;;
+    *) printf '' ;;
+  esac
+}
+
 previous_tag() {  # previous_tag <before-tag> <repo>: the newest payload release older than this one
   local before=$1 repo=$2 prefix list
   command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh here, so the release before this one could not be looked up"; return 3; }
   command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq here, so the release list could not be read"; return 3; }
-  # The prefix comes from the tag itself (prism-payload-v156 -> prism-payload-, lucide-payload-v879 ->
-  # lucide-payload-), so no product name is spelled here and a product that renames its counter still works.
-  prefix=$(printf '%s' "$before" | sed 's/-v[0-9]*$//')-
+  # The prefix comes from the tag's own product marker, not from stripping a digit counter. A tag's suffix
+  # is not always digits: cortex-payload-v36eb794 and forge-payload-vab8b440-aa674720 both name a commit,
+  # and `sed 's/-v[0-9]*$//'` leaves those tags untouched - so the prefix became the whole tag, no release
+  # starts with it, the "no previous payload release" branch was taken and the guard PASSED having compared
+  # nothing. CORTEX 48727587922 and FORGE 48727621056 both passed it that way on 2026-12-11, in exactly the
+  # two lanes whose payload could then move under a version an installed phone already had.
+  prefix=$(payload_prefix "$before")
+  case "$prefix" in
+    '') echo "COULD-NOT-RUN: $before carries no -payload- marker, so the payload line it belongs to cannot be named and no previous release can be looked up"; return 3 ;;
+  esac
   gh api --paginate "repos/$repo/releases?per_page=100" > /tmp/.pp-rel.json 2>/dev/null \
     || { echo "COULD-NOT-RUN: the release list could not be read, so the previous payload is unknown"; return 3; }
   jq -e . /tmp/.pp-rel.json >/dev/null 2>&1 || { echo "COULD-NOT-RUN: the release list did not come back as JSON"; return 3; }
@@ -167,6 +182,17 @@ self_test() {
   mk payloadonly 1.0.114 vf5d4a97 d116 bbb   # payload moved, version did not: the refusal
   mk backwards 1.0.112 vf5d4a97 d116 bbb     # a downgrade with the payload: refused unless declared
   jq '. + {rollback:"the 1.0.116 build does not start on the 1.0.113 launcher"}' "$d/backwards.json" > "$d/backwards-declared.json"
+  # The prefix, on the shapes actually in use. The third and fourth are the ones that made the guard pass
+  # having compared nothing: a commit hash and a commit hash plus a second suffix are not digits.
+  local pair got want
+  for pair in "prism-payload-v156:prism-payload-" "lucide-payload-v889:lucide-payload-" \
+              "cortex-payload-v36eb794:cortex-payload-" "forge-payload-vab8b440-aa674720:forge-payload-"; do
+    got=$(payload_prefix "${pair%%:*}"); want=${pair#*:}
+    [ "$got" = "$want" ] || { echo "self-test FAILED: payload_prefix ${pair%%:*} gave '$got' and the payload line is '$want'"; fails=$((fails+1)); }
+  done
+  # A tag with no marker cannot name its line, and saying so is the only honest answer: the old code
+  # returned the whole tag as the prefix, which then matched nothing and read as "nothing to compare".
+  got=$(payload_prefix "something-else-v7"); [ -z "$got" ] || { echo "self-test FAILED: a tag with no -payload- marker produced the prefix '$got'"; fails=$((fails+1)); }
   judge_guard "$d/same.json" "$d/prev.json" >/dev/null; rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a re-run of the same bytes was refused (rc=$rc)"; fails=$((fails+1)); }
   judge_guard "$d/versonly.json" "$d/prev.json" >/dev/null; rc=$?

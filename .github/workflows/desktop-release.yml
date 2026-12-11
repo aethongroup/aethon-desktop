@@ -334,6 +334,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
+          # exited 1 having printed nothing at all, and the log could not say which command did it. This
+          # prints the command and the line, then exits with the same code.
+          trap 'rc=$?; echo "FAIL: this step exited $rc on line $LINENO while running: $BASH_COMMAND"; exit $rc' ERR
           cd work/app/dist
           sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
@@ -592,6 +596,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
+          # exited 1 having printed nothing at all, and the log could not say which command did it. This
+          # prints the command and the line, then exits with the same code.
+          trap 'rc=$?; echo "FAIL: this step exited $rc on line $LINENO while running: $BASH_COMMAND"; exit $rc' ERR
           cd work/app/dist
           # The machine and the commit travel with the hash, in their own file. They were a comment line
           # inside the .sha256 first, and two readers of a sidecar disagreed with it: the publisher looked
@@ -820,6 +828,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
+          # exited 1 having printed nothing at all, and the log could not say which command did it. This
+          # prints the command and the line, then exits with the same code.
+          trap 'rc=$?; echo "FAIL: this step exited $rc on line $LINENO while running: $BASH_COMMAND"; exit $rc' ERR
           cd work/app/dist
           sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
@@ -910,6 +922,10 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -e
+          # A step that can exit without a word is a red nobody can act on. On 2026-12-11 this step
+          # exited 1 having printed nothing at all, and the log could not say which command did it. This
+          # prints the command and the line, then exits with the same code.
+          trap 'rc=$?; echo "FAIL: this step exited $rc on line $LINENO while running: $BASH_COMMAND"; exit $rc' ERR
           # A platform may be declared missing, and only the one this note has a sentence for. Anything
           # else in this input is a mistake, and a mistake here is what turns "a platform that did not
           # publish is not a release" into a release that quietly lacks one.
