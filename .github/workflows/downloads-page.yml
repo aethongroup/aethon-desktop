@@ -474,14 +474,41 @@ jobs:
           if [ "$n" != "" ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
             echo "a newer generation is on its way, not deploying: run(s) ${n} are newer than ${GITHUB_RUN_ID} and queued or running"
+            # A green run that did not deploy reads, in the run list, exactly like one that did. On
+            # 2026-12-11 that cost an hour: 48679656777 went green at 00:13:36 having deliberately
+            # skipped its deploy, the edge kept serving the 00:05:18 generation (built before the
+            # 1.12.17 APK existed), and the only thing that said so was a line in a step log. The
+            # annotation is what a person sees, and it names the run expected to deploy this feed, so a
+            # deferral chain that ends in a failure has a last link somebody can follow.
+            echo "::warning::NOT DEPLOYED: this generation is valid, but run(s) ${n} are newer and still moving, so this run yielded. The edge serves ${live:-an unreadable build.json}."
+            {
+              echo "### Not deployed"
+              echo ""
+              echo "This generation is valid and was **not** published: newer run(s) ${n} are queued or running and this run yielded to them."
+              echo ""
+              echo "The edge currently serves generation \`${live:-unreadable}\`."
+            } >> "$GITHUB_STEP_SUMMARY"
           elif [ "$landed" -gt 0 ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
             echo "a newer generation is already on the edge, not deploying: ${live}"
+            echo "::notice::NOT DEPLOYED: a newer generation is already live (${live}); this run had nothing to add."
           else
             echo "deployed=yes" >> "$GITHUB_OUTPUT"
             echo "this is the newest generation and the edge is not serving anything newer: deploying"
           fi
 
+      - name: What the edge serves when this run did not deploy
+        if: ${{ steps.newer.outputs.deployed == 'no' }}
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -euo pipefail
+          # Read the edge back rather than trusting the deferral: the run this one yielded to is the
+          # claim, and the edge is the fact. Printed, never asserted - a deferral is not a failure - so a
+          # person reading a green run can see which generation is actually being served.
+          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null || true)
+          echo "the edge serves: ${live:-unreadable}"
+          test -n "$live" || { echo "::warning::the edge's build.json could not be read, so what is deployed right now is unknown"; }
       - name: Deploy to the datum-dl Pages project
         if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         env:
