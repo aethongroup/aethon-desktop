@@ -27,7 +27,12 @@ window.LUCID_SRC = ["New chat", "All", "No chats yet. Start one.", "Offline: you
  "Restored — reloading",
  "Save audio",
  "Saved to codes",
- "code"];
+ "code",
+ /* The folder row. Added 2026-12-12 for a finished feature that needed slots in every pack. */
+ "New folder",
+ "Folder name",
+ "Delete folder",
+ "Undo"];
 window.LUCID_RTL = ['ar','ar-EG','ar-SA','fa-IR','he-IL','ur-PK','ps-AF','sd-PK','ug-CN'];
 
 /* Which languages have a real pack on disk. The picker reads this instead of asking the DOM: a pack

@@ -329,5 +329,8 @@ window.LUCIDTR["ar"] = {
   "Preparing…": "جارٍ التحضير…",
   "Audio saved ✓": "تم حفظ الصوت ✓",
   "Save audio": "حفظ الصوت",
- "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني."
+ "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
+ "New folder": "مجلد جديد",
+ "Folder name": "اسم المجلد",
+ "Delete folder": "حذف المجلد"
 };
