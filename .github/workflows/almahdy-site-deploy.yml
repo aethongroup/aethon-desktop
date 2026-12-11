@@ -13,8 +13,16 @@ name: Deploy the Mahdy site to Pages
 # run whose build is consistent with what the store serves promotes it, and a promotion follows the
 # same proof the local deploy did (content guard, then the API answers as an API).
 on:
+  # Not every push: on 11 Dec four other lanes pushed to main every 20 to 30 seconds and each push
+  # queued a run here, so no run ever finished (48774727890, 48774831408, 48774852642, 48775030800 all
+  # cancelled). Those pushes have nothing to do with the site, whose source is a different repository.
+  # So: a push that touches this workflow proves the trigger, a dispatch deploys now, and the schedule
+  # picks up a site change within six hours without anyone remembering to.
   push:
-    branches: [main]
+    paths:
+      - '.github/workflows/almahdy-site-deploy.yml'
+  schedule:
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       site_ref:
