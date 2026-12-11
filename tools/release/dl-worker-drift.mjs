@@ -17,6 +17,11 @@
  * Exit: 0 when the deployed worker matches the repo and every recent release classifies, 1 otherwise.
  */
 import fs from 'node:fs';
+/* One decision, read in both places. This check used to keep its own copy of the retired families, which
+   is how declaring FERRY unrouted in the generator left this check red: the same fact written twice, and
+   one of the copies stale. The lists live in datum-dl-worker/tag-families.mjs and are imported here. */
+const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } =
+  await import(new URL('./datum-dl-worker/tag-families.mjs', import.meta.url).href);
 
 const ACCOUNT = process.env.CF_ACCOUNT || '958e5017e0e74e6858938ea978382ae9';
 const TOKEN = process.env.CF_API_TOKEN;
@@ -170,19 +175,27 @@ if (!LIVE_ONLY) {
   /* Tags that are deliberately not download routes. Each one has a reason, and a tag only gets in
    * here by matching the shape, so a new kind of tag is still reported until someone decides about it. */
   const NOT_A_ROUTE = [
-    [/-payload-v[0-9a-z]+$/, 'build payload bundle consumed by the app, not a download route'],
+    /* Payload bundles, as they are actually named today: {product}-payload-v<version>[-<hash>], e.g.
+       forge-payload-v1.0.31 and forge-payload-vab8b440-aa674720. The old rule was /-payload-v[0-9a-z]+$/,
+       written when payload tags carried no dots and no second hash segment; the naming moved to
+       {tag}-{hash} and to dotted versions and the rule kept matching its old subject, so five real payload
+       releases read as unclassifiable and this check was red on every run from about 06:22Z. Written
+       against the shape being produced now - a digit-or-letter first character, then anything word-like,
+       dotted or hyphenated to the end - and it will drift again: when it does, read the tag that failed
+       and write the rule against that. */
+    [/-payload-v[\w][\w.-]*$/, 'build payload bundle consumed by the app, not a download route'],
+    /* The update channel manifest for STASH builds that were shipped to him directly. It carries
+       update.json and no installer, so no /dl or /latest route can serve it and none should. */
+    [/^stash-channel$/, 'STASH: the update-channel manifest for builds shipped to him directly, not a download route (instinct-ci, 2026-12-11)'],
     [/-android-store-v[\d.]+$/, 'store build, deliberately never offered as an update (AppGallery 3.9)'],
     // Classified in writing, not by omission: a release that is deliberately not routed says so here,
     // with who decided and when, so the check keeps failing for everything nobody has classified.
     [/^stash-android-v/, 'STASH: built and shipped to him directly, not on the public site until he says so (main, 2026-12-09)'],
-    // Retired families. These carry real installers and always will, but nothing resolves them and
-    // nothing should: the router's own RETIRED_TAG_FAMILIES says the same thing, and until now this
-    // check did not know that list existed, so it reported 54 deliberate pieces of history as
-    // unclassified releases and reddened every run of the watch (run 48281571539).
-    [/^v\d+\.\d+\.\d+$/, 'the AETHON-branded desktop packages from before the products were named (retired, main 2026-12-09)'],
-    [/^aethon(-hub)?-v/, 'AETHON hub and desktop tags from before the DATUM rename (retired)'],
-    [/^omniverse-desktop-v/, 'CORTEX desktop tags from before the cortex-desktop-v rename (retired)'],
-    [/^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, 'bare product-v tags from before the platform was part of the tag (retired)'],
+    // Retired families and families that ship with no route yet, read from the one list the generator
+    // uses rather than copied here. The retired half is history that will never be served; the unrouted
+    // half is a live product waiting on a decision, and each entry carries its own reason.
+    ...RETIRED_TAG_FAMILIES.map((f) => [f.match, f.why + ' (retired)']),
+    ...UNROUTED_TAG_FAMILIES.map((f) => [f.match, f.why]),
     // Artifacts that were never product releases in the first place.
     [/^packs-/, 'a pack bundle the app downloads, not a product release'],
     [/^setup-kit-/, 'an internal setup kit, not a product'],
