@@ -40,8 +40,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 JS = r"""
 (function(){
+  /* Wider than the obvious tags on purpose: this page builds most of its interface in script, so a
+     control is often a div with a handler or a class rather than a <button>. Every extra selector
+     makes the row stricter - more strings have to be free of Arabic - never looser. */
   var sel = 'button, a, select, option, label, [role=button], [role=tab], [role=menuitem], ' +
-            '[role=link], [role=option], input[placeholder], h1, h2, h3, nav, header, footer, summary';
+            '[role=link], [role=option], input[placeholder], h1, h2, h3, nav, header, footer, summary, ' +
+            '[onclick], [data-i18n], .btn, [class*="btn"], [class*="tab"], [class*="chip"], ' +
+            '[class*="menu"], [class*="label"]';
   var seen = [];
   var els = document.querySelectorAll(sel);
   for (var i = 0; i < els.length; i++) {
