@@ -31,21 +31,27 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# alhayat-web-2.6.7, and the evidence behind these three numbers, because a pin without it is just a
+# alhayat-web-2.6.8, and the evidence behind these three numbers, because a pin without it is just a
 # number someone typed:
-#   The five link contracts passed on this cut, measured against the live alias at 03:19 EET on
+#   The five link contracts passed on this cut, run by hand against the live alias at 03:39 EET on
 #   11 December, with the page hashed immediately before and again immediately after the run and
 #   identical both times - so the version tested is the version served:
 #   SHARE ASSERT OK, OLDFORMAT ASSERT OK, COLD ASSERT OK, REVOKED ASSERT OK, CANCEL WRITER OK.
-#   Independently re-measured here at 03:20 EET: https://alhayat-789.pages.dev/ answered HTTP 200,
-#   883,973 bytes, sha256 aad8ef6839478660f6062889db80813837b2b2ff9c1a7a825816bf432cc9ec84, and the
-#   page's own stamp reads alhayat-web-2.6.7 - the three values below, all three of them.
-# The previous pin was alhayat-web-2.6.2 (850,746 bytes, b88248de...). It was correct for its cut and
-# the fetcher refused 2.6.6 and 2.6.7 against it, which is the guard working: the site moved on and
-# the pin did not, so a build would have packaged a page nobody had tested.
-PINNED_SHA256 = 'aad8ef6839478660f6062889db80813837b2b2ff9c1a7a825816bf432cc9ec84'
-PINNED_BYTES = 883973
-PINNED_STAMP = 'alhayat-web-2.6.7'
+#   Contract 5 is a writer-reader consistency check inside the same build, not an independent
+#   implementation of the hash, and the recorder's limit line says so.
+#   Independently re-measured here at 03:40 EET: https://alhayat-789.pages.dev/ answered HTTP 200,
+#   897,099 bytes, sha256 507183a5746f6d2e5e20918eb40bac4a01e38ad12c6a8665392298274adb0b50, and the
+#   page's own stamp reads alhayat-web-2.6.8 - the three values below, all three of them.
+# The order was not honest even though the pin is: the site was deployed at 03:37 and the contracts
+# ran at 03:39, so for about a minute this cut was live before anything had measured it. The lane
+# said so rather than smoothing it, and this note keeps it visible: the next cut should measure on a
+# preview URL and deploy only after the contracts pass.
+# The previous pin was alhayat-web-2.6.7 (883,973 bytes, aad8ef68...), correct for its cut. The
+# fetcher then refused this cut against it, which is the guard working: the site moved on and the pin
+# did not, so a build would have packaged a page nobody had tested.
+PINNED_SHA256 = '507183a5746f6d2e5e20918eb40bac4a01e38ad12c6a8665392298274adb0b50'
+PINNED_BYTES = 897099
+PINNED_STAMP = 'alhayat-web-2.6.8'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
@@ -54,6 +60,44 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
 def fail(msg):
     print('FAIL: ' + msg)
     sys.exit(1)
+
+
+# A reference is a file the page's markup points at. The page also carries script text that holds
+# sample markup on purpose: the Word course teaches what a link and a picture are by showing
+# "<a href=\"العنوان\">نص</a>" and "<img src=\"مكان الصورة\" alt=\"وصف\">" as the lesson's own text.
+# alhayat-web-2.6.8 shipped that lesson, and a regex over the whole page read five samples as files
+# the package needs, refusing a cut whose real references were three and all of them present. Script
+# bodies are removed before references are read; the opening tag is kept, so <script src="..."> still
+# counts. What this gives up: an asset that only script code ever names (new Image().src = '...') is no
+# longer packaged on the strength of that string. A file a student can reach is reached through
+# markup, so the trade is the right way round - and the run prints both counts, so a green says what
+# it looked at instead of only that it looked. What the sweep counts is the page plus what its markup
+# points at: build-identity.json is this fetcher's own record, written after the list, and is never
+# one of the files it goes looking for. A gate that counted it read the fetcher's own output as a
+# missing asset and made a 5 out of a 4.
+SCRIPT_BODY = re.compile(r'(?is)(<script\b[^>]*>).*?(</script\s*>)')
+
+
+def _paths(text, site):
+    out = set()
+    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
+        u = m.group(1).strip()
+        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
+            continue
+        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
+        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
+            continue
+        if not p.path or p.path == '/':
+            continue
+        out.add(p.path)
+    return out
+
+
+def references(text, site):
+    """(paths the markup points at, paths that only appear inside script text)."""
+    markup = SCRIPT_BODY.sub(r'\1\2', text)
+    in_markup = _paths(markup, site)
+    return sorted(in_markup), sorted(_paths(text, site) - in_markup)
 
 
 def get(url, timeout=30):
@@ -93,17 +137,10 @@ def main():
         fail('the served page says it is %r, the pin expects %r' % (stamp, PINNED_STAMP))
 
     text = page.decode('utf-8', 'replace')
-    refs = set()
-    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
-        u = m.group(1).strip()
-        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
-            continue
-        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
-        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
-            continue
-        if not p.path or p.path == '/':
-            continue
-        refs.add(p.path)
+    refs, skipped = references(text, site)
+    print('references: %d from markup, %d skipped inside script text' % (len(refs), len(skipped)))
+    for p in skipped:
+        print('  skipped %-40s inside script text, not markup' % p)
 
     files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
     open(os.path.join(dest, 'index.html'), 'wb').write(page)
