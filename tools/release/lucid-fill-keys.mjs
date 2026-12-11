@@ -32,6 +32,9 @@ const CODE_MAP = Object.fromEntries((opt('code-map', '') || '').split(',').filte
   .map(pair => { const [from, to] = pair.split(':'); return [from.trim(), to.trim()]; }));
 const DRY = has('dry-run');
 const REPAIR = has('repair-names');
+/* A cell whose name cannot be restored is not left holding a translated product name: the English source
+   is the honest value, and the rule is that a wrong string is worse than an English one. */
+const FALLBACK = has('fallback-english');
 const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
@@ -175,6 +178,7 @@ for (const f of files) {
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
   if (REPAIR) {
     let src = p.src, wrote = 0;
+    if (FALLBACK) for (const k of missing) if (!got.has(k)) got.set(k, k);   /* the English key is the value */
     for (const [k, v] of got) { const next = replaceValue(src, k, v); if (next) { src = next; wrote++; } }
     if (wrote) { fs.writeFileSync(p.file, src); done += wrote; console.log('fix   ' + code.padEnd(6) + wrote + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70)); }
     continue;
