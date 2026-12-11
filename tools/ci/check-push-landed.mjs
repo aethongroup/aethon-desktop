@@ -22,7 +22,10 @@
  * exit 1  a verdict: these paths did not land, named one per line
  * exit 3  could not check: not a git work tree, no such commit, or no parent to compare against
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
 const flag = (name) => {
@@ -40,6 +43,56 @@ const unchanged = [];
     i++;
   }
 }
+
+/* Four cases in a throwaway repository, run through this same file as a subprocess, so the self-test proves the
+   program and not a copy of its logic. A guard whose only known behaviour is "quiet on a good push" has not
+   been shown able to fail, and this one exists precisely to notice that something else went quiet. */
+function selfTest() {
+  const dir = mkdtempSync(join(tmpdir(), 'push-landed-'));
+  const git = (args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+  const self = process.argv[1];
+  let bad = 0;
+  const ok = (cond, msg) => { console.log((cond ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + msg); if (!cond) bad++; };
+  try {
+    git(['init', '-q']);
+    git(['config', 'user.email', 'self-test@example.com']);
+    git(['config', 'user.name', 'self-test']);
+    writeFileSync(join(dir, 'changed.txt'), 'one\n');
+    writeFileSync(join(dir, 'root.txt'), 'root\n');
+    git(['add', 'changed.txt', 'root.txt']);
+    git(['commit', '-q', '-m', 'parent']);
+    writeFileSync(join(dir, 'changed.txt'), 'two\n');
+    git(['add', 'changed.txt']);
+    git(['commit', '-q', '-m', 'change']);
+    const run = (args) => spawnSync(process.execPath, [self, ...args], { cwd: dir, encoding: 'utf8' });
+
+    const c1 = run(['changed.txt']);
+    ok(c1.status === 0 && /push landed/.test(c1.stdout), 'a path in the commit that differs from its parent exits 0');
+
+    const c2 = run(['never-added.txt']);
+    ok(c2.status === 1 && /not in .* at all/.test(c2.stdout) && /skip-worktree/.test(c2.stdout),
+      'a path the add never staged exits 1, says it is not in the commit, and names skip-worktree as the likely cause');
+
+    // root.txt was added in the parent commit and untouched since, so at HEAD it is present and identical
+    // to HEAD~1: the re-recorded-push case. (changed.txt at HEAD~1 was its own addition, so it differs there.)
+    const c3 = run(['root.txt']);
+    ok(c3.status === 1 && /identical to the parent/.test(c3.stdout),
+      'a path present but unchanged from its parent exits 1, as a re-recorded push');
+
+    const root = spawnSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim().split('\n').pop();
+    const c4 = run(['--commit', root, 'root.txt']);
+    ok(c4.status === 3 && /COULD-NOT-RUN/.test(c4.stdout),
+      'a commit with no parent exits 3, because "did it change" has nothing to compare against');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (bad) { console.log(`self-test: ${bad} case(s) failed`); process.exit(1); }
+  console.log('self-test: 4 cases, exit 0, 1 and 3 all reachable');
+  process.exit(0);
+}
+
+if (process.argv.includes('--self-test')) selfTest();
+
 if (!paths.length && !unchanged.length) {
   console.error('usage: check-push-landed.mjs [--commit <sha>] <path> [<path> ...] [--expect-unchanged <path> ...]');
   process.exit(2);
@@ -74,7 +127,10 @@ for (const p of paths) {
     exists = false;
   }
   if (!exists) {
-    console.log(`FAIL: ${p} is not in ${short} at all - the add matched nothing (sparse-checkout, a wrong path, or .gitignore)`);
+    console.log(`FAIL: ${p} is not in ${short} at all - the add matched nothing. Most often that is skip-worktree: a path
+      outside a sparse cone is marked SKIP_WORKTREE, git ignores the working-tree change, and "git add --sparse" alone
+      does not clear it - run "git update-index --no-skip-worktree ${p}" first. Otherwise it is a wrong path or a
+      .gitignore.`);
     failed++;
     continue;
   }
