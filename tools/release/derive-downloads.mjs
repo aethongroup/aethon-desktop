@@ -1830,6 +1830,9 @@ const droppedFields = [];
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
 const droppedHeld = [];
+// Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
+// droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
+const droppedResolved = [];
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -1868,6 +1871,35 @@ if (previousFeed && previousFeed.products) {
         // file missing, and it is gone the first time a run finds the row good again. Its absence is the
         // row saying "fresh", which is the whole point of the mark, so it is not a dropped field.
         if (field === 'stale') continue;
+        // `disagreement` is a note that the router and the release list named different tags on this
+        // route. It is written only by the generation that saw them disagree; once the router catches
+        // up there is nothing left to describe, and the absence is the row saying "no longer
+        // disagreeing" - the same shape as `held` below, which this file already accepts. Measured
+        // 2026-12-11: the feed generated at 14:29:08Z carried one on alhayat/{linux,linux-deb,mac,
+        // mac-intel} (router alhayat-desktop-v2.6.13, feed alhayat-desktop-v2.6.14, first_seen
+        // 14:20:41Z). By 14:47 the router answered 2.6.14 on all four, the generation wrote no note,
+        // and this guard stopped every downloads-page deploy in the org.
+        //
+        // All three conditions or it is still a drop: the previous row carried the note, this
+        // generation computed none for the route (the loop's own `field in nextRow` test), and the
+        // router asked now names the same tag the new row carries. A note that disappears while the
+        // two layers still name different tags - or while the router cannot be read - is a field this
+        // generation lost, and the run stops.
+        if (field === 'disagreement') {
+          const route = `/version/${product}/${os}`;
+          let routerTag = null;
+          try {
+            const r = await fetch(PUBLIC_BASE + route, { cache: 'no-store' });
+            if (r.ok) routerTag = (await r.json()).tag || null;
+          } catch (e) { routerTag = null; }
+          if (prevRow && prevRow.disagreement && routerTag && nextRow && nextRow.tag
+              && routerTag === String(nextRow.tag)) {
+            droppedResolved.push(`${product}/${os}.disagreement (${route} answers ${routerTag} now, the tag this row carries: the two layers agree)`);
+            continue;
+          }
+          droppedFields.push(`${product}/${os}.disagreement (the note is gone and ${route} answers ${routerTag || 'nothing readable'} while the row carries ${(nextRow && nextRow.tag) || 'no tag'})`);
+          continue;
+        }
         if (field === 'assetChanged') {
           const movedUnderOneTag = prevRow && nextRow && prevRow.sha256 && nextRow.sha256
             && prevRow.sha256 !== nextRow.sha256 && prevRow.tag && nextRow.tag && prevRow.tag === nextRow.tag;
@@ -1929,6 +1961,10 @@ if (droppedFields.length) {
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
   for (const d of droppedHeld) console.log('  ' + d);
+}
+if (droppedResolved.length) {
+  console.log(`disagreement notes dropped because the router now names the row's own tag: ${droppedResolved.length}`);
+  for (const d of droppedResolved) console.log('  ' + d);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
