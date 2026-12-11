@@ -8,6 +8,17 @@
 # thing the window manager cannot answer is the keyboard case, so that one is measured from the frame: with
 # the keyboard up at 360, the composer has to be lit in the band just above the keyboard's own top edge.
 set -uo pipefail
+# adb before anything is read. Without it every read below answered an empty string, and the gate reported a
+# window list, a frame and two bars it had never seen. tools/ci/require-binaries.sh is this repo's way of
+# asserting a binary (it installs it when apt can, and names it when it cannot); the plain check covers a
+# checkout where that script is not next to this one.
+REQ=$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)/tools/ci/require-binaries.sh
+[ -f "$REQ" ] && { bash "$REQ" adb >/dev/null 2>&1 || true; }
+command -v adb >/dev/null 2>&1 || {
+  echo "NOT MEASURED: adb is not on PATH, so no window, frame, bar or keyboard edge was read"
+  echo "  Install the Android platform tools and run this again: nothing in this gate can be answered without them."
+  exit 3
+}
 mkdir -p ev
 APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
 PKG=com.aethon.omniverse
@@ -38,9 +49,21 @@ bar_visible() { # $1 = StatusBar|NavigationBar -> true|false|absent|unread
   # ${v:-absent} turned every one of them into "no window" - the answer a fullscreen gate wants to hear.
   # A read that produced nothing is now `unread`, which the caller reports as unmeasured, and `absent`
   # means only what it says: dumpsys answered and no window for this bar was in it.
-  local dump v
-  dump=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
-  [ -n "$dump" ] || { printf 'unread\n'; return 0; }
+  # The stdout token stays one of the four the caller parses, and the reason goes to stderr: adb exiting
+  # non-zero and adb answering with nothing are different faults with different fixes, and until this
+  # kept stderr they were one string.
+  local dump v rc err
+  err=$(mktemp)
+  dump=$(adb shell dumpsys window windows 2>"$err" | tr -d '\r')
+  rc=${PIPESTATUS[0]}
+  if [ "$rc" -ne 0 ]; then
+    printf '  adb could not read the window list: exited %s: %s\n' "$rc" "$(head -1 "$err" 2>/dev/null || true)" >&2
+    printf 'unread\n'; return 0
+  fi
+  [ -n "$dump" ] || {
+    printf '  adb read the window list and the device returned nothing, so no bar was in it either way\n' >&2
+    printf 'unread\n'; return 0
+  }
   v=$(printf '%s\n' "$dump" | awk -v want="$1" '
     /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ want) }
     inwin && /isVisible=/ { for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub("isVisible=", "", $i); print $i; exit } }')
@@ -251,6 +274,7 @@ for bar in StatusBar NavigationBar; do
   case "${v:-absent}" in
     false|absent) note "$bar: ${v:-no window}" ;;
     true) fail "$bar is visible while the app is in front, so the screen is not full" ;;
+    unread) unmeasured "$bar could not be read: the reason is the line above this one, and it is either adb failing or a device that answered with no windows" ;;
     *) unmeasured "$bar reported isVisible=${v}, which this gate cannot read as either state" ;;
   esac
 done
