@@ -48,6 +48,11 @@ on:
         description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
         required: true
         type: string
+      demote_on_door_drift:
+        description: "true lets close-the-door demote the release to a draft when the door will not hand it out. Off by default: a gate must not take an action that is harder to undo than the problem it found."
+        required: false
+        default: "false"
+        type: string
 
 jobs:
   android:
@@ -774,8 +779,17 @@ jobs:
             echo "  door has not caught up yet (attempt $i of 8) - the redirect is cached for 60s, waiting"
             sleep 60
           done
-          # A public build whose door points somewhere else is worse than no release: the page a user
-          # lands on hands them a different version than the one just cut. Put it back out of sight.
-          echo "FAIL: the door still does not hand out ${{ inputs.tag }}; demoting the release to a draft so no public build has a broken door"
-          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
+          # This used to demote the release to a draft here. On 2026-12-11 that path was one attempt away
+          # from pulling prism-android-v1.0.122, a correct publish, because the comparator could not read
+          # GitHub's release-asset redirect and called the agreement a drift. A gate must not take an action
+          # that is harder to undo than the problem it detected: a red run is undone by fixing the gate, a
+          # demoted release is not. So it fails loudly and changes nothing, and the demotion is an explicit
+          # input that is off unless someone asks for it.
+          echo "FAIL: the door still does not hand out ${{ inputs.tag }} - nothing was changed"
+          if [ "${{ inputs.demote_on_door_drift }}" = "true" ]; then
+            echo "demote_on_door_drift=true: demoting the release to a draft so no public build has a broken door"
+            gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
+          else
+            echo "the release stays public; set demote_on_door_drift=true on a dispatch to demote it"
+          fi
           exit 1

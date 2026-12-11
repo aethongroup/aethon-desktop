@@ -60,11 +60,18 @@ async function served() {
 // One judgement, used by the live comparison and by --self-test, so the fixtures exercise the code
 // that runs rather than a copy of it.
 export function judge(row) {
-  if (!row.truth) row.problem = 'the router served no tag (HTTP ' + row.truthStatus + ')';
+  // "I could not read this" and "this says the wrong thing" are different facts, and only the second one
+  // is the release's fault. A Location this file cannot parse is a comparator problem: it answers with
+  // exit 2 (could-not-read) rather than a mismatch, so a shape change in the redirect is never reported
+  // as a bad publish.
+  if (!row.truth && (row.truthStatus === 200 || row.truthStatus === 302)) {
+    row.couldNotRead = true;
+    row.problem = 'the router answered ' + row.truthStatus + ' with a redirect this file cannot parse: ' + (row.truthLoc || '(no Location)');
+  } else if (!row.truth) row.problem = 'the router served no tag (HTTP ' + row.truthStatus + ')';
   else if (row.doorStatus === 404 && !row.doorCarries) row.note = 'the door does not carry this route at all';
   else if (row.doorStatus === 404) row.problem = 'the door answers 404 for a route its own feed advertises';
   else if (row.doorStatus !== 302) row.problem = 'the door answered ' + row.doorStatus + ' where the router answers 302';
-  else if (!row.door) row.problem = 'the door redirects somewhere with no tag: ' + row.doorLoc;
+  else if (!row.door) { row.couldNotRead = true; row.problem = 'the door answered 302 with a redirect this file cannot parse: ' + row.doorLoc; }
   else if (row.door !== row.truth) row.problem = 'the door hands out ' + row.door + ' and the router says ' + row.truth;
   return row;
 }
@@ -75,7 +82,7 @@ export async function compare(routes) {
     const t = await read(`${TRUTH}/latest/${product}/${os}`, false);
     if (t.status === 404) continue; // the router has no build for this pair either
     const d = await read(`${DOOR}/latest/${product}/${os}`, false);
-    const row = { product, os, truth: tagIn(t.loc), truthStatus: t.status, door: tagIn(d.loc), doorStatus: d.status, doorLoc: d.loc, doorCarries: true };
+    const row = { product, os, truth: tagIn(t.loc), truthStatus: t.status, truthLoc: t.loc, door: tagIn(d.loc), doorStatus: d.status, doorLoc: d.loc, doorCarries: true };
     if (d.status === 404) {
       // A hidden product is reachable on the router and deliberately absent from the page. Telling
       // those two apart is what stops this gate from being permanently red on a route that is meant
@@ -145,6 +152,8 @@ if (flag('self-test')) {
     ['agree, release-asset shape', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, door: 'x-v1', doorStatus: 302, doorLoc: 'https://github.com/a/b/releases/download/x-v1/f.apk', doorCarries: true }, false],
     ['door has no route it advertises', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: true }, true],
     ['hidden product absent from the door', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: false }, false],
+    ['door redirect unreadable', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, truthLoc: '/releases/download/x-v1/f', door: '', doorStatus: 302, doorLoc: 'https://example.invalid/opaque', doorCarries: true }, true],
+    ['router redirect unreadable', { product: 'p', os: 'o', truth: '', truthStatus: 302, truthLoc: 'https://example.invalid/opaque', door: 'x-v1', doorStatus: 302, doorLoc: '/releases/download/x-v1/f', doorCarries: true }, true],
   ];
   let bad = 0;
   for (const [name, row, wantDrift] of cases) {
@@ -189,6 +198,10 @@ if (EXPECT) {
   const rows = await compare(routes);
   report(rows);
   if (ftag !== want) { console.log('FAIL: the router resolves ' + key + ' to ' + ftag + ', not the ' + want + ' that was just published'); process.exit(1); }
+  if (!dtag && d.status === 302) {
+    console.log('FAIL: could not read the door for ' + key + ' - it answered 302 to a Location this file cannot parse (' + d.loc + '). That is a comparator problem, not a publish problem, and nothing was judged.');
+    process.exit(2);
+  }
   if (dtag !== want) {
     console.log('FAIL: the door hands out ' + (dtag || 'nothing (HTTP ' + d.status + ')') + ' for ' + key + ' and the build just published is ' + want);
     process.exit(1);
@@ -203,6 +216,11 @@ if (bad.length && FIX) {
   await fix();
   rows = await compare(routes);
   bad = report(rows);
+}
+const unreadable = rows.filter(r => r.couldNotRead);
+if (unreadable.length) {
+  console.log('FAIL: ' + unreadable.length + ' of ' + rows.length + ' routes could not be read at all (' + unreadable.map(r => r.product + '/' + r.os).join(', ') + '). Could-not-read, not a mismatch: nothing here says the door is wrong.');
+  process.exit(2);
 }
 if (bad.length) {
   console.log('FAIL: ' + bad.length + ' of ' + rows.length + ' routes on the door disagree with the router');
