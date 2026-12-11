@@ -107,5 +107,9 @@ jobs:
         if: always()
         with:
           name: ferry-android-gate
-          path: ev/
+          # the APK the emulator installed is uploaded with the evidence, so a release can carry
+          # the exact file that was proven instead of a rebuild of the same sources
+          path: |
+            ev/
+            ferry/android/FERRY-*.apk
           if-no-files-found: warn
