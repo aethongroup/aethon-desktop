@@ -1,0 +1,97 @@
+# Reading this account's Workers AI spend
+
+The dataset exists and is readable. For a day the working belief was that the Workers AI analytics
+could not be read at all, and a night went into guessing which caller was spending the account's 10,000
+free neurons. That belief was wrong: `aiInferenceAdaptiveGroups` is a sibling of
+`workersInvocationsAdaptive` on the same GraphQL endpoint, read with the same Workers token.
+
+## The query
+
+`POST https://api.cloudflare.com/client/v4/graphql`, `Authorization: Bearer <token>`,
+body `{"query": "<the text below>"}`:
+
+```graphql
+query { viewer { accounts(filter:{accountTag:"958e5017e0e74e6858938ea978382ae9"}) {
+  aiInferenceAdaptiveGroups(limit:200, filter:{datetime_geq:"2026-12-11T00:00:00Z"}, orderBy:[sum_totalNeurons_DESC]) {
+    dimensions { datetimeHour modelId }
+    sum { totalNeurons }
+    count
+  }
+} } }
+```
+
+- `sum.totalNeurons` is the spend. `count` is the number of model calls.
+- `dimensions.datetimeHour` buckets by hour; `dimensions.modelId` names the model.
+- Ordering must be a value that exists: `sum_totalNeurons_DESC` works,
+  `dimensions_datetimeHour_ASC` is rejected with "unknown enum value".
+
+Run it with the script rather than by hand:
+
+```
+node tools/release/ai-account-spend.mjs --token-file /path/to/token [--since ISO] [--until ISO] [--script NAME] [--json]
+```
+
+There is a second, differently named tool in this directory, `ai-spend.mjs`, which books spend at the
+call site from a local log using published per-token rates. The two answer different questions and
+should not be confused:
+
+- `ai-spend.mjs` answers "what did this process think it spent", from the caller's own view. It is an
+  estimate, and its header records the belief that Cloudflare's dataset is not readable with this
+  repo's credential.
+- `ai-account-spend.mjs` answers "what did the account actually spend", from Cloudflare's own count. It
+  is the authority when the two disagree, and the dataset behind it is readable - the Workers+D1 token
+  reads it, and the header of `ai-spend.mjs` should be corrected on that point by whoever owns it.
+
+The token must be able to read analytics. The Workers+D1 token works; the Workers AI inference token
+returns 403 here. The script reads the token from a file only, never from the environment or a flag
+value, so it cannot land in a process listing.
+
+## Calls per request
+
+`workersInvocationsAdaptive` gives requests per script per hour (`sum.requests`), with the same filter
+shape. Dividing model calls by requests for the same hour gives strings-per-request, which is how a
+worker's batching can be seen from outside:
+
+```
+2026-12-11T03:00Z  mistral-small-3.1-24b  calls=7544  requests=667  per-request=11.31
+```
+
+The division is only meaningful when the script is the only caller of that model in that hour. With
+`--script`, the script prints every model in the hour, so the assumption is visible rather than implied.
+
+## The limit, which is a design rule
+
+This cannot name a caller. Model calls carry no user agent, no IP, no script. Per-caller identity comes
+from one place only: a worker that writes its own Analytics Engine datapoint. `datum-tr` does (dataset
+`tr_requests`, blobs for route, user agent, country, ASN, colo, IP), and that is how its callers were
+named. `aethon-translate` did not, which is why the account's largest AI cost had to be found by
+dividing request counts against source instead of by reading a log line.
+
+So: a worker whose callers matter needs its AE binding before the question is asked, not after.
+
+## What the numbers said (2026-12-10 UTC day)
+
+| model | calls | neurons | neurons/call |
+| --- | --- | --- | --- |
+| llama-3.3-70b-instruct-fp8-fast | 14,677 | 69,935 | 4.8 |
+| m2m100-1.2b | 19,036 | 6,238 | 0.33 |
+| llama-3.2-11b-vision-instruct | 9 | 206 | 23 |
+| llama-3.1-8b variants | 7 | 12 | - |
+
+About 76,400 neurons against a 10,000 free allocation, 7.6x over, and the peak hour alone (15:00Z,
+4,350 calls) was 24,784 neurons: a fill run can spend a day's allocation in one hour. The next day the
+same read named a different top consumer, `mistral-small-3.1-24b` at 7,544 calls and 24,859 neurons in
+the 03:00Z hour, from a second translation worker.
+
+The 15x gap between the 70b route and m2m100 for the same short UI strings is the reason route choice
+belongs at a call site that someone can see, not inside a default.
+
+## Two translation services
+
+`datum-tr` and `aethon-translate` are different workers, not one under two names: created 2026-12-06 and
+2026-12-07, different bodies (32,553 vs 185,937 bytes), different compatibility dates, different
+surfaces (datum-tr answers `GET /health`, `POST /translate`, `POST /translate-instruct`;
+aethon-translate answers POST only), and different models (m2m100 plus llama instruct vs
+mistral-small-24b alone). Only datum-tr is instrumented. `aethon-translate` is being retired after its
+last caller moves; confirm its request count is zero in `workersInvocationsAdaptive` before deleting it,
+because a worker that answers no requests is the only evidence that nothing still depends on it.
