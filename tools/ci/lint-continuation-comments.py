@@ -14,50 +14,191 @@ been in the file for months, because the only way to reach it is a tag that does
 
 The shape this looks for: a physical line ending in a backslash whose next physical line begins with a #.
 
+What is NOT that shape: anything inside a heredoc body. A heredoc is data - bash reads it to its delimiter and
+never treats a # in it as a comment, whether the delimiter was quoted or not - so a test that writes the bad
+shape out as a fixture is doing exactly the right thing. On 11 December this lint read the fixture inside
+almahdy-android-src/gate/tests/strip-env-test.sh and flagged its bytes, and the lane's cheapest way out was to
+rewrite the fixture as printf lines. The tooling must not teach people to weaken a test to please it, so
+heredoc bodies are skipped, and the self-test proves both that they are skipped and that a real violation
+before or after one is still caught.
+
   lint-continuation-comments.py FILE...      exit 0 clean, 1 the shape is present, 3 nothing was read
-  lint-continuation-comments.py --self-test  exit 0 both branches proved
+  lint-continuation-comments.py --self-test  exit 0 every branch proved
 """
+import re
 import sys
+
+# A heredoc opener: <<WORD, <<'WORD', <<"WORD", <<\WORD, and <<-WORD which strips leading tabs. `<<<` is a
+# here-string with no body, so the negative lookahead keeps it out.
+HEREDOC = re.compile(r'(?<!<)<<(-?)(?!<)[ \t]*(?:\'([^\']+)\'|"([^"]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))')
+
+
+def heredocs_on(line):
+    """The heredoc bodies this line opens, in order, as (delimiter, strip_leading_tabs).
+
+    A `<<` inside a quoted string is prose, not a redirect: `echo "a << b"` opens nothing. The giveaway is the
+    quote right after the word, and without this check that line would start a "body" that runs to end of file
+    and hide every violation after it - a false negative is worse than the false positive this fix is for.
+    """
+    out = []
+    for m in HEREDOC.finditer(line):
+        delim = m.group(2) or m.group(3) or m.group(4)
+        if not delim:
+            continue
+        if line[m.end():m.end() + 1] in ("\"", "'"):
+            continue
+        out.append((delim, m.group(1) == "-"))
+    return out
 
 
 def scan(path):
+    """(read_ok, continuations_checked, hits, notes). A heredoc body is skipped, never judged."""
     hits = []
+    notes = []
     checked = 0
     try:
         lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
     except OSError as exc:
-        return None, 0, [f"{path}: could not read: {exc}"]
+        return None, 0, [f"{path}: could not read: {exc}"], []
+    pending = []          # heredoc bodies still open, innermost last
+    opened_at = None
     for i, line in enumerate(lines):
+        if pending:
+            delim, strip_tabs = pending[-1]
+            # Leading whitespace is allowed on the closing line because most of these files are YAML `run: |`
+            # blocks, where the indentation is YAML's and bash sees the block de-indented. A body line that is
+            # the delimiter word plus indentation closes the heredoc in bash too, so this is the same rule.
+            candidate = line.lstrip("\t") if strip_tabs else line
+            if candidate.strip() == delim:
+                pending.pop()
+                if not pending:
+                    opened_at = None
+            continue
         stripped = line.rstrip()
         if not stripped.endswith("\\"):
-            continue
-        if stripped.lstrip().startswith("#"):
-            continue  # a comment block's own line ending in a backslash runs nothing
-        checked += 1
-        nxt = lines[i + 1] if i + 1 < len(lines) else ""
-        if nxt.strip().startswith("#"):
-            hits.append(f"{path}:{i + 1}: a line ending in a backslash is followed by a comment, so the "
-                        f"comment swallows the rest of the command: {stripped.strip()[:80]}")
-    return True, checked, hits
+            pass
+        elif stripped.lstrip().startswith("#"):
+            pass  # a comment block's own line ending in a backslash runs nothing
+        else:
+            checked += 1
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            if nxt.strip().startswith("#"):
+                hits.append(f"{path}:{i + 1}: a line ending in a backslash is followed by a comment, so the "
+                            f"comment swallows the rest of the command: {stripped.strip()[:80]}")
+        opened = heredocs_on(line)
+        if opened:
+            pending.extend(opened)
+            opened_at = i + 1
+    if pending:
+        # Bash reads to end of file looking for the delimiter and then refuses to run the script at all, so
+        # nothing after this point could have run: skipping it is right, and saying so is what keeps it from
+        # looking like a file that was checked to the end.
+        notes.append(f"{path}:{opened_at}: the heredoc opened with delimiter {pending[-1][0]!r} is never "
+                     f"closed, so the rest of the file was read as its body")
+    return True, checked, hits, notes
 
 
 def self_test():
-    import tempfile, os
+    import os
+    import tempfile
     d = tempfile.mkdtemp()
-    bad = os.path.join(d, "bad.yml")
-    open(bad, "w").write('run: |\n  gh release view x \\\n    # a comment\n    || gh release create x\n')
-    good = os.path.join(d, "good.yml")
-    open(good, "w").write('run: |\n  # a comment above the command\n  gh release view x \\\n    || gh release create x\n')
-    ok_b, _, hits_b = scan(bad)
-    ok_g, _, hits_g = scan(good)
+
+    def write(name, text):
+        p = os.path.join(d, name)
+        open(p, "w").write(text)
+        return p
+
+    # The shape the lint exists for, in a plain shell script.
+    bad = write("bad.sh", 'run: |\n  gh release view x \\\n    # a comment\n    || gh release create x\n')
+    good = write("good.sh", 'run: |\n  # a comment above the command\n  gh release view x \\\n    || gh release create x\n')
+    # The reported false positive: a quoted heredoc whose body IS the bad shape, which is data.
+    quoted = write("quoted.sh",
+                   "cat > fixture.sh <<'EOF'\n"
+                   "gh release view x \\\n"
+                   "  # the shape under test\n"
+                   "  || gh release create x\n"
+                   "EOF\n")
+    # Same, unquoted: bash still reads the body as data, so it is not a comment either.
+    unquoted = write("unquoted.sh",
+                     "cat <<EOF\n"
+                     "gh release view x \\\n"
+                     "  # the shape under test\n"
+                     "  || gh release create x\n"
+                     "EOF\n")
+    # A real violation AFTER a heredoc closes: proves the skip does not swallow the rest of the file.
+    after = write("after.sh",
+                  "cat <<'EOF'\n"
+                  "gh release view x \\\n"
+                  "  # data\n"
+                  "EOF\n"
+                  "gh release view y \\\n"
+                  "  # a real comment\n"
+                  "  || gh release create y\n")
+    # A real violation BEFORE one: proves the skip does not start early.
+    before = write("before.sh",
+                   "gh release view y \\\n"
+                   "  # a real comment\n"
+                   "  || gh release create y\n"
+                   "cat <<'EOF'\n"
+                   "gh release view x \\\n"
+                   "  # data\n"
+                   "EOF\n")
+    # <<- strips leading tabs from the delimiter line.
+    tabs = write("tabs.sh", "cat <<-EOF\n\tgh release view x \\\n\t  # data\n\tEOF\n")
+    # A here-string has no body, so a violation right after it is still a violation.
+    herestring = write("herestring.sh", "cat <<<\"x\" \\\n  # a real comment\n  || true\n")
+    # A heredoc inside a YAML `run: |` block: opener and closer both indented, which is how every workflow in
+    # this repository writes one. A violation after it must still be caught.
+    yaml_block = write("block.yml", "jobs:\n  a:\n    steps:\n      - run: |\n"
+                                    "          python3 - <<'PY'\n"
+                                    "          print(1)\n"
+                                    "          PY\n"
+                                    "          gh release view y \\\n"
+                                    "            # a real comment\n"
+                                    "            || gh release create y\n")
+    # A `<<` in prose opens nothing. Read as an opener it would start a body that never closes and hide the
+    # violation below it, which is the failure mode that matters more than a false positive.
+    prose = write("prose.sh", "echo \"no heredoc here << there\"\n"
+                              "gh release view y \\\n"
+                              "  # a real comment\n"
+                              "  || gh release create y\n")
+    unterminated = write("unterminated.sh", "cat <<'EOF'\ngh release view x \\\n  # data\n")
+
     fails = 0
-    if not (ok_b and hits_b):
-        print("self-test FAILED: the planted case was not caught"); fails += 1
-    if hits_g:
-        print("self-test FAILED: a comment above the command was flagged: " + str(hits_g)); fails += 1
+    def expect(label, path, want_hits, want_note=False):
+        nonlocal fails
+        ok, _checked, hits, notes = scan(path)
+        if ok is None:
+            print(f"self-test FAILED: {label} could not be read: {hits}")
+            fails += 1
+            return
+        if want_hits and not hits:
+            print(f"self-test FAILED: {label} was NOT caught - the rule no longer covers it")
+            fails += 1
+        elif not want_hits and hits:
+            print(f"self-test FAILED: {label} was flagged, so the lint refuses something that runs fine: {hits}")
+            fails += 1
+        if want_note and not notes:
+            print(f"self-test FAILED: {label} was skipped without saying the heredoc never closed")
+            fails += 1
+
+    expect("the shape in a plain script", bad, True)
+    expect("a comment above the command", good, False)
+    expect("the shape inside a quoted heredoc", quoted, False)
+    expect("the shape inside an unquoted heredoc", unquoted, False)
+    expect("a violation after a heredoc closes", after, True)
+    expect("a violation before a heredoc opens", before, True)
+    expect("the shape inside a <<- heredoc", tabs, False)
+    expect("a violation after a here-string", herestring, True)
+    expect("a violation after a << in prose", prose, True)
+    expect("a violation after an indented heredoc in a run block", yaml_block, True)
+    expect("an unterminated heredoc", unterminated, False, want_note=True)
     if fails:
         return 1
-    print("self-test passed: the planted case is caught and a comment above the command is not")
+    print("self-test passed: the shape is caught in a plain script, after a heredoc closes, after a "
+          "here-string, after a << written as prose and after an indented heredoc in a run block; it is not "
+          "caught inside quoted, unquoted or <<- "
+          "heredoc bodies, and an unterminated heredoc says so instead of passing as a clean read")
     return 0
 
 
@@ -70,18 +211,22 @@ def main(argv):
         return 3
     total = 0
     hits = []
+    notes = []
     read = 0
     for f in files:
-        ok, checked, h = scan(f)
+        ok, checked, h, n = scan(f)
         if ok is None:
             hits.extend(h)
             continue
         read += 1
         total += checked
         hits.extend(h)
+        notes.extend(n)
     if read == 0:
         print("COULD-NOT-RUN: not one file could be read")
         return 3
+    for n in notes:
+        print("note: " + n)
     for h in hits:
         print(h)
     print(f"{read} files read, {total} line continuations checked, {len(hits)} of them with a comment inside")
