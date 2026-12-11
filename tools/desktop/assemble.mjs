@@ -98,18 +98,46 @@ copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', '
 for (const f of ['main.js', 'preload.js', 'splash.html']) {
   copyFileSync(join(template, f), join(out, f));
 }
-const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
-  .replaceAll('__SLUG__', slug)
-  .replaceAll('__PRODUCT__', product)
-  .replaceAll('__APPID__', appid)
-  .replaceAll('__VERSION__', version)
-  .replaceAll('__DESCRIPTION__', description)
-  .replaceAll('__AUTHOR__', credit || product)
-  .replaceAll('__AUTHOR_EMAIL__', authorEmail)
-  .replaceAll('__MAINTAINER__', maintainer)
-  .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
-  .replaceAll('__SITE__', homepage);
-const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON
+// Every value is set on the parsed object, never spliced into the template's text. The template is JSON
+// whose placeholders are string values, so it parses as it stands; filling the strings afterwards and letting
+// the serializer own the escaping means a path, a quote, a backslash or an Arabic product name is a value and
+// cannot be a syntax error on any platform. The same lesson as the nsis include below, applied to all ten
+// fields instead of the one that happened to break: Al-Hayat's assembly died on "Bad escaped character in
+// JSON" because a Windows path was substituted into text (run 48781100614), and every other field was still
+// text-spliced after that fix.
+const PLACEHOLDERS = {
+  __SLUG__: slug,
+  __PRODUCT__: product,
+  __APPID__: appid,
+  __VERSION__: version,
+  __DESCRIPTION__: description,
+  __AUTHOR__: credit || product,
+  __AUTHOR_EMAIL__: authorEmail,
+  __MAINTAINER__: maintainer,
+  __COPYRIGHT__: credit ? `${credit} Technology Group` : product,
+  __SITE__: homepage,
+};
+function fillPlaceholders(value) {
+  if (typeof value === 'string') {
+    let out = value;
+    for (const [key, replacement] of Object.entries(PLACEHOLDERS)) out = out.split(key).join(String(replacement));
+    return out;
+  }
+  if (Array.isArray(value)) return value.map(fillPlaceholders);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fillPlaceholders(v)]));
+  }
+  return value;
+}
+let pkgJson;
+try {
+  pkgJson = fillPlaceholders(JSON.parse(readFileSync(join(template, 'package.json.tmpl'), 'utf8')));
+} catch (err) {
+  // The template is the only thing that can fail to parse now, so say which file and why rather than
+  // letting a stack trace stand in for the reason.
+  console.error(`FAIL: ${join(template, 'package.json.tmpl')} is not JSON, so no package can be assembled from it: ${err.message}`);
+  process.exit(1);
+}
 // A path is never spliced into JSON text. The first version of this substituted an absolute path into the
 // template and on Windows its backslashes were invalid escapes, so assembly died with "Bad escaped
 // character in JSON" (alhayat 2.6.14, run 48781100614) while the same code assembled fine on Linux, where

@@ -90,6 +90,41 @@ jobs:
             test -f "/tmp/fx/$d/main.js" && test -f "/tmp/fx/$d/preload.js" \
               || { echo "FAIL: $d is missing the shell's main.js or preload.js"; exit 1; }
           done
+          echo "== a quote, a backslash and an Arabic name are values, not syntax"
+          # Every placeholder in package.json.tmpl is a JSON string value, and until 11 Dec the assembler
+          # filled them by substituting into the template's text. A Windows path then became an invalid
+          # escape and killed Al-Hayat's assembly (run 48781100614), and every other field was still exposed.
+          # These inputs are the ones that break a text substitution and cannot break a value.
+          # Not $ARGS: that already carries --product and --site, and the assembler reads the first of each,
+          # so reusing it would assert against the fixture's own values and prove nothing.
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --renderer /tmp/fx/renderer \
+            --slug fixture --appid com.example.fixture --version 0.0.1 --icon /tmp/fx/icon.png \
+            --out /tmp/fx/app-hostile --product 'Nur "القرآن"' --credit 'A\B' \
+            --description 'He said "hi" from C:\temp\app' \
+            --site 'https://example.invalid/?q="x"'
+          # The expectations live in a quoted heredoc so no shell escaping can edit them: this step is
+          # about what survives into JSON, and an expectation mangled by the shell would test the shell.
+          cat > /tmp/fx/want.json <<'WANT'
+          {"productName":"Nur \"القرآن\"","description":"He said \"hi\" from C:\\temp\\app","homepage":"https://example.invalid/?q=\"x\"","authorName":"A\\B","copyright":"A\\B Technology Group","dmgTitle":"Nur \"القرآن\" ${version}"}
+          WANT
+          node -e '
+            const pkg = require("/tmp/fx/app-hostile/package.json");
+            const want = require("/tmp/fx/want.json");
+            const got = {
+              productName: pkg.productName,
+              description: pkg.description,
+              homepage: pkg.homepage,
+              authorName: pkg.author.name,
+              copyright: pkg.build.copyright,
+              dmgTitle: pkg.build.dmg.title,
+            };
+            let bad = 0;
+            for (const k of Object.keys(want)) {
+              if (got[k] !== want[k]) { console.error("FAIL: " + k + " is " + JSON.stringify(got[k]) + ", not " + JSON.stringify(want[k])); bad = 1; }
+            }
+            if (bad) process.exit(1);
+            console.log("a quote, a backslash, an Arabic name and a query string all arrive as values, and ${version} stays text");
+          '
           echo "ASSEMBLE SMOKE: PASS - no scheme, empty scheme and a set scheme all assemble"
 
   assemble-windows:
