@@ -1410,8 +1410,18 @@ if [ -n "$LANG_READER" ]; then
         echo "    FAIL: the page was English before the relaunch and came back with ${LA2} Latin text nodes"
         fail "the language does not survive a relaunch (Latin text nodes $LA2, from $LA1 before it)"
       fi
-      adb shell input tap "$LANG_X" "$LANG_Y"
-      sleep 4
+      # The way back uses the same mechanism as the way there. Tapping coordinates captured while the
+      # page was Arabic is how this step failed on run 48893261073: after the relaunch the control reads
+      # AR and is not where the English label was, so the tap landed on nothing and the row read 0 Arabic
+      # text nodes and called the way back unreached. The key is what the app honours; the tap stays as
+      # the fallback for a page that will not take it.
+      LB2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-set ar 2>/dev/null)
+      case $LB2 in
+        *'"set": "ar"'*|*'"set":"ar"'*) echo "    switched back by writing localStorage mk-lang=ar and reloading" ;;
+        *) echo "    the key could not be written back ($(printf '%s' "$LB2" | head -c 100)), so the tap uses the coordinates captured while the page was Arabic"
+           adb shell input tap "$LANG_X" "$LANG_Y" ;;
+      esac
+      sleep 5
       dump_page ev/lang-back.xml || true
       A3=$(lang_counts ev/lang-back.xml)
       AR3=$(printf '%s' "$A3" | sed -n 's/arabic=\([0-9]*\).*/\1/p')
