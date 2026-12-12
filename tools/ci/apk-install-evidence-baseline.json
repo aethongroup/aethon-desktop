@@ -7,10 +7,6 @@
       "job": "android"
     },
     {
-      "workflow": "forge-apk1.yml",
-      "job": "apk"
-    },
-    {
       "workflow": "ident-android.yml",
       "job": "build"
     },

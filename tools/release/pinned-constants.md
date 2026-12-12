@@ -12,8 +12,6 @@ The rule: a pinned constant carries a note in the file saying what it is pinned 
 | `.github/workflows/eon-android-1125-gate.yml` | 2 | payload bytes | - |
 | `.github/workflows/eon-android-124-gate.yml` | 2 | payload bytes | - |
 | `.github/workflows/eon-android-offline-test.yml` | 1 | payload bytes | - |
-| `.github/workflows/forge-apk-108.yml` | 1 | payload bytes | forge-v1.0.7/FORGE-Android.apk |
-| `.github/workflows/forge-apk1.yml` | 1 | payload bytes | - |
 | `.github/workflows/gate-sentrix-android-210.yml` | 2 | payload bytes | - |
 | `.github/workflows/lucid-android-192-gate.yml` | 2 | payload bytes | - |
 | `.github/workflows/lucid-android-193-gate.yml` | 2 | payload bytes | - |
