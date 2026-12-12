@@ -130,6 +130,61 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # row is named for; the node count answers "did anything draw", which is the failure that signature was
 # there to catch (a blank page under a correct URL).
 route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+# The row the user would actually feel: press play, lock the screen, and see whether the sound is still
+# there ten seconds later. The service, the type permission and the wake lock are all in service of this,
+# and until now nothing measured it - the gate proved the permission was declared and the service existed,
+# which is a claim about the manifest, not about a phone in a pocket.
+#
+# Three endings, and they are kept apart on purpose: it kept playing (PASS), it stopped (FAIL, naming the
+# reading that stopped), or the readings could not be taken (NOT MEASURED, exit 3). A row that cannot read
+# the device says so rather than reporting the app as broken.
+lock_screen_playback() {  # <label>
+  local label=$1 before after sess svc pkg_sess svc_fg
+  before=$(adb logcat -d -s ${TAG}:I 2>/dev/null | grep -o 'probe=audio t1=[^ ]*' | tail -1)
+  if [ -z "$before" ]; then
+    echo "    NOT MEASURED: the page had not reported a player before the lock, so there was nothing playing to keep playing"
+    NM=1; return
+  fi
+  echo "    lock-screen row: before the lock, $before"
+  # 26 is KEYCODE_POWER. Off, ten seconds of nothing, then read the device without touching the app.
+  adb shell input keyevent 26 >/dev/null 2>&1 || true
+  sleep 10
+  sess=$(adb shell dumpsys media_session 2>/dev/null | tr -d '\r')
+  svc=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r')
+  after=$(adb logcat -d -s ${TAG}:I 2>/dev/null | grep -o 'probe=audio t1=[^ ]*' | tail -1)
+  adb shell input keyevent 26 >/dev/null 2>&1 || true
+  sleep 2
+  if [ -z "$sess" ] && [ -z "$svc" ]; then
+    echo "    NOT MEASURED: the device would not dump media sessions or services while the screen was off, so whether the sound kept playing was not read"
+    NM=1; return
+  fi
+  # dumpsys media_session prints the state as "state=PlaybackState {state=N, ...}", so the first state= in
+  # the line is the type and the second is the number. 3 is PLAYING, 2 PAUSED, 1 STOPPED, 0 NONE.
+  pkg_sess=$(printf '%s\n' "$sess" | grep -A8 "$PKG" | grep -m1 -oE 'state=PlaybackState \{state=[0-9]+' | grep -oE '[0-9]+$' || true)
+  svc_fg=$(printf '%s\n' "$svc" | grep -m1 'PlaybackService' || true)
+  if [ -n "$svc_fg" ]; then echo "    lock-screen row: media_session state for $PKG: ${pkg_sess:-none}; PlaybackService: present"
+  else echo "    lock-screen row: media_session state for $PKG: ${pkg_sess:-none}; PlaybackService: absent"; fi
+  echo "    lock-screen row: page player after the lock: ${after:-none}"
+  case "$pkg_sess" in
+    3)
+      if [ -n "$svc_fg" ]; then
+        echo "    PASS: the sound kept playing across a screen lock - the session is still playing and PlaybackService is still up"
+      else
+        echo "    FAIL: the media session still says playing and no PlaybackService record is on the device, so what is playing is not the service this build ships"
+        fail "the sound kept playing across a screen lock without PlaybackService"
+      fi ;;
+    "")
+      if [ -n "$svc_fg" ]; then
+        echo "    FAIL: the screen was locked and no media session of $PKG is active any more, although PlaybackService is still registered - the sound stopped at the lock screen"
+      else
+        echo "    FAIL: the screen was locked and neither a media session nor PlaybackService is left, so playback ended when the screen went off"
+      fi
+      fail "playback did not survive a screen lock" ;;
+    *)
+      echo "    FAIL: the media session is $pkg_sess ten seconds after the screen was locked, so playback stopped at the lock screen"
+      fail "playback did not survive a screen lock (session $pkg_sess)" ;;
+  esac
+}
 nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
 # Android's own "isn't responding" dialog is not the app's page, and its "Close app" button is not a way
 # into it. On 10 Dec the audio row's card chooser tapped "Close app" as if it were a story card and killed
@@ -987,6 +1042,7 @@ print("title=%r hash=%r heading=%r visible=%s" % (d.get("title",""), d.get("hash
       return
     fi
     echo "    playing: $(grep -m1 -o 'probe=audio t1=[^ ]*' "/tmp/nur-core-$label.log")"
+    lock_screen_playback "$label"
   fi
   if ! core_close; then echo "    NOT MEASURED: $CLOSE_HOW"; return; fi
   echo "    closed: $CLOSE_HOW"
