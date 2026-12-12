@@ -242,7 +242,10 @@ tap_text() {
       set -- $line
       for attempt in 1 2 3; do
         echo "pressing '$want' at $1,$2 (attempt $attempt)"
-        adb shell input swipe "$1" "$2" "$1" "$2" 120
+        adb shell dumpsys window | grep -a mCurrentFocus > "$EV/picker-focus-$attempt.txt" 2>&1 || true
+        cat "$EV/picker-focus-$attempt.txt"
+        adb shell input tap "$1" "$2"
+        shot "press-$want-$attempt"
         sleep 2
         adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
         adb pull /sdcard/ui3.xml "$EV/ui-picker-after.xml" >/dev/null 2>&1 || true
