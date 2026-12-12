@@ -45,6 +45,10 @@
     setLang: 'Language',
     setLook: 'Appearance',
     setVersion: 'Version',
+    setNotif: 'Notifications',
+    setNotifOn: 'On',
+    setNotifOff: 'Off',
+    setNotifWhy: 'Tells you when a file lands while you are looking at something else.',
     searchLang: 'Search languages',
     waiting: 'Waiting',
     sending: 'Sending',
@@ -355,6 +359,13 @@
     return T(m === 'dark' ? 'themeDark' : m === 'light' ? 'themeLight' : 'themeSystem');
   }
 
+  function arrivalsWanted() {
+    try {
+      if (window.FerryNative && window.FerryNative.notifyArrivals) return !!window.FerryNative.notifyArrivals();
+    } catch (e) {}
+    try { return localStorage.getItem('ferry.notifyArrivals') !== '0'; } catch (e) { return true; }
+  }
+
   function openSettingsSheet() {
     $('sheetTitle').textContent = T('setTitle');
     var body = $('sheetBody');
@@ -363,6 +374,15 @@
     wrap.appendChild(settingsRow(T('setLang'), langName(), function () { openLangSheet(); }));
     // the theme changes under the sheet, so redraw it to show the value it landed on
     wrap.appendChild(settingsRow(T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
+    // turning it on asks the system for permission at that moment, which is when the reason for it
+    // is on screen; the row is redrawn either way so it shows what was actually chosen
+    wrap.appendChild(settingsRow(T('setNotif'), arrivalsWanted() ? T('setNotifOn') : T('setNotifOff'), function () {
+      var want = !arrivalsWanted();
+      if (want) { try { if (window.FerryNative && window.FerryNative.askNotifications) window.FerryNative.askNotifications(); } catch (e) {} }
+      try { if (window.FerryNative && window.FerryNative.setNotifyArrivals) window.FerryNative.setNotifyArrivals(want); } catch (e) {}
+      try { localStorage.setItem('ferry.notifyArrivals', want ? '1' : '0'); } catch (e) {}
+      openSettingsSheet();
+    }));
     wrap.appendChild(settingsRow(T('setVersion'), 'FERRY ' + ((state.info && state.info.version) || '—'), null));
     body.appendChild(wrap);
     openSheet();

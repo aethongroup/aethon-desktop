@@ -96,5 +96,8 @@
   "setTitle": "الإعدادات",
   "setLang": "اللغة",
   "setLook": "المظهر",
-  "setVersion": "النسخة"
+  "setVersion": "النسخة",
+  "setNotif": "الإشعارات",
+  "setNotifOn": "مفعّلة",
+  "setNotifOff": "مطفأة"
 }

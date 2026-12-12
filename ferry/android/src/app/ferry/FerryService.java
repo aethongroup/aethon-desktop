@@ -8,9 +8,11 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.Manifest;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.FileObserver;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.provider.OpenableColumns;
@@ -35,11 +37,18 @@ import java.io.IOException;
 public class FerryService extends Service {
 
     private static final String CHANNEL = "ferry-engine";
+    /* The arrival notification is the one thing here a person can switch off. Serving keeps its own
+     * notification whatever they choose, because a foreground service without one is not a server. */
+    private static final String CHANNEL_ARRIVALS = "ferry-arrivals";
+    private static final int ARRIVAL_ID = 4202;
+    private static final String PREFS = "ferry";
+    private static final String PREF_ARRIVALS = "notifyArrivals";
     private static final int NOTIFICATION_ID = 4201;
     private static final String ACTION_STOP = "app.ferry.STOP_SERVING";
     private static volatile int port = 0;
     private static FerryEngine engine;
     private static volatile FerryService instance;
+    private FileObserver inboxWatch;
     /* Android 12 and later refuse startForeground from the background. The first refusal is
      * remembered: from then on the service stays foreground for the life of the process, so the
      * worst case is the boring one - a notification that says FERRY is a server, which it is. */
@@ -216,6 +225,62 @@ public class FerryService extends Service {
             ch.setDescription("Keeps the transfer engine running while the screen is off");
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
+            NotificationChannel arr = new NotificationChannel(CHANNEL_ARRIVALS, "Files arriving", NotificationManager.IMPORTANCE_DEFAULT);
+            arr.setDescription("Tells you a file landed while you were looking at something else");
+            nm.createNotificationChannel(arr);
+        }
+    }
+
+    static boolean arrivalsWanted(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ARRIVALS, true);
+    }
+
+    static void setArrivalsWanted(Context c, boolean on) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_ARRIVALS, on).apply();
+    }
+
+    private boolean canPost() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    /* The engine has no arrival callback, so the inbox directory is the record: a file closed there
+     * is a file that arrived. Watching it is the smallest honest hook - it does not guess from log
+     * lines, and it costs nothing while nothing is arriving. */
+    private void watchInbox() {
+        if (engine == null || inboxWatch != null) return;
+        File inbox = engine.getInboxDir();
+        if (inbox == null) return;
+        try {
+            inboxWatch = new FileObserver(inbox.getAbsolutePath(), FileObserver.CLOSE_WRITE) {
+                @Override public void onEvent(int event, String path) {
+                    if (path != null && !path.startsWith(".")) postArrival(path);
+                }
+            };
+            inboxWatch.startWatching();
+        } catch (Throwable t) {
+            android.util.Log.w("FERRY", "inbox watch failed: " + t);
+        }
+    }
+
+    private void postArrival(String name) {
+        if (!arrivalsWanted(this) || !canPost()) return;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), flags);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, CHANNEL_ARRIVALS)
+                    : new Notification.Builder(this);
+            b.setContentTitle("FERRY").setContentText("Arrived: " + name)
+                    .setSmallIcon(R.drawable.ic_notify).setContentIntent(pi).setAutoCancel(true);
+            nm.notify(ARRIVAL_ID, b.build());
+        } catch (Throwable t) {
+            android.util.Log.w("FERRY", "arrival notification failed: " + t);
         }
     }
 
@@ -246,6 +311,7 @@ public class FerryService extends Service {
     }
 
     private void updateNotification() {
+        watchInbox();
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         nm.notify(NOTIFICATION_ID, buildNotification(currentText()));

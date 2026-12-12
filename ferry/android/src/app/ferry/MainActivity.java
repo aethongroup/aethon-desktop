@@ -651,5 +651,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return FerryService.version(MainActivity.this); }
+
+        /* the arrival notification is the one setting a person can switch off; serving keeps its
+         * own notification whatever they choose */
+        @JavascriptInterface
+        public boolean notifyArrivals() { return FerryService.arrivalsWanted(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setNotifyArrivals(boolean on) { FerryService.setArrivalsWanted(MainActivity.this, on); }
     }
 }
