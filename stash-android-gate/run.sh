@@ -726,15 +726,29 @@ else
           # keeps it in a file or a database would be invisible to a search of shared_prefs, and "not in
           # shared_prefs" is not "no queue". This is the reading that lets the row say the build keeps none
           # rather than that the gate looked in one place.
-          adb shell "run-as $PKG find . -type f -not -path './lib/*' -not -path './cache/*' 2>/dev/null" 2>/dev/null | tr -d '\r' > ev/v4-private-files.txt
+          # Root if the guest gives it, run-as otherwise. Run 49030440732 tried run-as only, and the published
+          # build is not debuggable - so it reported that the directory could not be listed while root, the
+          # route that had just read that same build's preferences, was available. Whichever route answered is
+          # named in the note, because a scan that read nothing is not a build that keeps nothing.
+          V4_SCAN_ROUTE=run-as
+          if adb shell id 2>/dev/null | grep -q 'uid=0'; then
+            V4_SCAN_ROUTE=root
+            adb shell "find /data/data/$PKG -type f 2>/dev/null" 2>/dev/null | tr -d '\r' | grep -vE '/(lib|cache)/' > ev/v4-private-files.txt
+          else
+            adb shell "run-as $PKG find . -type f -not -path './lib/*' -not -path './cache/*' 2>/dev/null" 2>/dev/null | tr -d '\r' > ev/v4-private-files.txt
+          fi
           V4_FILE_COUNT=$(grep -c . ev/v4-private-files.txt 2>/dev/null | head -1)
           [ -n "${V4_FILE_COUNT:-}" ] || V4_FILE_COUNT=0
           V4_SCAN_HITS=""
           while read -r f; do
             [ -n "$f" ] || continue
-            if adb shell "run-as $PKG cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+            if [ "$V4_SCAN_ROUTE" = root ]; then
+              if adb shell "cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+            else
+              if adb shell "run-as $PKG cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+            fi
           done < ev/v4-private-files.txt
-          note "the published build's private directory holds $V4_FILE_COUNT file(s) outside lib/ and cache/ ($(tr '\n' ' ' < ev/v4-private-files.txt | cut -c1-180)); the ones naming the item are: ${V4_SCAN_HITS:-none}"
+          note "the published build's private directory holds $V4_FILE_COUNT file(s) outside lib/ and cache/, read by $V4_SCAN_ROUTE, ($(tr '\n' ' ' < ev/v4-private-files.txt | cut -c1-180)); the ones naming the item are: ${V4_SCAN_HITS:-none}"
           if [ "$V4_TAPPED" = yes ]; then
             if [ "$V4_FMT_TAPPED" != yes ]; then
               unmeasured "the published build's sheet never handed the gate a format row it could tap, so no download was asked for and whether this build keeps a queue was not measured"
