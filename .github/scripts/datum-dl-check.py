@@ -175,10 +175,19 @@ PERSON_FORBIDDEN_HOSTS = ("github.com", "www.github.com", "githubusercontent.com
 GITHUB_ASSET = re.compile(r"^https://(www\.)?github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$")
 
 
-def person_url_rule(location, label):
-    """Rule A: None when a person is being sent to our own host, a reason when they are not."""
+def person_url_rule(location, label, base=None):
+    """Rule A: None when a person is being sent to our own host, a reason when they are not.
+
+    A Location may be relative - `/gh/...` - and a relative one is resolved against the request it
+    answers, so it points at the host that was asked. Judging it without resolving it reads an empty
+    host and calls a correct redirect a broken one: on 2026-12-12 all 42 routes failed with
+    "hands a person , which is not the download host" because the router started answering with a
+    relative /gh path, which is legal, correct, and was being read as nothing at all.
+    """
     if not location:
         return "%s answered a redirect with no location, so there is nowhere for a person to go" % label
+    if base:
+        location = urllib.parse.urljoin(base, location)
     parts = urllib.parse.urlsplit(location)
     netloc = (parts.netloc or "").lower()
     if netloc in PERSON_FORBIDDEN_HOSTS:
@@ -190,8 +199,14 @@ def person_url_rule(location, label):
     return None
 
 
-def client_url_rule(u, label, field):
-    """Rule B: None when an updater's address is one this fleet may hand out, a reason when it is not."""
+def client_url_rule(u, label, field, base=None):
+    """Rule B: None when an updater's address is one this fleet may hand out, a reason when it is not.
+
+    Resolved against the request like rule A: a /version answer may carry a relative path (`/sha256/...`)
+    and a relative one points at the host that answered, so judging it unresolved reads an empty host.
+    """
+    if base and u and not urllib.parse.urlsplit(u).netloc:
+        u = urllib.parse.urljoin(base, u)
     parts = urllib.parse.urlsplit(u)
     netloc = (parts.netloc or "").lower()
     if netloc == EXPECTED_HOST:
@@ -203,14 +218,19 @@ def client_url_rule(u, label, field):
     return "%s names %s on %s, which is neither our host nor a GitHub release asset" % (label, field, netloc)
 
 
-def served_hosts(info, product, platform):
+def served_hosts(info, product, platform, base=None):
     """Rule B, applied to every URL in a /version answer."""
     out = []
     for field in ("url", "sha256"):
         u = info.get(field) or ""
         if not u:
             continue
-        why = client_url_rule(u, "%s/%s" % (product, platform), field)
+        # /version answers with the digest itself in `sha256`, not only with a link to it. A 64-character
+        # hex digest is not an address and has no host to judge; it is compared with the release's own
+        # digest further down.
+        if field == "sha256" and re.fullmatch(r"[0-9a-fA-F]{64}", u):
+            continue
+        why = client_url_rule(u, "%s/%s" % (product, platform), field, base)
         if why:
             out.append(why)
     return out
@@ -268,7 +288,7 @@ def latest(product, platform):
         r = _NO_REDIRECT.open(req, timeout=60)
     except urllib.error.HTTPError as e:
         if e.code in (301, 302, 303, 307, 308) and e.headers.get("location"):
-            return person_url_rule(e.headers.get("location"), "/latest/%s/%s" % (product, platform))
+            return person_url_rule(e.headers.get("location"), "/latest/%s/%s" % (product, platform), url)
         return "HTTP %s" % e.code
     except Exception as e:  # noqa: BLE001
         return "error %s" % e
@@ -295,12 +315,17 @@ def version(product, platform):
 
 
 def digest_in(checksum_url, asset):
-    """The sha256 the checksum file gives for this exact artifact.
+    """The sha256 the checksum file gives for this exact artifact, or the digest the answer carries.
+
+    /version answers with the digest itself in `sha256` now, so the value may be either an address or
+    the 64 hex characters. Both are answers to the same question and neither is a missing value.
 
     Some releases publish one checksum file covering several files. Taking its
     first line would hand back another file's digest, which looks authoritative
     and verifies nothing, so the line is chosen by the name it carries.
     """
+    if checksum_url and re.fullmatch(r"[0-9a-fA-F]{64}", checksum_url):
+        return checksum_url.lower(), None
     # A checksum link that 404s is a finding to report, not a crash: an unhandled HTTPError here took
     # the whole run down with a traceback and told the reader nothing about which route was at fault.
     try:
@@ -413,7 +438,7 @@ def main():
                 failures.append("%s/%s: /latest/ did not hand back a file: %s" % (product, platform, why))
                 continue
 
-            bad = served_hosts(info, product, platform)
+            bad = served_hosts(info, product, platform, "%s/version/%s/%s" % (BASE, product, platform))
             if bad:
                 for b in bad:
                     rows.append((product, platform, "FAIL", b))
@@ -528,11 +553,16 @@ def self_test():
         ("A3 a person is sent to some other host", person_url_rule("https://example.com/x.exe", "/latest/lucid/windows"), False),
         ("A4 a redirect with no location", person_url_rule(None, "/latest/lucid/windows"), False),
         ("A5 a person is sent to our host's root", person_url_rule("https://%s/version/lucid" % expected, "/latest/lucid/windows"), False),
+        # A relative Location is what the router answers with now, and it points at the host that was
+        # asked. Judged without resolving it, it reads as an empty host and fails every route at once.
+        ("A6 a person is sent to a relative /gh path", person_url_rule("/gh/aethongroup/aethon-desktop/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe", "/latest/lucid/windows", "https://%s/latest/lucid/windows" % expected), True),
+        ("A7 a relative path that is not /gh", person_url_rule("/version/lucid", "/latest/lucid/windows", "https://%s/latest/lucid/windows" % expected), False),
         # rule B: what a client fetches
         ("B1 a client is given the GitHub release asset", client_url_rule(gh_asset, "lucid/windows", "url"), True),
         ("B2 a client is given a github page, not an asset", client_url_rule("https://github.com/aethongroup/aethon-desktop/blob/main/x.exe", "lucid/windows", "url"), False),
         ("B3 a client is given our own /gh path", client_url_rule(ours, "lucid/windows", "url"), True),
         ("B4 a client is given some other host", client_url_rule("https://example.com/x.exe", "lucid/windows", "url"), False),
+        ("B5 a client is given a relative /sha256 path", client_url_rule("/sha256/lucid/windows", "lucid/windows", "sha256", "https://%s/version/lucid/windows" % expected), True),
     ]
     bad = 0
     for label, why, should_pass in cases:
