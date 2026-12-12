@@ -183,6 +183,15 @@ jobs:
         # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
         # them, because this lint ran only in the full sweep, which was minutes behind the push.
         run: python3 tools/ci/lint-workflow-shape.py
+      # The promote step in the Mahdy site deploy refuses a deploy that published the site without its
+      # Functions. That refusal is only worth having if it can fail, so its own five cases run here on
+      # a schedule: the test lifts the step out of the workflow YAML, so what is proved is what ships,
+      # and it runs in a tenth of a second with a stubbed npx, curl and clock. A failing case fails
+      # this job - the script exits non-zero and the step stops there.
+      - name: The promote step still refuses a deploy with no Functions behind it
+        shell: bash
+        run: bash tools/ci/site-deploy-promote-test.sh
+
       - name: The Worker host is written once, in a variable, and nowhere else
         # The lint that keeps DL_WORKER_HOST from drifting back into fifteen files. It reads the whole
         # tree in about four seconds, so it is not scoped to the changed files: a file that stops
