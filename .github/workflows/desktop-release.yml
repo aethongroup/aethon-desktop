@@ -154,6 +154,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The version this release publishes under
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
         # and a product that does not keeps exactly the tag and version its caller passed. Written to
@@ -172,9 +175,6 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
