@@ -45,6 +45,19 @@ lf() {  # lf "<layout line>" w -> that field's value, empty when the line has no
   # and on run 47894424949 that returned "390 390" and broke the arithmetic.
   printf '%s' "${1#layout=}" | tr ' ' '\n' | grep -E "^$2=[0-9a-z]*$" | head -1 | cut -d= -f2 || true
 }
+rotation_word() {  # portrait | landscape | unknown, from the input system's own orientation
+  # SurfaceOrientation is 0..3: 0 and 2 are portrait, 1 and 3 are landscape. It is read back rather than
+  # assumed because the size override and the rotation are two different settings, and on run 48911928535
+  # the row judged a 798x390 line at a 390x844 request - the display had not finished turning.
+  local O
+  O=$(adb shell dumpsys input 2>/dev/null | grep -oE 'SurfaceOrientation: [0-3]' | tail -1 | grep -oE '[0-3]$' || true)
+  case "$O" in
+    0|2) printf 'portrait' ;;
+    1|3) printf 'landscape' ;;
+    *)   printf 'unknown' ;;
+  esac
+}
+
 wait_layout() {  # the first layout line after a (re)start, or nothing
   local L=""
   local i
@@ -346,38 +359,44 @@ for PSIZE in 360x800 390x844; do
   fi
   if [ "$APPLIED" != "$PSIZE" ]; then
     echo "  NOT MEASURED: the device did not take $PSIZE (wm size reports '${APPLIED:-nothing}'), so nothing at this size was measured"
+    NM=1
     continue
   fi
   echo "  the device took $PSIZE: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
-  PL=$(wait_layout)
-  if [ -z "$PL" ]; then
-    echo "  NOT MEASURED: the app printed no layout line at $PSIZE, so the layout, the dock and the bars were not measured at this size"
+  # A row may only judge a portrait line. On run 48911928535 this row asked for 390x844, was handed a
+  # 798x390 line (798 is 844 minus the 46 px notch inset, so the display had not finished turning) and
+  # reported FAIL - indistinguishable from a real shell defect. The rule is now the measurement's, not a
+  # special case: keep reading until a line arrives with h > w, and if none does say NOT MEASURED with the
+  # rotation, never a pass and never a FAIL. portrait-verdict.py holds the rule so its self-test drives the
+  # same code this run does.
+  PL=""; PV_RC=3; PV_OUT=""
+  for P_TRY in 1 2 3 4; do
+    # The first attempt takes the existing bounded wait. The later ones are cheap re-reads with a short
+    # pause, because a display that is turning needs a second, not another 75-second wait: five attempts of
+    # wait_layout would have been six minutes per size.
+    if [ "$P_TRY" = 1 ]; then PL=$(wait_layout); else sleep 3; PL=$(layout_line); fi
+    PV_OUT=$(python3 "$(dirname "$0")/portrait-verdict.py" --size "$PSIZE" --layout "$PL" --rotation "$(rotation_word)" 2>&1)
+    PV_RC=$?
+    [ "$PV_RC" = 0 ] && break
+    echo "  attempt $P_TRY at $PSIZE: $(printf '%s' "$PV_OUT" | head -1)"
+    sleep 3
+  done
+  if [ "$PV_RC" != 0 ]; then
+    # A row that could not measure sets NM, so the run cannot call itself green on a size nothing was judged
+    # at. The verdict at the end of this file turns NM into exit 3, which is a different sentence from a pass.
+    echo "  $(printf '%s' "$PV_OUT" | head -1)"
+    NM=1
     continue
   fi
   echo "  layout: $PL"
   LW=$(lf "$PL" w); LH=$(lf "$PL" h)
-  if [ -z "$LW" ] || [ -z "$LH" ]; then
-    echo "  NOT MEASURED: the layout line at $PSIZE carries no readable width and height ($PL)"
-    continue
-  fi
-  case "$LW$LH" in
-    *[!0-9]*)
-      echo "  NOT MEASURED: the layout line at $PSIZE carries no readable width and height ($PL)"
-      continue ;;
-  esac
-  if [ "$LH" -le "$LW" ]; then
-    echo "  FAIL: the page laid out ${LW}x${LH} at a portrait override of $PSIZE, so it is not portrait"
-    PORTRAIT_BAD=yes
-    PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE laid out ${LW}x${LH} (not portrait)"
-  else
-    echo "  PASS: the page laid out ${LW}x${LH} CSS px, which is portrait"
-  fi
+  echo "  $(printf '%s' "$PV_OUT" | head -1)"
   # The shell prints which layout it drew, in its own words: the desktop grid at min-width 561 px and
   # the phone layout at 560 px and below. At a phone width the desktop grid is the failure, and a
   # missing word is not a pass either.
   WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE 'what=[a-z]+' | tail -1 | cut -d= -f2 || true)
   case "$WHAT" in
-    '') echo "  NOT MEASURED: the shell printed no what= line at $PSIZE, so which layout it drew was not measured" ;;
+    '') echo "  NOT MEASURED: the shell printed no what= line at $PSIZE, so which layout it drew was not measured"; NM=1 ;;
     desktop)
       echo "  FAIL: the shell drew its desktop grid at ${LW} CSS px on a ${PW}x${PH} portrait screen; its own breakpoint puts the phone layout at 560 px and below"
       PORTRAIT_BAD=yes
@@ -391,6 +410,7 @@ for PSIZE in 360x800 390x844; do
   PT=""; PB=""; ST=""; CT=""; GS=""; NB=""
   if [ -z "$INLINE" ]; then
     echo "  NOT MEASURED: the app logged no 'insets status=' line at $PSIZE, so the status bar and the navigation bar were not measured at this size"
+    NM=1
   else
     echo "  the app's insets line: $INLINE"
 # no-fail: the case below tests all six inset numbers together and empties PT when any is missing, which is what the row refuses on
