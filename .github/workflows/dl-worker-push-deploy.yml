@@ -58,7 +58,55 @@ env:
   U: ${{ vars.DL_WORKER_HOST }}
 
 jobs:
+  pin:
+    # Main takes a push every 28 seconds - median over the last 40 commits, p90 72s - and this deploy
+    # takes minutes, so a run that deploys the commit it was created for is superseded before it can
+    # finish and nothing lands. Four lanes spent an afternoon on changes that were live nowhere for
+    # exactly this reason. This job waits until main has stopped moving, then hands the rest of the
+    # workflow the newest commit, so whatever finally runs carries every commit before it.
+    #
+    # It prints the commit it pinned and how old that push is, so "this deploy is four minutes behind
+    # main" is a number in the log rather than something a reader has to work out from two timestamps.
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+      age: ${{ steps.pin.outputs.age }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Wait for main to go quiet, and pin the newest commit
+        id: pin
+        shell: bash
+        env:
+          QUIET: '45'
+          DEADLINE: '420'
+        run: |
+          set -euo pipefail
+          git fetch -q origin main
+          pinned=$(git rev-parse origin/main)
+          echo "main is ${pinned:0:9} at the start; waiting for ${QUIET}s with no new commit"
+          while :; do
+            sleep "$QUIET"
+            git fetch -q origin main
+            now=$(git rev-parse origin/main)
+            [ "$now" = "$pinned" ] && break
+            pinned=$now
+            if [ "$SECONDS" -gt "$DEADLINE" ]; then
+              echo "FAIL: main kept moving for ${DEADLINE}s, so no quiet moment arrived to deploy from. A deploy that starts in the middle of a wave is killed by the next push, so this refuses rather than starting one it cannot finish."
+              exit 1
+            fi
+            echo "main moved to ${pinned:0:9}; waiting again"
+          done
+          age=$(( $(date +%s) - $(git log -1 --format=%ct "$pinned") ))
+          echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago"
+          echo "sha=$pinned" >> "$GITHUB_OUTPUT"
+          echo "age=$age" >> "$GITHUB_OUTPUT"
+
   tests:
+    needs: pin
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,16 +117,18 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-      - name: The tree is the commit this run was created for
+          ref: ${{ needs.pin.outputs.sha }}
+      - name: The tree is the commit the pin job chose
         shell: bash
         run: |
+          set -euo pipefail
+          PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$PINNED" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -100,24 +150,30 @@ jobs:
         run: python3 tools/release/dl-latest-parity.py --self-test
 
   deploy:
-    needs: tests
+    needs: [pin, tests]
     # Only main deploys. Every other branch has already run the tests above and stops there.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The commit this run deploys is the pinned one, not the one the push carried: a rollback issue
+      # that names the trigger sha names a commit that was never on the worker.
+      PINNED: ${{ needs.pin.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-      - name: The tree is the commit this run was created for
+          ref: ${{ needs.pin.outputs.sha }}
+      - name: The tree is the commit the pin job chose
         shell: bash
         run: |
+          set -euo pipefail
+          PINNED='${{ needs.pin.outputs.sha }}'
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$PINNED" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the pin job chose $PINNED"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $PINNED, the newest commit on main once main went quiet (its push was ${{ needs.pin.outputs.age }}s old when pinned)"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -324,7 +380,7 @@ jobs:
           # failing routes quoted from the readback step, and an error annotation so the run says it
           # in its own words without anyone opening the log.
           NOW=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-          SHORT_SHA=${GITHUB_SHA:0:8}
+          SHORT_SHA=${PINNED:0:8}
           SHORT_PREV=${PREV_AETHON:0:8}
           SERVING=${PREV_AETHON:-none recorded}
           FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
@@ -333,7 +389,7 @@ jobs:
             echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
             echo
             echo "- When: $NOW"
-            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Commit: \`$PINNED\`"
             echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "- Outcome: **$OUTCOME**"
             echo "- Version serving again: \`$SERVING\`"
