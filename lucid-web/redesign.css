@@ -366,9 +366,14 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
 @media (max-width:480px){
   .send-group #micBtn{order:1}
   .send-group #sendBtn{order:2}
-  html[dir="rtl"] .composer #input{direction:rtl;text-align:right}
-  html[dir="ltr"] .composer #input{direction:ltr;text-align:left}
 }
+
+/* The field's alignment follows the page, at every width. These two rules were phone-only as well, so at 1440
+   in Arabic a sentence started at the left edge of the field while the same sentence on the phone started at
+   the right - the same one-control-two-places problem as the row order, one layer in. Arabic UI, Arabic
+   alignment, whatever the sentence is written in; that is what the field on the phone already did. */
+html[dir="rtl"] .composer #input{direction:rtl;text-align:right}
+html[dir="ltr"] .composer #input{direction:ltr;text-align:left}
 
 /* The row's order, at every width and not only on the phone: attach, the web toggle, the field, the slot.
    Those four values used to live inside the 480px query, so the desktop row kept the document's order -
