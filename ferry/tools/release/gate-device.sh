@@ -292,12 +292,15 @@ fi
 # ---------------------------------------------------------------- 6. what is left behind
 adb logcat -d -s FERRY:* > "$EV/logcat-ferry.txt" || true
 adb logcat -d -b crash > "$EV/logcat-crash.txt" || true
-# "AndroidRuntime" is logged by every `input` and `uiautomator` start, so the first version of this
-# line matched the gate's own tooling and reported a crash that never happened. Only a real throw
-# counts, and an empty crash buffer is its own check below.
-adb logcat -d | grep -aE "FATAL EXCEPTION" > "$EV/logcat-fatal.txt" || true
+# A crash counts against FERRY only when FERRY is the process that died. Two false positives came
+# before this line was right: "AndroidRuntime" is logged by every `adb shell input` start, and
+# Android's own Files app (com.google.android.documentsui) throws a StaleDataException when the
+# picker it just opened is dismissed a second later - which is the gate's doing, not the product's.
+grep -a "Process: app.ferry" "$EV/logcat-crash.txt" > "$EV/logcat-fatal.txt" || true
+grep -a "Process: " "$EV/logcat-crash.txt" | sort -u > "$EV/crash-processes.txt" || true
+echo "--- processes with a crash entry (only app.ferry counts)"; cat "$EV/crash-processes.txt"
 adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > "$EV/resumed.txt" || true
-[ -s "$EV/logcat-fatal.txt" ] && bad "the app threw"
+[ -s "$EV/logcat-fatal.txt" ] && bad "FERRY threw: see logcat-fatal.txt"
 shot final
 
 say "verdict"
