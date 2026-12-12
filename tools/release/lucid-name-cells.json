@@ -1,0 +1,352 @@
+{
+ "why": "Cells main gained after the name restore, where the writer translated Code Canvas. A case-only difference is fixed by substitution; a translated or inflected name is re-asked and proven, or deleted so the cell falls back to English.",
+ "measured": "2026-12-12",
+ "write": true,
+ "counts": {
+  "skipped-not-a-case-fix": 48,
+  "case-fixed": 6,
+  "unreadable-pack": 1
+ },
+ "cells": [
+  {
+   "code": "am-ET",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "am-ET",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "bs-BA",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "bs-BA",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ceb-PH",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "case-fixed",
+   "was": "Walay abli nga proyekto. Sugdi ang usa sa Code canvas.",
+   "now": "Walay abli nga proyekto. Sugdi ang usa sa Code Canvas."
+  },
+  {
+   "code": "ceb-PH",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "case-fixed",
+   "was": "Sandbox. Basahon ug usbon ra niini ang proyekto sa Code canvas niini nga device, wala nay lain.",
+   "now": "Sandbox. Basahon ug usbon ra niini ang proyekto sa Code Canvas niini nga device, wala nay lain."
+  },
+  {
+   "code": "ceb-PH",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "case-fixed",
+   "was": "Walay sulod ang proyekto. Ablihi ang Code canvas ug magsulat una.",
+   "now": "Walay sulod ang proyekto. Ablihi ang Code Canvas ug magsulat una."
+  },
+  {
+   "code": "da-DK",
+   "name": "DATUM",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "et-EE",
+   "name": "DATUM",
+   "key": "One account for every DATUM app. Optional.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "et-EE",
+   "name": "DATUM",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "et-EE",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "eu-ES",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "fi-FI",
+   "name": "DATUM",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "fi-FI",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "fil-PH",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "case-fixed",
+   "was": "Walang bukas na proyekto. Magsimula ng isa sa Code canvas.",
+   "now": "Walang bukas na proyekto. Magsimula ng isa sa Code Canvas."
+  },
+  {
+   "code": "fil-PH",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "case-fixed",
+   "was": "Sandbox. Binabasa at inaayos lang nito ang proyekto sa Code canvas sa device na ito, wala nang iba.",
+   "now": "Sandbox. Binabasa at inaayos lang nito ang proyekto sa Code Canvas sa device na ito, wala nang iba."
+  },
+  {
+   "code": "fil-PH",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "case-fixed",
+   "was": "Walang laman ang proyekto. Buksan ang Code canvas at magsulat muna.",
+   "now": "Walang laman ang proyekto. Buksan ang Code Canvas at magsulat muna."
+  },
+  {
+   "code": "folder-seeds",
+   "state": "unreadable-pack"
+  },
+  {
+   "code": "gu-IN",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "hu-HU",
+   "name": "LUCID",
+   "key": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "hu-HU",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "hy-AM",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "hy-AM",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "hy-AM",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ja-JP",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ja-JP",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ja-JP",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ka-GE",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "km-KH",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "LUCID",
+   "key": "LUCID asks only for what it uses.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "LUCID",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "LUCID",
+   "key": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ko-KR",
+   "name": "LUCID",
+   "key": "Remove everything LUCID remembers here?",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "lo-LA",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "mn-MN",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "mr-IN",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "nb-NO",
+   "name": "DATUM",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ne-NP",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "sv-SE",
+   "name": "DATUM",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "ta-IN",
+   "name": "LUCID",
+   "key": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "te-IN",
+   "name": "LUCID",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "te-IN",
+   "name": "LUCID",
+   "key": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "xh-ZA",
+   "name": "DATUM",
+   "key": "by DATUM. Web 1.0, built from scratch.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "xh-ZA",
+   "name": "DATUM",
+   "key": "One account for every DATUM app. Optional.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "xh-ZA",
+   "name": "DATUM",
+   "key": "by DATUM",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "xh-ZA",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "xh-ZA",
+   "name": "LUCID",
+   "key": "Remove everything LUCID remembers here?",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-CN",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-CN",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-CN",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-TW",
+   "name": "Code Canvas",
+   "key": "No project open. Start one in Code Canvas.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-TW",
+   "name": "Code Canvas",
+   "key": "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+   "state": "skipped-not-a-case-fix"
+  },
+  {
+   "code": "zh-TW",
+   "name": "Code Canvas",
+   "key": "The project is empty. Open Code Canvas and write something first.",
+   "state": "skipped-not-a-case-fix"
+  }
+ ]
+}
