@@ -403,7 +403,23 @@ if [ -n "${PORTD:-}" ]; then
   shot drain-shade
   adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui4.xml "$EV/ui-shade.xml" >/dev/null 2>&1 || true
-  STOPLINE=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "stop serving" || true)
+  # The action is behind the notification's chevron: collapsed, the shade shows "FERRY / Serving
+  # http://..." and nothing else, which is what the first run photographed and then searched in
+  # vain. Expand it first, the way a person does.
+  EXPAND=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "expand" || true)
+  if [ -n "${EXPAND:-}" ]; then
+    set -- $EXPAND
+    echo "expanding the notification at $1,$2"
+    adb shell input tap "$1" "$2"
+  else
+    echo "no expand control named; pressing the chevron where the frame shows it"
+    adb shell input tap 662 705
+  fi
+  sleep 2
+  shot drain-shade-expanded
+  adb shell uiautomator dump /sdcard/ui5.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui5.xml "$EV/ui-shade2.xml" >/dev/null 2>&1 || true
+  STOPLINE=$(python3 "$HERE/find-node.py" "$EV/ui-shade2.xml" "stop serving" || true)
   echo "stop action at: ${STOPLINE:-not found}"
   if [ -n "${STOPLINE:-}" ]; then
     set -- $STOPLINE
