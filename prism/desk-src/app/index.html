@@ -265,8 +265,15 @@ html[data-theme=dark] body .aam .btn{color:#1a0410}
      right edge at 230). Collapsing it to zero width hides it whatever its display says, and gap:0 centres
      the 13px ring in the button instead of leaving it 1px from the left edge. */
   #datumAcctHost .datum-account-btn .lbl{display:none;width:0!important;min-width:0!important;max-width:0!important;overflow:hidden!important;padding:0!important;margin:0!important;flex:0 0 0!important}
-  #datumAcctHost .datum-account-btn .dot{width:13px;height:13px;background:transparent;border:2px solid currentColor;opacity:.85}
-  #datumAcctHost .datum-account-btn.on .dot{background:#5b7cfa;border-color:#5b7cfa;opacity:1}
+  /* The ring read as an empty circle on a phone (2026-12-13): the label cannot come back at 390 - the
+     77px pill pushes the row 24px into overflow and clips Export, measured above - so the control carries
+     a person glyph in the same 36px footprint instead of a bare ring. Its name stays on it for a screen
+     reader and a long-press tooltip. */
+  #datumAcctHost .datum-account-btn .dot{display:none}
+  #datumAcctHost .datum-account-btn::before{content:"";width:16px;height:16px;background:currentColor;opacity:.9;flex:0 0 auto;
+    -webkit-mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.6' r='4.1'/%3E%3Cpath d='M3.9 21.4c0-4.5 3.6-8.1 8.1-8.1s8.1 3.6 8.1 8.1z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.6' r='4.1'/%3E%3Cpath d='M3.9 21.4c0-4.5 3.6-8.1 8.1-8.1s8.1 3.6 8.1 8.1z'/%3E%3C/svg%3E") center/contain no-repeat}
+  #datumAcctHost .datum-account-btn.on::before{background:#5b7cfa;opacity:1}
 }
 .dmk,.dmkl{width:12px;height:12px;vertical-align:-2px;margin-inline-end:5px;opacity:.95}
 .abdmk,.abdmkl{width:26px;height:26px;vertical-align:-6px;margin-inline-end:8px}
