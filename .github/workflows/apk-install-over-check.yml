@@ -100,13 +100,7 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: false
-          script: |
-            set -o pipefail
-            if [ -n "$EXPECT_VISIBLE" ]; then
-              bash tools/release/apk-install-proof.sh --apk new.apk --over-existing "$OLDER" --settle "$SETTLE" --expect-visible "$EXPECT_VISIBLE" 2>&1 | tee proof.log
-            else
-              bash tools/release/apk-install-proof.sh --apk new.apk --over-existing "$OLDER" --settle "$SETTLE" 2>&1 | tee proof.log
-            fi
-            rc=${PIPESTATUS[0]}
-            echo "proof exit: $rc"
-            exit $rc
+          # One line, because this action runs each line of `script:` as its own `sh -c`: a multi-line
+          # block is split and the first line alone is a syntax error. Run 48962623437 died that way
+          # after the emulator had already booted, before a single install.
+          script: bash tools/release/install-over-step.sh
