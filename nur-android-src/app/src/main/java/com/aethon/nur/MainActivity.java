@@ -224,6 +224,55 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The page's playback session. The page owns the audio; this owns the right to keep playing
+     * when the screen locks, which a page cannot ask for. The three calls are the whole contract:
+     * the page says when sound starts, when the verse or the story changes, and when it stops -
+     * including when the sleep timer stops it. Absent the page (a WebView that failed to load),
+     * nothing here runs and nothing of ours sits in the background.
+     */
+    public class Playback {
+        @JavascriptInterface
+        public void start(String title, String artist) {
+            PlaybackService.start(MainActivity.this, title, artist);
+        }
+
+        @JavascriptInterface
+        public void update(String title, String artist) {
+            PlaybackService.update(MainActivity.this, title, artist);
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            PlaybackService.stop(MainActivity.this);
+        }
+    }
+
+    /**
+     * The notification's transport buttons, carried back to the page that is actually playing.
+     * Called from the service, so it hops to the UI thread and does nothing if the page is gone.
+     */
+    void pageTransport(final String cmd) {
+        if (web == null || cmd == null) {
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) {
+                    return;
+                }
+                try {
+                    web.evaluateJavascript("(function(){try{if(window.NurPlaybackRemote)"
+                            + "window.NurPlaybackRemote('" + cmd + "')}catch(e){}})()", null);
+                    Log.i(TAG, "transport sent to the page: " + cmd);
+                } catch (Throwable t) {
+                    Log.i(TAG, "transport could not reach the page: " + t);
+                }
+            }
+        });
+    }
+
     /* What this package is, read out of the bundle it carries. The page cannot answer this: its own
        BUILD global is undefined in every build, online or packaged, so asking the page returns
        "build=none" whether the bundle is current or three deployments old - which is exactly what a
@@ -423,6 +472,10 @@ public class MainActivity extends Activity {
         readBundleStamp();
         web.addJavascriptInterface(new Probe(), "NurProbe");
         web.addJavascriptInterface(new Prayer(), "NurPrayer");
+        web.addJavascriptInterface(new Playback(), "NurPlayback");
+        // The service sends the notification's buttons back through this, and reads it to decide
+        // whether the page may be paused when the app goes to the background.
+        PlaybackService.host = this;
         web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -1344,10 +1397,19 @@ public class MainActivity extends Activity {
         Updater.onPause();
         // Paired with onResume(), so the WebView's own pause is what the page
         // sees, and its own resume is what brings the page back.
+        // A paused WebView stops its timers, and a page whose timers have stopped cannot run the
+        // sleep timer and cannot carry on into the next act: playback would end at the lock screen
+        // whatever the foreground service was holding. So the page is left running while sound is
+        // playing, and paused as before when nothing is. The service is what keeps the process
+        // alive; this is what keeps the page awake inside it.
         try {
             if (web != null) {
-                web.onPause();
-                Log.i(TAG, "lifecycle web paused");
+                if (PlaybackService.isRunning()) {
+                    Log.i(TAG, "lifecycle web kept running: playback is active");
+                } else {
+                    web.onPause();
+                    Log.i(TAG, "lifecycle web paused");
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -1358,5 +1420,12 @@ public class MainActivity extends Activity {
     protected void onStop() {
         Log.i(TAG, "lifecycle stop");
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        // The service outlives this activity while sound is playing, and must not hold a dead one.
+        PlaybackService.host = null;
+        super.onDestroy();
     }
 }

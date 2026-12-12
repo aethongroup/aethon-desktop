@@ -722,10 +722,25 @@ jobs:
           # process service, and androidx carries its own; those are code we did not write and cannot
           # remove. What must not come back is a service or receiver of Nur's: the adhan service, the
           # boot receiver, the alarm path. The name attribute sits within three lines of its element.
-          if grep -E -A3 'E: (service|receiver)' "$MANIFEST" | grep -q 'com\.aethon\.nur'; then
-            echo "FAIL: this build carries a service or receiver of Nur's own, and the only ones Nur ever had were the adhan's"; grep -E -A3 'E: (service|receiver)' "$MANIFEST" | head -20; exit 1
+          # One of Nur's own is allowed by name: com.aethon.nur.PlaybackService, which exists only while
+          # audio is playing, is started by the person pressing play and stops when playback stops. It is
+          # the exception the owner decided on 2026-12-12 - without it a player dies when the screen locks,
+          # and carry-on playback and the sleep timer are features asked for by name. Everything else of
+          # Nur's own still fails: the adhan service, the boot receiver, the alarm path, and anything new
+          # that nobody has written a reason for.
+          NUR_COMPONENTS=$(grep -E -A3 'E: (service|receiver)' "$MANIFEST" | grep -o 'com\.aethon\.nur[A-Za-z0-9_.]*' | sort -u || true)
+          OTHERS=$(printf '%s\n' "$NUR_COMPONENTS" | grep -v '^com\.aethon\.nur\.PlaybackService$' | grep -v '^$' || true)
+          if [ -n "$OTHERS" ]; then
+            echo "FAIL: this build carries a service or receiver of Nur's own besides PlaybackService:"
+            printf '%s\n' "$OTHERS" | sed 's/^/      /'
+            grep -E -A3 'E: (service|receiver)' "$MANIFEST" | head -20
+            exit 1
           fi
-          echo "PASS: no service and no receiver of Nur's own in the built APK"
+          if printf '%s\n' "$NUR_COMPONENTS" | grep -qx 'com\.aethon\.nur\.PlaybackService'; then
+            echo "PASS: the only service or receiver of Nur's own is PlaybackService, which exists only while audio plays"
+          else
+            echo "PASS: no service and no receiver of Nur's own in the built APK"
+          fi
           # Against the last published build, when there is one. This step used to run with no token
           # in its env at all: gh failed, the `|| true` swallowed it, and an unreadable API looked
           # exactly like "no release exists" - the silent pass this check exists to prevent. It asks
