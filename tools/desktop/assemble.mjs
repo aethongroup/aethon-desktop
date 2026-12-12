@@ -16,7 +16,9 @@ import { spawnSync } from 'child_process';
 if (process.argv.includes('--self-test')) {
   const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
   let fails = 0;
-  const pass = (what) => console.log(`PASS self-test: ${what}`);
+  let refusals = 0;
+  let controls = 0;
+  const pass = (what) => { controls += 1; console.log(`PASS self-test: ${what}`); };
   const bad = (what, why) => { console.log(`SELF-TEST FAIL: ${what} - ${why}`); fails += 1; };
   const tree = (name, opts = {}) => {
     const d = join(root, name);
@@ -41,9 +43,11 @@ if (process.argv.includes('--self-test')) {
     return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
   };
   const expectFail = (what, r, needle) => {
+    refusals += 1;
     if (r.code === 0) return bad(what, 'it exited 0');
     if (!r.out.includes(needle)) return bad(what, `it failed without saying "${needle}": ${r.out.trim().split('\n')[0]}`);
-    pass(what);
+    // Not through pass(): that counts controls, and a refusal that fired as expected is not one.
+    console.log(`PASS self-test: ${what}`);
   };
 
   // 1. a required argument missing
@@ -109,7 +113,8 @@ if (process.argv.includes('--self-test')) {
 
   rmSync(root, { recursive: true, force: true });
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
-  console.log('self-test: 7 refusals and 1 control, all as expected');
+  // Counted from the cases that ran, not typed: the number in this line was 7 while there were 9.
+  console.log(`self-test: ${refusals} refusals and ${controls} controls, all as expected`);
   process.exit(0);
 }
 
@@ -187,7 +192,6 @@ if (!existsSync(icon)) {
   console.error(`FAIL: no icon at ${icon}`);
   process.exit(1);
 }
-
 mkdirSync(join(out, 'build'), { recursive: true });
 // The NSIS include that makes a silent install say when it could not write where it was told. It is copied
 // into the package's build resources and named RELATIVE to the project, not by an absolute path: this
@@ -249,6 +253,7 @@ try {
 // the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
 // platform on which a path can be a syntax error.
 pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
+
 if (pkgJson.author && !pkgJson.author.email) {
   // No address published, so no address written. electron-builder needs one for a .deb unless
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
