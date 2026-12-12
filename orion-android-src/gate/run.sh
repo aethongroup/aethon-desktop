@@ -68,7 +68,11 @@ bar_state() {  # visible | hidden | unknown, from the window manager's own recor
       for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub(/^isVisible=/, "", $i); print $i; exit }
     }
     inbar && /^\s*$/ { inbar = 0 }
-  ' | head -1
+  '
+  # No `| head -1` after the awk: awk exits on the first match, so head would have nothing to cut, and
+  # under pipefail a head that closes the pipe kills the writer with SIGPIPE - the whole script then dies
+  # with exit 141 the moment this helper is first called. That is what happened on run 48949462393: the bars
+  # row printed its heading and the run ended, with no line saying why.
 }
 mode_word() {  # phone | desktop | empty - the shell's own answer, from the up line it prints beside what=
   # mode= is emitted on the shell's up line ("up now=273 fp=121 what=desktop mode=phone"), not on the layout=
