@@ -28,14 +28,22 @@ function checkDir(dir) {
   for (const m of src.matchAll(/require\(\s*['"](\.[^'"]*)['"]\s*\)/g)) asked.add(m[1]);
   for (const m of src.matchAll(/from\s+['"](\.[^'"]*)['"]/g)) asked.add(m[1]);
   for (const m of src.matchAll(/import\(\s*['"](\.[^'"]*)['"]\s*\)/g)) asked.add(m[1]);
+  // A require wrapped in try/catch on its own line cannot stop the app: PRISM's main.js loads its
+  // drive-chain self-test that way, from a file that is deliberately not in the package. Counting it
+  // would fail every PRISM build for a file nobody wants shipped, so it is reported and not counted.
+  const lines = src.split('\n');
+  const guarded = [];
   const missing = [];
   for (const rel of asked) {
     const base = path.resolve(dir, rel);
     const hit = [base, `${base}.js`, `${base}.cjs`, `${base}.mjs`, `${base}.json`, path.join(base, 'index.js')]
       .find((q) => fs.existsSync(q));
-    if (!hit) missing.push(rel);
+    if (hit) continue;
+    const line = lines.find((l) => l.includes(`'${rel}'`) || l.includes(`"${rel}"`)) || '';
+    if (/\btry\b/.test(line) && /\bcatch\b/.test(line)) { guarded.push(rel); continue; }
+    missing.push(rel);
   }
-  return { asked, missing };
+  return { asked, missing, guarded };
 }
 
 // A check that cannot be shown to fail is not a check. Two fixtures: the file beside main.js, and the
@@ -51,10 +59,21 @@ if (args.includes('--selftest')) {
   const problems = [];
   if (!g.asked || g.missing.length !== 0) problems.push('a package carrying the file was not accepted');
   if (!b.asked || b.missing.length !== 1 || b.missing[0] !== './updatelog.cjs') problems.push('a package missing the file was not caught, or the wrong path was named');
+  const guarded = path.join(base, 'guarded');
+  fs.mkdirSync(guarded, { recursive: true });
+  fs.writeFileSync(path.join(guarded, 'main.js'), "if (FLAG) { try { require('./dev-only-selftest')(1); } catch (e) {} }\n");
+  const gd = checkDir(guarded);
+  if (!gd.asked || gd.missing.length !== 0 || gd.guarded.length !== 1) problems.push('a require wrapped in try/catch was counted as a missing file');
   if (problems.length) { for (const p of problems) console.log('FAIL: ' + p); process.exit(1); }
-  console.log('PASS: the check accepts a package that carries the file and fails one that does not, naming ./updatelog.cjs');
+  console.log('PASS: the check accepts a package that carries the file, fails one that does not and names ./updatelog.cjs, and does not count a guarded optional load');
   process.exit(0);
 }
+
+// Which lane brings which shared module. A module not listed here is still checked; it just cannot name a
+// lane, and says that instead of guessing one.
+const BRINGER = {
+  'updatelog.cjs': 'the shared updater log at tools/desktop/shell/updatelog.cjs, which every shell lane must copy beside main.js (forge-desktop2, forge-mac-1017, prism-build-desktop, prism-build-mac, cortex-desk-584, ident-desktop-release)',
+};
 
 const dir = args.find((a) => !a.startsWith('--'));
 const laneIdx = args.indexOf('--lane');
@@ -63,7 +82,8 @@ if (!dir) { console.log('usage: check-package-requires.mjs <package-dir> [--lane
 
 const r = checkDir(dir);
 if (r.error) { console.log(r.error); process.exit(3); }
-const { asked, missing } = r;
+const { asked, missing, guarded } = r;
+for (const rel of guarded) console.log(`note: main.js loads ${rel} inside a try/catch, so a missing file there cannot stop the app - not counted`);
 
 if (missing.length === 0) {
   console.log(`package ${dir}: every relative require in main.js resolves (${asked.size} checked${lane ? `, lane ${lane}` : ''})`);
