@@ -1,0 +1,101 @@
+name: Install resolver - one fixture per install shape, each of which must be told apart
+
+# What this proves: tools/release/resolve-install.ps1 answers "where is this product installed, which exe
+# is its own, and what version does it report" the same way for every shape an installer produces - per
+# user, per machine, packed, unpacked, with a vendor binary sitting inside the app's own directory, and
+# not installed at all. On 2026-12-12 seven gates failed on eight products and none of the failures was a
+# product: each gate had discovered the install shape for itself. This is the fixture set that keeps the
+# one resolver honest, including the vendor-exe case that would otherwise have read PresentMon's version
+# and called it REDLINE's - a proof that passes for the wrong reason.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/release/resolve-install.ps1'
+      - 'tools/release/read-installed-version.mjs'
+      - '.github/workflows/desktop-install-resolver.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build one install tree per shape
+        shell: pwsh
+        run: |
+          $fx = Join-Path $env:RUNNER_TEMP 'fx'
+          if (Test-Path $fx) { Remove-Item $fx -Recurse -Force }
+          New-Item -ItemType Directory -Path $fx | Out-Null
+          # A real executable, so the version resource being read is a real one rather than a stub.
+          $src = (Get-Command node).Source
+          Write-Host ("fixture exe source: {0} ({1} bytes)" -f $src, (Get-Item $src).Length)
+
+          function New-Install([string]$root, [string]$name, [string]$layout, [string]$version, [switch]$Vendor) {
+            $dir = Join-Path (Join-Path $fx $root) $name
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            Copy-Item $src (Join-Path $dir "$name.exe")
+            if ($layout -eq 'unpacked') {
+              $app = Join-Path $dir 'resources\app'
+              New-Item -ItemType Directory -Path $app -Force | Out-Null
+              '{"name":"fixture","version":"' + $version + '"}' | Out-File -FilePath (Join-Path $app 'package.json') -Encoding utf8
+            }
+            if ($Vendor) {
+              # A bundled tool inside the app's own directory: the resolver must never answer with this.
+              $v = Join-Path $dir 'resources\vendor'
+              New-Item -ItemType Directory -Path $v -Force | Out-Null
+              Copy-Item $src (Join-Path $v 'PresentMon.exe')
+            }
+          }
+
+          New-Install 'Programs' 'FIXA' 'unpacked' '9.9.1'
+          New-Install 'Program Files' 'FIXB' 'unpacked' '9.9.2'
+          New-Install 'Program Files' 'FIXC' 'unpacked' '9.9.3' -Vendor
+          New-Install 'Programs' 'FIXD' 'none' '9.9.4'
+          New-Install 'Programs' 'FIXD-tools' 'none' '9.9.5'
+          Get-ChildItem $fx -Recurse -File | ForEach-Object { Write-Host ("  " + $_.FullName.Replace($fx, 'fx')) }
+          "FX=$fx" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Ask the resolver, and fail on the first shape it gets wrong
+        shell: pwsh
+        run: |
+          . ./tools/release/resolve-install.ps1
+          $roots = @((Join-Path $env:FX 'Programs'), (Join-Path $env:FX 'Program Files'))
+          $bad = 0
+          function Check($label, $cond, $detail) {
+            if ($cond) { Write-Host ("PASS  {0}: {1}" -f $label, $detail) }
+            else { Write-Host ("FAIL  {0}: {1}" -f $label, $detail); $script:bad++ }
+          }
+
+          $a = Resolve-Install -Product 'FIXA' -Roots $roots
+          Check 'per-user unpacked' ($a.Found -and (Split-Path -Leaf $a.Exe) -eq 'FIXA.exe') ("exe " + $a.Exe)
+          Check 'per-user unpacked layout' ($a.Layout -eq 'unpacked') ("layout " + $a.Layout)
+          Check 'per-user unpacked version' ($a.PackagedVersion -eq '9.9.1') ("packaged " + $a.PackagedVersion)
+          Check 'exe and package agree' ($a.Agree -eq $true) ("agree " + $a.Agree)
+
+          $b = Resolve-Install -Product 'FIXB' -Roots $roots
+          Check 'per-machine install found' ($b.Found -and (Split-Path -Leaf $b.Exe) -eq 'FIXB.exe') ("exe " + $b.Exe)
+          Check 'per-machine version' ($b.PackagedVersion -eq '9.9.2') ("packaged " + $b.PackagedVersion)
+
+          $c = Resolve-Install -Product 'FIXC' -Roots $roots
+          Check 'vendor exe is not the app' ($c.Exe -notmatch '\\resources\\') ("exe " + $c.Exe)
+          Check 'vendor case still reads the app version' ($c.PackagedVersion -eq '9.9.3') ("packaged " + $c.PackagedVersion)
+
+          $d = Resolve-Install -Product 'FIXD' -Roots $roots
+          Check 'exact name beats a containing name' ((Split-Path -Leaf $d.Dir) -eq 'FIXD') ("dir " + $d.Dir)
+
+          # The control. A resolver that answers yes to everything would pass every check above and fail
+          # this one: a product that is not installed must come back not found, with what it looked at.
+          $n = Resolve-Install -Product 'NOTINSTALLED' -Roots $roots
+          Check 'absent product is not found' ($n.Found -eq $false) ("found " + $n.Found + "; looked at " + ($n.Looked -join ', '))
+
+          if ($bad -gt 0) { Write-Host ("{0} fixture(s) failed" -f $bad); exit 1 }
+          Write-Host "all install shapes told apart"

@@ -88,39 +88,23 @@ jobs:
       - name: Read the installed version, before
         shell: pwsh
         run: |
-          # Where the installer puts the program is the installer's choice, not ours: per-user under
-          # %LOCALAPPDATA%\Programs for most, per-machine under Program Files for some. REDLINE's run
-          # looked only at the first and found nothing, which reads as a failed install when it is a
-          # failed search.
-          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ -and (Test-Path $_) }
-          # The shallowest candidate wins, then the newest: REDLINE's install carries a vendor binary at
-          # Program Files\REDLINE\resources\vendor\PresentMon.exe, and a plain newest-first pick chose it
-          # and then read a version that belongs to somebody else's program.
-          $exe = Get-ChildItem $roots -Filter *.exe -Recurse -ErrorAction SilentlyContinue |
-                 Where-Object { $_.Name -notlike 'Uninstall*' -and $_.Name -ne 'elevate.exe' -and $_.FullName -notmatch '\\resources\\' } |
-                 Sort-Object @{Expression={($_.FullName -split '\\').Count}}, @{Expression={$_.LastWriteTime};Descending=$true} |
-                 Select-Object -First 1
-          if (-not $exe) { throw "no installed program was found under Programs after the install - could-not-measure" }
-          Write-Host ("installed: " + $exe.FullName)
-          # The exe is the primary read, because FileVersion is present in every Windows build whatever the
-          # packaging. The packaged app is the cross-check where one exists. IDENT and CORTEX ship unpacked
-          # and this step used to stop on them for want of an app.asar, which measured nothing and read as a
-          # product failure.
-          . ./tools/release/read-installed-version.ps1
-          $vi = Get-InstalledVersion $exe.FullName
-          Write-Host ("exe FileVersion: '{0}' (product '{1}')" -f $vi.FileVersion, $vi.ProductVersion)
-          if ($vi.Packaged) {
-            Write-Host ("packaged app version: '{0}' - agrees with the exe: {1}" -f $vi.Packaged, $vi.Agree)
-            if ($vi.Agree -eq $false) { throw "the exe says '$($vi.FileVersion)' and the packaged app says '$($vi.Packaged)' - two numbers that disagree" }
-          } else { Write-Host "no packaged app to cross-check against (neither resources\app.asar nor resources\app\package.json)" }
-          $v = $vi.FileVersion
+          # One resolver answers where the install is, which exe is the app's own, and what version it
+          # reports - packed or unpacked, per-user or per-machine, with a vendor binary sitting inside the
+          # app's own directory. Every gate asking its own version of this question is how seven of eight
+          # products came back looking broken on 2026-12-12 when none of them was.
+          . ./tools/release/resolve-install.ps1
+          $r = Resolve-Install -Product "${{ inputs.label }}"
+          if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
+          Write-Host ("installed: " + $r.Exe)
+          Write-Host ("layout: {0}; packaged version: '{1}'; agrees with the exe: {2}" -f $r.Layout, $r.PackagedVersion, $r.Agree)
+          if ($r.Agree -eq $false) { throw "the exe says '$($r.FileVersion)' and the packaged app says '$($r.PackagedVersion)' - two numbers that disagree" }
+          $v = $r.FileVersion
           if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }
           Write-Host ("version before: '{0}'" -f $v)
           if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'" }
-          "APPEXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "APPREAD=$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          $asar = Join-Path $exe.DirectoryName 'resources\app.asar'
-          if (Test-Path $asar) { "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          "APPEXE=$($r.Exe)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APPREAD=$($r.Dir)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          if ($r.Layout -eq 'asar') { "ASAR=$(Join-Path $r.Dir 'resources\app.asar')" | Out-File -FilePath $env:GITHUB_ENV -Append }
           # The app's own data directory is created when the app first runs, not by the installer, so the
           # log path cannot be settled here. The launch step resolves it from the directory that appears
           # and prints the name it found: the label input is what we expect, not what we assume.
