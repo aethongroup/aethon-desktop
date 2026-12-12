@@ -158,6 +158,22 @@ jobs:
             exit 1
           fi
 
+      - name: The build tools the audit reads the file with
+        # apk-release-audit.sh reads the APK with aapt2 and apksigner, which live in build-tools and are not on
+        # PATH in this job: run 49028161964 got all the way through the build, passed the version check, and
+        # then stopped with "COULD-NOT-RUN: no aapt2 on PATH, so the artefact cannot be read". GITHUB_PATH
+        # applies to the steps after this one, which is where the audit is.
+        shell: bash
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          [ -n "$BT" ] || { echo "FAIL: no build-tools under $ANDROID_HOME, so the audit cannot read the APK"; exit 1; }
+          for t in aapt2 apksigner; do
+            [ -x "$BT/$t" ] || { echo "FAIL: $t is not in $BT, so the audit cannot read the APK"; exit 1; }
+          done
+          echo "$BT" >> "$GITHUB_PATH"
+          echo "build-tools on PATH: $BT ($(ls "$BT" | grep -cE '^(aapt2|apksigner)$') of the two the audit reads with)"
+
       - name: Audit the artefact before anything is published
         shell: bash
         run: |
