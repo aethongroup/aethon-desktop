@@ -70,6 +70,14 @@ bar_state() {  # visible | hidden | unknown, from the window manager's own recor
     inbar && /^\s*$/ { inbar = 0 }
   ' | head -1
 }
+mode_word() {  # phone | desktop | empty - the shell's own answer, from the up line it prints beside what=
+  # mode= is emitted on the shell's up line ("up now=273 fp=121 what=desktop mode=phone"), not on the layout=
+  # line this gate reads its widths from. Reading it off the layout line made every row report "no mode= field"
+  # on run 48944573132 while the page was printing mode=phone on every up line: the field was there, one line
+  # over. The last match wins, because logcat is cleared before each size and the newest up line describes the
+  # layout that is on screen now.
+  adb logcat -d -s ORION:I 2>/dev/null | grep -oE '(^|[^a-z])mode=[a-z]+' | tail -1 | sed 's/.*mode=//' || true
+}
 # --- the guards are defined before the first row that can ask them -------------------------------
 # Run 48930021133 died three times on "run.sh: line 65: subject_check: command not found".
 # wait_layout() calls subject_check on its first line and subject_check was defined nine hundred
@@ -466,8 +474,8 @@ echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none
 # a number that was never the layout switch (640 styles the dock's compact rows and the installer's
 # side panel). A constant that second-guesses the page goes wrong the next time the breakpoint moves,
 # so the row takes the page's word and prints the width beside it as a reading, never as the verdict.
-MODE=$(lf "$L" mode)
-echo "--- the shell says which layout it drew: mode=${MODE:-nothing} (its own matchMedia line, not a number this gate chose)"
+MODE=$(mode_word)
+echo "--- the shell says which layout it drew: mode=${MODE:-nothing} (its own up line, not a number this gate chose)"
 # Which requirement this row is about is decided by the orientation the device is actually in, not by the
 # one it had while the app locked itself sideways. Until 12 December the activity declared sensorLandscape,
 # so the native screen was always a desktop width and this row judged the desktop grid there. The owner had
@@ -620,9 +628,9 @@ for PSIZE in 360x800 390x844; do
   # not "the desktop layout was drawn", and it is printed at 1440 and at 360 alike. That made this row
   # fail a shell that was drawing its phone layout correctly, and it cost ORION two runs. A row whose
   # subject cannot be false is not a row.
-  MODE=$(lf "$PL" mode)
+  MODE=$(mode_word)
   case "$MODE" in
-    '') echo "  FAIL: the layout line at $PSIZE carries no mode= field (${PL}), so which layout the shell drew was not printed. what= is not used as a fallback: it reads desktop at every width, so it cannot tell a phone layout from a desktop one"
+    '') echo "  FAIL: the shell printed no mode= word at $PSIZE, so which layout it drew was not printed. what= is not used as a fallback: it reads desktop at every width, so it cannot tell a phone layout from a desktop one"
         PORTRAIT_BAD=yes
         PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE printed no mode= field" ;;
     desktop)
@@ -1473,10 +1481,10 @@ for SIZE in 844x390 800x360; do
   # mode=, not what=: at a desktop width the requirement is the desktop grid, and the shell prints which
   # one it drew in a field that can be false. A line without the field is a failure here rather than a
   # fallback to what=, which reads desktop at every width.
-  MODE=$(lf "$L" mode)
+  MODE=$(mode_word)
   case "$MODE" in
     desktop) echo "  PASS: the shell drew its desktop grid (mode=desktop) at ${W} CSS px on $SIZE" ;;
-    '') verdict_fail "the layout line at $SIZE carries no mode= field (${L}), so whether the shell drew its desktop grid was not printed" ;;
+    '') verdict_fail "the shell printed no mode= word at $SIZE, so whether it drew its desktop grid was not printed" ;;
     *) verdict_fail "at $SIZE the shell drew its ${MODE} layout at ${W} CSS px, and a desktop width asks for the desktop grid" ;;
   esac
   # The shell agent needs the numbers it cannot see from Chrome, on the build being
@@ -1512,7 +1520,7 @@ L=$(wait_layout)
 echo "  held upright: ${L:-no layout line}"
 if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone held upright"; exit 1; fi
 W=$(lf "$L" w); H=$(lf "$L" h)
-UPWHAT=$(lf "$L" mode)
+UPWHAT=$(mode_word)
 if [ "$W" -le "$H" ]; then
   echo "  the screen the app laid out on: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
   echo "  the shell drew mode=${UPWHAT:-nothing} at ${W}x${H} CSS px; the phone layout is judged at 360x800 and 390x844 above, where the logcat is cleared before the app starts"
