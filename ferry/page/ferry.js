@@ -628,11 +628,15 @@
    * is the event that says the sheet's own layout moved, so that is when the page says where things
    * are now. */
   try {
-    var sheetEl = $('sheet');
-    if (sheetEl) sheetEl.addEventListener('scroll', function () {
-      clearTimeout(sheetEl._rectTimer);
-      sheetEl._rectTimer = setTimeout(reportRects, 120);
-    });
+    // On the document, in the capture phase. The scrolling element is .sheet-body inside the sheet,
+    // not the sheet itself, and a scroll event does not bubble: the first version listened on #sheet
+    // and was told nothing at all, so the gate swiped a sheet six times and kept being handed the
+    // position from before the first swipe. Capture sees every scroll, wherever it happens.
+    var rectTimer = 0;
+    document.addEventListener('scroll', function () {
+      clearTimeout(rectTimer);
+      rectTimer = setTimeout(reportRects, 120);
+    }, true);
   } catch (e) {}
   function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
 
