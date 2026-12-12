@@ -69,16 +69,21 @@ def ratio(fg, bg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', required=True)
-    ap.add_argument('--bare', required=True,
-                    help='the screen with the glyphs gone and their shadow kept')
-    ap.add_argument('--flat', default='',
+    ap.add_argument('--bare', required=True, nargs='+',
+                    help='the screen with the glyphs gone and their shadow kept; more than one frame '
+                         'is judged frame by frame and the worst kept, which is what a wall that '
+                         'animates needs')
+    ap.add_argument('--flat', default=[], nargs='*',
                     help='optional: the same screen with the shadow gone too')
     ap.add_argument('--scale', type=float, default=0.0,
                     help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
     ap.add_argument('--record', action='store_true')
     ap.add_argument('--record-missing', action='store_true',
-                    help='record labels this baseline has never seen, and judge the rest')
+                    help='record labels this baseline has never seen, and judge the rest. Off by '
+                         'default: a baseline written from the capture in front of it can never '
+                         'catch a regression, and on run 48950563762 that is exactly what it did - '
+                         'the landscape rows compared two captures of the same build')
     ap.add_argument('--where', default='')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
@@ -111,23 +116,26 @@ def main():
     if not labels:
         print('NOT MEASURED: the fit probe reported no tile labels, so contrast was not measured')
         return 3
-    if not os.path.exists(a.bare):
-        print('NOT MEASURED: no screenshot of the background behind the labels')
-        return 3
-    img = Image.open(a.bare).convert('RGB')
+    frames = []
+    for p in a.bare:
+        if not os.path.exists(p):
+            print('NOT MEASURED: no screenshot of the background behind the labels (%s)' % p)
+            return 3
+        frames.append(Image.open(p).convert('RGB'))
+    img = frames[0]
     W, H = img.size
-    px = img.load()
-    flat = None
-    if a.flat:
-        if not os.path.exists(a.flat):
-            print('NOT MEASURED: the flat screenshot (shadow removed) is missing')
+    frame_px = [f.load() for f in frames]
+    flats = []
+    for p in (a.flat or []):
+        if not os.path.exists(p):
+            print('NOT MEASURED: the flat screenshot (shadow removed) is missing (%s)' % p)
             return 3
-        fi = Image.open(a.flat).convert('RGB')
-        if fi.size != img.size:
+        fi = Image.open(p).convert('RGB')
+        if fi.size != (W, H):
             print('NOT MEASURED: the two screenshots are different sizes (%s and %s)'
-                  % (img.size, fi.size))
+                  % (fi.size, (W, H)))
             return 3
-        flat = fi.load()
+        flats.append(fi.load())
 
     # The baseline key is built from the reading itself - size, theme and language - so the
     # on-device gate and the live harness land on the same key for the same screen. A
@@ -160,31 +168,47 @@ def main():
         if x1 - x0 < 2 or y1 - y0 < 2:
             print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
             return 3
-        rs = []
+        r, g, b, al = col
+        # Every frame on its own, then the worst frame is the label's reading. A frame is a wall
+        # state a person actually sees; combining pixels across frames would mix two states that
+        # never appeared together.
+        per = []
+        for fpx in frame_px:
+            rs = []
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    br, bg_, bb = fpx[x, y]
+                    fg = (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al))
+                    rs.append(ratio(fg, (br, bg_, bb)))
+            rs.sort()
+            per.append(rs)
+        n = len(per[0])
+        wf = min(range(len(per)), key=lambda i: per[i][int(n * 0.05)])
+        rs = per[wf]
         fs = []
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                br, bg_, bb = px[x, y]
-                r, g, b, al = col
-                fg = (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al))
-                rs.append(ratio(fg, (br, bg_, bb)))
-                if flat is not None:
-                    fr, fg_, fb = flat[x, y]
+        for fpx in flats:
+            cur = []
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    fr, fg_, fb = fpx[x, y]
                     ff = (r * al + fr * (1 - al), g * al + fg_ * (1 - al),
                           b * al + fb * (1 - al))
-                    fs.append(ratio(ff, (fr, fg_, fb)))
-        rs.sort()
-        if fs:
-            fs.sort()
-        n = len(rs)
+                    cur.append(ratio(ff, (fr, fg_, fb)))
+            cur.sort()
+            fs.append(cur[int(n * 0.05)])
         rows.append({'label': L.get('t'), 'min': rs[0], 'p05': rs[int(n * 0.05)],
                      'median': rs[n // 2], 'px': n, 'color': L.get('c'),
                      'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
-                     'flat': (fs[int(len(fs) * 0.05)] if fs else None)})
+                     'flat': (min(fs) if fs else None), 'frame': wf + 1,
+                     'frames': len(per)})
 
     rows.sort(key=lambda r: r['p05'])
-    print('contrast at %s (text colour against the pixels behind it)' % where)
+    if len(frames) > 1 or len(flats) > 1:
+        print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
+              % (where, max(len(frames), len(flats))))
+    else:
+        print('contrast at %s (text colour against the pixels behind it)' % where)
     for r in rows:
         extra = ''
         if r.get('flat') is not None:
@@ -282,6 +306,18 @@ def main():
                  '; '.join('%s %.2f was %.2f' % (r['label'], r['p05'], was)
                            for r, was in regressions)))
         return 1
+    # A key with no committed baseline is not a pass and not a red: nothing was compared. Recording
+    # it here would make the row's own capture its baseline, which is how a row stops being able to
+    # catch anything. The run ends as COULD-NOT-RUN and names the keys, so the next person knows
+    # exactly what to record and commit.
+    if unbaselined:
+        print('COULD-NOT-RUN: %d label(s) at %s have no committed baseline, so this row compared '
+              'nothing: %s'
+              % (len(unbaselined), where,
+                 ', '.join('%s|%s' % (key_prefix, r['label']) for r in unbaselined)))
+        print('              To create one on purpose, run with --record-missing (or --record) and '
+              'commit %s.' % (a.baseline or 'the baseline file'))
+        return 3
     print('PASS: at %s no label regressed against the baseline (worst p05 %.2f, %s)'
           % (where, rows[0]['p05'], rows[0]['label']))
     return 0

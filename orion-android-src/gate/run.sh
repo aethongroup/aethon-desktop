@@ -15,7 +15,7 @@ set -euo pipefail
 # line of its own. Each cost a run to diagnose. The trap names the command, its line and its status, so the next
 # reader knows which row died before opening anything else. It never changes a verdict: every path that prints
 # its own FAIL or COULD-NOT-RUN still does, and this only speaks for the ones that do not.
-trap 'rc=$?; echo "ROW DIED WITHOUT A SENTENCE: exit $rc at line $LINENO, in: $BASH_COMMAND"; echo "         That is the row above: it printed no FAIL and no COULD-NOT-RUN, so this run is not a verdict on the app until it does"' ERR
+trap 'rc=$?; echo "ROW DIED WITHOUT A SENTENCE: exit $rc at line $LINENO, in: $BASH_COMMAND"; echo "         That is the row above. If it printed its own FAIL or COULD-NOT-RUN, that line is the verdict and this one only says where it stopped; if it did not, this run is not a verdict on the app until it does"' ERR
 mkdir -p ev
 # When this run began, so a death the phone remembers can be told from one during this run: an exit
 # record older than this line does not explain the process that is missing now.
@@ -306,16 +306,38 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # glyph's colour going away: one shot with the shadow kept (the pixels really behind the
   # text) and one with it removed (the stricter wallpaper reading).
   python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
-  python3 "$G/bridges.py" shot "ev/bare-$1-$2.png" >/dev/null 2>&1 || true
+  # The wall behind these labels is a canvas that animates (since orion-web-v363), so one capture is
+  # one frame of a moving backdrop. On run 48950563762 two captures of the same build, four minutes
+  # apart, differed by up to 3 points on the same labels with the same text colour and shadows, and
+  # the row called the difference a regression. Five frames, each judged on its own, worst kept: that
+  # is the reading that matches what a person sees while the wall moves.
+  BARES=(); FLATS=()
+  for i in 1 2 3 4 5; do
+    f="ev/bare-$1-$2-$i.png"
+    python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
+    BARES+=("$f"); sleep 0.3
+  done
   python3 "$G/bridges.py" labels-flat >/dev/null 2>&1 || true
-  python3 "$G/bridges.py" shot "ev/flat-$1-$2.png" >/dev/null 2>&1 || true
+  for i in 1 2 3 4 5; do
+    f="ev/flat-$1-$2-$i.png"
+    python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
+    FLATS+=("$f"); sleep 0.3
+  done
   python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
   RC=""
   if [ -n "${RECORD_CONTRAST:-}" ]; then RC="--record"; fi
-  python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "ev/bare-$1-$2.png" \
-    --flat "ev/flat-$1-$2.png" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" --record-missing $RC | sed 's/^/  /'
+  # Recording is a deliberate act by a person creating a baseline, never a default: a row whose
+  # baseline is the capture in front of it cannot go red for a regression.
+  RM=""
+  if [ -n "${RECORD_MISSING:-}" ]; then RM="--record-missing"; fi
+  python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
+    --flat "${FLATS[@]}" \
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
+  if [ -n "${RECORD_CONTRAST:-}${RECORD_MISSING:-}" ]; then
+    cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
+    echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
+  fi
   if [ "$CRC" -eq 3 ] || [ "$CRC" -eq 2 ]; then
     # Could not be measured is not a failure and it is not a pass: the repo spells it 3, and the row
     # says so and lets the run end as COULD-NOT-RUN instead of turning the whole gate red on a probe

@@ -67,3 +67,24 @@ run. They are rules, not stories:
 The ERR trap at the top of the script is the backstop for all three: a row that dies without printing FAIL or
 COULD-NOT-RUN now names its command, its line and its exit status. A red with no sentence is a red that gets
 re-rolled, and three runs were spent learning that.
+
+## The contrast baseline
+
+A baseline that the row writes from the capture in front of it cannot catch a regression, and this one did exactly
+that. On run 48950563762 the gate measured 844x390/dark twice, four minutes apart, in the same job: the first
+capture printed "recorded 5 label(s) this baseline had never seen" and PASSed, the second compared against those
+numbers and went red on System Monitor 14.08 was 16.01 and Settings 14.79 was 15.85. Same APK, same page build
+0fc3fae835fc, same text colour and shadows. Three labels had risen by up to 2.6 and two had fallen, because the
+wall behind them is a canvas that animates (since orion-web-v363) and the glyphs sat over different pixels.
+
+Two rules follow, and both are in the code now:
+
+* **Recording is a deliberate act.** `contrast.py` records nothing unless `--record-missing` or `--record` is
+  passed, and `run.sh` passes them only when `RECORD_MISSING` or `RECORD_CONTRAST` is set. A label with no
+  committed baseline ends the row as COULD-NOT-RUN and names the key, for example
+  `844x364-dark-en-android|Settings`. `contrast-baseline.json` holds 384 keys, all of them chrome at 360x800 and
+  390x844, so every android key is unbaselined until someone records one on purpose and commits it; a recording
+  run leaves the file at `ev/contrast-baseline.json` in the run artifact.
+* **A moving wall is sampled, not caught once.** The contrast row captures five frames with the labels off and
+  five with the shadow off too, judges each frame on its own, and keeps the worst. Two captures of one build
+  differ by up to 3 points, so a single frame compared against a baseline is noise with a verdict attached.
