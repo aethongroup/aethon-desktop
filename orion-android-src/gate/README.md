@@ -49,3 +49,21 @@ had measured:
 Under `set -e`, a verdict is captured with `out=$(cmd) || rc=$?`: `out=$(cmd)` alone ends the script when
 the command exits 3, before `$?` is read, so the check dies in exactly the case it exists for
 (`gate-common/gate-rules.md` rule 2).
+
+Three more constructs in this script are correct in an ordinary shell and fatal here, and each one has cost a
+run. They are rules, not stories:
+
+* **A verdict is captured, never run bare.** `PV_OUT=$(row-verdict.py ...)` ended run 48937229160 nine seconds
+  after the portrait override with exit 3 and no line of its own. `PV_RC=0; PV_OUT=$(cmd) || PV_RC=$?` is the
+  shape.
+* **Nothing pipes into `head`.** `awk ... | head -1` ended run 48949462393 with exit 141 the moment the bars row
+  first called it: `head` closes the pipe, the writer takes SIGPIPE, and `pipefail` turns that into the script's
+  exit. Have the producer stop early (`print ...; exit`) instead, or take the first line after the pipeline, not
+  inside it.
+* **A command that can fail is asked, not assumed.** A `grep` that finds nothing exits 1, and under `set -e` that
+  is the run: every optional read here ends in `|| true` and prints what it got, so the row can say "not measured"
+  rather than dying.
+
+The ERR trap at the top of the script is the backstop for all three: a row that dies without printing FAIL or
+COULD-NOT-RUN now names its command, its line and its exit status. A red with no sentence is a red that gets
+re-rolled, and three runs were spent learning that.
