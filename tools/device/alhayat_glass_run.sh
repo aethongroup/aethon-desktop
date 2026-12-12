@@ -71,6 +71,20 @@ case "$doc" in
 esac
 adb exec-out screencap -p > ev/in-document.png
 
+echo "--- the panel: what the app says it found"
+# The document proves the app works. The panel proves the app is honest about what it did, which is a
+# different claim and the one a person checks when they wonder whether they are up to date.
+js 'document.getElementById("btn-menu").click()'
+sleep 1
+adb exec-out screencap -p > ev/menu.png
+hasrow=$(js '(function(){return !!document.getElementById("m-update");})()')
+case "$hasrow" in
+  "JS false") pass panel "the menu offers no update on a build that is current (2.7.4 against a pointer naming 2.7.4)" ;;
+  "JS true")  fail panel "the menu offers an update on a build that is already current" ;;
+  *) fail panel "the menu could not be read ($hasrow)" ;;
+esac
+js 'document.getElementById("sheet").classList.add("hidden")'
+
 echo "--- background and back"
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
 sleep 8
