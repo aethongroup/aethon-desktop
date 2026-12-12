@@ -191,3 +191,7 @@ button:disabled,button[aria-disabled=true],.tab:disabled{box-shadow:none!importa
 .code-head button:hover,.att button:hover{background:color-mix(in srgb,currentColor 10%,transparent)!important;transform:translateY(-1px)!important}
 .code-head button:active,.att button:active{transform:translateY(1px)!important}
 @media (prefers-reduced-motion:reduce){button:hover,button:active,.icon-btn:hover,.icon-btn:active,.tab:hover,.tab:active,.pill:hover,.pill:active{transform:none!important}}
+
+/* ---------- placement: one height per composer row (no other change) ---------- */
+@media (min-width:481px){ #composer #attachBtn{height:38px!important} }
+@media (max-width:480px){ #composer #webChip{height:34px!important} }
