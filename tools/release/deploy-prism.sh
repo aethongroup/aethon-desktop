@@ -72,7 +72,27 @@ if [ "${1:-}" = "--self-test" ]; then
   rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
   rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
-  [ "$ST" = "0" ] && { echo "selftest passed: 3 cases"; exit 0; }
+  # THE WHOLE SCRIPT, WITH NOTHING SUPPLIED. On 2026-12-12 9f9705354 deleted the 204 lines that run before
+  # the deploy - the build id derivation and its refusal, the placeholder guard, the stamp and
+  # page-integrity gates, the version fixup, the i18n served gate, and with them OUT and PROJECT - and this
+  # suite still passed, because every case above hands OUT and PROJECT to deploy_step by hand. A fixture
+  # that supplies the environment cannot prove the flow that must supply it. So this case runs the script
+  # itself as a child with nothing set and npx stubbed, and requires that it reaches the deploy step and is
+  # refused there by the stub - which is as far as it can go without uploading anything.
+  FT=$(mktemp -d)
+  rc=0; PRISM_STOP_AT_DEPLOY=1 bash "$0" > "$FT/flow.txt" 2>&1 || rc=$?
+  GOT=$(grep -m1 'flow test: reached the deploy step' "$FT/flow.txt" || true)
+  if grep -q 'unbound variable' "$FT/flow.txt"; then
+    st_bad "the flow test reached a variable the script never sets: $(grep -m1 'unbound variable' "$FT/flow.txt")"
+  elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
+    st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
+  elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then
+    st_bad "it reached the deploy step but without the three variables that step needs: $GOT"
+  else
+    st_case "the whole script runs with nothing supplied and reaches the deploy step: $GOT"
+  fi
+  rm -rf "$FT"
+  [ "$ST" = "0" ] && { echo "selftest passed: 4 cases"; exit 0; }
   echo "SELF-TEST FAIL: $ST case(s)"; exit 1
 fi
 
@@ -281,6 +301,13 @@ tail -2 "$SERVED"
 rm -f "$SERVED"
 
 echo "== 3/6 deploy"
+# The self-test's flow case stops here. Reaching this line with nothing supplied is the thing that case
+# exists to prove, and everything below it needs a live account. It is a hook rather than a truncated copy
+# of this file so the test runs the real script, in order, and not a copy that can drift from it.
+if [ "${PRISM_STOP_AT_DEPLOY:-0}" = "1" ]; then
+  echo "flow test: reached the deploy step with OUT=$OUT PROJECT=$PROJECT B=$B"
+  exit 0
+fi
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
