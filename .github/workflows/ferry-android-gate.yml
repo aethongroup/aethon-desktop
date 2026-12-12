@@ -149,7 +149,9 @@ jobs:
           EV: ${{ github.workspace }}/ev
 
       - name: The APK that was built and proven carries that identity
-        if: env.FERRY_BRANCH_KEY != '1'
+        # run it even when the device step failed: the certificate of the file that would be
+        # handed over is worth knowing either way
+        if: always() && env.FERRY_BRANCH_KEY != '1'
         run: |
           APK=$(ls "$PWD"/ferry/android/FERRY-*.apk | head -1)
           # apksigner is not on PATH by default on the runner; find the newest build-tools one, the

@@ -142,7 +142,9 @@ adb install -r "$APK" > "$EV/install.txt" 2>&1 || bad "the APK would not install
 adb logcat -c || true
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/start.txt" 2>&1 || true
 wait_page || true
-sleep 5
+# the page's own opening screen animates for about three seconds; a frame taken before it leaves
+# is a photograph of the wordmark, which is how the first run's "top" frame was wasted
+sleep 15
 
 say "the screen at 360x640, both bars on"
 shot new-360x640-top
@@ -165,35 +167,42 @@ cat "$EV/package-perms.txt"
 
 say "opening the picker the way a person opens it: the real prompt"
 adb shell pm revoke app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-if tap_node "choose files" 1; then
-  sleep 2
-  shot prompt-storage
-  # whatever the dialog says, the evidence is the frame; answer it and carry on
-  adb shell dumpsys window | grep -a mCurrentFocus > "$EV/prompt-focus.txt" 2>&1 || true
-  cat "$EV/prompt-focus.txt"
-  # allow, if the dialog is the permission one: the positive button sits bottom-right
-  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  sleep 1
-  adb shell pm grant app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-else
-  bad "could not find the picker button in the accessibility tree"
-fi
+adb shell dumpsys package app.ferry | grep -a "READ_EXTERNAL_STORAGE" > "$EV/storage-before.txt" 2>&1 || true
+cat "$EV/storage-before.txt"
+# "Choose files", from the frame taken above. WebView content is not in the accessibility tree -
+# ui.xml shows one android.webkit.WebView node with no children - so this is a coordinate, and the
+# frame that follows is what says whether it landed.
+# kept as evidence of what the accessibility tree does and does not contain
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui.xml "$EV/ui.xml" >/dev/null 2>&1 || true
+adb shell input tap 243 613
+sleep 3
+shot prompt-storage
+adb shell dumpsys window | grep -a mCurrentFocus > "$EV/prompt-focus.txt" 2>&1 || true
+cat "$EV/prompt-focus.txt"
+adb shell dumpsys package app.ferry | grep -a "READ_EXTERNAL_STORAGE" > "$EV/storage-during.txt" 2>&1 || true
+cat "$EV/storage-during.txt"
+# answer it: back is "deny", and then the gate sets the state it wants to photograph. The point of
+# this step is the dialog itself, which the frame above has already caught.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+adb shell pm grant app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+adb shell dumpsys package app.ferry | grep -a "READ_EXTERNAL_STORAGE" > "$EV/storage-after.txt" 2>&1 || true
 
 say "the app's own access screen"
 adb shell am force-stop app.ferry
 sleep 1
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/start2.txt" 2>&1 || true
 wait_page || true
-sleep 3
-if tap_node "access" 1; then
-  sleep 2
-  shot access-sheet
-  adb shell input swipe 180 1000 180 500 400
-  sleep 1
-  shot access-sheet-scrolled
-else
-  bad "could not find the access button in the accessibility tree"
-fi
+# the opening screen again: tapping a button through it presses the wordmark
+sleep 12
+adb shell input tap 441 110
+sleep 2
+shot access-sheet
+adb shell input swipe 180 1000 180 500 400
+sleep 1
+shot access-sheet-scrolled
+adb shell dumpsys window | grep -a mCurrentFocus > "$EV/sheet-focus.txt" 2>&1 || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- 4. a real transfer
