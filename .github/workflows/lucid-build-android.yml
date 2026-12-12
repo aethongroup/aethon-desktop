@@ -337,9 +337,23 @@ jobs:
           # not compare against its own earlier attempt) and keeps the endings apart: 1 when this run's
           # code is not higher, 3 when the floor could not be read at all. A first release, with nothing
           # published yet, passes and says there was no floor to clear - it used to fail.
+          set +e
           bash tools/release/versioncode-floor.sh \
             --prefix lucid-android-v \
             --version-code "${VCODE}"
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "the published floor was read and this run's code clears it" ;;
+            1) echo "FAIL: versionCode ${VCODE} is not above the published floor - an APK that installs over nothing keeps the old app"; exit 1 ;;
+            3) # A rate limit or an API refusal is "I was not allowed to look", not a defect in this APK.
+               # Run 48904045949 ended here on HTTP 403 and took the whole build with it, which turns a
+               # measurement this run could not make into a wall. It warns, names what it could not read,
+               # and lets the run through: the publish step reads the floor again, and publishing is a
+               # deliberate act that never happens from a cut.
+               echo "::warning::COULD NOT MEASURE: the published versionCode floor could not be read (API refusal or rate limit), so this run did not compare against it. Nothing else in this build is affected; the floor is read again at publish." ;;
+            *) echo "FAIL: versioncode-floor.sh exited $rc, which is not one of the three endings this step knows"; exit 1 ;;
+          esac
       - name: Stamp the version the release must carry
         shell: bash
         run: |
