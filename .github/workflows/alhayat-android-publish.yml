@@ -259,13 +259,21 @@ jobs:
           set -e
           test -s dist/meta.json || { echo "FAIL: the build leg uploaded no meta.json, so this job does not know what it would publish"; exit 1; }
           cat dist/meta.json
+          # Into this step's own shell as well as into GITHUB_ENV: GITHUB_ENV only reaches the next
+          # step, so the first version of this check ran with $ASSET empty, made "dist/$ASSET" the
+          # dist directory - which test -s calls non-empty - and then failed on a path that could
+          # never exist. The digest check caught it, which is the point of the check, but the check
+          # itself has to hold the value it is checking. Every field is required, none defaulted.
           for k in VERSION VCODE ASSET TAG AH_COMMIT PAGE_SHA; do
-            V=$(python3 -c "import json,sys;print(json.load(open('dist/meta.json'))['$k'])")
+            V=$(python3 -c "import json;print(json.load(open('dist/meta.json')).get('$k',''))")
             [ -n "$V" ] || { echo "FAIL: the build leg's meta.json carries no $k"; exit 1; }
+            printf -v "$k" '%s' "$V"
+            export "${k?}"
             echo "$k=$V" >> "$GITHUB_ENV"
           done
-          test -s "dist/$ASSET" || { echo "FAIL: the build leg's artifact carries no $ASSET"; exit 1; }
-          test -s "dist/$ASSET.sha256" || { echo "FAIL: the build leg's artifact carries no digest beside the APK"; exit 1; }
+          echo "asset $ASSET: $(wc -c < "dist/$ASSET") bytes, version $VERSION versionCode $VCODE, tag $TAG"
+          test -f "dist/$ASSET" || { echo "FAIL: the build leg's artifact carries no regular file $ASSET"; exit 1; }
+          test -f "dist/$ASSET.sha256" || { echo "FAIL: the build leg's artifact carries no digest beside the APK"; exit 1; }
           GOT=$(sha256sum "dist/$ASSET" | cut -d' ' -f1)
           WANT=$(cat "dist/$ASSET.sha256")
           [ "$GOT" = "$WANT" ] || { echo "FAIL: the APK in this job hashes $GOT and the build leg's digest says $WANT"; exit 1; }
