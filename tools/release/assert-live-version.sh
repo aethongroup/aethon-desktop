@@ -30,12 +30,13 @@ self_test() {
   }
   echo "self-test: three outcomes, three exit codes"
   run "site serves the version and build" 0 '{"version":"1.0.37","build":"forge-vabc1234"}'
+  run "site serves the same build, spelled without the product prefix" 0 '{"version":"1.0.37","build":"vabc1234"}'
   run "site serves a different build" 1 '{"version":"1.0.37","build":"forge-vffffffff"}'
   run "site serves a different version" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
   run "site answers no build at all" 3 '{"version":"1.0.37"}'
   run "site cannot be read" 3 ''
   rm -rf "$tmp"
-  [ "$fails" = 0 ] && { echo "self-test: all five cases behaved"; exit 0; }
+  [ "$fails" = 0 ] && { echo "self-test: all six cases behaved"; exit 0; }
   echo "self-test: $fails case(s) wrong"; exit 1
 }
 
@@ -56,7 +57,14 @@ if [ -z "$GOT_V" ] || [ -z "$GOT_B" ]; then
   echo "cannot compare: $SITE/version.json answered no version or no build, so it cannot be held against $WANT_V $WANT_B"
   echo "it answered: $(printf '%s' "$BODY" | head -c 300)"; exit 3
 fi
-if [ "$GOT_V" != "$WANT_V" ] || [ "$GOT_B" != "$WANT_B" ]; then
+# One build id has two spellings in this chain and both are correct: a payload manifest records the bare hash
+# its packer derives (vf88cd2d) while version.json and sw.js carry the product prefix (forge-vf88cd2d). Read
+# raw, that pair is two names for one build, and the reader reported "the site serves version 1.0.39 build
+# forge-vf88cd2d, and this deploy was version 1.0.39 build vf88cd2d" about a deploy that was exactly right - a
+# red on the one line a person reads to decide whether the site moved. The prefix is stripped on both sides and
+# only there; a real disagreement still differs, which the different-build case proves on every self-test run.
+norm_b() { printf '%s' "${1#*-}"; }
+if [ "$GOT_V" != "$WANT_V" ] || [ "$(norm_b "$GOT_B")" != "$(norm_b "$WANT_B")" ]; then
   echo "DISAGREES: the site serves version $GOT_V build $GOT_B, and this deploy was version $WANT_V build $WANT_B"; exit 1
 fi
 echo "the site serves version $GOT_V build $GOT_B, which is what was deployed"
