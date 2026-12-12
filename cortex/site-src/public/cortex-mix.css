@@ -283,3 +283,118 @@ body[data-theme="frost"] ::-webkit-scrollbar-thumb{background:rgba(22,52,38,.18)
   #hs-input{min-width:0!important;flex:1 1 auto!important}
   .hs-btns>*{flex:0 0 auto!important}
 }
+
+/* ============================================================================
+   DAY THEME, SURFACE BY SURFACE + BUTTON DEPTH (one recipe, both themes)
+   Rule held: in day mode no dark slab anywhere and nothing below legible.
+   ============================================================================ */
+/* the footer bar: it was painted dark unconditionally, which is why day left it */
+body[data-theme="frost"] #taskbar{
+  background:rgba(255,255,255,.86)!important;
+  border-top:1px solid rgba(22,52,38,.10)!important;
+  box-shadow:0 -6px 26px -22px rgba(22,52,38,.45)!important;
+}
+body[data-theme="frost"] #taskbar .dock-icon,body[data-theme="frost"] #taskbar button{color:#2c4438!important}
+body[data-theme="frost"] #taskbar .dock-icon:hover,body[data-theme="frost"] #taskbar button:hover{background:rgba(22,52,38,.06)!important;color:#12241c!important}
+body[data-theme="frost"] #taskbar .dock-icon.on,body[data-theme="frost"] #taskbar button.on{color:#0f8a63!important;border-color:rgba(16,185,129,.26)!important}
+body[data-theme="frost"] #taskbar svg{fill:currentColor!important;stroke:currentColor!important}
+/* the framed search window: outline and its three dots, legible on white */
+body[data-theme="frost"] .home-search.os-search{
+  border-color:rgba(22,52,38,.24)!important;
+  box-shadow:0 1px 2px rgba(22,52,38,.08),0 14px 34px -26px rgba(22,52,38,.55)!important;
+}
+body[data-theme="frost"] #datumAccountBtn{border-color:rgba(22,52,38,.22)!important}
+body[data-theme="frost"] #datumAccountBtn span.dot{background:rgba(22,52,38,.45)!important;border-color:rgba(22,52,38,.50)!important}
+body[data-theme="frost"] #datumAccountBtn{color:#2c4438!important}
+body[data-theme="frost"] #datumAccountBtn .lbl,body[data-theme="frost"] #datumAccountBtn .shl{color:#2c4438!important}
+body[data-theme="frost"] #datumAccountBtn svg{fill:#2c4438!important;stroke:#2c4438!important}
+body[data-theme="frost"] .hs-account,body[data-theme="frost"] .hs-account-row{color:#3b5648!important}
+body[data-theme="frost"] .os-legal,body[data-theme="frost"] .os-legal a{color:#4a6355!important}
+/* buttons: real depth, every variant, both themes */
+:root{
+  --d-rest:0 2px 4px rgba(22,52,38,.14),0 1px 2px rgba(22,52,38,.10),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(22,52,38,.10);
+  --d-hover:0 4px 8px rgba(22,52,38,.16),0 2px 3px rgba(22,52,38,.10),inset 0 1px 0 rgba(255,255,255,.60),inset 0 -1px 0 rgba(22,52,38,.10);
+  --d-press:inset 0 2px 4px rgba(0,0,0,.18);
+  --d-rest-dk:0 2px 4px rgba(0,0,0,.34),0 1px 2px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.32);
+  --d-hover-dk:0 4px 9px rgba(0,0,0,.40),0 2px 3px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.34);
+  --d-press-dk:inset 0 2px 4px rgba(0,0,0,.42);
+}
+#topbar button,#topbar .tb-btn,#taskbar button,#taskbar .dock-icon,
+.home-search button,.hs-b,.hs-apps,.card button,.panel button,.os-sec button,
+.upd-card button,.id-card button,.link-card button,#lang-modal button,#start-menu button,
+#notif-panel button,.settings button,.win button,.qs-tile,button.btn,button.ghost{
+  box-shadow:var(--d-rest)!important;
+  transition:box-shadow .14s ease,transform .14s ease!important;
+}
+body[data-theme="frost"] #topbar button,body[data-theme="frost"] #topbar .tb-btn,
+body[data-theme="frost"] #taskbar button,body[data-theme="frost"] #taskbar .dock-icon,
+body[data-theme="frost"] .home-search button,body[data-theme="frost"] .hs-b,body[data-theme="frost"] .hs-apps,
+body[data-theme="frost"] .card button,body[data-theme="frost"] .panel button,body[data-theme="frost"] .os-sec button,
+body[data-theme="frost"] .upd-card button,body[data-theme="frost"] #lang-modal button,body[data-theme="frost"] #start-menu button,
+body[data-theme="frost"] .settings button,body[data-theme="frost"] button.btn,body[data-theme="frost"] button.ghost{
+  box-shadow:var(--d-rest)!important;
+}
+#topbar button:hover,#taskbar button:hover,#taskbar .dock-icon:hover,.hs-b:hover,.hs-apps:hover,
+.card button:hover,.panel button:hover,.os-sec button:hover,.settings button:hover,button.btn:hover,button.ghost:hover{
+  box-shadow:var(--d-hover)!important;transform:translateY(-1px)!important;
+}
+#topbar button:active,#taskbar button:active,#taskbar .dock-icon:active,.hs-b:active,.hs-apps:active,
+.card button:active,.panel button:active,.os-sec button:active,.settings button:active,button.btn:active,button.ghost:active{
+  box-shadow:var(--d-press)!important;transform:translateY(1px)!important;
+}
+#topbar button:focus-visible,#taskbar button:focus-visible,.hs-b:focus-visible,.card button:focus-visible,
+.panel button:focus-visible,.settings button:focus-visible,button.btn:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important}
+button:disabled{box-shadow:none!important;transform:none!important}
+body:not([data-theme="frost"]) #topbar button,body:not([data-theme="frost"]) #taskbar button,
+body:not([data-theme="frost"]) #taskbar .dock-icon,body:not([data-theme="frost"]) .card button,
+body:not([data-theme="frost"]) .panel button,body:not([data-theme="frost"]) .os-sec button,
+body:not([data-theme="frost"]) .settings button,body:not([data-theme="frost"]) button.btn,
+body:not([data-theme="frost"]) button.ghost{box-shadow:var(--d-rest-dk)!important}
+body:not([data-theme="frost"]) #topbar button:hover,body:not([data-theme="frost"]) #taskbar button:hover,
+body:not([data-theme="frost"]) .card button:hover,body:not([data-theme="frost"]) .panel button:hover,
+body:not([data-theme="frost"]) button.btn:hover{box-shadow:var(--d-hover-dk)!important;transform:translateY(-1px)!important}
+body:not([data-theme="frost"]) #topbar button:active,body:not([data-theme="frost"]) #taskbar button:active,
+body:not([data-theme="frost"]) .card button:active,body:not([data-theme="frost"]) .panel button:active,
+body:not([data-theme="frost"]) button.btn:active{box-shadow:var(--d-press-dk)!important;transform:translateY(1px)!important}
+@media (prefers-reduced-motion:reduce){button,.dock-icon,.hs-b{transition:none!important;transform:none!important}}
+
+/* ---------- DAY: app windows, their strips and their inner surfaces ------- */
+body[data-theme="frost"] .window,
+body[data-theme="frost"] .win,
+body[data-theme="frost"] .app-window{
+  background:rgba(255,255,255,.95)!important;
+  border:1px solid rgba(22,52,38,.14)!important;
+  box-shadow:0 24px 70px -46px rgba(22,52,38,.55),0 2px 8px -6px rgba(22,52,38,.35)!important;
+  color:#12241c!important;
+}
+body[data-theme="frost"] .window > header,
+body[data-theme="frost"] .window > .bar,
+body[data-theme="frost"] .window > .titlebar,
+body[data-theme="frost"] .window > .winbar,
+body[data-theme="frost"] .window > .tb,
+body[data-theme="frost"] .window > div:first-child{
+  background:rgba(247,250,248,.96)!important;
+  border-bottom:1px solid rgba(22,52,38,.10)!important;
+  color:#12241c!important;
+}
+body[data-theme="frost"] .window :is(h1,h2,h3,h4,h5,p,span,label,li,td,th,small,strong,b,em,i,div,a,button,summary,option){
+  color:#12241c!important;
+}
+body[data-theme="frost"] .window :is(.sub,.muted,.hint,.note,small,time,figcaption){color:#4a6355!important}
+body[data-theme="frost"] .window :is(input,textarea,select){
+  background:#fff!important;color:#12241c!important;border-color:rgba(22,52,38,.20)!important;
+}
+body[data-theme="frost"] .window :is(.on,.active,[aria-selected="true"],[aria-current]){color:#0f8a63!important}
+body[data-theme="frost"] .window svg{fill:currentColor!important;stroke:currentColor!important}
+body[data-theme="frost"] .window hr,body[data-theme="frost"] .window .sep{border-color:rgba(22,52,38,.10)!important}
+body[data-theme="frost"] .window ::-webkit-scrollbar{width:10px;height:10px}
+body[data-theme="frost"] .window ::-webkit-scrollbar-thumb{background:rgba(22,52,38,.22)!important;border-radius:6px}
+body[data-theme="frost"] .window ::-webkit-scrollbar-track{background:transparent!important}
+
+/* the window's three dots keep the app's own trio in day, as at night */
+body[data-theme="frost"] .window button.w-close,
+body[data-theme="frost"] .window button.w-min,
+body[data-theme="frost"] .window button.w-max{border:0!important;box-shadow:none!important}
+body[data-theme="frost"] .window button.w-close{background:rgb(255,95,87)!important;color:rgb(255,95,87)!important}
+body[data-theme="frost"] .window button.w-min{background:rgb(254,188,46)!important;color:rgb(254,188,46)!important}
+body[data-theme="frost"] .window button.w-max{background:rgb(40,200,64)!important;color:rgb(40,200,64)!important}
