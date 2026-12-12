@@ -32,11 +32,18 @@ permissions:
   # of waiting for a cron or for another workflow to notice it.
   actions: write
 concurrency:
-  # Keyed on the Pages project, not on this workflow and not on the build: prism-web-deploy.yml deploys the
-  # same project, and two groups meant two deploys could interleave and the later one revert the earlier. A
-  # release and a deploy now serialise, and cancel-in-progress stays false so a running deploy is never
-  # killed - the second arrival waits.
-  group: prism-site-deploy
+  # Keyed on this workflow, NOT on the Pages project. It used to share prism-site-deploy with
+  # prism-web-deploy.yml so that a release and a deploy would serialise - but prism-web-deploy.yml
+  # dispatches this workflow and then waits up to ten minutes for it to finish, and a run that holds a
+  # concurrency group cannot be joined by a run that needs the same group. So every deploy dispatched a
+  # release, waited, and went red: measured on 2026-12-12, deploy run 48961884899 dispatched release run
+  # 48962692548 at 10:21:31Z and failed at 10:32:22Z with "the web release run 48962692548 reported no
+  # conclusion in ten minutes" - the release started the moment the deploy ended, and the deploy reported
+  # a site live with no download behind it while the download was simply queued behind it.
+  # Two releases still serialise with each other here, which is what this group has to do; a release
+  # overlapping a deploy is caught by the byte-identity check below, which is the guard that actually
+  # decides whether a zip is the page the site serves.
+  group: prism-web-release
   cancel-in-progress: false
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
