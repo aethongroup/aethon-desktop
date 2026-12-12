@@ -1037,8 +1037,18 @@ case "$LINE" in
     exit 1
     ;;
 esac
+# Can the tap be aimed? On run 48945800452 the node was found with the right text and bounds="[0,0][0,0]" - the
+# WebView reports the text but not where it is - so "input tap 0 0" tapped the corner of the screen and the row
+# then failed the app for not completing a manual update check it had never asked it for. A node with no
+# position is a tap that cannot be aimed: that is NOT MEASURED, never a FAIL about the app, and the rows below
+# still run because this one says nothing either way.
+VX=${VL%% *}; VY=$(printf '%s' "${VL#* }" | cut -d'|' -f1)
+if [ "$VX" = 0 ] && [ "$VY" = 0 ]; then
+  echo "  NOT MEASURED: the accessibility dump gave the version line no bounds (bounds [0,0][0,0]), so the tap behind it cannot be aimed and the manual update check was not measured. The line itself is on screen, which the check above proved"
+  NM=1
+else
 adb logcat -c >/dev/null 2>&1 || true
-adb shell input tap ${VL%%|*}
+adb shell input tap "$VX" "$VY"
 sleep 3
 adb shell screencap -p /sdcard/orion-check.png || true
 adb pull /sdcard/orion-check.png ev/orion-5-update-check.png || true
@@ -1060,6 +1070,7 @@ echo "version line after the check: ${LINE2:-not found}"
 # string fails it, a missing read of the download host fails it, and a check
 # that never completed fails it.
 bash "$(dirname "$0")/version-check.sh" "${LINE2:-$LINE}" /tmp/orion-log.txt "${LIST_URL:-}"
+fi
 
 # The launcher icon, as the phone draws it: the app's own info page shows the
 # icon large on a dark plate, which is the clearest read of what shipped.
