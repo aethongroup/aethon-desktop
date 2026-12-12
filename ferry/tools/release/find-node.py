@@ -21,6 +21,12 @@ def main():
             xml = handle.read()
     except OSError:
         return 1
+    # The smallest match wins. A folder row in the system picker is a container whose label lives on
+    # a child node, and both contain the same word; taking the first in document order took the
+    # container, whose centre is the gap between two folders, so the tap landed on nothing and the
+    # screen did not change. The smallest node with the label is the label itself, which is inside
+    # the row that has to be pressed.
+    best = None
     for match in re.finditer(r"<node[^>]*>", xml):
         tag = match.group(0)
         text = re.search(r'text="([^"]*)"', tag)
@@ -32,10 +38,15 @@ def main():
         if not bounds:
             continue
         x1, y1, x2, y2 = map(int, bounds.groups())
-        if x2 > x1 and y2 > y1:
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            return 0
-    return 1
+        if x2 <= x1 or y2 <= y1:
+            continue
+        area = (x2 - x1) * (y2 - y1)
+        if best is None or area < best[0]:
+            best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+    if best is None:
+        return 1
+    print(best[1], best[2])
+    return 0
 
 
 if __name__ == "__main__":
