@@ -56,9 +56,13 @@ jobs:
           # The versions document's base, named by the caller: the script used to default to the live
           # Worker, and a live-host default is how a run that meant to measure something else measures
           # production and is believed.
-          DOC_BASE: ${{ vars.DL_WORKER_HOST }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
+          # An unset variable is an empty string, and a URL built on an empty host fails like a network
+          # problem rather than a configuration one. Say which it is, by name, before anything is measured.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read the versions document}"
+          export DOC_BASE="$DL_WORKER_HOST"
           notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
 
           # What the host is serving. no-cache, because the edge will happily hand back the previous
