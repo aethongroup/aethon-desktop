@@ -70,8 +70,13 @@ upload() {
   if [ "$got" = "$sha" ]; then echo "$sha $(( (t1 - t0) / 1000000 ))"; else echo "DIGEST-MISMATCH"; fi
 }
 
-probe() { # probe -> http code or 000
-  curl -s -o /dev/null -m 8 -w '%{http_code}' "$BASE/api/info" 2>/dev/null || echo "000"
+probe() { # probe -> the HTTP status, or 000 when nothing answered
+  # curl prints 000 and exits non-zero when it cannot connect; the first version also had a
+  # `|| echo 000` after it, so a closed server read as "000000" and the check called its own
+  # correct answer a failure
+  local code
+  code=$(curl -s -o /dev/null -m 8 -w '%{http_code}' "$BASE/api/info" 2>/dev/null)
+  echo "${code:-000}"
 }
 
 # ---------------------------------------------------------------- A. a transfer already running
