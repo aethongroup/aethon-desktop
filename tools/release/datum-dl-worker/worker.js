@@ -33,14 +33,23 @@ var CACHE_VERSION = "v34";
    subrequest. */
 var DOC_ORIGIN = "https://datum-dl.pages.dev";
 
+/* The read reports why it failed, and that is not tidiness. Until 2026-12-12 this returned null for a
+   failed fetch and for a document that simply does not carry the product, so a document outage was
+   indistinguishable from a gap in the document: the route fell through to the walk, the walk was
+   rate-limited, and the last-good answered an update check with an older row. A caller cannot reason
+   about a null that means two things. */
 function documentRows(env, refresh) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
   return cachedJson(key, refresh, function () {
     return fetch(DOC_ORIGIN + "/versions.json", { headers: { "user-agent": "datum-dl-router" } }).then(function (r) {
-      if (!r.ok) throw new Error("the download document answered " + r.status);
+      if (!r.ok) throw new Error("the download document answered " + r.status + " from " + DOC_ORIGIN);
       return r.json();
     });
-  }).catch(function () { return null; });
+  }).then(function (doc) {
+    return { ok: true, doc: doc };
+  }).catch(function (e) {
+    return { ok: false, error: String((e && e.message) || e), origin: DOC_ORIGIN };
+  });
 }
 
 /* The row this document states for one product and platform, in the shape this worker already answers.
@@ -1097,9 +1106,15 @@ function describe(product, os, env, origin, refresh, memo, light) {
      only while it names the newest tag the family has, and why a fallback that reads the tags themselves
      is kept rather than deleted as an optimisation nobody needed. */
   if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
-  return documentRows(env, refresh).then(function (doc) {
-    var row = rowFromDocument(doc, key, os, repo);
-    if (!row) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin);
+  return documentRows(env, refresh).then(function (read) {
+    var row = read.ok ? rowFromDocument(read.doc, key, os, repo) : null;
+    if (!row) {
+      /* Which of the two happened is in the answer, because they are different problems: a document that
+         cannot be read is an outage to fix, and a document that does not carry the product is a gap to
+         fill. Both used to look like the same silence. */
+      var why = read.ok ? "walk_document_missing" : "walk_document_unreadable";
+      return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, why);
+    }
     /* The document answers only while it names the newest tag this family has. When it names an older
        one the document is behind, and an update check answered from it tells a person they are current
        when they are not - so that answer comes from the walk, which reads the tags themselves. */

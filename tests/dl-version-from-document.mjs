@@ -96,7 +96,7 @@ ok(one.json && one.json.url === 'https://github.com/aethongroup/aethon-desktop/r
 const other = await ask('/version/stash/android');
 ok(other.status === 200, 'a product the document does not carry still answers 200 (got ' + other.status + ')');
 ok(other.calls.length > 1, 'and that one takes the walk, because the document had nothing for it (made ' + other.calls.length + ' calls)');
-ok(other.json && other.json.source === 'walk', 'and says the walk answered it (got ' + (other.json && other.json.source) + ')');
+ok(other.json && other.json.source === 'walk_document_missing', 'and says why the walk answered - a gap in the document, not an outage (got ' + (other.json && other.json.source) + ')');
 
 // 5. The document naming an older tag than the family has is the failure this guard exists for:
 //    versions.json said ORION's Windows build was 0.5.3 while orion-desktop-v0.5.4 was published, and an
@@ -133,6 +133,7 @@ globalThis.fetch = async (input) => {
   return json({ message: 'upstream is having a moment' }, 500);
 };
 const cannot = await ask('/version/cortex/mac');
+ok(cannot.json && cannot.json.source === undefined, 'an unreadable document is not a row either');
 ok(cannot.status === 503, 'a document behind with a failing feed answers 503, not a row (got ' + cannot.status + ')');
 ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could not check (got ' + (cannot.json && cannot.json.error) + ')');
 ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
