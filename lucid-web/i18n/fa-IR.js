@@ -334,5 +334,5 @@ window.LUCIDTR["fa-IR"] = {
  "Save audio": "ذخیره صدا",
  "Saved to codes": "ذخیره‌شده در کدها",
  "code": "code",
- "Could not check for updates.": "نمی توانم به دنبال روز رسانی باشم."
+ "Could not check for updates.": "Could not check for updates."
 };

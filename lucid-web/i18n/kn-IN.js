@@ -310,7 +310,7 @@ window.LUCIDTR["kn-IN"] = {
  "Mini games": "ಮಿನಿ ಆಟಗಳು",
  "Small offline games that run inside the app.": "ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ರನ್ ಆಗುವ ಸಣ್ಣ ಆಫ್‌ಲೈನ್ ಆಟಗಳು.",
  "The preview did not open. Try again.": "ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
- "Could not check for updates.": "ಅಷ್ಟಕ್ಕೂ update ಮಾಡ್ತಾ ಇದ್ದೀನಿ.",
+ "Could not check for updates.": "Could not check for updates.",
  "New folder": "ಹೊಸ ಫೋಲ್ಡರ್",
  "Folder name": "ಫೋಲ್ಡರ್",
  "Delete folder": "ಫೋಲ್ಡರ್ ಅನ್ನು ಡಿಲೀಟ್ ಮಾಡಿ"

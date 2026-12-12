@@ -332,5 +332,5 @@ window.LUCIDTR["ga-IE"] = {
  "Saved to codes": "Sábháilte chuig cóid",
  "code": "cód",
  "{n} chats": "{n} chats",
- "Could not check for updates.": "13) Cumann Uaimheadóireachta na hÉireann"
+ "Could not check for updates.": "Could not check for updates."
 };

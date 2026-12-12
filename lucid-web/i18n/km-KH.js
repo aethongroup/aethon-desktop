@@ -310,7 +310,7 @@ window.LUCIDTR["km-KH"] = {
  "Mini games": "ហ្គេមខ្នាតតូច",
  "Small offline games that run inside the app.": "ហ្គេមក្រៅបណ្តាញខ្នាតតូចដែលដំណើរការនៅក្នុងកម្មវិធី។",
  "The preview did not open. Try again.": "ការមើលជាមុនមិនបានបើកទេ។ ព្យាយាមម្តងទៀត។",
- "Could not check for updates.": "មិនអាចរកឃើញការធ្វើឱ្យប្រសើរឡើងវិញ។",
+ "Could not check for updates.": "Could not check for updates.",
  "Folder name": "ថតឯកសារ",
  "Delete folder": "លុបថតឯកសារ"
 };

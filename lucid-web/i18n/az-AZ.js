@@ -331,7 +331,7 @@ window.LUCIDTR["az-AZ"] = {
  "Save audio": "Audionu yadda saxla",
  "Saved to codes": "Kodlara yadda saxlanıldı",
  "code": "kod",
- "Could not check for updates.": "Güncellemələrə baxmaq mümkün deyil.",
+ "Could not check for updates.": "Could not check for updates.",
  "New folder": "Yeni qovluq",
  "Folder name": "Qovluq adı",
  "Delete folder": "Qovluğu sil"

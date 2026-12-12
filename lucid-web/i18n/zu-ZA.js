@@ -307,5 +307,5 @@ window.LUCIDTR["zu-ZA"] = {
  "Mini games": "Imidlalo emincane",
  "Small offline games that run inside the app.": "Imidlalo emincane engaxhunyiwe ku-inthanethi esebenza ngaphakathi kohlelo lokusebenza.",
  "The preview did not open. Try again.": "Ukubuka kuqala akuvulekanga. Zama futhi.",
- "Could not check for updates.": "Ngaba awukwazi ukubuyekeza ukuhlaziywa."
+ "Could not check for updates.": "Could not check for updates."
 };

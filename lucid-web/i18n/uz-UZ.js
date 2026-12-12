@@ -308,5 +308,5 @@ window.LUCIDTR['uz-UZ'] = {
  "Mini games": "Mini o'yinlar",
  "Small offline games that run inside the app.": "Ilova ichida ishlaydigan kichik oflayn o'yinlar.",
  "The preview did not open. Try again.": "Oldindan ko'rish ochilmadi. Qayta urinib ko'ring.",
- "Could not check for updates.": "O‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z."
+ "Could not check for updates.": "Could not check for updates."
 };

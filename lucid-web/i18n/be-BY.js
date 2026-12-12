@@ -331,7 +331,7 @@ window.LUCIDTR["be-BY"] = {
  "Save audio": "Захаваць аўдыя",
  "Saved to codes": "Захавана ў коды",
  "code": "код",
- "Could not check for updates.": "Не магу паглядзець на апублікаванне.",
+ "Could not check for updates.": "Could not check for updates.",
  "New folder": "Новая папка",
  "Folder name": "Папка",
  "Delete folder": "Выдаліць папку"
