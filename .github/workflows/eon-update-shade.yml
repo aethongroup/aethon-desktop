@@ -1,0 +1,87 @@
+name: EON update - the card installs, and nothing of ours is in the shade
+# One product, one question: when EON's card finds an update and starts the download, does anything of ours
+# appear in the notification shade? Our apps do not appear there - the only entry we are allowed is a media
+# session while audio plays - so the DownloadManager request is built VISIBILITY_HIDDEN and the card's own
+# progress line is the progress. If the shade shows anything of ours, that is a FAIL and the download moves
+# in-app; a notification is never the tolerated outcome.
+#
+# This is deliberately not part of the shared self-update proof: that instrument measures the fleet's
+# install path and must not grow a product-specific branch. This one drives one product's own card.
+#
+# Three endings, and the exit code keeps them apart, the same as every other gate here:
+#   PASS           the download ran, the shade stayed empty, the card carried the progress
+#   FAIL (1)       something of ours appeared in the shade, or the card never offered anything
+#   COULD-NOT-RUN  (3) the harness could not drive the app - no dump, no tap, no download started
+on:
+  workflow_dispatch:
+    inputs:
+      install_apk:
+        description: 'Repo path of the OLDER EON build to install first; the card must find the live row newer than it'
+        required: true
+        type: string
+      package:
+        description: 'Package name'
+        required: false
+        default: 'com.aethon.eon'
+        type: string
+      activity:
+        description: 'Launch component'
+        required: false
+        default: 'com.aethon.eon/.MainActivity'
+        type: string
+      api_level:
+        description: 'API level'
+        required: false
+        default: '33'
+        type: string
+      target:
+        description: 'Emulator target'
+        required: false
+        default: 'google_apis'
+        type: string
+permissions:
+  contents: read
+jobs:
+  shade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: Install the older build, let the card offer and start the update, photograph the shade
+        uses: ./.github/actions/android-emu
+        env:
+          INSTALL_APK: ${{ inputs.install_apk }}
+          PKG: ${{ inputs.package }}
+          ACTIVITY: ${{ inputs.activity }}
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: ${{ inputs.target }}
+          script: |
+            ls -l "$INSTALL_APK"
+            bash tools/android/eon-shade-proof.sh
+      - name: The verdict, in a word the run list can show
+        if: always()
+        run: |
+          set -u
+          if [ -f ev/verdict.txt ]; then cat ev/verdict.txt; else echo "COULD-NOT-RUN - no verdict was written"; fi
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-update-shade
+          path: |
+            ev
+            /tmp/gate-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
