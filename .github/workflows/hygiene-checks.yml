@@ -190,7 +190,10 @@ jobs:
       # this job - the script exits non-zero and the step stops there.
       - name: The promote step still refuses a deploy with no Functions behind it
         shell: bash
-        run: bash tools/ci/site-deploy-promote-test.sh
+        # --self-test runs the five cases and then proves the suite itself: each refusal is taken out
+        # of the step and the case that proves it must go red, and a deliberately wrong expectation
+        # must be reported rather than swallowed.
+        run: bash tools/ci/site-deploy-promote-test.sh --self-test
 
       - name: The Worker host is written once, in a variable, and nowhere else
         # The lint that keeps DL_WORKER_HOST from drifting back into fifteen files. It reads the whole
