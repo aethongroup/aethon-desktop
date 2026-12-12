@@ -57,6 +57,17 @@ ime_shown() { adb_t shell dumpsys input_method 2>/dev/null | grep -m1 -o "mInput
 # is this gate's own force-stop from the step before.
 last_kill() { adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | sed 's/.*Killing/Killing/' | cut -c1-170; }
 
+# No tap is dispatched without the app owning the foreground at that instant. A blind tap is how a gate
+# walks out of the app and then measures the browser: on 2026-12-12 a composer tap landed on the Privacy link
+# under the bar, opened Chrome, and the next eight taps measured Chrome. Everything that taps goes through
+# this, so the rule lives in the tool rather than in each caller's memory.
+tap_in_app() {
+  local x=$1 y=$2 what=$3
+  assert_ours "before tapping ${what}" || return 1
+  adb_t shell input tap "$x" "$y"
+  return 0
+}
+
 assert_ours() {
   local fg
   fg=$(focused)
@@ -232,7 +243,7 @@ focus_composer() {
   # changes the screen.
   adb_t exec-out screencap -p > "$OUT/05-composer-before-tap-${CSSW}.png" 2>/dev/null
   note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
-  adb_t shell input tap $xy
+  tap_in_app $xy "the composer" || return 1
   sleep 2
   if [ "$(ime_shown)" = "mInputShown=true" ]; then note "the composer took focus ($(ime_shown))"; return 0; fi
   # It did not take focus. Before calling the rect stale, look for the composer instead of asserting where
@@ -250,7 +261,7 @@ focus_composer() {
       fail "the app left the front during the composer sweep (offset ${off}px); the frame saved as 05-composer-no-focus-${CSSW}.png is from after that, and a tap on the Privacy link under the composer is what leaves it"
       return 1
     fi
-    adb_t shell input tap $cx $((cy + off)); sleep 1
+    tap_in_app $cx $((cy + off)) "the ${off}px offset" || return 1; sleep 1
     if [ "$(ime_shown)" = "mInputShown=true" ]; then
       note "the composer is ${off} device px from where composer-rect.json records it at ${CSSW} CSS px: the recorded centre ${xy} does not focus it, $cx $((cy + off)) does. Re-measure it with the QA probe and update composer-rect.json."
       return 0
@@ -319,7 +330,7 @@ send_message() {
     fi
   fi
   adb_t exec-out screencap > "$before" 2>/dev/null
-  adb_t shell input tap $xy
+  tap_in_app $xy "the send button" || return 1
   sleep 6
   adb_t exec-out screencap > "$after" 2>/dev/null
   d=$(frame_diff "$before" "$after")
