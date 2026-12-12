@@ -219,6 +219,45 @@ jobs:
           cat vars.toml >> wrangler.toml
           npx --yes wrangler@3 deploy 2>&1 | tail -20
 
+      - name: The record names the bytes this run just put live
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Written here, immediately after the upload, because a record that is only written after the
+          # page checks is a record that stays one deploy behind whenever a check fails. Measured
+          # 2026-12-12: the 14:26 deploy succeeded, the record lane never ran for it, and every later
+          # run refused with record 1284478 / acf7b872 against served 1290901 / e3e59e37 - the bytes
+          # were fine and the record was a lie about production.
+          node tools/release/console-drift.mjs --write /tmp/live-recorded.mjs
+          bytes=$(stat -c%s /tmp/live-recorded.mjs)
+          sha=$(sha256sum /tmp/live-recorded.mjs | cut -d' ' -f1)
+          echo "live script after this deploy: $bytes bytes, sha256 $sha"
+          cd ident-console
+          python3 - "$bytes" "$sha" "${{ github.run_id }}" <<'PYREC'
+          import json,sys,datetime
+          b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+          d=json.load(open('provenance.json'))
+          if d['worker']['bytes']==b and d['worker']['sha256']==s:
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+          d['worker']['bytes']=b; d['worker']['sha256']=s
+          d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run %s; this is the script production serves' % run
+          d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded at upload time by deploy run %s' % run})
+          open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+          PYREC
+          rc=$?
+          if [ "$rc" = "3" ]; then echo "nothing to record"; exit 0; fi
+          [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
+          cd ..
+          git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'
+          git add ident-console/provenance.json
+          git commit -q -m "ident console: the record names the bytes deploy run ${{ github.run_id }} put live"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done
+
       - name: The page starts in a browser, or the build comes off
         shell: bash
         env:
