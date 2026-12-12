@@ -301,6 +301,13 @@ jobs:
 
 
       - name: What this payload packs must be what the site serves, file for file
+        # WHEN THIS REFUSES because the site is serving an older tree than the repository, the way in is
+        # not to waive it: pack a PREVIEW payload (pass `site`) from the commit being built. A preview
+        # carries the tree and publishes nothing. Then cut the APK from that run's artifact with
+        # payload_run_id - the APK workflow matches the payload's packed_by_commit to the commit it is cut
+        # from instead of asking for the newest payload - publish the APK through its gates, and only then
+        # may the site deploy the new label, because an installable release exists behind it. That order
+        # is the only way round this circle: site -> payload -> APK -> release -> label.
         shell: bash
         # Only where products.json names a web tree: a payload that packs none has nothing to compare, and a
         # NOT MEASURED line on every such release is how an annotation becomes wallpaper.

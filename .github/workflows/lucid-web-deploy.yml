@@ -301,6 +301,10 @@ jobs:
           echo "version.json carries $V"
 
       - name: The version this site advertises has a published build behind it
+        # WHEN THIS REFUSES because the label is ahead of every published release, the next step is not a
+        # waiver: pack a preview payload from the commit being built, cut the APK from that payload's
+        # artifact (payload_run_id), publish the APK through its gates, and deploy this label once the
+        # release exists. A label that runs ahead of an installable build is a claim nobody can act on.
         # On 9 December version.json and the desk package moved to 1.9.99 while the only published
         # Android release was lucid-android-v1.9.97, so the site advertised a version with no installable
         # build behind it. (The old note here said version.json is not part of the hashed tree. Under
