@@ -724,6 +724,25 @@ jobs:
             || { echo "FAIL: the draft $TAG carries no apk for the gate to install"; exit 1; }
           echo "$TAG is a draft carrying its apk, waiting on the control gate; it becomes latest only when the gate passes"
 
+      - name: Hand the green draft to the control gate, which is what publishes it
+        # Publishing is not this workflow's to do: the draft becomes visible when lucid-control-gate.yml
+        # passes, and until tonight nothing dispatched that gate, so a draft could sit green and unpublished
+        # forever - a slower version of the drift this is meant to close. Dispatched only when a signed APK
+        # was attached to a draft, and the dispatch is not the gate: this step ends when the gate is queued.
+        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
+          test "$D" = "true" || { echo "FAIL: $TAG is not a draft (isDraft='${D:-unreadable}'), so there is nothing for the control gate to publish"; exit 1; }
+          gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main -f tag="$TAG"
+          sleep 5
+          gh run list --repo ${{ github.repository }} --workflow=lucid-control-gate.yml --limit 1 \
+            --json databaseId,status --jq '.[] | "queued control gate \(.databaseId) \(.status) for $TAG"'
+
       - name: The release's provenance, read back from the release itself
         shell: bash
         env:

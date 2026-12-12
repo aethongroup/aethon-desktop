@@ -66,6 +66,10 @@ jobs:
             site: https://lucid-aethon.pages.dev
             tag_prefix: lucid-android-v
             workflow: lucid-build-android.yml
+            # LUCID's build takes a payload tag and a release tag, not a site, so it cannot be dispatched
+            # with the ORION/CORTEX input set: an auto dispatch would fail at once with "Required input
+            # 'payload_tag' not provided", which is run 48777661824's failure in a new place.
+            inputs_style: lucid
           - product: eon
             auto: false
             site: https://aethon-eon.pages.dev
@@ -194,6 +198,7 @@ jobs:
           SITE: ${{ matrix.site }}
           REBUILD: ${{ inputs.rebuild || 'true' }}
           AUTO: ${{ matrix.auto }}
+          STYLE: ${{ matrix.inputs_style || '' }}
         run: |
           set -e
           echo "packaged $PKG | live $LIVE"
@@ -230,6 +235,19 @@ jobs:
           test -n "$V" || { echo "FAIL: could not read a version out of $TAG"; exit 1; }
           MAJOR=$(echo "$V" | cut -d. -f1); MINOR=$(echo "$V" | cut -d. -f2); PATCH=$(echo "$V" | cut -d. -f3)
           NEXT="$MAJOR.$MINOR.$((PATCH + 1))"; VCODE=$((MAJOR * 10000 + MINOR * 100 + PATCH + 1))
+          if [ "${STYLE:-}" = "lucid" ]; then
+            # LUCID packs from a payload release and attaches to a lucid-android-v tag. The payload is the
+            # newest one for the product: a build from an older payload would package a web tree the site
+            # has already replaced, which is the drift this job exists to close.
+            PAYLOAD=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
+              --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+            test -n "$PAYLOAD" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from"; exit 1; }
+            echo "dispatching $WF at $NEXT (versionCode $VCODE) from payload $PAYLOAD"
+            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+              -f payload_tag="$PAYLOAD" -f tag="lucid-android-v$NEXT" -f version="$NEXT" -f version_code="$VCODE" -f publish=true
+            echo "action=dispatched $WF at $NEXT (versionCode $VCODE) from $PAYLOAD" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "dispatching $WF at $NEXT (versionCode $VCODE) against the live site"
           gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
             -f version="$NEXT" -f version_code="$VCODE" -f site="$SITE" -f publish=true -f prove_update_from="$TAG"
