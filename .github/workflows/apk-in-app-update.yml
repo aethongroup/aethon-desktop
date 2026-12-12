@@ -1,0 +1,98 @@
+name: In-app update - an older build becoming a newer one, driven from inside the app
+# Every other proof in this repo installs with adb. This one is the only shape that answers the owner's own
+# words - every app updates itself from inside - because it never touches the installer directly: the app has
+# to notice the newer release, offer it, fetch it, check the digest and hand it over.
+#
+# Two modes, and the first exists so the second is written against what is on the glass rather than a guess:
+#   discover  install the older build, open it, and at each stage dump the accessibility tree and a
+#             screenshot, tapping the texts given. Nothing is asserted; it is a reading.
+#   prove     the same, but it asserts the version before, that the app offered the newer release, that the
+#             digest it checked matches the route's, and the version after - read from the installed package,
+#             never from the app's own claim.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'discover or prove'
+        required: true
+        default: 'discover'
+        type: string
+      older_apk_url:
+        description: 'URL of the older build to install first'
+        required: true
+        type: string
+      older_apk_sha256:
+        description: 'sha256 the older build must have (a prefix is enough)'
+        required: false
+        default: ''
+        type: string
+      newer_version:
+        description: 'versionName the app must end up on'
+        required: false
+        default: ''
+        type: string
+      taps:
+        description: 'Visible texts to tap in order, comma separated (discover mode)'
+        required: false
+        default: ''
+        type: string
+      settle_seconds:
+        description: 'Seconds to wait after each stage - required, because a default here is a number nobody chose'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Fetch the older build and hold it to its sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sSL -o older.apk -w '%{http_code}' "${{ inputs.older_apk_url }}" || true)
+          echo "older build: HTTP $CODE"
+          [ "$CODE" = "200" ] || { echo "FAIL: the older build URL answered $CODE"; exit 1; }
+          GOT=$(sha256sum older.apk | cut -d' ' -f1)
+          echo "older build: $(stat -c%s older.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.older_apk_sha256 }}"
+          if [ -n "$WANT" ]; then case "$GOT" in "$WANT"*) echo "PASS: the older build is the one asked for" ;; *) echo "FAIL: $GOT is not $WANT"; exit 1 ;; esac
+          else echo "COULD-NOT-RUN: no sha256 given, so the older build's bytes are reported and held to nothing"; fi
+
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Drive the app's own updater
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MODE: ${{ inputs.mode }}
+          TAPS: ${{ inputs.taps }}
+          SETTLE: ${{ inputs.settle_seconds }}
+          NEWER: ${{ inputs.newer_version }}
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
+          # One line: this action runs each line of `script:` as its own sh -c.
+          script: bash tools/release/in-app-update-step.sh
+
+      - name: Save what the screens showed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: in-app-update-evidence
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
