@@ -29,6 +29,8 @@ jobs:
           fi
           api() { curl -sS -H "Authorization: Bearer $CF_API_TOKEN" -H 'Content-Type: application/json' "$@"; }
           resp=$(api "https://api.cloudflare.com/client/v4/zones?name=${ZONE}")
+          echo "--- every zone this token can see (a zone-scoped token lists only the zones in its scope, so this count is the scope, not the account):"
+          api "https://api.cloudflare.com/client/v4/zones?per_page=50" | jq -r 'if .success then "visible zones: \((.result//[])|length) -> \(((.result//[])|map(.name))|join(", "))" else "COULD-NOT-READ: the zone list did not succeed: \(.errors)" end'
           echo "zones call:"
           echo "$resp" | jq -c '{success, errors, result: ((.result // []) | map({id, name, status, account: .account.name, ns: .name_servers}))}' || echo "COULD-NOT-READ: the zones call did not return JSON: $resp"
           if [ "$(echo "$resp" | jq -r '.success' 2>/dev/null)" != "true" ]; then
