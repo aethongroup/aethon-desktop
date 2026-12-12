@@ -675,8 +675,12 @@ const DIRECT_BASE = 'https://github.com/';
 // the fleet stayed shut from 14:41Z on a row that was fine. An instrument that cannot look must never
 // be reported as a product defect, and a row it cannot reach must never be called a missing file.
 const directUrl = (u) => {
-  if (typeof u !== 'string' || !u.startsWith(PUBLIC_BASE + '/gh/')) return u;
-  const parts = u.slice((PUBLIC_BASE + '/gh/').length).split('/');
+  /* Two doors now name the same bytes: the router's own host and the DATUM mirror that streams it.
+     Both reduce to the same github path, so the link check keeps reading github directly rather than
+     pulling 66 rows through our own hosts on every generation. */
+  const door = typeof u === 'string' && [PUBLIC_DOOR, PUBLIC_BASE].find((b) => u.startsWith(b + '/gh/'));
+  if (!door) return u;
+  const parts = u.slice((door + '/gh/').length).split('/');
   // Fewer than four segments is not the route's shape; leaving it alone lets the check answer for it
   // rather than building a URL out of a guess.
   if (parts.length < 4) return u;
@@ -1036,7 +1040,12 @@ function resolveOne(product, os) {
     // rules are proved against the Worker, and the mirror serves this same /gh path itself. The quota
     // win lives on the app's own path instead: the Worker's /version route returns the release asset
     // directly, which is what an updater reads.
-    const url = proxy;
+    /* The row publishes the DATUM door, not the router's. This is the field a person can read in a
+       public document - all 66 rows used to say aethon - and the mirror serves the same path on our
+       own name. `proxy` above is still built and still validated, because it is the address the
+       generation itself asks (PROXY_OF), and a binding that cannot be built must still stop the run
+       before anything is published. */
+    const url = proxy.replace(PUBLIC_BASE, PUBLIC_DOOR);
     // Kept beside the row so the link check can still exercise the router: the first row of every run
     // is fetched through /gh, and a router that stopped serving has to fail here rather than be found
     // by the fleet. Nothing publishes this map.
