@@ -1545,7 +1545,14 @@ safe_area_check() { # <label>
   # A frame per case. The geometry below says where the page's boxes are, but FERRY's lesson is that
   # the only thing that shows a WebView painting over its own padding is the picture - and until now
   # this row saved no picture at all, so a safe-area finding could not be looked at by anyone.
-  adb exec-out screencap -p > "ev/safe-$label.png" 2>/dev/null || true
+  # A frame that was not written is not a frame. `|| true` here used to leave a missing or empty file
+  # behind while the row still said PASS, and the upload would have carried nothing where the picture
+  # should be - the same shape as a read that cannot fail. The geometry verdict below can stand without
+  # it, but a row whose picture is missing is not a clean pass, so it says so.
+  if ! adb exec-out screencap -p > "ev/safe-$label.png" 2>/dev/null || [ ! -s "ev/safe-$label.png" ]; then
+    echo "  $label: NOT MEASURED: the frame for this case could not be captured, so there is no picture of it"
+    NM=1
+  fi
   local size dens
   size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
   dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | grep -oE 'density: [0-9]+' | tail -1 | grep -oE '[0-9]+')
