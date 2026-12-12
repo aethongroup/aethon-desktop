@@ -471,11 +471,11 @@ adb install -r "$APK"
 # throws the grid away. So the gate measures a first run, and says so.
 echo "--- clearing the app's data so this is a first run"
 adb shell pm clear com.aethon.orion 2>&1 | sed 's/^/  pm clear: /' || true
-# The app asks for POST_NOTIFICATIONS on launch and the system dialog lands over
-# the shell: on run 47889096318 it was still the window in front 45 s later, so the
-# accessibility dump never saw the version line and the gate failed a build whose
-# layout was already proven. Grant it before the app opens instead of tapping it.
-adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# This app declares no notification permission and posts nothing, by the owner's rule of
+# 2026-12-11: no program of ours appears in the notification shade (see MainActivity.notifyOs,
+# which logs "notification suppressed" and posts nothing). So there is no notification dialog
+# to answer, and the pm grant for POST_NOTIFICATIONS that used to sit here could only ever fail
+# silently - a permission the manifest does not declare cannot be granted. Removed 2026-12-12.
 adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
 # The device has to have bars to measure before anything is asked to reserve them. Without a cutout
@@ -1770,12 +1770,11 @@ fi
 # phone: its log, its downloads provider, its notification service. A method that exists and never
 # runs is not a pass, and a bridge that answers with an error is named with its error.
 echo "--- bridges: the page asks, the phone answers"
-# The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
-# would prove the absence of a permission instead of the bridge.
-for i in 1 2 3 4 5; do
-  tap_report 'a system Allow' 'Allow|السماح' 8 || true
-  sleep 2
-done
+# The app is brought to the front once, here, so every bridge below is asked of a page that is
+# running. Until 2026-12-12 a five-pass loop tapped for an "Allow" dialog above this line: the app
+# declares no notification permission and raises no such dialog, so all five passes reported
+# NOTHING MATCHED - a correct measurement of absence, read as a failure. Removed, and the launch
+# kept.
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 sleep 6
 adb logcat -c >/dev/null 2>&1 || true
@@ -1976,28 +1975,44 @@ else
   echo "  download manager: no queued download from the http anchor on this run"
 fi
 
-echo "--- bridge 3: a page notification"
+echo "--- bridge 3: a page notification, and the owner's rule about the shade"
+# The owner's rule of 2026-12-11: no program of ours appears in the notification shade; the only
+# allowed entry is a media session while audio plays. The wrapper keeps notifyOs and posts nothing
+# (MainActivity.notifyOs logs "notification suppressed"), and this row asserts that rule instead of
+# contradicting it. Until 2026-12-12 this row required a POSTED notification carrying the page's
+# title - a check that demanded the product break his rule to pass, and could never go green. It
+# now fails in both directions that matter: the page's call must reach the wrapper, and nothing
+# carrying its title may appear in the notification service. Do not restore the old assertion.
 python3 "$(dirname "$0")/bridges.py" notify | sed 's/^/  page: /'
-NOTED=no
+SUPPRESSED=no
 for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -q 'notified ORION gate'; then NOTED=yes; break; fi
+  if adb logcat -d -s ORION:I | grep -q 'notification suppressed: ORION gate'; then SUPPRESSED=yes; break; fi
   sleep 3
 done
-adb logcat -d -s ORION:I | grep -E 'notified|notify skipped|notify failed' | tail -4 || true
-if [ "$NOTED" != yes ]; then
-  echo "FAIL: the page's notification never reached the notification service"
+adb logcat -d -s ORION:I | grep -E 'notification suppressed|notify skipped|notify failed' | tail -4 || true
+if [ "$SUPPRESSED" != yes ]; then
+  echo "FAIL: the page's notifyOs call never reached the wrapper (no 'notification suppressed: ORION gate' line)"
   exit 1
 fi
 adb shell dumpsys notification --noredact > /tmp/orion-notif.txt 2>/dev/null || true
-echo "  notification service rows with the page's title: $(grep -c 'ORION gate' /tmp/orion-notif.txt || true)"
-grep -q 'ORION gate' /tmp/orion-notif.txt || {
-  echo "FAIL: no posted notification carries the page's title"; exit 1; }
+# An empty read is not an empty shade: if the service could not be read, the rule was not measured.
+if [ ! -s /tmp/orion-notif.txt ]; then
+  echo "FAIL: COULD-NOT-MEASURE the notification service, so whether the shade stayed empty is unknown"
+  exit 1
+fi
+NOTIF_ROWS=$(grep -c 'ORION gate' /tmp/orion-notif.txt || true)
+NOTIF_ROWS=${NOTIF_ROWS:-0}
+echo "  notification service rows with the page's title: $NOTIF_ROWS (must be 0)"
+if [ "$NOTIF_ROWS" -ne 0 ]; then
+  echo "FAIL: a notification carrying the page's title is in the shade, and the owner's rule of 2026-12-11 says none of ours appears there"
+  exit 1
+fi
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
 sleep 4
 adb shell screencap -p /sdcard/orion-notif.png || true
 adb pull /sdcard/orion-notif.png ev/orion-9-notification.png || true
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-echo "PASS: the page raised a notification and the phone posted it"
+echo "PASS: the page's notification reached the wrapper, which suppressed it, and the shade carries no entry for it"
 
 echo "--- bridge 4: a link that wants its own window"
 python3 "$(dirname "$0")/bridges.py" open-window | sed 's/^/  page: /'
