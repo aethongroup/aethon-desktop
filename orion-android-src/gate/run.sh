@@ -68,13 +68,19 @@ rotation_word() {  # portrait | landscape | unknown, from the input system's own
 }
 
 bar_state() {  # visible | hidden | unknown, from the window manager's own record of the navigation bar window
-  adb shell dumpsys window 2>/dev/null | tr -d '\r' | awk '
+  # The dump is written to a file first and the awk reads the file. The awk exits on its first match, and with
+  # `adb | tr | awk ... exit` that exit closes the pipe, `tr` takes SIGPIPE, pipefail turns it into 141 and the
+  # whole script dies - which is exactly what happened on run 48959443349: the bars row printed its heading and
+  # the run ended with "exit 141 at line 1668, in: BAR_BEFORE=$(bar_state)". A reader of a file kills nobody.
+  local f=/tmp/orion-bar-dump.txt
+  adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$f" || true
+  awk '
     /Window #[0-9]+ Window\{.*NavigationBar/ { inbar = 1; next }
     inbar && /isVisible=/ {
       for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub(/^isVisible=/, "", $i); print $i; exit }
     }
     inbar && /^\s*$/ { inbar = 0 }
-  '
+  ' "$f" 2>/dev/null || true
   # No `| head -1` after the awk: awk exits on the first match, so head would have nothing to cut, and
   # under pipefail a head that closes the pipe kills the writer with SIGPIPE - the whole script then dies
   # with exit 141 the moment this helper is first called. That is what happened on run 48949462393: the bars
@@ -1611,12 +1617,16 @@ case "$PINNED" in
         case "$FULL" in *'"gridFound":true'*) break ;; esac
         sleep 2
       done
-      printf '%s' "$FULL" > "ev/fit-full-$SIZE.json"
-      if ! printf '%s' "$FULL" | grep -q '"gridFound":true'; then
+      # bridges.py prints how long the app took to appear before its reading; the object is the last line. On
+      # run 48959443349 the chatter made the scroll check parse nothing and the row said "a full launcher still
+      # fits ()" at both sizes while its own seeding line had just reported scrolls:true.
+      FULL_JSON=$(printf '%s\n' "$FULL" | grep -m1 '^{.*}$' || true)
+      printf '%s' "$FULL_JSON" > "ev/fit-full-$SIZE.json"
+      if ! printf '%s' "$FULL_JSON" | grep -q '"gridFound":true'; then
         echo "  NOT MEASURED: the probe never found the grid at $SIZE with a full launcher, so the chevron was not judged"
         NM=1; continue
       fi
-      SCROLLS=$(printf '%s' "$FULL" | python3 -c 'import json,sys
+      SCROLLS=$(printf '%s' "$FULL_JSON" | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 print("%s %s of %s" % (d.get("scrollable"), d.get("gridScrollH"), d.get("gridClientH")))' 2>/dev/null || true)
       case "$SCROLLS" in
@@ -1624,7 +1634,7 @@ print("%s %s of %s" % (d.get("scrollable"), d.get("gridScrollH"), d.get("gridCli
         *) echo "  NOT MEASURED: at $SIZE a full launcher still fits ($SCROLLS), so no grid scrolled and the chevron rule had nothing to assert"
            NM=1; continue ;;
       esac
-      FULLVERDICT=$(printf '%s' "$FULL" | python3 "$G/fit.py" 2>&1 || true)
+      FULLVERDICT=$(printf '%s' "$FULL_JSON" | python3 "$G/fit.py" 2>&1 || true)
       case "$FULLVERDICT" in
         *"the chevron is hidden"*)
           verdict_fail "at $SIZE the grid scrolls ($SCROLLS) and the chevron is hidden on a full launcher: $(printf '%s' "$FULLVERDICT" | grep -m1 'the chevron is hidden')" ;;
