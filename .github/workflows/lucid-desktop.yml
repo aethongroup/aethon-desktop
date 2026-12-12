@@ -170,8 +170,11 @@ jobs:
       tag: lucid-android-v${{ inputs.version }}
       version: ${{ inputs.version }}
       # Never true from the cut: an APK nobody has installed is not what a phone downloads. The device gate
-      # comes first, and publishing is its own deliberate dispatch.
-      publish: 'false'
+      # comes first, and publishing is its own deliberate dispatch. Written as an expression because
+      # actionlint types a bare quoted scalar here as a bool and refuses to assign it to a string input
+      # (it caught this at .github/workflows/lucid-desktop.yml:174 on 2026-12-12); the expression is a
+      # string literal to both actionlint and GitHub.
+      publish: ${{ 'false' }}
     secrets: inherit
 
   dispatch-legs:
