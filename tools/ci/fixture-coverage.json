@@ -364,6 +364,10 @@
    "cases": 0,
    "refusals": 4
   },
+  "tools/new-signing-key.sh": {
+   "cases": 4,
+   "refusals": 4
+  },
   "tools/packs/packs.mjs": {
    "cases": 2,
    "refusals": 3
