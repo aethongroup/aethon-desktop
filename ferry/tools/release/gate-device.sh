@@ -527,8 +527,23 @@ sleep 5
 shot folder-picker-open
 sleep 8
 shot folder-picker-open-2
+# A settled screen is static, and a static screen is not a stalled one. This check used to treat two
+# identical frames as a frozen emulator; the system picker finishing its opening animation and then
+# holding still produces exactly that, which is why three runs in a row "stalled" here while the picker
+# was in fact in front and idle. Liveness is a different question and it has its own probe: a key press
+# that should move the selection. A frozen surface ignores the key too.
 if cmp -s "$EV/folder-picker-open.png" "$EV/folder-picker-open-2.png"; then
-  unmeasured "the display did not change in eight seconds with the system picker in front, so the folder picker was not measured"
+  echo "the picker screen was identical in two frames; asking whether the surface is alive at all"
+  adb shell input keyevent KEYCODE_DPAD_DOWN >/dev/null 2>&1 || true
+  sleep 2
+  shot folder-picker-probe
+  if cmp -s "$EV/folder-picker-open-2.png" "$EV/folder-picker-probe.png"; then
+    unmeasured "the system picker's screen ignored both time and a key press, so the folder picker was not measured"
+  else
+    echo "the picker screen was static rather than stalled: a key press moved it, so the surface is alive"
+  fi
+fi
+if [ "${UNMEASURED:-0}" != "0" ]; then
   printf '%s\n' "NOT MEASURED - the emulator display stopped updating with the system picker in front" > "$EV/folder-verdict.txt"
   # A freeze with a cause named is a fix; a freeze with no cause is a flake everyone learns to
   # re-roll. So ask the emulator itself why while it is still in that state.
@@ -547,6 +562,10 @@ if cmp -s "$EV/folder-picker-open.png" "$EV/folder-picker-open-2.png"; then
   adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 2
+  # Everything below this point would be measured against a frozen screen. The run ends here with 3:
+  # the sections after it are not run rather than reported as failures they cannot have caused.
+  echo "the rest of this run cannot be measured on a stalled surface; ending as NOT MEASURED"
+  exit 3
 else
   FROZEN=0
   echo "the display is updating; driving the picker"
@@ -596,10 +615,6 @@ else
       echo "--- cpu load"
       adb shell cat /proc/loadavg 2>&1
     } > "$EV/folder-stuck-cause.txt" 2>&1 || true
-  # Everything below this point would be measured against a frozen screen. The run ends here with 3:
-  # the sections after it are not run rather than reported as failures they cannot have caused.
-  echo "the rest of this run cannot be measured on a stalled surface; ending as NOT MEASURED"
-  exit 3
     head -30 "$EV/folder-stuck-cause.txt"
   }
   if tap_text "download" 6; then
