@@ -36,6 +36,22 @@ jobs:
         with:
           node-version: '22'
 
+      - name: What the project says about Functions, whole
+        # Two ways a project silently stops running Functions: a deployment config that no longer carries
+        # them, or a compatibility date/flag the bundle cannot start under - Pages then serves the assets
+        # and nothing says why. Printed whole, never asserted: this is evidence for the next decision.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" -o /tmp/proj.json
+          echo "== project"
+          python3 -c "import json;d=json.load(open('/tmp/proj.json'));r=d.get('result') or {};print('success', d.get('success'), d.get('errors'));print('created_on', r.get('created_on'));print('production_branch', r.get('production_branch'));print('build_config', json.dumps(r.get('build_config') or {}));print('deployment_configs', json.dumps(r.get('deployment_configs') or {}, indent=1))"
+          echo "== the five newest deployments, with the fields that say whether a Function was carried"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?per_page=5" -o /tmp/deps.json
+          python3 -c "import json;d=json.load(open('/tmp/deps.json'));print('success', d.get('success'), d.get('errors'));[print(' ', x.get('id'), x.get('created_on'), x.get('environment'), 'uses_functions=', x.get('uses_functions'), 'compatibility_date=', x.get('compatibility_date'), 'compatibility_flags=', x.get('compatibility_flags'), 'aliases=', x.get('aliases')) for x in (d.get('result') or [])[:5]]"
+
       - name: The tree, plus an explicit _routes.json that gives the Function every path
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
