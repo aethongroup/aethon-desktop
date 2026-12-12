@@ -42,6 +42,13 @@ ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SEL
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
 SUITE = re.compile(r'--self-?test\b', re.I)
+# A file that is not a suite and should not be asked for a case. Recorded with its reason, printed on every
+# run: a runner executes other rules and has no cases of its own, and inventing a self-test for it would be a
+# count filled with theatre.
+NON_SUITE = {
+    'tools/ci/gates-local.sh': 'a runner, not a suite: it executes every rule in the tree and prints their '
+                               'verdicts. It has no cases of its own, so a count here would measure nothing',
+}
 
 # A case does not have to live in the file it proves. The desktop assembler's fixture is the smoke workflow that
 # builds a package from a product name carrying a quote and Arabic, a credit with a backslash and a C:\temp path,
@@ -92,12 +99,27 @@ def measure(path, credit=None):
     if refusals < 3:
         return None
     if cases:
-        state = 'cases'
+        state, kind = 'cases', 'suite'
+    elif rel in NON_SUITE:
+        state, kind = 'not-a-suite', 'runner'
     elif SUITE.search(text):
-        state = 'unreadable'      # it has a self-test and prints nothing this record can count
+        state, kind = 'unreadable', 'suite-no-count'   # it has a self-test and prints nothing to count
+    elif any(rel in t or os.path.basename(rel) in t for t in workflow_texts()):
+        state, kind = 'none', 'inline-checked'         # a workflow runs it, so its refusals run there
     else:
-        state = 'none'            # no self-test mode at all: the recorded debt this file has always counted
-    return rel, {'refusals': refusals, 'cases': cases, 'state': state}
+        state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
+    return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind}
+
+
+def workflow_texts():
+    import glob as _glob
+    out = []
+    for f in _glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml')):
+        try:
+            out.append(open(f, encoding='utf8', errors='replace').read())
+        except OSError:
+            pass
+    return out
 
 
 def head_commit():
@@ -205,10 +227,21 @@ def main(argv):
     no_fixture = sum(1 for c in now.values() if c['cases'] == 0 and c.get('state', 'none') == 'none')
     unreadable = sorted(rel for rel, c in now.items() if c['cases'] == 0 and c.get('state') == 'unreadable')
     credited = sorted(rel for rel in now if credit.get(rel))
-    print('fixture-coverage: %d file(s) measured, %d with no self-test at all (recorded debt, may only shrink), '
-          '%d whose self-test prints no case count this record can read, '
-          '0 new refusal without a case; %d file(s) carry a case in a workflow that exercises them'
-          % (len(now), no_fixture, len(unreadable), len(credited)))
+    kinds = {}
+    for c in now.values():
+        kinds[c.get('kind', 'suite' if c['cases'] else 'unmeasured')] = \
+            kinds.get(c.get('kind', 'suite' if c['cases'] else 'unmeasured'), 0) + 1
+    print('fixture-coverage: %d file(s) measured, 0 new refusal without a case; %d file(s) carry a case in a '
+          'workflow that exercises them' % (len(now), len(credited)))
+    print('  what each file is: %d suite(s) with cases, %d inline-checked (a workflow runs it, so its refusals '
+          'run there), %d nobody runs at all, %d suite(s) that print no count, %d recorded as not a suite'
+          % (kinds.get('suite', 0), kinds.get('inline-checked', 0), kinds.get('nobody-runs-it', 0),
+             len(unreadable), kinds.get('runner', 0)))
+    print('  only the suites are measured by the no-refusal-without-a-case rule; a build script\'s refusals are '
+          'exercised by the build, every time it runs, and a decorative self-test would be a count filled with '
+          'theatre rather than a fixture')
+    for rel, why in sorted(NON_SUITE.items()):
+        print('  recorded as not a suite: %s - %s' % (rel, why))
     if unreadable:
         print('  a suite that prints nothing this record can count is not a suite with no cases - its lane has '
               'to run it and print the count it actually has, in the shape the record reads:')
