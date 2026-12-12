@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.33 - 2026-12-12
+- The app now keeps a short record of its own launches and updates, carrying its version, the build it was made from and the platform it runs on; the record is rotated so it cannot grow. // التطبيق الآن يحتفظ بسجل قصير لمرات تشغيله وتحديثاته، يحمل رقم إصداره والبِلد الذي بُني منه والمنصة التي يعمل عليها، ويُستبدل دورياً فلا يكبر حجمه.
+
 ## 2.2.32 - 2026-12-12
 - A run that a crash interrupted now waits for you to press Resume when it had already sent, posted or called something, and a run that only did logic, data or trigger steps still starts again by itself. // التشغيل اللي اتقطع بسبب كراش بقى يستنى لما تدوس استكمال لو كان بعت أو نشر أو نادى حاجة برة التطبيق، والتشغيل اللي عمل خطوات منطق أو بيانات أو تشغيل بس لسه بيكمل لوحده.
 - The installer refuses and says so when it cannot install into the folder it was given, instead of reporting success and leaving the machine without the app. // المثبّت بقى يرفض ويقول لو مش قدر يثبّت في المجلد اللي اتحدد له، بدل ما يقول إنه نجح ويسيب الجهاز من غير التطبيق.
