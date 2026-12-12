@@ -416,3 +416,17 @@ jobs:
             sleep 10
           done
           echo "FAIL: the router still does not serve $TAG for mac after a minute; the tag exists but the route does not name it"; exit 1
+      - name: Clean up the release this run created, because a later check failed
+        # The step above publishes and then verifies the assets and the router. If either check fails, the run
+        # is red and the release is already public - a tag the router may be serving, carrying dmgs nobody
+        # finished checking. This path had never been exercised by a failure, so it was an intention rather
+        # than a cleanup. It deletes only a tag that was not in the release list before this run started.
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash tools/release/cleanup-created-release.sh --self-test
+          t="$TAG"; [ -n "$t" ] || t="ident-mac-v$WANT"
+          bash tools/release/cleanup-created-release.sh --tag "$t" --before mac/probe-releases-before.txt
