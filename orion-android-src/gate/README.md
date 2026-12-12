@@ -102,3 +102,18 @@ Two rules follow, and both are in the code now:
 * **A moving wall is sampled, not caught once.** The contrast row captures five frames with the labels off and
   five with the shadow off too, judges each frame on its own, and keeps the worst. Two captures of one build
   differ by up to 3 points, so a single frame compared against a baseline is noise with a verdict attached.
+
+## The contrast row measures the glyph core, not the blend
+
+The first version took the fifth percentile of every pixel in a label's box. A shadowed label has a ring of
+antialiased pixels around every stroke whose ratio tends to 1:1 for any font on any wallpaper, and that ring is
+what reported 1.228 for Settings in the dark theme: a number about the fringe, not about reading the label.
+
+The row now captures each frame twice, painted and with the labels hidden, finds the glyph core as the pixels
+nearer the composited text colour than the wallpaper behind them and within a short distance of it, erodes the
+core by two pixels so the fringe cannot set anything, and reports the core median with the 90th percentile beside
+it. The whole-box fifth percentile is still printed, labelled as the fringe reading. The baseline key carries
+`|core|` so a file recorded by the old method cannot silently stand in for this one: it has to be re-recorded.
+
+The surface is the launcher grid's labels (`.homegrid .hg span`). The dock's own labels are display:none at both
+sizes in this build, so a row that says "the dock" is describing something that is not on screen.

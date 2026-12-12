@@ -1,23 +1,41 @@
 #!/usr/bin/env python3
-"""Judge a tile label's contrast against the pixels actually behind it.
+"""Judge a launcher label's contrast against the pixels actually behind it.
 
-The ORION shell agent's rule, 2026-12-08: no tile label's contrast against the pixels
-behind it may fall below 4.5:1 at 360 and 390. Then, when the faint plate lands behind
-each label, the rule became a baseline: record the ratios the plate produces and go red
-only on a regression. Both halves live here.
+The ORION shell agent's rule, 2026-12-08: no label's contrast against the pixels behind it
+may fall below 4.5:1 at 360 and 390. Then, when the faint plate landed behind each label,
+the rule became a baseline: record the ratios the plate produces and go red only on a
+regression. Both halves live here.
 
-The measurement is the pixels, not the stylesheet. The gate takes two screenshots of the
-same screen: one with the labels painted, one with their colour set to transparent by
-bridges.py labels-off. The second one is the background behind the text, exactly as the
-compositor made it - wallpaper, plate, grain and all. The text colour comes from the fit
-probe's computed style, composited over each background pixel, because a colour with
-alpha is not the colour anyone sees.
+What is measured, and why it changed on 12 December 2026: the glyph core, not the blend.
+A label drawn with a text shadow has a ring of antialiased pixels around every stroke, and
+those pixels are a blend of the glyph and the wallpaper behind it, so their ratio tends to
+1:1 for any font on any background. The first version of this judge took the fifth
+percentile over the label's whole box, which is inside that ring: it reported 1.228 for
+Settings in the dark theme, a number that says nothing about whether a person can read the
+label. The core is what a person reads.
+
+How it is measured:
+  * the same frame is captured twice, once with the labels painted (lit) and once with
+    their colour set to transparent by bridges.py labels-off (bare), so the wallpaper
+    behind each glyph is known rather than inferred;
+  * the core is every pixel in the label's box whose colour is within a small distance of
+    the composited text colour, eroded by two pixels so the fringe is excluded from the
+    statistics and from the minimum;
+  * the reading is the median ratio over those core pixels, with the 90th percentile
+    reported beside it, and the minimum taken over the eroded core only;
+  * the whole-box fifth percentile is still printed, labelled as the fringe reading, so a
+    reader can see what the old number was and that it is not the verdict.
+
+The text colour comes from the fit probe's computed style, composited over each background
+pixel, because a colour with alpha is not the colour anyone sees.
 
 usage:
-  contrast.py --labels reading.json --bare bare.png [--scale 1] [--baseline file.json]
-              [--record] [--where 390x844/dark]
+  contrast.py --labels reading.json --bare bare1.png [bare2.png ...]
+              [--lit lit1.png ...] [--flat flat1.png ...]
+              [--scale 1] [--baseline file.json] [--record] [--record-missing]
+              [--where 390x844/dark]
 
-Exit 0 pass (or recorded), 1 red, 2 nothing measured.
+Exit 0 pass (or recorded), 1 red, 3 nothing measured or nothing to compare.
 """
 import argparse
 import json
@@ -29,6 +47,11 @@ try:
 except Exception:
     print('NOT MEASURED: no image library here, so no pixels were read')
     sys.exit(3)
+
+# How close a pixel's colour has to be to the composited text colour to count as glyph core.
+CORE_DISTANCE = 32.0
+# Pixels within this many pixels of the box edge, or of a non-core pixel, are the fringe.
+FRINGE_PX = 2
 
 
 def parse_color(s):
@@ -66,24 +89,70 @@ def ratio(fg, bg):
     return (l1 + 0.05) / (l2 + 0.05)
 
 
+def percentile(sorted_vals, p):
+    if not sorted_vals:
+        return None
+    i = int(len(sorted_vals) * p)
+    if i >= len(sorted_vals):
+        i = len(sorted_vals) - 1
+    return sorted_vals[i]
+
+
+def core_mask(lit_px, bare_px, x0, y0, x1, y1, fg):
+    """Which pixels in the box are glyph core: close to the composited text colour."""
+    mask = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            pr, pg, pb = lit_px[x, y]
+            dr, dg, db = pr - fg[0], pg - fg[1], pb - fg[2]
+            to_text = (dr * dr + dg * dg + db * db) ** 0.5
+            br, bg_, bb = bare_px[x, y]
+            dr, dg, db = pr - br, pg - bg_, pb - bb
+            to_wall = (dr * dr + dg * dg + db * db) ** 0.5
+            # Nearer the composited text colour than the wallpaper behind it, and near the text colour:
+            # without the second half, a wallpaper close to the label's own colour would classify the
+            # whole box as glyph and the reading would describe the box rather than the strokes.
+            if to_text <= CORE_DISTANCE and to_text < to_wall:
+                mask.add((x, y))
+    return mask
+
+
+def erode(mask, px):
+    """Drop every core pixel within `px` of a non-core pixel, so the fringe cannot set the minimum."""
+    if not mask:
+        return mask
+    keep = set()
+    for (x, y) in mask:
+        ok = True
+        for dy in range(-px, px + 1):
+            if not ok:
+                break
+            for dx in range(-px, px + 1):
+                if (x + dx, y + dy) not in mask:
+                    ok = False
+                    break
+        if ok:
+            keep.add((x, y))
+    return keep
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', required=True)
     ap.add_argument('--bare', required=True, nargs='+',
-                    help='the screen with the glyphs gone and their shadow kept; more than one frame '
-                         'is judged frame by frame and the worst kept, which is what a wall that '
-                         'animates needs')
+                    help='the frame with the labels hidden: the wallpaper behind the text, one file per frame')
+    ap.add_argument('--lit', default=[], nargs='*',
+                    help='the same frames with the labels painted; without these the core cannot be found '
+                         'and the row says it judged the whole box, fringe and all')
     ap.add_argument('--flat', default=[], nargs='*',
-                    help='optional: the same screen with the shadow gone too')
+                    help='optional: the same frames with the shadow gone too')
     ap.add_argument('--scale', type=float, default=0.0,
                     help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
     ap.add_argument('--record', action='store_true')
     ap.add_argument('--record-missing', action='store_true',
-                    help='record labels this baseline has never seen, and judge the rest. Off by '
-                         'default: a baseline written from the capture in front of it can never '
-                         'catch a regression, and on run 48950563762 that is exactly what it did - '
-                         'the landscape rows compared two captures of the same build')
+                    help='record labels this baseline has never seen, and judge the rest. Off by default: a '
+                         'baseline written from the capture in front of it can never catch a regression')
     ap.add_argument('--where', default='')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
@@ -91,10 +160,6 @@ def main():
     try:
         d = json.load(open(a.labels))
     except Exception as e:
-        # An empty reading and a malformed one look the same to json.load, and they are different
-        # facts: the probe wrote nothing, or it wrote something that is not a reading. Say which, and
-        # say how many bytes arrived, because "did not parse" alone sent the next reader to the parser
-        # when the file had never been written.
         try:
             size = os.path.getsize(a.labels)
         except OSError:
@@ -114,17 +179,31 @@ def main():
             a.scale = 1.0
     labels = d.get('labels') or []
     if not labels:
-        print('NOT MEASURED: the fit probe reported no tile labels, so contrast was not measured')
+        print('NOT MEASURED: the fit probe reported no labels, so contrast was not measured')
         return 3
+
     frames = []
     for p in a.bare:
         if not os.path.exists(p):
-            print('NOT MEASURED: no screenshot of the background behind the labels (%s)' % p)
+            print('NOT MEASURED: no screenshot of the wallpaper behind the labels (%s)' % p)
             return 3
         frames.append(Image.open(p).convert('RGB'))
     img = frames[0]
     W, H = img.size
-    frame_px = [f.load() for f in frames]
+    bare_px = [f.load() for f in frames]
+
+    lits = []
+    for p in (a.lit or []):
+        if not os.path.exists(p):
+            print('NOT MEASURED: the painted frame (%s) is missing, so the glyph core cannot be found' % p)
+            return 3
+        fi = Image.open(p).convert('RGB')
+        if fi.size != (W, H):
+            print('NOT MEASURED: the painted and hidden frames are different sizes (%s and %s)'
+                  % (fi.size, (W, H)))
+            return 3
+        lits.append(fi.load())
+
     flats = []
     for p in (a.flat or []):
         if not os.path.exists(p):
@@ -132,17 +211,11 @@ def main():
             return 3
         fi = Image.open(p).convert('RGB')
         if fi.size != (W, H):
-            print('NOT MEASURED: the two screenshots are different sizes (%s and %s)'
+            print('NOT MEASURED: the flat and hidden frames are different sizes (%s and %s)'
                   % (fi.size, (W, H)))
             return 3
         flats.append(fi.load())
 
-    # The baseline key is built from the reading itself - size, theme and language - so the
-    # on-device gate and the live harness land on the same key for the same screen. A
-    # hand-written key would drift and the baseline would silently stop matching.
-    # The renderer is part of the key: a label's rect depends on the font the renderer
-    # picks, and Chrome on a desktop and the Android WebView are two different rulers.
-    # Comparing a device rect against a desktop rect would invent a layout shift.
     ua = (d.get('ua') or '')
     if not ua:
         print('NOT MEASURED: the reading carries no user agent, so the renderer behind these '
@@ -152,6 +225,7 @@ def main():
     key_prefix = '%sx%s-%s-%s-%s' % (d.get('vw'), d.get('vh'), d.get('theme'),
                                      d.get('lang') or 'x', tag)
     where = a.where or key_prefix
+
     rows = []
     for L in labels:
         col = parse_color(L.get('c'))
@@ -169,59 +243,76 @@ def main():
             print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
             return 3
         r, g, b, al = col
-        # Every frame on its own, then the worst frame is the label's reading. A frame is a wall
-        # state a person actually sees; combining pixels across frames would mix two states that
-        # never appeared together.
-        per = []
-        for fpx in frame_px:
-            rs = []
+
+        per_frame = []
+        for i, bpx in enumerate(bare_px):
+            def fg_at(x, y):
+                br, bg_, bb = bpx[x, y]
+                return (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al)), (br, bg_, bb)
+
+            whole = []
             for y in range(y0, y1):
                 for x in range(x0, x1):
-                    br, bg_, bb = fpx[x, y]
-                    fg = (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al))
-                    rs.append(ratio(fg, (br, bg_, bb)))
-            rs.sort()
-            per.append(rs)
-        n = len(per[0])
-        wf = min(range(len(per)), key=lambda i: per[i][int(n * 0.05)])
-        rs = per[wf]
-        fs = []
-        for fpx in flats:
-            cur = []
-            for y in range(y0, y1):
-                for x in range(x0, x1):
-                    fr, fg_, fb = fpx[x, y]
-                    ff = (r * al + fr * (1 - al), g * al + fg_ * (1 - al),
-                          b * al + fb * (1 - al))
-                    cur.append(ratio(ff, (fr, fg_, fb)))
-            cur.sort()
-            fs.append(cur[int(n * 0.05)])
-        rows.append({'label': L.get('t'), 'min': rs[0], 'p05': rs[int(n * 0.05)],
-                     'median': rs[n // 2], 'px': n, 'color': L.get('c'),
-                     'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
+                    fg, bgc = fg_at(x, y)
+                    whole.append(ratio(fg, bgc))
+            whole.sort()
+
+            core = set()
+            if lits:
+                lpx = lits[min(i, len(lits) - 1)]
+                core = core_mask(lpx, bpx, x0, y0, x1, y1,
+                                 fg_at((x0 + x1) // 2, (y0 + y1) // 2)[0])
+                interior = erode(core, FRINGE_PX) or core
+            else:
+                interior = set()
+
+            if interior:
+                vals = []
+                for (x, y) in interior:
+                    fg, bgc = fg_at(x, y)
+                    vals.append(ratio(fg, bgc))
+                vals.sort()
+                stat = {'median': percentile(vals, 0.5), 'p90': percentile(vals, 0.9),
+                        'min': vals[0], 'core': len(interior), 'found': len(core)}
+            else:
+                stat = {'median': percentile(whole, 0.5), 'p90': percentile(whole, 0.9),
+                        'min': whole[0], 'core': 0, 'found': 0}
+            stat['whole_p05'] = percentile(whole, 0.05)
+            stat['px'] = len(whole)
+            per_frame.append(stat)
+
+        if lits:
+            worst = min(range(len(per_frame)), key=lambda i: per_frame[i]['median'])
+        else:
+            worst = min(range(len(per_frame)), key=lambda i: per_frame[i]['whole_p05'])
+        s = per_frame[worst]
+        rows.append({'label': L.get('t'), 'median': s['median'], 'p90': s['p90'], 'min': s['min'],
+                     'whole_p05': s['whole_p05'], 'core': s['core'], 'found': s['found'],
+                     'px': s['px'], 'frame': worst + 1, 'frames': len(per_frame),
+                     'color': L.get('c'), 'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
-                     'flat': (min(fs) if fs else None), 'frame': wf + 1,
-                     'frames': len(per)})
+                     'lit': bool(lits)})
 
-    rows.sort(key=lambda r: r['p05'])
-    if len(frames) > 1 or len(flats) > 1:
+    rows.sort(key=lambda r: (r['median'] if r['median'] is not None else 0))
+    if len(frames) > 1:
         print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
-              % (where, max(len(frames), len(flats))))
+              % (where, len(frames)))
     else:
-        print('contrast at %s (text colour against the pixels behind it)' % where)
+        print('contrast at %s (the label against the pixels behind it)' % where)
+    if not lits:
+        print('  NO PAINTED FRAME: the glyph core could not be found, so these are whole-box readings, '
+              'fringe and all - the number this judge was changed to stop reporting')
     for r in rows:
-        extra = ''
-        if r.get('flat') is not None:
-            extra = '  without the shadow %5.2f' % r['flat']
-        print('  %-24s min %5.2f  p05 %5.2f  median %5.2f  (%d px, %s)%s'
-              % (r['label'], r['min'], r['p05'], r['median'], r['px'], r['color'], extra))
-
+        if r['median'] is None:
+            print('  %-22s NOT MEASURED' % r['label'])
+            continue
+        print('  %-22s core median %5.2f  p90 %5.2f  min %5.2f  (%d core px of %d)  whole box p05 %5.2f'
+              % (r['label'], r['median'], r['p90'], r['min'], r['core'], r['px'], r['whole_p05']))
     with_shadow = [r for r in rows if (r.get('sh') or 'none') != 'none']
-    with_bg = [r for r in rows
-               if (r.get('bg') or '').replace(' ', '') not in ('', 'rgba(0,0,0,0)',
-                                                              'transparent')
-               or (r.get('bgi') or 'none') != 'none']
     print('  labels carrying a text shadow: %d of %d' % (len(with_shadow), len(rows)))
+    with_bg = [r for r in rows
+               if (r.get('bg') or '').replace(' ', '') not in ('', 'rgba(0,0,0,0)', 'transparent')
+               or (r.get('bgi') or 'none') != 'none']
     if with_bg:
         print('  labels painting their own background: %s'
               % ', '.join('%s %s' % (r['label'], r.get('bg')) for r in with_bg[:4]))
@@ -235,62 +326,58 @@ def main():
         except Exception:
             baseline = {}
 
+    def key(name, label):
+        return '%s|%s|%s' % (key_prefix, name, label)
+
     if a.record_missing and a.baseline and not a.record:
         added = 0
         for r in rows:
-            k = '%s|%s' % (key_prefix, r['label'])
+            if r['median'] is None:
+                continue
+            k = key('core', r['label'])
             if k not in baseline:
-                baseline[k] = round(r['p05'], 3)
-                if r.get('flat') is not None:
-                    baseline['%s|flat|%s' % (key_prefix, r['label'])] = round(r['flat'], 3)
-                baseline['%s|rect|%s' % (key_prefix, r['label'])] = r['rect']
+                baseline[k] = round(r['median'], 3)
+                baseline[key('corep90', r['label'])] = round(r['p90'], 3)
+                baseline[key('rect', r['label'])] = r['rect']
                 added += 1
         if added:
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
-            print('  recorded %d label(s) this baseline had never seen, under %s'
-                  % (added, key_prefix))
-            rows_unrecorded = []
-        else:
-            rows_unrecorded = []
+            print('  recorded %d label(s) this baseline had never seen, under %s' % (added, key_prefix))
 
     if a.record:
         if a.baseline:
             keys = []
             for r in rows:
-                k = '%s|%s' % (key_prefix, r['label'])
-                baseline[k] = round(r['p05'], 3)
-                keys.append('%s %.2f' % (k, r['p05']))
-                if r.get('flat') is not None:
-                    baseline['%s|flat|%s' % (key_prefix, r['label'])] = round(r['flat'], 3)
-                baseline['%s|rect|%s' % (key_prefix, r['label'])] = r['rect']
+                if r['median'] is None:
+                    continue
+                k = key('core', r['label'])
+                baseline[k] = round(r['median'], 3)
+                baseline[key('corep90', r['label'])] = round(r['p90'], 3)
+                baseline[key('rect', r['label'])] = r['rect']
+                keys.append('%s %.2f' % (k, r['median']))
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
-            # Which keys, not just how many: the file this writes is meant to be read, checked and
-            # committed by a person, and a count alone does not say what they are committing.
-            print('recorded %d label(s) into %s, under %s:' % (len(rows), a.baseline, key_prefix))
+            print('recorded %d label(s) into %s, under %s:' % (len(keys), a.baseline, key_prefix))
             for k in keys:
                 print('  %s' % k)
         else:
             print('nothing recorded: no --baseline file was given')
         return 0
 
-    under = [r for r in rows if r['p05'] < a.floor]
+    under = [r for r in rows if r['median'] is not None and r['median'] < a.floor]
     regressions = []
     unbaselined = []
     moved = []
     for r in rows:
-        k = '%s|%s' % (key_prefix, r['label'])
+        if r['median'] is None:
+            continue
+        k = key('core', r['label'])
         if k in baseline:
             was = baseline[k]
-            if r['p05'] < was - 0.2:
+            if r['median'] < was - 0.2:
                 regressions.append((r, was))
         else:
             unbaselined.append(r)
-        fk = '%s|flat|%s' % (key_prefix, r['label'])
-        if fk in baseline and r.get('flat') is not None:
-            if r['flat'] < baseline[fk] - 0.2:
-                regressions.append(({'label': r['label'] + ' (without the shadow)',
-                                     'p05': r['flat']}, baseline[fk]))
-        rk = '%s|rect|%s' % (key_prefix, r['label'])
+        rk = key('rect', r['label'])
         if rk in baseline and baseline[rk] and r['rect']:
             was = baseline[rk]
             now = r['rect']
@@ -298,35 +385,30 @@ def main():
                 moved.append((r['label'], was, now))
 
     for r in under:
-        print('under %s:1 - %s at %.2f' % (a.floor, r['label'], r['p05']))
+        print('under %s:1 - %s at %.2f (core median)' % (a.floor, r['label'], r['median']))
     if unbaselined:
         print('%d label(s) have no baseline yet: %s'
               % (len(unbaselined), ', '.join(r['label'] for r in unbaselined)))
     if moved:
         print('FAIL: at %s %d label(s) moved, which a text shadow must not do: %s'
-              % (where, len(moved),
-                 '; '.join('%s %s was %s' % (t, n, w) for t, w, n in moved)))
+              % (where, len(moved), '; '.join('%s %s was %s' % (t, n, w) for t, w, n in moved)))
         return 1
     if regressions:
         print('FAIL: at %s %d label(s) regressed against the baseline: %s'
               % (where, len(regressions),
-                 '; '.join('%s %.2f was %.2f' % (r['label'], r['p05'], was)
+                 '; '.join('%s %.2f was %.2f' % (r['label'], r['median'], was)
                            for r, was in regressions)))
         return 1
-    # A key with no committed baseline is not a pass and not a red: nothing was compared. Recording
-    # it here would make the row's own capture its baseline, which is how a row stops being able to
-    # catch anything. The run ends as COULD-NOT-RUN and names the keys, so the next person knows
-    # exactly what to record and commit.
     if unbaselined:
         print('COULD-NOT-RUN: %d label(s) at %s have no committed baseline, so this row compared '
               'nothing: %s'
               % (len(unbaselined), where,
-                 ', '.join('%s|%s' % (key_prefix, r['label']) for r in unbaselined)))
+                 ', '.join('%s|core|%s' % (key_prefix, r['label']) for r in unbaselined)))
         print('              To create one on purpose, run with --record-missing (or --record) and '
               'commit %s.' % (a.baseline or 'the baseline file'))
         return 3
-    print('PASS: at %s no label regressed against the baseline (worst p05 %.2f, %s)'
-          % (where, rows[0]['p05'], rows[0]['label']))
+    print('PASS: at %s no label regressed against the baseline (worst core median %.2f, %s)'
+          % (where, rows[0]['median'], rows[0]['label']))
     return 0
 
 

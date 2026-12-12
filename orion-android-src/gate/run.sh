@@ -295,8 +295,12 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"
   evidence "ev/fit-$1-$2.json" "$FIT" "the fit probe at $1 in the $2 theme"
-  printf '%s' "$FIT" | python3 "$G/fit.py" | sed 's/^/  /'
-  if ! printf '%s' "$FIT" | python3 "$G/fit.py" >/dev/null 2>&1; then
+  # Captured, printed, then judged: `fit.py | sed` carries fit.py's status through pipefail and `set -e` would
+  # end the run on it before the FAIL sentence below. Same shape in every judge this script calls.
+  THEME_RC=0
+  THEME_OUT=$(printf '%s' "$FIT" | python3 "$G/fit.py" 2>&1) || THEME_RC=$?
+  printf '%s\n' "$THEME_OUT" | sed 's/^/  /'
+  if [ "$THEME_RC" -ne 0 ]; then
     echo "FAIL: at $1 in the $2 theme the phone layout or its wallpaper is wrong: ${FIT:-the page did not answer}"
     exit 1
   fi
@@ -311,7 +315,15 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # apart, differed by up to 3 points on the same labels with the same text colour and shadows, and
   # the row called the difference a regression. Five frames, each judged on its own, worst kept: that
   # is the reading that matches what a person sees while the wall moves.
-  BARES=(); FLATS=()
+  LITS=(); BARES=(); FLATS=()
+  # The painted frames first, so the glyph core can be found: the row measures the core, not the blend of
+  # glyph and wallpaper that a shadowed label's antialias ring produces (that ring is what reported 1.228
+  # for Settings in the dark theme, a number about the fringe rather than about reading the label).
+  for i in 1 2 3 4 5; do
+    f="ev/lit-$1-$2-$i.png"
+    python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
+    LITS+=("$f"); sleep 0.3
+  done
   for i in 1 2 3 4 5; do
     f="ev/bare-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
@@ -336,7 +348,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   # with it. A could-not-run is a row's answer, not the end of the gate.
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
-    --flat "${FLATS[@]}" \
+    --lit "${LITS[@]}" --flat "${FLATS[@]}" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
@@ -1009,8 +1021,10 @@ esac
 # the assets nobody thought to enumerate.
 echo "--- every file the page asks its own bundle for is in it"
 python3 "$(dirname "$0")/netcapture.py" --out ev/netlog.json || true
-python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" | sed 's/^/  /'
-if ! python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" >/dev/null 2>&1; then
+MISS_RC=0
+MISS_OUT=$(python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" 2>&1) || MISS_RC=$?
+printf '%s\n' "$MISS_OUT" | sed 's/^/  /'
+if [ "$MISS_RC" -ne 0 ]; then
   echo "FAIL: the page asked the APK for files it does not carry"
   python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" || true
   exit 1
@@ -1376,10 +1390,11 @@ if [ -n "$FIT_MISSING" ]; then
   exit 3
 fi
 echo "  comparing: $FIT_FILES"
+DOCK_RC=0
 # shellcheck disable=SC2086
-python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES | sed 's/^/  /'
-# shellcheck disable=SC2086
-if ! python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES >/dev/null 2>&1; then
+DOCK_OUT=$(python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES 2>&1) || DOCK_RC=$?
+printf '%s\n' "$DOCK_OUT" | sed 's/^/  /'
+if [ "$DOCK_RC" -ne 0 ]; then
   echo "FAIL: the dock loses a pinned app as the phone gets wider"
   # shellcheck disable=SC2086
   python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES || true

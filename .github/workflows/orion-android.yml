@@ -870,6 +870,7 @@ jobs:
           name: orion-android-fit-frames
           path: |
             ev/fit-*.png
+            ev/lit-*.png
             ev/bare-*.png
             ev/flat-*.png
           if-no-files-found: warn
