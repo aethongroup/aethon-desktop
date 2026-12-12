@@ -371,7 +371,7 @@ adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 
 # page in landscape - the notch reports as a left inset of 126 px, so a 684 CSS px page becomes 636 -
 # and on 10 Dec that made the layout row fail a page that had drawn its desktop grid: the instrument
 # reading the consequence of its own fixture as a verdict on the app. Do not "fix" that by turning this
-# overlay off. The layout verdict is taken from the page's own what= line (see the width check below),
+# overlay off. The layout verdict is taken from the page's own mode= field (see the width check below),
 # and the inset coverage this overlay enables is the reason it is here.
 for ov in com.android.internal.display.cutout.emulation.tall com.android.internal.systemui.navbar.gestural; do
   adb shell cmd overlay enable "$ov" >/dev/null 2>&1 || echo "NOTE: could not enable $ov"
@@ -446,7 +446,9 @@ W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L"
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
 # The verdict is the page's own word, not a number this gate computes. The shell switches to its
 # desktop grid at min-width:561px and to its phone launcher at max-width:560px, and it prints which
-# one it drew: "up now=<ms> fp=<n> what=desktop". On 10 Dec this row failed a page that had drawn the
+# one it drew in mode= on its layout line. (It also prints what=desktop, but that word is set at every
+# boot at every width and says only that the desktop screen is up - it is not a layout verdict, and this
+# row read it as one until 12 December.) On 10 Dec this row failed a page that had drawn the
 # desktop grid at 636 CSS px, because the constant here said the phone branch ran to 640 and below -
 # a number that was never the layout switch (640 styles the dock's compact rows and the installer's
 # side panel). A constant that second-guesses the page goes wrong the next time the breakpoint moves,
@@ -497,8 +499,8 @@ fi
 # readings that show a phone with less room. So the portrait leg is back, at the two sizes he named,
 # and each element inside it - the layout the shell drew, the dock, the status bar, the navigation
 # bar - is judged on its own line. Every one of them says NOT MEASURED in words when it cannot be
-# read: a size the device did not take, a page that printed no layout line, a shell that printed no
-# what= word, a probe that found no dock, a device that reports no bar to reserve. None of those is a
+# read: a size the device did not take, a page that printed no layout line, a line with no mode= field,
+# a probe that found no dock, a device that reports no bar to reserve. None of those is a
 # pass, and no element's line speaks for another's.
 #
 # Written as a loop and not a function on purpose: a function defined here becomes the name every bare
