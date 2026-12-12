@@ -24,6 +24,11 @@ Three verdicts, and the third is not a pass:
               from somewhere this file cannot see. Reported with the file and the step, and never
               counted as a pass: a clean 420 would be a claim this lint cannot support.
 
+What it still cannot see, written down so silence means something: a write a called script performs
+through subprocess or an SDK rather than as a command line, and a script that calls another script. The
+called-script check reads the lines of the script that begin with gh or git, because counting the ones
+that merely mention them named 68 lints for containing the patterns they look for.
+
 Usage:
   tools/ci/lint-step-token.py            the rule over .github/workflows
   tools/ci/lint-step-token.py --self-test  the rule's own fixtures, which must fail where they say
@@ -47,7 +52,30 @@ WRITE_PATTERNS = [
     (re.compile(r'softprops/action-gh-release'), 'action-gh-release'),
     (re.compile(r'peter-evans/create-pull-request'), 'create-pull-request'),
     (re.compile(r'\bgh\s+pr\s+(create|merge|edit|close)\b'), 'gh pr write'),
+    # `gh issue create` files an issue, which needs issues: write and was invisible to this lint entirely.
+    (re.compile(r'\bgh\s+issue\s+(create|comment|close|edit|reopen)\b'), 'gh issue write'),
 ]
+
+# A method the command does not spell out. `gh api -f tag_name=v1` is a POST: the payload implies the
+# method, so the release gets created without the word POST appearing anywhere. Found 2026-12-12 by
+# feeding this lint a fixture it passed.
+API = re.compile(r'\bgh\s+api\b')
+API_FIELDS = re.compile(r'(?:^|\s)(-f|--field|-F|--raw-field|--input)[= ]')
+API_GET = re.compile(r'(?:-X|--method)[= ]+GET\b')
+API_MUTATION = re.compile(r'\bgh\s+api\s+graphql\b[^\n]*\bmutation\b')
+
+# A write performed by a script the step calls. This lint reads YAML, so a job that declares read and
+# runs a script that edits a release looks clean - which is CORTEX's 403 in its original form. When the
+# step names a repo script, the script is read; a write inside it makes the step UNMEASURED rather than
+# a pass, because a check that cannot follow the script must not look like a clean step.
+# A line that is a command, not a pattern that mentions one. A lint whose own source contains
+# re.compile(r'\bgh\s+workflow\s+run\b') writes nothing; a script whose line begins with the command
+# does. Without this the called-script check named 68 lint scripts for containing the words they look for,
+# which is the crying-wolf failure this file is meant to avoid.
+COMMAND_SHAPED = re.compile(r'^\s*(?:if\s+|!\s*|then\s+|else\s+|do\s+|timeout\s+\S+\s+|env\s+)?'
+                            r'(?:sudo\s+)?(?:gh|git)\s')
+
+CALLS_SCRIPT = re.compile(r'\b(?:bash|sh|node|python3|\.\/)\s*((?:tools|build|\.github)\/[A-Za-z0-9_./-]+\.(?:sh|bash|mjs|js|py))')
 
 DEFAULT_TOKEN = re.compile(r'\$\{\{\s*(secrets\.GITHUB_TOKEN|github\.token)\s*\}\}')
 ANY_SECRET = re.compile(r'\$\{\{\s*secrets\.([A-Za-z0-9_]+)\b')
@@ -73,7 +101,17 @@ def executed(text):
 
 
 def write_kinds(text):
-    return [name for rx, name in WRITE_PATTERNS if rx.search(executed(text))]
+    body = executed(text)
+    kinds = [name for rx, name in WRITE_PATTERNS if rx.search(body)]
+    for line in body.splitlines():
+        if API.search(line):
+            if API_MUTATION.search(line):
+                kinds.append('graphql mutation')
+            elif API_FIELDS.search(line) and not API_GET.search(line):
+                # A payload with no method is a POST, and with -X GET it is still a read.
+                if 'gh api write' not in kinds:
+                    kinds.append('gh api write')
+    return sorted(set(kinds))
 
 
 def secret_names(text):
@@ -106,6 +144,8 @@ def may_write(perms, kinds):
             # release and tag writes need. A call that needs another scope shows up as a 403 on the
             # run, which is the measurement this lint cannot make from the YAML.
             need.add('contents')
+        elif k == 'gh issue write':
+            need.add('issues')
         elif k == 'gh workflow run':
             need.add('actions')
         elif k == 'create-pull-request' or k == 'gh pr write':
@@ -172,7 +212,38 @@ def classify(workflow, job, step):
     uses = str(step.get('uses') or '')
     kinds = write_kinds(run + '\n' + uses)
     if not kinds:
+        # No write in the YAML. Before calling that a clean step, look at the scripts it calls: a write
+        # inside one is still a write, and this file cannot follow it.
+        for rel in CALLS_SCRIPT.findall(run):
+            # Where the step runs it, not where the repository root is: `node tools/build-win.mjs` under
+            # working-directory: lucid-island is lucid-island/tools/build-win.mjs, and reading the wrong
+            # path would call a working step broken.
+            dirs = ['', str(step.get('working-directory') or ''),
+                    str(((job.get('defaults') or {}).get('run') or {}).get('working-directory') or '')]
+            dirs += re.findall(r'^\s*cd\s+([A-Za-z0-9_./-]+)', run, re.M)
+            found = next((os.path.join(d, rel) for d in dirs if os.path.exists(os.path.join(d, rel))), None)
+            if found is None:
+                other = [str((st.get('with') or {}).get('repository') or '') for st in (job.get('steps') or [])
+                         if 'actions/checkout' in str(st.get('uses') or '')]
+                other = [o for o in other if o]
+                if other:
+                    return 'unknown', ('it calls %s, which is not in this repository - the job checks out %s, '
+                                       'so what that script does cannot be read here'
+                                       % (rel, other[0])), ['called script']
+                return 'unknown', ('it calls %s, which is not at that path in this repository, so either the '
+                                   'call is broken or the script is produced earlier in the run - either way '
+                                   'what it does cannot be read' % rel), ['called script']
+            try:
+                body = open(found, encoding='utf-8', errors='replace').read()
+            except OSError:
+                return 'unknown', 'it calls %s, which could not be read, so what it does cannot be read' % found, ['called script']
+            shaped = '\n'.join(l for l in body.splitlines() if COMMAND_SHAPED.match(l))
+            inner = write_kinds(shaped)
+            if inner:
+                return 'unknown', 'the write is inside %s (%s), which this lint does not execute - read the script to judge the step' % (rel, ', '.join(inner)), inner
         return None
+    if 'graphql mutation' in kinds:
+        return 'unknown', 'a graphql mutation, whose scope depends on the mutation and cannot be read from the YAML', kinds
 
     job_env = {str(k): str(v) for k, v in (job.get('env') or {}).items()}
     step_env = {str(k): str(v) for k, v in (step.get('env') or {}).items()}
@@ -312,6 +383,61 @@ jobs:
           echo "    gh release create v1 win/x.exe --repo o/r"
 """,
         'clean',
+    ),
+    'a gh api write whose method is implied by a payload': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api repos/o/r/releases -f tag_name=v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+""",
+        'fail',
+    ),
+    'an issue filed in a read job': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh issue create --title x --body y
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+""",
+        'fail',
+    ),
+    'a graphql mutation, whose scope cannot be read here': (
+        """
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api graphql -f query='mutation { addComment(input:{}) { clientMutationId } }'
+        env:
+          GH_TOKEN: ${{ github.token }}
+""",
+        'unmeasured',
+    ),
+    'a write inside a script the step calls': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/release/annotate-platforms.sh v1 --repo o/r
+""",
+        'unmeasured',
     ),
     'a read-only gh call in a read job': (
         """

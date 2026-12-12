@@ -55,7 +55,12 @@ BASELINE = ROOT / "tools" / "ci" / "job-permissions-baseline.txt"
 CHECK_WORDS = ("check", "gate", "verify", "assert", "probe", "audit", "lint", "test", "scan", "smoke")
 # The inverse rule: a job holding a write permission has to say it writes. Words chosen so that a
 # neutral name cannot carry a write quietly - "door", "linux", "build" say nothing about permission.
-WRITE_WORDS = ("repair", "publish", "deploy", "release", "upload", "dispatch", "edit", "close", "promote")
+# The rule governs which permissions a job may hold; this list governs only whether its name tells the
+# truth about what it does. A vocabulary that cannot describe a commit forces the next person to write a
+# name that is not true, which is worse than the gap it leaves - so commit and push are in it, added
+# 2026-12-12 when console-preserve-live's job, which commits to main, had no word that fitted.
+WRITE_WORDS = ("repair", "publish", "deploy", "release", "upload", "dispatch", "edit", "close", "promote",
+               "commit", "push")
 WRITERS_BASELINE = ROOT / "tools" / "ci" / "job-writers-baseline.txt"
 
 
