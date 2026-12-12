@@ -170,3 +170,24 @@ html[data-look="bento"] .composer{
   html[dir="rtl"][data-look="bento"] .welcome .sug::after{content:"\2039"}
   html[data-look="bento"] .composer{border-radius:20px !important}
 }
+
+/* ---------- depth: every button sits on the surface ---------- */
+:root{--dp-1:0 2px 4px rgba(0,0,0,.35);--dp-2:0 1px 2px rgba(0,0,0,.28);
+ --dp-hi:inset 0 1px 0 rgba(255,255,255,.12);--dp-ed:inset 0 -1px 0 rgba(0,0,0,.45);
+ --dp-hover:0 4px 10px rgba(0,0,0,.40),0 2px 4px rgba(0,0,0,.28);--dp-in:inset 0 2px 4px rgba(0,0,0,.45)}
+html[data-theme="light"]{--dp-1:0 2px 4px rgba(0,0,0,.14);--dp-2:0 1px 2px rgba(0,0,0,.10);
+ --dp-hi:inset 0 1px 0 rgba(255,255,255,.55);--dp-ed:inset 0 -1px 0 rgba(0,0,0,.10);
+ --dp-hover:0 4px 10px rgba(0,0,0,.16),0 2px 4px rgba(0,0,0,.10);--dp-in:inset 0 2px 4px rgba(0,0,0,.18)}
+.icon-btn,.new-chat,.dl-btn,.model-chip,.web-chip,.send-btn,.call-btn,.tab,.ghost-btn,.danger-btn,.vc-lang,.ota-go,.ota-x,.folder-chip,.jump-down,.pill,.swatches button{
+ box-shadow:var(--dp-1),var(--dp-2),var(--dp-hi),var(--dp-ed)!important;
+ transition:background .16s ease,box-shadow .16s ease,transform .12s ease!important}
+.icon-btn:hover,.new-chat:hover,.dl-btn:hover,.model-chip:hover,.web-chip:hover,.send-btn:hover,.call-btn:hover,.tab:hover,.ghost-btn:hover,.danger-btn:hover,.vc-lang:hover,.ota-go:hover,.ota-x:hover,.folder-chip:hover,.jump-down:hover,.pill:hover,.swatches button:hover{
+ transform:translateY(-1px)!important;box-shadow:var(--dp-hover),var(--dp-hi),var(--dp-ed)!important}
+.icon-btn:active,.new-chat:active,.dl-btn:active,.model-chip:active,.web-chip:active,.send-btn:active,.call-btn:active,.tab:active,.ghost-btn:active,.danger-btn:active,.vc-lang:active,.ota-go:active,.ota-x:active,.folder-chip:active,.jump-down:active,.pill:active,.swatches button:active{
+ transform:translateY(1px)!important;box-shadow:var(--dp-in)!important}
+.danger-btn{--dp-ed:inset 0 -1px 0 rgba(0,0,0,.18)}
+button:disabled,button[aria-disabled=true],.tab:disabled{box-shadow:none!important;transform:none!important}
+.code-head button,.att button{box-shadow:none!important;transition:background .16s ease,transform .12s ease!important}
+.code-head button:hover,.att button:hover{background:color-mix(in srgb,currentColor 10%,transparent)!important;transform:translateY(-1px)!important}
+.code-head button:active,.att button:active{transform:translateY(1px)!important}
+@media (prefers-reduced-motion:reduce){button:hover,button:active,.icon-btn:hover,.icon-btn:active,.tab:hover,.tab:active,.pill:hover,.pill:active{transform:none!important}}
