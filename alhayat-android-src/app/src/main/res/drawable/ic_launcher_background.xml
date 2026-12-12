@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A soft radial lift behind the mark: at 48dp on a phone the mark's navy outline disappears
-     into a flat #080b10, so the centre is a few steps lighter and the edge is still exactly the
-     page background, which keeps the tile, the splash and the first frame reading as one surface. -->
+<!-- A soft radial lift behind the mark, in the page's own paper rather than the page's night.
+     The tile has to read on the home screen a person actually has, and a near-black square in a
+     row of light icons reads as a hole. Same centre and same radius as the dark tile had, so the
+     mark sits exactly where it sat before; only the surface under it changed. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
   <gradient android:type="radial" android:gradientRadius="50%p"
             android:centerX="0.5" android:centerY="0.42"
-            android:startColor="#1b2331" android:centerColor="#101722" android:endColor="@color/launch_bg"/>
+            android:startColor="#ffffff" android:centerColor="#fdfcf9" android:endColor="@color/icon_bg"/>
 </shape>
