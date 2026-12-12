@@ -75,8 +75,11 @@ cp -r ../page assets/www
 rm -rf assets/www/_cache assets/www/node_modules
 cp ../VERSION assets/VERSION
 [ -f assets/www/index.html ] || { echo "FAIL: assets/www/index.html is missing"; exit 1; }
-grep -q "<meta name=\"build\" content=\"v$VN\"" assets/www/index.html || {
-  echo "FAIL: the page carries $(grep -o 'content="v[^"]*"' assets/www/index.html | head -1) but VERSION says $VN - run tools/stamp-build.mjs"; exit 1; }
+# The page's stamp is the content hash, not the version: they answer different questions and the
+# version is no longer the hash. Comparing the stamp to $VN failed the moment VERSION-ORDER existed.
+STAMP=$(sed 's/^v//' ../VERSION)
+grep -q "<meta name=\"build\" content=\"v$STAMP\"" assets/www/index.html || {
+  echo "FAIL: the page carries $(grep -o 'content="v[^"]*"' assets/www/index.html | head -1) but VERSION says $STAMP - run tools/stamp-build.mjs"; exit 1; }
 
 rm -rf out && mkdir -p out/compiled out/classes out/gen
 # the two attributes are on their own lines in this manifest; set each where it is
