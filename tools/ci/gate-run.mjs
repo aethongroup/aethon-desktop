@@ -110,4 +110,15 @@ if (run.status === null) {
 if (run.status === 1 && /^(ModuleNotFoundError|ImportError):/m.test(run.stderr || '')) {
   couldNotRun((run.stderr.match(/^(ModuleNotFoundError|ImportError):.*$/m) || [''])[0]);
 }
+// A red has to say whether it is about the product or about the harness without anyone opening a log: a job
+// that exits 3 marks the run failed exactly as a job that exits 1 does, and on 12 December ORION's updater job
+// went red on "COULD-NOT-RUN - no published release exists", which is a fact about a state it could not
+// measure. The reporter writes one summary line and one annotation and leaves the exit code alone.
+if (run.status === 1 || run.status === 3) {
+  const lines = (run.stderr || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const tag = run.status === 3 ? /COULD-NOT-RUN/ : /FAIL/;
+  const why = lines.filter((l) => tag.test(l)).pop() || lines.pop() || '';
+  spawnSync('bash', [new URL('./verdict-annotate.sh', import.meta.url).pathname, String(run.status), why],
+    { stdio: 'inherit' });
+}
 process.exit(run.status);

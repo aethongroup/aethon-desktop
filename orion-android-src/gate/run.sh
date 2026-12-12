@@ -99,6 +99,9 @@ ANR=0
 # exits 3 and not 1, and the EXIT trap still asks the ANR question on the way out.
 verdict_could_not_run() { # <why>
   echo "COULD-NOT-RUN: $1"
+  # And in the run's own summary, so the run list says which kind of red this is without a log being opened:
+  # a job that exits 3 marks the run failed exactly as a job that exits 1 does (tools/ci/verdict-annotate.sh).
+  bash "$G/../../tools/ci/verdict-annotate.sh" 3 "$1" || true
   exit 3
 }
 subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
@@ -198,6 +201,7 @@ anr_trap() { # the exit path: any non-zero exit asks the ANR question before the
 verdict_fail() { # <message> - a failed row, but the ANR question is asked first
   if anr_present 2>/dev/null; then anr_stop "when this row failed"; fi
   echo "FAIL: $1"
+  bash "$G/../../tools/ci/verdict-annotate.sh" 1 "$1" || true
   exit 1
 }
 anr_row() { # <label> - the row itself: what happened, the trace, and whether it repeats
