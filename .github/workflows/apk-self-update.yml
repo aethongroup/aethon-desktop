@@ -177,6 +177,11 @@ jobs:
           name: self-update-${{ inputs.package }}
           path: |
             ev
+            # The gate window's logcat, when the emulator action captured one. A run that ends in
+            # COULD-NOT-RUN because the harness could not see the screen keeps its evidence here, and
+            # without the logcat the reader cannot tell an app that never painted from a harness that
+            # never asked - run 48947356588 ended exactly that way with nothing to read.
+            /tmp/gate-logcat.txt
             !ev/**/*.png
             !ev/**/*.jpg
             !ev/**/*.jpeg

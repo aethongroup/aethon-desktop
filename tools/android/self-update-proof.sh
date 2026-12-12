@@ -154,13 +154,29 @@ dump_ui() {
   local i
   for i in 1 2 3; do
     adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    # uiautomator's own words are kept, not discarded. A dump that never lands has a reason - "could not
+    # get idle state" is an app that never stops drawing, "ERROR: could not get root node" is a window with
+    # no accessibility root - and swallowing it left run 48947356588 able to say only that the harness could
+    # not see the screen, with no way to tell a product that never painted from a harness that never asked.
+    adb shell uiautomator dump /sdcard/ui.xml > "$EV/uiautomator-$i.log" 2>&1 || true
     rm -f /tmp/ui.xml
     adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
     if [ -s /tmp/ui.xml ] && grep -q '<hierarchy' /tmp/ui.xml 2>/dev/null; then return 0; fi
     sleep 1
   done
-  harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped"
+  # What the guest thought was on screen when the harness could not read it. A dump that fails while the
+  # app holds focus is a harness or renderer problem; a dump that fails while something else holds focus
+  # says the app never came up, which is a product fact and would otherwise be reported as the harness's.
+  {
+    echo "uiautomator, all three attempts:"
+    cat "$EV"/uiautomator-*.log 2>/dev/null | sed 's/^/  /'
+    echo "mCurrentFocus:      $(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r')"
+    echo "topResumedActivity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 'topResumedActivity' | tr -d '\r')"
+    echo "pid of ${PKG:-the package}: $(adb shell pidof "${PKG:-}" 2>/dev/null | tr -d '\r')"
+    echo "the app's last log lines:"
+    adb logcat -d -t 80 2>/dev/null | grep -iE "${PKG:-nomatch}|chromium|AndroidRuntime" | tail -20 | sed 's/^/  /'
+  } > "$EV/ui-dump-failure.txt" 2>&1 || true
+  harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped (ev/ui-dump-failure.txt has uiautomator's own words, what held focus, and the app's last log lines)"
 }
 
 # Taps the first node whose text or content-desc matches one of the labels, case-insensitively.
