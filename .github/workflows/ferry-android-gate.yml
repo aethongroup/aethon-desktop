@@ -76,12 +76,19 @@ jobs:
         run: |
           set -e
           cd ferry/android
-          VN=$(sed 's/^v//' ../VERSION)
+          # The version comes from ferry/VERSION-ORDER, through the same resolver every product uses.
+          # It used to come from VERSION, which is the content hash: a hash cannot say which build is
+          # newer, and an update check that compares hashes tells a person they are up to date when
+          # they are not. The hash keeps its own job as the page's build stamp.
+          OUT=$(node ../../tools/release/resolve-version.mjs --product ferry --family ferry-android --file ../VERSION-ORDER)
+          echo "$OUT"
+          VN=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          VC=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')
           export KS="$RUNNER_TEMP/ferry-ci.jks" KS_PASS_FILE="$RUNNER_TEMP/ks-pass"
           # a branch run has no identity to sign with, and build.sh refuses to mint one by accident:
           # say yes on purpose here, so the throwaway key is a decision rather than a surprise.
           if [ "${FERRY_BRANCH_KEY:-0}" = "1" ]; then export FERRY_ALLOW_NEW_KEY=1; fi
-          export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" VC=1000 VN="$VN"
+          export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" VC="$VC" VN="$VN"
           sh build.sh
           ls -la FERRY-*.apk
           sha256sum FERRY-*.apk
