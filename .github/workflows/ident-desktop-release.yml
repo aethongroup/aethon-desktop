@@ -1833,9 +1833,28 @@ jobs:
           set -e
           ls -lR win lin | head -30
           test -f win/${{ matrix.p }}-Setup.exe
+          # The published names carry the version. They used to be IDENT-Setup.exe, IDENT-Linux-x64.AppImage
+          # and IDENT-Linux-x64.deb on every release, so ident-v2.2.24 and ident-v2.2.32 held different files
+          # under one name each, every desktop cut added three more duplicate names, and a link a person saved
+          # silently became a different build. The old releases keep their old names, so saved links still
+          # resolve; the routes resolve by tag and by extension, not by a fixed name (the feed matches
+          # \.(exe|dmg|AppImage|deb)$, the console's route matches (IDENT|Sentrix)-Setup.*\.exe), and the
+          # earlier Sentrix releases already carried the version - IDENT-Setup-2.2.13.exe on sentrix-v2.2.13.
+          # The rename happens here, on the way out, so the build artifact the probe lanes consume keeps the
+          # name they look for.
+          VER="${{ matrix.ver }}"
+          mv "win/${{ matrix.p }}-Setup.exe" "win/${{ matrix.p }}-Setup-$VER.exe"
+          for f in lin/*.AppImage lin/*.deb; do [ -f "$f" ] || continue; b="${f%.*}"; e="${f##*.}"; mv "$f" "${b}-$VER.$e"; done
+          ls -l win lin
           # sentrix-v2.2.13 is left published on purpose: the rename step above downloads its installer to
           # test an install over the last Sentrix build, and a re-run of this workflow needs it to exist.
-          for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
+          # The version in every published name is the whole point of the rename, so it is checked rather than
+          # assumed: a name without it is a name the next release will reuse.
+          for f in win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256; do
+            case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry the version, so the next release would reuse the name"; exit 1;; esac
+          done
+          echo "every published name carries $VER"
+          gh release create ${{ matrix.tag }} win/*.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
 
