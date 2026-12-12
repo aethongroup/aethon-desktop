@@ -189,11 +189,35 @@ jobs:
           set -e
           TAG="${TAG:-ferry-android-v$VERSION}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
-          gh release create "$TAG" "$APK" "$APK.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "FERRY Android $VERSION" \
-            --notes "Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
-          echo "published $TAG"
+          # One tag per version, for every platform this product ships. The desktop release for the
+          # same number already exists, so the APK is uploaded to it: a second release under a second
+          # name would be the same version in two places, and an update check reading the tag family
+          # would have to guess which one is the product.
+          #
+          # The first version of this step called gh release create with --target $GITHUB_SHA. With
+          # the tag already taken that fails; with the tag missing it records the release as
+          # untagged-<sha>, which nothing can find by tag afterwards. So: upload when the release is
+          # there, and when it is not, make the tag first, on the source commit this build came from,
+          # and let --verify-tag refuse anything that is not a real tag.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG already exists; uploading the APK to it rather than creating a second release"
+            gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            SRC_SHA=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
+            git -C ferry-src tag "$TAG" "$SRC_SHA" >/dev/null 2>&1 || true
+            git -C ferry-src push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
+              || echo "note: the tag push said no - it may already exist, which is the case this is for"
+            gh release create "$TAG" "$APK" "$APK.sha256" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "FERRY $VERSION" \
+              --notes "Built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+          fi
+          # Prove the release carries the file, by name, rather than trusting the upload's exit code:
+          # an upload that lands nowhere looks exactly like one that worked.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$GITHUB_WORKSPACE/release-assets.txt"
+          grep -qx "$(basename "$APK")" "$GITHUB_WORKSPACE/release-assets.txt" \
+            || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
+          echo "published $TAG, which carries $(basename "$APK")"
 
       - name: Keep the audit output
         if: always()
