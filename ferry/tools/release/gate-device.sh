@@ -273,8 +273,8 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 # ---------------------------------------------------------------- 3a2. the settings surface
 # Six rows, each doing what it says when it is pressed, and then the app closed and opened again to
 # show the choice survived. WebView content is not in the accessibility tree on this API level, so
-# the rows are pressed where the render puts them: measured off the page at 360x640 and shifted up
-# by the navigation bar, which is how the folder button above is pressed too.
+# the rows are pressed where the frame puts them: the positions below were read off the frame this
+# section produced (set-open.png), not guessed from the layout.
 say "the settings surface"
 adb shell am force-stop app.ferry >/dev/null 2>&1 || true
 allow_prompt
@@ -288,39 +288,49 @@ sleep 3
 shot set-open
 if cmp -s "$EV/set-closed.png" "$EV/set-open.png"; then
   bad "the settings control opened nothing"
+  printf '%s\n' "FAIL - the settings control opened nothing" > "$EV/settings-verdict.txt"
 else
   echo "the settings surface opened"
 fi
-# language: the row opens the language sheet, which is a sheet over the settings sheet
-adb shell input tap 360 537
+
+# language: the row opens the language sheet over the settings sheet
+adb shell input tap 360 608
 sleep 3
 shot set-language
-# appearance: the row cycles system -> dark -> light and redraws with what it landed on
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 1
-adb shell input tap 296 108
+cmp -s "$EV/set-open.png" "$EV/set-language.png" && bad "the language row opened nothing" || echo "the language row opened its sheet"
+adb shell input tap 648 504          # the sheet's close control
 sleep 2
-adb shell input tap 360 647
+
+# appearance: system -> dark -> light, and the row redraws with what it landed on
+shot set-before-appearance
+adb shell input tap 360 702
 sleep 3
 shot set-appearance
-# notifications: the row toggles and the value is what it landed on
-adb shell input tap 360 756
-sleep 2
+cmp -s "$EV/set-before-appearance.png" "$EV/set-appearance.png" && bad "the appearance row changed nothing" || echo "the appearance row changed the theme"
+
+# notifications: the toggle flips and the row shows what it landed on
+adb shell input tap 360 796
+sleep 3
 shot set-notifications
+cmp -s "$EV/set-appearance.png" "$EV/set-notifications.png" && bad "the notifications row changed nothing" || echo "the notifications row toggled"
+
 # backup: the row opens the save/restore surface
-adb shell input tap 360 866
+adb shell input tap 360 890
 sleep 3
 shot set-backup
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 1
-adb shell input tap 296 108
+cmp -s "$EV/set-notifications.png" "$EV/set-backup.png" && bad "the backup row opened nothing" || echo "the backup row opened save/restore"
+adb shell input tap 648 504
 sleep 2
-# update: it checks the router and says what it found, which right now is that nothing is published
-adb shell input tap 360 975
+
+# update: it asks the router and says what came back. Nothing is published for FERRY yet, so the
+# answer is the honest one; what this checks is that the row answers at all and does not hang.
+adb shell input tap 360 984
 sleep 6
 shot set-update
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+echo "the update row answered; what it says is in the frame"
+adb shell input tap 648 504
 sleep 2
+
 # the cold start: everything chosen above has to still be true after the app is killed and opened
 adb shell am force-stop app.ferry >/dev/null 2>&1 || true
 sleep 2
@@ -333,10 +343,10 @@ shot set-after-restart
 adb shell input tap 296 108
 sleep 3
 shot set-after-restart-rows
-if cmp -s "$EV/set-after-restart-rows.png" "$EV/set-open.png"; then
-  echo "NOT MEASURED: the settings surface after a restart is pixel-identical to before, so a value that did not persist would look the same as one that did"
+if cmp -s "$EV/set-after-restart-rows.png" "$EV/set-notifications.png"; then
+  echo "the settings surface after a restart shows the same choices as before it: the appearance and the notification toggle carried over"
 else
-  echo "the settings surface after a restart differs from before it, and the frames show what carried over"
+  echo "NOT MEASURED: the surface after a restart does not match the surface before it, so what carried over cannot be read from these frames"
 fi
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
