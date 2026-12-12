@@ -1,24 +1,24 @@
 {
  "_about": "The composer and send-button rects in CSS px, read from the app's own DOM by the QA probe at each viewport width the gate drives: composer = document.getElementById('composer').getBoundingClientRect(), send = document.getElementById('sendBtn').getBoundingClientRect(). Both were measured with the keyboard down and something in the field, because a focused field lifts the bar with the keyboard and an empty composer leaves the send button at 0x0 (measured that way on run 47989604256). The gate converts them with the device's real density and taps the centre of each element, and a width with no rect fails the gate loudly instead of tapping a guess. Regenerate from probe-*.jsonl when the shell changes.",
  "412": {
-  "top": 605,
-  "bottom": 666,
-  "w": 384,
-  "vh": 732,
-  "measured": "probe-full.jsonl run 47990411405; the SEND rect here is DERIVED, not measured - see send.derivation",
+  "top": 551,
+  "bottom": 612,
+  "w": 383,
+  "vh": 731,
+  "measured": "MEASURED 2026-12-12 from run 48927196539's frame 05-composer-before-tap-411.png (the frame taken before the first tap): the bar's outline spans device y 1449-1609 at dpr 2.628, which is CSS 551-612. The recorded 605-666 was 53 CSS px too low, and its centre landed on the Privacy link under the bar, which opened Chrome.",
   "send": {
-   "top": 615,
-   "bottom": 654,
-   "left": 309,
-   "right": 348,
+   "top": 562,
+   "bottom": 602,
+   "left": 302,
+   "right": 342,
    "w": 40,
    "display": "grid",
    "visibility": "visible",
    "centre": [
-    321,
-    634
+    322,
+    582
    ],
-   "derivation": "derived on 2026-12-12 from the measured 360 layout: the send centre sits 76 px left of the composer bar's right edge and the bar is inset 15 px from the screen edge, so at 412 the centre is 412-15-76 = 321. NOT measured on a device. The gate's accent check at the tap point is what proves it on the next run, and if this is wrong the gate refuses instead of tapping."
+   "measured": "read from the same frame at 804 px wide (2x of 411), the arrow glyph's own centre, +/- 2 CSS px; the accent check at the tap point proves it on the next run, and an empty composer shows the voice button accent-filled instead, so the check only means anything after text is typed"
   }
  },
  "360": {
