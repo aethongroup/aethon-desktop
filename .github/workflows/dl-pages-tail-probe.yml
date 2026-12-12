@@ -80,11 +80,17 @@ jobs:
           sleep 2
           echo "== the Function's own log, whole"
           cat /tmp/tail.txt
-          lines=$(grep -cE '\[wrangler:info\]|\[wrangler:error\]|GET /|POST /' /tmp/tail.txt 2>/dev/null || echo 0)
+          # grep -c prints 0 AND exits 1 when it matches nothing, so `|| echo 0` produced "0\n0" and the
+          # comparison below fell through to the finding's branch. Found in this probe's own log: it printed
+          # "THE FUNCTION RAN: 0". The count is taken once, and normalised, and the branch is numeric.
+          lines=$(grep -cE '\[wrangler:info\]|\[wrangler:error\]|GET /|POST /' /tmp/tail.txt 2>/dev/null || true)
+          lines=${lines:-0}
+          lines=$(printf '%s' "$lines" | tr -dc '0-9')
+          lines=${lines:-0}
           echo ""
           echo "== verdict"
           echo "function log lines for this request: $lines (request answered $code)"
-          if [ "$lines" = "0" ]; then
+          if [ "$lines" -eq 0 ]; then
             echo "NO-LOG-AT-ALL: the tail was connected across the request and the Function logged no request line and no error, so the request never reached the Function. This is routing, not code: the deployment carries a Function (uses_functions=true) and nothing invokes it."
             exit 1
           fi
