@@ -248,6 +248,14 @@ jobs:
           print('site/build.json:', json.dumps(d))
           PY
 
+      # Now that the site serves a real stamp, the comparison is real: refuse a build older than the one the
+      # site is already serving. It reads the stamped file about to be uploaded, not a copy kept elsewhere.
+      - name: Refuse to publish a build older than the one the site serves
+        if: ${{ inputs.dry_run != 'true' }}
+        run: |
+          set -euo pipefail
+          node tools/release/refuse-backwards-deploy.mjs site --live "$SITE/build.json"
+
       - name: Deploy
         if: ${{ inputs.dry_run != 'true' }}
         env:
