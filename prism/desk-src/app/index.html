@@ -251,8 +251,14 @@ html[data-theme=dark] body .aam .btn{color:#1a0410}
     round avatar outline - 36px instead of 77 - and the words come back as soon as there is room. The
    control's own name is still on it for a screen reader and for a long-press tooltip. */
 @media(max-width:420px){
-  #datumAcctHost .datum-account-btn{width:36px;max-width:36px;padding:0;justify-content:center;height:32px}
-  #datumAcctHost .datum-account-btn .lbl{display:none}
+  #datumAcctHost .datum-account-btn{width:36px;max-width:36px;padding:0;justify-content:center;height:32px;gap:0}
+  /* The label cannot be hidden with display:none: the shared account script writes
+     style="display:block !important" on it inline, and an inline !important beats every stylesheet rule,
+     so the label stayed laid out inside a 36px button and printed the letters "SI" outside it (measured
+     360, 390 and 412 wide on 2026-12-12: the label box was 13x12 px at x=216, spilling past the button's
+     right edge at 230). Collapsing it to zero width hides it whatever its display says, and gap:0 centres
+     the 13px ring in the button instead of leaving it 1px from the left edge. */
+  #datumAcctHost .datum-account-btn .lbl{display:none;width:0!important;min-width:0!important;max-width:0!important;overflow:hidden!important;padding:0!important;margin:0!important;flex:0 0 0!important}
   #datumAcctHost .datum-account-btn .dot{width:13px;height:13px;background:transparent;border:2px solid currentColor;opacity:.85}
   #datumAcctHost .datum-account-btn.on .dot{background:#5b7cfa;border-color:#5b7cfa;opacity:1}
 }
