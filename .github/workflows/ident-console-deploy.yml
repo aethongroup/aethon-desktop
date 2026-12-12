@@ -60,6 +60,14 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The version map cannot be older than the file it names
+        # /dl/versions printed 2.2.24 on 2026-12-12 while /dl/windows served 2.2.32, because it read
+        # datum-dl's /versions - a static copy the edge was answering with age 11125 - instead of the route
+        # with a short TTL, and took the payload's own version field over the path of the file it serves.
+        # These cases run the console's own source against both payloads and are red on the code that shipped.
+        shell: bash
+        run: node tests/dl-versions-freshness.mjs
+
       - name: The tree joins its sources into the script the deploy bundles
         shell: bash
         run: |

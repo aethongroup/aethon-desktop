@@ -4,14 +4,20 @@ async function dlResponse(path, request, env) {
     return null;
   const fallback = new Response(null, { status: 302, headers: { location: "/get" } });
   if (path === "/dl/versions") {
+    // The version a visitor reads is the one claim on this page that must never be older than the file they
+    // get, so it comes from the same place the download routes resolve: the hub's payload, read from the
+    // route that is regenerated on a short TTL and only while it is inside its own staleAfter, and otherwise
+    // the releases themselves. The response is cached for a minute, not five: a minute is long enough to
+    // absorb a burst and short enough that a release cannot hide behind this map.
+    const headers = { "content-type": "application/json", "cache-control": "public, max-age=60" };
     try {
       const hub = await hubPlatforms();
-      if (hub)
-        return new Response(JSON.stringify({ desk: hubVersion(hub.windows), mac: hubVersion(hub.mac), android: hubVersion(hub.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
+      if (hub && !hub.stale)
+        return new Response(JSON.stringify({ desk: hubVersion(hub.platforms.windows), mac: hubVersion(hub.platforms.mac), android: hubVersion(hub.platforms.android) }), { headers });
       const r = await latestReleases(env);
       const v = /* @__PURE__ */ __name2222222222((x) => x ? String(x.tag).replace(/^.*-v/, "") : null, "v");
       const _rv = await routerVersion();
-      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
+      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers });
     } catch (e) {
       return new Response("{}", { headers: { "content-type": "application/json" } });
     }
@@ -24,7 +30,7 @@ async function dlResponse(path, request, env) {
   try {
     const hub = await hubPlatforms();
     const hubPlat = HUB_PLATFORM[os];
-    if (hub && hubPlat && hub[hubPlat])
+    if (hub && !hub.stale && hubPlat && hub.platforms[hubPlat])
       return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/latest/ident/" + hubPlat + q, "cache-control": "public, max-age=300" } });
     const rel = await latestReleases(env);
     let asset = null, release = null;
