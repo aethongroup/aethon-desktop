@@ -221,9 +221,20 @@ READ = r"""
 # The language row's two questions, asked of the page instead of the accessibility tree. Both return the
 # same shape whatever the answer, so the caller can tell "the page says X" from "the page could not be
 # asked" (exit 3) without reading a sentence.
+# textContent, not innerText: innerText is only what is painted, so a string the page carries but has not
+# rendered - a label inside a control that has not been opened yet, a line in a list scrolled past - counted
+# as missing, and the row compared a painted count against a count of the file's own strings. That is how
+# run 48889927790 reported 122 of 214 chrome strings still Arabic. What the page contains is textContent.
+# Scripts and styles are excluded by hand: the inline boot script carries Arabic fallbacks, and counting
+# code as page text would make the row green in the wrong direction.
 LANG_COUNTS = r"""
 (() => {
-  const t = document.body.innerText || '';
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentNode.nodeName)
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  let t = '', n;
+  while ((n = walk.nextNode())) t += n.nodeValue + ' ';
   const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
   const latin = (t.match(/[A-Za-z]/g) || []).length;
   return 'arabic=' + arabic + ' latin=' + latin;
