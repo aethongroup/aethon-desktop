@@ -181,6 +181,7 @@ public class FerryService extends Service {
             port = engine.getPort();
             android.util.Log.i("FERRY", "engine listening on " + port);
             updateNotification();
+            settleVisibility();
         } catch (Throwable e) {
             android.util.Log.e("FERRY", "port 8080 unavailable: " + e, e);
             // 8080 taken: try the next few ports rather than failing to start
@@ -196,6 +197,11 @@ public class FerryService extends Service {
                 } catch (Throwable e2) { android.util.Log.e("FERRY", "port " + p + " unavailable: " + e2, e2); }
             }
         }
+    }
+
+    /** onCreate runs after the activity asked for the service, so the answer may already be known. */
+    private void settleVisibility() {
+        if (onScreen) applyVisibility();
     }
 
     private String deviceName() {

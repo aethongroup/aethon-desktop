@@ -350,7 +350,9 @@ sleep 12
 # and zen-mode rows too, so the first version counted 5 with nothing posted at all. A posted
 # notification is a NotificationRecord line, and that line carries pkg=app.ferry.
 notif_count() {
-  adb shell dumpsys notification --noredact 2>/dev/null | grep -c "pkg=app.ferry" || true
+  # One notification is three lines in this dump: the NotificationRecord, its icon, and a
+# post_frequency row. Count the records.
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -c "NotificationRecord(.*pkg=app.ferry" || true
 }
 ONSCREEN=$(notif_count)
 echo "on screen, posted notifications: $ONSCREEN"
@@ -359,7 +361,7 @@ printf '%s\n' "$ONSCREEN" > "$EV/notif-onscreen-count.txt"
 adb shell input keyevent KEYCODE_HOME
 # past the exemption window a just-backgrounded app gets on Android 12 and later
 sleep 65
-adb shell dumpsys notification --noredact | grep -a "pkg=app.ferry" > "$EV/notif-home.txt" 2>&1 || true
+adb shell dumpsys notification --noredact | grep -a "NotificationRecord(.*pkg=app.ferry" > "$EV/notif-home.txt" 2>&1 || true
 HOME_COUNT=$(grep -ac . "$EV/notif-home.txt" || true)
 echo "after Home, posted notifications: ${HOME_COUNT:-0}"
 cat "$EV/notif-home.txt"
