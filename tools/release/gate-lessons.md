@@ -1335,3 +1335,15 @@ The same lesson, one hop over: a hop's opinion is not the fact. A 405 on HEAD sa
 the file exists, so the freshness check retries a refused HEAD as a one-byte ranged GET before it calls
 an edge stale - and a hook that exists in `.git/hooks` says nothing about whether git will run it. Both
 mistakes are the same shape: reading a proxy for the fact and reporting it as the fact.
+
+## A local deploy is overwritten by the next deploy from the remote
+
+The site's own job deploys from the repository, not from whatever tree is on the machine that deployed
+last. So an unpushed local deploy has a lifetime: the next run of the workflow replaces it, and the
+alias goes back to a build made from the remote's head. Measured 2026-12-12 on datumhq - two reads of
+/api/install/rows a few seconds apart answered "verified x6" and then "refused x7", because a deploy
+made locally had been replaced by one made from a remote that did not carry the fix yet.
+
+The rule that follows, and it is the mirror image of the one about a deploy not being finished until its
+commit is on a remote: when a check contradicts itself within seconds, ask which deployment answered,
+not which check lied. The alias names whatever the last deploy from the remote produced.
