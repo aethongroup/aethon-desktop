@@ -7,6 +7,8 @@
     node tools/release/resolve-version.mjs --product ferry --family ferry-android --file ferry/VERSION-ORDER
       -> tag=ferry-android-v0.1.0 version=0.1.0 source=VERSION-ORDER
 
+    node tools/release/resolve-version.mjs --self-test
+
 Two jobs, kept apart on purpose. A version answers "is this newer" and has to be ordered, so a
 product that declares a VERSION-ORDER file publishes under it and nobody types it. A build id
 answers "is this the same bytes" and stays a content hash, in the asset name and in the app.
@@ -17,48 +19,115 @@ byte-identical.
 */
 import { readFileSync, existsSync } from 'node:fs';
 
+const ARGV = process.argv.slice(2);
+
 function arg(name, dflt = '') {
-  const i = process.argv.indexOf('--' + name);
-  return i > 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt;
+  const i = ARGV.indexOf('--' + name);
+  return i >= 0 && i + 1 < ARGV.length ? ARGV[i + 1] : dflt;
+}
+
+/* resolve() returns {ok, tag, version, versionCode, source} or {ok: false, why}. It never exits, so a
+ * case can ask it what it does instead of spawning a process to find out. */
+function resolve({ product, family, file = '', given = '' }) {
+  if (!product || !family) return { ok: false, why: 'a product and a tag family are both required' };
+
+  let version = given;
+  let source = 'input';
+
+  if (file) {
+    if (!existsSync(file)) {
+      return { ok: false, why: `${product} declares ${file} but it is not there` };
+    }
+    version = readFileSync(file, 'utf8').trim();
+    source = file;
+  }
+
+  if (!version) {
+    return { ok: false, why: `${product} has no version: no version given and no VERSION-ORDER declared` };
+  }
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    return {
+      ok: false,
+      why: `${product}'s version '${version}' is not ordered (major.minor.patch), so nothing can say which build is newer`,
+    };
+  }
+  const [major, minor, patch] = version.split('.').map(Number);
+  if (minor > 999 || patch > 999) {
+    return {
+      ok: false,
+      why: `${product}'s version ${version} cannot become a versionCode: minor and patch must stay under 1000 or the installer's number would wrap and an older build could install over a newer one`,
+    };
+  }
+  return {
+    ok: true,
+    tag: `${family}-v${version}`,
+    version,
+    versionCode: major * 1000000 + minor * 1000 + patch,
+    source,
+  };
+}
+
+function selfTest() {
+  let ran = 0;
+  let failed = 0;
+  const case_ = (name, ok) => {
+    ran += 1;
+    if (ok) {
+      console.log(`PASS self-test: ${name}`);
+    } else {
+      failed += 1;
+      console.log(`SELF-TEST FAIL: ${name}`);
+    }
+  };
+
+  // A product with no file resolves exactly as it did before this existed: the default that keeps
+  // every other product's tags byte-identical, and the case that would break first.
+  const eon = resolve({ product: 'eon', family: 'eon-desktop', given: '1.12.20' });
+  case_('a product with no VERSION-ORDER keeps the tag its caller passed',
+    eon.ok && eon.tag === 'eon-desktop-v1.12.20' && eon.version === '1.12.20');
+
+  const lucid = resolve({ product: 'lucid', family: 'lucid-desktop', given: '1.10.21' });
+  case_('a second product with no file is unchanged too',
+    lucid.ok && lucid.tag === 'lucid-desktop-v1.10.21');
+
+  // The refusal this file exists for: a content hash where a version belongs. "a" sorts above "3",
+  // so a hash-ordered release tells a person they are up to date when they are not.
+  const hash = resolve({ product: 'ferry', family: 'ferry-android', given: 'v2e0466f' });
+  case_('a hash where a version belongs is refused',
+    !hash.ok && /not ordered/.test(hash.why));
+
+  const wrap = resolve({ product: 'x', family: 'x', given: '1.0.1000' });
+  case_('a version whose patch would wrap the versionCode is refused',
+    !wrap.ok && /cannot become a versionCode/.test(wrap.why));
+
+  const none = resolve({ product: 'x', family: 'x' });
+  case_('a product with neither a version nor a file is refused',
+    !none.ok && /no version/.test(none.why));
+
+  const missing = resolve({ product: 'x', family: 'x', file: '/nonexistent/VERSION-ORDER' });
+  case_('a declared VERSION-ORDER that is not there is refused',
+    !missing.ok && /is not there/.test(missing.why));
+
+  const ok = resolve({ product: 'ferry', family: 'ferry', given: '0.1.1' });
+  case_('an ordered version becomes a tag and a versionCode',
+    ok.ok && ok.tag === 'ferry-v0.1.1' && ok.versionCode === 1001);
+
+  console.log(`self-test: ${ran - failed}/${ran}`);
+  return failed === 0 ? 0 : 1;
+}
+
+if (ARGV.includes('--self-test')) {
+  process.exit(selfTest());
 }
 
 const product = arg('product');
 const family = arg('family');
-const file = arg('file');
-const given = arg('version');
-if (!product || !family) {
-  console.error('usage: resolve-version.mjs --product <name> --family <tag-prefix> [--version X | --file path]');
-  process.exit(2);
+const out = resolve({ product, family, file: arg('file'), given: arg('version') });
+if (!out.ok) {
+  console.error(`FAIL: ${out.why}`);
+  process.exit(/both required/.test(out.why) ? 2 : 1);
 }
-
-let version = given;
-let source = 'input';
-
-if (file) {
-  if (!existsSync(file)) {
-    console.error(`FAIL: ${product} declares ${file} but it is not there`);
-    process.exit(1);
-  }
-  version = readFileSync(file, 'utf8').trim();
-  source = file;
-}
-
-if (!version) {
-  console.error(`FAIL: ${product} has no version: no --version given and no VERSION-ORDER declared`);
-  process.exit(1);
-}
-if (!/^\d+\.\d+\.\d+$/.test(version)) {
-  console.error(`FAIL: ${product}'s version '${version}' is not ordered (major.minor.patch), so nothing can say which build is newer`);
-  process.exit(1);
-}
-const [major, minor, patch] = version.split('.').map(Number);
-if (minor > 999 || patch > 999) {
-  console.error(`FAIL: ${product}'s version ${version} cannot become a versionCode: minor and patch must stay under 1000 or the installer's number would wrap and an older build could install over a newer one`);
-  process.exit(1);
-}
-const versionCode = major * 1000000 + minor * 1000 + patch;
-
-console.log(`tag=${family}-v${version}`);
-console.log(`version=${version}`);
-console.log(`versionCode=${versionCode}`);
-console.log(`source=${source}`);
+console.log(`tag=${out.tag}`);
+console.log(`version=${out.version}`);
+console.log(`versionCode=${out.versionCode}`);
+console.log(`source=${out.source}`);
