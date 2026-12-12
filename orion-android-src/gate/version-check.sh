@@ -12,13 +12,21 @@ set -uo pipefail
 
 LINE=${1:-}
 LOG=${2:-/dev/null}
+LIST_FROM_CALLER=${3:-}
 # Where the app looks for its releases is read out of the app's own log, not written here. A host typed
 # into a gate asserts the build of last month: on run 48942502193 this checker demanded
 # datum-dl.pages.dev/versions.json while the app logged "release list:
 # https://aethon-dl.aethongroup.workers.dev/version/orion/android", so the row failed a build whose updater
 # was working. That was the second stale host of the night, after the shim note, and the shape is the same
 # both times: the address moved and the checker kept asking the old one.
-LIST_URL=$(grep -o 'release list: https\?://[^ ]*' "$LOG" 2>/dev/null | tail -1 | sed 's/^release list: //' || true)
+# The caller can hand the URL in, and does: the app prints it once at boot, and the log slice this row is given
+# is taken much later, after several restarts and logcat clears - on run 48944573132 the URL was in the buffer
+# at 07:04:12 and gone by the time this row read /tmp/orion-log.txt, so the row reported "no release list URL"
+# about an app that had printed it. The log is still the fallback, for a caller that has only a log.
+LIST_URL=${LIST_FROM_CALLER:-}
+if [ -z "$LIST_URL" ]; then
+  LIST_URL=$(grep -o 'release list: https\?://[^ ]*' "$LOG" 2>/dev/null | tail -1 | sed 's/^release list: //' || true)
+fi
 if [ -z "$LIST_URL" ]; then
   echo "FAIL: the app's log carries no 'release list:' URL, so where this build looks for its releases was not measured. The app's own lines about the list:"
   grep 'release list' "$LOG" 2>/dev/null | tail -3 | sed 's/^/    /' || true

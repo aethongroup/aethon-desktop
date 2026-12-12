@@ -26,9 +26,9 @@ manual update check failed: java.io.FileNotFoundException: https://api.github.co
 LOG
 RC=0
 
-expect() { # expect <0|1> <label> <line> <log>
-  local want=$1 label=$2 line=$3 log=$4 got
-  bash version-check.sh "$line" "$log" >/tmp/vc.out 2>&1
+expect() { # expect <0|1> <label> <line> <log> [url from the caller]
+  local want=$1 label=$2 line=$3 log=$4 url="${5:-}" got
+  bash version-check.sh "$line" "$log" "$url" >/tmp/vc.out 2>&1
   got=$?
   if [ "$got" = "$want" ]; then
     echo "PASS: $label -> exit $got (wanted $want)"
@@ -49,6 +49,14 @@ release list: https://api.github.com/repos/aethongroup/aethon-desktop/releases?p
 manual check: up to date at 0.4.10
 LOG
 expect "$GATE_FAIL" "the app reading the GitHub API for its list" "ORION 0.4.10 · up to date" "$GH_LOG"
+# The URL the app printed at boot, handed in by the gate: the log slice this row reads is taken much later, so
+# a log with no list line and a URL from the caller is the normal case on a real run (48944573132 reported "no
+# release list URL" about an app that had printed one six minutes earlier).
+NOLIST_LOG=$(mktemp)
+printf 'manual check: up to date at 0.4.10\n' > "$NOLIST_LOG"
+expect "$GATE_PASS" "a log with no list line, but the URL the app printed at boot" "ORION 0.4.10 · up to date" "$NOLIST_LOG" "$HOST"
+expect "$GATE_FAIL" "no list line and no URL from the caller either" "ORION 0.4.10 · up to date" "$NOLIST_LOG"
+rm -f "$NOLIST_LOG"
 rm -f "$GH_LOG"
 rm -f "$GOOD_LOG" "$OLD_LOG"
 if [ "$RC" = "0" ]; then echo "PASS: the version check goes red on a planted failure"; fi

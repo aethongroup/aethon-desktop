@@ -423,6 +423,12 @@ adb pull /sdcard/orion-1.png ev/orion-1-launch.png
 
 echo "--- app log"
 adb logcat -d -s ORION:I | tail -40
+# Where the app looks for its releases, captured while the boot line is still in the buffer. It is printed once
+# per launch and the buffer is cleared at every size, so the version row far below cannot find it: on
+# 48944573132 it reported "no release list URL" about an app that had printed one six minutes earlier.
+# no-fail: printed as ${LIST_URL:-not printed} and handed to version-check.sh, which refuses when it is empty
+LIST_URL=$(adb logcat -d -s ORION:I 2>/dev/null | grep -o 'release list: https\?://[^ ]*' | head -1 | sed 's/^release list: //' || true)
+echo "--- the app's release list, from its boot line: ${LIST_URL:-not printed}"
 
 # The probe is a JS round trip on a page that may still be loading, and on a cold emulator it has
 # come back empty. Read it until it answers rather than failing on one slow sample.
@@ -1053,7 +1059,7 @@ echo "version line after the check: ${LINE2:-not found}"
 # One verdict from the line he sees and the log the app wrote: the failure
 # string fails it, a missing read of the download host fails it, and a check
 # that never completed fails it.
-bash "$(dirname "$0")/version-check.sh" "${LINE2:-$LINE}" /tmp/orion-log.txt
+bash "$(dirname "$0")/version-check.sh" "${LINE2:-$LINE}" /tmp/orion-log.txt "${LIST_URL:-}"
 
 # The launcher icon, as the phone draws it: the app's own info page shows the
 # icon large on a dark plate, which is the clearest read of what shipped.
