@@ -326,3 +326,21 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   html[data-theme="dark"] .composer .icon-btn{border-color:rgba(255,255,255,.20) !important;background:rgba(255,255,255,.10) !important}
   html[data-theme="dark"] .composer .icon-btn:hover{border-color:rgba(255,255,255,.30) !important;background:rgba(255,255,255,.15) !important}
 }
+
+/* ---------- phone: each symbol in its proper place ----------
+   «حطكل رمز في مكانه المناسب». The convention is the one every chat app he uses has: attach and the web
+   toggle at the start of the row, send and the voice control at the end. In Arabic the row mirrors, which
+   had put send and the voice circle on the LEFT and the pen and globe on the right - every one of them in
+   the wrong half. So the row's own direction is pinned to ltr and only the text inside the field keeps the
+   language's direction, which is what stops the mirror from moving the controls back. */
+@media (max-width:480px){
+  .composer{direction:ltr}
+  .composer #attachBtn{order:1}
+  .composer #webChip{order:2}
+  .composer #input{order:3}
+  .composer .send-group{order:4}
+  .send-group #micBtn{order:1}
+  .send-group #sendBtn{order:2}
+  html[dir="rtl"] .composer #input{direction:rtl;text-align:right}
+  html[dir="ltr"] .composer #input{direction:ltr;text-align:left}
+}
