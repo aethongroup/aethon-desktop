@@ -18,6 +18,11 @@ let rowReply = null, assetReply = null, assetsCalled = 0;
 globalThis.fetch = async (input, init = {}) => {
   const u = typeof input === 'string' ? input : input.url;
   calls.push({ url: u, method: (init && init.method) || 'GET', headers: (init && init.headers) || {} });
+  /* /latest is a hop by design: the router answers 302 to a /gh path, and the worker must move that
+     address onto this host rather than hand the browser the router's name. */
+  if (u.includes('/latest/')) {
+    return new Response(null, { status: 302, headers: { location: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.5.1/ORION-Android-0.5.1-release.apk' } });
+  }
   if (u.includes('/version/')) return rowReply();
   return assetReply();
 };
@@ -76,20 +81,27 @@ assetReply = () => new Response('nope', { status: 404 });
 r = await call('/dl/orion/android');
 ok(r.status === 502, 'an asset that 404s is reported as unreadable, not passed off as the file');
 
+/* /version, /sha256 and /latest answer HERE. They used to be 302s to the router, which put the old
+   company name in the address bar of every app that reads its version, and EON's release gate refused the
+   redirect outright on 2026-12-12. A 200 with the router's body is the contract now. */
+rowReply = () => new Response(JSON.stringify(ROW), { status: 200, headers: { 'content-type': 'application/json' } });
 r = await call('/version/lucid/windows');
-ok(r.status === 302 && r.headers.get('location') === 'https://aethon-dl.aethongroup.workers.dev/version/lucid/windows', '/version still redirects to the Worker');
-ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the /version redirect carries a cache lifetime, or every check pays for it again');
-ok(r.headers.get('access-control-allow-origin') === '*', 'the /version redirect carries the CORS allowance the Worker answer carries, because a browser checks the hop and not the answer behind it');
+ok(r.status === 200, '/version answers 200 here instead of sending the reader to the router');
+ok(/json/.test(r.headers.get('content-type') || ''), 'and carries the row as JSON');
+ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the answer carries a cache lifetime, or every check pays for it again');
+ok(r.headers.get('access-control-allow-origin') === '*', 'the answer carries the CORS allowance, because a browser reads it across origins');
 r = await call('/latest/orion/android');
-ok(r.status === 302 && r.headers.get('location').endsWith('/latest/orion/android'), '/latest still redirects to the Worker');
-ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the /latest redirect carries a cache lifetime too');
-ok(r.headers.get('access-control-allow-origin') === '*', 'the /latest redirect carries the allowance too');
+ok(r.status === 302, '/latest is still a hop, because the router means one there');
+ok((r.headers.get('location') || '').startsWith('https://datum-dl.pages.dev/gh/'), 'and the hop is rewritten onto our own host, so following it never names the router');
+ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the /latest hop carries a cache lifetime too');
+ok(r.headers.get('access-control-allow-origin') === '*', 'the /latest hop carries the allowance too');
+assetReply = () => new Response('eaa4e718  EON.exe', { status: 200, headers: { 'content-type': 'text/plain' } });
 r = await call('/sha256/lucid/windows');
-ok(r.status === 302 && r.headers.get('access-control-allow-origin') === '*', '/sha256 is a machine route as well, so its redirect carries the allowance');
+ok(r.status === 200 && r.headers.get('access-control-allow-origin') === '*', '/sha256 answers here too, and carries the allowance');
 r = await call('/dl/lucid');
 ok(r.status === 302 && r.headers.get('location') === 'https://aethon-dl.aethongroup.workers.dev/version/lucid', '/dl/<product> answers the Worker rollup, not a static copy');
 r = await call('/dl/version/lucid/windows');
-ok(r.status === 302 && r.headers.get('location').endsWith('/version/lucid/windows'), '/dl/version keeps meaning /version');
+ok(r.status === 200 && /json/.test(r.headers.get('content-type') || ''), '/dl/version keeps meaning /version, and answers it here too');
 r = await call('/');
 ok(assetsCalled === 1 && r.status === 200, 'everything else is the static site');
 
