@@ -29,6 +29,40 @@ const DOWNLOAD = /^\/dl\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/?$/;
 const ROLLUP = /^\/dl\/([a-z0-9][a-z0-9-]*)\/?$/;
 const METADATA = /^\/(version|sha256|latest)\//;
 
+/* The ORION ISO is not a product build the Worker knows: it is one release with two parts, each
+   under the 2 GiB a release asset may be. Both are served from here so a person's address bar, their
+   download manager and their resume all stay on our own name - the reason this route exists at all is
+   that a github.com link is not one he accepts. The bytes still come from GitHub's asset host behind
+   this Worker; only the address he sees is ours, and that is stated on the page that links here. */
+const ISO_PARTS = {
+  '1': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001',
+  '2': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002',
+};
+const ISO_PART = /^\/dl\/orion-iso\/([12])\/?$/;
+
+async function serveIsoPart(request, part) {
+  const target = ISO_PARTS[part];
+  const range = request.headers.get('range');
+  const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+  const asset = await fetch(target, { method, redirect: 'follow', headers: range ? { range } : {} });
+  if (!asset.ok && asset.status !== 206) {
+    return new Response(`orion part ${part}: the asset answered ${asset.status}\n`, {
+      status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+  const h = new Headers();
+  h.set('content-type', 'application/octet-stream');
+  const len = asset.headers.get('content-length');
+  if (len) h.set('content-length', len);
+  const cr = asset.headers.get('content-range');
+  if (cr) h.set('content-range', cr);
+  h.set('accept-ranges', 'bytes');
+  h.set('content-disposition', `attachment; filename="orion-os-0.9-amd64.iso.7z.00${part}"`);
+  h.set('cache-control', 'no-store');
+  return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers: h });
+}
+
+
 /* A redirect that carries no lifetime is a redirect every client pays for again on the next check.
    The rules this replaced answered with `public, max-age=60`, and the deploy proof reads that header
    back - losing it in the move to a worker would have been a silent cost, not a visible break. */
@@ -101,6 +135,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    const iso = path.match(ISO_PART);
+    if (iso) return serveIsoPart(request, iso[1]);
 
     const dl = path.match(DOWNLOAD);
     if (dl) return serveDownload(request, dl[1], dl[2], url);
