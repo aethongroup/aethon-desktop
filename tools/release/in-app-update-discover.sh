@@ -81,6 +81,9 @@ for want in "${TAPS[@]:-}"; do
     xy:*)
       coords="${want#xy:}"
       echo "--- tap at device coordinates $coords"
+      # The frame at the instant of the tap, kept beside the result: a tap that missed and a control that
+      # refused look identical afterwards, and only the frame before and after tells them apart.
+      $ADB exec-out screencap -p > "$OUT/tap-$(echo "$coords" | tr ',' '-')-before.png" 2>/dev/null || true
       $ADB shell input tap $coords
       sleep "$SETTLE"
       snap "after-xy-$(echo "$coords" | tr ',' '-')"
