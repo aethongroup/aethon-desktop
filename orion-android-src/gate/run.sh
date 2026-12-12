@@ -330,10 +330,16 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   case "${RECORD_CONTRAST:-}" in ''|0|false|False|FALSE) ;; *) RC="--record" ;; esac
   RM=""
   case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac
-  python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
+  # Captured, not piped bare. contrast.py exits 3 when a label has no committed baseline, and through
+  # pipefail under `set -e` that ended run 48953437717 at this line: the COULD-NOT-RUN was printed and the
+  # script died on it, taking the performance bridge, the camera row, the bars row and the full-launcher row
+  # with it. A could-not-run is a row's answer, not the end of the gate.
+  CRC=0
+  CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --flat "${FLATS[@]}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM | sed 's/^/  /'
-  CRC=${PIPESTATUS[0]}
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM 2>&1) || CRC=$?
+  printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
+
   if [ -n "$RC$RM" ]; then
     cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
     echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
@@ -384,11 +390,17 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
     verdict_could_not_run "the fit probe at $1 returned no JSON reading, so nothing was measured; what arrived was: $(printf '%s' "$FIT" | head -3 | tr '\n' '|')"
   fi
   printf '%s' "$FIT_JSON" > "$2"
-  printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
-  if ! printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" >/dev/null 2>&1; then
+  # The verdict is captured, never piped bare: `fit.py | sed` returns fit.py's status through pipefail,
+  # and under `set -e` that ended the script on the very run the row existed to report - the FAIL sentence
+  # below was never reached, so a grid that did not fit died with a bare exit instead of saying so.
+  FIT_RC=0
+  FIT_VERDICT=$(printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" 2>&1) || FIT_RC=$?
+  printf '%s\n' "$FIT_VERDICT" | sed 's/^/  /'
+  if [ "$FIT_RC" -ne 0 ]; then
     echo "FAIL: at $1 the launcher grid does not fit the phone: ${FIT_JSON}"
     exit 1
   fi
+
 }
 # Before any emulator time: prove the version check fails when it should.
 # ORION 0.4.9 published with a version line that said the update check failed

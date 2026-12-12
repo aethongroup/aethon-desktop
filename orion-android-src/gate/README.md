@@ -55,7 +55,12 @@ run. They are rules, not stories:
 
 * **A verdict is captured, never run bare.** `PV_OUT=$(row-verdict.py ...)` ended run 48937229160 nine seconds
   after the portrait override with exit 3 and no line of its own. `PV_RC=0; PV_OUT=$(cmd) || PV_RC=$?` is the
-  shape.
+  shape. Two more instances of the same thing were found on 48953437717, both in a pipeline rather than a bare
+  command: `python3 contrast.py ... | sed` and `python3 fit.py | sed`. Through pipefail the pipeline carries the
+  judge's exit status, and `set -e` ends the script at that line, before the row can read the status or print its
+  own sentence. The contrast one ended that run at the first COULD-NOT-RUN and took the performance bridge, the
+  camera row, the bars row and the full-launcher row with it; the fit one would have hidden a grid that did not
+  fit behind a bare exit. A judge's output is captured into a variable, printed, and then judged.
 * **Nothing pipes into `head`.** `awk ... | head -1` ended run 48949462393 with exit 141 the moment the bars row
   first called it: `head` closes the pipe, the writer takes SIGPIPE, and `pipefail` turns that into the script's
   exit. Have the producer stop early (`print ...; exit`) instead, or take the first line after the pipeline, not
