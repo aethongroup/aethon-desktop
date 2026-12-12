@@ -76,9 +76,21 @@ jobs:
           # Read-only route watch: it writes /tmp/dl and nothing is served from it, so it says so with
           # --allow-dropped-fields and opts out of the link check by name rather than by forgetting a flag.
           node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links
-          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects)
-          echo "rules derived from the release feed: $RULES"
-          test "$RULES" -ge 40 || { echo "FAIL: only $RULES rules were derived, so this check would be weaker than the site"; exit 1; }
+          # What the tree must carry, not how it used to be built. Until 2026-12-12 this counted
+          # per-product /dl and /latest rules and demanded at least forty of them. The generator stopped
+          # writing those on purpose - a Pages Worker bypasses _redirects entirely, so a per-product rule
+          # was documentation, and /latest is one splat to the Worker now - which left this grep matching
+          # zero lines. Under `set -euo pipefail`, `RULES=$(grep -c ...)` with no match exits 1, so the
+          # step died silently before it could print anything: the run said "a route is not serving"
+          # while every route was fine, and the one line that would have explained it never printed.
+          #
+          # So the count carries `|| true` and prints its own failure, and the assertion is the fact the
+          # tree has to have: the /latest splat to the Worker, and no per-product rule that would beat it.
+          SPLAT=$(grep -cE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' /tmp/dl/_redirects || true)
+          PERPRODUCT=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
+          echo "rules derived from the release feed: latest splat $SPLAT, per-product lines $PERPRODUCT"
+          test "$SPLAT" -ge 1 || { echo "FAIL: the derived tree carries no /latest splat to the Worker, so this check has nothing to compare the site against"; exit 1; }
+          test "$PERPRODUCT" -eq 0 || { echo "FAIL: $PERPRODUCT per-product rule(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
 
       - name: Every route answers the redirect it is supposed to
         run: |
