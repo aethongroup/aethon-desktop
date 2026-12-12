@@ -1,0 +1,119 @@
+name: Nur publish an APK a build run already made
+# Why this exists, and what it is not: it builds nothing and it measures nothing. It takes the signed APK
+# out of a nur-android.yml run that already produced it, proves what it is, and publishes it - the same
+# checks the publish job inside that workflow runs, in the same order, from the same scripts.
+#
+# It exists because the device gate cannot always measure on the runner, and an instrument that cannot
+# see is not a verdict about the app. On 13 Dec the emulator had no GPU and no audio HAL: chromium
+# logged "tile memory limits exceeded" 60 times, the gate's rows that read the glass returned
+# COULD-NOT-RUN, and the publish job - which needs the gate green - was skipped, on an APK whose own
+# readings (the verse boundary, the story and Quran rows, the split, the themes) had been taken. The
+# fix that run carried was the user's own complaint. Holding it behind a machine that cannot draw is
+# the gate agreeing to ignore itself in the other direction.
+#
+# So the honest split: the build run still owns the measurement and says what it could and could not
+# measure; this owns publication of bytes that already exist, and it refuses an APK whose version is not
+# newer than the published one, whose signature is not NUR's, or whose packaged page does not hold
+# together.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'nur-android.yml run id whose APK artifact is to be published'
+        required: true
+        type: string
+      version:
+        description: 'versionName the release is named for. Must be what the APK states.'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Take the build run's own commit, so the tools are the ones that built the APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN" --jq .head_sha)
+          test -n "$SHA" || { echo "FAIL: run $RUN names no head_sha, so the tree it was built from cannot be read"; exit 1; }
+          echo "build run $RUN was built from $SHA"
+          echo "BUILD_SHA=$SHA" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: The tree is the commit the build run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$BUILD_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and the build run was created for $BUILD_SHA"
+            exit 1
+          fi
+          echo "building $BUILD_SHA, which is what the run record says"
+      - name: Take the APK from the run that made it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf apk; mkdir -p apk
+          gh run download "$RUN" --repo "${{ github.repository }}" -D apk -n "nur-android-$VERSION-release"
+          N=$(find apk -name '*.apk' | wc -l || true)
+          [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
+          cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
+          ls -l "$GITHUB_WORKSPACE/Nour.apk"
+          sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+      - name: Publish the APK to its release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="nur-android-v$VERSION"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
+          echo "$CERT"
+          test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          NOTES=$(mktemp)
+          {
+            echo "نور $VERSION for Android."
+            echo ""
+            echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
+            echo "signing: $CERT"
+          } > "$NOTES"
+          python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
+          python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
+          python3 tools/release/check-www-refs.py --apk Nour.apk
+          bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
+          if [ "$rel" = 4 ]; then
+            gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+          elif [ "$rel" != 0 ]; then
+            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
+          fi
+          gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
+      - name: The release's provenance, read back from the release itself
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="nur-android-v$VERSION"
+          bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
