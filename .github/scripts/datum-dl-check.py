@@ -153,18 +153,90 @@ def cross_host_notes():
     return notes
 
 
+# Two rules, because there are two audiences, and on 2026-12-12 the single rule here called all
+# seventy-three rows wrong for obeying the other one.
+#
+#   RULE A - a person taps it. /latest is the share link behind every "download" a visitor is handed,
+#   and what it redirects to is where that person's browser goes. It must be our own host. A raw
+#   github.com URL in front of a person is not allowed at any price, and the price was argued: sending
+#   the download through our /gh path costs a Worker request per download, and that is cheaper than
+#   the rule.
+#
+#   RULE B - a client fetches it. /version is read by an updater that takes the url as an address and
+#   never shows it to anybody. There the GitHub release asset is allowed on purpose: /gh streams the
+#   whole file through this Worker, so one in-app update of an 87 MB desktop build was 87 MB of traffic
+#   on the path that runs with nobody awake. What this rule asserts is not which host the address
+#   names, but that it is a release asset path and that it resolves and supports ranges.
+#
+# Written here rather than only in a commit, because "deliberate" recorded in a commit is
+# indistinguishable from "stale" six weeks later - which is exactly what happened to the single rule
+# this replaces.
+PERSON_FORBIDDEN_HOSTS = ("github.com", "www.github.com", "githubusercontent.com", "objects.githubusercontent.com")
+GITHUB_ASSET = re.compile(r"^https://(www\.)?github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$")
+
+
+def person_url_rule(location, label):
+    """Rule A: None when a person is being sent to our own host, a reason when they are not."""
+    if not location:
+        return "%s answered a redirect with no location, so there is nowhere for a person to go" % label
+    parts = urllib.parse.urlsplit(location)
+    netloc = (parts.netloc or "").lower()
+    if netloc in PERSON_FORBIDDEN_HOSTS:
+        return "%s hands a person a raw %s URL: %s" % (label, netloc, location)
+    if netloc != EXPECTED_HOST:
+        return "%s hands a person %s, which is not the download host %s" % (label, netloc, EXPECTED_HOST)
+    if not parts.path.startswith("/gh/"):
+        return "%s hands a person %s, which is not a file route on %s" % (label, location, EXPECTED_HOST)
+    return None
+
+
+def client_url_rule(u, label, field):
+    """Rule B: None when an updater's address is one this fleet may hand out, a reason when it is not."""
+    parts = urllib.parse.urlsplit(u)
+    netloc = (parts.netloc or "").lower()
+    if netloc == EXPECTED_HOST:
+        return None
+    if netloc in PERSON_FORBIDDEN_HOSTS:
+        if not GITHUB_ASSET.match(u):
+            return "%s names %s, which is on %s but is not a release asset path" % (label, field, netloc)
+        return None
+    return "%s names %s on %s, which is neither our host nor a GitHub release asset" % (label, field, netloc)
+
+
 def served_hosts(info, product, platform):
-    """Every URL a route hands out must live on the download host this run checks."""
+    """Rule B, applied to every URL in a /version answer."""
     out = []
-    want = EXPECTED_HOST
     for field in ("url", "sha256"):
         u = info.get(field) or ""
         if not u:
             continue
-        got = urllib.parse.urlsplit(u).netloc
-        if got and got != want:
-            out.append("%s/%s hands out a %s on %s, not on %s" % (product, platform, field, got, want))
+        why = client_url_rule(u, "%s/%s" % (product, platform), field)
+        if why:
+            out.append(why)
     return out
+
+
+def supports_ranges(u):
+    """Does the address a client is given actually serve bytes, and serve them in ranges?
+
+    Rule B allows a GitHub release asset, and the property that matters about one is not its host: it
+    is that a download resumes. A range request that answers 206 with bytes is the proof; a redirect to
+    a login page or a 404 is what this catches. Called on one row per product, so a run makes a bounded
+    number of these requests rather than seventy-three.
+    """
+    req = urllib.request.Request(u, headers={"user-agent": UA, "range": "bytes=0-1023"})
+    try:
+        r = urllib.request.urlopen(req, timeout=60)
+    except Exception as e:  # noqa: BLE001 - an address that will not serve bytes is the finding
+        return "does not serve bytes: %s" % e
+    code = getattr(r, "status", None) or r.getcode()
+    chunk = r.read(1024)
+    r.close()
+    if code != 206:
+        return "answered %s to a range request, so a download cannot resume" % code
+    if not chunk:
+        return "answered 206 with an empty body"
+    return None
 # Busting the worker's ten-minute release cache costs three GitHub calls per route, so it is opt-in:
 # use it right after a release or a worker change, not on every scheduled run.
 REFRESH = os.environ.get("DATUM_DL_REFRESH") == "1"
@@ -196,7 +268,7 @@ def latest(product, platform):
         r = _NO_REDIRECT.open(req, timeout=60)
     except urllib.error.HTTPError as e:
         if e.code in (301, 302, 303, 307, 308) and e.headers.get("location"):
-            return None
+            return person_url_rule(e.headers.get("location"), "/latest/%s/%s" % (product, platform))
         return "HTTP %s" % e.code
     except Exception as e:  # noqa: BLE001
         return "error %s" % e
@@ -297,6 +369,7 @@ def hash_download(url):
 
 def main():
     rows = []
+    range_checked = set()  # one row per product gets the range test, so the requests stay bounded
     failures = []
     checked = []  # routes that carry a release and a checksum, for the byte check
 
@@ -346,6 +419,16 @@ def main():
                     rows.append((product, platform, "FAIL", b))
                 failures.extend(bad)
                 continue
+
+            # Rule B allows the GitHub release asset, so the property that matters about the address a
+            # client is given is that it serves bytes and serves them in ranges. One row per product.
+            if product not in range_checked and info.get("url"):
+                range_checked.add(product)
+                why_range = supports_ranges(info["url"])
+                if why_range:
+                    rows.append((product, platform, "FAIL", "the address a client is given " + why_range))
+                    failures.append("%s/%s: the url /version names %s" % (product, platform, why_range))
+                    continue
 
             tag = info.get("tag") or "?"
             asset = info.get("file") or "?"
@@ -425,5 +508,41 @@ def main():
     return 0
 
 
+# Both halves of the split, each with its own fixtures, because the failure this replaced was a rule
+# that could only see one half: it called all seventy-three rows wrong for obeying the other. A rule
+# whose fixtures only exercise the half it was written for is the same rule again.
+def self_test():
+    global EXPECTED_HOST
+    expected = "aethon-dl.aethongroup.workers.dev"
+    saved, EXPECTED_HOST = EXPECTED_HOST, expected
+    ours = "https://%s/gh/aethongroup/aethon-desktop/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe" % expected
+    gh_asset = "https://github.com/aethongroup/aethon-desktop/releases/download/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe"
+    cases = [
+        # rule A: what a person taps
+        ("A1 a person is sent to github.com", person_url_rule(gh_asset, "/latest/lucid/windows"), False),
+        ("A2 a person is sent to our own /gh path", person_url_rule(ours, "/latest/lucid/windows"), True),
+        ("A3 a person is sent to some other host", person_url_rule("https://example.com/x.exe", "/latest/lucid/windows"), False),
+        ("A4 a redirect with no location", person_url_rule(None, "/latest/lucid/windows"), False),
+        ("A5 a person is sent to our host's root", person_url_rule("https://%s/version/lucid" % expected, "/latest/lucid/windows"), False),
+        # rule B: what a client fetches
+        ("B1 a client is given the GitHub release asset", client_url_rule(gh_asset, "lucid/windows", "url"), True),
+        ("B2 a client is given a github page, not an asset", client_url_rule("https://github.com/aethongroup/aethon-desktop/blob/main/x.exe", "lucid/windows", "url"), False),
+        ("B3 a client is given our own /gh path", client_url_rule(ours, "lucid/windows", "url"), True),
+        ("B4 a client is given some other host", client_url_rule("https://example.com/x.exe", "lucid/windows", "url"), False),
+    ]
+    bad = 0
+    for label, why, should_pass in cases:
+        passed = why is None
+        ok = passed == should_pass
+        print(("ok   " if ok else "FAIL ") + label + (" -> " + (why or "allowed") if why else " -> allowed"))
+        if not ok:
+            bad += 1
+    EXPECTED_HOST = saved
+    print("%d case(s), %d wrong" % (len(cases), bad))
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        sys.exit(self_test())
     sys.exit(main())

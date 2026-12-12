@@ -1319,7 +1319,7 @@ async function handle(request, env) {
           // The same one-hop rule on the stale path. The stored answer carries tag and file but not
           // repo, so the repo comes from the product the route names - which is where every other
           // lookup in this worker takes it from too.
-          var staleTarget = githubAssetUrl(repoFor(product2), latestLast.tag, latestLast.file);
+          var staleTarget = routerUrl(url.origin, repoFor(product2), latestLast.tag, latestLast.file);
           return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
         return resolved;
@@ -1329,18 +1329,30 @@ async function handle(request, env) {
         return jsonOut({ error: "unbound_asset", product: product2, os: os2, message: "Download selection has no release tag and filename; no redirect issued." }, 502);
       }
       if (body && body.version) await writeLastGood(env, "os", product2 + "/" + os2, body);
-      // Straight to GitHub, not back through our own /gh path. This used to hand back a relative
-      // /gh location, so an install cost a second Worker request to be told an answer this handler
-      // already had - about 1,150 requests a day for a redirect we had just computed. The links
-      // people hold are the Pages ones and /gh still answers its own deep links, so nothing anyone
-      // sees changes: the hop leaves our host instead of coming back to it.
+      // Back through our own /gh path, and the reason is a rule rather than a cost.
+      //
+      // This line used to leave our host for github.com, on the argument that a second Worker request
+      // to be told an answer this handler already had cost about 1,150 requests a day. That argument
+      // was about bytes and requests; the rule is about people. /latest is the share link a person
+      // taps - the one behind every "download" a visitor is handed - and a raw github.com URL in front
+      // of a person is not allowed at any price. /gh answers with the bytes and supports range
+      // requests (verified 2026-12-12: a 1 KiB range on a LUCID Windows build answers 206), so the
+      // download a person gets is the same file, from our own name, on a route we can change without
+      // anybody's saved link dying.
+      //
+      // The split, written down so the next reader does not have to rediscover it:
+      //   person-facing (/latest, the site's rows, anything in a page)  -> our /gh path, never github
+      //   client-facing (/version, fetched by an updater, never read)   -> the GitHub release asset,
+      //     because /gh streams the whole file through this Worker and one in-app update of an 87 MB
+      //     desktop build was 87 MB of traffic on the path that runs with nobody awake.
+      // The other half of this decision lives in datum-dl-check.py, which asserts both.
       //
       // The repo is taken from the product, not from the answer: the feed this handler reads carries
       // product, os, version, tag, file, url, size, published, sha256 and notes, and no repo at all. The
       // first version of this line required body.repo, so the condition was never true and every route
       // kept handing back the same relative /gh path the commit said it had removed - a fix that could
       // not run, reading as done.
-      var latestTarget = githubAssetUrl(repoFor(product2), body.tag, body.file);
+      var latestTarget = routerUrl(url.origin, repoFor(product2), body.tag, body.file);
       // The redirect must never outlive the answer it was computed from. This was a hard-coded 300 s
       // while the row it derives from is cached for 60 s, so for up to four minutes after a release
       // /latest could hand out the previous build while /version already named the new one - the

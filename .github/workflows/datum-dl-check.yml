@@ -22,6 +22,10 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The two rules, on fixtures, before either is pointed at the fleet
+        env:
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
+        run: python3 .github/scripts/datum-dl-check.py --self-test
       - name: The release list is readable before it is read
         env:
           GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
