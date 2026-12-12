@@ -88,6 +88,28 @@ jobs:
           # One line: this action runs each line of `script:` as its own sh -c.
           script: bash tools/release/in-app-update-step.sh
 
+      - name: The verdict, read from its own file
+        # The emulator action above does not pass on the exit code of the script it runs. On
+        # 2026-12-12 run 48986895847 the script said COULD-NOT-RUN with exit 3 and the job went
+        # green, so a run that measured nothing read as a pass. The script now writes its sentence
+        # to ev/verdict.txt as well as printing it, and this step is what decides the job.
+        if: always() && inputs.mode == 'prove'
+        shell: bash
+        run: |
+          if [ ! -s ev/verdict.txt ]; then
+            echo "COULD-NOT-RUN: the emulator step wrote no verdict, so the update was not measured"
+            exit 3
+          fi
+          cat ev/verdict.txt
+          case "$(head -1 ev/verdict.txt)" in
+            PASS*) echo "the update was proven, and the version read at the end is the one that was asked for" ;;
+            COULD-NOT-RUN*)
+              echo "COULD-NOT-RUN: the updater was never driven - a tap that missed or a row that was never there. Read the frames in ev/, they say which screen it stopped on"
+              exit 3 ;;
+            FAIL*) exit 1 ;;
+            *) echo "FAIL: the verdict file starts with something that is not a verdict: $(head -1 ev/verdict.txt)"; exit 1 ;;
+          esac
+
       - name: Save what the screens showed
         if: always()
         uses: actions/upload-artifact@v4

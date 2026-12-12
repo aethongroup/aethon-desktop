@@ -127,7 +127,11 @@ m = re.search(r"installed versionName: (\S+)", txt)
 print(m.group(1) if m else "")
 PY2
 )
-  prove_verdict "$BEFORE" "${AFTER:-}" "$NEWER"
-  exit $?
+  # The verdict goes to a file as well as to the log, because this script runs inside the emulator
+  # action and that action does not pass on its exit code: on 2026-12-12 run 48986895847 this said
+  # COULD-NOT-RUN with exit 3 and the job went green, so a run that measured nothing read as a pass.
+  # The step after the action reads this file, and that step is what decides the job.
+  prove_verdict "$BEFORE" "${AFTER:-}" "$NEWER" | tee "$OUT/verdict.txt"
+  exit "${PIPESTATUS[0]}"
 fi
 exit $rc
