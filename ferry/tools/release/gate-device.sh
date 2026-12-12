@@ -49,6 +49,39 @@ wait_page() { # wait up to 40s for the WebView to report the page finished
   return 1
 }
 
+# Android 13 asks for POST_NOTIFICATIONS the first time the app opens, and that dialog sits in
+# front of FERRY. Every later step that checks "is FERRY in front" then fails, and with the
+# permission denied the app has no notification at all - so the shade has no stop action to press
+# and the drain check blames the product for a question nobody answered. A person answers it, so
+# the gate answers it: Allow, the way the prompt offers it. On API 30 there is no such prompt and
+# this returns immediately.
+allow_prompt() {
+  local tries="${1:-6}" i line focus
+  for i in $(seq 1 "$tries"); do
+    focus=$(adb shell dumpsys window | grep -a mCurrentFocus | head -1)
+    case "$focus" in
+      *GrantPermissionsActivity*|*permissioncontroller*) ;;
+      *) return 0 ;;
+    esac
+    adb shell rm -f /sdcard/ui3.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
+    rm -f "$EV/ui-prompt.xml"
+    adb pull /sdcard/ui3.xml "$EV/ui-prompt.xml" >/dev/null 2>&1 || true
+    line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "allow" 2>/dev/null || true)
+    [ -n "${line:-}" ] || line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "while using" 2>/dev/null || true)
+    if [ -n "${line:-}" ]; then
+      set -- $line
+      echo "answering the system prompt: Allow at $1,$2"
+      adb shell input tap "$1" "$2"
+    else
+      echo "a system prompt is in front and offers nothing to allow; leaving it"
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    fi
+    sleep 2
+  done
+  return 0
+}
+
 engine_port() {
   adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$"
 }
@@ -120,6 +153,7 @@ if [ -n "$OLDAPK" ] && [ -f "$OLDAPK" ]; then
   adb install -r "$OLDAPK" > "$EV/old-install.txt" 2>&1 || bad "old apk would not install"
   adb logcat -c || true
   adb shell am start -W -n app.ferry/.MainActivity > "$EV/old-start.txt" 2>&1 || true
+allow_prompt
   wait_page || true
   sleep 4
   shot old-360x640-top
@@ -142,6 +176,7 @@ echo "apk: $APK ($(stat -c%s "$APK") bytes)"
 adb install -r "$APK" > "$EV/install.txt" 2>&1 || bad "the APK would not install"
 adb logcat -c || true
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/start.txt" 2>&1 || true
+allow_prompt
 wait_page || true
 # the page's own opening screen animates for about three seconds; a frame taken before it leaves
 # is a photograph of the wordmark, which is how the first run's "top" frame was wasted
@@ -198,6 +233,7 @@ say "the app's own access screen"
 adb shell am force-stop app.ferry
 sleep 1
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/start2.txt" 2>&1 || true
+allow_prompt
 wait_page || true
 # the opening screen again: tapping a button through it presses the wordmark
 sleep 12
@@ -238,6 +274,7 @@ cat "$EV/folder-on-device.txt"
 adb shell am force-stop app.ferry
 sleep 1
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/folder-start.txt" 2>&1 || true
+allow_prompt
 wait_page || true
 sleep 12
 adb shell dumpsys window | grep -a mCurrentFocus > "$EV/folder-focus.txt" 2>&1 || true
@@ -386,6 +423,7 @@ say "the notification: absent while FERRY is on screen, present once it is not"
 adb shell am force-stop app.ferry
 sleep 1
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/notif-start.txt" 2>&1 || true
+allow_prompt
 wait_page || true
 sleep 12
 # Count posted notifications, not mentions of the package: the dump names app.ferry in its channel
@@ -422,6 +460,7 @@ grep -a "promote from the background" "$EV/logcat-notif.txt" > "$EV/promote-refu
 [ -s "$EV/promote-refused.txt" ] && echo "the service had to fall back to staying foreground: $(head -2 "$EV/promote-refused.txt")" || echo "no promote refusal in this run"
 adb shell input tap 360 457 >/dev/null 2>&1 || true
 adb shell am start -W -n app.ferry/.MainActivity >/dev/null 2>&1 || true
+allow_prompt
 sleep 3
 
 # ---------------------------------------------------------------- 4. a real transfer
@@ -613,6 +652,7 @@ else
 fi
 # the app was stopped on purpose, so start it again for the transfer section below
 adb shell am start -W -n app.ferry/.MainActivity > /dev/null 2>&1 || true
+allow_prompt
 for i in $(seq 1 30); do adb logcat -d -s FERRY:I | grep -q "page finished" && break; sleep 1; done
 sleep 10
 
