@@ -1432,7 +1432,20 @@ jobs:
           set -uo pipefail
           echo "quarantined rows: $Q"
           printf '%s' "$Q" | jq -r '.[] | "  \(.key): \(.verdict) (\(.detail)) kept \(.kept.version // "nothing, never published")"' || true
-          echo "FAIL: a feed row named a file that is not there, so this run is not green."
+          # A row that could not be MEASURED is not a row that is wrong. On 2026-12-12 forge/windows was
+          # quarantined with "could not measure after 3 attempts: HTTP 429" and this job announced "a feed
+          # row named a file that is not there" - a statement about an asset whose only fault was that the
+          # host was throttling when we looked. The two verdicts are separated here, and only a row that
+          # disagreed with its file is a failure.
+          total=$(printf '%s' "$Q" | jq -r 'length' 2>/dev/null || echo 0)
+          unmeasured=$(printf '%s' "$Q" | jq -r '[.[] | select(.verdict == "unfetchable")] | length' 2>/dev/null || echo 0)
+          if [ "$total" != "0" ] && [ "$unmeasured" = "$total" ]; then
+            echo "COULD-NOT-MEASURE: $total row(s) could not be measured, and not one of them disagreed with its file. This is not a missing asset and not a feed defect:"
+            printf '%s' "$Q" | jq -r '.[] | "      \(.key): \(.detail) (kept \(.kept.version // "nothing, never published"))"' || true
+            echo "      Each row keeps its last published value and nothing is claimed about it. A 429 here is the host throttling this run, so the fix is to measure again when it is not - not to change the row."
+            exit 3
+          fi
+          echo "FAIL: a feed row names a file that is not there, or disagrees with it, so this run is not green."
           if [ "${DEPLOYED:-}" = "yes" ]; then
             echo "      Everything else in the feed was generated and handed to the deploy job, redirects included."
           else

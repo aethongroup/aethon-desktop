@@ -11,6 +11,11 @@ name: Pages Functions probe - tail a deployment while one request is made, and s
 on:
   workflow_dispatch:
     inputs:
+      project:
+        description: 'Pages project to tail (datum-dl, lucid-aethon, ...)'
+        required: false
+        default: 'datum-dl'
+        type: string
       environment:
         description: 'production or preview (preview reads the deployment that carries an include-all _routes.json)'
         required: false
@@ -34,7 +39,7 @@ concurrency:
   cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
-  PROJECT: datum-dl
+  PROJECT: ${{ inputs.project }}
 jobs:
   probe:
     runs-on: ubuntu-latest
