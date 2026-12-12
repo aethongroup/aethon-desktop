@@ -65,6 +65,21 @@ if (res.status === 200) {
   ok(!orion.windows || /orion-desktop-v/.test(JSON.stringify(orion.windows)), "ORION's Windows entry, when it exists, is the desktop family and not another product");
 }
 
+/* The route that actually ran out of budget was not this one. On 2026-12-12 at 12:41:55Z
+   GET /version/cortex/mac answered {"error":"lookup_failed"} with Cloudflare's own message, "Too many
+   subrequests by single Worker invocation" - the per-answer walk for one product and platform, with no
+   cached release list, and a feed that is now past a thousand releases. This test only ever counted
+   /dl/versions, so the route that died had no number anywhere. It has one now, and it is asserted, not
+   printed: a route that dies by growing is invisible until someone asks it. */
+calls = 0;
+const one = await worker.fetch(new Request('https://dl.example.invalid/version/cortex/mac'), env, { waitUntil() {} });
+const oneBody = await one.text();
+let oneJson = null;
+try { oneJson = JSON.parse(oneBody); } catch { /* reported below */ }
+ok(one.status === 200, 'one /version/<product>/<os> request answers 200 on the real feed (got ' + one.status + ')');
+ok(!(oneJson && oneJson.error), 'and it answers a row rather than an error (got ' + (oneJson && (oneJson.error || oneJson.version)) + ')');
+ok(calls <= BUDGET, 'one /version request makes at most ' + BUDGET + ' upstream calls (made ' + calls + ')');
+
 fs.unlinkSync(tmp);
-console.log(failures ? '\n' + failures + ' FAILED (calls: ' + calls + ')' : '\nall budget checks passed (calls: ' + calls + ')');
+console.log(failures ? '\n' + failures + ' FAILED' : '\nall budget checks passed');
 process.exit(failures ? 1 : 0);

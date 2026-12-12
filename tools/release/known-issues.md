@@ -982,3 +982,28 @@ the site listing are two different things, and FERRY stays off the site until th
 The consequence for a person: the only route that resolves for FERRY's APK is the GitHub release asset,
 so a message to somebody has to carry the file or a github.com link. Worth closing when FERRY is
 allowed to be public, and worth knowing before the next "send him the build" happens.
+
+## A /version read can exhaust the Worker's subrequest budget, and nothing counted that route
+
+2026-12-12. `GET https://aethon-dl.aethongroup.workers.dev/version/cortex/mac` answered
+`{"error":"lookup_failed"}` with Cloudflare's own message, "Too many subrequests by single Worker
+invocation", at 12:41:55Z. The invocation was the per-answer walk for one product and platform with no
+cached release list: the release feed pages, matching-refs per tag prefix, and a release read per
+candidate tag. Five reads of the same route two minutes later all answered 5.87.1, which is a fresh
+budget rather than the fault going away.
+
+The ceiling is fifty subrequests per invocation and the count grows with the release feed, which is past a
+thousand releases. `tests/dl-subrequest-budget.mjs` counted `/dl/versions` only - today 17 against a
+budget of 30 - so the route that actually died had no number anywhere. It now drives
+`/version/cortex/mac` with cold caches as well, and asserts both the answer and the count.
+
+Why it matters more than a retry: a person cannot tell a route that ran out of budget from a route that
+does not exist. Both are an error from the router at the moment they ask, and both send them to support
+instead of to a download.
+
+## An app already on a -rNN rebuild is not offered a reinstall of the same build
+
+2026-12-12. The router and the feed now state `5.87.1` for `cortex-desktop-v5.87.1-r35` rather than
+`5.87.1-r35`, because the suffix says which build of that version and not a different version. One line
+belongs in the next CORTEX release note: a build already on 5.87.1-r35 is not offered the same build
+again, and its next update is a real version bump.
