@@ -166,6 +166,8 @@ jobs:
         run: node tests/dl-version-from-document.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
         run: python3 tools/release/dl-latest-parity.py --self-test
+      - name: The correction rewrites the rule and nothing else, and refuses what it cannot read
+        run: python3 tests/dl-latest-parity-correction.py
 
   deploy:
     needs: [pin, tests]
@@ -352,16 +354,58 @@ jobs:
           exit $bad
 
       - name: Every /latest row in the feed hands back the build /version names
+        id: parity
         # The check above samples one product. On 2026-12-10 that was the whole of the readback, and
         # nine other /latest rows were answering builds older than /version while it stayed green: the
         # router's static rules answer /latest before the Worker runs, so a rule cut from an older feed
         # wins over a correct Worker. This asks every product and platform the feed carries, in one
         # table, and a single disagreeing row fails the deploy. The feed's own tag is printed beside it:
         # a feed that lags /version is a separate fact and reads as a note, not as a router regression.
+        #
+        # Where /latest disagrees, the rule that answered it is retargeted to the build /version names,
+        # keeping the rule's own shape, and the route is written to /tmp/corrected.txt for the step
+        # below to deploy and prove. This is the sweep's own answer doing the correcting, so the table
+        # is cut from the router's answer without a second round of fetches.
         shell: bash
         run: |
           set -o pipefail
-          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
+            --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt \
+            2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+
+      - name: Deploy the rules the router corrected, and prove exactly those rows
+        # A static /latest rule is answered before the Worker runs, so it is a second opinion about what
+        # is current - and on 2026-12-12 that second opinion was cut from the document, which lags: the
+        # table said ferry-va456465 while /version/ferry/linux and /dl/ferry/linux both named
+        # ferry-v0.1.1. The parity sweep above already asks /version for every route, so the correction
+        # costs no extra fetch: it retargets the rules that disagreed, and this step deploys them and
+        # asks again only the routes it changed.
+        #
+        # The feed stays the first cut of the table on purpose. A table generated from the Worker's own
+        # answers would be a generator witnessing itself: it would freeze at whatever the Worker last
+        # served and look correct for ever. The feed is the independent fact; this step only makes the
+        # fast path agree with the slow path where the two were measured apart.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/corrected.txt ]; then
+            echo "the static /latest table already named the build /version names on every row, so nothing is redeployed"
+            exit 0
+          fi
+          n=$(wc -l < /tmp/corrected.txt)
+          echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
+          ( cd tools/release/datum-dl-worker \
+            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
+            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+          sleep 5
+          # The same rule, asked again of the routes that changed. A route still answering something
+          # other than what /version names fails this run, and the rollback below puts back the worker
+          # that was serving before it.
+          python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
+            --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
 
       - name: Put back the version that was serving, if the readback failed
         if: failure()

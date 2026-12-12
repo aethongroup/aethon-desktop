@@ -515,8 +515,39 @@ jobs:
         # were doing exactly that (alhayat/linux, alhayat/windows, cortex/windows, eon/android,
         # eon/linux, eon/linux-deb, eon/windows, lucid/web, stash/android). This asks every product and
         # platform in the feed and fails the deploy on one disagreeing row.
+        #
+        # Where /latest disagrees, the rule that answered it is retargeted to the build /version names,
+        # keeping the rule's own shape, and the route is written to /tmp/corrected.txt for the step
+        # below to deploy and prove. The sweep's own answers are the source, so the table is cut from
+        # the router's answer without a second round of fetches; the feed stays the first cut.
         shell: bash
         run: |
           set -euo pipefail
           python3 tools/release/dl-latest-parity.py --self-test
-          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25
+          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
+            --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt
+
+      - name: Deploy the rules the router corrected, and prove exactly those rows
+        # The same step as the push deploy's, for the same reason: a static /latest rule is answered
+        # before the Worker runs, and on 2026-12-12 the table was cut from the document while /version
+        # named a newer build. Correcting without deploying would leave the run green over a table that
+        # still names the old build, so this deploys the corrected table and asks again only the routes
+        # it changed.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/corrected.txt ]; then
+            echo "the static /latest table already named the build /version names on every row, so nothing is redeployed"
+            exit 0
+          fi
+          n=$(wc -l < /tmp/corrected.txt)
+          echo "$n route(s) corrected from the router's own answer: $(paste -sd, /tmp/corrected.txt)"
+          ( cd tools/release/datum-dl-worker \
+            && npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -6 \
+            && npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -6 )
+          sleep 5
+          python3 tools/release/dl-latest-parity.py --only "$(paste -sd, /tmp/corrected.txt)" \
+            --attempts 6 --wait 10 --sweeps 4 --sweep-wait 20

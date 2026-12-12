@@ -83,8 +83,41 @@ def judge(latest, reference):
     return (not bad), '; '.join(bad)
 
 
-def one_sweep(rows, worker, pages, attempts, wait, out):
-    """Ask every row once. Returns (compared, failures, unreadable, notes)."""
+def retarget_rule(line, tag, file):
+    """Rewrite one /latest rule so it names the build /version names, keeping its shape.
+
+    Pure, and blind to where the rule came from: the target's own shape decides how the tag and file
+    are replaced. A github.com release URL stays a github.com release URL and our own /gh path stays
+    our own /gh path, because the shape is the part a person's address bar sees and the part this
+    file has no business changing. Returns (new_line, changed).
+
+    Raises ValueError when the line is not a rule this understands: a rule it cannot read is a rule
+    it must not rewrite.
+    """
+    parts = line.split(' ')
+    if len(parts) != 3 or not parts[0].startswith('/latest/') or parts[2] != '302':
+        raise ValueError('not a /latest rule: ' + line)
+    route, target, code = parts
+    for marker, skip in (('/releases/download/', 0), ('/gh/', 2)):
+        if marker in target:
+            head, rest = target.split(marker, 1)
+            segs = rest.split('/')
+            if len(segs) < 2 + skip:
+                raise ValueError('a rule whose target has no tag and file: ' + line)
+            old = (urllib.parse.unquote(segs[skip]), '/'.join(urllib.parse.unquote(x) for x in segs[skip + 1:]))
+            new_segs = segs[:skip] + [urllib.parse.quote(tag, safe='')] + [urllib.parse.quote(f, safe='') for f in file.split('/')]
+            return ('%s %s%s%s %s' % (route, head, marker, '/'.join(new_segs), code), old != (tag, file))
+    raise ValueError('a /latest rule whose target is not a release asset: ' + line)
+
+
+def one_sweep(rows, worker, pages, attempts, wait, out, write_rules=None, corrected=None):
+    """Ask every row once. Returns (compared, failures, unreadable, notes).
+
+    With write_rules, a row whose /latest disagrees with /version is not a failure yet: the rule that
+    answered it is rewritten in that file to name the build /version names, and the route is recorded
+    in corrected so the caller can deploy the corrected table and prove the route again. The feed
+    stays the first cut of the table; this is the second, and it is the router's own answer.
+    """
     unreadable, failures, notes = [], [], []
     compared = 0
     print('%-20s %-44s %-44s %-9s %s' % ('route', '/version says', '/latest answers', 'shape', 'verdict'), file=out)
@@ -134,14 +167,45 @@ def one_sweep(rows, worker, pages, attempts, wait, out):
             latest['shape'] or '',
             'SAME' if ok else 'DIFFER'), file=out)
         if not ok:
-            failures.append('%s: /version (%s) names %s/%s, %s' % (route, source, reference['tag'], reference['file'], note))
+            fixed = False
+            if write_rules and route in corrected:
+                # Corrected on an earlier sweep and not deployed yet: the table on disk already names
+                # the build /version names, so asking it again cannot agree until the caller deploys.
+                # Counting it as a failure here would fail every run that had anything to correct.
+                print('CORRECTED %s: already retargeted on an earlier sweep, waiting for the deploy' % route, file=out)
+                fixed = True
+            elif write_rules:
+                try:
+                    text = open(write_rules).read()
+                    lines = text.split('\n')
+                    prefix = '/latest/%s/%s ' % (row['product'], row['os'])
+                    hit = next((i for i, l in enumerate(lines) if l.startswith(prefix)), None)
+                    if hit is None:
+                        failures.append('%s: /version (%s) names %s/%s, %s, and the table has no rule for this route to correct' % (
+                            route, source, reference['tag'], reference['file'], note))
+                    else:
+                        new_line, changed = retarget_rule(lines[hit], reference['tag'], reference['file'])
+                        if not changed:
+                            failures.append('%s: the table already names %s/%s and /latest answered something else, so the rule is not what answered it' % (
+                                route, reference['tag'], reference['file']))
+                        else:
+                            before = lines[hit]
+                            lines[hit] = new_line
+                            open(write_rules, 'w').write('\n'.join(lines))
+                            corrected.append(route)
+                            fixed = True
+                            print('CORRECTED %s: %s  ->  %s' % (route, before, new_line), file=out)
+                except ValueError as e:
+                    failures.append('%s: the rule could not be retargeted (%s)' % (route, e))
+            if not fixed:
+                failures.append('%s: /version (%s) names %s/%s, %s' % (route, source, reference['tag'], reference['file'], note))
         if row['tag'] != reference['tag'] or row['file'] != reference['file']:
             notes.append('%s: the feed says %s/%s while /version names %s/%s - the feed rebuilds on its own schedule, so this is a feed lag, not a router regression' % (
                 route, row['tag'], row['file'], reference['tag'], reference['file']))
     return compared, failures, unreadable, notes
 
 
-def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, out=sys.stdout):
+def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, out=sys.stdout, write_rules=None, corrected_out=None, only=None):
     feed = fetch_json(feed_url)
     products = feed.get('products') or {}
     rows = []
@@ -149,11 +213,18 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
         for os_name in sorted(((products[product] or {}).get('platforms') or {})):
             v = (products[product]['platforms'][os_name]) or {}
             rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file')})
+    if only:
+        wanted = set(x.strip() for x in only.split(',') if x.strip())
+        rows = [r for r in rows if ('%s/%s' % (r['product'], r['os'])) in wanted]
+        if not rows:
+            print('NOT MEASURED: --only named no route the feed carries (%s)' % only, file=out)
+            return 3
     if not rows:
         print('NOT MEASURED: the feed at %s carries no product/platform rows, so no route could be compared' % feed_url, file=out)
         return 3
 
     compared, failures, unreadable, notes = 0, [], [], []
+    corrected = []
     for sweep in range(max(1, sweeps)):
         if sweep:
             print('', file=out)
@@ -163,7 +234,7 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
             time.sleep(sweep_wait)
         print('', file=out)
         print('== sweep %d of %d' % (sweep + 1, max(1, sweeps)), file=out)
-        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out)
+        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out, write_rules, corrected)
         if not failures:
             break
 
@@ -174,8 +245,10 @@ def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, ou
         print('NOT MEASURED: ' + u, file=out)
     for f in failures:
         print('FAIL: ' + f, file=out)
-    print('%d row(s) compared: %d agree, %d disagree, %d could not be measured, %d feed note(s)' % (
-        compared, compared - len(failures), len(failures), len(unreadable), len(notes)), file=out)
+    if corrected_out:
+        open(corrected_out, 'w').write('\n'.join(corrected) + ('\n' if corrected else ''))
+    print('%d row(s) compared: %d agree, %d disagree, %d corrected from the router\'s own answer, %d could not be measured, %d feed note(s)' % (
+        compared, compared - len(failures) - len(corrected), len(failures), len(corrected), len(unreadable), len(notes)), file=out)
     if failures:
         return 1
     if unreadable:
@@ -208,11 +281,33 @@ def self_test():
         problems.append('a /gh URL was not split into tag and file')
     if split_location('https://datum-dl.pages.dev/downloads')[0] is not None:
         problems.append('a URL that is not a release asset was read as one')
+    # The correction: a rule is retargeted to the build /version names, and its shape is left alone.
+    gh_rule = '/latest/ferry/linux https://github.com/aethongroup/aethon-desktop/releases/download/ferry-va456465/FERRY-va456465-linux-x86_64.AppImage 302'
+    new, changed = retarget_rule(gh_rule, 'ferry-v0.1.1', 'FERRY-0.1.1-x86_64.AppImage')
+    if not changed:
+        problems.append('a rule naming an older tag was reported unchanged')
+    if new != '/latest/ferry/linux https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v0.1.1/FERRY-0.1.1-x86_64.AppImage 302':
+        problems.append('the retargeted github.com rule is not the one /version names: ' + new)
+    own_rule = '/latest/ferry/linux https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/ferry-va456465/FERRY-va456465-linux-x86_64.AppImage 302'
+    own_new, own_changed = retarget_rule(own_rule, 'ferry-v0.1.1', 'FERRY-0.1.1-x86_64.AppImage')
+    if not own_changed or own_new != '/latest/ferry/linux https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/ferry-v0.1.1/FERRY-0.1.1-x86_64.AppImage 302':
+        problems.append('the retargeted /gh rule changed shape or kept the old build: ' + own_new)
+    again, changed_again = retarget_rule(new, 'ferry-v0.1.1', 'FERRY-0.1.1-x86_64.AppImage')
+    if changed_again or again != new:
+        problems.append('retargeting a rule that already names the answer reported a change')
+    for bad in ('/version/* https://aethon-dl.aethongroup.workers.dev/version/:splat 302',
+                '/latest/ferry/linux /ferry/linux 302',
+                '/latest/ferry/linux https://example.invalid/x/FERRY.AppImage 302'):
+        try:
+            retarget_rule(bad, 'ferry-v0.1.1', 'FERRY-0.1.1-x86_64.AppImage')
+            problems.append('a line this cannot rewrite was rewritten instead of refused: ' + bad)
+        except ValueError:
+            pass
     if problems:
         for p in problems:
             print('self-test FAIL: ' + p)
         return 1
-    print('self-test: SAME when /latest and /version agree; DIFFER naming the older build; the same tag and file behind a different shape is not a disagreement; a 404 is a disagreement; both URL shapes split into tag and file; a non-asset URL is refused')
+    print('self-test: SAME when /latest and /version agree; DIFFER naming the older build; the same tag and file behind a different shape is not a disagreement; a 404 is a disagreement; both URL shapes split into tag and file; a non-asset URL is refused; a /latest rule is retargeted to the build /version names while keeping its shape, twice is the same as once, and a line this cannot read is refused rather than rewritten')
     return 0
 
 
@@ -225,11 +320,18 @@ def main():
     ap.add_argument('--wait', type=float, default=10)
     ap.add_argument('--sweeps', type=int, default=3)
     ap.add_argument('--sweep-wait', type=float, default=20)
+    ap.add_argument('--write-rules', default=None,
+                    help='rewrite the /latest rule of every disagreeing row in this _redirects so it names the build /version names')
+    ap.add_argument('--corrected-out', default=None,
+                    help='write the routes that were corrected here, one per line, so the caller can prove exactly those')
+    ap.add_argument('--only', default=None,
+                    help='comma-separated product/os routes to check, instead of every row in the feed')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    return measure(a.feed, a.worker, a.pages, a.attempts, a.wait, a.sweeps, a.sweep_wait)
+    return measure(a.feed, a.worker, a.pages, a.attempts, a.wait, a.sweeps, a.sweep_wait, sys.stdout,
+                   a.write_rules, a.corrected_out, a.only)
 
 
 if __name__ == '__main__':
