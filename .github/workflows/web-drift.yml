@@ -242,9 +242,67 @@ jobs:
             # LUCID packs from a payload release and attaches to a lucid-android-v tag. The payload is the
             # newest one for the product: a build from an older payload would package a web tree the site
             # has already replaced, which is the drift this job exists to close.
-            PAYLOAD=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
-              --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
-            test -n "$PAYLOAD" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from"; exit 1; }
+            #
+            # "Newest" is not enough, and run 48933456759 is the proof: it built from lucide-payload-v892,
+            # which carries v6a68b9e, while the site was already serving v12331d5, and the APK job stopped at
+            # its freshness gate - "this APK would ship a shell the site has already replaced". A payload is
+            # a snapshot of lucid-web at pack time, so any commit to that tree after the pack makes the
+            # newest payload stale, and a dispatcher that only reads the newest one can never close that
+            # drift: it would dispatch a build that refuses, every three hours, forever.
+            #
+            # So this row looks for a payload that actually carries the live build, and when there is none it
+            # packs one from the tree this run is on - the same tree the site is deployed from - waits for
+            # that payload to be published with the live build inside it, and only then dispatches the build.
+            # The remedy the APK job's own message names, done by the job that has to do it.
+            LIVEV=$(jq -r '.version // ""' /tmp/version.json 2>/dev/null || true)
+            test -n "$LIVEV" || { echo "FAIL: the site's version.json names no version, so a payload packed from this run could not record which version it is"; exit 1; }
+            PAYLOAD=""
+            for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+                --jq '[.[] | select(.tagName|test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | reverse | .[0:6] | .[].tagName'); do
+              rm -f /tmp/pm.json
+              gh release download "$t" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || continue
+              W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
+              echo "  payload $t carries web build ${W:-<none>}"
+              if [ "$W" = "$LIVE" ]; then PAYLOAD="$t"; break; fi
+            done
+            if [ -n "$PAYLOAD" ]; then
+              echo "payload $PAYLOAD already carries the live build $LIVE; nothing to pack"
+            else
+              LASTN=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+                --jq '[.[] | .tagName | select(test("^luci(de)?-payload-v[0-9]+$")) | sub("^luci(de)?-payload-v";"") | tonumber] | max // 0')
+              PTAG="lucide-payload-v$(( ${LASTN:-0} + 1 ))"
+              echo "no payload carries the live build $LIVE; packing $PTAG from this tree for version $LIVEV"
+              gh workflow run release-payload.yml --repo "$GITHUB_REPOSITORY" --ref main \
+                -f product=lucid -f tag="$PTAG" -f version="$LIVEV" \
+                || { echo "FAIL: could not dispatch the payload pack for $PTAG"; exit 1; }
+              # Wait for the payload release itself rather than for a run id: a release that exists and whose
+              # manifest carries the live build is the thing the build needs, and a run that "succeeded"
+              # without publishing one would be a green that hands nothing on.
+              PACKED=""
+              for i in $(seq 1 40); do
+                sleep 15
+                rm -f /tmp/pm.json
+                gh release download "$PTAG" --repo "$GITHUB_REPOSITORY" --pattern 'lucid-payload-manifest.json' -O /tmp/pm.json 2>/dev/null || continue
+                W=$(jq -r '.web_build // ""' /tmp/pm.json 2>/dev/null || true)
+                if [ -n "$W" ]; then
+                  if [ "$W" = "$LIVE" ]; then
+                    # The manifest can be readable a moment before its tarballs settle, and a build that
+                    # starts on a half-published release fails on a download instead of on the app. Wait for
+                    # the manifest and the three tarballs to all be there.
+                    NA=$(gh release view "$PTAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+                    if [ "${NA:-0}" -lt 4 ]; then echo "  $PTAG is published with $NA assets so far; waiting for its tarballs (attempt $i of 40)"; continue; fi
+                    PACKED="$PTAG"; break
+                  fi
+                  echo "FAIL: $PTAG was published carrying web build $W, but the site serves $LIVE - the payload is not the tree the site is serving, so a build from it would ship a shell the site has already replaced"
+                  echo "      let the deploy for this tree land, then run this job again"
+                  exit 1
+                fi
+                echo "  waiting for $PTAG to be published (attempt $i of 40)"
+              done
+              [ -n "$PACKED" ] || { echo "FAIL: dispatched the payload pack for $PTAG and it never published a manifest within 10 minutes; nothing was built from a payload that does not exist"; exit 1; }
+              echo "packed $PACKED carrying the live build $LIVE"
+              PAYLOAD="$PACKED"
+            fi
             echo "dispatching $WF at $NEXT (versionCode $VCODE) from payload $PAYLOAD"
             gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
               -f payload_tag="$PAYLOAD" -f tag="lucid-android-v$NEXT" -f version="$NEXT" -f version_code="$VCODE" -f publish=true
