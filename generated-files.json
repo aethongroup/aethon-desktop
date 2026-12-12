@@ -1,0 +1,30 @@
+{
+  "_why": "Every file a build or stamp step writes is declared here, with the sources it is built from and the command that builds it. tools/ci/generated-files.py regenerates each one in a scratch copy of the tree and fails when the committed file differs - a hand edit is caught at commit time, and a copy whose source moved is caught before it ships. Files may instead carry the same declaration inline as `generated: source=<paths> command=<command>` in their first lines; this file is for the ones already shipping, which must not be edited to carry a marker.",
+  "generated": [
+    {
+      "file": "cortex/desk-src/build/installer-check.nsh",
+      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "command": "node tools/release/sync-installer-check.mjs"
+    },
+    {
+      "file": "forge-desk-src/build/installer-check.nsh",
+      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "command": "node tools/release/sync-installer-check.mjs"
+    },
+    {
+      "file": "lucid-desk-src/build/installer-check.nsh",
+      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "command": "node tools/release/sync-installer-check.mjs"
+    },
+    {
+      "file": "prism/desk-src/build/installer-check.nsh",
+      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "command": "node tools/release/sync-installer-check.mjs"
+    },
+    {
+      "file": "sentrix-desk-src/build/installer-check.nsh",
+      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "command": "node tools/release/sync-installer-check.mjs"
+    }
+  ]
+}

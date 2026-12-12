@@ -1670,6 +1670,30 @@ jobs:
       - name: The document's own row answers, and a row it lacks is could-not-run
         run: bash tools/release/latest-version.sh --self-test
 
+  generated-files:
+    name: A generated file matches the sources it is generated from
+    # Two failures on 2026-12-12 that passed every check the fleet had: a lane put its work into
+    # app/app.html, which build.mjs overwrites from src/app.js on the next build; and another lane
+    # hand-wrote a build id into index.html and VERSION and compared the two hand-written values, so
+    # the check could not fail. This walks the declared generated files, regenerates each in a scratch
+    # copy, and fails on any difference, naming the file and the bytes.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Both directions go red - a hand-edited output, and a source that moved
+        if: always()
+        run: python3 tools/ci/generated-files.py --self-test
+      - name: Every declared generated file matches its sources
+        run: python3 tools/ci/generated-files.py
+
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
     # The property no diff can trigger: on 2026-12-11 the hygiene workflow split in two and two readers
