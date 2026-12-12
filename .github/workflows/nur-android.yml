@@ -688,19 +688,23 @@ jobs:
           fi
           test -s /tmp/new-perms.txt || { echo "FAIL: the permission dump is empty, so this row read nothing"; exit 1; }
           echo "permissions in this build: $(grep -c "uses-permission" /tmp/new-perms.txt || true)"
-          # This loop used to demand these four, with the comment "the adhan depends on these three".
-          # That was true of the product that played the adhan from a background service on a schedule.
-          # It is not the product any more: the adhan plays in the page, so there is no notification to
-          # post, no alarm to set, no boot to be told about and no foreground service to keep alive.
-          # The check is inverted rather than deleted, because the same gate that must not lose a
-          # permission must also not quietly bring back a background path the product decided against.
+          # This loop used to demand four permissions, with the comment "the adhan depends on these
+          # three". That was true of the product that played the adhan from a background service on a
+          # schedule, and it is not the product any more: the adhan plays in the page.
+          # FOREGROUND_SERVICE_MEDIA_PLAYBACK has since come back, by the owner's decision on 2026-12-12:
+          # playback and the adhan are different features, and a player without the mediaPlayback type
+          # permission stops when the screen locks - which is carry-on playback and the sleep timer, both
+          # asked for by name. So it is out of this list. The other three stay: nothing of ours posts a
+          # notification, sets an alarm, or starts itself at boot. A gate that forbids what the product
+          # now needs, with a comment saying it was removed on purpose, is a check that has outlived its
+          # reason - and this one had.
           for P in android.permission.POST_NOTIFICATIONS android.permission.SCHEDULE_EXACT_ALARM \
-                   android.permission.RECEIVE_BOOT_COMPLETED android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
+                   android.permission.RECEIVE_BOOT_COMPLETED; do
             if grep -q "name='$P'" /tmp/new-perms.txt; then
               echo "FAIL: this build declares $P, which Nur removed on purpose - the adhan plays in the page and needs no background path"; cat /tmp/new-perms.txt; exit 1
             fi
           done
-          echo "PASS: none of the four background permissions is declared"
+          echo "PASS: none of the three background permissions is declared (FOREGROUND_SERVICE_MEDIA_PLAYBACK is back on purpose, see .github/android-permissions/nur.txt)"
           # And the components those permissions existed for: a service that plays the adhan, or a
           # receiver that wakes the app to schedule it. Read from the built APK's manifest, not from the
           # source tree, because the merge is what ships.

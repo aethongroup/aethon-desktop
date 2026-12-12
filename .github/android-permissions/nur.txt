@@ -12,6 +12,31 @@
 # RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE and the DYNAMIC_RECEIVER permission are library-merged; the app asks for the rest itself.
 # 2026-12-11: ACCESS_COARSE_LOCATION added for the prayer screen. The timezone names the city first, with no
 #   permission; a coarse fix is asked for only when the zone names none, and only on that screen.
+# 2026-12-12: the drift row stopped the 1.0.7 build because 32fe6f5d removed six permissions together
+#   ("no boot receiver, no alarms, no foreground service, no notification") when the adhan moved into the
+#   page, and the installed 1.0.6 still declares them. The product decided them one at a time, because
+#   playback and the adhan are different features:
+#   FOREGROUND_SERVICE - back (added d4097123, removed 32fe6f5d, back 2026-12-12): the playback exception to
+#     "nothing of ours idles in the background". It exists only while audio is playing, it is started by the
+#     user pressing play, and it stops when playback stops. Without it a player dies when the screen locks,
+#     and carry-on playback and the sleep timer are features he asked for by name.
+#   FOREGROUND_SERVICE_MEDIA_PLAYBACK - back (same commits, same decision): the type permission for a
+#     mediaPlayback service. Android 14+ requires the type and this permission together, and its runtime
+#     prerequisites are none (developer.android.com/develop/background-work/services/fgs/service-types,
+#     read 2026-12-12).
+#   WAKE_LOCK - back (same commits, same decision): playback with the screen off is the only thing that
+#     holds it, and it is released when playback stops.
+#   POST_NOTIFICATIONS - stays out (removed 32fe6f5d, stays out 2026-12-12): nothing of ours appears in the
+#     shade. Android does not require this permission to launch a foreground service, and notifications
+#     related to media sessions are exempt from it on Android 13+ (developer.android.com/develop/ui/views/
+#     notifications/notification-permission, read 2026-12-12), so a media-session notification still shows
+#     while audio plays. A plain foreground-service notification would not be exempt, which is why the one
+#     notification this app may ever post has to be the media session's.
+#   RECEIVE_BOOT_COMPLETED - stays out (removed 32fe6f5d, stays out 2026-12-12): nothing of ours starts
+#     itself at boot.
+#   SCHEDULE_EXACT_ALARM - stays out (removed 32fe6f5d, stays out 2026-12-12): the sleep timer is a timer in
+#     the page while the app is alive, cleared when playback pauses or the story is left. Exact alarms are
+#     for firing when nothing of ours is running, which is the shape the rule forbids.
 # package: com.aethon.nur
 
 android.permission.ACCESS_COARSE_LOCATION

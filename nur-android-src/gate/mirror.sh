@@ -151,10 +151,10 @@ fi
 # 980, not 925: the 13 Yusuf acts (nur-web v223) added 55 verses, so the stories recite 980 and the
 # 925 payload fails this script's own verse check with 55 verses named - a red at this step whatever
 # the emulator gate does. The 980 payload is release nur-audio-980-v1: 980 files, 141.1 MB of audio,
-# tarball 148,684,800 bytes sha256 d0e8fe4db24c4d52f609ff5a5b0f5e009e3f7b2c200ad9ae00fb012f8974dcc2,
+# tarball 148,684,800 bytes sha256 4fc421a0032a1ce537cd411eb19562022cde5ee27d485fe1be29c04876ba1594 (reproducible: built twice from fresh downloads with --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner and both builds hashed the same),
 # verified row by row against audio-manifest-64k.tsv before it was published. Members sit at the tar's
 # top level, so the unpack below lands them at audio/<verse>.mp3.
-AUDIO_RELEASE=${NUR_AUDIO_RELEASE:-nur-audio-980-v1}
+AUDIO_RELEASE=${NUR_AUDIO_RELEASE:-nur-audio-980-v2}
 AUDIO_TARBALL=nur-audio-980-64kbps.tar
 AUDIO_MANIFEST=audio-manifest-64k.tsv
 AUDIO_DIR=/tmp/nur-audio-release
