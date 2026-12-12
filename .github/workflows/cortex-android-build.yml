@@ -565,10 +565,28 @@ jobs:
           # whatever the version name says.
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/$NAME"
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/$NAME"
+          # --target "$GITHUB_SHA", not main. On 12 Dec this read --target main and the tag came out on
+          # a commit that landed while the run was in flight (737e6086) rather than the one the APK was
+          # built from (c667c0876), so the tag named a tree nobody built. A tag is the evidence of which
+          # source made the artifact; a moving target makes it evidence of when someone pressed publish.
           gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target main \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CORTEX$( [ "$EDITION" = full ] && echo ' Full') Android $VERSION" --notes-file /tmp/notes.md
           echo "published $TAG with $NAME"
+      - name: The tag names the commit the APK was built from
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
+          GOT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          echo "tag $TAG names $GOT; this run built from $GITHUB_SHA"
+          [ "$GOT" = "$GITHUB_SHA" ] || { echo "FAIL: $TAG names $GOT and the APK was built from $GITHUB_SHA, so the tag points at source nobody built"; exit 1; }
+          N=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | tr '\n' ' ')
+          case "$N" in *"$NAME"*) ;; *) echo "FAIL: the published release does not carry $NAME (carries: $N)"; exit 1 ;; esac
+          case "$N" in *"$NAME.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
+          echo "PASS: $TAG names the commit the artifact was built from and carries $NAME and its digest"
 
       - name: Ask the download feed to rebuild
         shell: bash

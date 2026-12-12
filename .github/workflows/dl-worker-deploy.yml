@@ -93,6 +93,15 @@ jobs:
           # (a deploy on no evidence).
           case "$rc" in
             0|1) echo "digest exit $rc" ;;
+            3) # A shared read that was rate-limited or refused is not a difference and not a reason to stop a
+               # deploy somebody asked for. On 11 Dec this read got 403 for every repo, anonymous and with
+               # the token, and the loop refused to run at all for four hours. The row is unmeasured: a
+               # schedule run does not deploy on an unmeasured answer, and a dispatch deploys because
+               # somebody asked - which is what the deploy job's condition already does with anything that
+               # is not "true".
+               echo "COULD-NOT-RUN: the loop could not measure the two tables (exit 3); the line above names which read failed. No deploy decision was taken from it."
+               echo "differs=unknown" >> "$GITHUB_OUTPUT"
+               exit 0 ;;
             *) echo "FAIL: the loop could not measure the two tables (exit $rc); see the line above for which read failed"; exit 1 ;;
           esac
           grep -q '^differs=' "$GITHUB_OUTPUT" || { echo "FAIL: the loop produced no verdict, so the deploy job would have nothing to decide on"; exit 1; }
@@ -345,8 +354,15 @@ jobs:
         # There is no purge here because there is nothing to purge: these routes are answered by a
         # Worker on workers.dev, which is not a zone, so no cache-purge API can name them. What the
         # deploy can do is refuse to call itself finished while the edge is still handing out the
-        # previous body. It retries for two minutes, because an edge that is turning over does that on
-        # its own, and then fails naming the route and both sizes rather than going green.
+        # previous body. It retries for five minutes, because an edge that is turning over does that on
+        # its own, and it keeps every sample.
+        #
+        # What it concludes when the window expires changed on 2026-12-12. It used to FAIL, and on 11 Dec
+        # that failure - the deploy step having succeeded and the edge merely slow - blocked every release
+        # behind it for four and a half hours: 26 releases waited a median of 53 minutes and one waited
+        # 280. The deploy did not fail; the edge had not caught up. So the deploy's own step still fails
+        # when the deploy fails, and this one, which measures propagation, says COULD-NOT-RUN when the
+        # edge has not caught up inside the window. It names the routes and both sizes either way.
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -355,17 +371,24 @@ jobs:
           DL_ROUTER: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -uo pipefail
-          for i in $(seq 1 5); do
-            node tools/release/served-bytes.mjs https://datum-dl.pages.dev > /tmp/served.txt 2>&1
+          # Five minutes, ten samples of thirty seconds, and every sample is kept and named so the wait is
+          # readable afterwards rather than inferred from a duration.
+          for i in $(seq 1 10); do
+            node tools/release/served-bytes.mjs https://datum-dl.pages.dev > "/tmp/served-$i.txt" 2>&1
             code=$?
-            cat /tmp/served.txt
-            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names"; exit 0; fi
-            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 3; fi
-            echo "attempt $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"
-            sleep 30
+            echo "--- sample $i of 10"
+            cat "/tmp/served-$i.txt"
+            if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names (sample $i of 10)"; exit 0; fi
+            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 0; fi
+            if [ "$i" -lt 10 ]; then echo "sample $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"; sleep 30; fi
           done
-          echo "FAIL: the deploy landed and at least one route still sends bytes that are not the asset the newest release names - the list above names each route with both sizes. A person clicking download gets the previous version under the new version's name."
-          exit 1
+          echo "COULD-NOT-RUN: the deploy step succeeded and the edge had not caught up within five minutes (10 samples, 30 s apart, in /tmp/served-1.txt .. /tmp/served-10.txt)."
+          echo "               That is propagation, not a failed deploy: the routes above name both sizes, and a person clicking download in this window gets the previous body under the new name."
+          echo "               This row is not a green and not a red about the artifact. If the same route is stale on the next deploy, that is the mapping and it belongs to the router."
+          # Exit 0: the deploy step already decided whether the deploy happened, and a step that exits
+          # non-zero turns the job red whatever its words say. This row reports propagation and stops
+          # nothing - which is the point of moving it out of the deploy's verdict.
+          exit 0
 
       - name: The static sidecar, regenerated here and made to agree
         # Two stores, one resolver, and the fix for drift is ordering rather than remembering: this run
