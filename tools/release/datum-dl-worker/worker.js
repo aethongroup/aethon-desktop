@@ -73,7 +73,13 @@ var PRODUCTS = {
   // CORTEX full is a published Android build that is not the default. It gets a route so the
   // file is reachable and its tag validates, and it is hidden so it never becomes a second
   // button on the download page: reachable and unadvertised.
-  "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true }
+  "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true },
+  // FERRY is the phone-to-phone transfer app, and it is not on the site: the owner's rule is that it
+  // does not appear on the company site, so the route is hidden and reachable only by the app's own
+  // update check. Two tag families because its first published release is ferry-v<content hash>
+  // rather than ferry-android-v<semver>: FERRY versions are content hashes, not versions, and an
+  // install in the wild asks with the family it was published under.
+  ferry: { desk: null, mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
 };
 
 // The product is IDENT, and that is the name every list shows: its releases already say so
