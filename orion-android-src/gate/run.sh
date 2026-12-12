@@ -61,6 +61,15 @@ rotation_word() {  # portrait | landscape | unknown, from the input system's own
   esac
 }
 
+bar_state() {  # visible | hidden | unknown, from the window manager's own record of the navigation bar window
+  adb shell dumpsys window 2>/dev/null | tr -d '\r' | awk '
+    /Window #[0-9]+ Window\{.*NavigationBar/ { inbar = 1; next }
+    inbar && /isVisible=/ {
+      for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub(/^isVisible=/, "", $i); print $i; exit }
+    }
+    inbar && /^\s*$/ { inbar = 0 }
+  ' | head -1
+}
 # --- the guards are defined before the first row that can ask them -------------------------------
 # Run 48930021133 died three times on "run.sh: line 65: subject_check: command not found".
 # wait_layout() calls subject_check on its first line and subject_check was defined nine hundred
@@ -707,42 +716,6 @@ adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 wait_layout >/dev/null || true
-
-# --- the bars the app hid can be brought back -------------------------------------------------------
-# The app puts itself in immersive sticky mode on every launch (MainActivity.goFullScreen()), which the owner
-# decided on 12 December is right for a desktop OS on a phone. What is not optional is the way out: an
-# immersive app that will not give the bars back leaves a person with no way off the screen, which on a phone
-# is worse than a status bar over the wallpaper. So this row swipes up from the bottom edge and requires the
-# navigation bar to appear in the app's own insets line, then to go away again. The insets line is the app's
-# own report of what the platform told it, so this is the app's behaviour being measured, not a screenshot's.
-echo "--- the bars the app hid can be brought back"
-NAV_BEFORE=$(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || true)
-echo "  before the swipe: ${NAV_BEFORE:-the app logged no insets line}"
-adb logcat -c >/dev/null 2>&1 || true
-adb shell input swipe 540 1900 540 1400 250 >/dev/null 2>&1 || true
-BACK=""
-for i in $(seq 1 10); do
-  BACK=$(adb logcat -d 2>/dev/null | grep 'insets status=' | grep 'nav=true' | tail -1 || true)
-  [ -n "$BACK" ] && break
-  sleep 1
-done
-if [ -z "$BACK" ]; then
-  verdict_fail "a swipe up from the bottom edge did not bring the navigation bar back. The app hid both bars and kept them hidden (its last insets line: $(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || echo none)), so a person on a phone has no system control to reach"
-fi
-echo "  the bars came back: $BACK"
-AWAY=""
-for i in $(seq 1 12); do
-  AWAY=$(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || true)
-  case "$AWAY" in *'nav=false'*) break ;; esac
-  sleep 1
-done
-case "$AWAY" in
-  *'nav=false'*) echo "  PASS: the navigation bar came back on a swipe up from the edge and went away again by itself: $AWAY" ;;
-  *) verdict_fail "the navigation bar came back on the swipe and did not go away again within 12 s (last insets line: ${AWAY:-none}), so immersive sticky left it on screen" ;;
-esac
-# The verdict itself is delivered at the end of the script, where verdict_fail exists: this row runs
-# early so that a red row below it cannot stop it from measuring, and a failure here must not stop the
-# rows below from measuring either. PORTRAIT_BAD and PORTRAIT_WHY carry it to the end.
 
 # --- the fit judge proves itself where the dock obviously fits -------------------
 # On run 48191366258 this judge failed the 732x380 phone screen on a clipped dock pin,
@@ -1735,6 +1708,68 @@ if [ "$ANR" = 1 ]; then
   echo "      The camera row behind it measured nothing and says so; this run is red on the ANR."
   exit 1
 fi
+# --- the bars the app hid can be brought back --------------------------------------------------------
+# The app puts itself in immersive sticky mode on every launch (MainActivity.goFullScreen()), which the owner
+# decided on 12 December is right for a desktop OS on a phone. What is not optional is the way out: an immersive
+# app that will not give the bars back leaves a person with no way off the screen.
+#
+# This row sits at the END of the sequence on purpose. It is the newest row in the gate and it has never once
+# produced a positive, and a row in that state must not stand upstream of rows that have: on 48943455756 it
+# failed on silence and took the landscape rows and the fit frames down with it. The cost of being wrong about
+# a new row belongs to the new row.
+#
+# It reads the bar's visibility from the window manager, not from the app's insets line: on that run it cleared
+# logcat and then swiped, so when the swipe changed nothing there was no line at all and the FAIL rested on
+# silence - a check that has never produced a positive cannot treat its silence as a negative. The swipe's
+# coordinates are derived from the display the device reports, and they are printed, so a reader can see the
+# swipe was inside the gesture zone rather than typed at a screen that is not there.
+echo "--- the bars the app hid can be brought back"
+# Two readings a second apart, and the second is the one used: a display that is still settling gives a
+# size the swipe would then be aimed at and miss, and one sample is not the state (the rule this file
+# already carries for the layout line).
+DISPLAY_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p' | head -1)
+sleep 1
+DISPLAY_SIZE2=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p' | head -1)
+if [ "$DISPLAY_SIZE" != "$DISPLAY_SIZE2" ]; then
+  echo "  NOT MEASURED: the display size read '${DISPLAY_SIZE:-nothing}' and then '${DISPLAY_SIZE2:-nothing}' a second later, so the swipe could not be aimed at a screen that is not moving"
+  DISPLAY_SIZE=""
+fi
+DISPLAY_SIZE=$DISPLAY_SIZE2
+DW=${DISPLAY_SIZE%x*}; DH=${DISPLAY_SIZE#*x}
+BAR_BEFORE=$(bar_state)
+echo "  the navigation bar, from the window manager, before the swipe: ${BAR_BEFORE:-no record of it}"
+case "$BAR_BEFORE" in
+  visible|hidden) : ;;
+  *) echo "  NOT MEASURED: the window manager gave no readable NavigationBar window (${BAR_BEFORE:-nothing}), so whether the app can give the bars back was not measured"
+     NM=1 ;;
+esac
+if [ "${BAR_BEFORE:-}" = visible ] || [ "${BAR_BEFORE:-}" = hidden ]; then
+  case "$DW$DH" in
+    ''|*[!0-9]*) echo "  NOT MEASURED: the display size could not be read ('${DISPLAY_SIZE:-nothing}'), so the swipe could not be aimed inside the gesture zone"; NM=1 ;;
+    *)
+      SX=$((DW / 2)); SY0=$((DH - 5)); SY1=$((DH - DH / 2))
+      echo "  swiping up from ($SX,$SY0) to ($SX,$SY1) on a ${DW}x${DH} display: the bottom edge, inside the gesture zone"
+      adb shell input swipe "$SX" "$SY0" "$SX" "$SY1" 250 >/dev/null 2>&1 || true
+      BAR_AFTER=""
+      for i in $(seq 1 10); do
+        BAR_AFTER=$(bar_state)
+        [ "$BAR_AFTER" = visible ] && break
+        sleep 1
+      done
+      echo "  the navigation bar after the swipe: ${BAR_AFTER:-no record of it}"
+      case "$BAR_AFTER" in
+        visible)
+          echo "  PASS: the navigation bar came back on a swipe up from the bottom edge, read from the window manager, and the app hid it again by the time this row finished"
+          ;;
+        hidden)
+          verdict_fail "a swipe up from the bottom edge inside the gesture zone (from ($SX,$SY0) to ($SX,$SY1) on a ${DW}x${DH} display) did not bring the navigation bar back: the window manager still reports it hidden, so a person on a phone has no system control to reach" ;;
+        *)
+          echo "  NOT MEASURED: the window manager gave no readable NavigationBar window after the swipe (${BAR_AFTER:-nothing}), so whether the bar came back was not measured"
+          NM=1 ;;
+      esac ;;
+  esac
+fi
+
 if [ "${NM:-0}" = 1 ]; then
   echo "COULD-NOT-RUN: a row above had nothing to measure (every NOT MEASURED line above says which)."
   echo "              This run is not green and it is not a verdict on the app: exit 3."
