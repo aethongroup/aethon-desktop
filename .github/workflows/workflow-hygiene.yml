@@ -1670,6 +1670,30 @@ jobs:
       - name: The document's own row answers, and a row it lacks is could-not-run
         run: bash tools/release/latest-version.sh --self-test
 
+  dispatch-permission:
+    name: 'A dispatch declares actions: write, and a refusal reads as could-not-measure'
+    # Two products lost their feed rebuild to "HTTP 403: Resource not accessible by integration" while the
+    # workflow declared only contents: write - and the refusal was dressed as a wrong release, so the
+    # reader went looking at the release. A dispatch is a literal string in the file, which is why this is
+    # a rule where declared-versus-used is not; and at runtime a refused dispatch is could-not-measure,
+    # in the API's own words, because nothing about the payload was judged.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: A dispatch on the repository token without the scope is red, a PAT dispatch is not
+        if: always()
+        run: python3 tools/ci/lint-dispatch-permission.py --self-test
+      - name: 'Every dispatch is covered by actions: write or uses a token of its own'
+        run: python3 tools/ci/lint-dispatch-permission.py
+      - name: A refused dispatch exits 3 naming the permission, and a server error is a failure
+        if: always()
+        run: bash tools/release/ask-router-deploy.sh --self-test
+
   workflow-permissions:
     name: Every workflow declares the token permissions it needs
     # The repository default was `write` until 2026-12-12, so every workflow ran with a token that could

@@ -106,6 +106,9 @@ rule "release-notes self-test" bash gate-common/release-notes.sh --self-test
 rule "latest-version self-test" bash tools/release/latest-version.sh --self-test
 rule "generated-files self-test" python3 tools/ci/generated-files.py --self-test
 rule "workflow-permissions self-test" python3 tools/ci/lint-workflow-permissions.py --self-test
+rule "dispatch-permission self-test" python3 tools/ci/lint-dispatch-permission.py --self-test
+rule "dispatch-permission" python3 tools/ci/lint-dispatch-permission.py
+rule "ask-router-deploy self-test" bash tools/release/ask-router-deploy.sh --self-test
 rule "workflow-permissions" python3 tools/ci/lint-workflow-permissions.py
 rule "generated-files" python3 tools/ci/generated-files.py
 rule "stamp-scan self-test" node tools/release/stamp-scan.mjs --self-test

@@ -530,5 +530,21 @@ jobs:
           # This job never checks the repository out, so tools/release/ask-feed-rebuild.sh is not on
           # the runner: the shell would say "No such file or directory" and the feed would stay a
           # version behind a green run. The dispatch is one command, so it is written out here.
-          gh workflow run downloads-page.yml --repo "${{ github.repository }}"
-          echo "download feed rebuild dispatched"
+          # A refused dispatch is not a failed build. "HTTP 403: Resource not accessible by integration"
+          # means the token lacks actions: write - a permission the run never had - and dressing that as a
+          # wrong release sends the reader to look at the release instead of at the permissions block.
+          if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
+            printf '%s\n' "$out" | grep . || true
+            echo "download feed rebuild dispatched"
+            exit 0
+          fi
+          case "$out" in
+            *"not accessible by integration"*)
+              echo "COULD-NOT-MEASURE: the download feed rebuild was refused, not dispatched - the token lacks actions: write. Nothing about this release was judged by it. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+              exit 3 ;;
+            *"rate limit"*)
+              echo "COULD-NOT-MEASURE: the download feed rebuild could not be dispatched because the API refused it on a rate limit, so the allowance is spent rather than anything about the release being wrong. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+              exit 3 ;;
+          esac
+          echo "FAIL: the download feed rebuild could not be dispatched, so the feed stays a version behind this release. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+          exit 1
