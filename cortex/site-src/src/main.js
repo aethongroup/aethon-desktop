@@ -130,6 +130,10 @@ async function boot() {
   initShell();
   initLauncher();
   later(() => { initNotifs(); initShade(); initShare(); });
+  // After the app has painted and after the notification shade exists: the app asks for its own update
+  // once, silently, and only says something when there is a newer build. Nothing on screen changes until
+  // then, and the About card keeps its manual check.
+  later(() => { import('./update-launch.js').then(m => m.checkForUpdateAtLaunch()).catch(() => {}); });
   initLabelFit();
   const refreshApps = async () => { await loadNativeApps(); document.dispatchEvent(new CustomEvent('omni:nativeapps')); };
   window.addEventListener('omni-apps-changed', refreshApps);
