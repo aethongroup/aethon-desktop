@@ -225,7 +225,20 @@ jobs:
             # "carries forge-v1964d28 and the tree's own bytes derive v1964d28" - two names for one id, read
             # as a disagreement, in the one message that decides whether a release proceeds. The prefix is
             # stripped here and only here. A real mismatch still differs, so the guard still fires.
-            CARRIED=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js" || true)
+            # The reader's own exit code is carried, not flattened. `|| true` made a failed read and a tree
+            # that was never stamped the same empty string, and the guard below only compares a value it has -
+            # so the one case that matters (this tree carries an id the site does not serve) could be skipped
+            # by a read that never happened. 3 is could-not-measure and is carried; any other failure is named
+            # in the log rather than dropped, because a tree that legitimately carries no id reads the same.
+            CARRIED_RC=0
+            CARRIED=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js" 2>/tmp/carried.err) || CARRIED_RC=$?
+            if [ "$CARRIED_RC" = 3 ]; then
+              echo "COULD-NOT-RUN: the carried build id in $WEBDIR/sw.js could not be read ($(tail -1 /tmp/carried.err 2>/dev/null)), so whether this tree was restamped was not measured"
+              exit 3
+            fi
+            if [ "$CARRIED_RC" != 0 ]; then
+              echo "note: reading the carried build id from $WEBDIR/sw.js returned $CARRIED_RC ($(tail -1 /tmp/carried.err 2>/dev/null)); a tree that carries no id reads the same as a read that failed, and the guard below only compares a value it has"
+            fi
             CARRIED=$(printf '%s' "$CARRIED" | sed -E 's/^[A-Za-z0-9_]+-//')
             echo "live site build at pack time: $LIVE; the tree's own bytes derive $REPO; its sw.js carries ${CARRIED:-nothing}"
             STAMPED=$(jq -r --arg p "$PRODUCT" '.[$p].web.build.stamped_in_tree // false' tools/release/products.json)
