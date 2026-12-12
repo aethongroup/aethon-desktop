@@ -10,6 +10,23 @@ name: Desktop release
 #
 #   uses: ./.github/workflows/desktop-release.yml
 #   with: { product: ORION, slug: orion, app_id: com.aethon.orion, ... }
+#
+# Three things about tags and drafts that each cost an hour to learn, written here because the next
+# person will hit them in the same order:
+#
+#   1. A tag may move freely until the first asset is attached to its release, and never after.
+#      While the release is an empty draft the tag is only a pointer at the tree the build will ship,
+#      so it is honest to re-point it when main moves between the dispatch and the build. The moment
+#      a file is on the release the tag is a promise about bytes, and moving it is a lie.
+#
+#   2. A draft release is findable through `gh release view <tag>` and NOT through the REST endpoint
+#      /releases/tags/<tag>, which answers 404 for a draft even when the tag ref exists. A lane that
+#      hand-rolls the REST call sees 404, concludes the draft is missing, and creates a second one
+#      under the same tag. Use gh release view, which resolves drafts.
+#
+#   3. A run's age is not a defect. A red run dispatched from a ref older than the fix is both
+#      "already fixed on main" and "broken in the artifact" at the same moment; check the run's
+#      head_sha against main before believing a fix did not land.
 
 on:
   workflow_dispatch:
@@ -49,7 +66,7 @@ on:
         default: ''
         type: string
       icon:
-        description: Path to a 1024 px icon in the repo
+        description: 'PNG at 1024. One input for every platform: it clears the 512 floor macOS wants and the 256 floor Windows wants, and electron-builder derives the .ico from it. It cannot be an .ico - assemble.mjs copies this file into build/icon.png and the app itself loads it (main.js sets the window icon from it, splash.html shows it with a relative img src), so an .ico here is an ICO wearing a .png name and every leg loses its mark.'
         required: true
         type: string
       fetcher:
@@ -107,6 +124,7 @@ on:
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
       icon: { required: true, type: string }
+      # The Windows installer's own icon resource. The .ico cannot go in `icon`: the app loads that
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
@@ -245,6 +263,7 @@ jobs:
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
           # The address handed on is the one the fetcher read, not the argument: a package that records a
           # moving alias as the place it came from names something that may never have served these bytes.
+          python3 tools/release/icon-png-check.py "$ICON"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
@@ -467,6 +486,7 @@ jobs:
             || DEPLOYED_AT=unknown
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
           echo "package records its origin as ${FETCHED_FROM:-$SITE}"
+          python3 tools/release/icon-png-check.py "$ICON"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
@@ -661,6 +681,11 @@ jobs:
             || DEPLOYED_AT=unknown
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
           echo "package records its origin as ${FETCHED_FROM:-$SITE}"
+          # One PNG serves every platform, and this keeps it a PNG: assemble copies the input into
+          # build/icon.png and the app loads it, so an .ico there costs the window and the splash their
+          # mark and dies in electron-builder with "must be at least 512x512" on macOS and "256x256" on
+          # Windows - both of which ORION 0.5.4 did on 12 December.
+          python3 tools/release/icon-png-check.py "$ICON"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
@@ -921,15 +946,23 @@ jobs:
           # different number.
           body_shell=$(bash gate-common/release-notes.sh body-shell "$TAG")
           [ -n "$body_shell" ] || { echo "FAIL: $TAG's body names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; }
-          site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
-            echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
-            exit 1; }
-          [ "$body_shell" = "$site_shell" ] || {
-            echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
-            echo "      A release whose shell the site does not serve hands people a page that does not match"
-            echo "      the app it came in. $TAG stays a draft."
-            exit 1; }
-          echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          # A product that carries its own page has no site to be held to. FERRY is that product: it
+          # runs a server on the phone and serves the page it ships, so the shell in the package is the
+          # committed one and the build already proved it byte for byte. Saying "cannot be measured" and
+          # leaving the release a draft would be a check that cannot pass for a product that is correct.
+          if [ -z "${SITE:-}" ]; then
+            echo "this product carries its own page: no site to compare the body against, and the package's shell was proved in the build"
+          else
+            site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
+              echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
+              exit 1; }
+            [ "$body_shell" = "$site_shell" ] || {
+              echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+              echo "      A release whose shell the site does not serve hands people a page that does not match"
+              echo "      the app it came in. $TAG stays a draft."
+              exit 1; }
+            echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          fi
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
