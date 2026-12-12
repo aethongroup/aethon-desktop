@@ -32,5 +32,9 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check itself, before it is trusted against the live page
+        # The rules this check applies are only worth the cases that prove them: an executable script whose
+        # hash is missing must be caught, and a JSON data block must NOT be, because the browser never runs it.
+        run: python3 tools/sentrix-console-verify.py --self-test
       - name: Served script hash must match the CSP hash
         run: python3 tools/sentrix-console-verify.py
