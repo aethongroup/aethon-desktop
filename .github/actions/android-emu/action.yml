@@ -310,4 +310,81 @@ runs:
           # runs (48323642724, 48323524520) and the script-lines lint on 301f2cbb and 8c9a1222.
           if [ "${{ inputs['api-level'] }}" = "34" ]; then echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)."; fi
           bash tools/release/gate/device-setup.sh
+          # The gate window's own logcat, started here and left running: every line this guest logs
+          # between now and the emulator being torn down is in the file the next step reads. It is
+          # started on its own line because reactivecircus runs each line as its own sh -c, so a
+          # capture started inline with the gate would stop when the gate did.
+          ( adb logcat -v time > /tmp/gate-logcat.txt 2>&1 & ) ; echo "=== logcat capture started: the gate window is recorded in /tmp/gate-logcat.txt"
+          ${{ inputs.script }}
+
+    - name: Whether this machine could measure anything at all
+      # Two things a guest can do that make a gate's rows say nothing about the app, both the machine's
+      # fault and neither of them visible in an exit code:
+      #   - chromium running out of tile memory, which is a renderer that cannot draw, so a row that
+      #     reports something absent from the glass is reporting the machine. Run 48893261073 (Nur) is
+      #     the case: two "tile memory limits exceeded" lines inside the window, and the story and
+      #     player rows had nothing to measure because nothing was drawn.
+      #   - the system killing the app under test inside the window, which leaves the gate asking a dead
+      #     process. Run 48926743958 (ORION) is that case, reason=12 DEPENDENCY DIED.
+      # This step names both from the guest's own log, and asks for one retry with room to draw.
+      if: always()
+      shell: bash
+      env:
+        MEM: ${{ inputs.memory }}
+      run: |
+        set -u
+        LOG=/tmp/gate-logcat.txt
+        if [ ! -s "$LOG" ]; then
+          echo "note: the gate window's logcat was not captured, so whether chromium could draw and whether the app was killed were not recorded"
+          echo "TILE_HITS=0" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        echo "the gate window's logcat: $(wc -l < "$LOG") line(s)"
+        TILE=$(grep -c 'tile memory limits exceeded' "$LOG" 2>/dev/null || true)
+        echo "TILE_HITS=${TILE:-0}" >> "$GITHUB_ENV"
+        # A kill of an app package, by name. The gate's own stop-and-start of the app under test reads
+        # the same way in logcat as a reclaim, so this reports rather than judges: it names which
+        # process died and why, and the reader can tell a restart from the system reclaiming it.
+        KILLS=$(grep -cE 'am_kill : \[[0-9]+,[0-9]+,com\.' "$LOG" 2>/dev/null || true)
+        echo "KILL_HITS=${KILLS:-0}" >> "$GITHUB_ENV"
+        if [ "${KILLS:-0}" -gt 0 ]; then
+          echo "the guest killed an app process ${KILLS} time(s) inside the window:"
+          grep -E 'am_kill : \[[0-9]+,[0-9]+,com\.' "$LOG" | tail -5 | sed 's/^/    /' || true
+        fi
+        if [ "${TILE:-0}" -gt 0 ]; then
+          echo "NOT MEASURED: chromium said 'tile memory limits exceeded' ${TILE} time(s) during this gate."
+          echo "  A renderer out of tile memory does not draw, so any row that reports something absent"
+          echo "  from the glass is reporting this machine, not the app."
+          grep -m3 'tile memory limits exceeded' "$LOG" | sed 's/^/    /' || true
+          R=$(( MEM + 2048 ))
+          if [ "$R" -gt 6144 ]; then R=6144; fi
+          if [ "$R" -le "$MEM" ]; then R=$(( MEM + 1024 )); fi
+          echo "RETRY_NEEDED=true" >> "$GITHUB_ENV"
+          echo "RETRY_MEMORY=$R" >> "$GITHUB_ENV"
+          echo "  one retry is asked for, with $R MB of guest RAM instead of $MEM"
+        fi
+
+    - name: Retry once, with a guest that has room to draw
+      # Only when the step above asked for it. A gate that failed for a reason the machine is not
+      # responsible for is not retried: a second run of the same red spends twelve minutes to learn
+      # nothing. The lever is guest RAM, named in the report above, and it is capped - these runners
+      # have 7 GB and a guest larger than the host is a different failure.
+      if: failure() && env.RETRY_NEEDED == 'true'
+      uses: reactivecircus/android-emulator-runner@v2
+      env:
+        EXPECT_CORES: '4'
+        EXPECT_RAM: ${{ env.RETRY_MEMORY }}
+        EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
+      with:
+        api-level: ${{ inputs['api-level'] }}
+        target: ${{ inputs.target }}
+        arch: x86_64
+        profile: pixel_2
+        cores: 4
+        disable-animations: true
+        emulator-boot-timeout: 240
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ env.RETRY_MEMORY }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
+        script: |
+          echo "=== retry: the first guest could not draw (tile memory limits exceeded); this one has ${{ env.RETRY_MEMORY }} MB instead of ${{ inputs.memory }}"
+          bash tools/release/gate/device-setup.sh
           ${{ inputs.script }}
