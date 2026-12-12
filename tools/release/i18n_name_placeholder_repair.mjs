@@ -89,7 +89,9 @@ function replaceValue(text, key, value, json) {
 
 const sweep = JSON.parse(fs.readFileSync(SWEEP, 'utf8'));
 const seen = new Set();
-if (fs.existsSync(REC)) for (const c of (JSON.parse(fs.readFileSync(REC, 'utf8')).cells || [])) seen.add(c.product + '|' + c.locale + '|' + c.key);
+/* A pending-proof cell was never decided - its forward value came from m2m while the second reader was out of
+   budget - so it is attempted again. Only a written or held cell is done. */
+if (fs.existsSync(REC)) for (const c of (JSON.parse(fs.readFileSync(REC, 'utf8')).cells || [])) if (c.state !== 'pending-proof') seen.add(c.product + '|' + c.locale + '|' + c.key);
 const cells = (sweep.findings || []).filter((f) => f.kind === 'glued-name' && !seen.has(f.product + '|' + f.locale + '|' + f.key))
   .sort((a, b) => (HIGH.test(b.key) ? 1 : 0) - (HIGH.test(a.key) ? 1 : 0));
 const todo = cells.slice(0, LIMIT);
@@ -109,18 +111,22 @@ for (const c of todo) {
   if (fi && fi.error === 'rate_limited') instructDown = true;
   let candTok = fi && !fi.error ? ((fi.results || [])[0] || {}).out : null;
   let forwardFrom = 'instruct';
+  let forwardError = fi && fi.error ? fi.error : null;
   if (!candTok) {
     /* The instruct route can be out of budget while m2m still serves. A forward value from m2m is cheap and
        keeps the cell moving, but it is not a proof and is not written from here: it is recorded as pending
        and proved when the second reader is available again. */
     const fw = await post('/translate', { source: 'en', target: lang, strings: [tsrc] });
+    if (fw && fw.error) forwardError = fw.error;
     if (fw && !fw.error) { candTok = ((fw.results || [])[0] || {}).out || null; forwardFrom = 'm2m'; }
   }
   if (!candTok) {
-    /* Out of budget is not a verdict on the cell: stop the run and say so, rather than spending the rest of
-       it on retries that cannot succeed and recording every cell as unprovable. */
-    if ((fi && fi.error === 'rate_limited') || !candTok) {
-      rows.push({ ...c, state: 'held', why: 'route-budget-exhausted', forward_error: fi && fi.error });
+    /* Out of budget is not a verdict on the cell, and it is also not the same thing as a route that answered
+       nothing for one string. The first version of this stopped the whole batch on an empty answer, which
+       read as "budget exhausted" for a route that was serving. Only a rate_limited from both routes stops
+       the run; an empty answer is one cell's refusal and the batch carries on. */
+    if (fi && fi.error === 'rate_limited' && forwardError === 'rate_limited') {
+      rows.push({ ...c, state: 'held', why: 'route-budget-exhausted', forward_error: forwardError });
       const left = todo.slice(todo.indexOf(c) + 1);
       for (const l of left) rows.push({ ...l, state: 'not-attempted', why: 'route-budget-exhausted' });
       console.log(`  stop  route budget exhausted; ${left.length} cell(s) not attempted`);
@@ -129,12 +135,15 @@ for (const c of todo) {
   }
   if (forwardFrom === 'm2m') { rows.push({ ...c, state: 'pending-proof', why: 'forward from m2m while the instruct route is out of budget; not written until both readers prove it', candidate: restore(candTok, map), tokenized: candTok }); console.log(`  pend  ${c.product}/${c.locale} forward only`); continue; }
   if (!kept(candTok, map)) { rows.push({ ...c, state: 'held', why: 'token-lost-in-translation', candidate: candTok }); console.log(`  held  ${c.product}/${c.locale} token lost`); continue; }
-  const bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [candTok], model: 'llama', max_tokens: 512 });
-  const bm = await post('/translate', { source: lang, target: 'en', strings: [candTok] });
+  /* The token guards the forward direction only. Back-translating the tokenized string asks the route to
+     carry a brace through another language, and m2m drops it often enough that two cells were held for the
+     token rather than for the name. The backs read the restored sentence - the one a person would see - and
+     the name checks then run on the value that would actually be written. */
+  const backIn = restoreNames(candTok, map);
+  const bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [backIn], model: 'llama', max_tokens: 512 });
+  const bm = await post('/translate', { source: lang, target: 'en', strings: [backIn] });
   const biOut = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null;
   const bmOut = bm && !bm.error ? ((bm.results || [])[0] || {}).out : null;
-  if (biOut && !kept(biOut, map)) { rows.push({ ...c, state: 'held', why: 'token-lost-in-back-translation', candidate: candTok }); console.log(`  held  ${c.product}/${c.locale} token lost on the way back`); continue; }
-  if (bmOut && !kept(bmOut, map)) { rows.push({ ...c, state: 'held', why: 'token-lost-in-m2m-back', candidate: candTok }); console.log(`  held  ${c.product}/${c.locale} token lost in m2m back`); continue; }
   const finalValue = restore(candTok, map);
   const v = verdictTwo(c.key, c.locale, { out: finalValue }, {
     instruct: biOut ? { out: restore(biOut, map) } : null,
