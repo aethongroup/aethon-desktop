@@ -100,7 +100,11 @@ jobs:
           python3 tools/release/check-www-refs.py --apk Nour.apk
           bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+            # --target, not the default branch: gh tags the repository's default branch HEAD when it is
+            # not told otherwise, and main can move between the build run and this publish - which is
+            # exactly what happened on 49040354286, where the tag named the publish workflow's own commit
+            # and the APK inside it named the build run's, and the provenance step refused it.
+            gh release create "$TAG" --repo ${{ github.repository }} --target "$BUILD_SHA" --title "نور Android $VERSION" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
