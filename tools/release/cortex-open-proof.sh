@@ -103,11 +103,21 @@ wait_focus() {
   focused_app && return 0
   return 1
 }
-focused_app() { # 0 when this app's activity is the focused window
-  local f
+focused_app() { # 0 when this app is the activity in front
+  local f a
   f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  # mCurrentFocus alone is not the whole answer. On run 48920197648 the app kept logging window insets
+  # after being started again - so it was alive and being told about the window - while mCurrentFocus still
+  # named the launcher ten seconds later. The activity that has resumed is the other half of the fact, and
+  # the two disagreeing is itself worth recording rather than resolving by picking one.
+  a=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|ResumedActivity' | tr -d '\r')
   FOCUS_NOW="${f:-<window list unreadable>}"
-  [ -z "$(judge_focus "$FOCUS_NOW")" ]
+  RESUMED_NOW="${a:-<activity list unreadable>}"
+  [ -z "$(judge_focus "$FOCUS_NOW")" ] && return 0
+  case "$RESUMED_NOW" in
+    *"$PKG/"*) return 0 ;;
+  esac
+  return 1
 }
 
 # --self-test: every refusal above, fired on a planted input, and one good input that must stay green.
@@ -176,9 +186,10 @@ frame_is_blank() { # <png> -> 0 when the frame has range in it
 capture() { # <label>
   local label=$1 f="ev/cortex-$1.png"
   if ! focused_app; then
-    fail "$label: no frame was taken - the app is not the focused window (focus: $FOCUS_NOW)"
+    fail "$label: no frame was taken - the app is neither the focused window nor the resumed activity (focus: $FOCUS_NOW | resumed: $RESUMED_NOW)"
     return 1
   fi
+  echo "    $label: focus=$FOCUS_NOW | resumed=$RESUMED_NOW"
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "$label: the frame could not be captured"; return 1; fi
   frame_is_blank "$f"; local rc=$?
@@ -271,7 +282,7 @@ adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not 
 # The launcher kept focus for at least three seconds after `am start` said the task was brought to the
 # front on run 48918287120. Waited for, with a deadline, rather than slept through and hoped.
 if ! wait_focus 10; then
-  fail "returned: the app did not come back to the front within 10 s of being started again (focus: $FOCUS_NOW)"
+  fail "returned: the app did not come back to the front within 10 s of being started again (focus: $FOCUS_NOW | resumed: $RESUMED_NOW)"
 fi
 echo "    focused window after the return: $FOCUS_NOW"
 PID1=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
