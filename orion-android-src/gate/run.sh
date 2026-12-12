@@ -337,7 +337,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   CRC=0
   CONTRAST_OUT=$(python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --flat "${FLATS[@]}" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM 2>&1) || CRC=$?
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM $RC 2>&1) || CRC=$?
   printf '%s\n' "$CONTRAST_OUT" | sed 's/^/  /'
 
   if [ -n "$RC$RM" ]; then
