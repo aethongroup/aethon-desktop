@@ -892,7 +892,14 @@ async function handleSearch(url) {
     for (const w of want) if (hay.has(w)) return true;
     return false;
   };
-  const take = (items) => { for (const x of items) { if (!x.url || seen.has(x.url) || !relevant(x)) continue; seen.add(x.url); out.push(x); } };
+  /* A sign-in page is never an answer. Both engines answer a blocked or odd query with their own
+     account wall, and one of those reached the chat as a card titled "Sign in to Microsoft 365":
+     the search had run for a real news question, and the login page was offered as the answer. Any
+     result whose address or title is a login prompt is dropped before it can become a card. */
+  const LOGIN_URL = /(accounts\.google\.com|login\.microsoftonline\.com|login\.live\.com|myaccount\.microsoft\.com|appleid\.apple\.com|login\.yahoo\.com)|(\/|\b)(login|signin|sign-in|sign_in|auth|oauth|sso)(\/|\b|$)/i;
+  const LOGIN_TITLE = /(sign in|sign-in|sign into|log in|log-in|تسجيل الدخول|دخول الحساب)/i;
+  const isLoginPage = (x) => LOGIN_URL.test(String(x.url || '')) || LOGIN_TITLE.test(String(x.title || ''));
+  const take = (items) => { for (const x of items) { if (!x.url || seen.has(x.url) || isLoginPage(x) || !relevant(x)) continue; seen.add(x.url); out.push(x); } };
   for (const src of [srcDuck, srcNews, srcWiki, srcBing]) {
     if (out.length >= 6) break;
     try { take(await src(terms, ar)); } catch (e) {}
