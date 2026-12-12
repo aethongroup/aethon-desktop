@@ -57,6 +57,11 @@ env:
 
 jobs:
   resolve:
+    # A release event fires for every product's tags, and on 12 December this workflow answered a
+    # forge-desktop-v1.0.39 tag by resolving and then skipping every job. Scope the listener to its own
+    # product's tags: a listener that answers the wrong product's release will one day do something
+    # worse than nothing.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'prism-') }}
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.r.outputs.go }}
