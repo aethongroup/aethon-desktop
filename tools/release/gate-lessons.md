@@ -25,6 +25,31 @@ question nobody asked, and answers it confidently, which is worse than not answe
 reads something owes three outcomes: it was there, it was not there, and the reading itself failed - and
 the third must never be spelled as the second.
 
+## A close path that ran on an empty set closed three real defects
+
+The red receipt files one issue per file a failing check names. On 2026-12-12, run 48902916362, its
+first run in CI, it read the run's log archive with `gh run view --log-failed`, which only answers for
+a COMPLETED run - and this reporter runs inside the run it reports on, so that run can never be complete
+while it reads. It got nothing. It extracted no file. And then, because the file set was empty, its close
+path ran over every open receipt and closed the three it had just filed, each with a comment saying the
+run no longer named that file. Three defects that were still red were marked fixed by a reporter that
+could not read the thing it was reporting on.
+
+That is the failure mode of every status system, and it is not a bug in one line of shell: the read
+failed, the empty set read as "nothing wrong", and the silence looked like health. A close path is a
+claim about the world, and it may only run on evidence it actually read. When the read fails, the
+reporter now says so and closes nothing.
+
+The second half is the part that made it possible to fix: a `needs:` job's log is finished even when the
+run is not. Each failed job has its own log at `actions/jobs/<id>/logs`, one API call away, available
+while the run is still going. Read the job's log, not the run's archive.
+
+Two rules:
+- A close path, a "fixed" verdict, a "nothing to report" - anything that ends a finding - must be able to
+  say which read it is resting on, and must refuse when that read failed.
+- When a reporter runs inside the thing it reports on, it cannot use any reader that needs that thing to
+  be finished.
+
 ## "Published" is not a synonym for "built"
 
 Nur desktop 0.1.6, 2026-12-11, run 48730122260. Five of six jobs failed and the release is public
