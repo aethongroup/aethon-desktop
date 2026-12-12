@@ -319,10 +319,10 @@
    "state": "cases"
   },
   "tools/ci/lint-workflow-needs.py": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
+   "cases": 1,
+   "kind": "suite",
    "refusals": 3,
-   "state": "none"
+   "state": "cases"
   },
   "tools/ci/lint-workflow-parse.mjs": {
    "cases": 5,
@@ -367,10 +367,10 @@
    "state": "cases"
   },
   "tools/ci/web-deploy-order-test.sh": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
+   "cases": 1,
+   "kind": "suite",
    "refusals": 5,
-   "state": "none"
+   "state": "cases"
   },
   "tools/ci/wrapper-compile.sh": {
    "cases": 0,

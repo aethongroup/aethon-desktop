@@ -1705,6 +1705,32 @@ jobs:
       - name: No workflow flattens a gate script's exit 3 into a failure
         run: python3 tools/ci/lint-flattened-exit.py
 
+  needs-and-deploy-order:
+    name: No job needs a job that does not exist, and the web deploy asks in the right order
+    # Two checks that existed and that nothing ran, found by the fixture-coverage record's new kind
+    # classification - 34 files with refusals that no workflow and no suite exercises.
+    #
+    # lint-workflow-needs.py is not a duplicate of the shape lint: a `needs:` naming a job the file does not
+    # define is valid YAML with a job graph pointing at nothing, and the shape lint passes it. Planted and
+    # proved before wiring: the needs lint reported "1 job(s) need a job that does not exist" on a workflow
+    # with a broken needs:, and the shape lint reported nothing.
+    #
+    # web-deploy-order-test.sh extracts the dispatch step out of lucid-web-deploy.yml and runs it with gh,
+    # node and sleep stubbed, because the order of those two dispatches is not unit-testable in place: on
+    # 2026-12-11 the feed was asked first and the red read as a real disagreement.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: No job names a dependency the file does not define
+        run: python3 tools/ci/lint-workflow-needs.py
+      - name: The web deploy asks the router first, waits, then asks the feed
+        run: bash tools/ci/web-deploy-order-test.sh
+
   windows-image:
     name: A Windows leg names the Windows it runs on
     # 11 Dec 2026: LUCID's Windows leg ran on windows-latest and its installer died with 0xC0000005 two
@@ -1750,7 +1776,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, windows-image, worker-host, pipefail-pipes, workflow-parse]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1769,7 +1795,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, windows-image, worker-host, pipefail-pipes, workflow-parse]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

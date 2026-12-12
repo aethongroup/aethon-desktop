@@ -92,6 +92,10 @@ rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
 rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
 # A caller that throws away a script's exit 3 turns could-not-measure into a failure one line later.
 rule "flattened-exit self-test" python3 tools/ci/lint-flattened-exit.py --self-test
+# Two checks that existed and that nothing ran until the fixture-coverage record said so. The needs lint is
+# not a duplicate of the shape lint: a broken needs: is valid YAML and the shape lint passes it.
+rule "workflow-needs" python3 tools/ci/lint-workflow-needs.py
+rule "web-deploy-order" bash tools/ci/web-deploy-order-test.sh
 # The scheduled alarms nobody reads: the self-test plants a stale run, a red run and a never-ran workflow.
 # The live check needs GitHub's run list, so it runs in the sweep and not here; without a token it would be
 # exit 3, which is honest but is not a measurement this box can make.
