@@ -1040,3 +1040,19 @@ that names the secret and the consequence:
 And a safety step that demotes a bad release must never end in `|| true`: a demote that cannot run
 leaves the release published, which is the outcome the step exists to prevent. Say the tag and say it
 is still public, and exit non-zero.
+
+## Porting a change from a packaged app: two anchors that look right and do nothing
+
+2026-12-12, landing the "aurora" look from a lane that had built it inside the published 2.2.32 package.
+
+The patch named `p.workspace` for the current workspace. This server's principal carries `p.ws`, so the API
+would have returned a field that is always `undefined` - and the picker it was meant to fill would have stayed
+blank while the diff looked applied.
+
+The patch also edited `src/server-multi.js`. The engine starts from `server.js`, which has its own copy of the
+same handler and never loads the other file. Measured with the field added to `server-multi.js` only:
+`GET /api/workspaces` still answered without it. Both carry it now.
+
+The rule this leaves: a port from a packaged tree has to prove the field and the file are the ones the running
+program uses. `rg -c <anchor> <file>` in each candidate, then start the engine and read the endpoint, is the
+cheap version of that check. An anchor that appears once in the wrong file is the failure mode.
