@@ -111,6 +111,12 @@ jobs:
           CODE_IN: ${{ inputs.version_code }}
         run: |
           set -e
+          # With neither input given, the version comes from the web tree later in this run, after the
+          # payload has been copied in: there is nothing to derive here yet.
+          if [ -z "${VERSION_IN:-}" ] && [ -z "${CODE_IN:-}" ]; then
+            echo "no version and no versionCode were named: both come from the web tree inside the APK"
+            exit 0
+          fi
           if [ -n "$CODE_IN" ]; then
             echo "versionCode $CODE_IN comes from the caller"
             echo "VCODE=$CODE_IN" >> "$GITHUB_ENV"
@@ -273,6 +279,39 @@ jobs:
           fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
           fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
 
+      - name: The version comes from the web tree inside the app, not from a second counter
+        # Two numbers for one product is what broke twice today: 1.10.24 was published at versionCode
+        # 20024 and a second 1.10.24 was refused as not above the floor, and a 1.10.25 cut around a
+        # 1.10.24 web tree was refused by the version-inside-the-APK check. The web tree is the thing
+        # that ships inside the APK, so the tree is the number. This reads assets/public/version.json
+        # from the payload before it is copied in, and every later step - the identity file, the floor
+        # check, the stamp, the gradle cut - uses what it says. An input that disagrees is a FAIL, not an override.
+        shell: bash
+        run: |
+          set -e
+          VJ=/tmp/wp/version.json
+          test -s "$VJ" || { echo "FAIL: the copied web tree carries no version.json, so there is no version to cut the APK as"; exit 1; }
+          V=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$VJ")
+          echo "the web tree inside the app says $V"
+          WANT='${{ inputs.version }}'
+          if [ -n "$WANT" ] && [ "$WANT" != "$V" ]; then
+            echo "FAIL: this dispatch asks for $WANT and the web tree it bundles is $V. The tree is what ships inside the APK, so the tree decides - re-cut the payload, or dispatch $V"
+            exit 1
+          fi
+          PATCH=${V##*.}
+          case "$PATCH" in
+            ''|*[!0-9]*) echo "FAIL: the version '$V' has no numeric patch, so no versionCode can be derived from it"; exit 1;;
+          esac
+          DERIVED=$((20000 + PATCH))
+          CODE_IN='${{ inputs.version_code }}'
+          if [ -n "$CODE_IN" ] && [ "$CODE_IN" != "$DERIVED" ]; then
+            echo "FAIL: this dispatch names versionCode $CODE_IN and $V derives $DERIVED (20000 + patch). One product, one number"
+            exit 1
+          fi
+          echo "APK_VERSION=$V" >> "$GITHUB_ENV"
+          echo "VCODE=$DERIVED" >> "$GITHUB_ENV"
+          echo "cutting $V at versionCode $DERIVED, both read from the tree"
+
       - name: Put the payload's web tree into the app and check it is the payload
         shell: bash
         run: |
@@ -292,7 +331,7 @@ jobs:
           # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
           # and six hours later that APK was trusted as a known-good control on the strength of its name.
           # This file is the artifact saying what it was built from, and the release step reads it back.
-          python3 - "${{ github.sha }}" "${{ inputs.version }}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
+          python3 - "${{ github.sha }}" "${APK_VERSION}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
           import json, sys, datetime
           commit, version, code, payload, run = sys.argv[1:6]
           ident = {
@@ -365,9 +404,10 @@ jobs:
           set -e
           G=lucid-android-src/android/app/build.gradle
           sed -i -E "s/versionCode [0-9]+/versionCode ${VCODE}/" "$G"
-          sed -i -E "s/versionName \"[^\"]*\"/versionName \"${{ inputs.version }}\"/" "$G"
-          grep -E "versionCode ${VCODE}|versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
-          echo "stamped versionName ${{ inputs.version }} versionCode ${VCODE}"
+          test -n "${APK_VERSION:-}" || { echo "FAIL: no APK_VERSION was read from the web tree, so there is nothing to stamp"; exit 1; }
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"${APK_VERSION}\"/" "$G"
+          grep -E "versionCode ${VCODE}|versionName \"${APK_VERSION}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
+          echo "stamped versionName ${APK_VERSION} versionCode ${VCODE}, both read from the web tree"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
@@ -425,7 +465,7 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon -PreleaseVersion=${{ inputs.version }} assembleRelease
+            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleRelease
             # The project has a product flavour ('direct'), so gradle writes to
             # app/build/outputs/apk/<flavour>/<buildType>/ and a hard-coded apk/release path finds nothing:
             # run 48904949755 built successfully ("BUILD SUCCESSFUL in 1m 54s", 368 tasks) and then failed on
@@ -438,7 +478,7 @@ jobs:
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "No keystore secret is set: building a debug-signed APK. It is installable for testing and it is not a release build."
-            ./gradlew --no-daemon -PreleaseVersion=${{ inputs.version }} assembleDebug
+            ./gradlew --no-daemon -PreleaseVersion="${APK_VERSION}" assembleDebug
             APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
             test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
             echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
@@ -449,7 +489,7 @@ jobs:
           # Which flavour this APK is. The permission guard reads it: installing packages is a decision the
           # direct channel made on purpose and the store channel must never acquire by drift.
           echo "FLAVOUR=direct" >> "$GITHUB_ENV"
-          cp "$APK" "$GITHUB_WORKSPACE/LUCID-${{ inputs.version }}-$SUFFIX.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/LUCID-${APK_VERSION}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
       - name: The APK is signed by LUCID's recorded key
@@ -498,7 +538,7 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           echo "aapt2: $AAPT"
           "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -5
-          grep -q "versionName='${{ inputs.version }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${{ inputs.version }}"; exit 1; }
+          grep -q "versionName='${APK_VERSION}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${APK_VERSION}, the version its own web tree says"; exit 1; }
           grep -q "versionCode='${VCODE}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${VCODE}"; exit 1; }
           grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.lucid"; exit 1; }
           unzip -p "$APK" assets/public/sw.js | grep -qE 'const C = "' || { echo "FAIL: the APK carries no bundled web build id"; exit 1; }
@@ -511,7 +551,7 @@ jobs:
           # passed as arguments. They used to be interpolated inside the python source, which handed python
           # the literal '${VCODE}' and failed the step with ValueError on run 48906799766 - after the APK had
           # already built correctly.
-          python3 - "${{ github.sha }}" /tmp/ident.json "${{ inputs.version }}" "${VCODE}" <<'PY'
+          python3 - "${{ github.sha }}" /tmp/ident.json "${APK_VERSION}" "${VCODE}" <<'PY'
           import json, sys
           want, path, ver, code = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
           d = json.load(open(path))
@@ -628,7 +668,7 @@ jobs:
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
           python3 tools/release/apk-version-agrees.py --selftest
-          python3 tools/release/apk-version-agrees.py --apk "$APK" --version "${{ inputs.version }}"
+          python3 tools/release/apk-version-agrees.py --apk "$APK" --version "${APK_VERSION}"
 
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
@@ -658,7 +698,7 @@ jobs:
                 # still a draft, and it was never published. Then replacing the asset risks nothing the
                 # guard exists to protect, and the guard exists to stop a gate testing bytes that were
                 # replaced under it - which cannot happen to bytes nobody could download.
-                C1=no; [ "$TAG" = "lucid-android-v${{ inputs.version }}" ] && C1=yes
+                C1=no; [ "$TAG" = "lucid-android-v${APK_VERSION}" ] && C1=yes
                 META=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft,publishedAt --jq '.isDraft|tostring' 2>/dev/null || true)
                 PUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
                 C2=no; [ "$META" = "true" ] && C2=yes
@@ -717,7 +757,7 @@ jobs:
             # may run ahead of the site, the packaged web build may not.
             PKG_BUILD=$(unzip -p "$GITHUB_WORKSPACE"/LUCID-*.apk assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
             test -n "$PKG_BUILD" || { echo "FAIL: the APK carries no assets/public/version.json build, so the release record cannot say which web build it packages"; exit 1; }
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
           # containment. A tag that names a later commit labels a range, and a range cannot prove what was
@@ -745,7 +785,7 @@ jobs:
           # with here, where every path reaches it, and only when all three of these hold: it is this build's own
           # version, the release is still a draft, and it was never published. Together those mean no person and no
           # app can have the bytes the ref names, so removing it takes nothing from anyone.
-          TC1=no; [ "$TAG" = "lucid-android-v${{ inputs.version }}" ] && TC1=yes
+          TC1=no; [ "$TAG" = "lucid-android-v${APK_VERSION}" ] && TC1=yes
           TMETA=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft|tostring' 2>/dev/null || true)
           TPUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
           TC2=no; [ "$TMETA" = "true" ] && TC2=yes
@@ -989,7 +1029,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lucid-android-${{ inputs.version }}-${{ steps.build.outputs.signed }}
+          name: lucid-android-${APK_VERSION}-${{ steps.build.outputs.signed }}
           path: |
             *.apk
             *.apk.sha256
