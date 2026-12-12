@@ -3,10 +3,9 @@
  "count": 104,
  "deficit": 2091,
  "asked_keys": {
-  "count": 328,
-  "sha256": "8ae477cea3afd5630b8233b2154f39d67f420e44c15c927e0ce74950aa0f6a40",
-  "recorded_at": "2026-12-11T07:53:40.806Z",
-  "note": "The 328-string declared list is now what the site serves, so the far-side entry this record carried until the drop deployed has been dropped. The counts below are unchanged by this commit: they describe the debt as it was measured, and re-taking them is the next measurement, not this one."
+  "count": 329,
+  "sha256": "b52f38fef02172498fa41c207d3d42ec98a1c28522ab3eda096ed2c5936f2432",
+  "recorded_at": "2026-12-12T06:05:04.204Z"
  },
  "owner": "the language lane",
  "measured": "2026-12-12T00:07Z, i18n-served-gate.mjs --base https://lucid-aethon.pages.dev on 5ff2fc07d: 104 recorded problem(s), 2091 missing string(s); 0 further locales measured and not recorded",
