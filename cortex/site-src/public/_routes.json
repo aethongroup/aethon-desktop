@@ -23,6 +23,7 @@
   "/fonts/*",
   "/hls.min.js",
   "/i18n/*",
+  "/i18n-src.json",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-splash.png",
