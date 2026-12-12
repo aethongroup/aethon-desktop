@@ -350,12 +350,14 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
 
 /* ---------- phone: each symbol in its proper place ----------
    «حطكل رمز في مكانه المناسب». The convention is the one every chat app he uses has: attach and the web
-   toggle at the start of the row, send and the voice control at the end. In Arabic the row mirrors, which
-   had put send and the voice circle on the LEFT and the pen and globe on the right - every one of them in
-   the wrong half. So the row's own direction is pinned to ltr and only the text inside the field keeps the
-   language's direction, which is what stops the mirror from moving the controls back. */
+   toggle at the start of the row, send and the voice control at the end. The row's direction used to be
+   pinned to ltr here so the mirror could not move those controls, which left the phone composer the one
+   part of an Arabic page that read left to right while everything around it read right to left - the
+   desktop composer above 480 was already mirroring, so the phone was also the odd one out against itself.
+   The row now follows the document's direction and the order values below do the work: they name the
+   start and the end, so in Arabic attach and the web toggle sit at the right edge and the slot at the
+   left, and the field keeps the language's direction on its own line below. Nothing is pinned. */
 @media (max-width:480px){
-  .composer{direction:ltr}
   .composer #attachBtn{order:1}
   .composer #webChip{order:2}
   .composer #input{order:3}
