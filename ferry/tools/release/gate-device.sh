@@ -305,6 +305,12 @@ adb shell input tap 360 608
 sleep 3
 shot set-language
 cmp -s "$EV/set-open.png" "$EV/set-language.png" && bad "the language row opened nothing" || echo "the language row opened its sheet"
+# and the switch itself, not just the sheet it opens: Arabic, then the surface has to say so - and
+# still say so after the app is killed and opened again, which is the part a saved setting fails
+adb shell input tap 300 539
+sleep 4
+shot set-language-applied
+cmp -s "$EV/set-language.png" "$EV/set-language-applied.png" && bad "pressing Arabic changed nothing" || echo "pressing Arabic applied a language"
 
 # appearance: system -> dark -> light, and the row redraws with what it landed on
 reopen_settings
