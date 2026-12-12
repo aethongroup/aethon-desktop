@@ -94,8 +94,11 @@ printf '%s' "$ALIAS" | gh secret set AH_KEY_ALIAS --repo "$REPO" >/dev/null
 echo "set AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS on $REPO"
 
 # 4. Build, publish and prove, in the workflow that carries the digest and the in-APK identity.
+# The version is not dispatched: the run reads it out of the page it wraps, after hashing that page
+# and proving it is the one named here. Dispatching it as an input is how a 2.5 build came to sit
+# under a 2.6.14 installer, so this passes only what the run cannot read for itself.
 gh workflow run alhayat-android-publish.yml --repo "$REPO" \
-  -f version="$VERSION" -f version_code="$VCODE" -f page_sha="$PAGE_SHA" -f publish=true
+  -f page_sha="$PAGE_SHA" -f site=https://alhayat-789.pages.dev/ -f publish=true
 sleep 5
 gh run list --repo "$REPO" --workflow alhayat-android-publish.yml --limit 1 \
   --json databaseId,status,url --jq '.[0] | "dispatched run \(.databaseId) (\(.status)): \(.url)"'
