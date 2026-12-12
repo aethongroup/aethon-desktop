@@ -228,6 +228,26 @@ jobs:
           grep -qi 'IDENT privacy policy' site/index.html || { echo "FAIL: the live root page is not the IDENT policy any more"; exit 1; }
           echo "--- root: $(stat -c%s site/index.html) bytes"
 
+      # When this deploy was generated, and from which tree. The site served no stamp at all until now: its
+      # /build.json answered the site's own HTML at 200, which is worse than a 404 because a check that reads a
+      # status code calls it healthy. A static file is all this needs - no version bump, nothing the pages read.
+      - name: Stamp when this build was generated
+        if: ${{ inputs.dry_run != 'true' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d = {
+              'product': 'policies',
+              'commit': os.environ['GITHUB_SHA'],
+              'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000),
+          }
+          open('site/build.json', 'w').write(json.dumps(d, indent=2) + '\n')
+          print('site/build.json:', json.dumps(d))
+          PY
+
       - name: Deploy
         if: ${{ inputs.dry_run != 'true' }}
         env:
@@ -258,4 +278,14 @@ jobs:
             # would still answer 200.
             grep -q 'dir="rtl"' /tmp/p.html || { echo "FAIL: $SITE$path has no Arabic section"; exit 1; }
           done
-          echo "PASS: all four policy URLs answer 200 with the right page, English and Arabic"
+          # The stamp, read back from the edge rather than from the file just uploaded: a deploy that landed
+          # the pages but not build.json would leave the next guard comparing nothing.
+          STAMP=""
+          for i in $(seq 1 20); do
+            STAMP=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+            [ "$STAMP" = "$GITHUB_SHA" ] && break
+            echo "waiting for the edge to serve this run's stamp ($i): '$STAMP'"; sleep 5
+          done
+          test "$STAMP" = "$GITHUB_SHA" || { echo "FAIL: the edge serves build.json commit '$STAMP', not this run's $GITHUB_SHA"; exit 1; }
+          echo "build.json names this run: $STAMP"
+          echo "PASS: all four policy URLs answer 200 with the right page, English and Arabic, and build.json names this run"
