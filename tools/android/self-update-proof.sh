@@ -173,6 +173,15 @@ dump_ui() {
     echo "mCurrentFocus:      $(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r')"
     echo "topResumedActivity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 'topResumedActivity' | tr -d '\r')"
     echo "pid of ${PKG:-the package}: $(adb shell pidof "${PKG:-}" 2>/dev/null | tr -d '\r')"
+    # Whether the app has a window at all, which is a different question from which window has focus.
+    # "No window" is an activity that never came up; "a window that is not focused" is usually the
+    # harness reading before the activity resumed, and the two have different owners.
+    WIN=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
+    echo "windows the app owns: $(printf '%s' "$WIN" | grep -c "Window{[^}]*${PKG:-nomatch}" || true)"
+    printf '%s' "$WIN" | grep "Window{[^}]*${PKG:-nomatch}" | head -6 | sed 's/^/  /'
+    echo "mFocusedApp:        $(adb shell dumpsys window 2>/dev/null | grep -m1 'mFocusedApp' | tr -d '\r')"
+    echo "resumed activities:"
+    adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m3 'ResumedActivity' | sed 's/^/  /' 
     echo "the app's last log lines:"
     adb logcat -d -t 80 2>/dev/null | grep -iE "${PKG:-nomatch}|chromium|AndroidRuntime" | tail -20 | sed 's/^/  /'
   } > "$EV/ui-dump-failure.txt" 2>&1 || true
