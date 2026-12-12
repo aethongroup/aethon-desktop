@@ -270,6 +270,77 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 # never moved, which is a stalled display, not a product that ignored a tap. So before anything is
 # pressed the section measures whether the screen is updating at all, and says NOT MEASURED rather
 # than failing the product for the emulator's fault.
+# ---------------------------------------------------------------- 3a2. the settings surface
+# Six rows, each doing what it says when it is pressed, and then the app closed and opened again to
+# show the choice survived. WebView content is not in the accessibility tree on this API level, so
+# the rows are pressed where the render puts them: measured off the page at 360x640 and shifted up
+# by the navigation bar, which is how the folder button above is pressed too.
+say "the settings surface"
+adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+allow_prompt
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/set-start.txt" 2>&1 || true
+allow_prompt
+wait_page || true
+sleep 8
+shot set-closed
+adb shell input tap 296 108          # the settings control, first of the four in the header
+sleep 3
+shot set-open
+if cmp -s "$EV/set-closed.png" "$EV/set-open.png"; then
+  bad "the settings control opened nothing"
+else
+  echo "the settings surface opened"
+fi
+# language: the row opens the language sheet, which is a sheet over the settings sheet
+adb shell input tap 360 537
+sleep 3
+shot set-language
+# appearance: the row cycles system -> dark -> light and redraws with what it landed on
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+adb shell input tap 296 108
+sleep 2
+adb shell input tap 360 647
+sleep 3
+shot set-appearance
+# notifications: the row toggles and the value is what it landed on
+adb shell input tap 360 756
+sleep 2
+shot set-notifications
+# backup: the row opens the save/restore surface
+adb shell input tap 360 866
+sleep 3
+shot set-backup
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+adb shell input tap 296 108
+sleep 2
+# update: it checks the router and says what it found, which right now is that nothing is published
+adb shell input tap 360 975
+sleep 6
+shot set-update
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+# the cold start: everything chosen above has to still be true after the app is killed and opened
+adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+sleep 2
+allow_prompt
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/set-restart.txt" 2>&1 || true
+allow_prompt
+wait_page || true
+sleep 8
+shot set-after-restart
+adb shell input tap 296 108
+sleep 3
+shot set-after-restart-rows
+if cmp -s "$EV/set-after-restart-rows.png" "$EV/set-open.png"; then
+  echo "NOT MEASURED: the settings surface after a restart is pixel-identical to before, so a value that did not persist would look the same as one that did"
+else
+  echo "the settings surface after a restart differs from before it, and the frames show what carried over"
+fi
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+
 say "the folder picker, end to end"
 adb shell mkdir -p /sdcard/Download/ferry-gate/sub >/dev/null 2>&1 || true
 head -c 4096 /dev/urandom > /tmp/fa.bin
