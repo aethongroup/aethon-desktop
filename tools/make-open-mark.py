@@ -43,7 +43,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = {
     'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'magick', ('eon-web/eon-open.js',)),
     'lucid': ('lucid-web/lucid-open.js', 'lucid-web/lucid-ball.webp', 'THUMB', 320, 82, 'pil'),
-    'cortex': ('cortex/desk-src/app/aethon-splash.js', 'cortex/desk-src/app/icon-512.png', 'INLINE_MARK', 96, 80, 'magick'),
+    # cortex: the constant is DEFAULT_MARK, not INLINE_MARK - the live site's own copy of the splash
+    # renamed it and the desk tree is vendored from the site, so the generator was looking for a name
+    # that had not existed since 2026-12-09 and failed outright. 512 at quality 90 with Pillow's method
+    # 6 reproduces the shipped blob byte for byte (6922 bytes, sha256 6fbcc983...), which is the test
+    # that the number is not a new preference: it is what is already on screen. The site copy is listed
+    # so the generator writes both, because two copies kept in step by hand is how EON's mark drifted.
+    'cortex': ('cortex/desk-src/app/aethon-splash.js', 'cortex/desk-src/app/icon-512.png', 'DEFAULT_MARK', 512, 90, 'pil', ('cortex/site-src/public/aethon-splash.js',)),
 }
 HASHFILE = os.path.join(ROOT, 'tools', 'open-mark.hash')
 
