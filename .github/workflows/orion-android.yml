@@ -788,6 +788,46 @@ jobs:
           echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
           exit 1
 
+      - name: The published build must be the version the feed offers
+        # The pin step above proves the worker route advertises a temporary pin. It does not prove the
+        # file the app actually reads names this build: the app fetches
+        # https://datum-dl.pages.dev/versions.json and reads products.orion.platforms.android.version
+        # (orion-android-src/app/src/main/java/com/aethon/orion/Updater.java, VERSIONS and PLATFORM),
+        # and until now nothing in this workflow asserted that number after a publish.
+        # On 2026-12-12 the release published while that number stayed 0.5.1, because this workflow's
+        # own `gh workflow run downloads-page.yml` answered 403 - it declared actions: read, and a
+        # dispatch needs write - and the step's failure was swallowed by a wait that then failed for
+        # the pin instead. The phone read 0.5.1, correctly said there was nothing new, and the run's
+        # shape looked like an updater problem rather than a feed that never moved.
+        # So: bounded, and it names both numbers on every round. Ten minutes is two feed rebuilds. A
+        # release that ships a file nobody can find is the failure this asserts against.
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        run: |
+          set -e
+          BOUND=40   # 40 rounds x 15 s = 10 minutes
+          i=0
+          SEEN=""
+          while [ "$i" -lt "$BOUND" ]; do
+            i=$((i + 1))
+            SEEN=$(curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" \
+              | python3 -c "import json,sys;d=json.load(sys.stdin);o=(d.get('products') or {}).get('orion') or {};print((((o.get('platforms') or {}).get('android')) or {}).get('version',''))" 2>/dev/null || echo "")
+            echo "feed round $i/$BOUND: products.orion.platforms.android.version='${SEEN:-unreadable}' wanted='$VERSION'"
+            if [ "$SEEN" = "$VERSION" ]; then
+              echo "PASS: the feed offers $VERSION, which is what this run published"
+              exit 0
+            fi
+            sleep 15
+          done
+          # The rounds are asserted in their own statement with their own message, so a loop that never
+          # ran cannot read as a wait that found nothing.
+          if [ "$i" -ne "$BOUND" ]; then
+            echo "FAIL: the feed wait ran $i of $BOUND round(s), so it did not wait the ten minutes it says."
+            exit 1
+          fi
+          echo "::error::orion-android-v$VERSION published and the feed did not move: products.orion.platforms.android.version still reads '${SEEN:-unreadable}' after ten minutes. The phone will correctly report that there is nothing new, because the number it reads never changed. The feed rebuild is downloads-page.yml, and this workflow's dispatch of it is the step above."
+          exit 1
+
       - name: A build asked to publish must have published, and a tag must have a release
         # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
         # build ran, and the APK came out debug-signed because no keystore reached the step - so the
