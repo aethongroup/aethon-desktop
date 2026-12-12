@@ -310,5 +310,8 @@ window.LUCIDTR["cy-GB"] = {
  "Mini games": "Gemau mini",
  "Small offline games that run inside the app.": "Gemau all-lein bach sy'n rhedeg y tu mewn i'r app.",
  "The preview did not open. Try again.": "Ni agorodd y rhagolwg. Ceisiwch eto.",
- "Could not check for updates.": "Gellir ei gwirio ar gyfer updates."
+ "Could not check for updates.": "Gellir ei gwirio ar gyfer updates.",
+ "New folder": "Ffolder newydd",
+ "Folder name": "Ffolder",
+ "Delete folder": "Dileu ffolder"
 };

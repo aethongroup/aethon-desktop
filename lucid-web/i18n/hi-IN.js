@@ -334,5 +334,8 @@ window.LUCIDTR["hi-IN"] = {
  "Save audio": "ऑडियो बचाएं",
  "Saved to codes": "कोड में सहेजा गया",
  "code": "कोड",
- "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।"
+ "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।",
+ "New folder": "नया फ़ोल्डर",
+ "Folder name": "फ़ोल्डर",
+ "Delete folder": "फ़ोल्डर हटाएं"
 };

@@ -332,5 +332,7 @@ window.LUCIDTR["gu-IN"] = {
  "Saved to codes": "કોડ્સમાં સેવ કર્યું",
  "code": "કોડ",
  "{n} chats": "{n} chats",
- "Could not check for updates.": "કાયદાકીય સુવિધાઓ માટે કાયદાકીય સુવિધાઓ"
+ "Could not check for updates.": "કાયદાકીય સુવિધાઓ માટે કાયદાકીય સુવિધાઓ",
+ "New folder": "નવો ફોલ્ડર",
+ "Folder name": "ફોલ્ડર"
 };

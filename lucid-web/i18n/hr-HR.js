@@ -332,5 +332,8 @@ window.LUCIDTR["hr-HR"] = {
  "Save audio": "Spremi zvuk",
  "Saved to codes": "Spremljeno u kodove",
  "code": "kod",
- "Could not check for updates.": "Ne mogu provjeriti ažuriranje."
+ "Could not check for updates.": "Ne mogu provjeriti ažuriranje.",
+ "New folder": "Novi fascikl",
+ "Folder name": "Mapa",
+ "Delete folder": "Izbriši mapu"
 };

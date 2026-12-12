@@ -329,5 +329,7 @@ window.LUCIDTR["bn-BD"] = {
  "Save audio": "অডিও সংরক্ষণ করুন",
  "Saved to codes": "কোডে সংরক্ষিত",
  "code": "কোড",
- "Could not check for updates.": "আপডেট খুঁজে পাওয়া যায়নি।"
+ "Could not check for updates.": "আপডেট খুঁজে পাওয়া যায়নি।",
+ "New folder": "নতুন ফোল্ডার",
+ "Delete folder": "ফোল্ডার মুছে ফেলুন"
 };

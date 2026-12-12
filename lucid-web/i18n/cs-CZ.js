@@ -332,5 +332,8 @@ window.LUCIDTR["cs-CZ"] = {
  "Save audio": "Uložit zvuk",
  "Saved to codes": "Uloženo do kódů",
  "code": "kód",
- "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace."
+ "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace.",
+ "New folder": "Nový adresář",
+ "Folder name": "Složka",
+ "Delete folder": "Smazat složku"
 };

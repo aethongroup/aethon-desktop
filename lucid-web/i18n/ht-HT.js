@@ -310,5 +310,8 @@ window.LUCIDTR["ht-HT"] = {
  "Mini games": "Mini jwèt",
  "Small offline games that run inside the app.": "Ti jwèt offline ki kouri andedan app a.",
  "The preview did not open. Try again.": "Aperçu a pa t louvri. Eseye ankò.",
- "Could not check for updates.": "Pa ka tcheke pou mete ajou."
+ "Could not check for updates.": "Pa ka tcheke pou mete ajou.",
+ "New folder": "Dosye nouvo",
+ "Folder name": "Dosye",
+ "Delete folder": "Efase dosye"
 };

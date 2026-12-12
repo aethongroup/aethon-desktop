@@ -309,5 +309,7 @@ window.LUCIDTR["sr-RS"] = {
  "The preview did not open.": "Преглед није отворен.",
  "Mini games": "Мини игрице",
  "Small offline games that run inside the app.": "Мале игре ван мреже које се покрећу унутар апликације.",
- "The preview did not open. Try again.": "Преглед није отворен. Покушајте поново."
+ "The preview did not open. Try again.": "Преглед није отворен. Покушајте поново.",
+ "New folder": "Нови фасцикл",
+ "Folder name": "Фајл"
 };

@@ -309,5 +309,8 @@ window.LUCIDTR["ky-KG"] = {
  "The preview did not open.": "Алдын ала көрүү ачылган жок.",
  "Mini games": "Мини оюндар",
  "Small offline games that run inside the app.": "Колдонмонун ичинде иштеген кичинекей оффлайн оюндары.",
- "The preview did not open. Try again.": "Алдын ала көрүү ачылган жок. Кайра аракет кыл."
+ "The preview did not open. Try again.": "Алдын ала көрүү ачылган жок. Кайра аракет кыл.",
+ "New folder": "Жаңы папка",
+ "Folder name": "Папка аты",
+ "Delete folder": "Папканы өчүрүү"
 };

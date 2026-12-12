@@ -332,5 +332,8 @@ window.LUCIDTR["el-GR"] = {
  "Save audio": "Αποθήκευση ήχου",
  "Saved to codes": "Αποθηκεύτηκε στους κώδικες",
  "code": "κώδικας",
- "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις."
+ "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις.",
+ "New folder": "Νέος φάκελος",
+ "Folder name": "Φάκελος",
+ "Delete folder": "Διαγραφή φακέλου"
 };

@@ -332,5 +332,8 @@ window.LUCIDTR["ca-ES"] = {
  "Save audio": "Desa l'àudio",
  "Saved to codes": "Desat als codis",
  "code": "codi",
- "Could not check for updates.": "No puc comprovar les actualitzacions."
+ "Could not check for updates.": "No puc comprovar les actualitzacions.",
+ "New folder": "Carpeta nova",
+ "Folder name": "Carpeta",
+ "Delete folder": "Eliminar carpeta"
 };

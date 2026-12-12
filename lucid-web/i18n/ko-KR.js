@@ -312,5 +312,8 @@ window.LUCIDTR["ko-KR"] = {
  "Mini games": "미니 게임",
  "Small offline games that run inside the app.": "앱 내에서 실행되는 소규모 오프라인 게임입니다.",
  "The preview did not open. Try again.": "미리보기가 열리지 않았습니다. 다시 시도해 보세요.",
- "Could not check for updates.": "업데이트를 확인할 수 없습니다."
+ "Could not check for updates.": "업데이트를 확인할 수 없습니다.",
+ "New folder": "새 폴더",
+ "Folder name": "폴더 이름",
+ "Delete folder": "폴더 삭제"
 };

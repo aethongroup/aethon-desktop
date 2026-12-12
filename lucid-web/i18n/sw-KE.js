@@ -307,5 +307,8 @@ window.LUCIDTR["sw-KE"] = {
  "Mini games": "Michezo ndogo",
  "Small offline games that run inside the app.": "Michezo midogo ya nje ya mtandao inayoendeshwa ndani ya programu.",
  "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena.",
- "Could not check for updates.": "Sikuweza kuangalia kwa ajili ya updates."
+ "Could not check for updates.": "Sikuweza kuangalia kwa ajili ya updates.",
+ "New folder": "Forda mpya",
+ "Folder name": "Folda",
+ "Delete folder": "Ondoa folder"
 };

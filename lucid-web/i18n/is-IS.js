@@ -332,5 +332,8 @@ window.LUCIDTR["is-IS"] = {
  "Save audio": "Vista hljóð",
  "Saved to codes": "Vistað í kóða",
  "code": "kóði",
- "Could not check for updates.": "Getur ekki athugað uppfærslur."
+ "Could not check for updates.": "Getur ekki athugað uppfærslur.",
+ "New folder": "Nýr möppur",
+ "Folder name": "Möppur",
+ "Delete folder": "Eyða möppu"
 };

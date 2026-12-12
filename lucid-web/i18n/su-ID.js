@@ -307,5 +307,8 @@ window.LUCIDTR["su-ID"] = {
  "Mini games": "Mini kaulinan",
  "Small offline games that run inside the app.": "Kaulinan offline leutik anu ngajalankeun di jero aplikasi.",
  "The preview did not open. Try again.": "Sawangan teu dibuka. Cobian deui.",
- "Could not check for updates.": "Anjeun teu bisa nempo updates."
+ "Could not check for updates.": "Anjeun teu bisa nempo updates.",
+ "New folder": "Kothak anyar",
+ "Folder name": "Mapa",
+ "Delete folder": "Hapus folder"
 };

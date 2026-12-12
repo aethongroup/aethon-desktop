@@ -312,5 +312,8 @@ window.LUCIDTR["id-ID"] = {
  "Mini games": "Permainan mini",
  "Small offline games that run inside the app.": "Game offline kecil yang berjalan di dalam aplikasi.",
  "The preview did not open. Try again.": "Pratinjau tidak terbuka. Coba lagi.",
- "Could not check for updates.": "Saya tidak bisa memeriksa update."
+ "Could not check for updates.": "Saya tidak bisa memeriksa update.",
+ "New folder": "Folder baru",
+ "Folder name": "Nama Folder",
+ "Delete folder": "Hapus folder"
 };

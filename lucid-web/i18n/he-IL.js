@@ -331,5 +331,8 @@ window.LUCIDTR["he-IL"] = {
  "Save audio": "שמור אודיו",
  "Saved to codes": "נשמר בקודים",
  "code": "קוד",
- "Could not check for updates.": "לא יכולתי לבדוק את העדכונים."
+ "Could not check for updates.": "לא יכולתי לבדוק את העדכונים.",
+ "New folder": "תיקייה חדשה",
+ "Folder name": "תיקייה",
+ "Delete folder": "מחק תיקייה"
 };

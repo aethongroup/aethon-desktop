@@ -310,5 +310,8 @@ window.LUCIDTR["hy-AM"] = {
  "Mini games": "Մինի խաղեր",
  "Small offline games that run inside the app.": "Փոքր օֆլայն խաղեր, որոնք աշխատում են հավելվածի ներսում:",
  "The preview did not open. Try again.": "Նախադիտումը չի բացվել: Նորից փորձեք:",
- "Could not check for updates.": "Չեմ կարող ստուգել նորություններ."
+ "Could not check for updates.": "Չեմ կարող ստուգել նորություններ.",
+ "New folder": "Նոր պանակ",
+ "Folder name": "Պանակ",
+ "Delete folder": "Ջնջել թղթապանակը"
 };

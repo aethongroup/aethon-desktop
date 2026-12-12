@@ -331,5 +331,8 @@ window.LUCIDTR["it-IT"] = {
  "Save audio": "Salva audio",
  "Saved to codes": "Salvato nei codici",
  "code": "codice",
- "Could not check for updates.": "Non riesco a controllare gli aggiornamenti."
+ "Could not check for updates.": "Non riesco a controllare gli aggiornamenti.",
+ "New folder": "Nuova cartella",
+ "Folder name": "Cartella",
+ "Delete folder": "Elimina cartella"
 };

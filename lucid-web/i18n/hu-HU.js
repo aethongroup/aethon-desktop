@@ -310,5 +310,8 @@ window.LUCIDTR["hu-HU"] = {
  "Mini games": "Mini játékok",
  "Small offline games that run inside the app.": "Kis offline játékok, amelyek az alkalmazáson belül futnak.",
  "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra.",
- "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket."
+ "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket.",
+ "New folder": "Új mappa",
+ "Folder name": "Mappa neve",
+ "Delete folder": "Mappa törlése"
 };

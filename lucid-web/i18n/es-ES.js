@@ -331,5 +331,8 @@ window.LUCIDTR["es-ES"] = {
  "Saved to codes": "Guardado en códigos",
  "code": "código",
  "{n} chats": "{n} chats",
- "Could not check for updates.": "No puedo comprobar las actualizaciones."
+ "Could not check for updates.": "No puedo comprobar las actualizaciones.",
+ "New folder": "Carpeta nueva",
+ "Folder name": "Carpeta",
+ "Delete folder": "Eliminar carpeta"
 };

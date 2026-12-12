@@ -315,5 +315,8 @@ window.LUCIDTR["sv-SE"] = {
  "Mini games": "Minispel",
  "Small offline games that run inside the app.": "Små offlinespel som körs inuti appen.",
  "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen.",
- "Could not check for updates.": "Kunde inte kolla uppdateringar."
+ "Could not check for updates.": "Kunde inte kolla uppdateringar.",
+ "New folder": "Ny mapp",
+ "Folder name": "Mappnamn",
+ "Delete folder": "Ta bort mapp"
 };

@@ -331,5 +331,8 @@ window.LUCIDTR["eo"] = {
  "Restored — reloading": "Restarigita — reŝargante",
  "Save audio": "Konservi aŭdion",
  "Saved to codes": "Konservita al kodoj",
- "code": "kodo"
+ "code": "kodo",
+ "New folder": "Nova dosiero",
+ "Folder name": "Dosierujo",
+ "Delete folder": "Forigi dosieron"
 };

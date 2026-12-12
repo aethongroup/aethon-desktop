@@ -331,5 +331,8 @@ window.LUCIDTR["af-ZA"] = {
  "Save audio": "Stoor klank",
  "Saved to codes": "Gestoor na kodes",
  "code": "kode",
- "Could not check for updates.": "Ek kon nie vir updates kyk nie."
+ "Could not check for updates.": "Ek kon nie vir updates kyk nie.",
+ "New folder": "Nuwe map",
+ "Folder name": "Mapnaam",
+ "Delete folder": "Verwyder map"
 };

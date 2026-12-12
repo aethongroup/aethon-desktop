@@ -310,5 +310,8 @@ window.LUCIDTR["sq-AL"] = {
  "Mini games": "Mini lojëra",
  "Small offline games that run inside the app.": "Lojëra të vogla jashtë linje që funksionojnë brenda aplikacionit.",
  "The preview did not open. Try again.": "Pamja paraprake nuk u hap. Provo sërish.",
- "Could not check for updates.": "Nuk mund të kontrolloni për përditësime."
+ "Could not check for updates.": "Nuk mund të kontrolloni për përditësime.",
+ "New folder": "FOLDER I RI",
+ "Folder name": "Foldër",
+ "Delete folder": "Fshij dosje"
 };

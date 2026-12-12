@@ -332,5 +332,8 @@ window.LUCIDTR["kk-KZ"] = {
  "Save audio": "Аудионы сақтау",
  "Saved to codes": "Кодтарға сақталды",
  "code": "код",
- "Could not check for updates.": "Ауызша қарым-қатынас дағдысы"
+ "Could not check for updates.": "Ауызша қарым-қатынас дағдысы",
+ "New folder": "Жаңа папка",
+ "Folder name": "Папка атауы",
+ "Delete folder": "Папканы жою"
 };

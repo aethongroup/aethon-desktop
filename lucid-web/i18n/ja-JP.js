@@ -334,5 +334,8 @@ window.LUCIDTR["ja-JP"] = {
  "Saved to codes": "コードに保存されました",
  "code": "コード",
  "No saved code yet. In any reply with code, tap “Save code”.": "保存されたコードはまだありません。コードを含む返信では、「コードを保存」をタップしてください。",
- "Could not check for updates.": "更新をチェックできませんでした。"
+ "Could not check for updates.": "更新をチェックできませんでした。",
+ "New folder": "新しいフォルダー",
+ "Folder name": "フォルダ名",
+ "Delete folder": "フォルダを削除"
 };

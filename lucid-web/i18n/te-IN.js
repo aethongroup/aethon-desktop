@@ -306,5 +306,8 @@ window.LUCIDTR["te-IN"] = {
  "The preview did not open.": "ప్రివ్యూ తెరవలేదు.",
  "Mini games": "మినీ గేమ్స్",
  "Small offline games that run inside the app.": "యాప్‌లో ఉండే చిన్న ఆఫ్‌లైన్ గేమ్‌లు.",
- "The preview did not open. Try again.": "ప్రివ్యూ తెరవలేదు. మళ్లీ ప్రయత్నించండి."
+ "The preview did not open. Try again.": "ప్రివ్యూ తెరవలేదు. మళ్లీ ప్రయత్నించండి.",
+ "New folder": "కొత్త ఫోల్డర్",
+ "Folder name": "ఫోల్డర్ పేరు",
+ "Delete folder": "ఫోల్డర్‌ను తొలగించు"
 };

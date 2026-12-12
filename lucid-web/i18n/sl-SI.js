@@ -307,5 +307,8 @@ window.LUCIDTR["sl-SI"] = {
  "Mini games": "Mini igre",
  "Small offline games that run inside the app.": "Majhne igre brez povezave, ki se izvajajo v aplikaciji.",
  "The preview did not open. Try again.": "Predogled se ni odprl. poskusi ponovno",
- "Could not check for updates.": "Ne morem preveriti za posodobitve."
+ "Could not check for updates.": "Ne morem preveriti za posodobitve.",
+ "New folder": "Nova mapa",
+ "Folder name": "Mapa",
+ "Delete folder": "Izbriši mapo"
 };

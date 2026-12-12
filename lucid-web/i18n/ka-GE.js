@@ -332,5 +332,8 @@ window.LUCIDTR["ka-GE"] = {
  "Save audio": "აუდიოს შენახვა",
  "Saved to codes": "შენახულია კოდებში",
  "code": "კოდი",
- "Could not check for updates.": "ვერ შეამოწმეთ განახლებები."
+ "Could not check for updates.": "ვერ შეამოწმეთ განახლებები.",
+ "New folder": "ახალი ფოლდერი",
+ "Folder name": "პაპკა",
+ "Delete folder": "პაპკის წაშლა"
 };

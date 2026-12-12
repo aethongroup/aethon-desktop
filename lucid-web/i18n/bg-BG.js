@@ -329,5 +329,8 @@ window.LUCIDTR["bg-BG"] = {
  "Save audio": "Запази аудиото",
  "Saved to codes": "Запазено в кодове",
  "code": "код",
- "Could not check for updates.": "Не можах да проверя за актуализации."
+ "Could not check for updates.": "Не можах да проверя за актуализации.",
+ "New folder": "Нова папка",
+ "Folder name": "Папка",
+ "Delete folder": "Изтрий папка"
 };

@@ -331,5 +331,8 @@ window.LUCIDTR["de-DE"] = {
  "Saved to codes": "Unter Codes gespeichert",
  "code": "Code",
  "No saved code yet. In any reply with code, tap “Save code”.": "Noch kein gespeicherter Code. Tippen Sie bei jeder Antwort mit Code auf „Code speichern“.",
- "Could not check for updates.": "Ich konnte keine Updates überprüfen."
+ "Could not check for updates.": "Ich konnte keine Updates überprüfen.",
+ "New folder": "Neuer Ordner",
+ "Folder name": "Ordnername",
+ "Delete folder": "Ordner löschen"
 };
