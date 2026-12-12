@@ -86,15 +86,29 @@ jobs:
         run: |
           set -uo pipefail
           bad=0
+          # What counts as a retirement, as a function so the case that made it wrong can be fed to it.
+          # The header-block shape is the exact input that failed twelve correct redirects on
+          # 2026-12-12: a Pages host sends an early-hints 103 first, and reading the first HTTP line read
+          # that 103 as the answer.
+          verdict_for() {
+            case "$1" in
+              "301 $2/"|"301 $2") echo ok ;;
+              *) echo no ;;
+            esac
+          }
+          [ "$(verdict_for "301 https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "ok" ] || { echo "FAIL: the proof cannot see a 301 to the target"; exit 1; }
+          [ "$(verdict_for "301 https://elsewhere.example/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 301 to the wrong target"; exit 1; }
+          [ "$(verdict_for "200 " "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 200"; exit 1; }
+          [ "$(verdict_for "HTTP/2 103  HTTP/2 301  location: https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof reads a header block as an answer, which is the shape that failed twelve correct redirects"; exit 1; }
+          echo "proof self-test: a 301 to the target passes, a 301 elsewhere and a 200 fail, and a header block is not read as an answer"
           for p in ${PROJECTS//,/ }; do
             # The status and the redirect_url curl itself reports, not the header block: a Pages host
             # answers an early-hints 103 before the 301, and grepping the first HTTP line read that 103
             # as the answer and failed all twelve while every one of them was redirecting correctly.
             for attempt in 1 2 3 4 5; do
               out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://$p.pages.dev/")
-              code=${out%% *}; loc=${out#* }
-              case "$code $loc" in
-                "301 $TARGET/"|"301 $TARGET") echo "ok   $p.pages.dev -> 301 $loc"; break ;;
+              case "$(verdict_for "$out" "$TARGET")" in
+                ok) echo "ok   $p.pages.dev -> $out"; break ;;
                 *) if [ "$attempt" = 5 ]; then echo "FAIL: $p.pages.dev -> $out (wanted 301 to $TARGET)"; bad=1; else sleep 10; fi ;;
               esac
             done
