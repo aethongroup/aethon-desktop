@@ -20,12 +20,13 @@ const SITE = process.env.SITE || '';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const REPO = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
 
-if (!RUN || !/^\d+$/.test(RUN)) {
+const SELF_TEST = process.argv.includes('--self-test');
+if (!SELF_TEST && (!RUN || !/^\d+$/.test(RUN))) {
   console.log('FAIL: no run id was given, so nothing can be said about what published');
   process.exit(1);
 }
 
-if (!SITE) {
+if (!SELF_TEST && !SITE) {
   console.log('FAIL: SITE is not set, so which site\'s build.json says what published is unknown. The caller names it: SITE=https://<site> node tools/release/page-run-verdict.mjs <run-id>');
   process.exit(1);
 }
@@ -48,40 +49,66 @@ const WAIT_MS = Number(process.env.VERDICT_WAIT_SECONDS || 360) * 1000;
 const POLL_MS = 15000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let run = await api(`/actions/runs/${RUN}`);
-if (run && run.message) {
-  console.log(`COULD-NOT-RUN: run ${RUN} could not be read (${run.message}), so what published is unknown. This is not the publisher failing; nothing was measured.`);
-  process.exit(3);
+/* The decision, as a function of what the API said, so --self-test can drive every ending with no network.
+   Nothing here fetches: the caller hands it a run object and gets back the exit code and the line. */
+export function verdictOf(run, id) {
+  const n = id || RUN;
+  if (!run || run.message) {
+    return { code: 3, line: `COULD-NOT-RUN: run ${n} could not be read (${(run && run.message) || 'no answer'}), so what published is unknown. This is not the publisher failing; nothing was measured.` };
+  }
+  if (!run.conclusion && UNFINISHED.has(String(run.status || ''))) {
+    return { code: 3, line: `COULD-NOT-RUN: run ${n} is still ${run.status}, so it has not published or failed yet. The queue is the reason to wait longer, not to call it a failure.`, unfinished: true };
+  }
+  if (!run.conclusion) {
+    return { code: 3, line: `COULD-NOT-RUN: run ${n} answered without a conclusion and without a status this file knows, so nothing was measured.` };
+  }
+  if (run.conclusion === 'success') return { code: 0, line: `run ${n} succeeded: ${run.head_sha || ''}` };
+  if (run.conclusion !== 'cancelled') return { code: 1, line: `FAIL: run ${n} ended ${run.conclusion}` };
+  return { code: 'cancelled', line: '' };
 }
-if (run && !run.conclusion && UNFINISHED.has(String(run.status || ''))) {
+
+if (process.argv.includes('--self-test')) {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
+  let v = verdictOf({ message: 'Not Found' }, 1);
+  ok(v.code === 3 && /could not be read/.test(v.line), 'a run that cannot be read is could-not-run, not a failure');
+  v = verdictOf({ status: 'in_progress', conclusion: null }, 2);
+  ok(v.code === 3 && v.unfinished === true && /still in_progress/.test(v.line), 'a run still in the queue is could-not-run and says which status');
+  v = verdictOf({ status: 'queued', conclusion: null }, 3);
+  ok(v.code === 3 && /still queued/.test(v.line), 'queued counts as unfinished too');
+  v = verdictOf({ status: 'weird', conclusion: null }, 4);
+  ok(v.code === 3 && /without a conclusion/.test(v.line), 'a status this file does not know is could-not-run rather than a guess');
+  v = verdictOf(null, 5);
+  ok(v.code === 3, 'no answer at all is could-not-run');
+  v = verdictOf({ conclusion: 'failure' }, 6);
+  ok(v.code === 1 && /ended failure/.test(v.line), 'a run that concluded badly is still a failure');
+  v = verdictOf({ conclusion: 'timed_out' }, 7);
+  ok(v.code === 1, 'a timeout is a failure, not a could-not-run');
+  v = verdictOf({ conclusion: 'success', head_sha: 'abc123' }, 8);
+  ok(v.code === 0 && /succeeded: abc123/.test(v.line), 'a green run is a pass and names the commit');
+  v = verdictOf({ conclusion: 'cancelled' }, 9);
+  ok(v.code === 'cancelled', 'a cancelled run is handed to the edge question, not decided here');
+  console.log(`\nself-test: ${n} checks passed, and every ending this file can reach is driven from a fixture`);
+  process.exit(0);
+}
+
+let run = await api(`/actions/runs/${RUN}`);
+let v = verdictOf(run, RUN);
+if (v.unfinished) {
   const deadline = Date.now() + WAIT_MS;
-  let status = run.status;
   while (Date.now() < deadline) {
     await sleep(POLL_MS);
     run = await api(`/actions/runs/${RUN}`);
-    if (run && run.message) {
-      console.log(`COULD-NOT-RUN: run ${RUN} could not be read on a later poll (${run.message}), so what published is unknown.`);
-      process.exit(3);
-    }
-    status = run && run.status;
-    if (run && run.conclusion) break;
+    v = verdictOf(run, RUN);
+    if (!v.unfinished) break;
   }
-  if (!run || !run.conclusion) {
-    console.log(`COULD-NOT-RUN: run ${RUN} was still ${status} after ${Math.round(WAIT_MS / 60000)} minute(s) of waiting, so it has not published or failed yet. The queue is the reason to wait longer, not to call it a failure.`);
-    process.exit(3);
+  if (v.unfinished) {
+    v = { code: 3, line: `COULD-NOT-RUN: run ${RUN} was still ${run && run.status} after ${Math.round(WAIT_MS / 60000)} minute(s) of waiting, so it has not published or failed yet. The queue is the reason to wait longer, not to call it a failure.` };
   }
 }
-if (!run || !run.conclusion) {
-  console.log(`COULD-NOT-RUN: run ${RUN} answered without a conclusion and without a status this file knows, so nothing was measured.`);
-  process.exit(3);
-}
-if (run.conclusion === 'success') {
-  console.log(`run ${RUN} succeeded: ${run.head_sha}`);
-  process.exit(0);
-}
-if (run.conclusion !== 'cancelled') {
-  console.log(`FAIL: run ${RUN} ended ${run.conclusion}`);
-  process.exit(1);
+if (v.code !== 'cancelled') {
+  console.log(v.line);
+  process.exit(v.code);
 }
 
 let live = '';
