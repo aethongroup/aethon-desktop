@@ -63,6 +63,14 @@ on:
         required: false
         default: ''
         type: string
+      feed_path:
+        description: >
+          Route the app asks its feed on, below the host, e.g. version/cortex/android (optional; default is
+          /version.json only). A product whose updater asks its own route needs this or the proof serves a
+          document nothing reads.
+        required: false
+        default: ''
+        type: string
       fixture_json:
         description: >
           Repo path of the provenance sidecar beside a committed proof APK (optional). When given, the proof
@@ -95,6 +103,7 @@ on:
       offer_labels: { required: false, default: '', type: string }
       offer_path: { required: false, default: '', type: string }
       fixture_json: { required: false, default: '', type: string }
+      feed_path: { required: false, default: '', type: string }
       persist_log_expect: { required: false, default: '', type: string }
 permissions:
   contents: read
@@ -138,6 +147,7 @@ jobs:
           ACTIVITY: ${{ inputs.activity }}
           LOGCAT_TAG: ${{ inputs.logcat_tag }}
           FEED_PORT: ${{ inputs.feed_port }}
+          FEED_PATH: ${{ inputs.feed_path }}
           OFFER_LABELS: ${{ inputs.offer_labels }}
           OFFER_PATH: ${{ inputs.offer_path }}
           PERSIST_EXPECT: ${{ inputs.persist_log_expect }}

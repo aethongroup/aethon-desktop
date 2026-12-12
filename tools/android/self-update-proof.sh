@@ -253,6 +253,14 @@ installed_vname() {
 #    before the feed is up records "nothing new" and never asks again in this pass.
 SERVEDIR=$(mktemp -d)
 cp "$FEED_JSON" "$SERVEDIR/version.json"
+# A product's updater asks its own route, not /version.json: CORTEX asks
+# <base>/version/cortex/android, so a document served only at the root is a feed the app never reads -
+# and an app that reads nothing reports "offline", which looks like the app's fault rather than the
+# harness's. FEED_PATH names that route; the document is served at both, so no existing caller changes.
+if [ -n "${FEED_PATH:-}" ]; then
+  mkdir -p "$SERVEDIR/$(dirname "$FEED_PATH")"
+  cp "$FEED_JSON" "$SERVEDIR/$FEED_PATH"
+fi
 cp "$UPDATE_APK" "$SERVEDIR/$(basename "$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['apk'])" "$FEED_JSON")")"
 if validate_feed; then pass "feed-is-one-the-app-can-read" "served from $SERVEDIR"; else fail "feed-is-one-the-app-can-read" "see the four rules above; a feed the app ignores looks like 'no update'"; finish; fi
 if serve "$SERVEDIR"; then pass "feed-served" "http://10.0.2.2:$FEED_PORT/version.json"; else couldnot "feed-served" "the local http server never answered on port $FEED_PORT"; finish; fi
