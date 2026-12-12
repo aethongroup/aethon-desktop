@@ -82,6 +82,8 @@
     permNotifDenied: 'Not allowed',
     permNotifBlocked: 'Blocked in Android settings',
     permNotifNotNeeded: 'Not needed on this version of Android',
+    permFilesName: 'Files on this phone',
+    permFilesWhy: 'Reading a file the system hands to FERRY: one you picked, or one another app shared into it. FERRY never lists your storage and never opens anything you did not choose. Android 13 and later needs no permission for this at all, because the picker grants each file on its own.',
     permAskNow: 'Ask now',
     permOpenSettings: 'Open settings',
     permNoAsk: 'Nothing to ask here. In a browser, the browser itself asks where a file should be saved.',
@@ -355,6 +357,33 @@
     return sec;
   }
 
+  /* One permission, as the phone actually answered it. The chip is the answer, never a wish:
+   * granted, not asked yet, refused, refused for good, or not a thing on this Android. */
+  function permRow(name, why, state, ask, settings) {
+    var row = el('div', 'perm-ask');
+    var top = el('div', 'perm-ask-top');
+    top.appendChild(el('span', 'perm-name', name));
+    var chip = el('span', 'perm-chip');
+    var act = null;
+    if (state === 'granted') { chip.className = 'perm-chip is-ok'; chip.textContent = T('permNotifGranted'); }
+    else if (state === 'blocked') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifBlocked'); act = T('permOpenSettings'); }
+    else if (state === 'denied') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifDenied'); act = T('permAskNow'); }
+    else if (state === 'askable') { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifAskable'); act = T('permAskNow'); }
+    else { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifNotNeeded'); }
+    top.appendChild(chip);
+    row.appendChild(top);
+    row.appendChild(el('p', 'perm-p', why));
+    if (act) {
+      var b = el('button', 'btn tiny', act);
+      b.type = 'button';
+      on(b, 'click', function () {
+        try { if (state === 'blocked') settings(); else ask(); } catch (e) {}
+      });
+      row.appendChild(b);
+    }
+    return row;
+  }
+
   function renderPerm() {
     var body = $('sheetBody');
     body.innerHTML = '';
@@ -369,32 +398,12 @@
     if (!st.native) {
       ask.appendChild(el('p', 'perm-p', T('permNoAsk')));
     } else {
-      var row = el('div', 'perm-ask');
-      var top = el('div', 'perm-ask-top');
-      top.appendChild(el('span', 'perm-name', T('permNotifName')));
-      var chip = el('span', 'perm-chip');
-      var act = null;
-      var n = st.notifications;
-      if (n === 'granted') { chip.className = 'perm-chip is-ok'; chip.textContent = T('permNotifGranted'); }
-      else if (n === 'blocked') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifBlocked'); act = T('permOpenSettings'); }
-      else if (n === 'denied') { chip.className = 'perm-chip is-warn'; chip.textContent = T('permNotifDenied'); act = T('permAskNow'); }
-      else if (n === 'askable') { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifAskable'); act = T('permAskNow'); }
-      else { chip.className = 'perm-chip is-none'; chip.textContent = T('permNotifNotNeeded'); }
-      top.appendChild(chip);
-      row.appendChild(top);
-      row.appendChild(el('p', 'perm-p', T('permNotifWhy')));
-      if (act) {
-        var b = el('button', 'btn tiny', act);
-        b.type = 'button';
-        on(b, 'click', function () {
-          try {
-            if (n === 'blocked' && window.FerryNative.openNotificationSettings) window.FerryNative.openNotificationSettings();
-            else if (window.FerryNative.askNotifications) window.FerryNative.askNotifications();
-          } catch (e) {}
-        });
-        row.appendChild(b);
-      }
-      ask.appendChild(row);
+      ask.appendChild(permRow(T('permNotifName'), T('permNotifWhy'), st.notifications,
+        function () { window.FerryNative.askNotifications(); },
+        function () { window.FerryNative.openNotificationSettings(); }));
+      ask.appendChild(permRow(T('permFilesName'), T('permFilesWhy'), st.files,
+        function () { if (window.FerryNative.askFiles) window.FerryNative.askFiles(); },
+        function () { if (window.FerryNative.openAppSettings) window.FerryNative.openAppSettings(); }));
     }
     wrap.appendChild(ask);
     wrap.appendChild(permSection('permNeverTitle', 'permNever'));

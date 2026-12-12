@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+# What the gate does to the device, in one script instead of one line per shell.
+#
+# The emulator action runs a workflow's script block one line per shell, so anything with a loop,
+# a variable or a retry has to live in a file. This is that file.
+#
+#   bash ferry/tools/release/gate-device.sh
+#
+# It answers four questions and keeps the evidence for each under $EV:
+#
+#   1. Does it open, and is the screen complete at a phone's size with both system bars on it?
+#      Shot at 720x1280 @ 320dpi - 360x640dp, the small end of the phones FERRY is for - with the
+#      status bar and the navigation bar visible, top and bottom of the page.
+#   2. What does the app ask the phone for, and what does its own access screen say about it?
+#      The picker is opened the way a person opens it, and the system dialog is photographed.
+#   3. Does a real file cross the wire, in both directions, and does the digest match?
+#   4. Does a transfer survive the screen going off?
+#
+# Nothing here is allowed to fail silently: every step writes what it saw, and the script exits
+# non-zero on the checks that must hold.
+
+set -u
+EV=${EV:-ev}
+APK=${APK:-$(ls ferry/android/FERRY-*.apk 2>/dev/null | head -1)}
+OLDAPK=${OLDAPK:-/tmp/old-ferry.apk}
+PORT_TCP=${PORT_TCP:-9911}
+BIG_MB=${BIG_MB:-24}
+OFF_MB=${OFF_MB:-8}
+
+mkdir -p "$EV"
+FAIL=0
+say() { echo "=== $*"; }
+bad() { echo "FAIL: $*"; FAIL=1; }
+
+shot() { # shot <name> -> $EV/<name>.png on the host
+  adb shell screencap -p /sdcard/"$1".png >/dev/null 2>&1 || { bad "screencap $1"; return; }
+  adb pull /sdcard/"$1".png "$EV/$1.png" >/dev/null 2>&1 || bad "pull $1"
+  echo "shot $1"
+}
+
+wait_page() { # wait up to 40s for the WebView to report the page finished
+  for i in $(seq 1 40); do
+    if adb logcat -d -s FERRY:I | grep -q "page finished"; then echo "page finished after ${i}s"; return 0; fi
+    sleep 1
+  done
+  bad "the page never finished loading"
+  adb logcat -d -s FERRY:* > "$EV/logcat-nopage.txt" || true
+  return 1
+}
+
+engine_port() {
+  adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$"
+}
+
+# tap_node <text-or-desc> [occurrence] -> taps the centre of the first matching WebView node.
+# WebView content is in the accessibility tree, so this is how a script presses a button a person
+# would press without guessing at pixels.
+tap_node() {
+  local want="$1" n="${2:-1}" i=0
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "$EV/ui.xml" >/dev/null 2>&1 || true
+  local line
+  line=$(python3 - "$EV/ui.xml" "$want" "$n" <<'PY'
+import sys, re
+path, want, n = sys.argv[1], sys.argv[2].lower(), int(sys.argv[3])
+try:
+    s = open(path, encoding='utf-8', errors='replace').read()
+except Exception:
+    sys.exit(1)
+hits = []
+for m in re.finditer(r'<node[^>]*>', s):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag)
+    d = re.search(r'content-desc="([^"]*)"', tag)
+    label = ((t.group(1) if t else '') + ' ' + (d.group(1) if d else '')).strip().lower()
+    if want in label:
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            hits.append((x1 + x2) // 2)
+            hits.append((y1 + y2) // 2)
+if len(hits) >= 2 * n:
+    print(hits[2 * (n - 1)], hits[2 * (n - 1) + 1])
+else:
+    sys.exit(1)
+PY
+)
+  if [ -z "$line" ]; then echo "no node matching '$want'"; return 1; fi
+  set -- $line
+  echo "tapping '$want' at $1,$2"
+  adb shell input tap "$1" "$2"
+  return 0
+}
+
+# ---------------------------------------------------------------- 0. the shape of the phone
+say "the phone this is being proven on"
+adb shell wm size > "$EV/wm-size.txt" 2>&1 || true
+adb shell wm density > "$EV/wm-density.txt" 2>&1 || true
+# A phone, not a tablet: 360x640dp is the small end of what he might hold, and it is the size at
+# which the previous build cut its own buttons off at the fold.
+adb shell wm size 720x1280
+adb shell wm density 320
+sleep 2
+adb shell wm size >> "$EV/wm-size.txt" 2>&1 || true
+adb shell wm density >> "$EV/wm-density.txt" 2>&1 || true
+cat "$EV/wm-size.txt" "$EV/wm-density.txt"
+# both bars stay on: this is the frame that says whether content is under a bar or missing
+adb shell settings put global policy_control null >/dev/null 2>&1 || true
+adb shell dumpsys window displays > "$EV/window-displays.txt" 2>&1 || true
+adb shell dumpsys window | grep -aE "mCurrentFocus|mStableInsets|mContentInsets" > "$EV/window.txt" 2>&1 || true
+
+# ---------------------------------------------------------------- 1. the build he installed
+# The frame that answers his words, taken on the same phone shape, from the tree he installed on
+# 2026-12-11 at 16:19. Without this the question "is it clipped under a bar or missing" is answered
+# from the code, and the code was wrong once already.
+if [ -n "$OLDAPK" ] && [ -f "$OLDAPK" ]; then
+  say "the build he installed (before the fix)"
+  adb uninstall app.ferry >/dev/null 2>&1 || true
+  adb install -r "$OLDAPK" > "$EV/old-install.txt" 2>&1 || bad "old apk would not install"
+  adb logcat -c || true
+  adb shell am start -W -n app.ferry/.MainActivity > "$EV/old-start.txt" 2>&1 || true
+  wait_page || true
+  sleep 4
+  shot old-360x640-top
+  adb shell input swipe 180 900 180 200 400
+  sleep 1
+  shot old-360x640-mid
+  adb shell input swipe 180 900 180 200 400
+  sleep 1
+  shot old-360x640-bottom
+  adb logcat -d -s FERRY:* > "$EV/old-logcat-ferry.txt" || true
+  adb uninstall app.ferry >/dev/null 2>&1 || true
+else
+  echo "no OLDAPK given: the comparison frame is not taken"
+fi
+
+# ---------------------------------------------------------------- 2. the build that ships
+say "the build under test"
+if [ -z "$APK" ] || [ ! -f "$APK" ]; then bad "no APK given (APK=...)"; exit 1; fi
+echo "apk: $APK ($(stat -c%s "$APK") bytes)"
+adb install -r "$APK" > "$EV/install.txt" 2>&1 || bad "the APK would not install"
+adb logcat -c || true
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/start.txt" 2>&1 || true
+wait_page || true
+sleep 5
+
+say "the screen at 360x640, both bars on"
+shot new-360x640-top
+adb shell input swipe 180 900 180 200 400
+sleep 1
+shot new-360x640-mid
+adb shell input swipe 180 900 180 200 400
+sleep 1
+shot new-360x640-bottom
+# back to the top for the permission work
+adb shell input swipe 180 200 180 900 300
+adb shell input swipe 180 200 180 900 300
+sleep 1
+
+# ---------------------------------------------------------------- 3. what it asks for
+say "the permissions the app holds, as the phone sees them"
+adb shell dumpsys package app.ferry | grep -aA3 -E "runtime permissions|install permissions" > "$EV/package-perms.txt" 2>&1 || true
+adb shell cmd appops get app.ferry > "$EV/appops.txt" 2>&1 || true
+cat "$EV/package-perms.txt"
+
+say "opening the picker the way a person opens it: the real prompt"
+adb shell pm revoke app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+if tap_node "choose files" 1; then
+  sleep 2
+  shot prompt-storage
+  # whatever the dialog says, the evidence is the frame; answer it and carry on
+  adb shell dumpsys window | grep -a mCurrentFocus > "$EV/prompt-focus.txt" 2>&1 || true
+  cat "$EV/prompt-focus.txt"
+  # allow, if the dialog is the permission one: the positive button sits bottom-right
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+  adb shell pm grant app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+else
+  bad "could not find the picker button in the accessibility tree"
+fi
+
+say "the app's own access screen"
+adb shell am force-stop app.ferry
+sleep 1
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/start2.txt" 2>&1 || true
+wait_page || true
+sleep 3
+if tap_node "access" 1; then
+  sleep 2
+  shot access-sheet
+  adb shell input swipe 180 1000 180 500 400
+  sleep 1
+  shot access-sheet-scrolled
+else
+  bad "could not find the access button in the accessibility tree"
+fi
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- 4. a real transfer
+say "a real transfer: $BIG_MB MiB from the other machine into the phone"
+PORT=$(engine_port)
+echo "engine port: ${PORT:-none}"
+if [ -z "${PORT:-}" ]; then
+  bad "the engine never announced a port"
+  adb logcat -d -s FERRY:* > "$EV/logcat-noport.txt" || true
+else
+  adb forward "tcp:$PORT_TCP" "tcp:$PORT" >/dev/null 2>&1 || bad "adb forward failed"
+  BASE="http://127.0.0.1:$PORT_TCP"
+  curl -s -m 10 "$BASE/api/info" > "$EV/info.json" || bad "no answer from /api/info"
+  echo "info: $(head -c 300 "$EV/info.json")"
+
+  head -c $((BIG_MB * 1024 * 1024)) /dev/urandom > /tmp/up.bin
+  SIZE=$(stat -c%s /tmp/up.bin)
+  SHA_UP=$(sha256sum /tmp/up.bin | cut -d' ' -f1)
+  echo "sending $SIZE bytes, sha256 $SHA_UP"
+
+  curl -s -m 20 -X POST "$BASE/api/upload/init" -H 'Content-Type: application/json' \
+    -d "{\"name\":\"gate-big.bin\",\"rel\":\"\",\"size\":$SIZE,\"lastModified\":1}" > "$EV/init.json" || bad "init failed"
+  ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$EV/init.json")
+  echo "upload id: ${ID:-none}"
+
+  T0=$(date +%s%N)
+  curl -s -m 180 -X PUT "$BASE/api/upload/$ID?offset=0" \
+    --data-binary @/tmp/up.bin -H 'Content-Type: application/octet-stream' > "$EV/put.json" || bad "PUT failed"
+  T1=$(date +%s%N)
+  MS=$(( (T1 - T0) / 1000000 ))
+  curl -s -m 120 -X POST "$BASE/api/upload/$ID/done" > "$EV/done.json" || bad "done failed"
+  SHA_DEV=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/done.json")
+  echo "put: $(head -c 200 "$EV/put.json")"
+  echo "done: $(head -c 300 "$EV/done.json")"
+  echo "transfer $SIZE bytes in ${MS} ms"
+  [ "$SHA_DEV" = "$SHA_UP" ] && echo "digest matches on the phone" || bad "digest differs: local $SHA_UP device ${SHA_DEV:-none}"
+
+  say "the same bytes coming back out of the phone"
+  T2=$(date +%s%N)
+  curl -s -m 180 "$BASE/api/inbox/gate-big.bin" -o /tmp/down.bin || bad "download failed"
+  T3=$(date +%s%N)
+  MS2=$(( (T3 - T2) / 1000000 ))
+  SHA_DOWN=$(sha256sum /tmp/down.bin | cut -d' ' -f1)
+  echo "downloaded $(stat -c%s /tmp/down.bin) bytes in ${MS2} ms"
+  [ "$SHA_DOWN" = "$SHA_UP" ] && echo "the file that came back is the file that went in" || bad "downloaded bytes differ"
+  printf '%s\n' "size=$SIZE upload_ms=$MS download_ms=$MS2 sha256=$SHA_UP" > "$EV/transfer.txt"
+  curl -s -m 10 "$BASE/api/inbox" > "$EV/inbox.json" || true
+
+  # ------------------------------------------------------------ 5. the screen goes off
+  say "the same transfer with the screen off"
+  adb shell svc power stayon false >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_POWER
+  sleep 3
+  adb shell dumpsys power | grep -aE "mWakefulness=|Display Power" > "$EV/power-before.txt" 2>&1 || true
+  cat "$EV/power-before.txt"
+  OFF_STATE=$(grep -ac "mWakefulness=Asleep\|state=OFF" "$EV/power-before.txt" || true)
+
+  head -c $((OFF_MB * 1024 * 1024)) /dev/urandom > /tmp/off.bin
+  OSIZE=$(stat -c%s /tmp/off.bin)
+  OSHA=$(sha256sum /tmp/off.bin | cut -d' ' -f1)
+  curl -s -m 20 -X POST "$BASE/api/upload/init" -H 'Content-Type: application/json' \
+    -d "{\"name\":\"gate-off.bin\",\"rel\":\"\",\"size\":$OSIZE,\"lastModified\":1}" > "$EV/off-init.json" || bad "screen-off init failed"
+  OID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$EV/off-init.json")
+  sleep 8   # let the screen actually sleep and the activity stop
+  T4=$(date +%s%N)
+  curl -s -m 120 -X PUT "$BASE/api/upload/$OID?offset=0" \
+    --data-binary @/tmp/off.bin -H 'Content-Type: application/octet-stream' > "$EV/off-put.json" || bad "screen-off PUT failed"
+  T5=$(date +%s%N)
+  OMS=$(( (T5 - T4) / 1000000 ))
+  curl -s -m 120 -X POST "$BASE/api/upload/$OID/done" > "$EV/off-done.json" || bad "screen-off done failed"
+  OSHA_DEV=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/off-done.json")
+  adb shell dumpsys power | grep -aE "mWakefulness=|Display Power" > "$EV/power-during.txt" 2>&1 || true
+  adb shell dumpsys activity services app.ferry > "$EV/service.txt" 2>&1 || true
+  adb shell input keyevent KEYCODE_POWER
+  echo "screen-off transfer $OSIZE bytes in ${OMS} ms; sha256 device ${OSHA_DEV:-none}"
+  [ "$OSHA_DEV" = "$OSHA" ] && echo "the transfer survived the screen going off" || bad "screen-off transfer did not complete"
+  [ "${OFF_STATE:-0}" != "0" ] && echo "the display was off when it started" || bad "the display was not off: this proves nothing"
+  printf '%s\n' "size=$OSIZE ms=$OMS sha256=$OSHA display_off=$OFF_STATE" > "$EV/transfer-off.txt"
+  grep -a "foreground" "$EV/service.txt" > "$EV/service-foreground.txt" 2>&1 || true
+  head -20 "$EV/service-foreground.txt"
+fi
+
+# ---------------------------------------------------------------- 6. what is left behind
+adb logcat -d -s FERRY:* > "$EV/logcat-ferry.txt" || true
+adb logcat -d -b crash > "$EV/logcat-crash.txt" || true
+adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > "$EV/logcat-fatal.txt" || true
+adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > "$EV/resumed.txt" || true
+[ -s "$EV/logcat-fatal.txt" ] && bad "the app threw"
+shot final
+
+say "verdict"
+if [ "$FAIL" = "0" ]; then echo "PASS every device check"; else echo "FAIL one or more device checks"; fi
+grep -q "page finished" "$EV/logcat-ferry.txt" || bad "no 'page finished' in the log"
+exit "$FAIL"

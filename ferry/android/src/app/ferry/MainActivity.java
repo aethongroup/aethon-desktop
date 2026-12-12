@@ -269,6 +269,13 @@ public class MainActivity extends Activity {
                     + (results != null && results.length > 0 ? results[0] : -1));
             pushPermState();
         }
+        if (code == 8) {
+            android.util.Log.i("FERRY", "storage read answer: "
+                    + (results != null && results.length > 0 ? results[0] : -1));
+            pushPermState();
+            // the picker was waiting on this answer, and it opens whether the answer was yes or no
+            openPicker();
+        }
     }
 
     /** A failure has to be visible on the screen, never a blank frame over a splash. */
@@ -323,6 +330,19 @@ public class MainActivity extends Activity {
         if (web != null) web.reload();
     }
 
+    /** The phone's own picker. Nothing in FERRY reads the device without it. */
+    private void openPicker() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            startActivityForResult(i, PICK_SHARE);
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "could not open the picker: " + t, t);
+        }
+    }
+
     private void offer(Uri uri) {
         String name = FerryService.nameOf(this, uri);
         File dir = new File(FerryService.dataDir(this), "share");
@@ -365,11 +385,17 @@ public class MainActivity extends Activity {
         public void pickShare() {
             runOnUiThread(new Runnable() {
                 public void run() {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                    startActivityForResult(i, PICK_SHARE);
+                    // The first time he picks a file is the moment to ask for the one permission
+                    // that touches files, and the picker still opens on a no: the picker's own
+                    // per-file grant is what the app reads with.
+                    if (Build.VERSION.SDK_INT <= 32
+                            && checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            && !getPreferences(MODE_PRIVATE).getBoolean("filesAsked", false)) {
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("filesAsked", true).apply();
+                        requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 8);
+                        return;
+                    }
+                    openPicker();
                 }
             });
         }
@@ -420,7 +446,33 @@ public class MainActivity extends Activity {
             } else {
                 n = "blocked";
             }
-            return "{\"sdk\":" + Build.VERSION.SDK_INT + ",\"notifications\":\"" + n + "\"}";
+            return "{\"sdk\":" + Build.VERSION.SDK_INT
+                    + ",\"notifications\":\"" + n + "\""
+                    + ",\"files\":\"" + filesState() + "\"}";
+        }
+
+        /* Reading a file the system hands over. On 13 and later the picker grants each file by
+         * itself and no storage permission exists to ask for, so the honest answer there is
+         * "not needed" - not a prompt that cannot appear. */
+        private String filesState() {
+            if (Build.VERSION.SDK_INT > 32) return "notneeded";
+            if (checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") == android.content.pm.PackageManager.PERMISSION_GRANTED) return "granted";
+            if (!getPreferences(MODE_PRIVATE).getBoolean("filesAsked", false)) return "askable";
+            if (shouldShowRequestPermissionRationale("android.permission.READ_EXTERNAL_STORAGE")) return "denied";
+            return "blocked";
+        }
+
+        /* The real prompt for it. It is asked the first time he opens the picker, because that is
+         * the moment the permission is for, and again from the access screen whenever he wants. */
+        @JavascriptInterface
+        public void askFiles() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (Build.VERSION.SDK_INT > 32) { pushPermState(); return; }
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("filesAsked", true).apply();
+                    requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 8);
+                }
+            });
         }
 
         /* The one real prompt this app has. The answer comes back through onRequestPermissionsResult. */
@@ -437,6 +489,20 @@ public class MainActivity extends Activity {
 
         /* A permission refused for good cannot be asked again from inside the app: the honest button
          * is the one that opens the screen where it can be changed. */
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Throwable t) {
+                        android.util.Log.e("FERRY", "could not open app settings: " + t, t);
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void openNotificationSettings() {
             runOnUiThread(new Runnable() {

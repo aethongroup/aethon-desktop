@@ -15,7 +15,15 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <!-- The notification is the foreground service's own, and on Android 13+ it is hidden without
+       this permission. Nothing of ours runs while the app is closed: no boot receiver, no exact
+       alarm, no notification this service did not start. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <!-- Reading a file the system hands over. On Android 12 and below a share can arrive as a
+       file:// path rather than a granted content:// one, and reading that path needs this; on
+       Android 13+ there is no such permission and the picker's per-file grant is the whole door.
+       Bounded to 32 so the app never holds a storage permission it cannot use. -->
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
 
   <application
       android:label="@string/app_name"

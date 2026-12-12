@@ -28,6 +28,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the frame that answers "is it clipped or is it missing" is taken from the tree he
+          # installed, so the commit before the fix has to be here
+          fetch-depth: 50
 
       - uses: actions/setup-java@v4
         with:
@@ -77,6 +81,41 @@ jobs:
           ls -la FERRY-*.apk
           sha256sum FERRY-*.apk
 
+      - name: The permissions in the manifest that was built, not the one in the source
+        shell: bash
+        run: |
+          set -e
+          mkdir -p ev
+          APK=$(ls "$PWD"/ferry/android/FERRY-*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          "$BT/aapt2" dump permissions "$APK" > ev/manifest-permissions.txt
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label|^uses-permission" > ev/manifest-badging.txt || true
+          echo "--- permissions in $APK"
+          cat ev/manifest-permissions.txt
+          # The fleet's decision this morning: nothing of ours acts while the app is closed.
+          for p in RECEIVE_BOOT_COMPLETED SCHEDULE_EXACT_ALARM USE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO MANAGE_EXTERNAL_STORAGE; do
+            if grep -q "$p" ev/manifest-permissions.txt; then echo "FAIL: $p is in the built manifest"; exit 1; fi
+          done
+          # what FERRY does need: the hotspot's foreground service, and reading a picked file
+          grep -q "android.permission.FOREGROUND_SERVICE" ev/manifest-permissions.txt || { echo "FAIL: no FOREGROUND_SERVICE"; exit 1; }
+          grep -q "android.permission.READ_EXTERNAL_STORAGE" ev/manifest-permissions.txt || { echo "FAIL: no READ_EXTERNAL_STORAGE"; exit 1; }
+          echo "PASS: the built manifest declares the foreground service and storage read, and nothing that acts while the app is closed"
+
+      - name: Build the APK he installed on 2026-12-11 at 16:19, for the comparison frame
+        shell: bash
+        run: |
+          set -e
+          OLD=613fff8
+          git worktree add -f /tmp/old "$OLD"
+          cd /tmp/old/ferry/android
+          export JAVA_HOME="$JAVA_HOME"
+          export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export FERRY_ALLOW_NEW_KEY=1 KS=/tmp/old.jks KS_PASS_FILE=/tmp/old-pass
+          export VN=$(sed 's/^v//' ../VERSION) VC=1000
+          sh build.sh
+          cp FERRY-*.apk /tmp/old-ferry.apk
+          ls -la /tmp/old-ferry.apk
+
       # ubuntu-latest has /dev/kvm but the job's user cannot open it until this rule exists. The
       # emulator action does not do it for you, and without it the emulator logs "Disabling Linux
       # hardware acceleration", boots under TCG, and never answers on 5554.
@@ -104,46 +143,10 @@ jobs:
           # APK=$(...) and then ran adb install "$APK", which installed nothing and said so as
           # "filename doesn't end .apk or .apex:".
           script: |
-            set -x
-            mkdir -p ev
-            adb install -r "$(ls ferry/android/FERRY-*.apk | head -1)" || { adb logcat -d > ev/logcat-install-failed.txt; exit 1; }
-            adb logcat -c || true
-            adb shell am start -W -n app.ferry/.MainActivity || true
-            sleep 20
-            adb shell screencap -p /sdcard/ferry-1.png
-            adb pull /sdcard/ferry-1.png ev/ferry-1.png
-            adb shell wm size
-            adb shell wm density
-            adb shell dumpsys window | grep -aE "mCurrentFocus|mSystemGestureExclusion" > ev/window.txt || true
-            # the bottom of the page, where a footer under the navigation bar shows up
-            adb shell input swipe 400 1200 400 300 300
-            sleep 2
-            adb shell screencap -p /sdcard/ferry-bottom.png
-            adb pull /sdcard/ferry-bottom.png ev/ferry-bottom.png
-            adb shell input swipe 400 1200 400 300 300
-            sleep 2
-            adb shell screencap -p /sdcard/ferry-bottom2.png
-            adb pull /sdcard/ferry-bottom2.png ev/ferry-bottom2.png
-            adb logcat -d -s FERRY:* > ev/logcat-ferry.txt || true
-            adb logcat -d -b crash > ev/logcat-crash.txt || true
-            adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > ev/logcat-fatal.txt || true
-            adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > ev/resumed.txt || true
-            adb forward tcp:9911 tcp:$(adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$") || true
-            curl -s -m 10 http://127.0.0.1:9911/api/info > ev/info.json || echo "no answer from the device engine"
-            curl -s -m 20 -X POST http://127.0.0.1:9911/api/upload/init -H 'Content-Type: application/json' -d '{"name":"gate.txt","rel":"","size":19,"lastModified":1}' > ev/init.json || true
-            printf 'hello from the gate' > /tmp/gate.txt
-            curl -s -m 30 -X PUT "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)?offset=0" --data-binary @/tmp/gate.txt -H 'Content-Type: application/octet-stream' > ev/put.json || true
-            curl -s -m 30 -X POST "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)/done" > ev/done.json || true
-            curl -s -m 30 http://127.0.0.1:9911/api/inbox > ev/inbox.json || true
-            adb shell screencap -p /sdcard/ferry-2.png
-            adb pull /sdcard/ferry-2.png ev/ferry-2.png
-            echo "--- ferry log"; cat ev/logcat-ferry.txt || true
-            echo "--- fatal"; cat ev/logcat-fatal.txt || true
-            echo "--- resumed"; cat ev/resumed.txt || true
-            echo "--- info"; cat ev/info.json || true
-            echo "--- done"; cat ev/done.json || true
-            echo "--- inbox"; cat ev/inbox.json || true
-            grep -q "page finished" ev/logcat-ferry.txt
+            bash ferry/tools/release/gate-device.sh
+        env:
+          # found by the script itself: a version is a content hash, so it is not written here
+          EV: ${{ github.workspace }}/ev
 
       - name: The APK that was built and proven carries that identity
         if: env.FERRY_BRANCH_KEY != '1'
@@ -171,4 +174,5 @@ jobs:
           path: |
             ev/
             ferry/android/FERRY-*.apk
+            ferry/tools/release/gate-device.sh
           if-no-files-found: warn
