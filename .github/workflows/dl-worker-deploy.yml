@@ -385,6 +385,14 @@ jobs:
           DL_ROUTER: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -uo pipefail
+          # `set +e`, because the runner already ran this step under `bash -e`: the line above does not
+          # take it back, and the header in the log shows the wrapper - "bash --noprofile --norc -e -o
+          # pipefail". Under that, `node ...` exiting non-zero ended the step before `code=$?` could read
+          # it, so every stale-route sample killed the step at the first one, printed nothing, and this
+          # job went red for a measurement it never took. Measured 2026-12-11T07:40Z to 2026-12-12T07:40Z:
+          # 31 of 83 dl-worker-deploy failures were this step, each 24-36 s long with one line of output,
+          # and the five-minute retry and the COULD-NOT-RUN verdict below never ran once.
+          set +e
           # Five minutes, ten samples of thirty seconds, and every sample is kept and named so the wait is
           # readable afterwards rather than inferred from a duration.
           for i in $(seq 1 10); do
