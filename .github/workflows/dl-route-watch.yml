@@ -124,12 +124,20 @@ jobs:
           m = re.search(r'var ALIASES = \{([^}]*)\}', src)
           aliases = dict(re.findall(r'([A-Za-z0-9_]+)\s*:\s*"([A-Za-z0-9_-]+)"', m.group(1))) if m else {}
           out = []
+          skipped = []
           by_product = {}
+          # The row's url is our own /gh door, and on 2026-12-12 it started naming the DATUM host
+          # rather than the router's. This filter still required DL_WORKER_HOST, so every row was
+          # skipped and the run failed with "the site's own feed yielded only 0 rules" while the feed
+          # was perfect. Both hosts serve the same path; a check pinned to one of them goes red the
+          # day the address moves, for a reason that has nothing to do with any route.
+          GH = r'https://(?:datum-dl\.pages\.dev|aethon-dl\.aethongroup\.workers\.dev)/gh/'
           for prod, body in (d.get('products') or {}).items():
               rows = []
               for os_, v in (body.get('platforms') or {}).items():
                   u = str(v.get('url') or '')
-                  if not u.startswith('${{ vars.DL_WORKER_HOST }}/gh/'):
+                  if not re.match(GH, u):
+                      skipped.append('%s/%s %s' % (prod, os_, u[:70]))
                       continue
                   rows.append((os_, u))
                   out.append('/dl/%s/%s %s' % (prod, os_, u))
@@ -140,7 +148,7 @@ jobs:
                   # generator had been changed to name GitHub on purpose (69c5bb1a). Same rule as the
                   # publisher's gate: the /gh/ shape for the links a person is handed, the GitHub
                   # asset for the /latest rule, mapped from the feed row rather than guessed.
-                  direct = re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                  direct = re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
                                   r'https://github.com/\1/\2/releases/download/\3/\4', u)
                   out.append('/latest/%s/%s %s' % (prod, os_, direct))
               by_product[prod] = rows
@@ -148,11 +156,15 @@ jobs:
           for alias, target in aliases.items():
               for os_, u in by_product.get(target, []):
                   out.append('/dl/%s/%s %s' % (alias, os_, u))
-                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub('^' + GH + r'([^/]+)/([^/]+)/([^/]+)/(.+)$',
                                   r'https://github.com/\1/\2/releases/download/\3/\4', u)))
                   alias_rules += 1
           open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
           print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
+          if skipped:
+              # Zero is a sentence about this check or a sentence about the feed, and only these
+              # lines tell the two apart.
+              print('skipped %d row(s) whose url is not our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
           PY
           RULES=$(wc -l < /tmp/rules.txt)
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
