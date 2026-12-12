@@ -14,6 +14,14 @@ Both come from the same night's failures, and both are about WHERE and HOW OFTEN
      is a finding, and so is a process/window check that sits after the first line that can end the run -
      a check placed after the exit it was meant to catch is not a check.
 
+  3. A function called before it is defined. Bash resolves a name when the line runs, not when the
+     file is read, so a guard defined below its first caller does not exist at the moment the caller
+     needs it: run 48930021133 died three times on "run.sh: line 65: subject_check: command not
+     found", and three more calls in the same file had the same shape - a missing-APK row that would
+     have said "command not found" instead of its own sentence, and the ANR capture calling two
+     helpers defined below it. The rule is textual and deliberately conservative: a call whose line
+     precedes the definition is reported, because at that moment the name may not exist.
+
 Usage:
   python3 tools/ci/lint-gate-rows.py              # report, exit 1 on findings
   python3 tools/ci/lint-gate-rows.py --count      # counts only, exit 0
@@ -104,6 +112,117 @@ def late_checks(lines, funcs):
     return out
 
 
+def code_lines(lines):
+    """Each line with quoted text, comments and heredoc bodies removed.
+
+    Quotes are tracked across lines on purpose: eon-android-src/gate/perms-test.sh passes a whole XML
+    document as one single-quoted argument, and a per-line stripper read "&#39;t allow" as a call to a
+    one-letter function. A heredoc body is data for the same reason.
+    """
+    out, q, heredoc = [], None, None
+    for line in lines:
+        if heredoc is not None:
+            out.append('')
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        code, i = [], 0
+        while i < len(line):
+            c = line[i]
+            if q:
+                if c == q:
+                    q = None
+                code.append(' ')
+            elif c in "'\"":
+                q = c
+                code.append(' ')
+            elif c == '#' and (i == 0 or line[i - 1] in ' \t'):
+                break
+            else:
+                code.append(c)
+            i += 1
+        out.append(''.join(code))
+        m = re.search(r'<<-?\s*["\']?([A-Za-z_][A-Za-z0-9_]*)["\']?', line)
+        if m and not q:
+            heredoc = m.group(1)
+    return out
+
+
+def fn_order_findings(lines):
+    """(line, name, defined_at) for every function that can be called before it is defined.
+
+    Bash resolves a name when the line runs, not when the file is read. Two things decide whether a
+    call above the definition is a defect:
+
+    - a call at the top level runs as the file is read, so any call above the definition is one;
+    - a call inside another function runs when THAT function runs, so it is only a defect when the
+      enclosing function itself is first called above the definition.
+
+    Without the second half the rule flags a helper that is defined just below its only caller's
+    definition and invoked long afterwards - lucid's control-gate.sh calls panel_text() at line 250
+    inside scroll_panel_to_bottom(), which is first invoked at 716 against a definition at 263. That
+    is a gate failing a good build, which is worse than no gate, so the enclosing call is resolved.
+    """
+    defs = {}
+    for i, line in enumerate(lines, 1):
+        m = FUNC.match(line)
+        if m and m.group(1) not in defs:
+            defs[m.group(1)] = i
+    body = []
+    for i, code in enumerate(code_lines(lines), 1):
+        s = code.strip()
+        body.append((i, '' if s.startswith('#') else code))
+
+    # Where each function's body ends: the first line at column 0 that is a closing brace.
+    ends = {}
+    for name, start_line in defs.items():
+        for i in range(start_line + 1, len(lines) + 1):
+            if lines[i - 1].startswith('}'):
+                ends[name] = i
+                break
+        else:
+            ends[name] = len(lines)
+
+    def enclosing(line_no):
+        best = None
+        for name, start_line in defs.items():
+            if start_line < line_no <= ends.get(name, 0):
+                if best is None or start_line > defs[best]:
+                    best = name
+        return best
+
+    def command_hits(name, limit=None):
+        pat = re.compile(r'(?<![A-Za-z0-9_.-])' + re.escape(name) + r'(?![A-Za-z0-9_])')
+        hits = []
+        for i, s in body:
+            if not s or i == defs.get(name) or (limit is not None and i >= limit):
+                continue
+            for m in pat.finditer(s):
+                pre = s[:m.start()].rstrip()
+                if pre == '' or pre.endswith(('$(', '(', '|', ';', '&', '!', '{', '`')) \
+                        or pre.endswith(('then', 'do', 'else')):
+                    hits.append(i)
+                    break
+        return hits
+
+    first_use = {name: (command_hits(name)[0] if command_hits(name) else None) for name in defs}
+    out = []
+    for name, defined in defs.items():
+        before = command_hits(name, limit=defined)
+        if not before:
+            continue
+        call_at = before[0]
+        holder = enclosing(call_at)
+        if holder is not None:
+            holder_first = first_use.get(holder)
+            # The enclosing function runs for the first time below the definition: the name exists
+            # by then, so this call cannot fail on it.
+            if holder_first is None or holder_first >= defined:
+                continue
+        out.append((call_at, name, defined))
+    return out
+
+
 def gate_rows_findings(paths):
     bad = []
     for path in paths:
@@ -170,6 +289,11 @@ def gate_rows_findings(paths):
             bad.append((path, line_no, 'late-check',
                         '%s() checks the process/window state but is called after a row that can already '
                         'end the run, so on that path it never runs - move it into the verdict path' % fn))
+        for line_no, fn, defined in fn_order_findings(lines):
+            bad.append((path, line_no, 'defined-late',
+                        '%s() is called at line %d and defined at line %d, so at that moment the name '
+                        'does not exist and the row dies with "command not found" - move the definition '
+                        'above every row that can call it' % (fn, line_no, defined)))
     return bad
 
 
@@ -211,6 +335,48 @@ verdict_fail() { echo "FAIL: $*"; exit 1; }
 row_b() { adb shell dumpsys activity lastanr; }
 row_a() { verdict_fail "layout"; }
 row_b
+row_a
+''', None),
+        'a guard defined below its first caller': ('''#!/bin/bash
+wait_layout() {
+  subject_check "the layout wait" soft
+  layout_line
+}
+layout_line() { adb logcat -d; }
+wait_layout
+subject_check() { adb shell pidof com.aethon.orion; }
+''', 'defined-late'),
+        'the same guard defined above its caller': ('''#!/bin/bash
+subject_check() { adb shell pidof com.aethon.orion; }
+layout_line() { adb logcat -d; }
+wait_layout() {
+  subject_check "the layout wait" soft
+  layout_line
+}
+wait_layout
+''', None),
+        'a top-level row that names a verdict function defined below it': ('''#!/bin/bash
+test -n "$APK" || verdict_fail "no APK"
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+''', 'defined-late'),
+        'a helper whose only caller runs after the definition': ('''#!/bin/bash
+scroll_panel() {
+  cur=$(panel_text "$1")
+}
+panel_text() { sed -n 1p "$1"; }
+scroll_panel 8
+''', None),
+        'a continuation line of a quoted document is still data': ('''#!/bin/bash
+xml() { cat > "$1"; }
+xml notif.xml '  <node text="Don&#39;t allow" bounds="[100,1400][500,1500]" />
+t allow
+'
+t() { echo tick; }
+t
+''', None),
+        'a name that only appears inside a string is not a call': ('''#!/bin/bash
+row_a() { echo "verdict_fail would go here"; }
+verdict_fail() { echo "FAIL: $*"; exit 1; }
 row_a
 ''', None),
     }

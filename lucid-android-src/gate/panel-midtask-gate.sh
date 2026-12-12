@@ -124,6 +124,18 @@ width_is() { # wanted actual "wm size" output
 # When it gives up, it says what it was looking at. "Was never taken" with no state attached is a shrug
 # with a timestamp on it: it cannot tell a panel that never came back from a gate reading the wrong
 # screen, and on 9 December two runs in four ended that way with nothing to read afterwards.
+# A count of the app's own log lines, or a non-zero exit when the log could not be read at all. The two are
+# not the same fact: a count defaulted to 0 and then compared against turns any earlier task in the same run
+# into "this one ended", which is a check deciding itself on a number nobody measured. adb's own exit status
+# is the first test, because `adb ... | grep -c` answers 0 for a failed adb and for a log with no match alike.
+log_count() {
+  local log n
+  log=$(adb_t logcat -d 2>/dev/null) || return 1
+  n=$(printf '%s\n' "$log" | grep -c "LUCID-Control: $1")
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  printf '%s' "$n"
+}
+
 state_now() { # label
   local label="$1" f a t n
   f=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
@@ -211,17 +223,6 @@ print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text")
 PY
 }
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; local s; s=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0); [ "$s" -gt 1000 ] || fail "the screenshot $1 came back empty ($s bytes)"; }
-# A count of the app's own log lines, or a non-zero exit when the log could not be read at all. The two are
-# not the same fact: a count defaulted to 0 and then compared against turns any earlier task in the same run
-# into "this one ended", which is a check deciding itself on a number nobody measured. adb's own exit status
-# is the first test, because `adb ... | grep -c` answers 0 for a failed adb and for a log with no match alike.
-log_count() {
-  local log n
-  log=$(adb_t logcat -d 2>/dev/null) || return 1
-  n=$(printf '%s\n' "$log" | grep -c "LUCID-Control: $1")
-  case "$n" in ''|*[!0-9]*) return 1 ;; esac
-  printf '%s' "$n"
-}
 
 # How many return-or-leave lines the app has printed so far, so a leg can print only its own decision and
 # not the one the leg before it made. Same shape as log_count: a failed adb is not a log with no matches.

@@ -95,6 +95,12 @@ ANR=0
 # A dead subject is NOT MEASURED when the system took it - the run stops, claims nothing, exits 3 - and a
 # FAIL only when the app died of its own fault (a crash, a native crash, an ANR, an initialization
 # failure), because filing a crash as "not measured" would hide the defect this gate exists to catch.
+# The third verdict, beside verdict_fail: a row that could not measure claims nothing either way, so it
+# exits 3 and not 1, and the EXIT trap still asks the ANR question on the way out.
+verdict_could_not_run() { # <why>
+  echo "COULD-NOT-RUN: $1"
+  exit 3
+}
 subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
 subject_check() { # subject_check <row> [soft|strict]
   # soft: only speak when the phone has a record explaining the absence - used right after a launch,
@@ -107,7 +113,17 @@ subject_check() { # subject_check <row> [soft|strict]
     for i in 1 2 3 4 5; do sleep 2; pid=$(subject_pid); [ -n "$pid" ] && break; done
   fi
   if [ -n "$pid" ]; then SUBJ_PID="$pid"; return 0; fi
+  # Two reads a second apart: a process killed a moment ago can still answer the first one, and the phone's
+  # exit-info list can grow between them. The second read is the one used, and a difference between the two
+  # is printed rather than smoothed over - the same rule the layout rows follow.
+  local ei2=""
   ei=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
+  sleep 1
+  ei2=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
+  if [ "$ei" != "$ei2" ]; then
+    echo "  the phone's exit-info changed between two reads a second apart; the second read is used (the first named $(printf '%s' "$ei" | grep -oE 'reason=[0-9]+ \([^)]*\)' | head -1 || echo 'no reason'))"
+  fi
+  ei="$ei2"
   if [ "$mode" = soft ] && ! printf '%s' "$ei" | grep -q 'reason='; then return 0; fi
   local out rc=0
   out=$(printf '%s\n' "$ei" | python3 "$G/row-verdict.py" alive --row "$row" --run-start "$RUN_START" 2>&1) || rc=$?
@@ -117,9 +133,9 @@ subject_check() { # subject_check <row> [soft|strict]
   if [ "$rc" = 3 ]; then
     NM=1
     echo "  NOT RUN: every row after this point - a process that is not there draws nothing, and a green or a red below here would both be about the harness rather than the app"
-    exit 3
+    verdict_could_not_run "the app was gone before this row measured anything (the line above names its exit reason)"
   fi
-  exit 1
+  verdict_fail "the app died of its own fault before this row measured anything (the line above names the reason)"
 }
 anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
 anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
@@ -173,8 +189,7 @@ anr_trap() { # the exit path: any non-zero exit asks the ANR question before the
       echo "--- row: the subject was not there when this run failed"
       echo "  $out"
       echo "  NOT RUN: every row after the failure above - the app was gone, so the FAIL above was about a screen nobody drew"
-      echo "  COULD-NOT-RUN: this run is not red on the app; the process it was measuring had been killed (the reason is on the line above)"
-      exit 3
+      verdict_could_not_run "this run is not red on the app; the process it was measuring had been killed (the reason is on the line above)"
     fi
     echo "  $out"
   fi
@@ -229,12 +244,6 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
 # "ev/fit-844x390-dark.json did not parse" for exactly that, after the fit row had already passed on
 # the same file. So the chatter stays on the console, only the object is written, and a probe that
 # answers without one stops the row naming what arrived instead of leaving a file behind.
-# The third verdict, beside verdict_fail: a row that could not measure claims nothing either way, so it
-# exits 3 and not 1, and the EXIT trap still asks the ANR question on the way out.
-verdict_could_not_run() { # <why>
-  echo "COULD-NOT-RUN: $1"
-  exit 3
-}
 evidence() {  # evidence <path> <captured output> <what was asked>
   local json
   json=$(printf '%s\n' "$2" | grep -m1 '^{.*}$' || true)

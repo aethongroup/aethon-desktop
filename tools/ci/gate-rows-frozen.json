@@ -14,7 +14,6 @@
     "lucid-android-src/gate/signin-gate.sh|one-sample|in browser_in_front(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "nur-android-src/gate/mark.sh|one-sample|in dims(): identify is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "orion-android-src/gate/insets.sh|one-sample|in grab(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "orion-android-src/gate/run.sh|bare-exit|in anr_row(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
     "orion-android-src/gate/run.sh|bare-exit|in anr_stop(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
     "orion-android-src/gate/run.sh|bare-exit|in check_fit(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
     "orion-android-src/gate/run.sh|bare-exit|in check_theme(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
@@ -25,7 +24,6 @@
     "tools/release/gate/opening.sh|one-sample|in note(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/prism-device.sh|one-sample|in alive(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/prism-parity.sh|one-sample|in bring_back(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/release/gate/prism-parity.sh|one-sample|in saved_ok(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/smoke/lucid-island-params.sh|one-sample|in dump(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first"
+    "tools/release/gate/prism-parity.sh|one-sample|in saved_ok(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first"
   ]
 }

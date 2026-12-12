@@ -56,6 +56,21 @@ in_front() {
 # settled_read: it reads until two readings in a row agree, prints every reading with its number and
 # says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
 # back the last sample as though it were the state.
+row() {  # row STATE INPUTS text - prints the row and records it; INPUTS is the bracket from inp()
+  local state=$1 inputs=$2
+  shift 2
+  # A row that does not name its evidence is not printed as a row: it is registered as a red and
+  # said out loud, because the whole point of the bracket is that no row can quietly have none.
+  case "$inputs" in
+    \[*\]) ;;
+    *) echo "row(): '$state' was called without an inputs bracket (got '$inputs'); a row must name the evidence it read" >&2
+       printf 'FAIL|the gate called row() without an inputs bracket for: %s\n' "$*" >> "$ROWS"
+       return 1 ;;
+  esac
+  printf '%s|%s %s\n' "$state" "$inputs" "$*" >> "$ROWS"
+  echo "$state: $inputs $*"
+}
+
 settled_read() {  # settled_read <tries> <what this reading is for> <command...>
   # Returns 0 with the agreed reading on stdout. Returns 3 when no attempt settled: that is a DECLARED
   # gap, not a failure - the device would not hold still, so nothing was read, and a row that reported a
@@ -293,20 +308,6 @@ inp() {  # inp NAME:STATE ... -> the bracket a row prints before its sentence
     if [ -z "$out" ]; then out="$name: $state"; else out="$out, $name: $state"; fi
   done
   printf '[%s]' "$out"
-}
-row() {  # row STATE INPUTS text - prints the row and records it; INPUTS is the bracket from inp()
-  local state=$1 inputs=$2
-  shift 2
-  # A row that does not name its evidence is not printed as a row: it is registered as a red and
-  # said out loud, because the whole point of the bracket is that no row can quietly have none.
-  case "$inputs" in
-    \[*\]) ;;
-    *) echo "row(): '$state' was called without an inputs bracket (got '$inputs'); a row must name the evidence it read" >&2
-       printf 'FAIL|the gate called row() without an inputs bracket for: %s\n' "$*" >> "$ROWS"
-       return 1 ;;
-  esac
-  printf '%s|%s %s\n' "$state" "$inputs" "$*" >> "$ROWS"
-  echo "$state: $inputs $*"
 }
 
 # The verdict is printed once, on whatever path the run leaves by, including the paths that exit from
