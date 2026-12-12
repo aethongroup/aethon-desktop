@@ -187,7 +187,11 @@ jobs:
           EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
         run: |
           set -e
-          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          APK="$GITHUB_WORKSPACE/apk/sentrix.apk"
+          test -s "$APK" || { echo "FAIL: the build step writes $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
           echo "the APK this run built: $APK"
           bash tools/release/check-signer.sh "$APK" "$EXPECT"
 

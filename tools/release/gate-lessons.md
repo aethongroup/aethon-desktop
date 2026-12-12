@@ -1264,6 +1264,10 @@ The repository commits 15 APKs under `gate-input/` and `tools/android/self-updat
 theoretical race. A committed fixture in the checkout makes the wrong answer the likely one, and the failure looks
 exactly like a pass.
 
+Fifteen committed APKs make this certain rather than likely, and a committed fixture of the same product is the
+version that passes silently: `gate-input/CORTEX-5.16.3-release.apk` carries the certificate CORTEX's signer step
+expects, so that step could pass on a file nobody built. A fixture from another product at least fails loudly.
+
 Two rules:
 - The artifact a step reads is named at the path the build itself writes, explicitly. No glob, no `find`, no
   "newest file" - and the step refuses when that path is absent instead of looking around for a substitute.

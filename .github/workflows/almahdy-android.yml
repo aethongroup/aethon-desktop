@@ -446,8 +446,12 @@ jobs:
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
-          cp "$APK" "$GITHUB_WORKSPACE/Almahdy-Android-$VERSION-$SUFFIX.apk"
+          OUT="$GITHUB_WORKSPACE/Almahdy-Android-$VERSION-$SUFFIX.apk"
+          cp "$APK" "$OUT"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+          test -s "$OUT" || { echo "FAIL: the build wrote no APK to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
@@ -632,7 +636,11 @@ jobs:
           EXPECT: ${{ inputs.expect_sha || 'c7b197270ca95800f522f544436aaed56cb579abe06d493a2857e213a1b57fda' }}
         run: |
           set -e
-          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
           echo "the APK this run built: $APK"
           bash tools/release/check-signer.sh "$APK" "$EXPECT"
 

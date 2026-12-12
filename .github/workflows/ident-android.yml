@@ -154,6 +154,15 @@ jobs:
           STORE=0 VC="${{ inputs.vc_full }}" VN="${{ inputs.vn_full }}" OUT="IDENT-Android-${{ inputs.vn_full }}.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-${{ inputs.vn_full }}.apk" "$GITHUB_WORKSPACE/apk/"
           ls -l "$GITHUB_WORKSPACE/apk"
+          # This job builds two APKs and the signer check used to take whichever one was newest - so it
+          # checked one of the two, chosen by mtime, and never said which. Both are named here and both
+          # are checked below.
+          for f in "IDENT-Android-${{ inputs.vn_store }}-store.apk" "IDENT-Android-${{ inputs.vn_full }}.apk"; do
+            test -s "$GITHUB_WORKSPACE/apk/$f" || { echo "FAIL: the build wrote no $f into apk/"; exit 1; }
+          done
+          echo "APK_STORE=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" >> "$GITHUB_ENV"
+          echo "APK_FULL=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_full }}.apk" >> "$GITHUB_ENV"
+          echo "the steps below read $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk and $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_full }}.apk"
 
       - name: Verify the store APK
         shell: bash
@@ -186,9 +195,16 @@ jobs:
           EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
         run: |
           set -e
-          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
-          echo "the APK this run built: $APK"
-          bash tools/release/check-signer.sh "$APK" "$EXPECT"
+          # The file the build step wrote, by name. A search for the newest *.apk in the workspace
+          # can return a committed one - gate-input/ holds fifteen APKs - and the check would then
+          # validate a file this run did not build. LUCID's signer check failed exactly that way.
+          # Both APKs this job built, by the names the build step wrote. The search that used to be here
+          # picked one of the two by mtime and left the other unexamined.
+          for APK in "${APK_STORE:?the build step did not name the store APK}" "${APK_FULL:?the build step did not name the channel APK}"; do
+            test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
+            echo "the APK this run built: $APK"
+            bash tools/release/check-signer.sh "$APK" "$EXPECT"
+          done
       - name: Publish the store build
         shell: bash
         env:
