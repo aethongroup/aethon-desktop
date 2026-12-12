@@ -94,6 +94,7 @@ for t in "${LIST[@]:-}"; do
   if [ -n "$t" ]; then
     case "$t" in
       xy:*) ARGS+=(--tap-xy "${t#xy:}") ;;
+      key:*) ARGS+=(--tap-key "${t#key:}") ;;
       *) ARGS+=(--tap-text "$t") ;;
     esac
   fi

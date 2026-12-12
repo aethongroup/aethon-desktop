@@ -6,7 +6,7 @@
 # proof that taps guessed coordinates measures the guess. So this installs the older build, opens it, and at
 # each stage dumps the accessibility tree and a screenshot with the nodes' text and bounds printed.
 #
-# usage: in-app-update-discover.sh --apk FILE --out DIR [--settle SECONDS] [--tap-text TEXT]...
+# usage: in-app-update-discover.sh --apk FILE --out DIR [--settle SECONDS] [--tap-text TEXT] [--tap-xy X,Y] [--tap-key KEYCODE]...
 # Exit 0 if the app was installed, launched and the tree was read at least once; 3 if it could not be.
 set -uo pipefail
 ADB=${ADB:-adb}
@@ -18,6 +18,7 @@ while [ $# -gt 0 ]; do
     --settle) SETTLE="$2"; shift 2 ;;
     --tap-text) TAPS+=("$2"); shift 2 ;;
     --tap-xy) TAPS+=("xy:$2"); shift 2 ;;
+    --tap-key) TAPS+=("key:$2"); shift 2 ;;
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
 done
@@ -78,6 +79,19 @@ for want in "${TAPS[@]:-}"; do
   # NAF=true), so a text tap cannot work there at all. The coordinates then come from the screenshot, and
   # they are given in device pixels - the screenshot is scaled, the tap is not.
   case "$want" in
+    key:*)
+      # A key event, because some screens cannot be left by tapping: Android's "Install unknown apps" page
+      # is a Settings activity sitting over the app, and after the switch is flipped the install intent does
+      # not re-fire on its own. Run 48980994287 granted the permission there and then tapped "Install" on the
+      # Settings page, which hit nothing - the frame after it still shows the Settings screen with the switch
+      # on. Back returns to the app, where the sheet is still open and its button can be pressed again.
+      KEY="${want#key:}"
+      case "$KEY" in ''|*[!a-zA-Z0-9_]*) echo "--- key '$KEY': not a key name, refusing"; snap "bad-key"; continue ;; esac
+      echo "--- key $KEY"
+      $ADB shell input keyevent "$KEY"
+      sleep "$SETTLE"
+      snap "after-key-$KEY"
+      continue ;;
     xy:*)
       coords="${want#xy:}"
       # `input tap` takes two arguments, not one: "537,315" is a single argument the shell hands over as
