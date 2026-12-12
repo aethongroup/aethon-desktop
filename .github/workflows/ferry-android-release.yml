@@ -84,9 +84,9 @@ jobs:
           # that is not there reads like a toolchain problem and sends the next reader to the Android SDK.
           echo "tree: $WANT_REPO at ref $WANT_REF, checked out under $GITHUB_WORKSPACE/ferry-src"
           test -d ferry-src || { echo "FAIL: nothing was checked out at $GITHUB_WORKSPACE/ferry-src for $WANT_REPO@$WANT_REF"; exit 1; }
-          # The ferry branch carries the product under a ferry/ directory, so the tree is one level inside the checkout.
-          test -f ferry-src/ferry/android/build.sh || { echo "FAIL: $WANT_REPO@$WANT_REF has no ferry/android/build.sh - the tree lives on the ferry branch, not on main"; exit 1; }
-          echo "build script: $(wc -l < ferry-src/ferry/android/build.sh) line(s)"
+          # The ferry branch root IS the product tree: VERSION, android/, desktop/, page/ sit at the top of it.
+          test -f ferry-src/android/build.sh || { echo "FAIL: $WANT_REPO@$WANT_REF has no ferry/android/build.sh - the tree lives on the ferry branch, not on main"; exit 1; }
+          echo "build script: $(wc -l < ferry-src/android/build.sh) line(s)"
 
       - name: Prove the source arrived, and name the commit it is
         shell: bash
@@ -100,9 +100,9 @@ jobs:
           # looked for app/build.gradle would fail on its first step for a reason that has nothing to do with the
           # product.
           # -f, not -x: the file's mode in git is not the question, and the build runs it through bash anyway.
-          test -f ferry/android/build.sh || { echo "FAIL: no ferry/android/build.sh in this tree"; exit 1; }
-          test -s ferry-src/ferry/VERSION || { echo "FAIL: no ferry/VERSION, so the build cannot name what it is building"; exit 1; }
-          echo "VERSION says $(cat ferry-src/ferry/VERSION)"
+          test -f ferry-src/android/build.sh || { echo "FAIL: no ferry-src/android/build.sh in this tree"; exit 1; }
+          test -s ferry-src/VERSION || { echo "FAIL: no ferry/VERSION, so the build cannot name what it is building"; exit 1; }
+          echo "VERSION says $(cat ferry-src/VERSION)"
 
       - uses: actions/setup-java@v4
         with:
@@ -144,7 +144,7 @@ jobs:
           test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.ferry-ks-pass"
           chmod 600 "$RUNNER_TEMP/.ferry-ks-pass"
-          cd ferry-src/ferry/android
+          cd ferry-src/android
           KS="$RUNNER_TEMP/ferry-release.jks" KS_PASS_FILE="$RUNNER_TEMP/.ferry-ks-pass" OUT="FERRY-${{ inputs.version }}.apk" bash ./build.sh
           ls -l "FERRY-${{ inputs.version }}.apk"
           echo "APK=$PWD/FERRY-${{ inputs.version }}.apk" >> "$GITHUB_ENV"
