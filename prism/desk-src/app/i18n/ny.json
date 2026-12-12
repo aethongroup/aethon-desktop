@@ -123,8 +123,6 @@
  "Epic": "Epic",
  "Eraser": "Chofufutira",
  "Error": "Cholakwika",
- "Exit": "Tulukani",
- "Exit PRISM?": "Tulukani mu PRISM?",
  "Export": "Tumizani kunja",
  "Export failed": "Kutumiza kwalephera",
  "Export options": "Tumizani zosankha",
@@ -400,7 +398,6 @@
  "Wide 16:9": "Zambiri 16:9",
  "Wipe": "Pukutani",
  "Wobble": "Kunjenjemera",
- "Your work is saved on this device.": "Ntchito yanu yasungidwa pa chipangizo ichi.",
  "Zap": "Zap",
  "Zoom": "Makulitsa",
  "Zoom in": "Onerani pafupi",
@@ -457,7 +454,6 @@
  "ASK": "FUNsani",
  "Open your browser or device settings, allow it for PRISM, then come back here.": "Funguka browser au setiladi ya kifaa chako, iruhusu kwa ajili ya PRISM, kisha uje tena hapa.",
  "PRISM asks when a feature needs access, and your browser remembers your answer.": "PRISM ikunozera kuyesa kwa njira inayohitaji kuikiza, na bwana wako wa intaneti ukikumbuka jibu lako.",
- "PRISM asks when a feature needs access. Status below is what the device reports right now.": "PRISM ikunyonyola kwa nthawi ina chithandizo. Status patsogolo ndi chomwe chikunyonyolera kuchipinda kwa tsiku lino.",
  "About and shortcuts": "Zokhudza & njira zazifupi",
  "About & shortcuts": "Zokhudza & njira zazifupi",
  "Back online": "Muli pa intaneti",
@@ -631,5 +627,5 @@
  "Close the creator studio": "Tsekani studio yolenga",
  "Close the broadcast": "Tsekani kuwulutsa",
  "by DATUM": "Kwa DATUM",
-"Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
+ "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
 }

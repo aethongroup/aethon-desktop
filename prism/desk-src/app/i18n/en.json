@@ -629,5 +629,7 @@
  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
  "PRISM asks when a feature needs access, and your browser remembers your answer.": "PRISM asks when a feature needs access, and your browser remembers your answer.",
  "Refresh": "Refresh",
- "Test": "Test"
+ "Test": "Test",
+ "Photo": "Photo",
+ "Studio": "Studio"
 }

@@ -123,8 +123,6 @@
  "Epic": "Epic",
  "Eraser": "Kurasa",
  "Error": "Ikosa",
- "Exit": "Sohoka",
- "Exit PRISM?": "Gusohoka muri PRISM?",
  "Export": "Kohereza hanze",
  "Export failed": "Kwohereza ibicuruzwa hanze byarananiranye",
  "Export options": "Amahitamo yohereza hanze",
@@ -400,7 +398,6 @@
  "Wide 16:9": "Mugari 16: 9",
  "Wipe": "Ihanagura",
  "Wobble": "Kuruka",
- "Your work is saved on this device.": "Akazi kawe kabitswe kuri iki gikoresho.",
  "Zap": "Zap",
  "Zoom": "Kuzamura",
  "Zoom in": "Kwegera",
@@ -458,7 +455,6 @@
  "All files access": "Amadosiye yose arashobora",
  "Open your browser or device settings, allow it for PRISM, then come back here.": "Hakikisha browser yako au settings za kifaa, iruhusu kwa PRISM, kisha urudi hapa.",
  "PRISM asks when a feature needs access, and your browser remembers your answer.": "PRISM ibasha ubaye wakora ubuhamya, ndetse browser yawe ikumbuka icyo mwandikisha.",
- "PRISM asks when a feature needs access. Status below is what the device reports right now.": "PRISM ibasha ubu when a feature needs access. Status urimo ni uko device ibivuga rero rero.",
  "About and shortcuts": "Ibyerekeye & inzira zigufi",
  "About & shortcuts": "Ibyerekeye & inzira zigufi",
  "Back online": "Uri ku murongo",
@@ -631,5 +627,5 @@
  "Close the creator studio": "Funga studio yabashinzwe",
  "Close the broadcast": "Funga ibiganiro",
  "by DATUM": "DATUM",
-"Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
+ "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
 }

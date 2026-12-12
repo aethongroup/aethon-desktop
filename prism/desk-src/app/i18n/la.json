@@ -123,8 +123,6 @@
  "Epic": "Epicum",
  "Eraser": "Radula",
  "Error": "Erratum",
- "Exit": "Exi",
- "Exit PRISM?": "Ex PRISM exire?",
  "Export": "Exportare",
  "Export failed": "Export defecit",
  "Export options": "Optiones exportare",
@@ -400,7 +398,6 @@
  "Wide 16:9": "Lata 16:9",
  "Wipe": "extergimus",
  "Wobble": "Vacillare",
- "Your work is saved on this device.": "Opus tuum in hoc instrumento servatum est.",
  "Zap": "Fulmen",
  "Zoom": "Magnitudo",
  "Zoom in": "Augere",
@@ -452,7 +449,6 @@
  "You enter your password on the secure DATUM page, never inside this app.": "Tu tesseram tuam in pagina secura DATUM intras, numquam in hac app.",
  "Sign out": "Exi",
  "DATUM account": "DATUM propter",
- "Account / Sign in": "Rationem / Intrare",
  "Done": "Factum",
  "Test": "Probatio",
  "BLOCKED": "IMPEDITUS",
@@ -464,7 +460,6 @@
  "Notifications": "Acta Vicimediorum",
  "Open your browser or device settings, allow it for PRISM, then come back here.": "Aperite navigatorem vestrum aut dispositivi regulas, sinite illud pro PRISM, deinde redite huc.",
  "PRISM asks when a feature needs access, and your browser remembers your answer.": "PRISM rogat quando opus accessum necessarium habet, et navigatorius tuus memoriam tuam responsionem tenet.",
- "PRISM asks when a feature needs access. Status below is what the device reports right now.": "PRISM rogat quando accessum feature necessaria est. Status infra est quod dispositivum nunc refert.",
  "About and shortcuts": "De programmate et breviaria",
  "About & shortcuts": "De programmate et breviaria",
  "Back online": "Iterum in linea",
@@ -632,5 +627,5 @@
  "Close the creator studio": "Claude auctor studio",
  "Close the broadcast": "Claudere passim",
  "by DATUM": "per DATUM",
-"Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
+ "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
 }
