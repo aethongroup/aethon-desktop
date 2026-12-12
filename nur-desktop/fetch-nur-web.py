@@ -39,6 +39,24 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+# What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            _s.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
 SITE_ARG = sys.argv[1].rstrip('/')
 # Replaced in main() when the manifest names the deployment it was generated from. The alias in the
 # argument moves on every deploy, so a build slower than the deploy cadence packs a tree that was
@@ -155,9 +173,15 @@ def main():
     print('FETCHED_FROM=%s' % SITE)
     print('nur fetcher: pinned to the deployment this manifest was generated from: %s' % SITE)
     print('  the alias %s moves on the next deploy; this address does not, so this is the tree that was tested' % SITE_ARG)
-    files = man['files']
+    # What is not payload does not get fetched, and the byte total is held to what is kept rather than
+    # to the manifest's total - otherwise leaving a file out would read as a short fetch. The rule
+    # itself lives in tools/release/fetch_rules.py so it is the same rule in every product.
+    all_files = man['files']
+    files = [f for f in all_files if not excluded(f[0])]
+    want_bytes = sum(f[1] for f in files)
     os.makedirs(DEST, exist_ok=True)
-    print('nur fetcher: %d files, %d bytes from %s' % (len(files), man['bytes'], SITE))
+    report_exclusions([f[0] for f in all_files])
+    print('nur fetcher: %d files, %d bytes from %s' % (len(files), want_bytes, SITE))
     got = 0
     bad = []
     with ThreadPoolExecutor(max_workers=12) as pool:
@@ -173,8 +197,9 @@ def main():
         for path, why in bad[:20]:
             print('  %s: %s' % (path, why))
         sys.exit(1)
-    if got != man['bytes']:
-        print('FAIL fetched %d bytes, expected %d' % (got, man['bytes']))
+    if got != want_bytes:
+        print('FAIL fetched %d bytes, expected %d of the %d the manifest names (the rest is not payload)'
+              % (got, want_bytes, man['bytes']))
         sys.exit(1)
     stamp = BUILD_META.search(open(os.path.join(DEST, 'index.html'), 'rb').read())
     print('nur fetcher: index.html was compared as served, like every other file (%s); nothing here normalises a stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found'))

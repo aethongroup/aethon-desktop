@@ -16,6 +16,24 @@ import urllib.request
 
 from concurrent.futures import ThreadPoolExecutor
 
+# What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            _s.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
 SITE = sys.argv[1]
 DEST = sys.argv[2]
 
@@ -94,25 +112,10 @@ def fetch_bytes(name):
         return body
 
 
-# Documentation is not a payload file, and this is a rule rather than a tidy-up of one tree: every
-# product's site carries design notes next to its code, and shipping them into an artifact has now
-# cost two readings. On 12 December ORION 0.5.4's mac leg refused with "carries more than one build
-# stamp" because BUILD-NOTES.md explains the build stamp with a literal ellipsis as its value, and
-# the stamp reader - correctly - could not resolve the package to one stamp. A build note is not
-# something the app loads; it is something a person reads in the repository.
-DOC_SUFFIXES = ('.md', '.markdown', '.rst')
-
-
-def is_documentation(path):
-    return path.lower().endswith(DOC_SUFFIXES)
-
-
-def excluded(path):
-    if is_documentation(path):
-        return True
-    return any(path == k or path.startswith(k) for k in EXCLUDE)
-
-
+# What a bundle leaves out lives in one place: tools/release/fetch_rules.py, which every product's
+# fetcher imports. Documentation is the rule that put it there - on 12 December ORION 0.5.4's mac and
+# linux legs refused with "carries more than one build stamp" because the site's BUILD-NOTES.md
+# explains the stamp with a literal ellipsis and the fetcher had copied the note into the package.
 try:
     SITE_MANIFEST = json.loads(fetch_bytes('manifest-files.json'))
 except Exception as exc:
@@ -267,13 +270,9 @@ if bad:
     for line in bad[:20]:
         print('  ' + line)
     sys.exit(1)
-if EXCLUDE:
-    print('left out on purpose: ' + ', '.join('%s (%s)' % (k, v) for k, v in EXCLUDE.items()))
-_docs = sorted(n for n in SERVED_FILES if is_documentation(n))
-if _docs:
-    print('left out on purpose: %d documentation file(s) - a build note is not a payload file, and one '
-          'of them cost a release when the stamp reader found its example value: %s'
-          % (len(_docs), ', '.join(_docs[:8])))
+# Whatever this fetcher leaves out, it says so: an exclusion that says nothing is how a file goes
+# missing for a month without anyone noticing. The rule itself is in tools/release/fetch_rules.py.
+report_exclusions(sorted(set(SERVED_FILES) | set(EXCLUDE)))
 
 # Every name the bundle now carries. The page-driven pass below uses this to tell "already packed"
 # from "the page wants something the manifest does not name".

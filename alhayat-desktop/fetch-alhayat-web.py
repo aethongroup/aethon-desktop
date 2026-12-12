@@ -31,6 +31,24 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+# What a bundle leaves out of the site it fetches lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    import sys as _s
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            _s.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
 # alhayat-web-2.7.4, and the evidence behind these three numbers, because a pin without it is just a
 # number someone typed:
 #   The five server contracts passed on this cut against the live alias, recorded at
@@ -142,7 +160,8 @@ def main():
         return {'path': rel, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
 
     with ThreadPoolExecutor(max_workers=8) as ex:
-        results = list(ex.map(one, sorted(refs)))
+        report_exclusions(sorted(refs))
+        results = list(ex.map(one, sorted(r for r in refs if not excluded(r))))
 
     errors = [r for r in results if r.get('error')]
     for r in results:
