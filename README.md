@@ -1,6 +1,12 @@
 # aethon-desktop
 Desktop apps for Sentrix and AETHON (Windows, macOS, Linux). Unsigned builds.
 
+**Reading a release?** Use the generated document (`https://datum-dl.pages.dev/versions.json`, whose own
+`staleAfter` is the deadline) or the route's answer (`/version/<product>/<os>`). If you genuinely have to
+call the releases API, go through `tools/release/gh-budget.mjs`: a release read outside it is a bug,
+because every token holder here shares one five-thousand-an-hour budget and the router loses that race
+silently, then serves last-good answers that look exactly like correct ones.
+
 ## LUCID: which surface is on which number
 
 Updated 2026-12-09. **This repository is the only LUCID source.** `aethongroup/lucid` was a second copy
