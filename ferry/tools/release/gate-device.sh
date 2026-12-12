@@ -245,6 +245,18 @@ tap_text() {
   return 1
 }
 
+# The access screen above was closed with BACK, and a BACK with nothing left to close finishes the
+# activity: the first run of this section tapped the home screen. Start the app again and wait for
+# the page, then check it is the thing in front before pressing anything.
+adb shell am force-stop app.ferry
+sleep 1
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/folder-start.txt" 2>&1 || true
+wait_page || true
+sleep 12
+adb shell dumpsys window | grep -a mCurrentFocus > "$EV/folder-focus.txt" 2>&1 || true
+cat "$EV/folder-focus.txt"
+grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the folder test would press the launcher"
+
 # the folder button, from the frame taken above
 adb shell input tap 465 613
 sleep 4
