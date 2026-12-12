@@ -149,6 +149,7 @@ jobs:
           echo "::error::this run asks for NSIS ${{ inputs.nsis_binary }} and publish=true. The release path keeps electron-builder's pinned 3.0.4.1 until the experiment has been read; re-dispatch with publish=false."
           exit 1
       - name: The update host the app will ask answers
+        id: hostcheck
         shell: bash
         run: |
           set -e
@@ -915,7 +916,7 @@ jobs:
         # An unqualified probe on a broken payload is worse than silence, though: it would produce a
         # verdict about the rename that is really a verdict about the space in a path. So the step
         # always runs and its first line says which question it is answering.
-        if: always() && inputs.flake_only != 'true'
+        if: always() && steps.hostcheck.outcome == 'success' && inputs.flake_only != 'true'
         shell: pwsh
         timeout-minutes: 8
         run: |
@@ -1379,7 +1380,7 @@ jobs:
       # same freshly built Setup.exe in their own folder, and the rename step keeps only the claims
       # that are about renaming. This step runs even when the rename step is red, which is the point.
       - name: Install a copy for the proving steps
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           $dir = "$env:RUNNER_TEMP\proof"
@@ -1410,7 +1411,7 @@ jobs:
           Write-Host "proof install: $dir\${{ matrix.p }}.exe $((Get-Item "$dir\${{ matrix.p }}.exe").Length) bytes"
 
       - name: The icon in the binary, read as pixels
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           # What he sees is the icon resource inside the shipped binary. A build input that says
@@ -1464,7 +1465,7 @@ jobs:
           Get-ChildItem $ev -Recurse -Filter *.png | ForEach-Object { Write-Host ("PNG {0} {1} bytes" -f $_.FullName, $_.Length) }
           if ($bad -gt 0) { throw "$bad icon source(s) do not carry the mark" }
       - name: Write the IDENT app test
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\app | Out-Null
@@ -1545,7 +1546,7 @@ jobs:
           '@
           npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 2
       - name: App test with the network off
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\offline | Out-Null
@@ -1571,7 +1572,7 @@ jobs:
             Start-Sleep -Seconds 8
           }
       - name: Online engine flow test
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           $exe = "$env:RUNNER_TEMP\proof\IDENT.exe"
@@ -1582,7 +1583,7 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
           if ($code -ne 0) { throw "online app test failed" }
       - name: In-app updater test
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\ota | Out-Null
@@ -1643,9 +1644,16 @@ jobs:
           Start-Sleep -Seconds 2
           if ($code -ne 0) { throw "in-app updater check failed" }
       - name: All 98 languages in the installed app
-        if: always()
+        if: always() && steps.hostcheck.outcome == 'success'
         shell: pwsh
         run: |
+          # The check spawns $env:RUNNER_TEMP\proof\IDENT.exe. On 12 December it spawned it when the file was
+          # not there and the whole thing read as "language check failed" - a harness fault wearing a product
+          # verdict. Line 733's same-folder check asserts first; this is the same rule in the second place.
+          if (-not (Test-Path "$env:RUNNER_TEMP\proof\IDENT.exe")) {
+            Write-Host "COULD-NOT-MEASURE: the language check needs the installed app, and $env:RUNNER_TEMP\proof\IDENT.exe is not there"
+            exit 3
+          }
           New-Item -ItemType Directory -Force evidence\lang | Out-Null
           Set-Content -Path langall.js -Encoding utf8 -Value @'
           const http=require('http'),WebSocket=require('ws'),fs=require('fs');
@@ -1746,6 +1754,15 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
           retention-days: 3
+      - name: Say plainly when the run could not measure
+        if: always() && steps.hostcheck.outcome != 'success'
+        shell: bash
+        run: |
+          echo "COULD-NOT-MEASURE: the update host check was refused (exit ${{ steps.hostcheck.outcome }}), so nothing was"
+          echo "built and nothing here is a verdict about the product. The steps that need the installer were"
+          echo "skipped rather than run against a file that does not exist."
+          exit 3
+
       - name: Say what the evidence step did
         # Fail soft per directory: what is present, what uploaded, and which part is missing. An evidence
         # upload that reports one word is how a lost dump reads as "there was nothing to keep".

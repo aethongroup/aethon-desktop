@@ -1073,3 +1073,17 @@ green.
 The companion check, because the same failure produced it: `git merge-base --is-ancestor <commit> origin/main`
 immediately before dispatching a lane, not after. A push that reports success is not evidence the commit is on
 the branch - main moves under it, and a lane dispatched from main builds whatever main is.
+
+## A rollback does not put the previous bytes back
+
+2026-12-12. Three readings of the live console script inside twenty minutes: `1290901 / e3e59e37` before,
+`1374008 / 85c33b47` uploaded by deploy run 49006971755, and `1297460 / d3082643` after that run's page check
+hit the Workers plan limit and the lane rolled back. The rollback deploys the saved copy through wrangler
+again, and wrangler re-bundles it, so what production serves afterwards is a new script: the same behaviour,
+different bytes, different sha.
+
+The rule: "rolled back" is not "the previous bytes are live". Anything that compares a stored id against
+production has to re-read production after a rollback instead of assuming the pre-deploy value, and a record
+written at upload time has to be corrected on the way out or it becomes the next stale number. The console
+lane now re-reads and re-records in its rollback branch. The drift gate was right to go red the moment the
+bytes changed, which is how the difference was found.
