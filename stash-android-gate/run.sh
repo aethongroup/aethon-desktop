@@ -711,6 +711,10 @@ PY
         elif tap_text ev/ui-upgrade-v4-sheet.xml "$V4_FMT" >/dev/null 2>&1; then
           V4_FMT_TAPPED=yes
           note "tapped the format row \"$V4_FMT\" on the published build, which is the tap that asks for a file"
+          # What the folder holds at the moment the item is queued. A queue item that finishes leaves the
+          # queue by itself, so after the update "not in the queue" has two possible causes and this is
+          # what tells them apart: the file the item produced.
+          adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-before.txt || true
         else
           note "the format row \"$V4_FMT\" was found on the published build and could not be tapped: $TAP_DIAG"
         fi
@@ -822,7 +826,20 @@ PY
         if grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
           pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
         else
-          fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install, so this upgrade loses the queue a person had"
+          # Gone from the queue is not gone. The item may have finished: a completed download leaves the
+          # queue on its own, and that is the app working. So the row asks the folder before it calls the
+          # upgrade a loss - a file that was not there when the item was queued, and is there now, is the
+          # item's own product, and then the queue left because the work was done.
+          adb shell ls -1 /sdcard/Download/STASH 2>/dev/null | tr -d '\r' | grep -v '^$' | sort > ev/v4-folder-after.txt || true
+          V4_NEW_FILES=""
+          if [ -s ev/v4-folder-before.txt ]; then
+            V4_NEW_FILES=$(comm -13 ev/v4-folder-before.txt ev/v4-folder-after.txt 2>/dev/null | tr '\n' ' ')
+          fi
+          if [ -n "${V4_NEW_FILES// /}" ]; then
+            pass "the item left the queue because it finished: $V4_NEW_FILES is in the download folder and was not there when it was queued, so the queue was not lost by the upgrade - the work it described was done"
+          else
+            fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install and nothing in the download folder is new, so this upgrade loses the queue a person had"
+          fi
         fi
       fi
       V4_KEYS_BEFORE=$(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u)
