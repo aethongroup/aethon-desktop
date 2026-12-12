@@ -192,7 +192,9 @@ proof_over_existing() {
   local still
   still=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
   [ -n "$still" ] || fail "the install was refused and the copy that was already there is gone too - that is a worse outcome than the refusal and the phone is now without the app"
-  $ADB shell am start -W -n "$act" >/dev/null 2>&1
+  local started
+  started=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r')
+  echo "$started" | tail -4 | sed 's/^/  restart: /'
   waited=0
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tr -d '\r' | head -1)
@@ -200,7 +202,16 @@ proof_over_existing() {
     [ "$waited" -ge "$((SETTLE * 3))" ] && break
     sleep 1; waited=$((waited + 1))
   done
-  echo "$focus" | grep -q "$pkg" || fail "the old copy is still installed but no longer opens after the refused install - the refusal took the working app with it"
+  echo "  old copy in front after ${waited}s: $(echo "$focus" | grep -q "$pkg" && echo yes || echo no)"
+  if ! echo "$focus" | grep -q "$pkg"; then
+    # Same rule as the first-install path: a red has to name its reason. The app could have died, the start
+    # could have been refused, or the window could simply not have come forward - three different findings.
+    echo "  process: $($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)"
+    echo "  resumed: $($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')"
+    echo "  logcat, the app and anything that crashed (last 30):"
+    $ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager|PackageManager' | tail -30 | sed 's/^/    /'
+    fail "the old copy is still installed but is not the window on screen after the refused install"
+  fi
   echo "PASS: $pkg refused INSTALL_FAILED_UPDATE_INCOMPATIBLE over an existing copy, and the old copy is still installed and still in front"
 
   if [ -n "${EXPECT_VISIBLE:-}" ]; then
