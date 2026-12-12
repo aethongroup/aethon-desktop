@@ -399,6 +399,14 @@ jobs:
           set -e
           cd lucid-android-src/android
           chmod +x gradlew
+          # Capacitor's Bridge reads its server config from assets/capacitor.config.json, and nothing in
+          # this build ever wrote that file: the 1.10.24 APK carried 749 entries and not one of them was
+          # it, so the WebView kept Capacitor's default origin https://localhost and the account page
+          # refused it as an unknown origin - which is the sign-in sheet that says "This address cannot
+          # sign in". cap sync is what normally writes this file; this is that one file, copied from the
+          # tree that configures the app. The check after the build reads it back out of the APK.
+          cp ../capacitor.config.json app/src/main/assets/capacitor.config.json
+          test -s app/src/main/assets/capacitor.config.json || { echo "FAIL: the Capacitor config did not land in the app's assets, so the WebView would keep https://localhost"; exit 1; }
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/lucid-release.keystore
             cat >> app/build.gradle <<GRADLE
