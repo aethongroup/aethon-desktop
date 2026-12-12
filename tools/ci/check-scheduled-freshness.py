@@ -216,7 +216,7 @@ def self_test():
         ('a cron that cannot be read', 'not a cron', [run(1)], 3, 'COULD-NOT-RUN'),
         ('a run whose createdAt is not a time', '17 4 * * *', [{'createdAt': 'yesterday', 'conclusion': 'success'}], 3, 'COULD-NOT-RUN'),
         ('an alarm exactly at the edge of its allowance', '17 4 * * *', [run(35)], 0, 'PASS'),
-        ('a finding names the lane that owns the workflow', '17 4 * * *', [run(96)], 1, 'owner the datum lane'),
+        ('a finding names the lane that owns the workflow', '17 4 * * *', [run(96)], 1, '(owner: the datum lane)'),
     ]
     bad = 0
     for label, cron, runs, want, must in cases:

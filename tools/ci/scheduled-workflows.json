@@ -1,9 +1,17 @@
 {
-  "why": "The scheduled workflows nothing else reads. Twelve of the 22 workflows on a cron in this tree are named by no reader at all, and three of the twelve are alarms by name: an alarm nobody reads is worse than no alarm, because it is the reason people believe they are covered. Declaring one here is what makes it read: check-scheduled-freshness.py reads the cadence from the workflow's own cron (never from this file), and fails when the newest completed run is older than that cadence allows or concluded anything but success. A workflow that is declared here and has stopped being scheduled is a finding too, so a declaration cannot outlive the cron it was written for. Each entry also names the lane it belongs to, because a red sweep should read as a list of people to ask rather than a list of mysteries: the lane here is the one the workflow serves, taken from its own title and from the last substantive commit on the file, and a lane that disagrees should correct its line rather than let a finding point at the wrong desk.",
+  "why": "The scheduled workflows nothing else reads. Every workflow on a cron in this tree is declared here. Twelve of the 22 were named by no reader at all, and three of the twelve are alarms by name: an alarm nobody reads is worse than no alarm, because it is the reason people believe they are covered. Declaring one here is what makes it read: check-scheduled-freshness.py reads the cadence from the workflow's own cron (never from this file), and fails when the newest completed run is older than that cadence allows or concluded anything but success. A workflow that is declared here and has stopped being scheduled is a finding too, so a declaration cannot outlive the cron it was written for. Each entry also names the lane it belongs to, because a red sweep should read as a list of people to ask rather than a list of mysteries: the lane here is the one the workflow serves, taken from its own title and from the last substantive commit on the file, and a lane that disagrees should correct its line rather than let a finding point at the wrong desk.",
   "watched": {
     "almahdy-site-deploy.yml": {
       "owner": "AlMahdy lane",
       "why": "The Mahdy site is deployed from here on a six-hour cron. If it stops, the site quietly stops updating and every other gate keeps passing on the old build."
+    },
+    "asset-immutability.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "Published assets are immutable. A published release that gains or loses an asset is the failure this looks for, and it is only visible by looking on a schedule."
+    },
+    "console-drift.yml": {
+      "owner": "the console lane",
+      "why": "The deployed console is the one in the repo, checked daily. A console that drifts from its tree keeps serving whatever was last uploaded, and nothing in a deploy fails."
     },
     "cortex-site-behind.yml": {
       "owner": "CORTEX lane",
@@ -13,6 +21,14 @@
       "owner": "DATUM lane",
       "why": "The datum-dl route alarm. An alarm by name, daily, and nothing read it: a failing alarm looked like a quiet week."
     },
+    "dl-route-watch.yml": {
+      "owner": "the downloads/router lane",
+      "why": "Download routes, watched when they change, daily. This is the alarm for a route that stops resolving, and a route failing is silent to everyone who already downloaded."
+    },
+    "dl-worker-deploy.yml": {
+      "owner": "the downloads/router lane",
+      "why": "The download router's own deploy and proof, hourly. If it stops running, the router quietly serves an older worker."
+    },
     "door-reconcile.yml": {
       "owner": "the downloads/router lane",
       "why": "The door hands out what the router says is newest, hourly. A stale reconcile leaves people downloading an older build with no error anywhere."
@@ -21,9 +37,17 @@
       "owner": "EON lane",
       "why": "EON's only checks. They run here because that repo's own Actions never get a runner, so nothing else will ever notice EON falling behind."
     },
+    "feed-freshness.yml": {
+      "owner": "the updater lane",
+      "why": "Update feeds stay fresh, every fifteen minutes. The update feed is the one thing every installed app reads, so a stale feed is a fleet that stops updating without a single error."
+    },
     "gate-scripts-org.yml": {
       "owner": "Abdelrhman Kotb",
       "why": "The daily read of the organisation's gate scripts. It compares copies across repos, and a copy that drifts is only visible from here."
+    },
+    "hygiene-coverage.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
     },
     "installer-sweep.yml": {
       "owner": "the installer/release lane",
@@ -41,6 +65,10 @@
       "owner": "LUCID lane",
       "why": "Every platform is still publishing, daily. The whole point is the platform that stopped, which by definition produces no failure of its own."
     },
+    "route-version-check.yml": {
+      "owner": "the downloads/router lane",
+      "why": "Download routes serve the newest tag, daily. A route pinned to an older tag hands out a build that is not the one published."
+    },
     "sentrix-console-verify.yml": {
       "owner": "Sentrix lane",
       "why": "The Sentrix console deploy check, daily. A console deploy that half-landed leaves a page nobody has opened since."
@@ -48,6 +76,10 @@
     "update-pointer-check.yml": {
       "owner": "the updater lane",
       "why": "The update pointer names a published build, hourly. A pointer at a build that is not published is a broken update for every installed app, and nothing in that flow fails."
+    },
+    "web-drift.yml": {
+      "owner": "LUCID lane",
+      "why": "Packaged page against live site, every three hours, for every product. Drift here is what a person is actually served, which no build-time check can see."
     }
   }
 }

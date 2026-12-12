@@ -46,6 +46,15 @@ SCRIPT_SUFFIXES = ('.sh', '.py', '.mjs', '.js')
 PATH_REF = re.compile(r'(?:\.github/)?workflows/([A-Za-z0-9_.-]+\.ya?ml)')
 FLAG_REF = re.compile(r'--workflow[= ]([A-Za-z0-9_.-]+\.ya?ml)')
 GLOB_REF = re.compile(r'(?:\.github/)?workflows/([A-Za-z0-9_.*-]*\*[A-Za-z0-9_.*-]*)')
+CRON = re.compile(r'^\s*-\s*cron:\s*[\'"]?([^\'"\n]+)', re.M)
+# What it means for a reader to notice a failure rather than merely mention a workflow: it asks GitHub for
+# runs. A dispatch (`gh workflow run`) does not count - it starts a run and never looks at one.
+# Both shapes a command is written in: one string, or an argv list. The freshness tool builds an argv list,
+# and a rule that only read the string form called the one tool built for this rule blind.
+RUN_READ = re.compile(r"gh run (list|view|watch)|/actions/runs|run-verdict\.sh"
+                      r"|'gh',\s*'run',\s*'(list|view|watch)'")
+DECLARATION = os.path.join('tools', 'ci', 'scheduled-workflows.json')
+DECLARATION_READER = os.path.join('tools', 'ci', 'check-scheduled-freshness.py')
 
 
 def workflows(root):
@@ -122,6 +131,69 @@ def judge(root, files, exceptions):
     return findings
 
 
+def scheduled(root):
+    """{workflow file: cron} for every workflow that carries a cron."""
+    out = {}
+    d = os.path.join(root, '.github', 'workflows')
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return out
+    for n in names:
+        if not n.endswith(('.yml', '.yaml')):
+            continue
+        try:
+            text = open(os.path.join(d, n), encoding='utf8', errors='replace').read()
+        except OSError:
+            continue
+        m = CRON.search(text)
+        if m:
+            out[n] = m.group(1).strip()
+    return out
+
+
+def coverage_findings(root, files, exceptions):
+    """Scheduled workflows that no reader would notice failing.
+
+    The second half of the rule, and the half a diff cannot catch: a workflow added tomorrow on a cron, with
+    nobody reading it, is a silent alarm from the day it lands. Coverage means a reader that asks GitHub for
+    runs and names this workflow - or a declaration naming it, read by a tool that does."""
+    sched = scheduled(root)
+    if not sched:
+        return []
+    noticing = set()
+    for rel, named, globs in readers(root, files):
+        try:
+            text = open(os.path.join(root, rel), encoding='utf8', errors='replace').read()
+        except OSError:
+            continue
+        if not RUN_READ.search(text):
+            continue
+        noticing |= set(named)
+        for g in globs:
+            noticing |= set(os.path.basename(p) for p in glob.glob(os.path.join(root, '.github', 'workflows', g)))
+    # A declaration counts only when the tool that reads it reads runs: a list nobody consumes covers nothing.
+    decl = os.path.join(root, DECLARATION)
+    tool = os.path.join(root, DECLARATION_READER)
+    if os.path.exists(decl) and os.path.exists(tool):
+        try:
+            if RUN_READ.search(open(tool, encoding='utf8', errors='replace').read()):
+                noticing |= set(json.load(open(decl, encoding='utf8')).get('watched', {}))
+        except (OSError, ValueError):
+            pass
+    out = []
+    for name, cron in sorted(sched.items()):
+        if name in noticing:
+            continue
+        if exceptions.get('%s\t%s' % (DECLARATION, name)):
+            continue
+        out.append({'file': DECLARATION, 'workflow': name,
+                    'why': 'is scheduled (%s) and no reader asks GitHub for its runs, so nothing would notice '
+                           'it failing - name it in %s with an owner, or in a reader that reads runs'
+                           % (cron, DECLARATION)})
+    return out
+
+
 def load_exceptions(path):
     try:
         data = json.load(open(path, encoding='utf-8'))
@@ -162,11 +234,58 @@ def self_test():
                 bad += 1
             os.remove(path)
             subprocess.run(['git', '-C', root, 'rm', '-q', '--cached', rel], check=False)
+        # --- the coverage rule: a scheduled workflow nobody reads ---
+        os.makedirs(os.path.join(root, 'tools', 'ci'), exist_ok=True)
+        decl = os.path.join(root, DECLARATION)
+        tool = os.path.join(root, DECLARATION_READER)
+        open(tool, 'w').write('gh run list --workflow "$1" --json conclusion\n')
+        problems = []
+        cov_cases = [
+            # (label, workflow body, extra files, want_findings)
+            ('a scheduled workflow with no reader at all', 'name: gamma\non:\n  schedule:\n    - cron: \'17 4 * * *\'\n', {}, 1),
+            ('the same workflow named in the declaration', 'name: gamma\non:\n  schedule:\n    - cron: \'17 4 * * *\'\n',
+             {DECLARATION: '{"watched": {"gamma.yml": {"owner": "x", "why": "y"}}}'}, 0),
+            ('a declaration with no tool reading it covers nothing', 'name: gamma\non:\n  schedule:\n    - cron: \'17 4 * * *\'\n',
+             {DECLARATION: '{"watched": {"gamma.yml": {"owner": "x", "why": "y"}}}', DECLARATION_READER: 'echo nothing\n'}, 1),
+            ('a reader that dispatches but never reads a run does not cover it',
+             'name: gamma\non:\n  schedule:\n    - cron: \'17 4 * * *\'\n',
+             {'tools/dispatch.sh': 'gh workflow run --workflow gamma.yml\n'}, 1),
+            ('a reader that reads runs covers it', 'name: gamma\non:\n  schedule:\n    - cron: \'17 4 * * *\'\n',
+             {'tools/watch.sh': 'gh run list --workflow gamma.yml\n'}, 0),
+            ('a workflow with no cron needs no reader', 'name: gamma\non:\n  push:\n', {}, 0),
+        ]
+        for label, body, extra, want in cov_cases:
+            open(os.path.join(root, '.github', 'workflows', 'gamma.yml'), 'w').write(body)
+            written = []
+            for rel, text in extra.items():
+                path = os.path.join(root, rel)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                open(path, 'w').write(text)
+                written.append(path)
+            subprocess.run(['git', '-C', root, 'add', '-A'], check=True)
+            found = coverage_findings(root, tracked_scripts(root), {})
+            got = len(found)
+            ok = got == want
+            if ok:
+                print('PASS self-test case: %s -> %d finding(s)' % (label, got))
+            else:
+                problems.append(label)
+                print('SELF-TEST FAIL: %s -> %d finding(s), wanted %d' % (label, got, want))
+                bad += 1
+            for path in written:
+                os.remove(path)
+            if written:
+                subprocess.run(['git', '-C', root, 'rm', '-q', '--cached', '--ignore-unmatch']
+                               + [os.path.relpath(p, root) for p in written], check=False)
+            os.remove(os.path.join(root, '.github', 'workflows', 'gamma.yml'))
+            subprocess.run(['git', '-C', root, 'rm', '-q', '--cached', '.github/workflows/gamma.yml'], check=False)
+
         if bad:
             print('self-test: FAILED on %d case(s)' % bad)
             return 1
         print('self-test: all cases behaved - one of two siblings fails, both pass, a glob passes, a name that '
-              'resolves to nothing fails, a recorded omission passes, and a workflow with no sibling passes')
+              'resolves to nothing fails, a recorded omission passes, a workflow with no sibling passes, and a '
+              'scheduled workflow is a finding until a reader that reads runs names it')
         return 0
     finally:
         import shutil
@@ -182,6 +301,7 @@ def main(argv):
         return 3
     exceptions, _ = load_exceptions(EXCEPTIONS)
     found = judge(ROOT, files, exceptions)
+    uncovered = coverage_findings(ROOT, files, exceptions)
     if found is None:
         print('COULD-NOT-RUN: no workflow files were found, so there is nothing to compare readers against')
         return 3
@@ -190,14 +310,19 @@ def main(argv):
           % (len(workflows(ROOT)), len(reads), len(exceptions)))
     for rel, named, globs in sorted(reads):
         print('  %-44s names %-40s globs %s' % (rel, ', '.join(sorted(named)) or '-', ', '.join(sorted(globs)) or '-'))
-    for f in found:
-        print('FAIL: %s names %s - %s' % (f['file'], f['workflow'], f['why']))
+    for f in found + uncovered:
+        print('FAIL: %s: %s %s' % (f['workflow'], f['file'], f['why']))
+    if uncovered:
+        print('FAIL: %d scheduled workflow(s) have no reader that would notice them failing. An alarm nobody '
+              'reads is worse than no alarm: declare it in %s with its owner and the reason it is watched, or '
+              'record why not in tools/ci/workflow-reader-exceptions.json.' % (len(uncovered), DECLARATION))
+        return 1
     if found:
         print('FAIL: %d reader(s) cover a workflow family incompletely. Name the sibling too, name the family '
               'by glob, or record the omission in tools/ci/workflow-reader-exceptions.json with a reason.'
               % len(found))
         return 1
-    print('PASS: every reader names a workflow that exists, and every reader that names one of a family names '
+    print('PASS: every reader names a workflow that exists, every reader that names one of a family names '
           'the family or has a recorded reason not to')
     return 0
 
