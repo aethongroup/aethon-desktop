@@ -10,6 +10,11 @@ on:
         required: true
         default: '0.5.2'
         type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: write
@@ -37,6 +42,7 @@ jobs:
       site: https://orion-2t5.pages.dev
       tag: orion-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
+      publish: ${{ inputs.publish }}
       # The multi-size .ico, not the single 1024 png: Windows asks for 16 to 256 and a lone large entry is
       # downscaled into every one of them. Both files are the same mark, and both are derived from the 1152px
       # resource inside the published ORION APK - see orion-mark/README.md for where that came from.
