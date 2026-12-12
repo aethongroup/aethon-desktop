@@ -1061,6 +1061,11 @@ html[data-theme="light"] .nb-panel{background:rgba(252,251,255,.98);border-top-c
 .nb-doc{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:7px 10px;border-radius:11px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.20)}
 .nb-docname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nb-docmeta{color:var(--muted,#9AA0AE);flex:none}
+.nb-refused{display:flex;flex-direction:column;gap:5px}
+.nb-refused:empty{display:none}
+.nb-refused-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 10px;border-radius:10px;background:rgba(255,120,120,.10);border:1px solid rgba(255,120,120,.28);color:#FFC9C9}
+.nb-refused-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-refused-why{flex:none;color:#FFB4B4}
 .nb-add{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#CDBFFF;cursor:pointer}
 .nb-add input{position:absolute;width:1px;height:1px;opacity:0}
 .nb-addlabel{border:1px dashed rgba(124,92,255,.45);border-radius:11px;padding:7px 12px}

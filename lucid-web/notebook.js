@@ -1,7 +1,8 @@
 /* The notebook panel: load a person's own files, ask them questions, and get study material - with the
  * passage behind every line.
  *
- * The grounding lives in notebook/*.mjs and is proved there (19 cases, two real documents). This file is
+ * The grounding lives in notebook/*.mjs and is proved there (28 cases: two real documents and two real
+ * PDFs, one of them Arabic drawn in visual order). This file is
  * the page: it reads the files, calls the model, and draws what survived the citation check. It draws
  * nothing the check rejected - the refusal is shown as a refusal, in the person's language, because a
  * confident answer with no source behind it is the failure this feature exists to prevent.
@@ -11,6 +12,7 @@
  */
 import { emptyCorpus, addDocument } from './notebook/corpus.mjs';
 import { ask, study } from './notebook/answer.mjs';
+import { pdfToText } from './notebook/pdf.mjs';
 
 const T = {
   en: {
@@ -23,6 +25,11 @@ const T = {
     from: 'from', dropNote: 'lines dropped: no passage behind them',
     working: 'Reading your files…', thinking: 'Looking through your files…', added: 'Added', chars: 'characters',
     dropOne: '1 line dropped: no passage behind it',
+    pdfNoText: 'no text in it: it looks like a scan or a picture',
+    pdfUnreadable: 'its text could not be read, so it is not added',
+    notPdf: 'not a PDF',
+    imageNotRead: 'pictures cannot be read yet, so this one is not added',
+    skipped: 'skipped',
   },
   ar: {
     open: 'المفكرة', title: 'المفكرة', close: 'إغلاق',
@@ -34,6 +41,11 @@ const T = {
     from: 'من', dropNote: 'أسطر أُسقطت: لا مقطع وراءها',
     working: 'أقرأ ملفاتك…', thinking: 'أبحث في ملفاتك…', added: 'أُضيف', chars: 'حرفًا',
     dropOne: 'سطر واحد أُسقط: لا مقطع وراءه',
+    pdfNoText: 'لا نصّ فيه: يبدو صورة ممسوحة',
+    pdfUnreadable: 'لم يُقرأ نصّه، لذلك لم يُضف',
+    notPdf: 'ليس ملف PDF',
+    imageNotRead: 'الصور لا تُقرأ بعد، لذلك لم تُضف',
+    skipped: 'لم يُضف',
   },
 };
 
@@ -43,6 +55,8 @@ function lang() {
 function tr(k) { const l = lang(); return (T[l] && T[l][k]) || T.en[k] || k; }
 
 const TEXTY = /\.(txt|md|markdown|csv|json|html?|js|ts|css|srt|vtt)$/i;
+const IS_PDF = /\.pdf$/i;
+const IMAGEY = /\.(png|jpe?g|webp|gif|heic|heif|bmp|tiff?)$/i;
 
 /* The real model: the app's own chat route, which already knows how to pick a provider and how to say
  * when none answered. It streams OpenAI-style SSE, so the text is the concatenation of the deltas. */
@@ -107,7 +121,7 @@ export function mountNotebook(opts) {
   panel.innerHTML = `
     <div class="nb-head"><b class="nb-title"></b><button class="nb-x" type="button" aria-label=""></button></div>
     <div class="nb-docs"></div>
-    <label class="nb-add"><input type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.srt,.vtt"><span class="nb-addlabel"></span></label>
+    <label class="nb-add"><input type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.srt,.vtt,.pdf,image/*"><span class="nb-addlabel"></span></label>
     <div class="nb-askrow"><input class="nb-q" type="text" autocomplete="off"><button class="nb-ask" type="button"></button></div>
     <div class="nb-tasks"></div>
     <div class="nb-out" aria-live="polite"></div>
@@ -198,17 +212,57 @@ export function mountNotebook(opts) {
     if (res.dropped && res.dropped.length) out.appendChild(el('div', 'nb-dropped', res.dropped.length === 1 ? tr('dropOne') : res.dropped.length + ' ' + tr('dropNote')));
   }
 
+  /* A file that cannot be read is said so, by name and with the reason, and is not added. The feature's
+   * promise is that every answer has a passage behind it, so a file the notebook cannot read has to be
+   * visible as unread - silently dropping it would leave a person asking questions of a book that is not
+   * there, and adding its bytes as if they were words would produce citations nobody can check. */
   async function addFiles(files) {
     const list = [...(files || [])];
     if (!list.length) return;
     status(tr('working'));
+    const refused = [];
     for (const f of list) {
-      if (!TEXTY.test(f.name)) continue;
+      if (IS_PDF.test(f.name) || f.type === 'application/pdf') {
+        let r = null;
+        try {
+          r = await pdfToText(new Uint8Array(await f.arrayBuffer()));
+        } catch (e) {
+          r = { verdict: 'unreadable' };
+        }
+        if (r.verdict === 'ok') {
+          corpus = addDocument(corpus, { id: f.name + ':' + r.text.length, name: f.name, text: r.text });
+        } else {
+          refused.push({ name: f.name, why: r.verdict === 'no-text' ? tr('pdfNoText')
+            : r.verdict === 'not-pdf' ? tr('notPdf') : tr('pdfUnreadable') });
+        }
+        continue;
+      }
+      if (IMAGEY.test(f.name) || /^image\//.test(f.type || '')) {
+        refused.push({ name: f.name, why: tr('imageNotRead') });
+        continue;
+      }
+      if (!TEXTY.test(f.name)) {
+        refused.push({ name: f.name, why: tr('skipped') });
+        continue;
+      }
       const text = await f.text();
       corpus = addDocument(corpus, { id: f.name + ':' + text.length, name: f.name, text });
     }
     drawDocs();
+    drawRefused(refused);
     status(corpus.passages.length ? corpus.passages.length + ' passages' : '');
+  }
+
+  const refusedBox = el('div', 'nb-refused');
+  docs.parentNode.insertBefore(refusedBox, docs.nextSibling);
+  function drawRefused(list) {
+    refusedBox.innerHTML = '';
+    for (const r of list) {
+      const row = el('div', 'nb-refused-row');
+      row.appendChild(el('span', 'nb-refused-name', r.name));
+      row.appendChild(el('span', 'nb-refused-why', r.why));
+      refusedBox.appendChild(row);
+    }
   }
 
   async function askIt(asked) {

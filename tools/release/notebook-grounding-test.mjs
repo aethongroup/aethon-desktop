@@ -169,7 +169,66 @@ const s7 = await answer.study(C, 'questions', m7);
 check(!s7.refused && s7.items.length === 1 && s7.items[0].citations[0].doc.includes('Photosynthesis'),
   'a question item names the document it came from', JSON.stringify(s7.items[0] && s7.items[0].citations));
 
+// 10. A PDF is read, and read as the words on the page.
+//
+// The two files are real: lecture-ar.pdf is a print-to-PDF of the Arabic Wikipedia article on
+// photosynthesis, which draws its text right to left in visual order, and lecture-en.pdf is the same
+// article's English text exported to PDF by LibreOffice, which draws it in reading order. The .truth.txt
+// beside each one is poppler's pdftotext output for the same file, committed so the test needs no tool:
+// the measure is how much of that ground truth the reader recovers.
+const pdf = await import(join(root, 'lucid-web', 'notebook', 'pdf.mjs'));
+const recallOf = (mine, truth) => {
+  const norm = (s) => String(s || '').normalize('NFKC').toLowerCase()
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  const have = new Set(norm(mine));
+  const want = [...new Set(norm(truth))];
+  const hit = want.filter((w) => have.has(w)).length;
+  return { recall: want.length ? hit / want.length : 0, want: want.length };
+};
+
+for (const [file, floor] of [['lecture-en.pdf', 0.95], ['lecture-ar.pdf', 0.90]]) {
+  let r;
+  try {
+    r = await pdf.pdfToText(readFileSync(join(FIX, file)));
+  } catch (e) {
+    check(false, `${file} is read without throwing`, e.message);
+    continue;
+  }
+  check(r.verdict === 'ok', `${file} reads as text`, `verdict=${r.verdict} pages=${r.pages}`);
+  const truth = readFileSync(join(FIX, file.replace(/\.pdf$/, '.truth.txt')), 'utf8');
+  const { recall, want } = recallOf(r.text, truth);
+  check(recall >= floor, `${file} recovers the words pdftotext finds`,
+    `recall ${(100 * recall).toFixed(1)}% of ${want} words, floor ${(100 * floor)}%`);
+}
+
+// 11. The Arabic PDF is in reading order, not visual order, and its passages answer an Arabic question.
+const arPdf = await pdf.pdfToText(readFileSync(join(FIX, 'lecture-ar.pdf')));
+let CP = corpus.emptyCorpus();
+CP = corpus.addDocument(CP, { id: 'ar-pdf', name: 'التمثيل الضوئي (PDF)', text: arPdf.text });
+const arPdfQ = 'ما هي الورقة التي تعتبر الموقع الأولي لعملية التمثيل الضوئي؟';
+const arPdfHits = retrieve.search(CP, arPdfQ);
+check(arPdfHits.length > 0 && /التمثيل/.test(arPdfHits[0].passage.text),
+  'a question in Arabic finds its passage inside the Arabic PDF',
+  arPdfHits.length ? `top hit ${arPdfHits[0].passage.id}: ${arPdfHits[0].passage.text.slice(0, 80)}` : 'no hits');
+check(/التمثيل الضوئي/.test(arPdf.text) && !/يئوضلا/.test(arPdf.text),
+  'the Arabic PDF is turned back into reading order (a reversed word would be يئوضلا, not الضوئي)',
+  arPdf.text.slice(0, 120));
+
+// 12. A page with no text is said to have no text, and a file that is not a PDF is said not to be one.
+const scan = await pdf.pdfToText(readFileSync(join(FIX, 'scan-only.pdf')));
+check(scan.verdict === 'no-text', 'a page that draws only a shape is no-text, not an empty corpus', `verdict=${scan.verdict}`);
+const notPdf = await pdf.pdfToText(new TextEncoder().encode('just some words, not a pdf'));
+check(notPdf.verdict === 'not-pdf', 'a file that is not a PDF is refused as not a PDF', `verdict=${notPdf.verdict}`);
+
+// 13. The planted fault: text drawn as glyph codes through a font with no ToUnicode map. A reader that
+//     indexed the bytes would return glyph ids as words; the verdict has to be unreadable.
+const glyphs = await pdf.pdfToText(readFileSync(join(FIX, 'glyphs-no-map.pdf')));
+check(glyphs.verdict === 'unreadable' && glyphs.text === '',
+  'a PDF whose text cannot be decoded is unreadable and yields no text to cite',
+  `verdict=${glyphs.verdict} chars=${(glyphs.rawText || '').length}`);
+
 console.log(bad === 0
-  ? `notebook-grounding-test: PASS (${ok} cases, ${C.passages.length} passages from ${C.docs.length} real documents)`
+  ? `notebook-grounding-test: PASS (${ok} cases, ${C.passages.length} passages from ${C.docs.length} real documents, and ${CP.passages.length} passages from a PDF)`
   : `notebook-grounding-test: FAIL (${bad} of ${ok + bad} cases)`);
 process.exit(bad === 0 ? 0 : 1);
