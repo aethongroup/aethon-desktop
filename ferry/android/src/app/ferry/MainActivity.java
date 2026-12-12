@@ -228,14 +228,32 @@ public class MainActivity extends Activity {
                     }
                 }
                 final int p = port;
+                /* A candidate look can be asked for when the activity is started:
+                 *   adb shell am start -n app.ferry/.MainActivity -e style 07
+                 * With no extra the address is exactly what it was, so the app's own look is
+                 * unchanged; with one the page applies that numbered palette from themes.css. This
+                 * is how twenty looks are photographed from one build instead of twenty builds. */
+                final String style = intentStyle();
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        android.util.Log.i("FERRY", "loading http://127.0.0.1:" + p + "/");
-                        web.loadUrl("http://127.0.0.1:" + p + "/");
+                        String url = "http://127.0.0.1:" + p + "/";
+                        if (style != null && style.length() > 0) {
+                            url = url + "?style=" + android.net.Uri.encode(style);
+                        }
+                        android.util.Log.i("FERRY", "loading " + url);
+                        web.loadUrl(url);
                     }
                 });
             }
         }).start();
+    }
+
+    /** The style asked for on the intent that started this activity, or null. */
+    private String intentStyle() {
+        try {
+            android.content.Intent i = getIntent();
+            return i == null ? null : i.getStringExtra("style");
+        } catch (Throwable t) { return null; }
     }
 
     /** API 33 and later hide a notification the app has not been granted; ask, and carry on either way. */

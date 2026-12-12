@@ -1313,7 +1313,18 @@
     requestAnimationFrame(tick);
   }
 
+  /* A candidate look, when the address asks for one: ?style=07. With no style the page is exactly
+   * what it was - this is a way to photograph options, not a theme system. */
+  function applyCandidateStyle() {
+    try {
+      var m = /[?&]style=([A-Za-z0-9_-]+)/.exec(String(location.search || ''));
+      if (!m) return;
+      document.documentElement.setAttribute('data-style', m[1]);
+    } catch (e) {}
+  }
+
   function boot() {
+    applyCandidateStyle();
     // In the desktop window the traffic lights are at the top left, so the product's own name
     // moves to the other side of the page bar. Placement only: nothing is removed or restyled.
     try {
