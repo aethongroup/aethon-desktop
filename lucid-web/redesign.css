@@ -296,7 +296,9 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   .new-chat{height:44px;font-size:14.5px;padding:10px 16px}
   .folder-chip{height:25px;font-size:11.5px;padding:4px 9px}
   #toolRow .tool-btn{min-height:28px;height:28px;font-size:12px;padding:5px 8px}
-  .datum-account-btn{height:30px;font-size:11.5px}
+  /* the id beats whichever stylesheet loads after this one: the class alone lost and the button stayed
+     34 high with 12px type on the live page */
+  #datumAccountBtn.datum-account-btn{height:30px;font-size:11.5px;padding:0 9px}
   #menuBtn,#settingsBtn,#sideClose{width:34px;height:34px}
   #menuBtn svg,#settingsBtn svg,#sideClose svg{width:18px;height:18px}
 }
