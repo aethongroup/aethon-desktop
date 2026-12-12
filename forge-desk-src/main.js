@@ -145,6 +145,17 @@ ipcMain.on('forge:bar', (e, what) => {
 const UPDATE_BASE = 'https://datum-dl.pages.dev';
 const UPDATE_PRODUCT = 'forge';
 
+/* The updater's own record, the same file the shared shell writes. A packaged Windows app has no stdout
+   anyone can read, and "it did not update" with no reason is the state this path exists to end. Added
+   2026-12-12 with PRISM's: the self-update proof could not measure a product whose shell keeps no log.
+   Press route for this product: in-app card, so the proof must drive the renderer and click the control
+   by its label - there is no native dialog to press ENTER on. */
+function forgeUpdateLog(m) {
+  const line = new Date().toISOString() + ' ' + m;
+  try { console.log('[update] ' + m); } catch (e) {}
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), line + '\n'); } catch (e) {}
+}
+
 function updateOs() {
   if (process.platform === 'win32') return 'windows';
   if (process.platform === 'linux') return process.env.APPIMAGE ? 'linux' : 'linux-deb';
@@ -183,8 +194,12 @@ function getText(url, depth) {
 async function updateCheck() {
   try {
     const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    forgeUpdateLog('feed ' + UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
     if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
-    if (cmpVer(j.version, app.getVersion()) > 0) return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
+    if (cmpVer(j.version, app.getVersion()) > 0) {
+      forgeUpdateLog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
+      return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
+    }
     return {available: false, current: app.getVersion(), latest: j.version};
   } catch (e) {
     const msg = String(e && e.message);
@@ -235,16 +250,26 @@ ipcMain.handle('update:apply', async () => {
   const send = pct => { try { if (win && !win.isDestroyed() && win.view) win.view.webContents.send('update:progress', {pct}); } catch (e) {} };
   try {
     send(0);
+    forgeUpdateLog('downloading ' + info.url);
     await downloadFile(info.url, dest, send);
     send(100);
     if (info.sha256) {
       let want = '';
       try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
       const got = sha256File(dest);
-      if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
+      if (want && want !== got) {
+        forgeUpdateLog('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
+        try { fs.unlinkSync(dest); } catch (e) {}
+        return {ok: false, reason: 'checksum'};
+      }
+      if (want) forgeUpdateLog('sha256 matches ' + want + ' (' + name + ', ' + fs.statSync(dest).size + ' bytes)');
+      else forgeUpdateLog('the feed named a sha256 url but it could not be read, so the bytes were not checked');
+    } else {
+      forgeUpdateLog('the feed row carries no sha256, so the bytes were not checked');
     }
     if (process.platform === 'win32') {
       spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+      forgeUpdateLog('verified; handing the install to a detached command and quitting');
       setTimeout(() => app.quit(), 1200);
       return {ok: true, restarting: true};
     }
