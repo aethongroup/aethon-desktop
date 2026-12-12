@@ -184,6 +184,10 @@
     inner.appendChild(el('div', 'rd-state', it
       ? (it.status === 'sending' ? T('moving') : T('waiting'))
       : (last ? T('lastWas') + ' ' + last.name : T('idle'))));
+    inner.className += ' rd-entry';
+    inner.setAttribute('role', 'button');
+    inner.setAttribute('tabindex', '0');
+    inner.addEventListener('click', function () { if (!live()) press('btnFiles'); });
     ring.appendChild(inner);
     // the numbers on the ring: speed, time left, how many are queued
     var pills = el('div', 'rd-pills');
@@ -220,16 +224,20 @@
     }
     wrap.appendChild(card);
 
+    // the dial's centre is the entry, so the row under the card is the two secondary actions and
+    // never repeats its words. One action, one name, on every direction.
     var acts = el('div', 'dr-acts');
-    // stop while something moves, and the picker when nothing does
-    acts.appendChild(primary(it ? T('stopServing') : T('chooseFiles'), function () {
-      if (it) { var x = document.querySelector('#queue .row .x-btn'); if (x) x.click(); }
-      else press('btnFiles');
-    }));
-    acts.appendChild(secondary(it ? T('resumeWord') : T('showQr'), function () {
-      if (it) { var y = document.querySelector('#queue .row .x-btn'); if (y) y.click(); }
-      else showCode();
-    }));
+    if (it) {
+      acts.appendChild(primary(T('stopServing'), function () {
+        var x = document.querySelector('#queue .row .x-btn'); if (x) x.click();
+      }));
+      acts.appendChild(secondary(T('resumeWord'), function () {
+        var y = document.querySelector('#queue .row .x-btn'); if (y) y.click();
+      }));
+    } else {
+      acts.appendChild(secondary(T('showMine'), showCode));
+      acts.appendChild(secondary(T('chooseFolder'), function () { press('btnFolder'); }));
+    }
     wrap.appendChild(acts);
     host.appendChild(wrap);
   }
@@ -329,7 +337,7 @@
     wrap.appendChild(drop);
 
     var acts = el('div', 'dr-acts dr-acts-stack');
-    acts.appendChild(primary(T('startTransfer'), function () { press('btnFiles'); }));
+    acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }));
     acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
     wrap.appendChild(acts);
     host.appendChild(wrap);

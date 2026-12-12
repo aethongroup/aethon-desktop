@@ -522,7 +522,10 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  /* at the top, under the header: a toast at the bottom covers the action row or the card, and both
+     are things a person is reading while the toast is talking */
+  top: calc(env(safe-area-inset-top, 0px) + 74px);
+  bottom: auto;
   transform: translateX(-50%);
   z-index: 95;
   padding: 10px 16px;
@@ -930,7 +933,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .rd-state { font-size: 12px; color: var(--ink-dim); }
 .rd-pills { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
 .rd-pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--ink-dim); }
-.rd-plus { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
+.rd-plus { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
 .rd-left { position: absolute; left: 0; bottom: 44px; display: flex; flex-direction: column; gap: 8px; }
 .rd-right { position: absolute; right: 0; bottom: 44px; }
 
@@ -962,8 +965,10 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
   background: repeating-conic-gradient(from 0deg, var(--glass-line) 0deg 0.6deg, transparent 0.6deg 9deg);
   -webkit-mask: radial-gradient(circle, transparent 0 62%, #000 63% 72%, transparent 73%);
   mask: radial-gradient(circle, transparent 0 62%, #000 63% 72%, transparent 73%);
-  opacity: .8;
+  opacity: .95;
 }
+html.theme-light .rd-ring::before { opacity: 1; }
+html.theme-light .rd-ring::before { background: repeating-conic-gradient(from 0deg, var(--ink-faint) 0deg 0.7deg, transparent 0.7deg 9deg); }
 .rd-dial { padding-right: 6px; }
 /* the tray's card ends with its content; the drop hint sits right under it */
 .tr-list { flex: 0 1 auto; }
