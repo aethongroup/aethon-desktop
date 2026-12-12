@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Proves downloads/_worker.js before it is deployed: the download a person clicks comes back from our
+/* Proves mirror/_worker.js before it is deployed: the download a person clicks comes back from our
  * own host as a file, ranges survive, and the metadata shapes still answer from the Worker.
  *
  * It stubs fetch, so it proves the worker's decisions and headers, not the network. The live proof is
@@ -23,7 +23,7 @@ globalThis.fetch = async (input, init = {}) => {
 };
 const env = { ASSETS: { fetch: async () => { assetsCalled++; return new Response('static', { status: 200 }); } } };
 
-const { default: worker } = await import('../downloads/_worker.js');
+const { default: worker } = await import('../mirror/_worker.js');
 let n = 0;
 const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
 const call = (path, init) => worker.fetch(new Request('https://datum-dl.pages.dev' + path, init), env);

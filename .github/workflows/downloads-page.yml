@@ -172,6 +172,17 @@ jobs:
           key: visibility-${{ github.run_id }}
           restore-keys: |
             visibility-
+      - name: Lay out the generated tree
+        # downloads/ is not in the repository. The page is generated here and thrown away after the
+        # deploy, and the only file that has to be present before the generator runs is the mirror's own
+        # worker. On 2026-12-12 a committed downloads/ tree let a manual deploy publish the previous
+        # morning's generation in public; a tree that does not exist in a checkout cannot do that.
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          cp mirror/_worker.js downloads/_worker.js
+          ls -l downloads/
+
       - name: Generate the feed without touching a single download link
         if: steps.sweep.outputs.behind != 'false'
         env:
@@ -305,6 +316,17 @@ jobs:
           key: visibility-${{ github.run_id }}
           restore-keys: |
             visibility-
+      - name: Lay out the generated tree
+        # downloads/ is not in the repository. The page is generated here and thrown away after the
+        # deploy, and the only file that has to be present before the generator runs is the mirror's own
+        # worker. On 2026-12-12 a committed downloads/ tree let a manual deploy publish the previous
+        # morning's generation in public; a tree that does not exist in a checkout cannot do that.
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          cp mirror/_worker.js downloads/_worker.js
+          ls -l downloads/
+
       - name: Generate the page and the feeds from the release feed
         id: gen
         env:

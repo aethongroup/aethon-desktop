@@ -21,3 +21,9 @@ tools/release/datum-dl-worker/public/
 # fetch-nur-web.py asks the site for it). Committed, it trailed the site by two cuts and read as a claim
 # about the site to anyone who opened it; nothing packages from it. 10 Dec.
 nur-desktop/nur-files.json
+
+# The DATUM downloads page is generated at deploy time by downloads-page.yml and never committed.
+# It used to be committed, and on 2026-12-12 a manual deploy of that committed snapshot published a
+# generation from the previous morning over a fresh one. A directory that does not exist in a checkout
+# cannot be deployed by accident; the workflow creates it and copies the mirror worker into it.
+downloads/

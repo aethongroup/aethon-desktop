@@ -13,7 +13,7 @@
  * the only thing that knows what is current.
  *
  * /dl is not a redirect at all any more. A person asked for a download link on our own name and the
- * 302 put github.com in his address bar and his download manager, so downloads/_worker.js streams the
+ * 302 put github.com in his address bar and his download manager, so mirror/_worker.js streams the
  * asset instead and this script drops the generated /dl rules so nothing in front of that worker can
  * turn the link back into a hop. The splats below are for machines: /version, /sha256 and /latest.
  *
@@ -43,7 +43,7 @@ const worker = (arg('worker', 'https://aethon-dl.aethongroup.workers.dev')).repl
    a mirror does: /version/eon/windows answers the Worker's /version/eon/windows. 302 and not 301,
    because a permanent redirect in a client's cache would outlive the day the Worker moves. */
 const MARK = '# the mirror answers these from the Worker: it is the only thing that knows what is current';
-/* /dl has no rule on purpose: downloads/_worker.js answers it, and a rule in front of the worker would
+/* /dl has no rule on purpose: mirror/_worker.js answers it, and a rule in front of the worker would
    send the person back to the release host that this change exists to keep out of the address bar. */
 const DROPPED = /^\/dl\//;
 const rules = () => [
