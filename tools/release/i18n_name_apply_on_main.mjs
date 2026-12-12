@@ -6,7 +6,31 @@
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
-const MINE = '81f6a235f';
+/* The restore commit. It was written on a branch that had never been pushed, so this id used to point at
+ * an object only one worktree could resolve - a script that cannot be re-run is not a record of anything.
+ * It is reachable from a pushed ref now (refs/heads/lang/gates-and-tokens-kotb), and the check below
+ * refuses to run when it is not, rather than failing later with a confusing "unknown revision".
+ *
+ * Do not repoint this at a later commit on the same branch to "refresh" it: the later commits change cells
+ * too, and the difference against this commit's parent is what defines which cells are the restore. Pass
+ * --restore <sha> to use another one deliberately. */
+const MINE = (() => {
+  const i = process.argv.indexOf('--restore');
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : '81f6a235f';
+})();
+const PUSHED_REF = 'refs/remotes/origin/lang/gates-and-tokens-kotb';
+try {
+  execSync(`git rev-parse --verify --quiet ${MINE}^{commit}`, { stdio: 'pipe' });
+} catch (e) {
+  console.error(`cannot resolve ${MINE} in this clone. Fetch it first: git fetch origin ${PUSHED_REF}`);
+  process.exit(2);
+}
+try {
+  execSync(`git merge-base --is-ancestor ${MINE} origin/lang/gates-and-tokens-kotb`, { stdio: 'pipe' });
+} catch (e) {
+  console.error(`${MINE} is not reachable from origin/lang/gates-and-tokens-kotb, so nobody else can fetch it. Refusing rather than producing a diff against a commit that is not in the repo.`);
+  process.exit(2);
+}
 const NAMES = (() => {
   const d = JSON.parse(fs.readFileSync('tools/release/i18n-invariant-tokens.json', 'utf8'));
   return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
