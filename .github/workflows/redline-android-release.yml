@@ -89,6 +89,18 @@ jobs:
           fi
           echo "android build file: $(ls android/app/build.gradle* 2>/dev/null | tr '\n' ' ')"
 
+      - name: Android SDK
+        # The build needs the platform and build-tools the app compiles against. Run 49027888571 died inside
+        # gradle at :app:checkKotlinGradlePluginConfigurationErrors with exit code 3 because nothing had
+        # installed them - the capture workflow installs them for the same tree, and this lane did not.
+        run: |
+          set -e
+          SDKM="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || { echo "FAIL: no sdkmanager at $SDKM, so the platform the app compiles against cannot be installed"; exit 1; }
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+          echo "sdk: platforms $(ls "$ANDROID_HOME/platforms" 2>/dev/null | tr '\n' ' ') build-tools $(ls "$ANDROID_HOME/build-tools" 2>/dev/null | tr '\n' ' ')"
+
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.9 }
 
