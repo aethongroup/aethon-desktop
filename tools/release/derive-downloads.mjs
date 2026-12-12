@@ -520,6 +520,14 @@ if (process.argv.includes('--self-test')) {
     // a different pair on the same row is a new disagreement, not the old one continuing
     const other = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.20', feed_tag: 'forge-android-v1.0.30', first_seen: 'x', seen_count: 4 }, bytes);
     if (other.serve !== true || other.seen_count !== 1) failures.push('withhold: a different pair must start its own count, got ' + JSON.stringify(other));
+    // 5a. the exit for a quarantined run is about what was wrong, not how many rows: a row that is wrong is
+    // FAIL, a row that could not be fetched is COULD-NOT-RUN, and one wrong row among unmeasured ones is
+    // still a verdict about the feed.
+    if (quarantineExit([]) !== 0) failures.push('quarantine exit: no quarantined rows must be 0');
+    if (quarantineExit([{ verdict: 'unfetchable' }]) !== 3) failures.push('quarantine exit: only unmeasured rows must be 3');
+    if (quarantineExit([{ verdict: 'missing' }]) !== 1) failures.push('quarantine exit: a missing file must be 1');
+    if (quarantineExit([{ verdict: 'sha256' }]) !== 1) failures.push('quarantine exit: a hash disagreement must be 1');
+    if (quarantineExit([{ verdict: 'unfetchable' }, { verdict: 'missing' }]) !== 1) failures.push('quarantine exit: one wrong row among unmeasured ones must still be 1');
     // 5b. a declaration beats a resolved row, in all three directions. This is how a withdrawn build
     // leaves the feed: the release is gone, the previous feed still carries the row, and the reason has to
     // win or the store keeps offering a download that answers 404.
@@ -615,7 +623,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
   process.exit(0);
 }
 
@@ -705,6 +713,17 @@ const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'an
    release, declare the reason, and the row is withheld instead of published with a 404 behind it. Pure so
    the self-test can drive all three directions: declared beats resolved, no declaration leaves the row
    alone, and a declaration with nothing resolved changes nothing (the normal withheld path covers it). */
+/* Three endings, not one. A row that names a file that is not there, or whose bytes do not hash to what it
+   claims, is a verdict about the feed: FAIL, exit 1. A row that could not be fetched at all is a verdict
+   about the network or the runner, and nothing was said about the product: COULD-NOT-RUN, exit 3. Both
+   stop the run and both leave every other row publishable, but a reader has to be able to tell which
+   happened without reading the prose - tonight an hour went on exactly that confusion. Pure so the
+   self-test can drive all four shapes. */
+function quarantineExit(rows) {
+  if (!rows.length) return 0;
+  return rows.some((r) => r.verdict !== 'unfetchable') ? 1 : 3;
+}
+
 function declarationBeatsResolved(declared, r) {
   return Boolean(declared && r && r.ok);
 }
@@ -1714,7 +1733,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
       // the product either. Stopping every door because one row timed out is the freeze we already
       // rejected; publishing the row as fresh would be a claim nobody checked. So it keeps its last
       // verified bytes, it carries a reason that says "could not measure", and the run still fails.
-      console.error(`FAIL: the feed row ${product}/${os} could not be measured after ${ATTEMPTS} attempts (${detail}). That is a verdict about the network, not about the product, so it is quarantined at its last verified value.`);
+      console.error(`COULD-NOT-RUN: the feed row ${product}/${os} could not be measured after ${ATTEMPTS} attempts (${detail}). That is a verdict about the network or the runner, not about the product, so it is quarantined at its last verified value and this run does not claim the row is wrong.`);
       quarantine(product, os, 'unfetchable', `could not measure after ${ATTEMPTS} attempts: ${detail}`, url);
       continue;
     }
@@ -2763,12 +2782,23 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
 if (quarantined.length) {
   const rows = quarantined.map((q) => ({ ...q, key: `${q.product}/${q.os}` }));
   writeFileSync(QUARANTINE_OUT, JSON.stringify({ generated, run: RUN_ID, commit: COMMIT, generator: GENERATOR, rows }, null, 2) + '\n');
-  console.error(`\nFAIL: ${rows.length} feed row(s) quarantined: ${rows.map((q) => q.key).join(', ')}`);
-  for (const q of rows) {
+  const wrong = rows.filter((q) => q.verdict !== 'unfetchable');
+  const unmeasured = rows.filter((q) => q.verdict === 'unfetchable');
+  const detail = (q) => {
     console.error(`      ${q.key}: ${q.verdict} (${q.detail}) at ${q.url}`);
     console.error(`      kept ${q.kept ? `${q.kept.version} (${q.kept.tag}), the last published value, marked stale` : 'nothing, because no value was ever published for this row; the row is not written'}`);
+  };
+  if (wrong.length) {
+    console.error(`\nFAIL: ${wrong.length} feed row(s) quarantined because the row is wrong: ${wrong.map((q) => q.key).join(', ')}`);
+    wrong.forEach(detail);
+  }
+  if (unmeasured.length) {
+    console.error(`\nCOULD-NOT-RUN: ${unmeasured.length} feed row(s) could not be measured at all, which says nothing about the product: ${unmeasured.map((q) => q.key).join(', ')}`);
+    unmeasured.forEach(detail);
   }
   console.error('      Every other row in this generation was written and is publishable, redirects included.');
   console.error(`      The rows carry "stale" in the feed; the list this run wrote is ${QUARANTINE_OUT}.`);
-  process.exit(1);
+  const rc = quarantineExit(rows);
+  if (rc === 3) console.error("      Exit 3, COULD-NOT-RUN: nothing here is a verdict about a row - the fetches failed, and a run that could not look must not speak in the words of a failure.");
+  process.exit(rc);
 }
