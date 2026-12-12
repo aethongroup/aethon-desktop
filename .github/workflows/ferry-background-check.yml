@@ -1,0 +1,75 @@
+name: FERRY background check
+# What FERRY does when nobody is looking, measured on the artefact that is actually published - not
+# on a rebuild of the same sources. The APK is downloaded from the release and its digest is checked
+# against the one recorded here, so a pass is a statement about the file a person can download.
+#
+# Four questions, four answers, none of them rolled into "background passed":
+#   A  a transfer already running when the screen goes off finishes, digest and all
+#   B  a new transfer offered with the screen off is accepted or refused
+#   C  a new transfer offered after Home is accepted or refused
+#   D  a new transfer offered after the app is closed is refused
+#
+# A and B are different questions and only one of them is a pass.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'Release asset URL'
+        required: true
+        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v95474c9/FERRY-95474c9.apk'
+      apk_sha256:
+        description: 'The digest that URL must have'
+        required: true
+        default: '55950f46235252862f34ca25772ef652f85447c21d26f3b37c73b47fa187938a'
+
+permissions:
+  contents: read
+
+jobs:
+  background:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The published artefact, and it is the one named here
+        shell: bash
+        run: |
+          set -e
+          mkdir -p ev
+          curl -sSL -o /tmp/ferry.apk "${{ inputs.apk_url }}"
+          ls -la /tmp/ferry.apk
+          GOT=$(sha256sum /tmp/ferry.apk | cut -d' ' -f1)
+          echo "downloaded sha256: $GOT"
+          echo "expected   sha256: ${{ inputs.apk_sha256 }}"
+          test "$GOT" = "${{ inputs.apk_sha256 }}" || { echo "FAIL: the published asset is not the digest this check names"; exit 1; }
+          echo "PASS: the file under test is the published asset"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install it and measure the four states
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: |
+            bash ferry/tools/release/background-check.sh
+        env:
+          APK: /tmp/ferry.apk
+          EV: ${{ github.workspace }}/ev
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-background-check
+          path: ev/
+          if-no-files-found: warn
