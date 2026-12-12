@@ -1,5 +1,5 @@
 {
-  "why": "Cells that are wrong in a way only a native speaker can settle. A hand fix by inference turns a wrong form into a confident wrong form, so these wait here instead of being filled or edited.",
+  "why": "Cells that are wrong in a way only a native speaker can settle. A hand fix by inference turns a wrong form into a confident wrong form, so these wait here instead of being filled or edited. The baseline is the ceiling: a run that adds a pending cell without settling one fails.",
   "queue": [
     {
       "product": "LUCID",
@@ -714,5 +714,6 @@
       "source_shape": "product name inside a sentence",
       "status": "awaiting-native-check"
     }
-  ]
+  ],
+  "baseline": 65
 }

@@ -100,6 +100,22 @@ let ORIGIN = null;
 if (fs.existsSync(originPath)) ORIGIN = JSON.parse(fs.readFileSync(originPath, 'utf8'));
 else console.log(`note: no origin record at ${originPath}, so the values below that have no per-value record have no stated origin`);
 
+/* The third state. A cell can be translated and still not finished: the native queue holds the ones a
+   machine wrote and a person has to settle (a name that used to carry the sentence's case ending, a wrong
+   plural, a register nobody can fix by inference). With two states it lands in "translated" and looks
+   done, or in "debt" and looks like English. It is neither, so it gets its own count, and the queue total
+   may only shrink: the baseline in the queue file is the ceiling. */
+const queuePath = 'tools/release/i18n_native_review_queue.json';
+let QUEUE = { queue: [], baseline: 0 };
+try { QUEUE = JSON.parse(fs.readFileSync(queuePath, 'utf8')); } catch (e) { QUEUE = { queue: [], baseline: 0 }; }
+const PENDING = new Map();
+for (const e of (QUEUE.queue || [])) {
+  if (e.status !== 'awaiting-native-check') continue;
+  const shortCode = String(e.locale || '').split('-')[0];
+  if (!PENDING.has(shortCode)) PENDING.set(shortCode, new Set());
+  PENDING.get(shortCode).add(e.key);
+}
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
@@ -138,7 +154,10 @@ for (const code of offered) {
      nobody can size is how 57,697 values went unremarked. What exceeds the count is the real limit. */
   const covered = Math.min(unrecorded, (ORIGIN && ORIGIN.counts && Number(ORIGIN.counts[code])) || 0);
   const fallbackReasons = [...new Set(fallback.map((k) => (prov[code][k] && prov[code][k].reason) || 'no reason recorded'))];
-  rows.push({ code, missing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
+  /* A pending cell is one the queue names for this locale, that the pack carries in a non-English form:
+     the string is there, it reads as the language, and a person still has to finish it. */
+  const pending = askedKeys.filter((k) => (PENDING.get(code) || new Set()).has(k) && typeof pack[k] === 'string' && pack[k].trim() && !same(k));
+  rows.push({ code, missing, undeclared, fallback, fallbackReasons, pending, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -177,10 +196,22 @@ if (false) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} tran
  * fallback still passes - but it must never pass silently, and the count has to be visible until it is
  * zero. complete-translated counts locales with no fallback at all; complete-by-fallback names them. */
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
-const translated = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && !r.fallback.length).length;
+/* finished = nothing missing, nothing undeclared, no declared English fallback AND nothing waiting on a
+   native hand. The last condition is new: a locale with a pending cell is not finished, whatever else it
+   has. */
+const translated = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && !r.fallback.length && !r.pending.length).length;
+const pendingTotal = rows.reduce((n, r) => n + r.pending.length, 0);
+const pendingLocales = rows.filter((r) => r.pending.length).length;
+/* Two numbers, because they answer different questions: how many pending cells this release actually
+   ships (the pack carries them and the app asks for them), and how many are in the queue at all (some
+   wait on a string this build does not ask for yet). The ceiling is on the queue, which is the thing a
+   person works down; the shipped count is what the release has to say about itself. */
+const pendingQueued = (QUEUE.queue || []).filter((e) => e.status === 'awaiting-native-check').length;
+const pendingCeiling = Number(QUEUE.baseline || 0);
 const byFallback = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && r.fallback.length);
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
-console.log(`complete-translated: ${translated}/${rows.length} file-backed locales carry no declared English fallback`);
+console.log(`complete-translated: ${translated}/${rows.length} file-backed locales carry no declared English fallback and nothing waiting on a native hand`);
+console.log(`NATIVE-PENDING: ${pendingTotal} cell(s) in ${pendingLocales} shipped locale(s) are translated but not finished; ${pendingQueued} in the queue (ceiling ${pendingCeiling}, and it may only shrink)`);
 if (byFallback.length) {
   const reasons = new Map();
   for (const r of byFallback) for (const why of (r.fallbackReasons || [])) reasons.set(why, (reasons.get(why) || 0) + 1);
@@ -192,6 +223,10 @@ if (byFallback.length) {
     : 'no reason recorded';
   console.log(`complete-by-declared-fallback: ${byFallback.length}/${rows.length} file-backed locales read English on ${byFallback.reduce((n, r) => n + r.fallback.length, 0)} string(s) - ${why}`);
   console.log('  those locales are complete by record, not translated: re-run the fill and this line should shrink to 0');
+}
+if (pendingQueued > pendingCeiling) {
+  console.error(`FAIL [i18n served]: ${pendingQueued} cell(s) wait on a native hand, above the recorded ceiling of ${pendingCeiling} - the queue may only shrink, so a new one has to be settled or the ceiling raised on purpose`);
+  process.exit(1);
 }
 if (short.length || inlineShort.length) {
   console.error(`FAIL [i18n served]: ${short.length + inlineShort.length} offered locale(s) short of the asked list - a release must not ship them`);
