@@ -79,7 +79,7 @@ final class Updater {
             Log.i(TAG, "release list: " + VERSIONS);
             HttpURLConnection c = (HttpURLConnection) new URL(VERSIONS).openConnection();
             c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("User-Agent", "EON-Android/" + BuildConfig.VERSION_NAME);
+            c.setRequestProperty("User-Agent", "EON-Android/" + installedVersion(act));
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
             StringBuilder sb = new StringBuilder();
@@ -101,7 +101,7 @@ final class Updater {
                 return "{\"ok\":false,\"offline\":true,\"reason\":" + JSONObject.quote(note) + "}";
             }
             Log.i(TAG, "release list: eon android " + v + " at " + url);
-            if (!isNewer(v, BuildConfig.VERSION_NAME)) {
+            if (!isNewer(v, installedVersion(act))) {
                 state = "none";
                 version = v;
                 return "{\"ok\":true,\"available\":false,\"version\":" + JSONObject.quote(v) + "}";
@@ -110,7 +110,7 @@ final class Updater {
             version = v;
             rowUrl = url;
             return "{\"ok\":true,\"available\":true,\"version\":" + JSONObject.quote(v)
-                    + ",\"installed\":" + JSONObject.quote(BuildConfig.VERSION_NAME) + "}";
+                    + ",\"installed\":" + JSONObject.quote(installedVersion(act)) + "}";
         } catch (Throwable t) {
             // Not "up to date". A check that read nothing has not measured anything.
             state = "offline";
@@ -239,6 +239,19 @@ final class Updater {
             state = "failed";
             note = String.valueOf(t);
             Log.i(TAG, "installer would not start: " + t);
+        }
+    }
+
+    /* What is installed, read from the package manager rather than from BuildConfig: this wrapper does not
+       generate BuildConfig (AGP 8 leaves it off unless a module asks for it), and a version that has to be
+       generated to exist is a version the updater would fail to compile without. The package manager is the
+       same answer the installer and the system already agree on. */
+    private static String installedVersion(Context ctx) {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            Log.i(TAG, "installed version unreadable: " + t);
+            return "";
         }
     }
 
