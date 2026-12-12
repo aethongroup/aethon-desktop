@@ -2426,7 +2426,21 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       });
       continue;
     }
-    if (location !== feedTarget) {
+    /* Compare the two by what they name, not by how they spell it. The router answers a relative
+       `/gh/<owner>/<repo>/<tag>/<file>` now - a person's link through our own host - while the release
+       list resolves an absolute github.com asset URL. Those are the same build, and comparing the
+       strings made all 95 routes disagree at once on 2026-08-... no: on 2026-12-12 at 05:42, which
+       the refusal read as "the router is down or was never deployed" and stopped the whole generation.
+       Both shapes carry a tag and a file, and that is what has to match. */
+    const namesSame = (() => {
+      const shape = (u) => {
+        const m = /\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''))
+          || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(String(u || ''));
+        return m ? decodeURIComponent(m[1]) + '/' + m[2].split('/').map(decodeURIComponent).join('/') : String(u || '');
+      };
+      return shape(location) === shape(feedTarget);
+    })();
+    if (!namesSame) {
       const witness = await witnessReport(base, route, getWitness);
       const stamp = witness.stamp;
       const row = rowFor(product, shapeOs);
@@ -2453,7 +2467,9 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       });
       continue;
     }
-    rules.push(`${route} ${location} 302`);
+    // The feed's own target, not the worker's answer: the Pages door is absolute, and a relative
+    // Location copied into it would leave the published rule with no host.
+    rules.push(`${route} ${feedTarget} 302`);
   }
   return { rules, disagreements };
 }
