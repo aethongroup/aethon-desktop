@@ -1,9 +1,9 @@
 {
  "why": "Cells rebuilt around a name token: the English source carries a token where the name was, the token must survive both directions, and only then is the name substituted. The name cannot be inflected because it is not there while the sentence is built.",
  "measured": "2026-12-12",
- "write": false,
+ "write": true,
  "counts": {
-  "held": 14
+  "pending-proof": 12
  },
  "cells": [
   {
@@ -173,6 +173,534 @@
    "value": "브라우저 또는 장치 설정을 열고 PRISM을 허용한 다음 여기로 돌아오세요.",
    "state": "held",
    "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks when a feature needs access, and your browser remembers your answer.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 언제 기능에 액세스해야 하는지 묻고 브라우저는 사용자의 답변을 기억합니다.",
+   "state": "held",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 생성된 파일에 대한 액세스만 요청합니다. 드라이브의 나머지 부분은 볼 수 없습니다.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM이 업데이트를 설치하도록 허용",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Android에서 자체 업데이트를 설치하려면 PRISM에 대한 권한이 필요합니다. 이 소스에서 허용을 켠 다음 다시 돌아오세요.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM이 자막 서비스에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요. 캡션이 변경되지 않았습니다.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM could not read audio from this file. Try a video or an audio file.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 이 파일에서 오디오를 읽을 수 없습니다. 비디오나 오디오 파일을 사용해 보세요.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 기능에 액세스해야 할 때 시스템에 요청합니다.아래의 상태는 장치가 현재 보고하는 것입니다.설치 권한은 하나의 목적으로 사용됩니다:이 앱의 자체 업데이트를 설치합니다.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ky",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Бул барак бул жерден кирүүнү сурай албайт. PRISMди https шилтемесинен же орнотулган колдонмодон ачыңыз.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sn",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Titambire kuPRISM",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "PRISM",
+   "locale": "te",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "ఈ పేజీ ఇక్కడ యాక్సెస్ కోసం అడగదు. PRISMని దాని https లింక్ లేదా ఇన్‌స్టాల్ చేసిన యాప్ నుండి తెరవండి.",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "Allow access to manage all files for CORTEX, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "የCORTEX ሁሉንም ፋይሎች ለማስተዳደር መዳረሻ ይፍቀዱ፣ ከዚያ ተመልሰው ይምጡ።",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "If access is greyed out on Android 13 or newer: open the CORTEX app info, tap the three dots, then Allow restricted settings.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "በአንድሮይድ 13 ወይም ከዚያ በላይ መዳረሻው ግራጫ ከሆነ፡ የCORTEX መተግበሪያ መረጃን ይክፈቱ፣ ሶስቱን ነጥቦች ይንኩ፣ ከዚያ የተገደቡ ቅንብሮችን ፍቀድ።",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "The full build adds the notification centre, which reads your notifications and shows them in the CORTEX panel. Because of that permission, Google Play Protect blocks a browser install of the full build: install it from a computer with adb install, or with Obtainium pointed at its release. Both builds are signed with the same key and update independently.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "ሙሉው ግንባታ የማሳወቂያ ማዕከል ይጨምራል፣ ማሳወቂያዎችዎን ያነባል እና በCORTEX ፓነል ውስጥ ያሳያቸዋል። በዚያ ፈቃድ ምክንያት Google Play Protect ሙሉውን ግንባታ ከአሳሽ መጫንን ይከለክላል፦ ከኮምፒውተር በadb install ይጫኑ፣ ወይም Obtainium ወደ ልቀቱ በመጠቆም። ሁለቱም ግንባታዎች በአንድ ቁልፍ የተፈረሙ እና ለብቻቸው ይዘመናሉ።",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "Turn on CORTEX in the Notification access screen, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEXን በማሳወቂያ መዳረሻ ስክሪኑ ውስጥ ያብሩትና ከዚያ ይመለሱ።",
+   "state": "not-attempted",
+   "why": "route-budget-exhausted"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "Your browser can install CORTEX to the home screen.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "አሳሽዎ CORTEXን ወደ መነሻ ስክሪን መጫን ይችላል።",
+   "state": "held",
+   "why": "hand-written-language"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "et",
+   "key": "The full build adds the notification centre, which reads your notifications and shows them in the CORTEX panel. Because of that permission, Google Play Protect blocks a browser install of the full build: install it from a computer with adb install, or with Obtainium pointed at its release. Both builds are signed with the same key and update independently.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "Täisversioon lisab märguandekeskuse, mis loeb sinu märguandeid ja näitab neid CORTEXi paneelil. Selle loa tõttu blokeerib Google Play Protect täisversiooni brauserist paigaldamise: paigalda see arvutist käsuga adb install või Obtainiumiga, mis on suunatud selle väljaandele. Mõlemad versioonid on allkirjastatud sama võtmega ja uuenevad eraldi.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "et",
+   "key": "Update CORTEX",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "Värskendage CORTEXi",
+   "state": "held",
+   "why": "token-lost-in-m2m-back",
+   "candidate": "Uuenda {NAME1}"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "fi",
+   "key": "Welcome to CORTEX",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "Tervetuloa CORTEXIN",
+   "state": "held",
+   "why": "token-lost-in-m2m-back",
+   "candidate": "Tervetuloa {NAME1}"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ha",
+   "key": "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.",
+   "kind": "glued-name",
+   "glued": [
+    "APK"
+   ],
+   "value": "Zazzage apk daga shafin sakin DATUM. Android na iya tambayarka don ba da izinin shigarwa daga wannan tushen a karon farko.",
+   "state": "rewritten",
+   "was": "Zazzage apk daga shafin sakin DATUM. Android na iya tambayarka don ba da izinin shigarwa daga wannan tushen a karon farko.",
+   "now": "Cika APK daga shafin sakiwa na DATUM. Android na iya ku tambayi ka ku bari sabon shigo daga wannan tushe a karon farko.",
+   "tokenized": "Download the {NAME2} from the {NAME1} release page. Android may ask you to allow installs from this source the first time."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Allow access to manage all files for CORTEX, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX의 모든 파일을 관리할 수 있도록 액세스를 허용한 후 다시 돌아오세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "CORTEX works offline: the apps you opened and your language stay available without a connection.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX는 오프라인에서도 동작합니다. 열어 본 앱과 언어는 연결 없이도 쓸 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.",
+   "kind": "glued-name",
+   "glued": [
+    "APK"
+   ],
+   "value": "DATUM 릴리스 페이지에서 APK를 다운로드하세요. Android는 처음으로 이 소스로부터의 설치를 허용하도록 요청할 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Opens Android settings so you can choose CORTEX as the home app.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX를 홈 앱으로 선택할 수 있도록 Android 설정을 엽니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "고정한 사이트는 홈 화면에 아이콘으로 나타납니다. CORTEX는 Chrome, Firefox 같은 브라우저의 북마크를 읽을 수 없습니다. 그 브라우저에서 북마크를 내보내 파일을 여기로 불러오거나, 링크를 붙여넣거나, 주소로 사이트를 추가하세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "These ship with CORTEX and stay on the device. They cannot be removed.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "이는 CORTEX와 함께 제공되며 장치에 유지됩니다. 제거할 수 없습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "휴대폰 저장 공간을 탐색하려면 CORTEX에 Android 모든 파일 액세스 권한이 필요합니다. Android 설정에서 권한을 부여하고 언제든지 삭제할 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "휴대폰의 저장소를 탐색하려면 Android 모든 파일 액세스 권한이 필요합니다.당신은 Android 설정에서 그것을 허용하고,당신은 언제든지 거기에서 그것을 제거할 수 있습니다.",
+   "tokenized": "휴대폰의 저장소를 탐색하려면 Android 모든 파일 액세스 권한이 필요합니다.당신은 Android 설정에서 그것을 허용하고,당신은 언제든지 거기에서 그것을 제거할 수 있습니다."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Turn on CORTEX in the Notification access screen, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "알림 접근 화면에서 CORTEX를 켠 후 다시 돌아오세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Welcome to CORTEX",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX에 오신 것을 환영합니다",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "오신 것을 환영합니다.",
+   "tokenized": "오신 것을 환영합니다."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "et",
+   "key": "The full build adds the notification centre, which reads your notifications and shows them in the CORTEX panel. Because of that permission, Google Play Protect blocks a browser install of the full build: install it from a computer with adb install, or with Obtainium pointed at its release. Both builds are signed with the same key and update independently.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "Täisversioon lisab märguandekeskuse, mis loeb sinu märguandeid ja näitab neid CORTEXi paneelil. Selle loa tõttu blokeerib Google Play Protect täisversiooni brauserist paigaldamise: paigalda see arvutist käsuga adb install või Obtainiumiga, mis on suunatud selle väljaandele. Mõlemad versioonid on allkirjastatud sama võtmega ja uuenevad eraldi.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Allow access to manage all files for CORTEX, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX의 모든 파일을 관리할 수 있도록 액세스를 허용한 후 다시 돌아오세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "CORTEX works offline: the apps you opened and your language stay available without a connection.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX는 오프라인에서도 동작합니다. 열어 본 앱과 언어는 연결 없이도 쓸 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time.",
+   "kind": "glued-name",
+   "glued": [
+    "APK"
+   ],
+   "value": "DATUM 릴리스 페이지에서 APK를 다운로드하세요. Android는 처음으로 이 소스로부터의 설치를 허용하도록 요청할 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Opens Android settings so you can choose CORTEX as the home app.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX를 홈 앱으로 선택할 수 있도록 Android 설정을 엽니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "고정한 사이트는 홈 화면에 아이콘으로 나타납니다. CORTEX는 Chrome, Firefox 같은 브라우저의 북마크를 읽을 수 없습니다. 그 브라우저에서 북마크를 내보내 파일을 여기로 불러오거나, 링크를 붙여넣거나, 주소로 사이트를 추가하세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "These ship with CORTEX and stay on the device. They cannot be removed.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "이는 CORTEX와 함께 제공되며 장치에 유지됩니다. 제거할 수 없습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "휴대폰 저장 공간을 탐색하려면 CORTEX에 Android 모든 파일 액세스 권한이 필요합니다. Android 설정에서 권한을 부여하고 언제든지 삭제할 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "휴대폰의 저장소를 탐색하려면 Android 모든 파일 액세스 권한이 필요합니다.당신은 Android 설정에서 그것을 허용하고,당신은 언제든지 거기에서 그것을 제거할 수 있습니다.",
+   "tokenized": "휴대폰의 저장소를 탐색하려면 Android 모든 파일 액세스 권한이 필요합니다.당신은 Android 설정에서 그것을 허용하고,당신은 언제든지 거기에서 그것을 제거할 수 있습니다."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Turn on CORTEX in the Notification access screen, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "알림 접근 화면에서 CORTEX를 켠 후 다시 돌아오세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Welcome to CORTEX",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX에 오신 것을 환영합니다",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "오신 것을 환영합니다.",
+   "tokenized": "오신 것을 환영합니다."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "CORTEX에 오신 것을 환영합니다. 이것은 샘플 메모입니다. 변경하려면 편집을 탭하고, 맨 위에 유지하려면 고정을 탭하고, 제거하려면 삭제를 탭하세요.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "ko",
+   "key": "Your browser can install CORTEX to the home screen.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "귀하의 브라우저는 홈 화면에 CORTEX를 설치할 수 있습니다.",
+   "state": "pending-proof",
+   "why": "forward from m2m while the instruct route is out of budget; not written until both readers prove it",
+   "candidate": "null",
+   "tokenized": null
   }
  ]
 }
