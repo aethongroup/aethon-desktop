@@ -239,9 +239,43 @@ adb shell am start -W -n "$ACT" > ev/start.txt 2>&1 || fail "the launcher could 
 # The page's own signal, waited for rather than slept through.
 for i in $(seq 1 30); do
   adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
-  grep -q "page shown, opening removed" ev/launch.logcat.txt && break
+  grep -q "page signalled its first painted frame" ev/launch.logcat.txt && break
   sleep 1
 done
+# Then the window the 5.16.23 red was about: from the page's paint signal until the opening comes away.
+# The glass is sampled through it, because "the page has painted" and "the page is on the glass" are two
+# different facts and the gap between them is what a person sees as a flash. On run 48925508027 that gap
+# was 8396 ms of one flat colour, six samples of it. A flat sample in here is a hole between the opening
+# and the page, and it is a red. The samples are kept: ev/cortex-hold-*.png.
+HOLD_FLAT=0; HOLD_N=0
+for i in $(seq 1 60); do
+  adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
+  if grep -q "page shown, opening removed" ev/launch.logcat.txt; then break; fi
+  adb exec-out screencap -p > "ev/cortex-hold-$i.png" 2>/dev/null || true
+  if [ -s "ev/cortex-hold-$i.png" ]; then
+    HOLD_N=$((HOLD_N+1))
+    frame_has_content "ev/cortex-hold-$i.png"; hrc=$?
+    case $hrc in
+      0) : ;;
+      1) HOLD_FLAT=$((HOLD_FLAT+1)); echo "    hold: sample $i is one flat colour" ;;
+      *) fail "hold: sample $i could not be measured, so whether the opening was on screen is unknown" ;;
+    esac
+  fi
+  sleep 0.4
+done
+grep -q "page shown, opening removed" ev/launch.logcat.txt || fail "the opening never came away - the page signalled its paint and nothing lifted the cover within the wait"
+REVEAL_PATH=$(grep -o 'opening removed path=[a-z0-9-]*' ev/launch.logcat.txt | tail -1 | sed 's/.*path=//')
+echo "    opening removed path=${REVEAL_PATH:-unknown} after ${HOLD_N} sample(s) of the hold window, ${HOLD_FLAT} of them flat"
+if [ "$HOLD_FLAT" -gt 0 ]; then
+  fail "hold: the glass was one flat colour for $HOLD_FLAT of $HOLD_N sample(s) between the page's paint signal and the opening coming away, so there is a hole between the opening and the page (samples: ev/cortex-hold-*.png)"
+fi
+case "${REVEAL_PATH:-}" in
+  presented) echo "PASS: the opening came away on a frame the compositor presented, not on a clock" ;;
+  ceiling-timeout) fail "the opening came away on the 20 s ceiling - no frame was ever presented, so the page never reached the glass and the reveal was given up on, not measured" ;;
+  timer-8s) fail "the page never signalled a paint: the opening came away on the 8 s backstop" ;;
+  "") fail "the log does not say which signal lifted the opening, so a reveal cannot be told from a timeout" ;;
+  *) fail "the opening came away on an unnamed signal (path=$REVEAL_PATH)" ;;
+esac
 LAUNCH=$(cat ev/launch.logcat.txt 2>/dev/null || true)
 # The app must be the window in front before anything is judged about what is on the glass. A page that
 # signalled a paint and then lost the foreground is a finding about the app, not a blank screen.
@@ -315,11 +349,25 @@ fi
 echo "    focused window after the return: $FOCUS_NOW"
 PID1=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 if [ -z "$PID1" ]; then fail "the app is not running after being brought back"
-elif [ -n "$PID0" ] && [ "$PID1" != "$PID0" ]; then fail "the app came back as a new process ($PID0 -> $PID1), so it restarted rather than returned"
+elif [ -n "$PID0" ] && [ "$PID1" != "$PID0" ]; then
+  # Environment, not a product finding, and the owner called it on 12 Dec: a 4 GB emulator holding a
+  # heavy WebView reclaims the backgrounded process, so the app comes back cold. Run 48925508027 is the
+  # record - 2285 -> 2847 with focus and resumed both naming CORTEX at the return, so the app was in
+  # front and had simply been killed while backgrounded. A red that only a handset can settle blocks
+  # every build, so it is recorded with its readings and not failed.
+  RESTARTED=yes
+  echo "ENVIRONMENT: the app came back as a new process ($PID0 -> $PID1): reclaimed while backgrounded, restarted cold"
+  echo "    at the return: focus=$FOCUS_NOW | resumed=$RESUMED_NOW (both name the app, so it was in front)"
 else echo "PASS: the app came back in the same process (pid $PID1)"; fi
 adb logcat -d -s ${TAG}:I > ev/return.logcat.txt 2>/dev/null || true
 if grep -q "page never signalled a paint" ev/return.logcat.txt; then fail "after returning the wrapper gave up waiting for the page"; fi
-capture returned
+if [ "${RESTARTED:-no}" = yes ]; then
+  # A cold start has not painted yet, so its frame is not the return's frame and is not judged as one.
+  adb exec-out screencap -p > ev/cortex-returned-cold.png 2>/dev/null || true
+  echo "ENVIRONMENT: the returned frame is a cold start ($(stat -c%s ev/cortex-returned-cold.png 2>/dev/null || echo 0) bytes), recorded and not judged"
+else
+  capture returned
+fi
 
 echo "--- the console is live: a line the page prints reaches this log"
 adb logcat -c >/dev/null 2>&1

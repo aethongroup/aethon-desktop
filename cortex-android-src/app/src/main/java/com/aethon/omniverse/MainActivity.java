@@ -170,17 +170,25 @@ public class MainActivity extends Activity {
         }
         this.pageShown = true;
         android.util.Log.i("CORTEX", "splash released, the app's own opening is up");
-        /* The WebView may already have drawn - it draws while it is still empty - and that draw is
-           not the frame to lift the opening on. The 5.16.22 device gate is the measurement: the page
-           signalled its first paint at 6300 ms, the cover came away in the same call on an earlier,
-           empty draw, and the glass was flat black for about three seconds afterwards. So a draw
-           counts only if it happened after the page's signal. */
-        if (this.drawsAtPageReady >= 0 && this.drawCount > this.drawsAtPageReady) {
-            this.revealPath = "drawn-after-release";
-            removeCover();
-            return;
-        }
+        /* The page's signal releases the platform splash. It does not lift our opening.
+           5.16.23's device gate (run 48925508027) is the measurement: the page signalled its paint at
+           6291 ms, the cover came away in the same call because a draw had happened after the signal,
+           and the glass was one flat colour for 8396 ms afterwards - six samples of it - before
+           content arrived at sample seven. A draw is not a presented frame. The opening comes away on
+           the compositor's word for a draw newer than the page's paint, or on the ceiling below,
+           which names itself so a run can tell "presented" from "gave up". */
         revealWhenDrawn();
+        this.web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (MainActivity.this.coverGone) {
+                    return;
+                }
+                android.util.Log.i("CORTEX", "ceiling: no presented frame 20 s after the page's paint");
+                MainActivity.this.revealPath = "ceiling-timeout";
+                MainActivity.this.removeCover();
+            }
+        }, 20000);
     }
 
     private void revealWhenDrawn() {
@@ -204,7 +212,8 @@ public class MainActivity extends Activity {
                                 && MainActivity.this.drawCount <= MainActivity.this.drawsAtPageReady) {
                             /* The compositor answered about a state from before the page's paint. Not
                                the reveal: the next real draw goes through onDraw and arrives there. */
-                            android.util.Log.i("CORTEX", "visual-state callback completed on a frame older than the page's paint; waiting for the next draw");
+                            android.util.Log.i("CORTEX", "visual-state callback completed on a frame older than the page's paint; asking the compositor again");
+                            MainActivity.this.askAgain();
                             return;
                         }
                         onWebDrawn("drawn");
@@ -221,9 +230,33 @@ public class MainActivity extends Activity {
            in the log so a run that needed it cannot read as a pass. */
     }
 
+    /** Ask the compositor again, a little later. One callback speaks for the state at the moment it was
+        posted, and the page paints after that, so the first answer is often about a frame that predates
+        the paint. Bounded by the ceiling in revealPage(), which is the only other way out. */
+    private void askAgain() {
+        if (this.coverGone || !this.pageShown || this.web == null) {
+            return;
+        }
+        this.web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!MainActivity.this.coverGone && MainActivity.this.pageShown) {
+                    MainActivity.this.revealWhenDrawn();
+                }
+            }
+        }, 1500);
+    }
+
     /** The WebView has drawn a frame of its own: take our opening away, once, and say which signal. */
     private void onWebDrawn(String path) {
         this.webDrawn = true;
+        if (!"presented".equals(path)) {
+            /* A draw of the view, not the compositor's word that it is on the glass. Counted and
+               logged, never used as the reveal: this is the path that lifted the cover on 5.16.23 and
+               left the glass flat for 8396 ms. */
+            android.util.Log.i("CORTEX", "a draw is not the reveal (" + path + "); waiting for the compositor");
+            return;
+        }
         if (this.coverGone) {
             /* Late: the cover is already gone. Worth a line, because it says how late the compositor
                was, and a late signal is how the next run can tell a slow frame from a missing one. */
@@ -1158,10 +1191,6 @@ public class MainActivity extends Activity {
                 MainActivity.this.drawCount++;
                 if (!MainActivity.this.webDrawn) {
                     MainActivity.this.onWebDrawn("view-drawn");
-                } else if (MainActivity.this.pageShown && !MainActivity.this.coverGone) {
-                    /* A later draw, after the page has signalled. That is the one the reveal waits
-                       for, and it is why this is called on every draw and not only the first. */
-                    MainActivity.this.onWebDrawn("view-drawn-later");
                 }
             }
         };

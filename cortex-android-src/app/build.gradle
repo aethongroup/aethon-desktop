@@ -13,8 +13,8 @@ android {
         // signing key is the one that APK already uses (the Sentrix key).
         minSdk 23
         targetSdk 34
-        versionCode 51623
-        versionName "5.16.23"
+        versionCode 51624
+        versionName "5.16.24"
     }
 
     // Two editions from one source. plain is what everyone installs from a
