@@ -539,7 +539,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/release/dl-latest-parity.py --self-test
-          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 \
+          # One pass, one attempt. This ran four sweeps with two attempts each over every row in the
+          # feed - roughly eight hundred requests to a host every lane shares, at the moment it is least
+          # able to take them. Four sweeps of a hundred rows is not four times the confidence; the retry
+          # inside the tool already covers a network error, and a route that is wrong is wrong on the
+          # first read. A check may read the feed once per run, and may not read it in parallel.
+          python3 tools/release/dl-latest-parity.py --attempts 1 --wait 2 --sweeps 1 \
             --write-rules tools/release/datum-dl-worker/public/_redirects --corrected-out /tmp/corrected.txt
 
       - name: Deploy the rules the router corrected, and prove exactly those rows

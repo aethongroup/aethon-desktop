@@ -281,3 +281,9 @@ that resolves its release that way cannot publish onto a draft, and the desktop 
 draft first. `tools/release/gate-lessons.md` recorded this on 2026-12-10 and `publish-release-asset.sh`
 was written ignoring it, which cost EON desktop 1.12.15 a whole run on all three platforms
 (48566933243). Resolve with `gh release view --json databaseId`, then read the release by id.
+
+The rule for every reader in this directory: a check may read the feed once per run, and may not read
+it in parallel. A parallel reader against a host that throttles is a proof that can take the product
+down while it proves the product is up - measured 2026-12-12, when a burst got the host answering 429
+and every download link in the product was dead for as long as it lasted.
+

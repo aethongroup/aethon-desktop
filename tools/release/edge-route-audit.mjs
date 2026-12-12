@@ -27,7 +27,13 @@ const FEED = arg('feed', 'downloads');
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev');
 const PAGES = arg('pages', 'https://datum-dl.pages.dev');
 const SAMPLE = Number(arg('sample', '0'));
-const POOL = Math.max(1, Number(arg('pool', '8')));
+/* One route at a time, by default. This read the feed eight routes at once, and a parallel reader
+ * against a host that throttles is a proof that can take the product down while it proves the product
+ * is up: measured 2026-12-12, a lane's own burst got the host answering 429 and every download link in
+ * the product was dead for as long as it lasted. A check may read the feed once per run, and may not
+ * read it in parallel. --pool exists for a deliberate exception and defaults to 1. */
+const POOL = Math.max(1, Number(arg('pool', '1')));
+const PAUSE_MS = Math.max(0, Number(arg('pause-ms', '250')));
 const TIMEOUT_MS = Number(arg('timeout', '20000'));
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const SUMMARY = process.env.GITHUB_STEP_SUMMARY || '';
@@ -117,16 +123,28 @@ try {
 
 const rows = new Array(targets.length);
 let next = 0;
+let stopped = '';
 async function worker() {
-  while (next < targets.length) {
+  while (next < targets.length && !stopped) {
     const i = next++;
     const r = targets[i];
     const w = await location(WORKER, r.route);
+    /* A 429 is a stop signal, not a retry and not a verdict about the route: the throttle is the
+       finding, and every row after it would be measuring the throttle rather than the feed. */
+    if (w.status === 429) { stopped = `the Worker answered 429 at ${r.route}`; return; }
+    if (POOL === 1 && PAUSE_MS) await new Promise((res) => setTimeout(res, PAUSE_MS));
     const p = await location(PAGES, r.route);
+    if (p.status === 429) { stopped = `the site answered 429 at ${r.route}`; return; }
     rows[i] = { ...r, worker: w, pages: p, workerTag: tagOf(w.url), pagesTag: tagOf(p.url) };
+    if (POOL === 1 && PAUSE_MS) await new Promise((res) => setTimeout(res, PAUSE_MS));
   }
 }
 await Promise.all(Array.from({ length: Math.min(POOL, targets.length) }, worker));
+if (stopped) {
+  const done = rows.filter(Boolean).length;
+  console.error(`COULD-NOT-MEASURE: ${stopped}, after ${done} of ${targets.length} route(s). The host is throttling this run, so the routes that were not read say nothing about the feed - this is not a red about a route.`);
+  process.exit(3);
+}
 
 const describe = (h) => (h.error ? `no answer (${h.error})` : h.url ? `${h.status} -> ${h.url}` : `answered ${h.status} with no Location`);
 const minutes = (a, b) => {

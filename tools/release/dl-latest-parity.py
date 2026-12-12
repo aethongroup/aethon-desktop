@@ -16,6 +16,11 @@ is reported as a note, never as a router regression.
 Exit 0 when every row agrees, 1 when a row disagrees, 3 when a row could not be measured. A transport
 failure is not a product defect and must not read as one.
 """
+
+# The rule for every reader in this directory: a check may read the feed once per run, and may not read
+# it in parallel. A parallel reader against a host that throttles is a proof that can take the product
+# down while it proves the product is up - measured 2026-12-12, when a burst got the host answering 429
+# and every download link in the product was dead for as long as it lasted.
 import argparse
 import json
 import sys
