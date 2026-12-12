@@ -381,7 +381,7 @@ PORTD=$(engine_port)
 if [ -n "${PORTD:-}" ]; then
   adb forward "tcp:$((PORT_TCP + 3))" "tcp:$PORTD" >/dev/null 2>&1 || true
   BD="http://127.0.0.1:$((PORT_TCP + 3))"
-  head -c $((24 * 1024 * 1024)) /dev/urandom > /tmp/drain.bin
+  head -c $((192 * 1024 * 1024)) /dev/urandom > /tmp/drain.bin
   DSIZE=$(stat -c%s /tmp/drain.bin)
   DSHA=$(sha256sum /tmp/drain.bin | cut -d' ' -f1)
   curl -s -m 20 -X POST "$BD/api/upload/init" -H 'Content-Type: application/json' \
@@ -391,8 +391,28 @@ if [ -n "${PORTD:-}" ]; then
       -H 'Content-Type: application/octet-stream' > "$EV/drain-put.json"; echo $? > /tmp/drain-rc ) &
   DPID=$!
   sleep 1
-  adb shell am startservice -n app.ferry/.FerryService -a app.ferry.STOP_SERVING > "$EV/drain-stop.txt" 2>&1 || true
-  cat "$EV/drain-stop.txt"
+  # The stop has to go through a door a person can use, and the first version used one the shell
+  # cannot: `am startservice` on a service that is not exported is refused by Android with
+  # "Requires permission not exported from uid 2000", so the stop never arrived, the server kept
+  # answering, and the check blamed the product for the harness. The door is the notification's
+  # own action: press Home so the notification exists, open the shade, press it.
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  adb shell cmd statusbar expand-notifications > /dev/null 2>&1 || adb shell service call statusbar 1 > /dev/null 2>&1 || true
+  sleep 2
+  shot drain-shade
+  adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui4.xml "$EV/ui-shade.xml" >/dev/null 2>&1 || true
+  STOPLINE=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "stop serving" || true)
+  echo "stop action at: ${STOPLINE:-not found}"
+  if [ -n "${STOPLINE:-}" ]; then
+    set -- $STOPLINE
+    adb shell input tap "$1" "$2"
+    echo "pressed the notification's stop action"
+  else
+    bad "the notification's stop action is not in the shade"
+  fi
+  sleep 1
   wait $DPID 2>/dev/null || true
   curl -s -m 60 -X POST "$BD/api/upload/$DID/done" > "$EV/drain-done.json" 2>/dev/null || true
   DGOT=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/drain-done.json")
