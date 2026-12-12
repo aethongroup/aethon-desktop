@@ -94,10 +94,15 @@ while read -r cid csha _cancelled_conclusion ccreated; do
   # has concluded is left alone: the older completed run still covers this commit, and rewriting it on
   # every push would put dozens of writes on the run for no new fact.
   existing=""
-  if ! existing=$(api "repos/$REPO/commits/$csha/statuses?per_page=100" \
-       --jq "[.[] | select(.context==\"$CONTEXT\")] | first | .description // \"\"" 2>/dev/null); then
+  # The jq program is a constant and the context stays data: a context holding a quote would otherwise change
+  # the program instead of the value it compares against, and this script builds contexts out of check names.
+  if ! statuses=$(api "repos/$REPO/commits/$csha/statuses?per_page=100" \
+       --jq '.[] | "\(.context)\t\(.description // "")"' 2>/dev/null); then
     echo "note: could not read the statuses already on ${csha:0:7}, so this record is written without knowing what is there - a second record on one commit is harmless, a missing one is not"
     existing=""
+  else
+    # the statuses come newest first, so the first line that matches is the newest one, as `first` was
+    existing=$(printf '%s\n' "$statuses" | awk -F'\t' -v want="$CONTEXT" '$1 == want { print $2; exit }')
   fi
   named=$(printf '%s' "$existing" | sed -n 's/.*covered by run \([0-9][0-9]*\).*/\1/p')
   if [ -n "$named" ] && printf '%s\n' "$completed" | awk '{print $1}' | grep -qx "$named"; then

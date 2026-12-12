@@ -48,11 +48,19 @@ jobs:
       - name: The APK under test, from that run's artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Through the environment, never into the command: `${{ inputs.x }}` inside a run block is text
+          # substituted before bash sees the script, so a name holding a quote or a $( ) is not a name.
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          APK_RUN_ID: ${{ inputs.apk_run_id }}
         run: |
           set -e
-          ID=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.apk_run_id }}/artifacts" \
-            --jq ".artifacts[] | select(.name==\"${{ inputs.artifact_name }}\") | .id")
-          test -n "$ID" || { echo "FAIL: no artifact named ${{ inputs.artifact_name }} in run ${{ inputs.apk_run_id }}"; exit 1; }
+          # The jq program is a constant and the artifact name stays data. Until 2026-12-12 this built the
+          # program by interpolating the name into it, so a name holding a quote changed the program instead
+          # of the value it compared against - and this name is free text typed into a dispatch.
+          test -n "$ARTIFACT_NAME" || { echo "FAIL: no artifact_name was given, so there is nothing to look for in run $APK_RUN_ID"; exit 1; }
+          ARTIFACTS=$(gh api "repos/${{ github.repository }}/actions/runs/$APK_RUN_ID/artifacts" --jq '.artifacts[] | "\(.name)\t\(.id)"')
+          ID=$(printf '%s\n' "$ARTIFACTS" | awk -F'\t' -v want="$ARTIFACT_NAME" '$1 == want { print $2; exit }')
+          test -n "$ID" || { echo "FAIL: no artifact named $ARTIFACT_NAME in run $APK_RUN_ID (it has: $(printf '%s' "$ARTIFACTS" | cut -f1 | tr '\n' ' '))"; exit 1; }
           gh api "repos/${{ github.repository }}/actions/artifacts/$ID/zip" > /tmp/a.zip
           unzip -o -q /tmp/a.zip -d /tmp/a
           APK=$(find /tmp/a -name '*.apk' | head -1)

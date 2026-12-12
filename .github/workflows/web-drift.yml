@@ -138,8 +138,12 @@ jobs:
           # the newest 100 were all payload tags and CORTEX's newest package - 5.16.6, published the day
           # before - was not in the page at all. The leg then reported "no published package" and went
           # green, which is a check reading nothing and looking like a pass.
+          # The jq program is a constant and the prefix stays data: a prefix holding a quote would otherwise
+          # change the program instead of the value it matches against. publishedAt is ISO 8601, so sorting
+          # the "date<TAB>tag" lines as strings is sorting them by date.
           TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,publishedAt,isDraft \
-            --jq "[.[] | select(.isDraft==false) | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | last | .tagName")
+            --jq '.[] | select(.isDraft==false) | "\(.publishedAt)\t\(.tagName)"' \
+            | awk -F'\t' -v p="$PREFIX" 'index($2, p) == 1' | sort | tail -1 | cut -f2)
           # Red, not green: a product this job cannot measure is a defect in the job, not a pass. Every
           # product here has shipped packages, so finding none means the search was too narrow.
           if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "FAIL: no published package found for prefix $PREFIX in the newest 1000 releases, so drift cannot be measured"; exit 1; fi
