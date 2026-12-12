@@ -36,8 +36,9 @@ on:
         description: versionCode for the updater build (above the store build)
         required: true
       vn_full:
-        description: versionName for the updater build
-        required: true
+        description: Leave empty. The channel build's versionName is derived from the product's number (see the guard step); a typed one is refused.
+        required: false
+        default: ''
       tag_full:
         description: release tag for the updater build (left empty, it is ident-android-v<versionName>)
         required: false
@@ -81,7 +82,7 @@ jobs:
         id: tags
         shell: bash
         env:
-          WANTED: ${{ inputs.vn_full }}
+          WANTED: ${{ inputs.vn_full || '' }}
           STORE_VN: ${{ inputs.vn_store }}
           STORE_VC: ${{ inputs.vc_store }}
           FULL_VC: ${{ inputs.vc_full }}
@@ -97,14 +98,37 @@ jobs:
           # ahead was the hand-typed one. Refusing here means the Android build cannot disagree with the
           # other two lanes, and the operator is told both numbers.
           PRODUCT_VN=$(jq -r '.ident.version_from' tools/release/products.json | xargs cat | jq -r .version)
-          for v in "$STORE_VN" "$WANTED"; do
-            if [ "$v" != "$PRODUCT_VN" ]; then
-              echo "FAIL: this dispatch says versionName $v and IDENT's own number is $PRODUCT_VN (from $(jq -r '.ident.version_from' tools/release/products.json))."
-              echo "      One product, one number: bump the tree, commit it, then release - a versionName cannot be walked back once it ships."
-              exit 1
-            fi
-          done
-          echo "versionName $PRODUCT_VN agrees with the product's own number"
+          # One product number, two APKs, and the two cannot share a versionName: vc_full has to be above
+          # vc_store so either build installs over the other, and check-versioncode.py requires each
+          # versionCode to equal the derivation from its own versionName. So the channel build carries
+          # the next patch as its own number, and that number is DERIVED here rather than typed - a typed
+          # one is how 2.2.31, 2.2.24 and 2.2.16 came to exist at once on 11 December.
+          #   store = the product's number, channel = the product's number plus one patch,
+          #   and the product's number therefore steps by two per Android release.
+          # Written down in tools/release/RELEASE-NUMBERS.md. Do not re-derive it anywhere else.
+          CHANNEL_VN=$(python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print("%s.%s.%d" % (a, b, int(c) + 1))' "$PRODUCT_VN")
+          [ -z "$GIVEN_FULL_VN" ] || { echo "FAIL: vn_full was given as '$GIVEN_FULL_VN', but the channel build's versionName is derived from the product's number: $PRODUCT_VN -> $CHANNEL_VN. Leave the input empty."; exit 1; }
+          [ "$STORE_VN" = "$PRODUCT_VN" ] || {
+            echo "FAIL: this dispatch says the store versionName is $STORE_VN and IDENT's own number is $PRODUCT_VN (from $(jq -r '.ident.version_from' tools/release/products.json))."
+            echo "      The store build carries the product's number: bump the tree, commit it, then release - a versionName cannot be walked back once it ships."
+            exit 1
+          }
+          [ "$WANTED" = "$CHANNEL_VN" ] || {
+            echo "FAIL: this dispatch says the channel versionName is '$WANTED' and the derived one is $CHANNEL_VN ($PRODUCT_VN plus one patch)."
+            echo "      The channel build's number is derived from the product's, never typed: dispatch vn_full='$CHANNEL_VN'."
+            exit 1
+          }
+          echo "versionName $PRODUCT_VN is the product's own number (store build)"
+          echo "versionName $CHANNEL_VN is the channel build's derived number ($PRODUCT_VN plus one patch)"
+
+          # The codes follow from the names, so a dispatch cannot carry a code that does not belong to its
+          # name - the publish steps check the same thing against the built APK, and this one costs a second.
+          want_vc() {
+            python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print(int(a) * 10000 + int(b) * 100 + int(c))' "$1"
+          }
+          STORE_WANT=$(want_vc "$STORE_VN"); FULL_WANT=$(want_vc "$CHANNEL_VN")
+          [ "$STORE_VC" = "$STORE_WANT" ] || { echo "FAIL: vc_store $STORE_VC is not the code $STORE_VN derives to ($STORE_WANT)"; exit 1; }
+          [ "$FULL_VC" = "$FULL_WANT" ] || { echo "FAIL: vc_full $FULL_VC is not the code $CHANNEL_VN derives to ($FULL_WANT)"; exit 1; }
 
           # The tags are derived, so a tag cannot name a different version from the build under it.
           TAG_STORE="${GIVEN_STORE_TAG:-ident-android-store-v$STORE_VN}"
@@ -117,6 +141,7 @@ jobs:
           {
             echo "TAG_STORE=$TAG_STORE"
             echo "TAG_FULL=$TAG_FULL"
+            echo "CHANNEL_VN=$CHANNEL_VN"
           } >> "$GITHUB_ENV"
           # The same value as a job output, for the job that closes the door.
           echo "tag_full=$TAG_FULL" >> "$GITHUB_OUTPUT"
@@ -151,18 +176,18 @@ jobs:
           cd android/sentrix
           STORE=1 VC="${{ inputs.vc_store }}" VN="${{ inputs.vn_store }}" OUT="IDENT-Android-${{ inputs.vn_store }}-store.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-${{ inputs.vn_store }}-store.apk" "$GITHUB_WORKSPACE/apk/"
-          STORE=0 VC="${{ inputs.vc_full }}" VN="${{ inputs.vn_full }}" OUT="IDENT-Android-${{ inputs.vn_full }}.apk" ./build.sh 2>&1 | tail -20
-          cp "IDENT-Android-${{ inputs.vn_full }}.apk" "$GITHUB_WORKSPACE/apk/"
+          STORE=0 VC="${{ inputs.vc_full }}" VN="$CHANNEL_VN" OUT="IDENT-Android-$CHANNEL_VN.apk" ./build.sh 2>&1 | tail -20
+          cp "IDENT-Android-$CHANNEL_VN.apk" "$GITHUB_WORKSPACE/apk/"
           ls -l "$GITHUB_WORKSPACE/apk"
           # This job builds two APKs and the signer check used to take whichever one was newest - so it
           # checked one of the two, chosen by mtime, and never said which. Both are named here and both
           # are checked below.
-          for f in "IDENT-Android-${{ inputs.vn_store }}-store.apk" "IDENT-Android-${{ inputs.vn_full }}.apk"; do
+          for f in "IDENT-Android-${{ inputs.vn_store }}-store.apk" "IDENT-Android-$CHANNEL_VN.apk"; do
             test -s "$GITHUB_WORKSPACE/apk/$f" || { echo "FAIL: the build wrote no $f into apk/"; exit 1; }
           done
           echo "APK_STORE=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" >> "$GITHUB_ENV"
-          echo "APK_FULL=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_full }}.apk" >> "$GITHUB_ENV"
-          echo "the steps below read $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk and $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_full }}.apk"
+          echo "APK_FULL=$GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk" >> "$GITHUB_ENV"
+          echo "the steps below read $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk and $GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk"
 
       - name: Verify the store APK
         shell: bash
@@ -176,7 +201,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full 2>&1 | tee apk/verify-full.txt
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-$CHANNEL_VN.apk" "${{ inputs.vc_full }}" "$CHANNEL_VN" full 2>&1 | tee apk/verify-full.txt
 
       - name: Hash both
         shell: bash
@@ -205,6 +230,35 @@ jobs:
             echo "the APK this run built: $APK"
             bash tools/release/check-signer.sh "$APK" "$EXPECT"
           done
+      # A publish carries the measurement or says it has none. tools/release/apk-install-proof.sh has
+      # existed since 10 December and no workflow ever ran it, so every IDENT publish so far went out with
+      # the install unmeasured: the APK's own asset list and a signer check say what the file contains, not
+      # that a phone will take it. It runs here, on the emulator, before either release is created, and it
+      # repeats the true first install (uninstall, then install, then launch, then the window on screen)
+      # enough times that a first-install fault - the class that only shows when there is nothing to update
+      # over - has a chance to appear.
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Both APKs install, open and stay in front, twenty first installs each
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_STORE: ${{ env.APK_STORE }}
+          APK_FULL: ${{ env.APK_FULL }}
+          ATTEMPTS: '20'
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: bash tools/release/first-install-twenty.sh
+
       - name: Publish the store build
         shell: bash
         env:
@@ -244,7 +298,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VN="${{ inputs.vn_full }}"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
+          VN="$CHANNEL_VN"; VC="${{ inputs.vc_full }}"; TAG="${TAG_FULL:?the guard did not decide the channel tag}"
           F="apk/IDENT-Android-$VN.apk"
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
@@ -273,7 +327,7 @@ jobs:
       - name: The route an existing install asks
         shell: bash
         env:
-          EXPECT: ${{ inputs.vn_full }}
+          EXPECT: ${{ env.CHANNEL_VN }}
           STORE_VN: ${{ inputs.vn_store }}
         run: |
           set -euo pipefail
@@ -308,7 +362,7 @@ jobs:
       - name: Keep both files for the store agent
         uses: actions/upload-artifact@v4
         with:
-          name: ident-android-${{ inputs.vn_store }}-and-${{ inputs.vn_full }}
+          name: ident-android-${{ inputs.vn_store }}-and-${{ env.CHANNEL_VN }}
           path: apk/*.apk
 
           retention-days: 7
