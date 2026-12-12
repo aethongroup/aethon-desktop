@@ -1519,6 +1519,64 @@ fi
 # A failed row is a verdict on the app and outranks a could-not-run row: the ANR row measured the app
 # failing to answer, and filing that run as "could-not-run" because the camera row could not run
 # behind it would tell the product lane nothing happened.
+# --- a full launcher at the wide sizes still shows its chevron ---------------------------------------
+# The chevron rules above judge the launcher this build pins by default: five apps, which fit at every size
+# the gate tests, so the grid never scrolls and the rule has nothing to assert. On 12 December the shell lane
+# found the chevron's real defect by pinning the whole catalogue - a 220ms hole where the grid scrolled and
+# the chevron was still hidden - and this gate could not have found it, because it measured a launcher with
+# five apps on it. A check that cannot reach the screen it is about cannot go red.
+#
+# This row pins every app the registry offers, restarts the app so the grid is built from stored pins the way
+# a person's would be, and judges only the chevron. The grid has to scroll for that rule to mean anything, so
+# a size where a full launcher still fits says NOT MEASURED rather than passing on a premise it never planted.
+# It is the newest row and it has never passed, so it sits at the very end, after the bars row.
+echo "--- a full launcher at 1280x691 and 844x390 still shows its chevron"
+PINNED=$(python3 "$G/bridges.py" pin-all 2>/dev/null || true)
+echo "  the launcher seeded: ${PINNED:-the bridge did not answer}"
+case "$PINNED" in
+  *'"err"'*|'')
+    echo "  NOT MEASURED: the pins could not be seeded (${PINNED:-no answer}), so no scrolling grid was on screen and the chevron rule was not judged"
+    NM=1 ;;
+  *)
+    for SIZE in 1280x691 844x390; do
+      adb shell wm size "$SIZE" >/dev/null 2>&1
+      adb shell wm density 160 >/dev/null 2>&1
+      adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+      adb logcat -c >/dev/null 2>&1 || true
+      adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+      L=$(wait_layout)
+      echo "  $SIZE: ${L:-no layout line}"
+      if [ -z "$L" ]; then verdict_fail "the app reported no layout at $SIZE with a full launcher"; fi
+      FULL=""
+      for i in $(seq 1 10); do
+        FULL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+        case "$FULL" in *'"gridFound":true'*) break ;; esac
+        sleep 2
+      done
+      printf '%s' "$FULL" > "ev/fit-full-$SIZE.json"
+      if ! printf '%s' "$FULL" | grep -q '"gridFound":true'; then
+        echo "  NOT MEASURED: the probe never found the grid at $SIZE with a full launcher, so the chevron was not judged"
+        NM=1; continue
+      fi
+      SCROLLS=$(printf '%s' "$FULL" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+print("%s %s of %s" % (d.get("scrollable"), d.get("gridScrollH"), d.get("gridClientH")))' 2>/dev/null || true)
+      case "$SCROLLS" in
+        True*) ;;
+        *) echo "  NOT MEASURED: at $SIZE a full launcher still fits ($SCROLLS), so no grid scrolled and the chevron rule had nothing to assert"
+           NM=1; continue ;;
+      esac
+      FULLVERDICT=$(printf '%s' "$FULL" | python3 "$G/fit.py" 2>&1 || true)
+      case "$FULLVERDICT" in
+        *"the chevron is hidden"*)
+          verdict_fail "at $SIZE the grid scrolls ($SCROLLS) and the chevron is hidden on a full launcher: $(printf '%s' "$FULLVERDICT" | grep -m1 'the chevron is hidden')" ;;
+        *) echo "  PASS: at $SIZE a full launcher scrolls ($SCROLLS) and the chevron is not hidden" ;;
+      esac
+      printf '%s' "$FULLVERDICT" | grep -v '^PASS' | sed 's/^/    /' || true
+    done
+    echo "  $(python3 "$G/bridges.py" restore-pins 2>/dev/null || echo 'the pins were not restored')" ;;
+esac
+
 if [ "$PORTRAIT_BAD" = yes ]; then
   verdict_fail "the portrait rows at 360x800 and 390x844 are not clean${PORTRAIT_WHY}"
 fi

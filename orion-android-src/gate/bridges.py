@@ -360,6 +360,26 @@ JS = {
     'clear-overflow': ("(function(){var n=0;"
                        "[].slice.call(document.querySelectorAll('[data-gate-clone]')).forEach(function(e){e.remove();n++;});"
                        "return 'removed '+n;})()"),
+    # A launcher a person has filled. buildHomeGrid() draws pins() and nothing else, so the default five
+    # apps fit at every size this gate tests and the chevron rule has no scrolling grid to judge. On 12
+    # December the shell lane found the chevron's real defect by pinning the whole catalogue, which this
+    # gate could not have done: it measured a launcher with five apps on it. These plant the premise in the
+    # app's own settings and save it through the page's own save(), so a restart builds the grid from
+    # stored pins exactly the way a person's filled launcher would be built.
+    'pin-all': ("(function(){try{var ids=(typeof appIds==='function')?appIds():Object.keys(APPDEF);"
+                "if(!ids||!ids.length)return JSON.stringify({err:'the page offers no app ids'});"
+                "if(!S.settings)S.settings={};if(!S.settings.mx)S.settings.mx={};"
+                "S.settings.mx.pins=ids.slice();"
+                "try{save(true)}catch(e){}"
+                "try{buildHomeGrid()}catch(e){}"
+                "var g=document.getElementById('homegrid');"
+                "var n=g?g.querySelectorAll('button,.lapp').length:0;"
+                "return JSON.stringify({pinned:ids.length,tiles:n,sh:g?g.scrollHeight:0,"
+                "ch:g?g.clientHeight:0,scrolls:g?g.scrollHeight>g.clientHeight+1:false});"
+                "}catch(e){return JSON.stringify({err:''+e})}})()"),
+    'restore-pins': ("(function(){try{if(S.settings&&S.settings.mx){delete S.settings.mx.pins;"
+                     "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}}"
+                     "return 'pins restored to the app defaults';}catch(e){return 'err '+e}})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 
