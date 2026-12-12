@@ -334,6 +334,43 @@ adb shell input tap 360 457
 sleep 2
 shot folder-from-device-tab
 
+# ---------------------------------------------------------------- 3c. the notification, and its edge
+# The notification is for a person who cannot see the app. So it must be absent while FERRY is on
+# screen and present once it is not - including after the window Android gives a just-backgrounded
+# app has passed, which is where startForeground from the background starts being refused on 12+.
+# This emulator is API 30, which has no such restriction, so what is proven here is the transition
+# and the server staying up; the refusal itself is covered by the guard in the service, not by this.
+say "the notification: absent while FERRY is on screen, present once it is not"
+adb shell am force-stop app.ferry
+sleep 1
+adb shell am start -W -n app.ferry/.MainActivity > "$EV/notif-start.txt" 2>&1 || true
+wait_page || true
+sleep 12
+adb shell dumpsys notification --noredact | grep -ac "app.ferry" > "$EV/notif-onscreen-count.txt" 2>&1 || true
+echo "on screen, notification entries: $(cat "$EV/notif-onscreen-count.txt")"
+adb shell input keyevent KEYCODE_HOME
+# past the exemption window a just-backgrounded app gets on Android 12 and later
+sleep 65
+adb shell dumpsys notification --noredact | grep -a "app.ferry" > "$EV/notif-home.txt" 2>&1 || true
+echo "after Home, notification entries: $(grep -ac . "$EV/notif-home.txt" || true)"
+cat "$EV/notif-home.txt"
+adb shell dumpsys activity services app.ferry | grep -a "isForeground" > "$EV/service-home.txt" 2>&1 || true
+cat "$EV/service-home.txt"
+PORTN=$(engine_port)
+if [ -n "${PORTN:-}" ]; then
+  adb forward "tcp:$((PORT_TCP + 2))" "tcp:$PORTN" >/dev/null 2>&1 || true
+  NCODE=$(curl -s -o /dev/null -m 8 -w '%{http_code}' "http://127.0.0.1:$((PORT_TCP + 2))/api/info" 2>/dev/null)
+  echo "/api/info after Home: ${NCODE:-none}"
+  [ "${NCODE:-}" = "200" ] && echo "the server is still serving with the app in the background" || bad "the server stopped answering after Home"
+fi
+grep -ac . "$EV/notif-home.txt" >/dev/null 2>&1 && [ -s "$EV/notif-home.txt" ] && echo "the notification is up while it serves" || bad "no notification while serving in the background"
+adb logcat -d -s FERRY:* > "$EV/logcat-notif.txt" 2>&1 || true
+grep -a "promote from the background" "$EV/logcat-notif.txt" > "$EV/promote-refused.txt" 2>&1 || true
+[ -s "$EV/promote-refused.txt" ] && echo "the service had to fall back to staying foreground: $(head -2 "$EV/promote-refused.txt")" || echo "no promote refusal in this run"
+adb shell input tap 360 457 >/dev/null 2>&1 || true
+adb shell am start -W -n app.ferry/.MainActivity >/dev/null 2>&1 || true
+sleep 3
+
 # ---------------------------------------------------------------- 4. a real transfer
 say "a real transfer: $BIG_MB MiB from the other machine into the phone"
 PORT=$(engine_port)

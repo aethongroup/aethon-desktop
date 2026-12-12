@@ -1,15 +1,15 @@
 {
- "when": "2026-12-11T09:44:18.481Z",
+ "when": "2026-12-12T08:52:50.379Z",
  "results": [
   {
    "name": "opening screen leaves once the app is on screen",
    "pass": true,
-   "detail": "652 ms"
+   "detail": "650 ms"
   },
   {
    "name": "the address is shown",
    "pass": true,
-   "detail": "http://172.20.122.242:8792"
+   "detail": "http://172.20.72.200:8792"
   },
   {
    "name": "QR drawn in the address card",
@@ -19,17 +19,17 @@
   {
    "name": "build stamp in the page",
    "pass": true,
-   "detail": "v3ef9d64"
+   "detail": "v371bc48"
   },
   {
    "name": "a 5 MiB file picked in the browser arrives on the device",
    "pass": true,
-   "detail": "5.0 MiB in 0.33s, sha256 equal"
+   "detail": "5.0 MiB in 0.27s, sha256 equal"
   },
   {
    "name": "the row reports bytes, not a guess",
    "pass": true,
-   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 8e395219999670bb…"
+   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 eb3b22cfc551170d…"
   },
   {
    "name": "a dropped file arrives",

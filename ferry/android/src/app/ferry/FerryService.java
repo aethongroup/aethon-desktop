@@ -36,13 +36,70 @@ public class FerryService extends Service {
 
     private static final String CHANNEL = "ferry-engine";
     private static final int NOTIFICATION_ID = 4201;
+    private static final String ACTION_STOP = "app.ferry.STOP_SERVING";
     private static volatile int port = 0;
     private static FerryEngine engine;
+    private static volatile FerryService instance;
+    /* Android 12 and later refuse startForeground from the background. The first refusal is
+     * remembered: from then on the service stays foreground for the life of the process, so the
+     * worst case is the boring one - a notification that says FERRY is a server, which it is. */
+    private static volatile boolean promoteRefused = false;
+    private static volatile boolean onScreen = false;
 
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
 
     public static int getPort() { return port; }
+
+    /** The page is on screen, or it has just left it. */
+    public static void setOnScreen(boolean visible) {
+        onScreen = visible;
+        FerryService s = instance;
+        if (s != null) s.applyVisibility();
+    }
+
+    /** Stop serving the way a person means it: take nothing new, finish what is running, then go. */
+    public static void stopServing() {
+        FerryService s = instance;
+        if (s != null) s.drainAndStop();
+        else port = 0;
+    }
+
+    private void applyVisibility() {
+        try {
+            if (onScreen) {
+                // the app is right there: a notification for a screen you are looking at is noise
+                if (!promoteRefused) {
+                    if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+                    else stopForeground(true);
+                }
+            } else {
+                startForeground(NOTIFICATION_ID, buildNotification(currentText()));
+            }
+        } catch (Throwable t) {
+            // ForegroundServiceStartNotAllowedException on 12+, or an OEM's own refusal. Keep the
+            // notification up from here on rather than crash or silently stop being a server.
+            promoteRefused = true;
+            android.util.Log.w("FERRY", "could not promote from the background, staying foreground: " + t);
+            try { startForeground(NOTIFICATION_ID, buildNotification(currentText())); } catch (Throwable t2) {
+                android.util.Log.e("FERRY", "still could not start foreground: " + t2, t2);
+            }
+        }
+    }
+
+    private void drainAndStop() {
+        try {
+            android.util.Log.i("FERRY", "stop requested with " + (engine == null ? 0 : engine.inFlight()) + " in flight");
+            if (engine != null) engine.drain(30000);
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "drain failed: " + t, t);
+        }
+        try { if (wake != null && wake.isHeld()) wake.release(); } catch (Throwable t) {}
+        try { if (wifi != null && wifi.isHeld()) wifi.release(); } catch (Throwable t) {}
+        port = 0;
+        try { stopForeground(true); } catch (Throwable t) {}
+        try { stopSelf(); } catch (Throwable t) {}
+    }
 
     public static File dataDir(Context c) { return new File(c.getFilesDir(), "ferry"); }
 
@@ -74,6 +131,7 @@ public class FerryService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         // Nothing in here is allowed to throw: a crash in a service's onCreate kills the process,
         // and the visible symptom is an app that installs and then never opens. Every step is
         // logged, and every step that can fail is caught.
@@ -163,31 +221,42 @@ public class FerryService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
+        Intent stop = new Intent(this, FerryService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stop, flags);
         b.setContentTitle("FERRY")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentIntent(pi)
                 .setOngoing(true)
-                .setOnlyAlertOnce(true);
+                .setOnlyAlertOnce(true)
+                .addAction(new Notification.Action.Builder(null, "Stop serving", stopPi).build());
         return b.build();
     }
 
-    private void updateNotification() {
-        String text = "Serving on port " + port;
+    private String currentText() {
+        if (port <= 0) return "The engine could not start";
         String addr = Address.first(this, port);
-        if (port <= 0) text = "The engine could not start";
-        else if (addr != null) text = "Open " + addr;
+        return addr != null ? "Serving " + addr : "Serving on port " + port;
+    }
+
+    private void updateNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.notify(NOTIFICATION_ID, buildNotification(text));
+        if (nm == null) return;
+        nm.notify(NOTIFICATION_ID, buildNotification(currentText()));
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            drainAndStop();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         if (engine != null) engine.stop();
         engine = null;
         port = 0;

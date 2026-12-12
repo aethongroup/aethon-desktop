@@ -84,6 +84,10 @@
     permNotifNotNeeded: 'Not needed on this version of Android',
     permFilesName: 'Files on this phone',
     permFilesWhy: 'Reading a file the system hands to FERRY: one you picked, or one another app shared into it. FERRY never lists your storage and never opens anything you did not choose. Android 13 and later needs no permission for this at all, because the picker grants each file on its own.',
+    permServeTitle: 'Serving right now',
+    permServeWhy: 'While FERRY is open, this phone is the server: the other device opens the address above and takes what you offer. Stop it and the phone stops being a server until you open FERRY again.',
+    permServeStop: 'Stop serving',
+    permServeAfter: 'Transfers already running will finish. Nothing new will be accepted.',
     permAskNow: 'Ask now',
     permOpenSettings: 'Open settings',
     permNoAsk: 'Nothing to ask here. In a browser, the browser itself asks where a file should be saved.',
@@ -406,6 +410,24 @@
         function () { if (window.FerryNative.openAppSettings) window.FerryNative.openAppSettings(); }));
     }
     wrap.appendChild(ask);
+
+    /* Stopping is a thing a person does on purpose, so it lives where the app explains itself and
+     * it says what happens to the transfer that is already running. Force-stopping the app from
+     * Android's own screen is not the door this product offers. */
+    var serve = el('section', 'perm-sec');
+    serve.appendChild(el('h3', 'perm-h', T('permServeTitle')));
+    serve.appendChild(el('p', 'perm-p', T('permServeWhy')));
+    if (window.FerryNative && window.FerryNative.stopServing) {
+      var sb = el('button', 'btn tiny', T('permServeStop'));
+      sb.type = 'button';
+      on(sb, 'click', function () {
+        try { window.FerryNative.stopServing(); } catch (e) {}
+        sb.disabled = true;
+        serve.appendChild(el('p', 'perm-p', T('permServeAfter')));
+      });
+      serve.appendChild(sb);
+    }
+    wrap.appendChild(serve);
     wrap.appendChild(permSection('permNeverTitle', 'permNever'));
     wrap.appendChild(permSection('permUsesTitle', 'permUses'));
     body.appendChild(wrap);

@@ -112,6 +112,30 @@ public final class FerryEngine {
         if (pool != null) pool.shutdownNow();
     }
 
+    /** How many requests are being served right now. */
+    public int inFlight() { return active.get(); }
+
+    /**
+     * Stop taking new work and let the work already in hand finish.
+     *
+     * Closing the listening socket is what stops new transfers: the accept loop ends on the next
+     * failure, and a connection that has not been accepted yet is refused by the OS. The handlers
+     * already running are untouched, so a file that is half way across finishes instead of being
+     * cut in the middle. Returns true when everything in flight had finished inside the wait.
+     */
+    public boolean drain(long millis) {
+        running = false;
+        try { if (socket != null) socket.close(); } catch (IOException e) {}
+        long until = System.currentTimeMillis() + millis;
+        while (active.get() > 0 && System.currentTimeMillis() < until) {
+            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+        }
+        boolean clean = active.get() == 0;
+        if (pool != null) pool.shutdown();
+        log.line("drained: " + (clean ? "nothing left in flight" : active.get() + " still running after " + millis + " ms"));
+        return clean;
+    }
+
     /* ------------------------------------------------------------------ http */
 
     private void serve(Socket s) {

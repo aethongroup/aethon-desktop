@@ -314,7 +314,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // the notification exists for a person who cannot see the app; this is the moment it stops
+        // being needed, and the moment before it is needed again
+        FerryService.setOnScreen(true);
         pushPermState();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        FerryService.setOnScreen(false);
     }
 
     @Override
@@ -628,6 +637,17 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /* Stop serving: nothing new accepted, transfers already running finish, then the engine
+         * goes and the notification with it. The page says the same sentence next to the button. */
+        @JavascriptInterface
+        public void stopServing() {
+            android.util.Log.i("FERRY", "stop serving requested from the page");
+            FerryService.stopServing();
+        }
+
+        @JavascriptInterface
+        public boolean isServing() { return FerryService.getPort() > 0; }
 
         @JavascriptInterface
         public String version() { return FerryService.version(MainActivity.this); }
