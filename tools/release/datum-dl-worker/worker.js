@@ -1069,9 +1069,17 @@ function describe(product, os, env, origin, refresh, memo, light) {
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
   // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
   // it past the subrequest ceiling.
-  /* The document first: one subrequest, and an answer that cannot disagree with /versions.json because
-     it is the same data. The walk below stays for a product the document does not carry - ORION is one
-     today - so a gap in the feed answers as it always did instead of turning into "no release". */
+  /* The document first, and an answer that cannot disagree with /versions.json because it is the same
+     data. Measured 2026-12-12: the document carries all fifteen products it lists, including every one
+     this worker knows, so the walk below is not covering a gap today - it covers a product the document
+     stops listing, and a row the document is behind on.
+
+     Why the guard below is not redundant: this route is an update check, and a stale answer here is the
+     one kind of lag that does real damage, because it is silent and the person acts on it. Anywhere else
+     ninety minutes behind is ninety minutes behind; here it tells someone they are current while a newer
+     build is published, and nothing about the answer looks wrong. That is why the document is trusted
+     only while it names the newest tag the family has, and why a fallback that reads the tags themselves
+     is kept rather than deleted as an optimisation nobody needed. */
   if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
   return documentRows(env, refresh).then(function (doc) {
     var row = rowFromDocument(doc, key, os, repo);
