@@ -809,7 +809,13 @@ jobs:
           ALLOW="${{ inputs.allow_permission_drop }}"
           ALLOW="${ALLOW//,/ }"
           [ -n "${ALLOW// /}" ] && echo "this run declares these permissions dropped on purpose: $ALLOW"
-          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" --allow-removed $ALLOW
+          # --removals, not just --allow-removed: the expected list carries the recorded decisions
+          # ("# note: removed <perm> <commit> <why>") and until now nothing passed that file to this
+          # check, so every deliberate removal read as unrecorded even when the reason was written down
+          # in the same directory. Run 48932363179 is that failure: three permissions had their decision
+          # in .github/android-permissions/nur.txt and the row said "no recorded reason" three times.
+          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" \
+            --removals .github/android-permissions/nur.txt --allow-removed $ALLOW
 
       # The back row decides whether the app left from more than one read, because one read taken during
       # a page load called a live app "left" on 10 Dec. That fix has two ways to be wrong - a flake read

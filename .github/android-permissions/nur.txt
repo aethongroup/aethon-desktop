@@ -37,6 +37,12 @@
 #   SCHEDULE_EXACT_ALARM - stays out (removed 32fe6f5d, stays out 2026-12-12): the sleep timer is a timer in
 #     the page while the app is alive, cleared when playback pauses or the story is left. Exact alarms are
 #     for firing when nothing of ours is running, which is the shape the rule forbids.
+# The same three decisions, in the record format the drift check reads (tools/release/manifest-drift.py):
+# one line per permission, the commit that removed it, and the reason, because a prose paragraph cannot be
+# matched by a checker and a reason a checker cannot read is a reason nobody applied.
+# note: removed android.permission.POST_NOTIFICATIONS 32fe6f5d nothing of ours appears in the shade; the media session's notification is exempt from it on Android 13+, and a plain foreground-service notification would not be, so the one notification this app may post has to be the media session's
+# note: removed android.permission.RECEIVE_BOOT_COMPLETED 32fe6f5d nothing of ours starts itself at boot
+# note: removed android.permission.SCHEDULE_EXACT_ALARM 32fe6f5d the sleep timer is a timer in the page while the app is alive, cleared when playback pauses or the story is left; exact alarms are for firing when nothing of ours is running
 # package: com.aethon.nur
 
 android.permission.ACCESS_COARSE_LOCATION
