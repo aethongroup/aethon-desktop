@@ -324,7 +324,23 @@ for i in $(seq 1 120); do
   fi
   sleep 5
 done
-[ -n "$CONC" ] || { echo "FAIL: the web release run $ID reported no conclusion in ten minutes, so the route was not proved"; exit 1; }
+# A timeout here is "not concluded yet", not "no download". The release's own route wait runs to twenty
+# minutes, so a healthy release outlives this ten-minute window: on 2026-12-12 runs 48961884899 and
+# 48966451737 both went red here while the release they had dispatched published its zip minutes later and
+# the router answered it, and this step told the reader the site was live with nothing behind it. The
+# download is a fact that can be read in a second, so it is read instead of inferred.
+if [ -z "$CONC" ]; then
+  ZIPNAME="prism-$B-web.zip"
+  HAVE=$(gh api "repos/$REPO/releases/tags/prism-web-$B" 2>/dev/null \
+         | jq -r --arg n "$ZIPNAME" '.assets[]? | select(.name == $n) | .name' | head -1 || true)
+  if [ "$HAVE" = "$ZIPNAME" ]; then
+    echo "   run $ID has not concluded yet, but prism-web-$B already carries $ZIPNAME: the download is published and"
+    echo "   the route proof is that run's to report - it goes red itself if the route never points at $B"
+    exit 0
+  fi
+  echo "FAIL: the web release run $ID reported no conclusion in ten minutes and prism-web-$B carries no $ZIPNAME, so the site is live with nothing to download"
+  exit 1
+fi
 if [ "$CONC" != "success" ]; then
   echo "FAIL: the web release run $ID finished '$CONC', so prism/web may not be serving $B"
   gh run view "$ID" --repo "$REPO" --log-failed 2>/dev/null | tail -30
