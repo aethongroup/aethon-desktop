@@ -49,6 +49,25 @@ echo "== 2/8 the routes file decides whether a handler ever runs"
 # catch-all: a missing file answered the 404 page in text/html while the contract said JSON.
 node "$SITE/tools/gen-routes.mjs" --check || fail "public/_routes.json does not match the tree; run node $SITE/tools/gen-routes.mjs and commit it"
 
+echo "== 2b/8 stamp when this build was generated"
+# Written here, after assert-cortex-stamp.sh has derived the id from the tree, and not before: the id IS a hash
+# of these bytes, so a file added to public/ earlier changes the id the page must carry and the guard above
+# refuses the deploy. That is what happened on run 48963761256 - the stamp step in the workflow wrote build.json
+# first and the deploy stopped with "the page says vaf4d888, the bytes derive v44c7840".
+STAMP_COMMIT="${GITHUB_SHA:-$(git -C "$(dirname "$0")/../.." rev-parse HEAD 2>/dev/null || echo '')}"
+if [ -z "$STAMP_COMMIT" ]; then
+  fail "no commit to stamp: GITHUB_SHA is empty and git could not be read here, so build.json would say unknown and no guard could compare this deploy"
+fi
+STAMP_COMMIT="$STAMP_COMMIT" python3 - "$OUT/build.json" <<'PYSTAMP'
+import json, os, sys
+from datetime import datetime, timezone
+now = datetime.now(timezone.utc)
+d = {'product': 'cortex', 'commit': os.environ['STAMP_COMMIT'],
+     'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)}
+open(sys.argv[1], 'w').write(json.dumps(d, indent=2) + '\n')
+print('   build.json:', json.dumps(d))
+PYSTAMP
+
 echo "== 3/8 deploy the static build with its Functions"
 ( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
 
