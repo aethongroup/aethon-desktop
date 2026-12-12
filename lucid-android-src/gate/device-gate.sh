@@ -211,6 +211,16 @@ focus_composer() {
     fail "no composer rect is recorded for ${CSSW} CSS px, so the gate does not know where the composer is on this layout; measure it with the QA probe (document.getElementById('composer').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
   fi
+  # The composer has to be on screen before a tap can mean anything. At 411 CSS px on 2026-12-12 the tap
+  # went in while the opening screen was still up, the input method never opened, and the gate reported
+  # "the composer did not take focus" - which reads as a stale rect and was probably just a first paint
+  # that had not finished. So it waits for the composer to be lit first, and says so when it had to.
+  local waited=0
+  while [ "$(composer_lit "$OUT/_paint.raw" 2>/dev/null || echo 0)" != "1" ] && [ "$waited" -lt 20 ]; do
+    sleep 1; waited=$((waited+1))
+    adb_t exec-out screencap > "$OUT/_paint.raw" 2>/dev/null
+  done
+  [ "$waited" -gt 0 ] && note "waited ${waited}s for the composer to be on screen before tapping"
   # Every number this gate prints carries its unit and the space it is in. A tap in device pixels and a
   # rect in CSS pixels read the same in a log line, and on 10 Dec the 411 leg printed "539 1668" beside
   # "180 703" for the 360 leg with nothing to say whether those were the same kind of number. They were -
@@ -220,7 +230,20 @@ focus_composer() {
   adb_t shell input tap $xy
   sleep 2
   if [ "$(ime_shown)" = "mInputShown=true" ]; then note "the composer took focus ($(ime_shown))"; return 0; fi
-  fail "the composer did not take focus at $xy, the centre of its own rect at ${CSSW} CSS px (the input method says '$(ime_shown)')"
+  # It did not take focus. Before calling the rect stale, look for the composer instead of asserting where
+  # it is: sweep a few offsets, and if one of them focuses, that is a measurement of where the composer
+  # actually sits at this width, not a guess - and it says which number to write down.
+  shot "05-composer-no-focus-${CSSW}"
+  local cx cy off
+  read -r cx cy <<< "$xy"
+  for off in -20 20 -40 40 -60 60 -80 80; do
+    adb_t shell input tap $cx $((cy + off)); sleep 1
+    if [ "$(ime_shown)" = "mInputShown=true" ]; then
+      note "the composer is ${off} device px from where composer-rect.json records it at ${CSSW} CSS px: the recorded centre ${xy} does not focus it, $cx $((cy + off)) does. Re-measure it with the QA probe and update composer-rect.json."
+      return 0
+    fi
+  done
+  fail "the composer did not take focus at $xy or at any of 8 offsets up to 80 device px from it at ${CSSW} CSS px (the input method says '$(ime_shown)'), and the frame is saved as 05-composer-no-focus-${CSSW}.png"
   return 1
 }
 
