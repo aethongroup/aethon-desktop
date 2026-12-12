@@ -690,6 +690,12 @@ const LABEL = {
 // not under "reachable, not advertised". Whether CORTEX Full appears on the site is the
 // user's call and it is still open; until he answers, the page stays as it was, and the
 // sentence to show when he says yes is in HIDDEN_NOTE below.
+//
+// Measured 2026-12-12, and it is part of the question rather than a note for later: plain CORTEX
+// was 5.16.24 and full was 5.16.16, eight builds behind and drifting, because full is built by hand
+// when someone remembers. A second package that lags the first is worse than one package - a person
+// who installs full is on an older build with no way to know. So a yes to listing it comes with a
+// condition: full gets its own release cadence, or it is not offered at all.
 const UNLISTED = new Set(['cortex-full']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
