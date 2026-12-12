@@ -183,11 +183,23 @@ jobs:
           # over a megabyte - the mirror
           # streaming the installer, checked by HEAD so nothing is downloaded to prove it. Anything
           # else fails and is named: a 404, a 200 that is a page, a redirect somewhere else.
+          # What a location names, not how it spells it. The feed's rows name our own /gh door
+          # (datum-dl.pages.dev/gh/<owner>/<repo>/<tag>/<file>) and the /latest rules are cut from those
+          # rows, so a route answers the door; the expectation built above is the github.com release
+          # URL, which is the same build. Comparing the strings made 76 of 150 routes "not serving their
+          # release asset" on 2026-12-12 while every one of them named the right tag and file.
+          tagfile() {
+            case "$1" in
+              */releases/download/*) printf '%s' "${1#*/releases/download/}" ;;
+              */gh/*) printf '%s' "${1#*/gh/}" | cut -d/ -f3- ;;
+              *) printf '%s' "$1" ;;
+            esac
+          }
           check_route() {
             path="$1"; want="$2"
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
             code=${out%% *}; got=${out#* }
-            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
+            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
             fi
@@ -208,7 +220,7 @@ jobs:
             fi
             # Name the route, what it answered, and what it should have answered. A bare red run
             # says nothing about which link a person would have found broken.
-            echo "$path answered $code ${got:-nothing} (expected 302 $want)" >> /tmp/route-failures.txt
+            echo "$path answered $code ${got:-nothing} (expected 302 $want - it named $(tagfile "${got:-}") and the feed names $(tagfile "$want"))" >> /tmp/route-failures.txt
           }
           export -f check_route
           export SITE

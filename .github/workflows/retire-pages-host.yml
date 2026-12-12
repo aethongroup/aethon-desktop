@@ -87,11 +87,15 @@ jobs:
           set -uo pipefail
           bad=0
           for p in ${PROJECTS//,/ }; do
+            # The status and the redirect_url curl itself reports, not the header block: a Pages host
+            # answers an early-hints 103 before the 301, and grepping the first HTTP line read that 103
+            # as the answer and failed all twelve while every one of them was redirecting correctly.
             for attempt in 1 2 3 4 5; do
-              line=$(curl -sSI --max-time 20 "https://$p.pages.dev/" | tr -d '\r' | grep -iE '^(HTTP|location)' | tr '\n' ' ')
-              case "$line" in
-                301*"$TARGET"*) echo "ok   $p.pages.dev -> $line"; break ;;
-                *) if [ "$attempt" = 5 ]; then echo "FAIL: $p.pages.dev -> $line (wanted 301 to $TARGET)"; bad=1; else sleep 10; fi ;;
+              out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://$p.pages.dev/")
+              code=${out%% *}; loc=${out#* }
+              case "$code $loc" in
+                "301 $TARGET/"|"301 $TARGET") echo "ok   $p.pages.dev -> 301 $loc"; break ;;
+                *) if [ "$attempt" = 5 ]; then echo "FAIL: $p.pages.dev -> $out (wanted 301 to $TARGET)"; bad=1; else sleep 10; fi ;;
               esac
             done
           done
