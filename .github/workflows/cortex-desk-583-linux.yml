@@ -279,8 +279,23 @@ jobs:
           # One ask per commit, not one per lane: tools/release/ask-router-deploy.sh skips when a router
           # deploy for this commit is already queued or running, which is what four lanes asking at once for
           # the same regeneration looked like on 11 Dec.
-          bash tools/release/ask-router-deploy.sh || \
-            echo "WARN: could not dispatch dl-worker-deploy; the static rules move only on the release-event chain"
+          # `|| echo` discarded this script's exit code, so a dispatch that never happened printed a
+          # warning and the step went green - the flattened-exit rule the gates lane now applies. The code
+          # is carried: 0 goes on, 3 means the deploy could not be measured and says so, anything else is a
+          # failure. The message the echo printed is still printed, under the right code instead of instead
+          # of it. ask-router-deploy.sh exits 0 (asked, or already in flight) and 1 (dispatch refused) today;
+          # 3 is mapped here for the could-not-measure it is allowed to grow into, so the mapping does not
+          # have to be remembered later.
+          set +e
+          ASK_OUT=$(bash tools/release/ask-router-deploy.sh 2>&1)
+          ASK_RC=$?
+          set -e
+          printf '%s\n' "$ASK_OUT"
+          case "$ASK_RC" in
+            0) ;;
+            3) echo "COULD-NOT-MEASURE: ask-router-deploy.sh exited 3, so nothing about the static /latest rules was measured and this deploy is unproven"; exit 3 ;;
+            *) echo "FAIL: could not dispatch dl-worker-deploy (ask-router-deploy.sh exited $ASK_RC); the static rules move only on the release-event chain"; exit 1 ;;
+          esac
           for R in /latest/cortex/linux /latest/cortex/linux-deb; do
             CODE=; URL=
             for i in $(seq 1 60); do
