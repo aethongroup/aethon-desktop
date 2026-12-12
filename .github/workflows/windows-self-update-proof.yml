@@ -79,13 +79,25 @@ jobs:
                  Where-Object { $_.Name -notlike 'Uninstall*' -and $_.Name -ne 'elevate.exe' } | Select-Object -First 1
           if (-not $exe) { throw "no installed program was found under Programs after the install - could-not-measure" }
           Write-Host ("installed: " + $exe.FullName)
-          $asar = Join-Path $exe.DirectoryName 'resources\app.asar'
-          if (-not (Test-Path $asar)) { throw "the installed app carries no resources\app.asar, so its version cannot be read" }
-          $v = (& node tools/release/read-asar-version.mjs $asar 2>&1 | Out-String).Trim()
+          # The exe is the primary read, because FileVersion is present in every Windows build whatever the
+          # packaging. The packaged app is the cross-check where one exists. IDENT and CORTEX ship unpacked
+          # and this step used to stop on them for want of an app.asar, which measured nothing and read as a
+          # product failure.
+          . ./tools/release/read-installed-version.ps1
+          $vi = Get-InstalledVersion $exe.FullName
+          Write-Host ("exe FileVersion: '{0}' (product '{1}')" -f $vi.FileVersion, $vi.ProductVersion)
+          if ($vi.Packaged) {
+            Write-Host ("packaged app version: '{0}' - agrees with the exe: {1}" -f $vi.Packaged, $vi.Agree)
+            if ($vi.Agree -eq $false) { throw "the exe says '$($vi.FileVersion)' and the packaged app says '$($vi.Packaged)' - two numbers that disagree" }
+          } else { Write-Host "no packaged app to cross-check against (neither resources\app.asar nor resources\app\package.json)" }
+          $v = $vi.FileVersion
+          if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }
           Write-Host ("version before: '{0}'" -f $v)
-          if ($v -ne "${{ inputs.from_version }}") { throw "the installer was ${{ inputs.from_version }} and the installed archive reads '$v'" }
+          if (-not (Test-VersionSame $v "${{ inputs.from_version }}")) { throw "the installer was ${{ inputs.from_version }} and the installed exe reads '$v'" }
           "APPEXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APPREAD=$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $asar = Join-Path $exe.DirectoryName 'resources\app.asar'
+          if (Test-Path $asar) { "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append }
           # The app's own data directory is created when the app first runs, not by the installer, so the
           # log path cannot be settled here. The launch step resolves it from the directory that appears
           # and prints the name it found: the label input is what we expect, not what we assume.
@@ -111,14 +123,31 @@ jobs:
           # code 1" after printing COULD-NOT-RUN. The exit code is the verdict a reader takes, so the
           # native-command preference is turned off here and the outcome is written as an output.
           $PSNativeCommandUseErrorActionPreference = $false
+          # Packed or unpacked: ask the install where its code is, rather than requiring one layout. IDENT
+          # and CORTEX ship resources\app and no archive, and this step used to end them as unmeasurable.
           $asar = $env:ASAR
-          if (-not (Test-Path $asar)) {
-            Write-Host "COULD-NOT-RUN: no app.asar to read, so whether this app logs its update was not measured."
+          $unpacked = Join-Path $env:APPREAD 'resources\app'
+          if (-not $asar -and -not (Test-Path $unpacked)) {
+            Write-Host "COULD-NOT-RUN: the install has neither resources\app.asar nor resources\app, so whether this app logs its update was not measured."
             "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             exit 0
           }
-          $hits = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
-          Write-Host ("update.log mentioned in the installed archive: {0} time(s)" -f $hits)
+          $hits = 0
+          if ($asar -and (Test-Path $asar)) {
+            $h = (& grep -a -c "update.log" $asar 2>&1 | Out-String).Trim()
+            Write-Host ("update.log mentioned in the installed archive: {0} time(s)" -f $h)
+            if ($h) { $hits += [int]$h }
+          }
+          if (Test-Path $unpacked) {
+            $files = @(Get-ChildItem $unpacked -Recurse -File -Include *.js,*.cjs,*.mjs -ErrorAction SilentlyContinue)
+            $h2 = 0
+            foreach ($f in $files) {
+              $m = Select-String -Path $f.FullName -Pattern 'update\.log' -SimpleMatch -AllMatches -ErrorAction SilentlyContinue
+              if ($m) { $h2 += @($m).Count }
+            }
+            Write-Host ("update.log mentioned in the unpacked app ({0} files): {1} time(s)" -f $files.Count, $h2)
+            $hits += $h2
+          }
           if (-not $hits -or [int]$hits -eq 0) {
             Write-Host "COULD-NOT-RUN: this product's shell does not write update.log, so this proof cannot measure it."
             Write-Host "               Nothing here is a verdict about whether the app updates; the instrument is absent."
@@ -219,11 +248,13 @@ jobs:
         shell: pwsh
         run: |
           $ok = $false
+          . ./tools/release/read-installed-version.ps1
           for ($i = 1; $i -le 40; $i++) {
             Start-Sleep -Seconds 15
-            $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
-            Write-Host ("check {0}: installed version now '{1}'" -f $i, $v)
-            if ($v -eq "${{ inputs.to_version }}") { $ok = $true; break }
+            $vi = Get-InstalledVersion $env:APPEXE
+            $v = $vi.FileVersion
+            Write-Host ("check {0}: installed exe now '{1}'" -f $i, $v)
+            if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
           }
           Write-Host "--- the updater's own log ($env:UPDATELOG)"
           if (Test-Path $env:UPDATELOG) { Get-Content $env:UPDATELOG | ForEach-Object { Write-Host ("  " + $_) } }
@@ -232,7 +263,7 @@ jobs:
             # A build from before this log existed writes none; say which case this is.
             Write-Host "(a package built before the updater kept a log writes no file here)"
           }
-          $v = (& node tools/release/read-asar-version.mjs $env:ASAR 2>&1 | Out-String).Trim()
+          $v = (Get-InstalledVersion $env:APPEXE).FileVersion
           Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
           if (-not $ok) {
             Write-Host "FAIL: pressing Update now did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }}"
