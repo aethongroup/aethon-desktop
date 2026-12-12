@@ -141,7 +141,7 @@ public class HomeScreen {
         c.addView(UI.spacer(a, 14));
         LinearLayout status = UI.row(a);
         View dot = new View(a);
-        dot.setBackground(Theme.solid(Engine.ready() ? Theme.accent() : 0xFFFFB020, 6));
+        dot.setBackground(Theme.solid(Engine.ready() ? Theme.accent() : Theme.warn(), 6));
         dot.setLayoutParams(UI.lpw(8, 8));
         status.addView(dot);
         status.addView(UI.hspacer(a, 8));

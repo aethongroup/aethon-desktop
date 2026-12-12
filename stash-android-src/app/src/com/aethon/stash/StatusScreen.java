@@ -100,8 +100,8 @@ public class StatusScreen {
                 ilp.gravity = Gravity.CENTER;
                 tile.addView(iv, ilp);
             }
-            ImageView save = UI.icon(a, R.drawable.ic_download, 0xFFFFFFFF, 16);
-            save.setBackground(Theme.solid(0xCC0B1412, 12));
+            ImageView save = UI.icon(a, R.drawable.ic_download, Theme.onBackdrop(), 16);
+            save.setBackground(Theme.solid(Theme.chipScrim(), 12));
             save.setPadding(UI.dp(6), UI.dp(6), UI.dp(6), UI.dp(6));
             FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(UI.dp(28), UI.dp(28));
             slp.gravity = Gravity.BOTTOM | Gravity.END;

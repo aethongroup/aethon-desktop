@@ -1,12 +1,35 @@
 package com.aethon.stash;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.util.Log;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class Theme {
     public static boolean dark = true;
+
+    // A style is a set of tokens, and the set written into the accessors below is the one that ships.
+    // This layer exists so twenty looks can be photographed from one APK instead of twenty builds: a
+    // debuggable build pointed at a token file answers from that file, and a release build ignores the
+    // file entirely, so the look a person gets cannot be moved by a stray file on their phone.
+    //
+    // The file is <external files dir>/style.json and it is read on every init:
+    //   {"name":"brutalist","accent":"#FF2BE08B","text":"#FFF1F7F4","text_light":"#FF0B1412"}
+    // A token with no suffix is the dark value and <token>_light is the light one. A token that is
+    // absent keeps the value it has here, so a token set can be partial while a look is being built,
+    // and an empty or unreadable file is the built-in look rather than a half-applied one.
+    private static Map<String, Integer> over = null;
+    public static String styleName = null;
 
     public static void init(Context c) {
         if (Prefs.followSystem(c)) {
@@ -15,17 +38,93 @@ public final class Theme {
         } else {
             dark = Prefs.dark(c);
         }
+        loadStyle(c);
     }
 
-    public static int accent() { return 0xFF2BE08B; }
-    public static int accentDim() { return dark ? 0x332BE08B : 0x3320B06C; }
-    public static int text() { return dark ? 0xFFF1F7F4 : 0xFF0B1412; }
-    public static int dim() { return dark ? 0xFF9FB3AC : 0xFF4A5854; }
-    public static int danger() { return 0xFFFF6B6B; }
+    private static void loadStyle(Context c) {
+        over = null;
+        styleName = null;
+        try {
+            if ((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+            // Two places, because the two ways a token set reaches a phone are different: a gate writes
+            // the app's own files directory with run-as and needs no storage permission for it, and a
+            // person can drop the file in the external files directory. The internal one wins.
+            File f = new File(c.getFilesDir(), "style.json");
+            if (!f.isFile()) f = new File(c.getExternalFilesDir(null), "style.json");
+            if (f == null || !f.isFile()) return;
+            String json = read(f);
+            Map<String, Integer> m = new HashMap<String, Integer>();
+            Matcher g = Pattern.compile("\"([A-Za-z0-9_]+)\"\\s*:\\s*\"#([0-9A-Fa-f]{6,8})\"").matcher(json);
+            while (g.find()) {
+                String hex = g.group(2);
+                long v = Long.parseLong(hex, 16);
+                if (hex.length() == 6) v |= 0xFF000000L;
+                m.put(g.group(1), Integer.valueOf((int) v));
+            }
+            Matcher n = Pattern.compile("\"name\"\\s*:\\s*\"([A-Za-z0-9 _-]{1,40})\"").matcher(json);
+            String name = n.find() ? n.group(1) : null;
+            if (m.isEmpty()) {
+                Log.i("STASH", "style: the token file names no colour, so this is the built-in look");
+                return;
+            }
+            over = m;
+            styleName = name;
+            Log.i("STASH", "style: " + (name == null ? "(unnamed token set)" : name) + ", " + m.size() + " token(s)");
+        } catch (Throwable t) {
+            over = null;
+            styleName = null;
+            Log.i("STASH", "style: the token file could not be read (" + t + "), so this is the built-in look");
+        }
+    }
+
+    private static String read(File f) throws java.io.IOException {
+        FileInputStream in = new FileInputStream(f);
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return new String(out.toByteArray(), "UTF-8");
+        } finally {
+            try { in.close(); } catch (Throwable t) { }
+        }
+    }
+
+    private static int tok(String name, int value) {
+        if (over == null) return value;
+        Integer v = over.get(dark ? name : name + "_light");
+        return v == null ? value : v.intValue();
+    }
+
+    private static int tok(String name, int darkValue, int lightValue) {
+        return tok(name, dark ? darkValue : lightValue);
+    }
+
+    public static int accent() { return tok("accent", 0xFF2BE08B); }
+    public static int accentDim() { return tok("accentDim", 0x332BE08B, 0x3320B06C); }
+    public static int text() { return tok("text", 0xFFF1F7F4, 0xFF0B1412); }
+    public static int dim() { return tok("dim", 0xFF9FB3AC, 0xFF4A5854); }
+    public static int danger() { return tok("danger", 0xFFFF6B6B); }
     // 84% over the wallpaper in dark, 92% in light, so body text holds 4.5:1
     // over a white, a mid-grey and a near-black backdrop.
-    public static int bgTop() { return dark ? 0xD610202A : 0xEBEAF4F0; }
-    public static int bgBottom() { return dark ? 0xD605070A : 0xEBF7FBFA; }
+    public static int bgTop() { return tok("bgTop", 0xD610202A, 0xEBEAF4F0); }
+    public static int bgBottom() { return tok("bgBottom", 0xD605070A, 0xEBF7FBFA); }
+
+    // The values that used to sit as literals in the screens. They are tokens for the same reason the
+    // colours above are: a look that leaves thirteen elements behind reads as broken in the extremes,
+    // and each of those thirteen would come back later as a defect. Named with the value it had, so
+    // nothing about the shipping look moved when they were brought in here.
+    public static int onAccent() { return tok("onAccent", 0xFF06120D); }          // ink on the accent fill
+    public static int ripple() { return tok("ripple", 0x33FFFFFF); }              // the press ripple's own colour
+    public static int track() { return tok("track", 0x22FFFFFF, 0x14000000); }    // an empty progress bar
+    public static int sheetBg() { return tok("sheetBg", 0xE6101B21, 0xE6F4FAF8); } // the format sheet's card
+    public static int stroke() { return tok("stroke", 0x33FFFFFF, 0x1F000000); }  // a glass edge
+    public static int warn() { return tok("warn", 0xFFFFB020); }                  // the engine is not ready
+    public static int backdrop() { return tok("backdrop", 0xFF000000); }          // behind the player
+    public static int onBackdrop() { return tok("onBackdrop", 0xFFFFFFFF); }      // an icon on the backdrop
+    public static int scrim() { return tok("scrim", 0x66000000); }                // the player's close button
+    public static int chipScrim() { return tok("chipScrim", 0xCC0B1412); }        // a chip over the backdrop
+    public static int rowTint() { return tok("rowTint", 0x14FFFFFF, 0x0F000000); } // a settings row's fill
 
     public static GradientDrawable window() {
         return new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{bgBottom(), bgTop()});
@@ -37,7 +136,7 @@ public final class Theme {
         int bot = dark ? Color.argb((int) (a * 0.05f), 255, 255, 255) : Color.argb((int) (a * 0.72f), 255, 255, 255);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{top, bot});
         g.setCornerRadius(UI.dp(radiusDp));
-        g.setStroke(UI.dp(1), dark ? 0x33FFFFFF : 0x1F000000);
+        g.setStroke(UI.dp(1), stroke());
         return g;
     }
 

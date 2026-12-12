@@ -93,7 +93,7 @@ public class SettingsScreen {
 
     private View divider() {
         View v = new View(a);
-        v.setBackgroundColor(Theme.dark ? 0x14FFFFFF : 0x0F000000);
+        v.setBackgroundColor(Theme.rowTint());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         lp.topMargin = UI.dp(10);
         lp.bottomMargin = UI.dp(10);

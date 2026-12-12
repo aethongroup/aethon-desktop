@@ -38,6 +38,15 @@ on:
         required: false
         default: 'https://soundcloud.com/forss/flickermood'
         type: string
+      styles_dir:
+        description: >
+          Directory of token sets (.json) to photograph from this same APK after the gate, empty for the
+          gate alone. Theme.java answers every colour through a token and a debuggable build reads a token
+          file at launch, so twenty looks are twenty frames of one APK rather than twenty builds. A frame
+          is only filed under a style's name when the app's own log says it read that style.
+        required: false
+        default: ''
+        type: string
       published_asset_id:
         description: Release asset id of the published APK to install before the new one. The run installs it, then installs the new APK over it, because only an over-install proves an update works.
         required: false
@@ -171,7 +180,12 @@ jobs:
       - name: Install, launch, download and photograph on an emulator
         uses: ./.github/actions/android-emu
         with:
-          script: bash stash-android-gate/run.sh
+          # One line on purpose: the emulator runner runs each line of a script as its own shell, so a
+          # variable set on the line above is empty on the line below. The style shots run after the gate
+          # whether or not the gate passed - the frames are evidence either way - and the gate's own exit
+          # code is the one the run ends with.
+          script: |
+            bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
           # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
           # Al-Mahdi's capture.sh both set wm size 360x640) and 360dp wide at the same time, so a frame

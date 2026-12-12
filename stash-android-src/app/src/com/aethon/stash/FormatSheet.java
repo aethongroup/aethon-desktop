@@ -93,8 +93,8 @@ public class FormatSheet {
         });
         final LinearLayout card = UI.col(a);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Theme.dark ? 0xE6101B21 : 0xE6F4FAF8);
-        bg.setStroke(UI.dp(1), Theme.dark ? 0x33FFFFFF : 0x1F000000);
+        bg.setColor(Theme.sheetBg());
+        bg.setStroke(UI.dp(1), Theme.stroke());
         bg.setCornerRadii(new float[]{UI.dp(26), UI.dp(26), UI.dp(26), UI.dp(26), 0, 0, 0, 0});
         card.setBackground(bg);
         int p = UI.dp(18);

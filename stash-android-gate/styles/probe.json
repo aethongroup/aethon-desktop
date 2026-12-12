@@ -1,0 +1,7 @@
+{
+  "name": "probe",
+  "_comment": "Not a design. This token set exists to prove the runtime style layer works: it moves three tokens far enough that a frame drawn with it cannot be mistaken for the default look. The looks themselves come from the styles lane.",
+  "accent": "#FFE040FB",
+  "bgTop": "#FF141018",
+  "text": "#FFF6E9FF"
+}
