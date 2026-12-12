@@ -122,20 +122,33 @@ function contentKept(src, back) {
   const matched = S.filter((w) => B.some((b) => near(w, b))).length;
   if (matched === S.length) return true;
   const missing = S.length - matched;
-  /* One substitution, and only in a sentence long enough that a wording choice is plausible. Nothing may
-     be dropped: the back-translation must carry at least as many content words as the source. */
-  return missing === 1 && S.length >= 3 && B.length >= S.length;
+  /* Substitutions scale with length: one per three content words, which is one in a three-word source and
+     three in a nine-word one. A sentence that loses half its meaning is far above that, whatever its
+     length, and a faithful rendering that chose a different word for a couple of them is below it. */
+  const allowed = Math.floor(S.length / 3);
+  return missing <= allowed;
 }
 /* kept = the words survived, or the sense survived in another tense with the polarity intact. */
+/* Polarity first, at every length. The worker's word-overlap comparison proves a sentence that kept eight
+ * of eleven words, so "The update could not be installed" back-translated as "The update was installed"
+ * passes it: one flipped negation, eight words the same. Nothing about the sense survives a flip, so the
+ * check runs before either comparison and does not care how long the string is. */
 function kept(src, back) {
+  if (NEGATIVE.test(String(src)) !== NEGATIVE.test(String(back))) return false;
   if (senseKept(src, back)) return true;
   return contentKept(src, back);
 }
 
+/* Length is not a reason to refuse to check a string. The old rule skipped any source over 48 characters,
+ * which silently made every sentence in the product unprovable - the whole 44-cell sentence class could
+ * not be attempted, and the reason on the row said "too-short-to-backcheck" for a string that was too
+ * long. What replaces it scales with the string instead of refusing it: the substitutions a faithful
+ * rendering is allowed grow with the number of content words (one per three), so a sentence that loses
+ * half its meaning fails on the missing words while a faithful long sentence passes even if a couple of
+ * words were rendered differently.
+ */
 function needsBackcheck(input) {
-  const t = String(input).trim();
-  if (t.length > 48) return false;
-  const ws = senseWords(t);
+  const ws = senseWords(String(input).trim());
   if (!ws.length) return false;
   if (ws.length === 1 && ws[0].length < 5) return false;
   return true;
@@ -183,7 +196,6 @@ function precheck(source, answer) {
      2026-12-12 both refusals reported "too-short-to-backcheck": a long sentence was skipped for being
      too long while the reason on the row said the opposite, which is how two EON sentences were counted
      as proven-by-skip. A skip is not a proof either way, and the reason has to name the right one. */
-  if (String(source).trim().length > 48) return { state: 'skipped', why: 'too-long-to-backcheck', out };
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
   return { out };
 }
@@ -314,6 +326,18 @@ function selftest() {
      not. Without this the comparison proves whatever it happens to word-match and condemns the rest. */
   const SRC = 'Could not check for updates.';
   const both = (b) => ({ instruct: { out: b }, m2m: { out: b } });
+  /* Length must not make a cell unprovable, and must not make it un-judgeable either: a long sentence that
+     lost half its meaning fails, and one whose negation flipped fails, because polarity is what a set
+     comparison misses if it only counts words. */
+  const LONG = 'Sandbox. It reads and edits the Code Canvas project on this device, nothing else.';
+  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Projekt.' }, both('It reads and edits the project.')).state !== 'proven',
+    'a long sentence that lost half its meaning must never be proven');
+  const FLIP = 'The update could not be installed because the disk is full.';
+  ok(verdictTwo(FLIP, 'de', { out: 'Das Update wurde installiert, weil die Festplatte voll ist.' }, both('The update was installed because the disk is full.')).state !== 'proven',
+    'a long sentence whose negation flipped must never be proven');
+  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Code-Canvas-Projekt auf diesem Gerät, sonst nichts.' }, both('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.')).state === 'proven',
+    'a faithful long sentence must prove');
+
   /* The two strings that made the rule exist must still be refused, whatever tolerance the comparison
      gains for wording. Planted here so a later loosening cannot quietly pass them. */
   ok(verdictTwo('Follow the phone', 'be', { out: 'Спадзяюся на тэлефон' }, both('I hope for the phone')).state !== 'proven',

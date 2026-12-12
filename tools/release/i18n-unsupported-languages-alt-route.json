@@ -1,0 +1,76 @@
+{
+ "why": "The fifteen languages m2m100 refuses, tried against the other route the worker has (llama via translate-instruct) with one short string each. Answering is not the same as being covered: a model that replies in a neighbouring language produces a string a reader would notice, which is worse than the English it replaced.",
+ "measured": "2026-12-12, /translate-instruct, target = each code, string \"Save changes\"",
+ "results": {
+  "eo": {
+   "instruct": "Konservi ŝanĝojn",
+   "verdict": "answered, Esperanto, correct"
+  },
+  "eu-ES": {
+   "instruct": "Gorde aldaketak",
+   "verdict": "answered, Basque, correct"
+  },
+  "haw-US": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate, not a language limit"
+  },
+  "ku-TR": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "ky-KG": {
+   "instruct": "Өзгөртүүлөрдү сактоо",
+   "verdict": "answered, Kyrgyz, correct"
+  },
+  "la": {
+   "instruct": "Salva mutationes",
+   "verdict": "answered, Latin, correct"
+  },
+  "mt-MT": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "ny-MW": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "rw-RW": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "sm-WS": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "sn-ZW": {
+   "instruct": "Hifadhi mabadiliko",
+   "verdict": "answered in SWAHILI, not Shona - a wrong-language answer, worse than English"
+  },
+  "te-IN": {
+   "instruct": "మార్పులను సేవ్ చేయి",
+   "verdict": "answered, Telugu, correct"
+  },
+  "tg-TJ": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  },
+  "tk-TM": {
+   "instruct": null,
+   "rejected": "mixed_script",
+   "verdict": "refused as mixed script"
+  },
+  "ug-CN": {
+   "instruct": null,
+   "rejected": "short_label_drift",
+   "verdict": "refused by the route gate"
+  }
+ },
+ "tally": "6 answered (eo, eu-ES, ky-KG, la, sn-ZW, te-IN); 8 refused by the route gate (short_label_drift) or as mixed_script, which is not a language limit and may clear with a longer source; 1 of the six answered in the wrong language (sn-ZW came back in Swahili), so the honest coverage is five, each of which needs a reader before it counts."
+}
