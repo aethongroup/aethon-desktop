@@ -300,19 +300,21 @@ jobs:
           # serves. Cutting it here, from that same file, is what makes the two the same picture by
           # construction rather than by anybody remembering to update both.
           curl -fsS --max-time 60 -o /tmp/eon-icon-512.png https://aethon-eon.pages.dev/icon-512.png
+          # ONE cut, three numbers: the canvas ink, the canvas, and the cover's ink. The cover is not the
+          # canvas - the platform scales the 288 dp splash canvas down when it draws it, so the same
+          # on-screen mark is 0.871 of the canvas's dp in the SDK<31 cover: 107 dp of canvas ink is 93.2 dp
+          # of cover ink, the same 0.871 that makes Mahdy's 83 dp read 72.3 there. Cut at the canvas size
+          # the cover pops 32 px wider than the splash it replaces, which is what run 48512126525 failed on.
+          #
+          # This used to be two calls - one at 107 288 for the tree, then a second at 93.2 288 whose
+          # splash_mark was copied over the first - because splash-mark.sh had no cover argument. The
+          # numbers in the tree were right and the CHECK was told only 93.2, so it re-cut at 93.2 and
+          # compared the cover with a number derived from the cover. That is the CORTEX defect: a gate
+          # measuring the number the cut wrote. With the fifth argument both sides know the canvas ink and
+          # the cover ink, and a cover cut at the canvas size now fails the check (proved locally: five
+          # "the APK carries no 280x280 PNG" failures).
           bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png \
-            eon-android-src/android/app/src/main/res 107 288
-          # The cover is not the canvas. The platform scales the 288 dp splash canvas down when it
-          # draws it, so the same on-screen mark is 0.871 of the canvas's dp in the SDK<31 cover: 107
-          # dp of canvas ink is 93.2 dp of cover ink, the same 0.871 that makes Mahdy's 83 dp read
-          # 72.3 there. Cut at the canvas size the cover pops 32 px wider than the splash it replaces,
-          # which is what run 48512126525 failed on - the art was right, the cover was cut to the
-          # wrong number.
-          bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png /tmp/eon-cover 93.2 288
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp "/tmp/eon-cover/drawable-$d/splash_mark.png" \
-               "eon-android-src/android/app/src/main/res/drawable-$d/splash_mark.png"
-          done
+            eon-android-src/android/app/src/main/res 107 288 93.2
 
       - name: Cache the Gradle dependencies
         uses: actions/cache@v4
@@ -390,7 +392,7 @@ jobs:
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
           # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 93.2 288
+          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 107 288 93.2
 
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
@@ -404,7 +406,7 @@ jobs:
           # 324 px asset that was never the opening mark.
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 93.2 288
+          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 107 288 93.2
 
       - name: The APK declares only the permissions EON uses
         shell: bash
