@@ -66,13 +66,13 @@ jobs:
           [ -n "$live" ] \
             || notmeasured "$SITE/build.json served no stamp (got '${live:-nothing}'); a host with no build field answers 200 with its index page, so this is not a pass"
 
-          # The newest published APK. Drafts are skipped: a draft is not something a person can install,
-          # and the release list puts drafts first, so asking for the newest five releases would find only
-          # drafts and read as "no APK" - which is exactly the kind of empty answer that looks like a pass.
-          tag=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 300 --json tagName,createdAt \
-                  --jq '[.[] | select(.tagName | startswith("nur-android-v"))] | sort_by(.createdAt) | reverse | .[0].tagName // empty' 2>/dev/null || true)
-          printf '%s' "$tag" | grep -Eq '^nur-android-v' \
-            || notmeasured "no published nur-android release could be read (got '${tag:0:120}'), so there is no published APK to measure"
+          # The newest published APK, asked of the versions document instead of the releases API. The
+          # document answers with the version, tag, file and sha256 in one subrequest, where
+          # `gh release list --limit 300` costs several pages of the token's hourly budget - the budget
+          # that ran out mid-measurement on 2026-12-12. It also cannot see drafts, which is the property
+          # this wanted: a draft is not something a person can install.
+          tag=$(bash tools/release/latest-version.sh nur android --field tag) \
+            || notmeasured "the versions document could not name the newest published nur APK, so there is nothing to measure"
           echo "the newest published APK is $tag"
 
           mkdir -p "$RUNNER_TEMP/apk"

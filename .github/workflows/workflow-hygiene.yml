@@ -1653,6 +1653,23 @@ jobs:
         if: always()
         run: bash gate-common/release-notes.sh --self-test
 
+  release-document-reads:
+    name: A version question is answered by the document, not by walking the releases API
+    # The token is 5000 requests an hour for every lane, and on 2026-12-12 that budget ran out
+    # mid-measurement. `gh release list --limit 1000` is ten of those requests for a question the
+    # versions document answers in one. This job proves the reader that asks the document, and that it
+    # refuses with COULD-NOT-RUN rather than answering nothing when the document cannot answer.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The document's own row answers, and a row it lacks is could-not-run
+        run: bash tools/release/latest-version.sh --self-test
+
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
     # The property no diff can trigger: on 2026-12-11 the hygiene workflow split in two and two readers
