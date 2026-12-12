@@ -1,0 +1,108 @@
+name: Pages Functions probe - which wrangler uploads the bundle that answers
+# The download mirror lost its Functions bundle on 2026-12-12: /dl and /gh answer the site's static 404
+# while /version and /latest still work through _redirects, and a restore from a known-good tree
+# reproduced it. wrangler 4.173.1 reported "Uploading Worker bundle" and "Deployment complete", and the
+# deployment's own URL answered the static 404 for /versions/ - a path only _worker.js can answer.
+#
+# So the question is which tool uploads a bundle Pages will actually run, and the only honest way to ask
+# is to publish the same tree twice, to two preview branches, and read the path back on each. Preview
+# deployments do not touch production: --branch anything other than the project's production branch
+# creates a preview URL and leaves the live alias alone.
+#
+# Two dispatches, on purpose. This one probes and never deploys production. When its log shows a version
+# that answers, a second dispatch with production=true deploys THAT version to main and reads the live
+# paths. Testing and shipping do not share a run.
+on:
+  workflow_dispatch:
+    inputs:
+      tree_run:
+        description: 'Run whose edge-tree artifact to publish (the 14:23 generation is 48984277711)'
+        required: false
+        default: '48984277711'
+        type: string
+      wrangler_major:
+        description: 'wrangler major to test: 3, 4, or both'
+        required: false
+        default: 'both'
+        type: string
+      production:
+        description: 'deploy this tree to the production branch with wrangler_major (only after a green probe)'
+        required: false
+        default: 'false'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  # Its own group: it must never queue behind, or hold up, the real deploy.
+  group: dl-pages-functions-probe
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-dl
+  SITE: https://datum-dl.pages.dev
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The tree to publish, and what is in it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf tree && mkdir -p tree
+          gh run download "${{ inputs.tree_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir tree
+          test -f tree/_worker.js || { echo "FAIL: run ${{ inputs.tree_run }}'s tree carries no _worker.js, so there is no Functions bundle to publish and this probe would say nothing"; exit 1; }
+          test -f tree/build.json || { echo "FAIL: the tree carries no build.json, so which generation it is cannot be said"; exit 1; }
+          echo "tree from run ${{ inputs.tree_run }}, build $(python3 -c "import json;print(json.load(open('tree/build.json'))['commit'])"), _worker.js $(stat -c%s tree/_worker.js) bytes"
+
+      - name: Publish to a preview branch with each wrangler, and read the path only the Function answers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+          MAJOR: ${{ inputs.wrangler_major }}
+          PRODUCTION: ${{ inputs.production }}
+        run: |
+          set -uo pipefail
+          majors="$MAJOR"
+          if [ "$majors" = "both" ]; then majors="3 4"; fi
+          if [ "$PRODUCTION" = "true" ]; then majors="$MAJOR"; fi
+          : > /tmp/verdicts.txt
+          for m in $majors; do
+            branch="probe-v$m"
+            if [ "$PRODUCTION" = "true" ]; then branch="main"; fi
+            echo "== wrangler@$m -> branch $branch"
+            npx --yes "wrangler@$m" pages deploy tree --project-name "$PROJECT" --branch "$branch" --commit-dirty=true > "/tmp/deploy-v$m.txt" 2>&1
+            rc=$?
+            tail -8 "/tmp/deploy-v$m.txt"
+            url=$(grep -oE 'https://[a-z0-9]+\.'"$PROJECT"'\.pages\.dev' "/tmp/deploy-v$m.txt" | tail -1)
+            if [ "$PRODUCTION" = "true" ]; then url="$SITE"; fi
+            if [ -z "$url" ]; then echo "COULD-NOT-MEASURE: wrangler@$m printed no deployment URL, so which deployment to read is unknown"; echo "$m: NO-URL rc=$rc" >> /tmp/verdicts.txt; continue; fi
+            echo "   deployment: $url"
+            code=$(curl -sS -o /tmp/v.out -w '%{http_code}' --max-time 25 "$url/versions/" || true)
+            type=$(curl -sS -o /dev/null -w '%{content_type}' --max-time 25 "$url/versions/" || true)
+            echo "   $url/versions/ -> $code $type"
+            head -c 160 /tmp/v.out 2>/dev/null; echo
+            if [ "$code" = "200" ]; then echo "$m: ANSWERS at $url (200)"; else echo "$m: does not answer at $url ($code)"; fi | tee -a /tmp/verdicts.txt
+            if [ "$PRODUCTION" = "true" ] && [ "$code" = "200" ]; then
+              dl=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$url/dl/ferry/windows" || true)
+              echo "   $url/dl/ferry/windows -> $dl"
+              link=$(grep -oE 'https://'"${SITE#https://}"'/gh/[^"]+' tree/index.html | head -1)
+              if [ -n "$link" ]; then
+                gh=$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' --max-time 60 "$link" || true)
+                echo "   $link -> $gh"
+              fi
+            fi
+          done
+          echo ""
+          echo "== verdicts"
+          cat /tmp/verdicts.txt
+          grep -q 'ANSWERS' /tmp/verdicts.txt || { echo "FAIL: no wrangler version produced a deployment whose /versions/ answers, so the Functions bundle is not what this tool uploads and the layout is the next question (functions/ alongside _worker.js)."; exit 1; }
