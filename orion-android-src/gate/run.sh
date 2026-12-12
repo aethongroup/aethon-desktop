@@ -123,8 +123,20 @@ mode_word() {  # phone | desktop | empty - the shell's own answer, from the up l
 # that would not answer. tap.py now targets the button that owns the label, waits for the screen to
 # answer, and names the node it could not find; this prints that answer instead of swallowing it.
 tap_report() {  # <label> <pattern> [wait-seconds]
-  local label="$1" pat="$2" wait="${3:-8}" out rc
-  out=$(python3 "$(dirname "$0")/tap.py" "$pat" --wait "$wait" 2>&1); rc=$?
+  local label="$1" pat="$2" wait="${3:-8}" out rc=0
+  # `rc=0` in the declaration and `|| rc=$?` on the read, together: with `|| rc=$?` alone a
+  # successful tap never assigns rc, and `local out rc` leaves rc UNSET rather than empty, so
+  # `case "$rc"` and `return "$rc"` die under set -u on the success path. The fixture beside this
+  # file caught exactly that on its first run.
+  # `out=$(...) || rc=$?`, not `out=$(...); rc=$?`. Under set -e a failing command substitution in
+  # an assignment is fatal: the shell exits AT the assignment, before the case below can print the
+  # sentence this function exists to print. Run 48982482381 died that way 2.03 s after
+  # "--- bridges: the page asks, the phone answers", with no tap line, no verdict, and not even the
+  # ROW DIED WITHOUT A SENTENCE guard: the first non-zero from tap.py took the gate with it, and the
+  # five-attempt loop written to tolerate a dialog that is not up yet never reached its second try.
+  # Every exit code tap.py can return - 0, 1, 3, 4 - is an outcome to report here, so none of them
+  # may be fatal before the reporting happens. gate/tap-report-guard-test.sh asserts this line.
+  out=$(python3 "$(dirname "$0")/tap.py" "$pat" --wait "$wait" 2>&1) || rc=$?
   case "$rc" in
     0) echo "  tap: $label - $(printf '%s\n' "$out" | head -1)" ;;
     1) echo "  tap: $label - NOTHING MATCHED: $(printf '%s\n' "$out" | grep -m1 'nothing on screen' || echo 'nothing on screen matched')" ;;
@@ -154,7 +166,11 @@ verdict_could_not_run() { # <why>
   bash "$G/../../tools/ci/verdict-annotate.sh" 3 "$1" || true
   exit 3
 }
-subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
+# `|| true` because `pidof` exits 1 when no such process exists, and "no process" is the state
+# subject_check is here to report: a process that has not appeared yet, or one that has died. Without
+# the guard, pipefail made that exit fatal at the assignment, so the row that explains a dead app
+# could only be reached while the app was alive.
+subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}' || true; }
 subject_check() { # subject_check <row> [soft|strict]
   # soft: only speak when the phone has a record explaining the absence - used right after a launch,
   #       where a process that has not appeared yet is not a death.
@@ -261,7 +277,7 @@ anr_row() { # <label> - the row itself: what happened, the trace, and whether it
   anr_evidence "$1"
   # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
   # So: dismiss the window, ask for the camera once more, and say which of the two this is.
-  tap_report 'the ANR dialog' 'Wait|انتظار|Close app|إغلاق التطبيق' 5
+  tap_report 'the ANR dialog' 'Wait|انتظار|Close app|إغلاق التطبيق' 5 || true
   sleep 3
   adb logcat -c >/dev/null 2>&1 || true
   python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
@@ -630,8 +646,8 @@ for PSIZE in 360x800 390x844; do
   # What the device was running before this row touched it. Captured here because the fit rows below
   # capture it later, after this row has already changed the size.
   if [ -z "${P_BASE_SIZE:-}" ]; then
-    P_BASE_SIZE=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r')
-    P_BASE_DENSITY=$(adb shell wm density 2>/dev/null | sed 's/.*: //' | tr -d '\r')
+    P_BASE_SIZE=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r') || true
+    P_BASE_DENSITY=$(adb shell wm density 2>/dev/null | sed 's/.*: //' | tr -d '\r') || true
   fi
   adb shell wm size "$PSIZE" >/dev/null 2>&1 || true
   adb shell wm density 160 >/dev/null 2>&1 || true
@@ -818,8 +834,8 @@ wait_layout >/dev/null || true
 # there, the judge is broken, the phone verdict means nothing, and the build is not
 # failed for it.
 echo "--- the fit judge at viewports where the dock obviously fits"
-NATIVE_SIZE=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r')
-NATIVE_DENSITY=$(adb shell wm density 2>/dev/null | sed 's/.*: //' | tr -d '\r')
+NATIVE_SIZE=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r') || true
+NATIVE_DENSITY=$(adb shell wm density 2>/dev/null | sed 's/.*: //' | tr -d '\r') || true
 for WIDE in 1280x800 1440x900; do
   adb shell wm size "$WIDE" >/dev/null 2>&1
   adb shell wm density 160 >/dev/null 2>&1
@@ -986,14 +1002,14 @@ if [ -z "$L_RESTART" ]; then
   # pidof three times, two seconds apart. One empty read is not a dead app - a process that is still
   # starting answers nothing, and a verdict from a single sample is the defect this file has carried
   # before (hygiene named it on 10 Dec). Three empty reads two seconds apart is a process that is gone.
-  PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+  PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r') || true
   if [ -z "$PID_NOW" ]; then
     sleep 2
-    PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+    PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r') || true
   fi
   if [ -z "$PID_NOW" ]; then
     sleep 2
-    PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+    PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r') || true
   fi
   if [ -z "$PID_NOW" ]; then
     echo "FAIL: the app is not running (pidof was empty on three reads two seconds apart) after the restart at the native screen ($NATIVE_SIZE), so it reported no layout and nothing below could be read; last ORION lines:"
@@ -1102,7 +1118,7 @@ for tag in re.findall(r'<node[^>]*>', x):
         print('%d %d|%s' % ((a[0]+a[2])//2, (a[1]+a[3])//2, t.group(1) if t else ''))
         break
 PY
-)
+) || true
   [ -n "$VL" ] && break
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
   sleep 3
@@ -1144,7 +1160,7 @@ LINE2=""
 for i in $(seq 1 8); do
   adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/v.xml > /tmp/v.xml 2>/dev/null || true
-  LINE2=$(python3 "$(dirname "$0")/version-line.py" /tmp/v.xml)
+  LINE2=$(python3 "$(dirname "$0")/version-line.py" /tmp/v.xml) || true
   if [ -n "$LINE2" ]; then break; fi
   sleep 2
 done
@@ -1698,7 +1714,7 @@ wait_layout >/dev/null || true
 # already carries for the layout line).
 # No `| head -1`: `wm size` prints one Physical line, and a head that closes the pipe is SIGPIPE under pipefail -
 # the same defect that killed this row on 48949462393, left in place here when only the reader above was fixed.
-DISPLAY_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p')
+DISPLAY_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p') || true
 sleep 1
 DISPLAY_SIZE2=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p')
 if [ "$DISPLAY_SIZE" != "$DISPLAY_SIZE2" ]; then
@@ -1751,7 +1767,7 @@ echo "--- bridges: the page asks, the phone answers"
 # The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
 # would prove the absence of a permission instead of the bridge.
 for i in 1 2 3 4 5; do
-  tap_report 'a system Allow' 'Allow|السماح' 8
+  tap_report 'a system Allow' 'Allow|السماح' 8 || true
   sleep 2
 done
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
@@ -1781,7 +1797,7 @@ fi
 adb shell screencap -p /sdcard/orion-av-prompt.png || true
 adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
 for i in $(seq 1 6); do
-  tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10
+  tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10 || true
   sleep 3
 done
 ANSWERED=no
@@ -1829,7 +1845,7 @@ if [ "$ANSWERED" != yes ]; then
 fi
 CAM=""
 if [ "$ANR" = 0 ]; then
-CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
+CAM=$(python3 "$(dirname "$0")/bridges.py" read-av) || true
 echo "  page's answer: $CAM"
 # Every verdict below reads its own field out of the answer. A camera error carrying a microphone
 # error's name is not evidence about the microphone, and the reverse: the match is scoped to
@@ -1881,7 +1897,7 @@ if [ "$MASKED" = yes ] && adb shell dumpsys window 2>/dev/null | grep -q 'GrantP
   echo "  NOT MEASURED: Android's permission dialog was still on screen when the microphone was asked for, so the microphone bridge was not measured. The app asked; what failed is this harness answering the system dialog (tap said: exit $MIC_TAP)"
   NM=1
 fi
-MIC=$(python3 "$(dirname "$0")/bridges.py" read-av)
+MIC=$(python3 "$(dirname "$0")/bridges.py" read-av) || true
 echo "  page's answer: $MIC"
 # The missing-input verdict matches the microphone's own field and the microphone's own error name.
 # Matching NotReadableError anywhere in the combined answer would let a camera error be reported as
@@ -1910,7 +1926,7 @@ python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'
 # and the anchor's download attribute never reaches the listener.
 SAVED=""
 for i in $(seq 1 10); do
-  SAVED=$(adb logcat -d -s ORION:I | grep -o 'saved [^ ]* [0-9]* bytes to content://[^ ]*' | tail -1)
+  SAVED=$(adb logcat -d -s ORION:I | grep -o 'saved [^ ]* [0-9]* bytes to content://[^ ]*' | tail -1) || true
   if [ -n "$SAVED" ]; then break; fi
   sleep 3
 done
