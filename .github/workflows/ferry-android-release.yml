@@ -184,7 +184,13 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
           test -n "$BT" || { echo "COULD-NOT-RUN: no build-tools under $ANDROID_HOME"; exit 3; }
           export PATH="$BT:$PATH"
-          bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          # FERRY installs by PackageInstaller session: Update.java opens a session and writes the APK
+          # into it, so there is no provider and there should not be one. An APK cannot show which
+          # install shape it uses, so the shape is declared here and the session write is asserted in
+          # the source this build came from.
+          grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
+            || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
+          INSTALL_PATH=session bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
 
       - name: Publish the audited file

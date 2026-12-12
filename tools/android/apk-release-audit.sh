@@ -23,7 +23,7 @@ self_test() {
   cat > "$bin/aapt2" <<'STUB'
 #!/bin/bash
 case "${CASE:-clean}" in
-  clean)  printf 'E: manifest\n  A: android.permission.INTERNET\n  A: android.permission.REQUEST_INSTALL_PACKAGES\n  E: provider (line=40)\n    A: authorities\n' ;;
+  clean|modern)  printf 'E: manifest\n  A: android.permission.INTERNET\n  A: android.permission.REQUEST_INSTALL_PACKAGES\n  E: provider (line=40)\n    A: authorities\n' ;;
   cleartext) printf 'E: manifest\n  A: usesCleartextTraffic\n  A: android.permission.INTERNET\n  A: android.permission.REQUEST_INSTALL_PACKAGES\n  E: provider\n    A: authorities\n' ;;
   nointernet) printf 'E: manifest\n  A: android.permission.REQUEST_INSTALL_PACKAGES\n  E: provider\n    A: authorities\n' ;;
   noprovider) printf 'E: manifest\n  A: android.permission.INTERNET\n  A: android.permission.REQUEST_INSTALL_PACKAGES\n' ;;
@@ -32,7 +32,12 @@ exit 0
 STUB
   cat > "$bin/apksigner" <<'STUB'
 #!/bin/bash
-echo "Signer #1 certificate SHA-256 digest: ${CERT:-aaaa}"
+if [ "${CASE:-clean}" = "modern" ]; then
+  echo "V3.0 Signer: certificate DN: CN=test"
+  echo "V3.0 Signer: certificate SHA-256 digest: ${CERT:-aaaa}"
+else
+  echo "Signer #1 certificate SHA-256 digest: ${CERT:-aaaa}"
+fi
 exit 0
 STUB
   chmod +x "$bin/aapt2" "$bin/apksigner"
@@ -47,8 +52,27 @@ STUB
   run "usesCleartextTraffic present"        1 cleartext
   run "INTERNET missing"                    1 nointernet
   run "no provider declared"                1 noprovider
+  # The other install shape: no provider in the manifest, and that is correct for a product that
+  # writes into a PackageInstaller session.
+  CASE=noprovider INSTALL_PATH=session PATH="$bin:$PATH" bash "$0" "$dir/x.apk" >"$dir/out3" 2>&1 && rc3=0 || rc3=$?
+  if [ "$rc3" = 0 ] && grep -q "needs no provider" "$dir/out3"; then
+    echo "PASS self-test: a session-based installer needs no provider and the audit says why"
+  else
+    echo "SELF-TEST FAIL: INSTALL_PATH=session with no provider exited $rc3: $(head -3 "$dir/out3" | tr '\n' ' ')"; bad=1
+  fi
   run "certificate matches the published one" 0 clean aaaa aaaa
   run "certificate differs from the published one" 1 clean bbbb aaaa
+  # The shape that broke it: the newer apksigner prints "V3.0 Signer: certificate SHA-256 digest:", and
+  # the reader matched only "Signer #1 ...". A matching certificate has to pass in that shape too.
+  run "a matching certificate in the newer apksigner shape" 0 modern aaaa aaaa
+  # And the fault is planted, not assumed: a wrong certificate in that shape must go red and must name
+  # both digests, because a check that failed on "unreadable" once will fail that way again.
+  CASE=modern CERT=bbbb PATH="$bin:$PATH" bash "$0" "$dir/x.apk" aaaa >"$dir/out2" 2>&1 && rc2=0 || rc2=$?
+  if [ "$rc2" = 1 ] && grep -q "carries bbbb" "$dir/out2" && grep -q "carry aaaa" "$dir/out2"; then
+    echo "PASS self-test: a wrong certificate in the newer shape fails and names both digests"
+  else
+    echo "SELF-TEST FAIL: the wrong-certificate case exited $rc2 and said: $(head -3 "$dir/out2" | tr '\n' ' ')"; bad=1
+  fi
   rm -rf "$dir"
   return "$bad"
 }
@@ -77,19 +101,33 @@ grep -q 'android.permission.INTERNET' "$TREE" \
 grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$TREE" \
   && echo "PASS: REQUEST_INSTALL_PACKAGES is declared" \
   || { echo "FAIL: REQUEST_INSTALL_PACKAGES is not declared, so the installer can never be started"; bad=1; }
-grep -qi 'provider' "$TREE" && grep -qi 'authorities' "$TREE" \
-  && echo "PASS: a provider is declared" \
-  || { echo "FAIL: no provider is declared, so nothing can hand the downloaded file to the installer by content URI"; bad=1; }
+# Two ways to hand a package to the installer, and this check used to know only one of them. A product
+# that downloads the file and passes a content:// URI needs a provider; a product that opens a
+# PackageInstaller session and writes the bytes into it needs no provider at all, and demanding one
+# there asks for a component that would exist only to satisfy this check. The caller declares which
+# shape its app is (INSTALL_PATH=session), and for that shape the session write is asserted in the
+# source by the caller, because an APK cannot show which one it does.
+if [ "${INSTALL_PATH:-provider}" = "session" ]; then
+  echo "PASS: this product installs by PackageInstaller session, so it needs no provider; the session write is asserted in the caller's source"
+else
+  grep -qi 'provider' "$TREE" && grep -qi 'authorities' "$TREE" \
+    && echo "PASS: a provider is declared" \
+    || { echo "FAIL: no provider is declared, so nothing can hand the downloaded file to the installer by content URI (a product that installs by PackageInstaller session declares INSTALL_PATH=session instead)"; bad=1; }
+fi
 
 echo "--- signing certificate, read from the file ---"
 apksigner verify --print-certs "$APK" 2>/dev/null | sed -n '1,6p'
-CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
+# Two shapes of apksigner output: older builds say "Signer #1 certificate SHA-256 digest: <hex>",
+# newer ones say "V3.0 Signer: certificate SHA-256 digest: <hex>". Matching only the first read nothing
+# on the newer tool, printed "unreadable" one line under the correct digest, and failed the comparison
+# against an empty string - a red on the instrument, on a file whose certificate was exactly right.
+CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1)
 echo "signer sha256: ${CERT:-unreadable}"
 if [ -n "$WANT_CERT" ]; then
   if [ "${CERT:-}" = "$WANT_CERT" ]; then
     echo "PASS: the certificate is the one published builds carry, so this installs over them"
   else
-    echo "FAIL: this certificate is not $WANT_CERT, so an install over an existing build would be refused"
+    echo "FAIL: this certificate is not the published one, so an install over an existing build would be refused: the file carries ${CERT:-unreadable}, published builds carry $WANT_CERT"
     bad=1
   fi
 fi
