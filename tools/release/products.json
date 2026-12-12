@@ -47,7 +47,8 @@
     "main.js",
     "preload.js",
     "package.json",
-    "agent-client.js"
+    "agent-client.js",
+    "updatelog.cjs"
    ],
    "web_dir": "www",
    "must_contain": {

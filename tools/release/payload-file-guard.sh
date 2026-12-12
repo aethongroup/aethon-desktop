@@ -51,3 +51,25 @@ for f in "${files[@]}"; do
   fi
   echo "ok   $f  $got"
 done
+
+# The --file list above is a declaration, and a declaration cannot catch the file a shell requires but
+# nobody remembered to name. On 2026-12-12 updatelog.cjs was added to main.js's require('./...') and
+# named in the app's own package.json build.files, while the packer's allowlist
+# (products.json desktop.files) still did not name it - so the payload carried a main.js that loads a
+# file it does not have, and the mac leg's package guard refused it. The same class hit FORGE's mac
+# lane the same evening: the file has to be named in two places and nothing said there were two.
+#
+# So the required list is derived from the payload's own main.js here, and both halves are checked:
+# that the payload carries the module at all, and that this leg staged it. A require with no
+# extension resolves to .js or .cjs; anything else is a package, not a file.
+requires="$(sed -n "s/.*require('\\.\\/\([^']*\)').*/\\1/p" "$payload/main.js" 2>/dev/null | sort -u || true)"
+[ -n "$requires" ] || { echo "FAIL: the payload's main.js carries no require('./...') line to derive from, so nothing was checked about what the shell needs"; exit 1; }
+for m in $requires; do
+  found=""
+  for cand in "$m" "$m.js" "$m.cjs" "$m/index.js"; do
+    if [ -f "$payload/$cand" ]; then found="$cand"; break; fi
+  done
+  [ -n "$found" ] || { echo "FAIL: the payload's main.js requires ./$m and the payload carries no such file - name it in products.json desktop.files so the packer stages it"; exit 1; }
+  [ -f "$dest/$found" ] || { echo "FAIL: the payload's main.js requires ./$m and this leg did not stage $found - add it to the --file list as well as to products.json"; exit 1; }
+  echo "ok   requires ./$m  ($found)"
+done
