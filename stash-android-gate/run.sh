@@ -678,9 +678,17 @@ else
         # was measuring a tap that never asked for a file, and "nothing in preferences named it" was the
         # sheet, not the queue. The format row is tapped here, the way the main flow taps it, and the
         # queue is read only after that.
-        sleep 3
-        ui upgrade-v4-sheet
-        V4_FMT=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
+        # The sheet opens with "Reading the link..." and the rows arrive when the engine has resolved them:
+        # run 49028353050 dumped it once at 3 s, read "Choose a format / Reading the link...", and reported
+        # that no format row existed. The main flow waits up to 60 s for a row; this waits 45 s, and says
+        # which reading it settled on.
+        V4_FMT=""
+        for attempt in 1 2 3 4 5 6 7 8 9; do
+          sleep 5
+          ui upgrade-v4-sheet
+          V4_FMT=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
+          [ -n "$V4_FMT" ] && { note "the published build's sheet named a format row on reading $attempt: $V4_FMT"; break; }
+        done
         if [ -z "$V4_FMT" ]; then
           note "the sheet on the published build named no format row this script can tap (texts: $(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' ' ' | cut -c1-180)), so no download was asked for"
         elif tap_text ev/ui-upgrade-v4-sheet.xml "$V4_FMT" >/dev/null 2>&1; then
