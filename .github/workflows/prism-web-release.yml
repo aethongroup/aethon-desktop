@@ -200,9 +200,12 @@ jobs:
           # 2026-12-10 on build v1685484: published 04:55:34Z, feed deployed by 04:56:31Z, pointer flipped
           # only at 05:05 - after this job ended and feed-on-release.yml dispatched the router. That loop
           # cannot be waited out, because the router is only asked once this job finishes. So ask here.
-          # The exit code is carried, not printed away. ask-router-deploy.sh exits 3 for could-not-measure, and
-          # "|| echo" turned that into a success with a line of text: a step that established nothing reported
-          # as if it had dispatched. 0 goes on, 3 stops as could-not-measure, anything else fails.
+          # The exit code is carried, and the script's own output is printed. Two things were wrong with
+          # "|| echo": it discarded the code, so a refused dispatch reported as a success with a line of text,
+          # and it never showed what the script itself said, so a refusal printed only the echo's sentence.
+          # ask-router-deploy.sh exits 0 or 1 today (0 asked or already in flight, 1 refused or nothing to
+          # ask); 3 is mapped because the fleet rule names it and the script may grow into it, but a 3 cannot
+          # come out of it today.
           ask_code=0
           ask_out=$(bash tools/release/ask-router-deploy.sh 2>&1) || ask_code=$?
           if [ -n "$ask_out" ]; then printf '%s\n' "$ask_out"; fi
