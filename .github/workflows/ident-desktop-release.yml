@@ -159,6 +159,16 @@ jobs:
           # leave a stale copy behind.
           node tools/release/updater-host-check.mjs --source sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel
 
+      - name: The NSIS hooks are defined once, with commands the pinned NSIS has
+        # Two builds went on this on 12 December: a duplicate !macro customInit ("macro named customInit already
+        # exists") and then !ifmacronotdef, which NSIS 3.0.4.1 does not have ("Invalid command"). Neither is a
+        # judgement call about the installer, so neither needs a runner to find.
+        shell: bash
+        run: |
+          set -e
+          node tools/release/nsis-macro-check.mjs --self-test
+          node tools/release/nsis-macro-check.mjs sentrix-desk-src/build
+
       - name: Build the real installer (payload)
         shell: bash
         run: |

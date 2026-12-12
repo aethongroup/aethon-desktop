@@ -83,7 +83,11 @@
 
 # A product with its own customInit inserts datumInstallerCheck from inside it; one without gets the hook
 # electron-builder calls. Both end up running the same body once.
-!ifmacronotdef customInit
+; !ifmacrodef, not !ifmacronotdef: the NSIS electron-builder pins (3.0.4.1) has no !ifmacronotdef and says
+; "Invalid command" for it, which is how run 48956210901 failed at line 86 of this file.
+!ifmacrodef customInit
+  ; the product defines its own hook and inserts datumInstallerCheck from inside it
+!else
   !macro customInit
     !insertmacro datumInstallerCheck
   !macroend
