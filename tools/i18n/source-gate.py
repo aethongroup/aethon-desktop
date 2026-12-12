@@ -43,6 +43,30 @@ EON_SYSTEM = {
 
 JS_OBJECT = re.compile(r"window\.\w+\[[^\]]*\]\s*=\s*(\{.*\})", re.S)
 
+# EON shows these and does not contain them either, for two reasons that are not drift:
+#
+#   - the shared account component (datumhq.pages.dev/datum-account.js) draws its own sign-in card
+#     inside EON's window. Its copy is translated into EON's packs so the card is in the product's
+#     language, but no literal in this tree can ask for it: the component carries the English.
+#   - the home screen EON shipped before the 1.12.21 cut drew the rest (the core panel, the status
+#     line, the first-run line). Those strings stay in the packs on purpose - a 1.12.20 build on a
+#     phone still draws them, and a rollback that lost its labels in 97 languages would be a worse
+#     outcome than a list to read. When the last 1.12.20 build is out of circulation they can go.
+# "Calls today" is the account component's counter label.
+#
+# The same shape as EON_SYSTEM above: a named set, printed with its count on every run, so the gate
+# can tell "we know where this comes from" from "nobody has looked".
+EON_SHOWN_ELSEWHERE = {
+    'Continue with GitHub', 'Continue with Google', 'Continue with email', 'Welcome back',
+    'One account for every DATUM app. Optional.',
+    'You enter your password on the secure DATUM page, never inside this app.',
+    'Calls today',
+    'ATTENTION', 'Core status', 'DIGITAL ENTITY CORE', 'Live intelligence feed', 'NONE ACTIVE',
+    'Nothing yet. Create your first EON.', 'OPTIMAL', 'SYSTEM STATUS', 'System monitor',
+    'device only', 'not built',
+}
+
+
 # product -> how to check it
 PRODUCTS = {
     'LUCID':  {'packs': 'lucid-web/i18n', 'source': 'lucid-web/i18n-src.json', 'js': True},
@@ -160,8 +184,11 @@ def check(name, spec, known, strict):
     if spec.get('app_literals'):
         blob = norm(app_text(spec['app']))
         system = sorted(k for k in kc if k in EON_SYSTEM)
-        missing = sorted((k, kc[k]) for k in kc if k not in EON_SYSTEM and norm(k) not in blob)
+        elsewhere = sorted(k for k in kc if k in EON_SHOWN_ELSEWHERE)
+        missing = sorted((k, kc[k]) for k in kc if k not in EON_SYSTEM and k not in EON_SHOWN_ELSEWHERE and norm(k) not in blob)
         print('%-7s system strings, not counted : %d of %d named' % (name, len(system), len(EON_SYSTEM)))
+        print('%-7s shown by the account component or the previous home screen, not counted : %d of %d named'
+              % (name, len(elsewhere), len(EON_SHOWN_ELSEWHERE)))
         unused = []
         basis = 'app literals in %s' % spec['app']
     else:
