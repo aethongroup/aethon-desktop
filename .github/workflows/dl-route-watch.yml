@@ -195,6 +195,19 @@ jobs:
               *) printf '%s' "$1" ;;
             esac
           }
+          # The case that made this wrong, kept as a case. A green has to be impossible from a
+          # comparison that stopped looking: if tagfile ever stops reducing a github release URL and
+          # our /gh door to the same tag and file, this refuses before a single route is asked.
+          tagfile_selftest() {
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.38/FORGE-Setup.exe')" = 'forge-desktop-v1.0.38/FORGE-Setup.exe' ] || return 1
+            [ "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" = 'forge-desktop-v1.0.38/FORGE-Setup.exe' ] || return 1
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.38/FORGE-Setup.exe')" = "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" ] || return 1
+            [ "$(tagfile 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-desktop-v1.0.39/FORGE-Setup.exe')" != "$(tagfile 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/forge-desktop-v1.0.38/FORGE-Setup.exe')" ] || return 1
+            [ "$(tagfile 'https://example.invalid/nothing')" = 'https://example.invalid/nothing' ] || return 1
+          }
+          tagfile_selftest || { echo "FAIL: the tag/file comparison cannot tell that a github release URL and our own /gh door name the same build (or cannot tell two different builds apart), so every route would be judged on its host"; exit 1; }
+          echo "tag/file comparison self-test: a github release URL and our /gh door reduce to the same tag and file, a different tag does not, and a URL that is neither keeps its own shape"
+
           check_route() {
             path="$1"; want="$2"
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")

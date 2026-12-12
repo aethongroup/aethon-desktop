@@ -84,20 +84,27 @@ permissions:
 # no _redirects, and every download route answered 200 with the page). Serialising is enough; none of
 # them needs to cancel another, because each one deploys what the releases say at its own start.
 concurrency:
-  # Supersede, do not queue. This workflow only reads the release list and writes a page: run N-1 is
-  # obsolete the moment run N is created, because the feed only grows. On 2026-12-12 a release wave
-  # stacked three runs of it and a route the EON lane needed waited behind two that were already
-  # superseded - the newest generation was the only one worth deploying.
+  # Queue behind the run that is executing. This is the opposite of what stood here, and the reason is a
+  # measurement, not a preference.
   #
-  # The measurement that made this per-run was a group WITHOUT cancel-in-progress: GitHub keeps one
-  # pending run per group and a third arrival cancels that pending one, which is how four runs were
-  # recorded `cancelled` with no job ever assigned (2026-12-10). Cancelling the in-progress run is a
-  # different mechanism and the intended one here: the arrival supersedes, the newest deploys.
+  # What stood here: "supersede, do not queue", because run N-1 is obsolete the moment run N exists. That
+  # reasoning holds for a pending run and fails for a running one, and GitHub applies cancel-in-progress
+  # to the running one. Measured 2026-12-12 between 14:00Z and 14:17Z: nine runs of this workflow, zero
+  # failures, eight cancelled, one queued - and the document at /version had not regenerated for over
+  # half an hour while generations kept being asked for and killed. A count of zero failures that comes
+  # from nothing reaching a failing step is not a healthy pipeline, it is a pipeline that never finishes.
   #
-  # This workflow publishes no release asset - it only reads the release list - so a cancel cannot cut a
-  # publish in half. A workflow that does publish must not copy this.
+  # With false, GitHub finishes the run it started, keeps one pending arrival, and a third arrival
+  # cancels that pending one - the 2026-12-10 shape, which is the correct one: a superseded pending run
+  # costs nothing, a killed running one costs the generation. The queue may grow; a feed that regenerates
+  # late beats a feed that never regenerates.
+  #
+  # This file publishes no release asset, so nothing is cut in half by letting it finish. The workflow
+  # gates lane owns the concurrency conventions in this repository: this setting is deliberate and must
+  # not be merged back to true - if a later change wants cancellation here, it has to answer the
+  # measurement above.
   group: datum-dl-feed
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
