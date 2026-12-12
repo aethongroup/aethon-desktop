@@ -20,7 +20,12 @@
 set -uo pipefail
 # Where the script stopped, if it stops without saying why: run 49027207646 died 3.6 s after tapping the
 # language chip with no message at all, so the next reader gets the line number and the status.
-trap 'rc=$?; [ "$rc" -eq 0 ] || echo "=== lang-shots stopped at line $LINENO with status $rc"' EXIT
+# LINENO inside an EXIT trap is the trap's own line, which is why the first version of this printed
+# "line 1". BASH_COMMAND names the command that was running, which is the fact worth having.
+trap 'rc=$?; [ "$rc" -eq 0 ] || echo "=== lang-shots stopped with status $rc; last command: ${BASH_COMMAND:-unknown}"' EXIT
+# LANG_SHOTS_TRACE=1 turns on the shell trace, so a run that dies with no message names the command it
+# died on. Off by default: the frames are the evidence, and a trace of every adb call buries them.
+[ "${LANG_SHOTS_TRACE:-0}" = "1" ] && set -x
 
 APK=${1:-android/app/build/outputs/apk/debug/app-debug.apk}
 OUT=${OUT:-ev}
@@ -123,6 +128,7 @@ launch
 land
 app_in_front || exit 2
 shot 01-title-en || exit 2
+dump 01-title-en >/dev/null 2>&1 || true
 EN_LANG=$(grep -o 'text="[^"]*"' "$OUT/ui-01-title-en.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'english|العربية' | head -1)
 say "the control reads \"${EN_LANG:-not found}\" in the first frame"
 
