@@ -1742,7 +1742,12 @@ function fillLangSelect() {
     /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
        A stored choice is the person overriding the device and it wins until they say otherwise; this
        row is how they say otherwise. */
-    const autoOpt = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>';
+    /* Through the packs, not through a language test in the build. The inline branch here was the only
+       place this string existed in English and Arabic and nowhere else, so a kn-IN or ha-NG reader got
+       English and the record did not know the key existed - a build carrying strings the record cannot
+       see is a build that cannot be checked. The Arabic that branch produced is in the ar packs now,
+       so nothing an Arabic reader sees changes. */
+    const autoOpt = '<option value="auto">' + t('Follow the phone') + '</option>';
   sl.innerHTML = autoOpt + html;
   /* The same list, in the sidebar footer. Built here so the two controls cannot drift: one list, one
      set of packs, one promise. */

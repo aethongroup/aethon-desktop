@@ -34,6 +34,7 @@ window.LUCIDTR["ar-SA"] = {
  "Data": "البيانات",
  "About Lucid": "عن LUCID",
  "Interface language": "لغة الواجهة",
+ "Follow the phone": "اتبع لغة الهاتف",
  "Lucid reply language (98 languages)": "لغة ردود Lucid (98 لغة)",
  "Auto": "تلقائي",
  "Changes Lucid's replies only. The interface stays in the language above.": "يغيّر ردود Lucid فقط. تبقى الواجهة بلغة الخيار أعلاه.",
