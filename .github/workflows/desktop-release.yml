@@ -178,6 +178,7 @@ env:
   ALLOW_MISSING: ${{ inputs.allow_missing }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
+  SOURCE_REF: ${{ inputs.source_ref }}
   VERSION_ORDER_FILE: ${{ inputs.version_order_file }}
   VERSION_ORDER_FAMILY: ${{ inputs.version_order_family }}
 
@@ -215,11 +216,25 @@ jobs:
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          # What the tree must match is the commit this build was told to use, not the commit the
+          # dispatch came from: a product whose tree lives on its own branch passes source_ref, and
+          # the run's own SHA is then the caller's branch. On 2026-12-13 this check failed FERRY's
+          # desktop release after the ref input was added, because the tree was right and the
+          # comparison was against the wrong commit.
+          # The commit this build was told to use: the tip of the product's branch when the caller
+          # named one, otherwise the commit the run was created for. Asked of the remote rather than
+          # assumed, so the check still proves something instead of comparing the tree to itself.
+          if [ -n "${SOURCE_REF:-}" ]; then
+            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+          else
+            WANT_SHA="$GITHUB_SHA"
+          fi
+          if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $HEAD_SHA, which is the commit this build was told to use"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
@@ -409,11 +424,25 @@ jobs:
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          # What the tree must match is the commit this build was told to use, not the commit the
+          # dispatch came from: a product whose tree lives on its own branch passes source_ref, and
+          # the run's own SHA is then the caller's branch. On 2026-12-13 this check failed FERRY's
+          # desktop release after the ref input was added, because the tree was right and the
+          # comparison was against the wrong commit.
+          # The commit this build was told to use: the tip of the product's branch when the caller
+          # named one, otherwise the commit the run was created for. Asked of the remote rather than
+          # assumed, so the check still proves something instead of comparing the tree to itself.
+          if [ -n "${SOURCE_REF:-}" ]; then
+            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+          else
+            WANT_SHA="$GITHUB_SHA"
+          fi
+          if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $HEAD_SHA, which is the commit this build was told to use"
       - name: The machine this installer is built on is the pinned one
         shell: bash
         run: |
@@ -630,11 +659,25 @@ jobs:
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          # What the tree must match is the commit this build was told to use, not the commit the
+          # dispatch came from: a product whose tree lives on its own branch passes source_ref, and
+          # the run's own SHA is then the caller's branch. On 2026-12-13 this check failed FERRY's
+          # desktop release after the ref input was added, because the tree was right and the
+          # comparison was against the wrong commit.
+          # The commit this build was told to use: the tip of the product's branch when the caller
+          # named one, otherwise the commit the run was created for. Asked of the remote rather than
+          # assumed, so the check still proves something instead of comparing the tree to itself.
+          if [ -n "${SOURCE_REF:-}" ]; then
+            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+          else
+            WANT_SHA="$GITHUB_SHA"
+          fi
+          if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $HEAD_SHA, which is the commit this build was told to use"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
@@ -838,11 +881,25 @@ jobs:
         shell: bash
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          # What the tree must match is the commit this build was told to use, not the commit the
+          # dispatch came from: a product whose tree lives on its own branch passes source_ref, and
+          # the run's own SHA is then the caller's branch. On 2026-12-13 this check failed FERRY's
+          # desktop release after the ref input was added, because the tree was right and the
+          # comparison was against the wrong commit.
+          # The commit this build was told to use: the tip of the product's branch when the caller
+          # named one, otherwise the commit the run was created for. Asked of the remote rather than
+          # assumed, so the check still proves something instead of comparing the tree to itself.
+          if [ -n "${SOURCE_REF:-}" ]; then
+            WANT_SHA=$(git ls-remote origin "refs/heads/$SOURCE_REF" | awk '{print $1}')
+            test -n "$WANT_SHA" || { echo "FAIL: no branch $SOURCE_REF on origin, so the tree cannot be checked against it"; exit 1; }
+          else
+            WANT_SHA="$GITHUB_SHA"
+          fi
+          if [ "$HEAD_SHA" != "$WANT_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this build was told to use $WANT_SHA"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $HEAD_SHA, which is the commit this build was told to use"
       # Every leg has uploaded what it built by the time this job starts, and no leg made a release.
       # This is the only place a release is created, so a release either does not exist or carries all
       # three platforms: the half-made draft that a cancelled run used to leave behind cannot be made.
