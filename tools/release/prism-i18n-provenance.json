@@ -4597,6 +4597,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "cs": {
@@ -7859,6 +7865,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "es": {
@@ -9432,6 +9444,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "fa": {
@@ -11301,6 +11319,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "ga": {
@@ -11789,6 +11813,12 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"How to Drink a Beer\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "gl": {
@@ -13903,6 +13933,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "he": {
@@ -16736,6 +16772,12 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can’t check the news.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "id": {
@@ -19813,6 +19855,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "kk": {
@@ -22462,6 +22510,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "ky": {
@@ -23165,6 +23219,12 @@
    "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-12",
    "back_translation_note": "back-translation attempted 2026-12-12 and not made: the translation worker did not answer (model_error)"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "la": {
@@ -23814,6 +23874,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "lb": {
@@ -24802,6 +24868,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "lt": {
@@ -27131,6 +27203,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "mn": {
@@ -29237,6 +29315,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "my": {
@@ -29762,6 +29846,12 @@
    "back_translation": "PRISM will ask when permission is required in a feature. The following situation is as described at the moment.",
    "back_translation_model": "@cf/meta/m2m100-1.2b",
    "back_translation_at": "2026-12-12"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "ne": {
@@ -31882,6 +31972,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "pa": {
@@ -35387,6 +35483,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "sd": {
@@ -37862,6 +37964,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "sn": {
@@ -38516,6 +38624,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "so": {
@@ -41532,6 +41646,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "te": {
@@ -42124,6 +42244,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "tg": {
@@ -42700,6 +42826,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "th": {
@@ -47318,6 +47450,12 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "fallback",
+   "reason": "the translation worker refused this cell on 2026-12-12 (untranslated_fragment or model_error, per the fill's own report); English shown until a route answers",
+   "note": "recorded as a declared fallback so the pack says what it is rather than carrying an undeclared English value",
+   "stamped_at": "2026-12-12"
   }
  },
  "yo": {
