@@ -18,6 +18,10 @@
 // --check verifies the tree is already stamped and exits non-zero instead of
 // repairing it, so a build can fail rather than silently rewrite.
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname } from "node:path";
+const HERE = dirname(fileURLToPath(import.meta.url));
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -61,11 +65,27 @@ const check = args.includes("--check");
 const buildArg = args.indexOf("--build");
 let build = process.env.EON_BUILD || "";
 if (buildArg !== -1 && args[buildArg + 1]) build = args[buildArg + 1];
+/* No --build means the site tree, and the site's build id is the tree's own bytes rather than the app
+   version. It was a typed number ("0.91") until 12 Dec 2026, which made cache invalidation depend on
+   somebody remembering to change it in three files. The derivation is tools/release/build-id.py - the
+   same definition every other product uses - so the site and the payload cannot disagree about what
+   the build is. An APK still passes --build and keeps its own <version>+<hash8> identity, which the
+   note below calls the one stamp allowed to differ from the site. */
+const siteMode = !build && buildArg === -1 && !process.env.EON_BUILD;
 if (!build) {
-  try {
-    build = JSON.parse(readFileSync("eon-android-src/package.json", "utf8")).version || "";
-  } catch {
-    build = "";
+  if (siteMode) {
+    const derived = execFileSync("python3", [join(HERE, "release", "build-id.py"), "eon", "--from-tree", ROOT], { encoding: "utf8" }).trim();
+    if (!/^v[0-9a-z]+$/.test(derived)) {
+      console.error(`sync-builds: the derivation answered "${derived}", which is not an id - an unmeasured build and a build id must not look the same`);
+      process.exit(3);
+    }
+    build = derived;
+  } else {
+    try {
+      build = JSON.parse(readFileSync("eon-android-src/package.json", "utf8")).version || "";
+    } catch {
+      build = "";
+    }
   }
 }
 if (!build) build = "0.0.0";
@@ -127,7 +147,7 @@ if (!currentPrecache) {
 // recomputed from the packaged tree can never equal the one the payload already carries.
 const payloadVersion = JSON.parse(readFileSync(join(ROOT, "version.json"), "utf8"));
 const cacheName = payloadVersion.cache || "";
-if (!/^eon-[0-9.]+-[0-9a-f]{8}$/.test(cacheName)) {
+if (!/^(?:eon-[0-9.]+-[0-9a-f]{8}|eon-v[0-9a-z]+)$/.test(cacheName)) {
   problems.push(`version.json names no usable cache ('${cacheName}'), so the worker cannot be named for its payload`);
 }
 const cacheRe = /var CACHE = '[^']*';/;
@@ -136,7 +156,9 @@ if (!currentCache) problems.push("sw.js has no var CACHE");
 else if (cacheName && currentCache[0] !== `var CACHE = '${cacheName}';`) problems.push(`sw.js cache name is ${currentCache[0]}, the payload's own is '${cacheName}'`);
 
 // 4. the build identity in the page
-const buildId = `${build}+${nameHash}`;
+/* The site names its build with the id alone: the id already covers the bytes, so appending a second
+   hash of the same bytes would be two names for one fact. The APK keeps <version>+<hash8>. */
+const buildId = siteMode ? build : `${build}+${nameHash}`;
 const metaLine = `<meta name="build" content="${buildId}">`;
 const metaFound = stamped.match(metaRe);
 if (!metaFound) {

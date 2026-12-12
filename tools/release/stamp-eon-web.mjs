@@ -31,7 +31,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
 const argv = process.argv.slice(2);
 const opt = (name, def = null) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : def; };
-const tree = opt('--tree', join(repo, 'eon-web'));
+/* eon-android-src/www, because that is the tree aethon-eon.pages.dev serves: on 12 Dec the live eon.css
+   was byte-identical to that tree's and eon-web still lacked the two-looks feature the host has. eon-web
+   is a reconstruction that stopped being the served tree; stamping it changed nothing a person sees. */
+const tree = opt('--tree', join(repo, 'eon-android-src', 'www'));
 
 const CARRIERS = {
   page: { file: 'index.html', read: (t) => { const m = t.match(/<meta\s+name="build"\s+content="([^"]*)"/); return m ? m[1] : null; },
@@ -83,7 +86,7 @@ function stamp(dir, { check = false } = {}) {
 
 function selftest() {
   const work = mkdtempSync(join(tmpdir(), 'eon-stamp-'));
-  const copy = join(work, 'eon-web');
+  const copy = join(work, 'www');
   mkdirSync(copy, { recursive: true });
   const wanted = ['index.html', 'sw.js', 'version.json', 'eon.js', 'eon.css'];
   for (const f of wanted) writeFileSync(join(copy, f), readFileSync(join(tree, f)));

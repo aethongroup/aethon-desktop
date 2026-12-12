@@ -43,6 +43,10 @@ export const TREES = {
   // eon-<typed build>-<fingerprint>, the new one is eon-<id> with the id carrying the fingerprint itself.
   // cacheBuild reads the old shape; a remainder that is already an id is taken as it is, so the commit
   // that stamps the tree does not turn this check red on the way through.
+  // EON's served tree. Both cache shapes are read: the old eon-<typed build>-<fingerprint> and the
+  // content id eon-<id> that replaced it, so the commit that re-stamps does not turn this red.
+  'eon-android-src/www': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json' },
+  // The reconstruction, kept until its readers are moved: it is not the served tree.
   'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json' },
 };
 
