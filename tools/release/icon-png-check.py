@@ -39,7 +39,7 @@ def main(argv):
         head = f.read(24)
     if head[:8] != PNG_MAGIC:
         print(
-            f"FAIL [icon-png]: {path} is not a PNG. The macOS icon has to be a PNG at {MIN} or larger - "
+            f"FAIL [icon-png]: {path} is not a PNG. The build icon has to be a PNG at {MIN} or larger - "
             "electron-builder refuses anything else and the build dies with 'must be at least 512x512'. "
             "Pass a PNG at 1024: every leg builds from it and the .ico is derived, not supplied."
         )
