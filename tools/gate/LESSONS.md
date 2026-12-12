@@ -55,3 +55,32 @@ the pack fails. Write the file, pack, publish, read the assets back, and only th
 
 Every refusal needs a case that fires it, and at least one control that shows the check can also pass - a
 case that fails on everything is a wall, not a comparison.
+
+## A grep's exit status is a command, not a query (2026-12-12)
+
+A counting grep kills the step before the step reaches its verdict: `n=$(grep -c x f)` under `set -e`,
+or `grep -q x f` in a pipeline under `set -o pipefail`, exits with grep's status (1 when it matched
+nothing). The count is never printed. What people read is a red step, and the words of the failure
+belong to grep, not to the thing being checked.
+
+`node tools/gate/grep-status.mjs .github/workflows/*.yml` reads every `run:` block per step and puts
+each grep in one class: `branch` (the status is a condition - `if`, `while`, `!`, `&&`, or an explicit
+`|| { echo FAIL; exit 1; }`), `discarded` (`|| true`, `|| :`), `substituted` (the output is used and the
+status is not the step's), `captured` (an assignment carries grep's status), `piped` (fatal only under
+pipefail), `bare` (nothing consumes it). It exits 3 when it cannot read a step, 1 when a candidate can
+end its step early, 0 when nothing here can.
+
+**The finding, stated as a number I can stand behind and no more.** On the tree of 2026-12-12 it read
+652 grep calls in 428 steps: 284 branch, 93 discarded, 84 substituted, 138 piped, 53 bare, and 51 rows
+where the parser says the status could end the step before any comparison. Those 51 are *candidates*,
+not defects: each one needs its step read to know whether a zero-match is a real failure or the
+intended refusal. `done < <(grep -v '^#' "$MANIFEST")` is flagged and is harmless; a bare
+`grep -E "versionCode $VCODE|..." "$G"` used as a stamp check is the real shape of the bug.
+
+Why there is no single total: the first pass of this parser said 357 of 653, and every one of those
+extra rows was the parser's own blindness - a `|| true` on the continuation line, `|| { echo FAIL; exit
+1; }` read as a leak, `echo "$(grep -vc ...)"` read as a bare command. A count from a reader that
+cannot see those three shapes is worth less than no count. Add a class before you add a number.
+
+Most of the remaining rows sit outside this lane's tree (cortex, eon, forge, prism, orion, almahdy,
+appgallery). Report them; do not edit another lane's workflow to change its outcome.
