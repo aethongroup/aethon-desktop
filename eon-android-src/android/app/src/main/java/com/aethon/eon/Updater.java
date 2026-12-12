@@ -41,6 +41,31 @@ final class Updater {
     // sha256. Asking for the row directly is the whole lookup - there is no tree to walk.
     private static final String VERSIONS = "https://aethon-dl.aethongroup.workers.dev/version/eon/android";
 
+    /**
+     * The address the check asks, which a proof may point elsewhere.
+     *
+     * The production row is a constant above. A proof needs the app to find a newer version while it is not the
+     * newest build - and the newest build is the one the router serves - so the address is overridable from a file
+     * inside the app's own external files directory. Only this app and adb can write there: it is not a setting, it
+     * is a seam a harness uses, and with no file present the production address is the only one ever asked.
+     */
+    private static String versionsUrl(Context ctx) {
+        try {
+            java.io.File f = new java.io.File(ctx.getExternalFilesDir(null), "feed-base.txt");
+            if (f.isFile() && f.length() > 0 && f.length() < 512) {
+                String base = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
+                if (base.startsWith("http://") || base.startsWith("https://")) {
+                    if (!base.endsWith("/")) base = base + "/";
+                    Log.i(TAG, "feed base overridden for this run: " + base);
+                    return base + "version/eon/android";
+                }
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "feed base override unreadable, using production: " + t);
+        }
+        return VERSIONS;
+    }
+
     // One update at a time, and the state the page polls. Static because the page's calls and the
     // download receiver arrive on different threads and different moments of the same process.
     private static volatile String state = "idle";
@@ -79,8 +104,9 @@ final class Updater {
         if ("downloading".equals(state)) return "{\"ok\":true,\"available\":false,\"state\":\"downloading\"}";
         state = "checking";
         try {
-            Log.i(TAG, "release list: " + VERSIONS);
-            HttpURLConnection c = (HttpURLConnection) new URL(VERSIONS).openConnection();
+            final String feedUrl = versionsUrl(act);
+            Log.i(TAG, "release list: " + feedUrl);
+            HttpURLConnection c = (HttpURLConnection) new URL(feedUrl).openConnection();
             c.setRequestProperty("Accept", "application/json");
             c.setRequestProperty("User-Agent", "EON-Android/" + installedVersion(act));
             c.setConnectTimeout(15000);

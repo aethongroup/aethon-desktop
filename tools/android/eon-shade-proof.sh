@@ -112,6 +112,11 @@ done
 [ "$FOUND" = 1 ] || couldnot "card-action" "no update action appeared on screen within 20 s, so no download was started and the shade question was never put to the app"
 
 # The download is running now. Pull the shade and photograph it while it is.
+# What this proves and what it does not: the app found a newer version, offered it and downloaded a real file over
+# real HTTP while we watched the shade. It does NOT prove an upgrade completed - the feed names a version newer
+# than the APK it serves, so the installer's own version check will refuse it. That is deliberate: the assertion
+# here is the notification shade during a download, and the genuine upgrade path belongs to a cut where the
+# offered build is actually newer.
 sleep 3
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
 sleep 2
