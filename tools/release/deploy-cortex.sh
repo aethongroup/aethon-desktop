@@ -68,6 +68,13 @@ open(sys.argv[1], 'w').write(json.dumps(d, indent=2) + '\n')
 print('   build.json:', json.dumps(d))
 PYSTAMP
 
+# Refuse to publish a build older than the one the site is already serving. Here, and not in the workflow,
+# because this is where the stamp exists: the workflow has no build.json to compare until the script writes
+# it, and a guard that runs before its own input exists can only refuse. The comparison is against the live
+# site's own build.json, which now carries a real commit and a real stamp.
+node "$(dirname "$0")/refuse-backwards-deploy.mjs" "$OUT" --live "$BASE/build.json" \
+  || fail "the deploy guard refused this build - its own sentence is above, and nothing was deployed"
+
 echo "== 3/8 deploy the static build with its Functions"
 ( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
 
