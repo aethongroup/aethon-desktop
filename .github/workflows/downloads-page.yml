@@ -425,6 +425,38 @@ jobs:
           grep -q 'aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
           python3 tools/release/check-download-links.py downloads
 
+      - name: The feed URL rule, proved on planted shapes before it judges a real one
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          # Three shapes are allowed and all three are ours. The DATUM Pages host is not an exception to the
+          # rule, it is the reason for it: datum-dl.pages.dev is the branded host, and a public link that
+          # reads as the company's name beats a worker subdomain carrying the old one - the owner has said so
+          # plainly. The Worker's /gh/ route stays for the bytes an updater fetches, and a github.com release
+          # asset stays because the generator names the asset so an updater costs no Worker bytes.
+          PAGES = os.environ.get('SITE', '').rstrip('/') + '/gh/'
+          OURS = os.environ['DL_WORKER_HOST'].rstrip('/') + '/gh/'
+          ASSET = 'https://github.com/'
+          def ok(url):
+              return url.startswith(OURS) or (PAGES != '/gh/' and url.startswith(PAGES)) or (
+                  url.startswith(ASSET) and '/releases/download/' in url)
+          cases = [
+              (OURS + 'aethongroup/aethon-desktop/eon-android-v1.12.16/EON-Android-1.12.16.apk', True, 'the Worker /gh route'),
+              (PAGES + 'aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.exe', True, 'the DATUM Pages /gh route'),
+              (ASSET + 'aethongroup/aethon-desktop/releases/download/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.exe', True, 'a github.com release asset'),
+              ('https://example.invalid/gh/aethongroup/aethon-desktop/x/y.exe', False, 'a host that is not ours'),
+              ('https://datum-dl.pages.dev/downloads/', False, 'our host without the /gh route'),
+              (ASSET + 'aethongroup/aethon-desktop', False, 'github.com without a release asset'),
+          ]
+          bad = 0
+          for url, want, why in cases:
+              got = ok(url)
+              print(('PASS' if got == want else 'FAIL') + ': ' + why + ' -> ' + ('allowed' if got else 'refused'))
+              bad += (got != want)
+          raise SystemExit(1 if bad else 0)
+          PY
+
       - name: The feeds are JSON and name a real asset
         run: |
           set -euo pipefail
@@ -441,8 +473,10 @@ jobs:
               # not a loosening - the generator names the asset so an updater costs no Worker bytes,
               # and the tag and file still have to be this row's.
               OURS = '${{ vars.DL_WORKER_HOST }}/gh/'
+              PAGES = os.environ.get('SITE', '').rstrip('/') + '/gh/'
               ASSET = 'https://github.com/'
-              ok = url.startswith(OURS) or (url.startswith(ASSET) and '/releases/download/' in url)
+              ok = (url.startswith(OURS) or (PAGES != '/gh/' and url.startswith(PAGES))
+                    or (url.startswith(ASSET) and '/releases/download/' in url))
               assert ok, 'bad url for %s: %s' % (plat, url)
               f=v.get('file')
               assert f, 'no file for ' + plat
