@@ -173,6 +173,46 @@ jobs:
           test "$GOT" = "$B" || { echo "FAIL: the tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "this deploy is $B" 
 
+      - name: The version this tree advertises is not behind what the site already serves
+        # tools/release/stamp-build.mjs preserves the version it finds in the tree, and a tree can be behind the
+        # site it deploys to: on 12 Dec lucid-web/version.json said 1.10.17 while the site served 1.10.18, so
+        # anyone running the stamper would have written the advertised version backwards. A refusal that
+        # depends on a person quoting a flag correctly is a refusal that will not happen, so the deploy reads
+        # what the site serves itself, refuses when the tree is behind it, and hands the value to the rest of
+        # the job as SERVED_VERSION so a stamper run inside this job cannot miss it.
+        run: |
+          set -uo pipefail
+          SERVED=$(curl -sS --max-time 20 https://lucid-aethon.pages.dev/version.json 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          if [ -z "$SERVED" ]; then
+            echo "COULD-NOT-RUN: the live /version.json could not be read, so this tree's version was not compared with what the site serves"
+            exit 3
+          fi
+          TREE=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          if [ -z "$TREE" ]; then
+            echo "COULD-NOT-RUN: lucid-web/version.json carries no version, so there is nothing to compare with the served $SERVED"
+            exit 3
+          fi
+          # ${GITHUB_ENV:-/dev/null}: the runner always sets it, and a harness that runs this body outside a
+          # runner does not. Dying on an unset variable there would be a green step's opposite for a reason
+          # that has nothing to do with the version.
+          echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          python3 - "$TREE" "$SERVED" <<'PY'
+          import sys
+          tree, served = sys.argv[1], sys.argv[2]
+          def parts(v):
+              p = v.split('.')
+              return None if len(p) != 3 or not all(x.isdigit() for x in p) else tuple(int(x) for x in p)
+          t, s = parts(tree), parts(served)
+          if t is None or s is None:
+              print(f"COULD-NOT-RUN: this tree says {tree!r} and the site says {served!r}; one of them is not x.y.z, so they were not compared")
+              sys.exit(3)
+          if t < s:
+              print(f"FAIL: this tree advertises {tree} and the site already serves {served}. Deploying it would move the advertised version backwards. Put {served} in lucid-web/version.json and lucid-desk-src/package.json first, then deploy.")
+              sys.exit(1)
+          print(f"this tree advertises {tree} and the site serves {served}; not behind it")
+          PY
+
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a
         # null row: the site could only answer "which build" and never "which version". The number comes
