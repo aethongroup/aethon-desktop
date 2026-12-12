@@ -590,6 +590,13 @@
       };
       var named = document.querySelectorAll('[data-row]');
       for (var i = 0; i < named.length; i++) add(named[i].getAttribute('data-row'), named[i]);
+      // The two controls that open the phone's pickers. They were the last things on the page the
+      // gate still pressed by a coordinate read off an old frame, and on 2026-12-12 that coordinate
+      // was "Choose files": the run drove the file picker, waited for a Download row the file picker
+      // never has, and called a live screen a stall for three runs. A control the page can name is a
+      // control the gate can press.
+      add('files', document.getElementById('btnFiles'));
+      add('folder', document.getElementById('btnFolder'));
       add('settings', document.getElementById('btnSettings'));
       add('access', document.getElementById('btnPerm'));
       add('lang', document.getElementById('btnLang'));

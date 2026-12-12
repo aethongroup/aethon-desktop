@@ -521,8 +521,14 @@ adb shell dumpsys window | grep -a mCurrentFocus > "$EV/folder-focus.txt" 2>&1 |
 cat "$EV/folder-focus.txt"
 grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the folder test would press the launcher"
 
-# the folder button, from the frame taken above
-adb shell input tap 465 613
+# The folder button, by the name the page reports for it. This was the last control in the gate
+# still pressed by a coordinate read off an earlier frame, and on 2026-12-12 that coordinate landed
+# on "Choose files": the run drove the file picker, looked for a Download row the file picker never
+# has, and reported a live screen as a stalled one three runs running. A position read off a frame
+# is evidence about that frame, not about the screen in front of you.
+if ! tap_named folder; then
+  bad "the page did not report the folder control, so the folder picker was never opened"
+fi
 sleep 5
 shot folder-picker-open
 sleep 8
@@ -617,7 +623,43 @@ else
     } > "$EV/folder-stuck-cause.txt" 2>&1 || true
     head -30 "$EV/folder-stuck-cause.txt"
   }
-  if tap_text "download" 6; then
+  # Which picker is in front. A folder picker offers "Use this folder" and its roots include
+  # Download; a file picker shows RECENT FILES and type chips and has no folder rows at all, so a
+  # wait for one is a wait for something that cannot appear. Told apart here, before anything is
+  # pressed, so a wrong control is a red about the wiring rather than a "stall" about the emulator.
+  picker_kind() {
+    local i
+    for i in 1 2 3 4 5 6; do
+      adb shell rm -f /sdcard/ui2.xml >/dev/null 2>&1 || true
+      adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+      rm -f "$EV/ui-kind.xml"
+      adb pull /sdcard/ui2.xml "$EV/ui-kind.xml" >/dev/null 2>&1 || true
+      [ -s "$EV/ui-kind.xml" ] || { sleep 1; continue; }
+      if grep -qi "use this folder" "$EV/ui-kind.xml"; then echo "tree"; return 0; fi
+      if grep -qi "recent files" "$EV/ui-kind.xml"; then echo "files"; return 0; fi
+      sleep 1
+    done
+    echo "unknown"
+  }
+  KIND=$(picker_kind)
+  echo "the picker the folder control opened: $KIND"
+  if [ "$KIND" = "files" ]; then
+    shot folder-picker-wrong-kind
+    bad "the folder control opened the file picker, not the folder picker: it has no folder rows, so nothing downstream was measured"
+    printf '%s\n' "FAIL - the folder control opened the file picker (RECENT FILES), not the folder picker" > "$EV/folder-verdict.txt"
+    adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+    KIND=abort
+  fi
+  if [ "$KIND" = "unknown" ]; then
+    unmeasured "the picker in front could not be identified, so the folder picker specifically was not measured"
+    printf '%s\n' "NOT MEASURED - the folder picker specifically was not measured: the picker in front could not be identified" > "$EV/folder-verdict.txt"
+    adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+  fi
+  if [ "$KIND" = "tree" ] && tap_text "download" 6; then
     shot folder-picker-downloads
     if tap_text "ferry-gate" 8; then
       shot folder-picker-inside
@@ -648,18 +690,18 @@ else
       sleep 3
       shot folder-picker-stuck
       stuck_cause
-      echo "NOT MEASURED: the picker opened and the press on Download changed nothing on screen or in the tree."
+      unmeasured "the folder picker specifically was not measured: the press on Download changed nothing on screen or in the tree"
       echo "Whether the picker ignored it or this emulator stopped painting cannot be told apart from here."
       printf '%s\n' "NOT MEASURED - the picker opened but the press on Download changed nothing on screen or in the accessibility tree; cause captured in folder-stuck-cause.txt" > "$EV/folder-verdict.txt"
       adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
       adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
       sleep 2
     fi
-  else
+  elif [ "$KIND" != "abort" ]; then
     sleep 3
     shot folder-picker-stuck
     stuck_cause
-    echo "NOT MEASURED: Download never appeared in the picker's tree on this run."
+    unmeasured "the folder picker specifically was not measured: Download never appeared in its tree on this run"
     printf '%s\n' "NOT MEASURED - Download never appeared in the picker's accessibility tree; cause captured in folder-stuck-cause.txt" > "$EV/folder-verdict.txt"
     adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
