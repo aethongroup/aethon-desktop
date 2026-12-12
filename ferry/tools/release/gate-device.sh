@@ -332,6 +332,20 @@ adb shell input tap 360 890
 sleep 3
 shot set-backup
 cmp -s "$EV/set-open.png" "$EV/set-backup.png" && bad "the backup row opened nothing" || echo "the backup row opened save/restore"
+# and the two rows on it do what they say: Save writes a file the phone can find, with the settings
+# in it; Restore opens the picker a person picks a file with.
+adb shell input tap 360 986
+sleep 4
+shot set-backup-saved
+adb shell ls -l /sdcard/Download/FERRY-settings.json > "$EV/backup-file.txt" 2>&1 || true
+cat "$EV/backup-file.txt"
+grep -q 'FERRY-settings.json' "$EV/backup-file.txt" && echo "Save a copy wrote the file to Download" || bad "Save a copy wrote no file to Download"
+adb shell cat /sdcard/Download/FERRY-settings.json > "$EV/backup-contents.json" 2>&1 || true
+echo "the file says: $(head -c 240 "$EV/backup-contents.json")"
+grep -q '"app"' "$EV/backup-contents.json" && echo "and it carries this app's own settings, not an empty file" || bad "the settings file has no app field, so it is not a settings file"
+adb shell input tap 360 1095
+sleep 4
+shot set-backup-restore-picker
 
 # update: it asks the router and says what came back, and the row answers rather than hanging
 reopen_settings
