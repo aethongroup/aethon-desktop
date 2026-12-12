@@ -668,9 +668,27 @@ else
       # result instead of swallowing it. Gate #35 left it as "|| true" with no diagnostic, which made a
       # tap that never landed indistinguishable from a build that keeps no queue - the same shape as
       # every other fault this gate has had, and the reason that row could not be read either way.
+      V4_FMT_TAPPED=no
       if tap_text ev/ui-upgrade-v4-url.xml "$V4_BTN" >/dev/null 2>&1; then
         V4_TAPPED=yes
         note "tapped the download control on the published build to start a download its queue would have to record"
+        # On the published build that control asks the engine for formats and opens the sheet; it does not
+        # start a download. Run 49024492096 photographed exactly that: 04-after-tap.png shows "Choose a
+        # format / MP4" over the home screen with nothing downloading. So until this line the row below
+        # was measuring a tap that never asked for a file, and "nothing in preferences named it" was the
+        # sheet, not the queue. The format row is tapped here, the way the main flow taps it, and the
+        # queue is read only after that.
+        sleep 3
+        ui upgrade-v4-sheet
+        V4_FMT=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'mp4|best|m4a|mp3' | head -1)
+        if [ -z "$V4_FMT" ]; then
+          note "the sheet on the published build named no format row this script can tap (texts: $(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-sheet.xml 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' ' ' | cut -c1-180)), so no download was asked for"
+        elif tap_text ev/ui-upgrade-v4-sheet.xml "$V4_FMT" >/dev/null 2>&1; then
+          V4_FMT_TAPPED=yes
+          note "tapped the format row \"$V4_FMT\" on the published build, which is the tap that asks for a file"
+        else
+          note "the format row \"$V4_FMT\" was found on the published build and could not be tapped: $TAP_DIAG"
+        fi
       else
         V4_TAPPED=no
         note "the download button was never tapped: $TAP_DIAG"
@@ -696,8 +714,29 @@ else
           V4_QUEUE_BEFORE=no
           note "the published build's stored preferences name these keys: $(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u | tr '\n' ' ')"
           note "and the queue value it holds reads: $(grep -o 'name="queue">[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
+          # The queue is looked for in the whole private directory, not only in preferences: a build that
+          # keeps it in a file or a database would be invisible to a search of shared_prefs, and "not in
+          # shared_prefs" is not "no queue". This is the reading that lets the row say the build keeps none
+          # rather than that the gate looked in one place.
+          adb shell "run-as $PKG find . -type f -not -path './lib/*' -not -path './cache/*' 2>/dev/null" 2>/dev/null | tr -d '\r' > ev/v4-private-files.txt
+          V4_FILE_COUNT=$(grep -c . ev/v4-private-files.txt 2>/dev/null | head -1)
+          [ -n "${V4_FILE_COUNT:-}" ] || V4_FILE_COUNT=0
+          V4_SCAN_HITS=""
+          while read -r f; do
+            [ -n "$f" ] || continue
+            if adb shell "run-as $PKG cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+          done < ev/v4-private-files.txt
+          note "the published build's private directory holds $V4_FILE_COUNT file(s) outside lib/ and cache/ ($(tr '\n' ' ' < ev/v4-private-files.txt | cut -c1-180)); the ones naming the item are: ${V4_SCAN_HITS:-none}"
           if [ "$V4_TAPPED" = yes ]; then
-            unmeasured "the published build was tapped to download $V4_URL and 40 s later nothing in its stored preferences named it, so whether this build keeps a queue in preferences is not established - it may keep none, or keep it only once a download finishes. The keys it does keep are above, and those are compared across the over-install below"
+            if [ "$V4_FMT_TAPPED" != yes ]; then
+              unmeasured "the published build's sheet never handed the gate a format row it could tap, so no download was asked for and whether this build keeps a queue was not measured"
+            elif [ "${V4_FILE_COUNT:-0}" -eq 0 ]; then
+              unmeasured "the published build's private directory could not be listed (run-as refused or it holds no files outside lib/ and cache/), so whether a queue is kept in a file was not measured"
+            elif [ -n "$V4_SCAN_HITS" ]; then
+              unmeasured "the published build was asked for a file and keeps the item in$V4_SCAN_HITS, which is not shared_prefs, so the queue this row compares across an update is in that file and the comparison below did not read it"
+            else
+              unmeasured "the published build was asked for a file, and 40 s later nothing in its private directory named it - $V4_FILE_COUNT file(s) outside lib/ and cache/, none of them the item - so this build keeps no queue on disk that the gate can find. That is a finding about the build, not a measurement of the queue: the row cannot be measured on a build that keeps none"
+            fi
           else
             unmeasured "the download was never started on the published build: $TAP_DIAG - so nothing was asked of its queue and whether a queue survives the update was not measured"
           fi
