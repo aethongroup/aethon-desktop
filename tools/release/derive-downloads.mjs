@@ -2619,6 +2619,14 @@ if (ASSETS_OUT) {
     // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
     // one generation.
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
+    /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
+       on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
+       own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
+       measurement must not be able to disagree, and the only way to keep them agreeing is to write the
+       second one after the judgement rather than before it. Re-rendered here from the same `all` the
+       feed was just written from, so a withheld row is a withheld row on both. */
+    writeFileSync(join(OUT, 'index.html'), renderPage());
+    console.log('page re-rendered after the edge decision, so the page and versions.json carry the same judged rows');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
   const kept = [];
