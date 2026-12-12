@@ -121,7 +121,14 @@ apksigner verify --print-certs "$APK" 2>/dev/null | sed -n '1,6p'
 # newer ones say "V3.0 Signer: certificate SHA-256 digest: <hex>". Matching only the first read nothing
 # on the newer tool, printed "unreadable" one line under the correct digest, and failed the comparison
 # against an empty string - a red on the instrument, on a file whose certificate was exactly right.
-CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1)
+# The digest is trimmed on both sides before it is compared. On 0.1.5 this check refused an APK
+# whose certificate was exactly right: apksigner's line came back with a trailing character that
+# echo does not show, so the message read "carries <digest>, published builds carry <digest>" with
+# the same digest twice while [ "$CERT" = "$WANT_CERT" ] was false. A comparison that cannot say why
+# it failed is not evidence, so both values lose their whitespace and a mismatch prints them
+# between markers, where a hidden character is visible.
+CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1 | tr -d '[:space:]')
+WANT_CERT=$(printf '%s' "$WANT_CERT" | tr -d '[:space:]')
 echo "signer sha256: ${CERT:-unreadable}"
 if [ -n "$WANT_CERT" ]; then
   if [ -z "${CERT:-}" ]; then
@@ -131,7 +138,7 @@ if [ -n "$WANT_CERT" ]; then
   if [ "$CERT" = "$WANT_CERT" ]; then
     echo "PASS: the certificate is the one published builds carry, so this installs over them"
   else
-    echo "FAIL: this certificate is not the published one, so an install over an existing build would be refused: the file carries ${CERT:-unreadable}, published builds carry $WANT_CERT"
+    echo "FAIL: this certificate is not the published one, so an install over an existing build would be refused: the file carries [${CERT:-unreadable}] ($(printf '%s' "${CERT:-}" | wc -c) bytes), published builds carry [$WANT_CERT] ($(printf '%s' "$WANT_CERT" | wc -c) bytes)"
     bad=1
   fi
 fi
