@@ -96,6 +96,23 @@ html[data-theme=aurora][data-aurora-light]{
   --label:oklch(.985 .005 var(--h));
   color-scheme:light;
 }
+@media (prefers-color-scheme: light){
+  /* the same calm palette, light, for a machine that is in light mode: aurora is one look in two
+     modes, not a dark-only theme. The attribute block above stays for the stills. */
+  html[data-theme=aurora]{
+  --sc:.008; --ac:.075; --ad:.080;
+  --page:oklch(.965 .010 var(--h));
+  --surface:oklch(.995 .008 calc(var(--h) - 26deg));
+  --raised:oklch(1.000 .006 calc(var(--h) - 44deg));
+  --border:oklch(.600 .030 calc(var(--h) - 44deg) / .22);
+  --text:oklch(.230 .020 calc(var(--h) - 6deg));
+  --muted:oklch(.480 .018 calc(var(--h) - 10deg));
+  --accent:oklch(.520 var(--ac) var(--h));
+  --accent-deep:oklch(.460 var(--ad) calc(var(--h) - 40deg));
+  --label:oklch(.985 .005 var(--h));
+  color-scheme:light;
+  }
+}
 @keyframes aurora-hue{from{--h:0deg}to{--h:360deg}}
 @keyframes aurora-band{
   0%{--L:.308} 12.5%{--L:.366} 25%{--L:.395} 37.5%{--L:.376} 50%{--L:.322}
