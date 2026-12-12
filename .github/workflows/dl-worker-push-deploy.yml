@@ -31,6 +31,11 @@ on:
         required: false
         default: 'false'
         type: string
+      trailing:
+        description: 'set by this workflow when it dispatches itself to catch up: a trailing run asks for no further run, so the mechanism that fixes a livelock cannot become one'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: read
@@ -38,6 +43,9 @@ permissions:
   # readback looks healthy while an older version serves. The failure handler opens an issue, which is
   # the one place that reaches a person rather than a run log.
   issues: write
+  # The trailing dispatch at the end of the deploy. A dispatch is a run this workflow starts, so the
+  # credential has to be one GitHub will accept as a caller.
+  actions: write
 
 concurrency:
   # The same group dl-worker-deploy.yml uses: one worker, one deploy at a time. Keyed on the worker rather
@@ -417,3 +425,37 @@ jobs:
             echo "::error title=Router rolled back and the report could not be filed::the post-deploy readback failed on $SHORT_SHA and gh issue create failed; see this run's summary"
             exit 1
           fi
+
+      - name: One trailing run if main moved while this one deployed
+        # The pin job waits for main to go quiet, so this deploy starts on the newest commit. If main
+        # moves again while it runs, the commit that moved is the one nobody deploys: the next push
+        # would be superseded and the last push of a wave waits for the next quiet period. So this asks
+        # for exactly one more run, and that run carries the flag that stops it asking for another -
+        # otherwise the mechanism that fixes a livelock becomes one.
+        if: success()
+        env:
+          # The fleet's PAT, the same credential tools/release/ask-router-deploy.sh dispatches with.
+          # GITHUB_TOKEN cannot start a run, and a second secret would be a second thing to renew.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PINNED: ${{ needs.pin.outputs.sha }}
+          TRAILING: ${{ inputs.trailing || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$TRAILING" = "true" ]; then
+            echo "this run is itself the trailing run for its quiet period, so it asks for no other"
+            exit 0
+          fi
+          head=$(git ls-remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          [ -n "$head" ] || { echo "FAIL: main's head could not be read, so whether this deploy is behind main is unknown"; exit 1; }
+          if [ "$head" = "$PINNED" ]; then
+            echo "main is still ${PINNED:0:9}, the commit this run deployed, so nothing is waiting behind this deploy"
+            exit 0
+          fi
+          echo "main moved to ${head:0:9} while this run deployed ${PINNED:0:9}; asking for one trailing run"
+          if gh workflow run dl-worker-push-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f trailing=true; then
+            echo "asked, with RELEASE_TOKEN: the PAT ask-router-deploy.sh dispatches with"
+            exit 0
+          fi
+          echo "FAIL: the trailing run could not be dispatched with RELEASE_TOKEN, so the last push to main waits for the next quiet period. The credential, not the deploy, is what failed here."
+          exit 1
