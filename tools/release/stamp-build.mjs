@@ -22,6 +22,7 @@ import { emitPacks } from '../i18n/pack_source.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+if (argv.includes('--self-test')) process.exit(selfTest());
 const src = opt('--src');
 const out = opt('--out') || src;
 if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>] [--product <name>]'); process.exit(2); }
@@ -74,6 +75,47 @@ if (!spec || !spec.file || !spec.regex) {
 const buildFileSrc = path.join(src, spec.file);
 if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec.file} in ${src}, so there is no build id to read`); process.exit(1); }
 
+
+/* The rule the version check applies, in one function so --self-test drives the same code the run does: a
+ * fixture for a rule the production path never calls is not a fixture for the production path. */
+export function versionVerdict(treeVersion, servedVersion, versionPath) {
+  const semver = (v) => (/^\d+\.\d+\.\d+$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
+  const served = semver(servedVersion);
+  if (!served) return { code: 1, message: `FAIL [stamp-build]: --served-version ${JSON.stringify(servedVersion)} is not x.y.z` };
+  if (!treeVersion) return { code: 0, message: `no version in the tree to compare with the served ${servedVersion}; this writes null and the payload pack fills it` };
+  const mine = semver(treeVersion);
+  if (!mine) return { code: 1, message: `FAIL [stamp-build]: the tree's version.json carries ${JSON.stringify(treeVersion)}, which is not x.y.z` };
+  const behind = mine[0] < served[0] || (mine[0] === served[0] && (mine[1] < served[1] || (mine[1] === served[1] && mine[2] < served[2])));
+  if (behind) {
+    return { code: 1, message: `FAIL [stamp-build]: the tree's version.json says ${treeVersion} and the site serves ${servedVersion}. Writing ${treeVersion} would move the advertised version backwards, so nothing was written. Put ${servedVersion} in ${versionPath} first - that is the tree catching up with what is live - then stamp.` };
+  }
+  return { code: 0, message: `version ${treeVersion} is not behind the served ${servedVersion}` };
+}
+
+function selfTest() {
+  const cases = [
+    // (label, tree, served, want_code)
+    ['a tree behind the site', '1.10.17', '1.10.18', 1],
+    ['a tree level with the site', '1.10.18', '1.10.18', 0],
+    ['a tree ahead of the site', '1.10.19', '1.10.18', 0],
+    ['a major bump ahead', '2.0.0', '1.99.99', 0],
+    ['a major bump behind', '1.99.99', '2.0.0', 1],
+    ['no version in the tree', null, '1.10.18', 0],
+    ['a served version that is not x.y.z', '1.10.18', 'nightly', 1],
+    ['a tree version that is not x.y.z', '1.10', '1.10.18', 1],
+  ];
+  let bad = 0;
+  for (const [label, tree, served, want] of cases) {
+    const got = versionVerdict(tree, served, 'lucid-web/version.json');
+    if (got.code !== want) { console.log(`FAIL: ${label} returned ${got.code}, expected ${want} (${got.message})`); bad = 1; continue; }
+    if (want === 1 && !/backwards|not x\.y\.z/.test(got.message)) { console.log(`FAIL: ${label} refused without saying why (${got.message})`); bad = 1; continue; }
+    console.log(`PASS ${label} -> ${got.code}`);
+  }
+  if (bad) return 1;
+  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, and a version that cannot be ordered refuses');
+  return 0;
+}
+
 if (out !== src) fs.cpSync(src, out, { recursive: true });
 
 /* The version check runs before any stamp is written. It used to sit after the page was stamped, so a
@@ -92,22 +134,10 @@ try {
  * site serves, and a version that would go backwards refuses instead of writing. Without that argument the
  * run says it did not compare, because silence here reads as agreement. */
 const servedVersion = opt('--served-version');
-const semver = (v) => (/^\d+\.\d+\.\d+$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
 if (servedVersion) {
-  const served = semver(servedVersion);
-  if (!served) { console.error(`FAIL [stamp-build]: --served-version ${JSON.stringify(servedVersion)} is not x.y.z`); process.exit(1); }
-  if (productVersion) {
-    const mine = semver(productVersion);
-    if (!mine) { console.error(`FAIL [stamp-build]: the tree's version.json carries ${JSON.stringify(productVersion)}, which is not x.y.z`); process.exit(1); }
-    const behind = mine[0] < served[0] || (mine[0] === served[0] && (mine[1] < served[1] || (mine[1] === served[1] && mine[2] < served[2])));
-    if (behind) {
-      console.error(`FAIL [stamp-build]: the tree's version.json says ${productVersion} and the site serves ${servedVersion}. Writing ${productVersion} would move the advertised version backwards, so nothing was written. Put ${servedVersion} in ${path.join(out, 'version.json')} first - that is the tree catching up with what is live - then stamp.`);
-      process.exit(1);
-    }
-    console.log(`version ${productVersion} is not behind the served ${servedVersion}`);
-  } else {
-    console.log(`no version in the tree to compare with the served ${servedVersion}; this writes null and the payload pack fills it`);
-  }
+  const v = versionVerdict(productVersion, servedVersion, path.join(out, 'version.json'));
+  if (v.code !== 0) { console.error(v.message); process.exit(1); }
+  console.log(v.message);
 } else {
   console.log('note: --served-version was not given, so the version this writes was not compared with what the site serves');
 }
