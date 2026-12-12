@@ -16,12 +16,19 @@ on:
 permissions:
   contents: write
 concurrency:
-  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
-  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
-  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
-  # deploy that never re-runs leaves the tree ahead of the site.
+  # Never cancelled: this run's output is a commit another check reads, so a cancelled run does not save a
+  # runner, it loses the record - the provenance and drift checks then compare against a file that quietly
+  # stopped updating, forever, with nothing red anywhere.
+  # Measured 2026-12-12 on the feed's group, which had the same shape: 9 runs between 14:00 and 14:15Z,
+  # 0 failures, 8 cancelled, 1 queued, and the /version document stale for over half an hour across every
+  # product. Nothing failed because nothing was allowed to reach a failing step.
+  #
+  # What cancel-in-progress bought was queue depth, and that cost is accepted here on purpose. Under true
+  # every arrival killed the run in flight, so none finished; under false the run in flight finishes and
+  # the newest pending run follows it, so this always converges on the newest commit. If the queue becomes
+  # the real problem, the fix is fewer triggers and batched arrivals - never re-arming this cancel.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   preserve:
     runs-on: ubuntu-latest
