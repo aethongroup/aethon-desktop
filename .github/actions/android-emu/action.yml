@@ -404,5 +404,6 @@ runs:
         script: |
           echo "=== retry: the first guest could not draw (tile memory limits exceeded); this one has ${{ env.RETRY_MEMORY }} MB instead of ${{ inputs.memory }}"
           bash tools/release/gate/webview-renderer-flags.sh
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== retry panel asked for: $PANEL"; echo "=== retry panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== retry panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
           ${{ inputs.script }}
