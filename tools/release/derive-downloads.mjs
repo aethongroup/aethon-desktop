@@ -2209,6 +2209,11 @@ if (staleHeld.length) {
   console.log(`held markers dropped because the release contradicts them: ${staleHeld.length} (${named}) - the platform published into the release that still said it did not`);
 }
 
+// ORDER MATTERS HERE, and it is the bug this change found in itself: this block has to run before
+// writeFeedPair, because versions.json is written there. It first sat where the /latest rules are
+// derived, after the write, so a row marked UNKNOWN was marked in an object nobody would ever read -
+// decorative marking, on the one path that mattered. Anything that changes a row belongs above the
+// write; anything that only decides what to log can sit anywhere.
 const repoPublic = {};
 const visibilityUnknown = [];
 const visibilityUnknownRepos = new Set();
