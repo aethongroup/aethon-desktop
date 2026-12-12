@@ -133,6 +133,13 @@ jobs:
           OUT=alhayat-android-src/app/build/outputs/apk/release/app-release.apk
           test -f "$OUT" || { echo "FAIL: gradle finished but there is no release APK at $OUT"; exit 1; }
           cp "$OUT" "$ASSET"
+          # The APK the device step installs is this file and no other. It is named here, at the path this
+          # step just wrote, and the device step refuses when the name is empty - it never searches the
+          # workspace for an APK. Run 48902339992 failed on exactly this wiring: the proof asked for $APK,
+          # nothing had named it, and it stopped instead of installing whatever it found first.
+          test -s "$ASSET" || { echo "FAIL: the release APK was not written to $ASSET"; exit 1; }
+          echo "APK=$GITHUB_WORKSPACE/$ASSET" >> "$GITHUB_ENV"
+          echo "the device step will install $GITHUB_WORKSPACE/$ASSET ($(stat -c%s "$ASSET") bytes, sha256 $(sha256sum "$ASSET" | cut -d' ' -f1))"
 
       # The page probe is the instrument for everything the open proof asserts, and asking it means a
       # WebSocket to the WebView's devtools socket. websocket-client is not in the runner image, so a
@@ -150,6 +157,10 @@ jobs:
       - name: Install, open, and prove what the page says
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
+        env:
+          # Named by the build step, never discovered: a glob or a "newest APK" search here would find
+          # whatever else is in the checkout and report a verdict about that file instead of this build.
+          APK: ${{ env.APK }}
         with:
           script: bash tools/release/alhayat-open-proof.sh
           target: default

@@ -103,7 +103,7 @@ fi
 # self-test itself runs after judge_state is defined, further down.
 APK="${APK:-}"
 if [ "$SELFTEST" = 0 ]; then
-  if [ -z "$APK" ]; then echo "FAIL: APK is not set - the download step did not name one"; exit 1; fi
+  if [ -z "$APK" ]; then echo "FAIL: APK is not set - the step that built it did not name it, and this proof installs the file it is told to and no other"; exit 1; fi
   test -f "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
 fi
 echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
