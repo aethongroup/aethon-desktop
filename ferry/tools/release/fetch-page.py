@@ -17,6 +17,23 @@ import os
 import shutil
 import sys
 
+# What a bundle leaves out of the page it carries lives in one place - tools/release/fetch_rules.py -
+# so it is the same rule in every product rather than a copy in each fetcher. Found by walking up from
+# this file, and a fetcher that cannot find it stops rather than shipping whatever it was handed.
+def _fetch_rules():
+    from pathlib import Path as _P
+    for base in _P(__file__).resolve().parents:
+        cand = base / 'tools' / 'release'
+        if (cand / 'fetch_rules.py').exists():
+            sys.path.insert(0, str(cand))
+            from fetch_rules import excluded, report_exclusions
+            return excluded, report_exclusions
+    raise SystemExit('FAIL: tools/release/fetch_rules.py was not found above %s, so the fetch rules '
+                     'cannot be applied and this fetcher would ship whatever it was handed' % __file__)
+
+
+excluded, report_exclusions = _fetch_rules()
+
 SITE = sys.argv[1] if len(sys.argv) > 1 else ''
 DEST = sys.argv[2]
 # The tree the caller checked out; the workflow runs from the repository root.
@@ -44,16 +61,23 @@ def main():
     os.makedirs(DEST)
 
     copied = []
+    seen = []
     for root, dirs, files in os.walk(SRC):
         dirs[:] = [d for d in dirs if d not in SKIP]
         rel_root = os.path.relpath(root, SRC)
         for name in files:
             rel = name if rel_root == '.' else os.path.join(rel_root, name)
+            seen.append(rel)
+            if excluded(rel):
+                continue
             src = os.path.join(root, name)
             out = os.path.join(DEST, rel)
             os.makedirs(os.path.dirname(out) or DEST, exist_ok=True)
             shutil.copyfile(src, out)
             copied.append(rel)
+    # What was left out is printed by name, with the reason: an exclusion that says nothing is how a
+    # file goes missing for a month without anyone noticing.
+    report_exclusions(seen)
 
     # The proof: every byte that went in is the byte that came out, and nothing was left behind.
     bad = []
