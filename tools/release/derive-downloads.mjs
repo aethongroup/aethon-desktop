@@ -479,6 +479,21 @@ if (process.argv.includes('--self-test')) {
   for (const [args, want, why] of stampCases) {
     const got = stampCommit(args);
     if (got !== want) failures.push(`stampCommit(${JSON.stringify(args)}) returned ${JSON.stringify(got)}, wanted ${JSON.stringify(want)} (${why})`);
+
+  /* The fallback rule: derived where there is exactly one possible answer, absent everywhere else. */
+  const oneLive = singleLiveFallback('ferry', { linux: { file: 'FERRY-0.1.1-x86_64.AppImage' } });
+  if (!oneLive || oneLive.platform !== 'linux' || oneLive.route !== '/latest/ferry/linux') {
+    failures.push('a product with one live platform did not derive a fallback naming it: ' + JSON.stringify(oneLive));
+  }
+  if (singleLiveFallback('ferry', { linux: { file: 'a.AppImage' }, android: { file: 'a.apk' } }) !== null) {
+    failures.push('a product with two live platforms derived a fallback, which is a guess about which one a person wants');
+  }
+  if (singleLiveFallback('ferry', { linux: { file: '' } }) !== null) {
+    failures.push('a live platform with no file derived a fallback route to nothing');
+  }
+  if (singleLiveFallback('ferry', {}) !== null) {
+    failures.push('a product with no live platform derived a fallback');
+  }
   }
   // A stamp of spaces is not a stamp: it would be written as a commit and could never be checked.
   if (stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' }) !== null) {
@@ -810,6 +825,26 @@ function quarantineExit(rows) {
 
 function declarationBeatsResolved(declared, r) {
   return Boolean(declared && r && r.ok);
+}
+
+/* What a person can use instead of a platform that has no build.
+
+   Derived only where there is exactly one possible answer: a product with one live platform can only
+   send someone to that platform, so "use the Linux build: /latest/ferry/linux" cannot be wrong. A
+   product with two or more live platforms has more than one possible answer, and picking one is a
+   decision about the product rather than a derivation - the page would be sending a Windows visitor to
+   the mac build because it sorted first. So this returns null for anything but the single-live case,
+   and a written fallback on a multi-platform product is kept as it was written, never replaced.
+
+   Pure, and exercised by --self-test: one live platform gives a fallback, two give none, and a live row
+   with no file gives none rather than a route to nothing. */
+export function singleLiveFallback(product, live) {
+  const oses = Object.keys(live || {});
+  if (oses.length !== 1) return null;
+  const os = oses[0];
+  const row = live[os];
+  if (!row || !row.file) return null;
+  return { platform: os, file: row.file, route: `/latest/${product}/${os}`, derived: true };
 }
 
 const AVAILABILITY = (() => {
@@ -1981,6 +2016,25 @@ for (const product of Object.keys(PRODUCTS)) {
       availabilityGaps.push(`${product}/${os}: a reason with no words`);
     }
     if (!hasAsset && entry && String(entry.reason || '').trim()) unavailable[os] = { state: 'withheld', ...entry };
+  }
+  /* The fallback, where there is exactly one possible one. A written fallback wins; a derived one is
+     only ever added to a product with a single live platform, and a product with more than one keeps
+     whatever was written for it and nothing else. */
+  const derivedFallback = singleLiveFallback(product, platforms);
+  for (const os of Object.keys(unavailable)) {
+    if (unavailable[os].fallback) continue;
+    if (derivedFallback) unavailable[os].fallback = derivedFallback;
+  }
+  /* And on a single-live-platform product the fallback is required, not optional: there is one answer,
+     and a withheld cell that does not say it leaves a person with a reason and nowhere to go. This can
+     only fire if the derivation itself came out empty - a live row with no file - which is exactly the
+     state where a derived route would point at nothing. */
+  if (Object.keys(platforms).length === 1) {
+    for (const os of Object.keys(unavailable)) {
+      if (!unavailable[os].fallback) {
+        availabilityGaps.push(`${product}/${os}: withheld on a product with one live platform and no fallback, so the feed names no alternative`);
+      }
+    }
   }
   for (const os of Object.keys(reasons)) {
     if (!PLATFORMS.includes(os)) availabilityGaps.push(`${product}/${os}: a reason for a platform the router does not have`);
