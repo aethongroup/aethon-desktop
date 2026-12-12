@@ -2420,7 +2420,9 @@ for i in $(seq 1 10); do
   if grep -qE "probe=navbtn=x=[0-9]+" /tmp/almahdy-nav-log.txt; then NAV_WAIT=1; break; fi
 done
 echo "waited $(( i * 2 ))s for the page to report a nav button (found: $NAV_WAIT)"
-NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f3 || true)
+# Field four, not three: the line is "probe=navbtn=x=206", so splitting on '=' gives probe, navbtn, x,
+# 206 - and run 48813557589 tapped the literal string "x" because this read field three.
+NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f4 || true)
 NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
 NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
 NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
