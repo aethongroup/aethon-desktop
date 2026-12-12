@@ -59,6 +59,18 @@ This is the shape every host should have once it has a 404.html: the asset miss 
     aethon-translate, aethon-translate-lab   405 on GET
     cortex-cloud-api                         401 unauthenticated
 
+## Addresses that moved - do not re-add the old one
+
+- **CORTEX**: live at `cortex-datum.pages.dev`. `omniverse-6av.pages.dev` was its old project; it does
+  not resolve at all (checked 2026-12-12, DNS failure) and the project is deleted. It is still named in
+  `functions/api/auth/_lib.js`'s origin allowlist and in `tools/clients/verify-clients.mjs`'s header as
+  the deleted project a stale client row pointed at. Nothing on the live site links to it; the only
+  remaining references are docs. If you are about to type it, type `cortex-datum.pages.dev`.
+- **The site's legal pages**: `datumhq.pages.dev/privacy` and `/terms` serve them. The old addresses
+  `datum-legal.pages.dev/datum-site/privacy` and `/datum-site/terms` still answer, but only as a 301 to
+  the site (followed on 2026-12-12). `datum-legal.pages.dev` still serves the IDENT product's own pages
+  at `/ident/privacy` and `/ident/terms`, so the host is live - it is the `datum-site/` paths that moved.
+
 ## Notes that must survive a tidy-up
 
 **The twelve aethon-look projects are a published video's link targets.** They are not experiments
