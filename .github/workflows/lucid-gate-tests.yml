@@ -61,6 +61,12 @@ jobs:
       # The publish wait's own bound: 90 checks inside a 40-minute job is a wait that gets cut off
       # before it can print why. The self-test drives the deadline arithmetic, including the case that
       # must expire, because a bound that never expires is the same defect as a check that cannot fail.
+      - name: A change to the site's bytes with no version bump is refused
+        # The 4b936288 shape, planted in a throwaway repo: content moves, version.json does not. Also proves
+        # a content change that carries a bump passes, a version-only change passes, and a base that is not
+        # in the clone is could-not-measure rather than a pass.
+        run: bash tools/release/lucid-web-version-guard.sh --selftest
+
       - name: The publish wait stops itself before the job's own timeout
         run: bash tools/release/publish-wait.sh --self-test
       - name: "The bound-service reader, both spellings"

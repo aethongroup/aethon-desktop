@@ -15,6 +15,7 @@ on:
       - 'tools/release/site-zip.mjs'
       - 'tools/release/verify-site.mjs'
       - 'tools/release/lucid-build-line.mjs'
+      - 'tools/release/lucid-web-version-guard.sh'
       - '.github/workflows/lucid-site-guard.yml'
   workflow_dispatch:
 
@@ -40,6 +41,31 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: A change to the site's bytes moves the version, or it does not ship
+        # 4b936288 landed on main at 06:40 on 12 December and deployed: lucid-web's content changed under
+        # version 1.10.18 without the version moving. The Android chain then could not close its drift, and
+        # was right - no payload may be packed for those bytes at 1.10.18, so no APK could package them.
+        # The payload rule is not too strict; the commit was wrong. An installed phone compares versions, so
+        # content shipped inside an APK under a version that did not move never reaches it.
+        #
+        # The check is a script so its red can be shown: it refuses the 4b936288 shape, passes a content
+        # change that carries a version bump, passes a version-only change, and calls a base it cannot read
+        # could-not-measure rather than a pass. lucid-gate-tests.yml runs its self-test on every push.
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -e
+          BASE="${BEFORE:-}"
+          case "$BASE" in
+            ''|0000000000000000000000000000000000000000) BASE=$(git rev-parse HEAD^ 2>/dev/null || true) ;;
+          esac
+          [ -n "$BASE" ] || { echo "COULD NOT MEASURE: this run names no base commit and HEAD has no parent, so what the push changed cannot be read"; exit 3; }
+          HEAD_SHA="${AFTER:-$(git rev-parse HEAD)}"
+          # A shallow clone does not have the base: fetch that one commit rather than the history.
+          git fetch -q --depth=1 origin "$BASE" 2>/dev/null || true
+          bash tools/release/lucid-web-version-guard.sh --base "$BASE" --head "$HEAD_SHA"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
