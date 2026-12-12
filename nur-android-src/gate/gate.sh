@@ -1469,7 +1469,15 @@ echo "--- nothing of this app runs when the app is closed"
 # of 2026-12-11 - no program of ours keeps running in the background or appears in the notification
 # shade - so the row is inverted. It now proves the absence, from the device's own view rather than
 # from the manifest: a manifest can be edited and a package can still be registered somewhere.
-NOTIF_PERMS="RECEIVE_BOOT_COMPLETED SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK WAKE_LOCK POST_NOTIFICATIONS"
+# Three of these came back on 2026-12-12 by the owner's decision, and this list still named all six:
+# run 48934885344 failed on "the installed package still asks for FOREGROUND_SERVICE
+# FOREGROUND_SERVICE_MEDIA_PLAYBACK WAKE_LOCK" after step 21 had already been taught that those three are
+# the product's own decision. Playback and the adhan are different features: a player needs the mediaPlayback
+# type permission, a foreground service and a wake lock or it stops when the screen locks, and carry-on
+# playback and the sleep timer are features asked for by name. The three that stay out are the three that
+# would make something of ours act while the app is closed: a boot receiver, an exact alarm, and a
+# notification that is not the media session's. See .github/android-permissions/nur.txt.
+NOTIF_PERMS="RECEIVE_BOOT_COMPLETED SCHEDULE_EXACT_ALARM POST_NOTIFICATIONS"
 DUMPS=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
 if [ -z "$DUMPS" ]; then
   echo "COULD-NOT-RUN: the device would not dump the package, so whether it asks for background permissions was not read"
@@ -1496,7 +1504,10 @@ else
   # and on run 48886920231 this row read that as Nur keeping a background service alive. The question
   # is whether a service of Nur's own is registered: the adhan service, the alarm path. Library
   # services are named and exempted rather than silently ignored.
-  OURS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
+  # PlaybackService is the one service of Nur's own that is allowed: it exists only while audio is playing,
+  # it is started by the person pressing play and it stops when playback stops. Everything else of Nur's own
+  # still fails - the adhan service, the alarm path, or anything new nobody has written a reason for.
+  OURS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' | grep -v 'com\.aethon\.nur\.PlaybackService' || true)
   THEIRS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -E 'org\.chromium|androidx\.' || true)
   if [ -n "$THEIRS" ]; then
     echo "NOTE: $(printf '%s\n' "$THEIRS" | grep -c . ) service record(s) belong to the WebView or androidx, not to Nur:"
