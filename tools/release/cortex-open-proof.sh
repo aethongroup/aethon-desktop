@@ -80,6 +80,23 @@ judge_services() {
   return 0
 }
 
+# judge_focus <the mCurrentFocus line> - empty when this app is the window in front, else the reason.
+judge_focus() {
+  local f="$1"
+  case "$f" in
+    *unreadable*|"") echo "the window list could not be read, so which window is in front is unknown" ;;
+    *"$PKG/"*MainActivity*) : ;;
+    *) echo "the window in front is not this app: $f" ;;
+  esac
+  return 0
+}
+focused_app() { # 0 when this app's activity is the focused window
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  FOCUS_NOW="${f:-<window list unreadable>}"
+  [ -z "$(judge_focus "$FOCUS_NOW")" ]
+}
+
 # --self-test: every refusal above, fired on a planted input, and one good input that must stay green.
 if [ "$SELFTEST" = 1 ]; then
   ST=0
@@ -112,8 +129,12 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
   want_shade "our own notification is refused" "NotificationRecord(0x2: pkg=$PKG user=0)" "is in the shade"
   if [ -z "$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}")" ]; then echo "PASS self-test: chromium's service is exempt and named as exempt"; else echo "SELF-TEST FAIL: chromium's service was counted as the app's"; ST=1; fi
   want_svc "a service of the app's own is refused" "ServiceRecord{2 u0 $PKG/.KeepAlive}" "registers a service of its own"
+  want_focus() { local got; got=$(judge_focus "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '${got:-nothing}'"; ST=1;; esac; }
+  if [ -z "$(judge_focus "mCurrentFocus=Window{1 u0 $PKG/$PKG.MainActivity}")" ]; then echo "PASS self-test: our own activity in front passes"; else echo "SELF-TEST FAIL: our own activity was refused"; ST=1; fi
+  want_focus "the launcher in front is refused" "mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/com.android.launcher3.Launcher}" "not this app"
+  want_focus "an unreadable window list is refused" "<window list unreadable>" "could not be read"
   echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
-  echo "self-test: 10 planted states, each refused for its own reason, and the good ones stay green"
+  echo "self-test: 12 planted states, each refused for its own reason, and the good ones stay green"
   exit 0
 fi
 
@@ -134,8 +155,17 @@ frame_is_blank() { # <png> -> 0 when the frame has range in it
   [ $((ymax - ymin)) -ge 24 ] && return 0
   return 1
 }
+# A screenshot photographs whatever is on the glass, and on run 48916554118 the first sample was the
+# Android launcher - the search bar, the icons, the clock - while the app's own log said it had painted. The
+# verdict that followed ("blank for 3036 ms") was a verdict about the launcher, not about CORTEX. So no
+# sample is taken or judged without first reading which window has focus, and a sample whose focus is not
+# this app is a failure that says so rather than a picture of something else.
 capture() { # <label>
   local label=$1 f="ev/cortex-$1.png"
+  if ! focused_app; then
+    fail "$label: no frame was taken - the app is not the focused window (focus: $FOCUS_NOW)"
+    return 1
+  fi
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "$label: the frame could not be captured"; return 1; fi
   frame_is_blank "$f"; local rc=$?
@@ -168,6 +198,11 @@ for i in $(seq 1 30); do
   sleep 1
 done
 LAUNCH=$(cat ev/launch.logcat.txt 2>/dev/null || true)
+# The app must be the window in front before anything is judged about what is on the glass. A page that
+# signalled a paint and then lost the foreground is a finding about the app, not a blank screen.
+if ! focused_app; then
+  fail "after the launch the app is not the focused window (focus: $FOCUS_NOW), so what is on the glass is not CORTEX"
+fi
 J=$(judge_launch "$LAUNCH")
 if [ -n "$J" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$J"; else
   echo "PASS: the page signalled its first painted frame, the opening was removed, and the WebView committed the app's own index.html"
@@ -181,6 +216,10 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
 for i in $(seq 1 15); do
   f="ev/cortex-first-$i.png"
+  if ! focused_app; then
+    fail "first: sample $i was not taken - the app is not the focused window (focus: $FOCUS_NOW), so a screenshot here would photograph something else"
+    break
+  fi
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "first: sample $i could not be captured"; break; fi
   if frame_is_blank "$f"; then
