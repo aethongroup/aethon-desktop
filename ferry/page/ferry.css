@@ -930,7 +930,7 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .rd-state { font-size: 12px; color: var(--ink-dim); }
 .rd-pills { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
 .rd-pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--ink-dim); }
-.rd-plus { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
+.rd-plus { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
 .rd-left { position: absolute; left: 0; bottom: 44px; display: flex; flex-direction: column; gap: 8px; }
 .rd-right { position: absolute; right: 0; bottom: 44px; }
 
@@ -954,3 +954,18 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .tr-sub { font-size: 13px; color: var(--ink-dim); margin: 0; }
 .tr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .tr-drop { border: 1px dashed var(--glass-line); border-radius: 14px; padding: 14px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }
+
+/* the dial keeps its structure when nothing is moving: an empty track, tick marks, the labels */
+.rd-ring::before {
+  content: "";
+  position: absolute; inset: 8px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, var(--glass-line) 0deg 0.6deg, transparent 0.6deg 9deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 62%, #000 63% 72%, transparent 73%);
+  mask: radial-gradient(circle, transparent 0 62%, #000 63% 72%, transparent 73%);
+  opacity: .8;
+}
+.rd-dial { padding-right: 6px; }
+/* the tray's card ends with its content; the drop hint sits right under it */
+.tr-list { flex: 0 1 auto; }
+/* station's actions belong at the bottom of the screen, not under the second card */
+.dr-station .dr-acts { margin-top: auto; }

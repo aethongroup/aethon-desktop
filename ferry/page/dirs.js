@@ -107,10 +107,11 @@
     var ring = el('div', 'rd-ring');
     ring.style.setProperty('--p', pct.toFixed(2) + '%');
     var inner = el('div', 'rd-inner');
-    inner.appendChild(el('div', 'rd-file', it ? it.name : (last ? last.name : T('nothingMoving'))));
+    // the centre always invites the action; a dial that says "Done" is a dial with nothing to do
+    inner.appendChild(el('div', 'rd-file', it ? it.name : T('chooseFiles')));
     inner.appendChild(el('div', 'rd-state', it
       ? (it.status === 'sending' ? T('moving') : T('waiting'))
-      : (last ? T('doneWord') : T('idle'))));
+      : (last ? T('lastWas') + ' ' + last.name : T('idle'))));
     ring.appendChild(inner);
     // the numbers on the ring: speed, time left, how many are queued
     var pills = el('div', 'rd-pills');
@@ -148,11 +149,15 @@
     wrap.appendChild(card);
 
     var acts = el('div', 'dr-acts');
+    // stop while something moves, and the picker when nothing does
     acts.appendChild(primary(it ? T('stopServing') : T('chooseFiles'), function () {
       if (it) { var x = document.querySelector('#queue .row .x-btn'); if (x) x.click(); }
       else press('btnFiles');
     }));
-    acts.appendChild(secondary(T('showQr'), showCode));
+    acts.appendChild(secondary(it ? T('resumeWord') : T('showQr'), function () {
+      if (it) { var y = document.querySelector('#queue .row .x-btn'); if (y) y.click(); }
+      else showCode();
+    }));
     wrap.appendChild(acts);
     host.appendChild(wrap);
   }
@@ -228,7 +233,6 @@
   function renderTray(host) {
     var wrap = el('div', 'dr dr-tray');
     var head = el('div', 'tr-head');
-    head.appendChild(el('div', 'tr-mark', 'FERRY'));
     head.appendChild(el('h1', 'tr-title', T('trayTitle')));
     head.appendChild(el('p', 'tr-sub', T('traySub')));
     wrap.appendChild(head);
