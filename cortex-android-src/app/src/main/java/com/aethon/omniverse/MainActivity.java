@@ -88,6 +88,11 @@ public class MainActivity extends Activity {
     View cover;
     boolean pageShown;          // the platform splash has been released: our own opening is on screen
     boolean webDrawn;           // the WebView has drawn a frame of its own at least once
+    /* A frame drawn is not the same fact as a frame drawn after the page painted. The WebView draws
+       while it is still empty - that is the draw the 5.16.22 device gate caught - so the reveal asks
+       for a draw that is newer than the page's own signal, by counting them. */
+    int drawCount;              // every onDraw of the WebView, including the empty ones
+    int drawsAtPageReady = -1;  // drawCount when pageReady() arrived; a reveal needs a draw after it
     boolean coverGone;          // and the WebView has a frame, so our opening has come away
     /* Which signal lifted the opening. The 700 ms backstop exists so a cover can never stick, but a
        backstop that fires is not a pass: it is the same defect with a longer timer. So the reveal line
@@ -165,11 +170,13 @@ public class MainActivity extends Activity {
         }
         this.pageShown = true;
         android.util.Log.i("CORTEX", "splash released, the app's own opening is up");
-        /* The WebView may already have a frame: it draws as soon as it has content, which is before
-           the page calls pageReady(). Then there is nothing to wait for and our opening has done its
-           job, so it comes away at once. */
-        if (this.webDrawn) {
-            this.revealPath = "drawn-before-release";
+        /* The WebView may already have drawn - it draws while it is still empty - and that draw is
+           not the frame to lift the opening on. The 5.16.22 device gate is the measurement: the page
+           signalled its first paint at 6300 ms, the cover came away in the same call on an earlier,
+           empty draw, and the glass was flat black for about three seconds afterwards. So a draw
+           counts only if it happened after the page's signal. */
+        if (this.drawsAtPageReady >= 0 && this.drawCount > this.drawsAtPageReady) {
+            this.revealPath = "drawn-after-release";
             removeCover();
             return;
         }
@@ -185,11 +192,21 @@ public class MainActivity extends Activity {
                it is, which is the only moment the compositor can answer. */
             return;
         }
+        /* Ask for a frame, so the callback below has one to complete on rather than completing on a
+           state the WebView already committed while it was empty. */
+        this.web.invalidate();
         if (Build.VERSION.SDK_INT >= 23) {
             try {
                 this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long requestId) {
+                        if (MainActivity.this.drawsAtPageReady >= 0
+                                && MainActivity.this.drawCount <= MainActivity.this.drawsAtPageReady) {
+                            /* The compositor answered about a state from before the page's paint. Not
+                               the reveal: the next real draw goes through onDraw and arrives there. */
+                            android.util.Log.i("CORTEX", "visual-state callback completed on a frame older than the page's paint; waiting for the next draw");
+                            return;
+                        }
                         onWebDrawn("drawn");
                     }
                 });
@@ -216,6 +233,12 @@ public class MainActivity extends Activity {
         if (!this.pageShown) {
             /* Drawn before the splash was released: remember it, and let revealPage() decide. */
             android.util.Log.i("CORTEX", "webview drew a frame before the splash was released (" + path + ")");
+            return;
+        }
+        if (this.drawsAtPageReady >= 0 && this.drawCount <= this.drawsAtPageReady) {
+            /* A draw from before the page's paint. Remembered, not used: lifting the opening here is
+               what put a black glass on screen for three seconds on the 5.16.22 gate. */
+            android.util.Log.i("CORTEX", "webview drew before the page signalled a paint, not the reveal (" + path + ")");
             return;
         }
         this.revealPath = path;
@@ -540,6 +563,7 @@ public class MainActivity extends Activity {
                        our own opening is on screen, and the cover itself comes away on the WebView's
                        drawn callback. Calling revealWhenDrawn() here skipped the splash release
                        entirely, which would have held the platform splash for the 8 s backstop. */
+                    MainActivity.this.drawsAtPageReady = MainActivity.this.drawCount;
                     MainActivity.this.revealPage();
                 }
             });
@@ -1131,8 +1155,13 @@ public class MainActivity extends Activity {
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
+                MainActivity.this.drawCount++;
                 if (!MainActivity.this.webDrawn) {
                     MainActivity.this.onWebDrawn("view-drawn");
+                } else if (MainActivity.this.pageShown && !MainActivity.this.coverGone) {
+                    /* A later draw, after the page has signalled. That is the one the reveal waits
+                       for, and it is why this is called on every draw and not only the first. */
+                    MainActivity.this.onWebDrawn("view-drawn-later");
                 }
             }
         };
