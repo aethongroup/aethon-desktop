@@ -213,6 +213,7 @@ jobs:
           fi
           form=$(bash gate-common/nsis-template-guard.sh --classify "$TPL") || { echo "FAIL: the guard could not say which /D form this payload parses, so this payload must not be built with a form nobody established"; exit 1; }
           echo "payload /D form: $form"
+          echo "DFORM=$form" >> "$GITHUB_ENV"
           mkdir -p work/build
           printf 'VIAddVersionKey /LANG=1033 "Comments" "aethon-dform=%s"\r\n' "$form" > work/build/dform.nsh
           cat work/build/dform.nsh
@@ -288,13 +289,19 @@ jobs:
           if (-not (Test-Path $d)) { throw "HARNESS: the Arabic-plus-space folder was not created at $d" }
           Write-Host "payload: $p"
           Write-Host "folder:  $d"
-          $argline = "/S /D=`"$d`""
+          # The /D form is the payload's, not this step's opinion: a 26.x payload parses /D itself and keeps the
+          # quote marks, so a quoted path becomes a folder literally named "D:\...\alone" with quotes in it,
+          # which cannot be created and is refused with 3. That is what run 48957602858 measured here.
+          if ($env:DFORM -eq 'raw') { $argline = "/S /D=$d" } else { $argline = "/S /D=`"$d`"" }
+          Write-Host "payload /D form $($env:DFORM), arguments: $argline"
+          Remove-Item "$env:TEMP\datum-installer-check.txt" -Force -ErrorAction SilentlyContinue
           $pr = Start-Process -FilePath $p -ArgumentList $argline -PassThru
           if (-not $pr.WaitForExit(300000)) { $pr.Kill(); Write-Host "ROUTE: the payload alone TIMED OUT"; exit 0 }
           $code = $pr.ExitCode
           $hex = '0x{0:x8}' -f ($code -band 0xffffffff)
           $here = Test-Path (Join-Path $d "${{ matrix.p }}.exe")
           Write-Host "payload alone: exit=$code ($hex) exe-in-that-folder=$here"
+          if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload wrote no marker file, so the preflight did not run" }
           if ($here) {
             Write-Host "ROUTE: the payload alone installs into an Arabic-plus-space folder, so the defect is in the shared wrapper that launches it, not in the payload build."
           } else {
@@ -452,6 +459,7 @@ jobs:
             Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force $c.d | Out-Null
             Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            Remove-Item "$env:TEMP\datum-installer-check.txt" -Force -ErrorAction SilentlyContinue
             $env:AETHON_SETUP_DIR = $c.d
             $env:AETHON_SETUP_NOLAUNCH = "1"
             $env:AETHON_SETUP_AUTOCLOSE = "1"
@@ -468,6 +476,9 @@ jobs:
             # than from the script that wrote it.
             foreach ($x in $e) { Write-Host "    Add/Remove: DisplayName='$($x.DisplayName)' DisplayVersion='$($x.DisplayVersion)' Publisher='$($x.Publisher)'" }
             if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 6 | ForEach-Object { Write-Host "    $_" } }
+            # The payload's own account of the folder it was given and the test that refused it. Without this a
+            # refusal is a bare exit code, which is what run 48957602858 had for all four attempts.
+            if (Test-Path "$env:TEMP\datum-installer-check.txt") { Get-Content "$env:TEMP\datum-installer-check.txt" | ForEach-Object { Write-Host "    check: $_" } } else { Write-Host "    check: the payload wrote no marker file, so the preflight did not run" }
             if (-not $exe -or -not $named) { $bad++ }
             $un = Join-Path $c.d "Uninstall ${{ matrix.p }}.exe"
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }

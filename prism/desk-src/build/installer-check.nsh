@@ -56,15 +56,35 @@
       ${If} $R1 != ""
         ${If} $INSTDIR != $R1
           DetailPrint "refusing: asked to install into $R1, this installer chose $INSTDIR"
+          FileOpen $R8 "$TEMP\datum-installer-check.txt" a
+          ${IfNot} ${Errors}
+            FileWrite $R8 "refusing 5: asked=[$R1] instdir=[$INSTDIR]$\r$\n"
+            FileClose $R8
+          ${EndIf}
           SetErrorLevel 5
           Quit
         ${EndIf}
       ${EndIf}
     ${EndIf}
+    ; Every refusal below also writes what it saw to the marker file. On run 48957602858 all four odd-path
+    ; installs and the direct probe exited 3 and the only evidence was the number, so the next run has to say
+    ; which folder was asked for, which one the installer had, and which test refused. Written here, after the
+    ; /D comparison, so the file write does not disturb the error flag that comparison reads.
+    ClearErrors
+    FileOpen $R8 "$TEMP\datum-installer-check.txt" a
+    ${IfNot} ${Errors}
+      FileWrite $R8 "silent run: asked=[$R1] instdir=[$INSTDIR]$\r$\n"
+      FileClose $R8
+    ${EndIf}
     ClearErrors
     CreateDirectory "$INSTDIR"
     ${If} ${Errors}
       DetailPrint "refusing: cannot create $INSTDIR"
+      FileOpen $R8 "$TEMP\datum-installer-check.txt" a
+      ${IfNot} ${Errors}
+        FileWrite $R8 "refusing 3: cannot create [$INSTDIR]$\r$\n"
+        FileClose $R8
+      ${EndIf}
       SetErrorLevel 3
       Quit
     ${EndIf}
@@ -72,6 +92,11 @@
     FileOpen $R9 "$INSTDIR\.install-write-test" w
     ${If} ${Errors}
       DetailPrint "refusing: cannot write in $INSTDIR"
+      FileOpen $R8 "$TEMP\datum-installer-check.txt" a
+      ${IfNot} ${Errors}
+        FileWrite $R8 "refusing 3: cannot write in [$INSTDIR]$\r$\n"
+        FileClose $R8
+      ${EndIf}
       SetErrorLevel 3
       Quit
     ${EndIf}
