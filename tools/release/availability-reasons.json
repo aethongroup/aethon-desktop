@@ -288,5 +288,24 @@
     }
    }
   }
+ },
+ "_withdrawn": {
+  "_comment": [
+   "A record, not a declaration. Nothing here withholds anything: the generator reads products[product].unavailable[os]",
+   "and ignores this key. A build listed here must never be re-published, and the sentence says why, so nobody has to",
+   "reconstruct it from a deleted release. To withdraw a live row again, copy its entry into products.<product>.unavailable.<os>",
+   "with the same reason, which is what withheld cortex/android from 03:50 to 04:01 on 2026-12-12 until 5.16.24 existed."
+  ],
+  "cortex": {
+   "android": {
+    "tags": [
+     "cortex-android-v5.16.21",
+     "cortex-android-v5.16.22"
+    ],
+    "withdrawn_at": "2026-12-12",
+    "reason": "The Android builds 5.16.21 and 5.16.22 were taken down because their splash sat flat for eight seconds after the page said it had painted. Their releases were deleted and their git tags left behind, so every row naming them answered 404 through the router.",
+    "replaced_by": "cortex-android-v5.16.24, published 2026-12-12T03:57:38Z, asset 5612060 bytes and answering 200 end to end"
+   }
+  }
  }
 }
