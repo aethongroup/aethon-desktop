@@ -74,10 +74,15 @@ fi
 # runs on the same build (537,1625 landed on body text in one and 537,1329 on body text in the next), so a
 # harness that taps pixels fails for reasons that have nothing to do with the app.
 PKG=$(python3 tools/release/apk-manifest.py older.apk | awk '$1=="package"{print $2}')
-if [ -n "$PKG" ] && adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; then
+# The refusal keeps its reason. On 12 December this line said only "the emulator refused the appops
+# grant", with the error sent to /dev/null, so the run reported a wall without saying which one - the
+# same shape as every other instrument that failed today without saying what it meant.
+PERM_ERR=$(adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow 2>&1 | tr -d '\r' || true)
+if [ -n "$PKG" ] && ! printf '%s' "$PERM_ERR" | grep -qi 'error\|exception\|denied'; then
   echo "install permission: granted REQUEST_INSTALL_PACKAGES to $PKG by the harness, on this emulator only - $(adb shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r')"
 else
-  echo "install permission: the emulator refused the appops grant for '${PKG:-unknown}', so the installer's own screen is the furthest this run can reach"
+  echo "install permission: the appops grant did not take for '${PKG:-unknown}' - the emulator said: ${PERM_ERR:-nothing}"
+  echo "install permission: the harness will tap 'Allow from this source' on the Settings screen instead, which is the same permission granted the way a person grants it"
 fi
 
 ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
