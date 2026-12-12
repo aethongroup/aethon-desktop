@@ -37,6 +37,7 @@ jobs:
           set -euo pipefail
           [ -n "${CF_API_TOKEN:-}" ] || { echo "NOT MEASURED: no CF_API_TOKEN secret, so nothing was read"; exit 3; }
           OUT="sentrix-engine/production-as-found/${LABEL}-worker.mjs"
+          mkdir -p "$(dirname "$OUT")"
           node tools/release/console-drift.mjs --write "$OUT"
           bytes=$(stat -c%s "$OUT")
           sha=$(sha256sum "$OUT" | cut -d' ' -f1)

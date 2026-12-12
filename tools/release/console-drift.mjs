@@ -149,6 +149,9 @@ if (!live) notMeasured('the script part of the multipart answer was empty');
    production runs when the two have drifted apart - the alternative is a gate that is red every day and
    ignored, which is how a 138 KB gap survived. */
 if (WRITE) {
+  // The destination directory is made if it is missing: --write takes any path, and a caller that names a new
+  // directory should get the file, not an ENOENT after the API read has already succeeded.
+  fs.mkdirSync(path.dirname(REPO_FILE), { recursive: true });
   const tmp = REPO_FILE + '.tmp';
   fs.writeFileSync(tmp, live.endsWith('\n') ? live : live + '\n');
   fs.renameSync(tmp, REPO_FILE);
