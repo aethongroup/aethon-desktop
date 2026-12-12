@@ -353,6 +353,15 @@ cmp -s "$EV/set-open.png" "$EV/set-language.png" && bad "the language row opened
 # still say so after the app is killed and opened again, which is the part a saved setting fails
 pick_arabic
 sleep 4
+# the row pressed has to be the language the step says it pressed: the page reports the language it
+# is in, and a step named Arabic that lands on Spanish is not evidence about Arabic.
+rows_now >/dev/null 2>&1 || true
+LANG_NOW=$(jq -r '.langcode // ""' "$EV/rows.json" 2>/dev/null)
+if [ "$LANG_NOW" = "ar" ]; then
+  echo "the app reports it is in Arabic, which is what this step pressed"
+else
+  bad "the language step pressed a row it believed was Arabic and the app reports '$LANG_NOW'"
+fi
 shot set-language-applied
 cmp -s "$EV/set-language.png" "$EV/set-language-applied.png" && bad "pressing Arabic changed nothing" || echo "pressing Arabic applied a language"
 

@@ -337,7 +337,7 @@
         b.appendChild(right);
         (function (code) {
           on(b, 'click', function () {
-            setLang(code, function () { closeSheet(); });
+            setLang(code, function () { closeSheet(); reportRects(); });
           });
         })(L.code);
         list.appendChild(b);
@@ -349,6 +349,10 @@
     on(search, 'input', function () { draw(search.value); });
     openSheet();
     try { search.focus(); } catch (e) {}
+    // focusing the search box opens the keyboard, which shrinks the viewport and moves the list: the
+    // positions reported when the sheet opened are positions from before the keyboard was there
+    reportRects();
+    setTimeout(reportRects, 700);
   }
 
   /* ------------------------------------------------------------------ settings */
@@ -590,6 +594,10 @@
       add('access', document.getElementById('btnPerm'));
       add('lang', document.getElementById('btnLang'));
       add('theme', document.getElementById('btnTheme'));
+      // what the app is in, not what was asked for: the gate presses "Arabic" by name and has to be
+      // able to tell that Arabic is what happened. On 2026-12-12 it pressed a row it believed was
+      // Arabic, the app came up in Spanish, and the step still read "pressing Arabic applied a language".
+      out.langcode = String(state.lang || '');
       window.FerryNative.mark(JSON.stringify(out));
     } catch (e) {}
   }
