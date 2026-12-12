@@ -170,8 +170,15 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) { mark("no-fullscreen"); }
     }
     @Override
+    public void onPause() {
+        super.onPause();
+        Updater.onPause();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        Updater.onResume(this);
         goFullscreen();
         mark("onResume");
         probeAfterResume();
@@ -355,6 +362,16 @@ public class MainActivity extends BridgeActivity {
             public String focus() { return focusLine(); }
             @JavascriptInterface
             public void markFocus() { MainActivity.mark(focusLine()); }
+            /* Updates. The page asks, the wrapper answers, and nothing about it leaves the app: no shade
+               entry, no dialog of our own. check() returns one JSON line; apply() starts the download and
+               returns at once; state() is what the page polls while it runs. All three are cheap and
+               synchronous on the WebView's bridge thread, which is not the UI thread. */
+            @JavascriptInterface
+            public String updateCheck() { return Updater.check(MainActivity.this); }
+            @JavascriptInterface
+            public String updateApply() { return Updater.apply(MainActivity.this); }
+            @JavascriptInterface
+            public String updateState() { return Updater.stateJson(); }
         }, "eonAndroid");
         /* First open: the real dialogs, one after another, instead of a card that lists them. */
         try {
