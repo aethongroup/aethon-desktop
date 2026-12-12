@@ -291,6 +291,14 @@ jobs:
           cp "$APK" "$OUT"
           ls -l "$OUT"
           rm -f release.jks
+          # The APK this run built, named at the path this step wrote and no other. Every step below
+          # reads $APK and refuses when it is empty; none of them searches the workspace. On 12 Dec the
+          # signer step searched for the newest *.apk in the checkout, and gate-input/CORTEX-5.16.3-release.apk
+          # is committed with the recorded certificate fa3ea50e..., so the search could hand the signer
+          # check a file this run did not build and the check would pass.
+          test -s "$OUT" || { echo "FAIL: the release APK was not written to $OUT"; exit 1; }
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+          echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes, sha256 $(sha256sum "$OUT" | cut -d' ' -f1))"
 
       - name: Prove the splash gate itself before it judges a build
         shell: bash
@@ -308,8 +316,8 @@ jobs:
           SPLASH_RES: cortex-android-src/app/src/main/res
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk 2>/dev/null | head -1 || true)
-          test -f "$APK" || { echo "FAIL: no CORTEX APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           # This step replaces a set of greps that only proved the strings 'splash_mark' and
           # 'SplashMarkDrawable' appear in the tree: a wrong product's mark under the same name passed
           # them, so the check could not go red for the thing it named. It compares pixels instead -
@@ -329,7 +337,8 @@ jobs:
       - name: Read the APK back
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
@@ -380,7 +389,7 @@ jobs:
         uses: ./.github/actions/apk-permissions
         with:
           product: CORTEX ${{ inputs.edition }}
-          apk: ${{ github.workspace }}/CORTEX-*Android-*.apk
+          apk: ${{ env.APK }}
           expected: .github/android-permissions/cortex-${{ inputs.edition }}.txt
           source-manifest: cortex-android-src/app/src/${{ inputs.edition == 'full' && 'full' || 'main' }}/AndroidManifest.xml
 
@@ -389,7 +398,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no CORTEX APK at $APK"; exit 1; }
           BASE=""
           NOTE=""
           # Three states, not two. "There is nothing to compare against" and "a permission was lost"
@@ -449,7 +459,12 @@ jobs:
           EXPECT: ${{ inputs.expect_sha || 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' }}
         run: |
           set -e
-          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          # The file the build step wrote, by name. The search that used to be here - the newest *.apk
+          # anywhere in the workspace - is how LUCID's signer check came to validate a committed Al-Hayat
+          # test APK, and gate-input/ in this repository holds CORTEX-5.16.3-release.apk with the same
+          # certificate this step expects, so the same search here could pass on a file nobody built.
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
           echo "the APK this run built: $APK"
           bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
@@ -462,7 +477,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          APK="${APK:?the build step did not name the APK it wrote}"
+          test -s "$APK" || { echo "FAIL: no APK at $APK, so there is nothing to publish"; exit 1; }
           NAME=$(basename "$APK")
           # The full edition is a different package with a different audience: it cannot
           # install from a browser, so it is not "an update over the CORTEX on the phone" and
@@ -527,8 +543,7 @@ jobs:
         if: always()
         with:
           name: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
-          path: |
-            CORTEX-*Android-*.apk
+          path: ${{ env.APK }}
           if-no-files-found: warn
 
           retention-days: 7
