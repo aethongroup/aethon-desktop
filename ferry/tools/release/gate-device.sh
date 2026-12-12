@@ -447,6 +447,31 @@ fi
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
+say "a file shared into FERRY from another app"
+# The manifest has advertised FERRY in every app's share sheet since the first build and nothing
+# handled an incoming ACTION_SEND: the phone's own UI promised it and the app dropped it. This is the
+# shape another app actually sends - a content/file stream with a type - and the proof is that the
+# file is in the share list afterwards, which is where a received file goes.
+adb shell screencap -p /sdcard/shared-in.png >/dev/null 2>&1 || bad "could not make a file to share"
+adb shell am force-stop app.ferry >/dev/null 2>&1 || true
+sleep 1
+adb shell am start -a android.intent.action.SEND -t image/png \
+  --eu android.intent.extra.STREAM file:///sdcard/shared-in.png > "$EV/share-in-start.txt" 2>&1 || true
+allow_prompt
+wait_page || true
+sleep 6
+adb shell screencap -p /sdcard/share-in-screen.png >/dev/null 2>&1 || true
+adb pull /sdcard/share-in-screen.png "$EV/share-in-screen.png" >/dev/null 2>&1 || true
+# the engine's own answer, not the screen: the file has to be in the share list
+IP=$(adb shell ip route 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' | head -1)
+IP=${IP:-10.0.2.15}
+curl -s --max-time 10 "http://$IP:8080/api/share" > "$EV/share-in-list.json" 2>&1 || true
+echo "share list after the share: $(head -c 300 "$EV/share-in-list.json")"
+grep -q 'shared-in.png' "$EV/share-in-list.json" \
+  && echo "the file another app shared is in FERRY's share list" \
+  || bad "a file shared into FERRY from the share sheet did not arrive in the share list"
+adb shell ls -l /sdcard/shared-in.png >/dev/null 2>&1 || true
+
 say "the folder picker, end to end"
 adb shell mkdir -p /sdcard/Download/ferry-gate/sub >/dev/null 2>&1 || true
 head -c 4096 /dev/urandom > /tmp/fa.bin

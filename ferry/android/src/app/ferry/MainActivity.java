@@ -57,6 +57,9 @@ public class MainActivity extends Activity {
         android.util.Log.i("FERRY", "activity onCreate");
         try {
             buildUi();
+            // a file shared into FERRY from another app: the manifest has promised this since the
+            // first build and nothing handled it, so the share sheet offered FERRY and gave nothing.
+            ingestShare(getIntent());
         } catch (Throwable t) {
             // Whatever went wrong, it gets a screen with the reason on it. "It installs and never
             // opens" is the one failure a person cannot report usefully; a message on the glass is
@@ -252,6 +255,98 @@ public class MainActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // singleTask: a second share arrives here rather than in a new activity
+        if (ingestShare(intent) > 0 && web != null) {
+            try { web.reload(); } catch (Throwable t) {}
+        }
+    }
+
+    /* Files handed to FERRY by another app's share sheet. They go where a received file goes - the
+     * engine's share folder, which the page lists as "from this device" - so the person shares a photo
+     * and finds it in FERRY, ready to hand to the other device. The bytes are copied, not referenced:
+     * the granting app may be gone by the time the other device downloads it. */
+    private int ingestShare(android.content.Intent intent) {
+        if (intent == null) return 0;
+        String action = intent.getAction();
+        boolean one = android.content.Intent.ACTION_SEND.equals(action);
+        boolean many = android.content.Intent.ACTION_SEND_MULTIPLE.equals(action);
+        if (!one && !many) return 0;
+        java.util.List<android.net.Uri> uris = new java.util.ArrayList<android.net.Uri>();
+        try {
+            if (one) {
+                android.net.Uri u = intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
+                if (u != null) uris.add(u);
+            } else {
+                java.util.ArrayList<android.net.Uri> list =
+                        intent.getParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM);
+                if (list != null) uris.addAll(list);
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("FERRY", "share intent carried no readable stream: " + t);
+        }
+        java.io.File dir = new java.io.File(FerryService.dataDir(this), "share");
+        if (!dir.exists()) dir.mkdirs();
+        int kept = 0;
+        for (android.net.Uri u : uris) {
+            try {
+                String name = shareName(u);
+                java.io.File out = new java.io.File(dir, name);
+                java.io.InputStream in = getContentResolver().openInputStream(u);
+                if (in == null) { android.util.Log.w("FERRY", "share in: no stream for " + u); continue; }
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[65536];
+                long total = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) { fos.write(buf, 0, n); total += n; }
+                fos.close();
+                in.close();
+                kept++;
+                android.util.Log.i("FERRY", "shared in: " + name + " " + total + " bytes");
+            } catch (Throwable t) {
+                android.util.Log.w("FERRY", "share in failed for " + u + ": " + t);
+            }
+        }
+        return kept;
+    }
+
+    /* The name the sending app calls the file, or its last path segment, or a fallback. Never a path:
+     * the copy is written inside the share folder and a name with a slash in it would write elsewhere. */
+    private String shareName(android.net.Uri u) {
+        String name = null;
+        try {
+            android.database.Cursor c = getContentResolver().query(u, null, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) {
+                        int i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if (i >= 0) name = c.getString(i);
+                    }
+                } finally { c.close(); }
+            }
+        } catch (Throwable t) { /* fall through to the path */ }
+        if (name == null || name.length() == 0) {
+            name = u.getLastPathSegment();
+            if (name != null) {
+                int slash = name.lastIndexOf('/');
+                if (slash >= 0) name = name.substring(slash + 1);
+            }
+        }
+        if (name == null || name.length() == 0) name = "shared-" + System.currentTimeMillis();
+        name = name.replace('/', '_').replace('\\', '_');
+        java.io.File dir = new java.io.File(FerryService.dataDir(this), "share");
+        String base = name, ext = "";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) { base = name.substring(0, dot); ext = name.substring(dot); }
+        java.io.File f = new java.io.File(dir, name);
+        int k = 1;
+        while (f.exists()) { f = new java.io.File(dir, base + "-" + k + ext); k++; }
+        return f.getName();
     }
 
     /** A whole query string asked for on the intent, or null. */

@@ -8,7 +8,8 @@
 
   <!-- the engine listens on the hotspot interface and the page is loaded from 127.0.0.1 -->
   <uses-permission android:name="android.permission.INTERNET"/>
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <!-- ACCESS_NETWORK_STATE was declared and never used: nothing in the app asks the system about the
+       network, it listens on its own sockets. A permission nobody uses is a promise to nobody. -->
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
   <!-- the transfer has to survive the screen going off: a foreground service, a partial wake
        lock and a wifi lock. Without these the OS freezes the app in the background. -->
@@ -60,11 +61,9 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="*/*"/>
       </intent-filter>
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW"/>
-        <category android:name="android.intent.category.DEFAULT"/>
-        <data android:mimeType="*/*"/>
-      </intent-filter>
+      <!-- No ACTION_VIEW filter. It registered FERRY as a viewer for every file type on the phone and
+           nothing in the app ever read an incoming view: opening a photo "with FERRY" would have
+           landed on the main screen with the photo nowhere. FERRY does not view files; it moves them. -->
     </activity>
 
     <service
