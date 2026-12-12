@@ -28,6 +28,61 @@
 #     --probe / --probe /prism/
 # Exit: 0 verified or not verified, 1 failed, 3 could not measure.
 set -uo pipefail
+
+# The cases, so every rule here has been seen to fire. A refusal nobody has watched fire is a refusal that
+# may not work, and the two that matter most are the ones that look like passes: a bundle that shipped into
+# a broken account (NOT VERIFIED, exit 0) and a static project answering its own pages (VERIFIED, exit 0).
+# The two 200 cases need a server, so they run against a throwaway python one on loopback; if python3 is
+# not here they are reported CANNOT MEASURE and this exits 3 rather than passing them unrun.
+if [ "${1:-}" = "--self-test" ]; then
+  T=$(mktemp -d); FAILS=0
+  printf '✨ Uploading Functions bundle\n✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/up.txt"
+  printf '✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/noup.txt"
+  case_pass() { echo "PASS self-test: $*"; }
+  case_fail() { echo "SELF-TEST FAIL: $*"; FAILS=$((FAILS+1)); }
+  expect() { # <wanted exit> <label> -- args...
+    want=$1; label=$2; shift 3
+    bash "$0" "$@" >/dev/null 2>&1; got=$?
+    if [ "$got" = "$want" ]; then case_pass "$label (exit $got)"; else case_fail "$label wanted exit $want, got $got"; fi
+  }
+  expect 1 "no address fails" -- --address "" --output "$T/up.txt" --probe /api/health
+  expect 3 "a missing output file is CANNOT MEASURE" -- --address https://x.proj.pages.dev --output "$T/gone.txt" --probe /api/health
+  expect 1 "a Functions deploy with no upload line fails" -- --address https://x.proj.pages.dev --output "$T/noup.txt" --probe /api/health
+  # Everything that needs an answer runs against a throwaway loopback server, so this suite needs no
+  # network and cannot go red because somebody else's host is down. /api/health answers 200 JSON and
+  # /page answers 200 HTML, which is the difference between a Functions project and a static one.
+  if command -v python3 >/dev/null 2>&1; then
+    PORT=8792
+    python3 - "$PORT" <<'PYS' &
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.startswith('/api/'):
+            b=json.dumps({"ok":True}).encode(); t='application/json; charset=utf-8'; c=200
+        elif self.path.startswith('/missing'):
+            b=b'<!doctype html><title>Not found</title>'; t='text/html; charset=utf-8'; c=404
+        else:
+            b=b'<!doctype html><title>page</title>'; t='text/html; charset=utf-8'; c=200
+        self.send_response(c); self.send_header('content-type',t)
+        self.send_header('content-length',str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self,*a): pass
+http.server.HTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
+PYS
+    SRV=$!; sleep 1
+    U="http://127.0.0.1:$PORT"
+    expect 0 "a bundle that shipped and answers 200 JSON is VERIFIED" -- --address "$U" --output "$T/up.txt" --probe /api/health
+    expect 0 "a bundle that shipped into a broken account is NOT VERIFIED, not a red" -- --address "$U" --output "$T/up.txt" --probe /missing
+    expect 0 "a static project answering its own page is VERIFIED" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /page
+    expect 1 "a static project that does not answer its pages fails" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /missing
+    kill $SRV 2>/dev/null; wait $SRV 2>/dev/null
+  else
+    echo "CANNOT MEASURE: python3 is not here, so the four cases that need an answer were not run"; FAILS=$((FAILS+1))
+  fi
+  rm -rf "$T"
+  if [ "$FAILS" = "0" ]; then echo "selftest passed: 7 cases, none of them needing the network"; exit 0; fi
+  echo "SELF-TEST FAIL: $FAILS case(s)"; exit 1
+fi
+
 ADDR=""; OUT=""; EXPECT="yes"; PROBES=()
 while [ $# -gt 0 ]; do
   case "$1" in

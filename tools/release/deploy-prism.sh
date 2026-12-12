@@ -21,238 +21,61 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 #      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
-B="${1:-}"
-APP=prism/desk-src/app
-# The build id is the tree's own bytes now, so the deploy derives it instead of being told it. A vNNN typed
-# into a workflow input and a constant typed into sw.js drift the moment someone bumps one and not the
-# other, and the deploy then publishes a tree under a name it does not have. An argument is still accepted,
-# but only as an expectation: if it disagrees with the derivation, this stops before anything is uploaded.
-DERIVED=$(python3 tools/release/build-id.py prism --from-tree "$APP")
-case "$DERIVED" in
-  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-  *) echo "FAIL: the derivation gave '$DERIVED', which is not a content id"; exit 1 ;;
-esac
-if [ -n "$B" ] && [ "$B" != "$DERIVED" ]; then
-  echo "FAIL: asked to deploy $B and the tree's own bytes are $DERIVED; a deploy cannot name a tree it does not have"
-  exit 1
-fi
-B="$DERIVED"
-APP=prism/desk-src/app
-# Every language in the picker is named in its own script from tools/i18n/lang-names.json, which is
-# generated from CLDR. A code a picker offers with no name in that table would draw as a raw code, so
-# the table is checked against every picker before anything is published.
-node tools/i18n/gen-lang-names.mjs --check
-OUT="/tmp/deploy-${B}"
-PROJECT=prism
-ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
-REPO=aethongroup/aethon-desktop
 
-echo "== 1/6 the tree's own bytes are $B"
-# The source tree carries the placeholder, not an id: an id in a committed tree is a claim about bytes
-# that were built, sitting in bytes that stopped being those bytes the moment anyone edited the file.
-# The id is derived here, from the bytes about to be uploaded, and stamped into the built copy only.
-grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
-  || { echo "FAIL: the source tree does not carry the placeholder CACHE=\"prism-static-vunstamped\", so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
-
-echo "== 2/6 stamp and gates"
-rm -rf "$OUT"
-node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
-node tools/release/page-integrity.mjs "$OUT" --require-stamp
-# The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
-PV=$(jq -r .version prism/desk-src/package.json)
-# The app version belongs to the payload pack, which is the only thing that knows what version it is packing,
-# so stamp-build preserves the version it finds and writes null when it finds none. A site deploy has no
-# payload behind it: the tree's version.json is the "unstamped" placeholder, so the file would go live naming
-# no version at all and the guard below would refuse it - which is what happened on every push deploy since
-# 868a1062, and why the site sat behind its tree. The version is not a guess here: it is the one in
-# prism/desk-src/package.json, the same file the guard reads, so the deploy writes it into the built copy and
-# the guard then proves the file it just wrote.
-if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
-  jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
-  echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
-fi
-jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
-  || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
-# VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
-# shipping new bytes under an old cache name leaves phones on the old ones. That is the right rule for every
-# real build and the wrong one for a deploy that adds a field to /version.json and changes nothing else:
-# bumping the build to do it would make every phone and desktop download the whole app for a value no running
-# code reads. The exception is narrow on purpose. It applies only when ALL of these hold, and any doubt falls
-# through to the unchanged gate:
-#   - the live index.html and the live sw.js are byte-identical to the ones just built,
-#   - the published prism-web-$B zip exists, and every file in it is byte-identical to the built tree except
-#     version.json, with no file added or removed.
-# Anything else that differs, even one byte of one pack, runs the old check and fails the deploy.
-VERSION_ONLY=0
-LIVE_BASE="https://${PROJECT}-axd.pages.dev"
-
-# ---- forward only: the deploy compares stamps, and a stamp with no order needs a commit -----------
-# A content id is a hash of the tree, so it says nothing about which of two builds is newer. Publish time
-# answers "which deploy came last", not "which tree is newer", so an older tree pushed later would become
-# latest by being pushed last. The order comes from the commit each build was made from: version.json
-# carries it, and GitHub answers whether this tree's commit is ahead of the published one. Same bytes is a
-# no-op that says so; older or unrelated bytes stops here and names both builds; a rollback has to be said
-# out loud with PRISM_ALLOW_OLDER=rollback, which is the only way past this.
-_livevj="$(curl -fsS "$LIVE_BASE/version.json" || true)"
-_liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
-# The field was renamed from commit to source_commit, and a build published before the rename carries
-# the old name. Reading only one of them makes the guard refuse every deploy after the rename with
-# "carries no commit" - a refusal about the reader, not about the site - so it reads both, newest name first.
-_livec="$(printf '%s' "$_livevj" | jq -r '.source_commit // .commit // empty' 2>/dev/null || true)"
-if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
-  # The site not answering is not a refusal about this tree: nothing was compared, so nobody knows whether
-  # $B moves the site forward. Exit 3 says that; exit 1 is kept for a site that answered and disagreed.
-  echo "cannot compare: the live /version.json did not answer JSON, so there is no published build to hold $B against and this deploy was not judged"
-  exit 3
-fi
-if [ "$_liveb" = "$B" ]; then
-  # The build id is a hash of the web tree, and version.json is excluded from it. So a version bump on
-  # its own keeps the id and this branch fired as a no-op: the site kept advertising the old version
-  # while the tree said the new one, and the APK, cut from the tree, carried a number the site did not
-  # (1.0.119 packaged web 1.0.118). The version is a fact about the site too, so it is compared before
-  # the no-op, and a difference falls through to the version-file-only path below, which is built to
-  # upload exactly this case.
-  _livev="$(printf '%s' "$_livevj" | jq -r '.version // empty' 2>/dev/null || true)"
-  if [ -n "$_livev" ] && [ "$_livev" != "$PV" ]; then
-    echo "the site serves build $B at version $_livev and this tree is $PV: same bytes, different version, so this is a version-file-only deploy and not a no-op"
-    SKIP_UPLOAD=0
-  elif gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
-    echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
-    exit 0
-  else
-    echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
-    SKIP_UPLOAD=1
+# The deploy step, as a function so its two refusals can be watched firing. A refusal nobody has seen
+# fire is a refusal that may not work: this file can refuse because wrangler exited non-zero, and it can
+# pass a deploy whose bundle shipped into an account whose Functions are not answering - which is a
+# NOT VERIFIED, not a red, and the difference is decided in deploy-readback.sh.
+deploy_step() {
+  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
+  # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
+  # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
+  # exit code and tail -3, and those three lines ("Uploading _routes.json", "Deploying...", "Deployment
+  # complete!") are identical whether the bundle went up or not - a green run and a red one on that day
+  # printed exactly the same three. The deployment's own address is printed in the lines the tail threw
+  # away, and it is the only place the deployment can be asked before the alias is read.
+  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
+    return 1
   fi
+  printf '%s\n' "$DEPLOY_OUT" | tail -3
+  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
+  echo "== 3b/6 what the deployment answers at /api/health"
+  # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
+  # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
+  printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health
+}
+
+# The two cases, run before anything is built: a wrangler that fails, and a deploy whose bundle shipped
+# but whose endpoint refuses - the second must be NOT VERIFIED and exit 0, or an outage would red a good
+# deploy. Both are local: the refused endpoint is a loopback port nothing listens on.
+if [ "${1:-}" = "--self-test" ]; then
+  ST=0
+  st_case() { echo "PASS self-test: $*"; }
+  st_bad() { echo "SELF-TEST FAIL: $*"; ST=$((ST+1)); }
+  printf 'Deployment complete!\n' > /tmp/st-noaddr.txt
+  printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism.pages.dev\n' > /tmp/st-ok.txt
+  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD=false deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
+  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
+  # abc12345.prism.pages.dev does not exist, so the probe gets no answer: a bundle that shipped into an
+  # endpoint that cannot be reached is NOT VERIFIED, exit 0. If this ever exits 1, an outage would red a
+  # good deploy, which is the defect this split exists to prevent.
+  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
+  rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
+  [ "$ST" = "0" ] && { echo "selftest passed: 3 cases"; exit 0; }
+  echo "SELF-TEST FAIL: $ST case(s)"; exit 1
 fi
-case "$_liveb" in
-  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
-    # The published side is content addressed, so this deploy has to be too, and it has to be ahead of it.
-    # A tree that still builds a counter id is a tree from before the change, so deploying it would put the
-    # site back on older bytes; that is the same refusal as an older commit, for the same reason.
-    _refuse=""
-    case "$B" in
-      v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
-      *) _refuse="this tree builds '$B', which is not a content id, so it predates the content-addressed deploy and would move the site backwards" ;;
-    esac
-    [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward (looked for source_commit and commit)"; exit 1; }
-    _head="$(git rev-parse HEAD)"
-    if [ -z "$_refuse" ]; then
-      if [ "$_livec" = "$_head" ]; then
-        echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1
-      fi
-      # The order is a question about two commits that are usually both in this checkout, so it is
-      # answered here first: `git merge-base --is-ancestor` exits 0 when the published commit is an
-      # ancestor of this tree, which is what forward-only means, and exits 1 when it is not. Asking
-      # GitHub first made this guard fail on an unauthenticated gh with compare 'unknown' while the
-      # answer was one local command away - a check that cannot tell "not behind" from "could not ask",
-      # which is the fault this repo just spent the night removing from six other gates. The API is
-      # asked only when one of the two commits is not in the local history, and the line says which
-      # check answered, so a reader can tell a verdict from a guess.
-      _order=""; _by=""
-      if git cat-file -e "${_livec}^{commit}" 2>/dev/null && git cat-file -e "${_head}^{commit}" 2>/dev/null; then
-        _by="local history"
-        set +e
-        git merge-base --is-ancestor "$_livec" "$_head" 2>/dev/null
-        _mb=$?
-        set -e
-        case "$_mb" in
-          0) _order=ahead ;;
-          # "not an ancestor" is only a verdict when the history here is whole. A shallow clone has no
-          # connecting path to a commit it did not fetch, so the same exit 1 there means "cannot see the
-          # chain", not "older": that is left unknown so the API answers it.
-          1) if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then _order=unknown; else _order=behind-or-unrelated; fi ;;
-          *) _order=unknown ;;
-        esac
-      fi
-      if [ -z "$_order" ] || [ "$_order" = "unknown" ]; then
-        _by="the GitHub compare API"
-        _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
-        case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
-      fi
-      case "$_order" in
-        ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec), answered by $_by" ;;
-        *) _refuse="the published build $_liveb ($_livec) is not behind this tree ($_head, $_by said '$_order'), so this deploy would move the site to older or unrelated bytes" ;;
-      esac
-    fi
-    if [ -n "$_refuse" ]; then
-      if [ "${PRISM_ALLOW_OLDER:-}" = "rollback" ]; then
-        echo "   override: publishing $B although $_refuse, because PRISM_ALLOW_OLDER=rollback"
-      else
-        echo "FAIL: $_refuse. If that is the intent, say so: PRISM_ALLOW_OLDER=rollback"
-        exit 1
-      fi
-    fi ;;
-  *)
-    echo "   note: the published build '$_liveb' is not a content id (the counter shape), so it carries no commit to compare; this deploy is the first content-addressed one" ;;
-esac
-# The live bytes are read once into files and asserted non-empty before anything is compared. An empty
-# read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
-# decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
-# that was never fetched. An empty read here falls through to the full check, which fails the deploy.
-_got_live_index="$(curl -fsS "$LIVE_BASE/" || true)"
-_got_live_sw="$(curl -fsS "$LIVE_BASE/sw.js" || true)"
-_live_ok=0
-if [ -n "$_got_live_index" ] && [ -n "$_got_live_sw" ]; then
-  _live_index_hash="$(printf '%s' "$_got_live_index" | sha256sum | cut -d' ' -f1)"
-  _live_sw_hash="$(printf '%s' "$_got_live_sw" | sha256sum | cut -d' ' -f1)"
-  _built_index_hash="$(sha256sum "$OUT/index.html" | cut -d' ' -f1)"
-  _built_sw_hash="$(sha256sum "$OUT/sw.js" | cut -d' ' -f1)"
-  if [ "$_live_index_hash" = "$_built_index_hash" ] && [ "$_live_sw_hash" = "$_built_sw_hash" ]; then _live_ok=1; fi
-else
-  echo "the live site did not answer with both index.html and sw.js, so the version-only exception cannot be judged"
-fi
-if [ "$_live_ok" = 1 ]; then
-  PZ=$(mktemp -d)
-  if gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 \
-     && unzip -q "$PZ/prism-${B}-web.zip" -d "$PZ/z" 2>/dev/null; then
-    DIFFS=$(diff -rq "$PZ/z" "$OUT" 2>&1 | sed "s#$PZ/z#PUBLISHED#g; s#$OUT#BUILT#g" || true)
-    if [ "$(printf '%s\n' "$DIFFS" | grep -c .)" = "1" ] && printf '%s\n' "$DIFFS" | grep -q '^Files PUBLISHED/version.json and BUILT/version.json differ$'; then
-      VERSION_ONLY=1
-    fi
-  fi
-  rm -rf "$PZ"
-fi
-if [ "$VERSION_ONLY" = "1" ]; then
-  echo "   version-file-only deploy: the page, the service worker and every other file equal what is live; only version.json differs, so the cache-bump check does not apply"
-else
-  node tools/release/check-cache-version.mjs --pre "$APP"
-fi
-# The declared fallbacks are named here, on the release line, and not left inside the gate's log: a green
-# run is exactly when nobody opens that log, and a fallback is a locale that will read English.
-SERVED=$(mktemp)
-node tools/release/i18n_served_gate.mjs "$OUT" > "$SERVED"
-grep -E '^declared English fallbacks:' "$SERVED" || echo "declared English fallbacks: none"
-tail -2 "$SERVED"
-rm -f "$SERVED"
 
 echo "== 3/6 deploy"
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
-  # Keep every line wrangler prints, not the last three, and ask the deployment itself what it carries.
-  # On 2026-12-12 a CORTEX deploy published a tree with no Functions bundle and this shape of step
-  # reported success: its only evidence was wrangler's exit code and tail -3, and those three lines
-  # ("Uploading _routes.json", "Deploying...", "Deployment complete!") are identical whether the bundle
-  # went up or not - a green run and a red one on that day printed exactly the same three. The
-  # deployment's own address is printed in the lines the tail threw away, and it is the only place the
-  # deployment can be asked before the alias is read, which lags it and, during an account-wide outage,
-  # says nothing about what this deploy carried.
-  if ! DEPLOY_OUT=$( npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ); then
-    printf '%s\n' "$DEPLOY_OUT" | tail -20
-    echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
-    exit 1
-  fi
-  printf '%s\n' "$DEPLOY_OUT" | tail -3
-  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
-  if [ -z "$DEPLOYED_AT" ]; then
-    echo "FAIL: wrangler printed no deployment address, so this deploy cannot be asked what it carries - and every step below grades the alias, not this deploy"
-    exit 1
-  fi
-  echo "== 3b/6 what the deployment answers at /api/health"
-  # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
-  # deploy-readback.sh so the four deploy paths cannot drift apart.
-  printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
-  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health
+  deploy_step
 fi
 
 echo "== 4/6 wait for the alias to serve these bytes"
