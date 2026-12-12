@@ -89,6 +89,7 @@ function selfTest() {
   ok(r[0].verdict === 'DISAGREE', 'and the /latest verdict is still judged against the router, not the document');
   r = compare([{ product: 'orion', os: 'windows', docTag: 'orion-desktop-v0.5.4', liveTag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.4' }]);
   ok(r[0].docVerdict === 'DOC-AGREE', 'a document row equal to the router agrees');
+  ok(r[0].stale !== true, 'a row that says nothing about staleness is not marked stale');
 
   console.log(`\nself-test: ${n} checks passed, and every verdict this report can print is reachable from a fixture`);
 }
@@ -136,7 +137,18 @@ for (const row of rows) {
   const version = await getJson(`${BASE}/version/${row.product}/${row.os}`);
   const want = version.error ? '' : String(version.tag || '');
   const loc = await headLocation(`${BASE}/latest/${row.product}/${row.os}`);
-  out.push({ product: row.product, os: row.os, docTag: row.tag, liveTag: want, latest: tagFromUrl(loc), location: loc });
+  /* A last-good answer is not a measurement of the release list. The router says so in its own body -
+     stale: true with a reason and the time the answer was saved - and until now nobody printed it, so a
+     stale row and a correct row looked the same. Measured 2026-12-12: every /version route was serving
+     last-good answers because the account's API budget was spent, and mac-intel's last good predated the
+     release it should have named. */
+  out.push({
+    product: row.product, os: row.os, docTag: row.tag, liveTag: want,
+    latest: tagFromUrl(loc), location: loc,
+    stale: version && version.stale === true,
+    savedAt: (version && version.saved_at) || '',
+    staleReason: (version && version.stale_reason) || '',
+  });
 }
 
 const verdicts = compare(out);
@@ -148,12 +160,21 @@ for (const v of verdicts) {
   if (v.verdict === 'DISAGREE') disagree++;
   const tail = v.verdict === 'DISAGREE' ? `  /latest -> ${v.location}` : '';
   const doc = v.docVerdict === 'DOC-BEHIND' ? `  document=${v.docTag}` : '';
-  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} router=${v.liveTag || '-'} latest=${v.latest || '-'}${doc}${tail}`);
+  const stale = v.stale ? `  STALE since ${v.savedAt || 'unknown'}` : '';
+  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} router=${v.liveTag || '-'} latest=${v.latest || '-'}${doc}${stale}${tail}`);
 }
 const docBehind = verdicts.filter((v) => v.docVerdict === 'DOC-BEHIND');
 console.log(`\n${verdicts.length - disagree - verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} agree, ${disagree} disagree, ${verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} not measured`);
 console.log(`document rows behind the router: ${docBehind.length}${docBehind.length ? ' - ' + docBehind.map((v) => `${v.product}/${v.os} document=${v.docTag} router=${v.liveTag}`).join(', ') : ''}`);
 console.log(`generation age: the document was generated ${doc.generated || 'unknown'} and says staleAfter ${doc.staleAfter || 'unknown'}`);
+const staleRows = verdicts.filter((v) => v.stale);
+if (staleRows.length) {
+  const oldest = staleRows.map((v) => v.savedAt).filter(Boolean).sort()[0] || 'unknown';
+  console.log(`last-good answers: ${staleRows.length} of ${verdicts.length} rows came from the router's own cache rather than a read of the releases, oldest saved_at ${oldest}`);
+  console.log(`  the router says why: "${staleRows[0].staleReason || 'no reason given'}"`);
+} else {
+  console.log('last-good answers: none - every row was read from the releases');
+}
 
 if (measured === 0) {
   console.error('COULD-NOT-RUN: not one row could be measured, so this report says nothing about the routes.');
