@@ -21,13 +21,22 @@ bash "$HERE/gate.sh" || RC=$?
 
 echo
 echo "=== verse continuity: does the packaged recitation run from one verse into the next"
+# Twice, on two surahs. One measurement is a reading; two are the shape of the thing. 108 is the surah
+# the web boundary was measured on (225 and 246 ms before the fix, 11 ms after), so the packaged numbers
+# are comparable with the browser's own rather than with a different page.
 VC=0
-bash "$HERE/verse-continuity.sh" || VC=$?
-case "$VC" in
-  0) echo "PASS [verse continuity] every measured verse boundary came in under the bar" ;;
-  1) echo "FAIL [verse continuity] a verse boundary measured at or over the bar, or the highlight stopped following - the gaps are printed above"
-     [ "$RC" = 0 ] && RC=1 ;;
-  *) echo "NOT MEASURED [verse continuity] the row could not measure the boundary on this run (exit $VC). It is named here so it cannot be read as a pass, and it does not block this build." ;;
-esac
+for S in 108 109; do
+  echo "--- surah $S"
+  V=0
+  bash "$HERE/verse-continuity.sh" "$S" || V=$?
+  case "$V" in
+    0) echo "PASS [verse continuity $S] every measured verse boundary came in under the bar" ;;
+    1) echo "FAIL [verse continuity $S] a verse boundary measured at or over the bar, or the highlight stopped following - the gaps are printed above"
+       [ "$VC" = 0 ] && VC=1 ;;
+    *) echo "NOT MEASURED [verse continuity $S] the row could not measure the boundary on this run (exit $V). It is named here so it cannot be read as a pass."
+       [ "$VC" = 0 ] && VC=$V ;;
+  esac
+done
+[ "$VC" = 1 ] && [ "$RC" = 0 ] && RC=1
 
 exit "$RC"
