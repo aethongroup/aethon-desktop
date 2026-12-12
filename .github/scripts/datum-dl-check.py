@@ -305,6 +305,16 @@ def main():
     try:
         ships = shipped_platforms(all_releases())
     except Exception as e:  # noqa: BLE001 - without the list nothing can be judged
+        # A refused or missing credential is not a product failure. Run 48731264498 reported "HTTP Error 403:
+        # Forbidden" here and exited 1, which reads downstream as a broken download when nothing about a
+        # download was measured. Exit 3 says the check could not run, and names the reason.
+        text = str(e)
+        code = getattr(e, "code", None)
+        if code in (401, 403) or "403" in text or "401" in text:
+            print("COULD-NOT-RUN: the release list read was refused (%s)." % text)
+            print("  The list lives in a private repo and this workflow's own GITHUB_TOKEN cannot see it;")
+            print("  nothing about a download route was measured, so this is not a red on any product.")
+            return 3
         print("could not read the release list to derive what each product ships: %s" % e)
         return 1
     print("derived platforms per product: " + ", ".join("%s=%s" % (p, "/".join(sorted(ships.get(p, [])))) for p in PRODUCTS))
