@@ -371,9 +371,16 @@ jobs:
           fi
           set -euo pipefail
           # A page with no links is not a page. Count what was emitted and refuse an empty result.
-          LINKS=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l)
-          echo "distinct download links on the page: $LINKS"
-          test "$LINKS" -ge 20 || { echo "FAIL: only $LINKS links on the page, which is fewer than the fleet has platforms"; exit 1; }
+          # Counted on the DATUM host, because that is the address a person is handed now (2026-12-12).
+          # The `|| true` is load-bearing: under `set -e` with `pipefail` a grep that matches nothing makes
+          # the assignment fail and the step exits before it can print why. That is how three runs today
+          # ended on a success summary with no FAIL line: the page had moved to the DATUM host and this
+          # line still counted the old one.
+          LINKS=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          OLD=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          echo "distinct download links on the page: $LINKS on datum-dl.pages.dev, $OLD on the router host"
+          test "$LINKS" -ge 20 || { echo "FAIL: only $LINKS links on the page point at the DATUM host, which is fewer than the fleet has platforms"; exit 1; }
+          test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
           # And every one of them is ours. A raw GitHub path on the page is a link that dies with the
           # repo's visibility, which is exactly what 186 links already sitting in the user's chat are.
           RAW=$(grep -c 'https://github\.com/[^"]*releases/download/' downloads/index.html || true)
@@ -422,7 +429,7 @@ jobs:
         # github.com anchor in the page before it was wired in here.
         run: |
           set -euo pipefail
-          grep -q 'aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
+          grep -q 'datum-dl\.pages\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
           python3 tools/release/check-download-links.py downloads
 
       - name: The feed URL rule, proved on planted shapes before it judges a real one
@@ -494,7 +501,7 @@ jobs:
       - name: Every /dl rule points at a release asset
         run: |
           set -euo pipefail
-          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/_redirects)
+          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://datum-dl\.pages\.dev/gh/' downloads/_redirects || true)
           echo "redirect rules: $RULES"
           test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rules"; exit 1; }
           # Counted on its own, because the line above cannot see this family at all: a /latest rule names
