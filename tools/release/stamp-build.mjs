@@ -76,6 +76,42 @@ if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec
 
 if (out !== src) fs.cpSync(src, out, { recursive: true });
 
+/* The version check runs before any stamp is written. It used to sit after the page was stamped, so a
+ * refusal printed "nothing was written" over a tree whose page had already been rewritten - a message that
+ * was false in the one case it existed for. */
+let productVersion = null;
+try {
+  const prev = JSON.parse(fs.readFileSync(path.join(out, 'version.json'), 'utf8'));
+  if (prev && typeof prev.version === 'string' && prev.version) productVersion = prev.version;
+} catch (e) { /* no previous version.json, or not JSON: null is the honest answer */ }
+
+/* The version this tool preserves is the one already in the tree, and a tree can be behind the site it
+ * deploys to. On 12 Dec LUCID's tree carried 1.10.17 while the site served 1.10.18, so a person following a
+ * FIX line that named this stamper would have written 1.10.17 into version.json and moved the advertised
+ * version backwards - through the tool that exists to prevent exactly that. So the caller can say what the
+ * site serves, and a version that would go backwards refuses instead of writing. Without that argument the
+ * run says it did not compare, because silence here reads as agreement. */
+const servedVersion = opt('--served-version');
+const semver = (v) => (/^\d+\.\d+\.\d+$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
+if (servedVersion) {
+  const served = semver(servedVersion);
+  if (!served) { console.error(`FAIL [stamp-build]: --served-version ${JSON.stringify(servedVersion)} is not x.y.z`); process.exit(1); }
+  if (productVersion) {
+    const mine = semver(productVersion);
+    if (!mine) { console.error(`FAIL [stamp-build]: the tree's version.json carries ${JSON.stringify(productVersion)}, which is not x.y.z`); process.exit(1); }
+    const behind = mine[0] < served[0] || (mine[0] === served[0] && (mine[1] < served[1] || (mine[1] === served[1] && mine[2] < served[2])));
+    if (behind) {
+      console.error(`FAIL [stamp-build]: the tree's version.json says ${productVersion} and the site serves ${servedVersion}. Writing ${productVersion} would move the advertised version backwards, so nothing was written. Put ${servedVersion} in ${path.join(out, 'version.json')} first - that is the tree catching up with what is live - then stamp.`);
+      process.exit(1);
+    }
+    console.log(`version ${productVersion} is not behind the served ${servedVersion}`);
+  } else {
+    console.log(`no version in the tree to compare with the served ${servedVersion}; this writes null and the payload pack fills it`);
+  }
+} else {
+  console.log('note: --served-version was not given, so the version this writes was not compared with what the site serves');
+}
+
 /* When products.json says this product's id is content-addressed - PRISM's is - the id is a hash of the
  * tree's own bytes, written here rather than read from a constant someone typed. That is what makes two
  * different builds unable to carry the same id: change one page file and the id moves, so a cache keyed on
@@ -116,7 +152,17 @@ const page = path.join(out, 'index.html');
 const html = fs.readFileSync(page, 'utf8');
 const re = /<meta name="build" content="[^"]*">/;
 if (!re.test(html)) { console.error('FAIL [stamp-build]: index.html carries no <meta name="build" content="..."> to stamp'); process.exit(1); }
-const stamped = html.replace(re, `<meta name="build" content="${build}">`);
+let stamped = html.replace(re, `<meta name="build" content="${build}">`);
+/* Every other meta whose name ends in -build is a second copy of the same number, and leaving one behind is
+ * how a gate goes red and stays red after the documented fix runs. LUCID's page carries
+ * <meta name="lucid-build">, which tools/release/build-stamp-gate.mjs compares against this one; the stamper
+ * did not write it, so the gate reported a disagreement no run of the stamper could clear. Any *-build meta
+ * that exists is stamped here, and the names are printed so the next one is visible rather than assumed. */
+const extra = [...stamped.matchAll(/<meta name="([A-Za-z0-9_-]+-build)" content="[^"]*">/g)].map((m) => m[1]);
+for (const name of extra) {
+  stamped = stamped.replace(new RegExp(`<meta name="${name}" content="[^"]*">`), `<meta name="${name}" content="${build}">`);
+}
+if (extra.length) console.log(`also stamped ${extra.map((n) => `<meta name="${n}">`).join(', ')} from the same build id`);
 fs.writeFileSync(page, stamped);
 
 /* Prove it took, and that it is the only stamp in the file. */
@@ -142,11 +188,6 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
  * the page's content id. Asking the page's package.json for a version failed FORGE outright - the page repo
  * carries no version, because the version belongs to the app - and the answer is not to invent one here.
  * An existing `version` field is preserved untouched; a missing one is written as null, not demanded. */
-let productVersion = null;
-try {
-  const prev = JSON.parse(fs.readFileSync(path.join(out, 'version.json'), 'utf8'));
-  if (prev && typeof prev.version === 'string' && prev.version) productVersion = prev.version;
-} catch (e) { /* no previous version.json, or not JSON: null is the honest answer */ }
 /* The commit these bytes were built from. A content id is a hash, so it carries no order: publish time
  * says which deploy came last, not which tree is newer, and a cut that wraps an older tree would then
  * become latest by being pushed last. The commit is the only thing that can answer "is this newer than
