@@ -462,10 +462,17 @@ wait_page || true
 sleep 6
 adb shell screencap -p /sdcard/share-in-screen.png >/dev/null 2>&1 || true
 adb pull /sdcard/share-in-screen.png "$EV/share-in-screen.png" >/dev/null 2>&1 || true
-# the engine's own answer, not the screen: the file has to be in the share list
-IP=$(adb shell ip route 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' | head -1)
-IP=${IP:-10.0.2.15}
-curl -s --max-time 10 "http://$IP:8080/api/share" > "$EV/share-in-list.json" 2>&1 || true
+# the engine's own answer, not the screen: the file has to be in the share list. The address is the
+# engine's announced port through adb forward - the same door the transfer section uses - rather than a
+# guess at the emulator's interface address, which answered nothing the first time this ran.
+SPORT=$(engine_port)
+if [ -z "${SPORT:-}" ]; then
+  bad "the engine announced no port after the share, so the share could not be read back"
+  : > "$EV/share-in-list.json"
+else
+  adb forward "tcp:$PORT_TCP" "tcp:$SPORT" >/dev/null 2>&1 || bad "adb forward failed for the share read-back"
+  curl -s -m 10 "http://127.0.0.1:$PORT_TCP/api/share" > "$EV/share-in-list.json" 2>&1 || true
+fi
 echo "share list after the share: $(head -c 300 "$EV/share-in-list.json")"
 grep -q 'shared-in.png' "$EV/share-in-list.json" \
   && echo "the file another app shared is in FERRY's share list" \
