@@ -327,16 +327,6 @@ jobs:
       # matches, so a build signed by another key cannot install over the app on the phone - the
       # phone says "App not installed" and the old app stays. Recorded value and evidence line are in
       # tools/release/signing-identity.md; a dispatch can plant a different one to prove this refuses.
-      - name: The APK is signed by LUCID's recorded key
-        shell: bash
-        env:
-          EXPECT: ${{ inputs.expect_sha || 'e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f' }}
-        run: |
-          set -e
-          APK=$(find "$GITHUB_WORKSPACE" -name '*.apk' -newermt '-3 hours' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
-          echo "the APK this run built: $APK"
-          bash tools/release/check-signer.sh "$APK" "$EXPECT"
-
       - name: The versionCode must be higher than anything already published
         shell: bash
         env:
@@ -416,6 +406,22 @@ jobs:
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
           cp "$APK" "$GITHUB_WORKSPACE/LUCID-${{ inputs.version }}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: The APK is signed by LUCID's recorded key
+        # This used to run BEFORE the build, and looked for any *.apk under the workspace that was newer
+        # than three hours - which on a fresh checkout is every file in the tree. On 2026-12-12 it read
+        # tools/android/self-update/alhayat/AlHayat-v2-vc3.apk, a committed test APK, and refused the run
+        # over a signer LUCID never produced. A gate that reads the wrong file is not a gate. It now runs
+        # after the build and reads the APK this run copied out, by name, and refuses when that is absent.
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_sha || 'e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f' }}
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no LUCID-*.apk in the workspace, so nothing this run built can be read for its signer"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          echo "the APK this run built: $APK"
+          bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
       - name: Prove the splash gate itself before it judges a build
         run: |
