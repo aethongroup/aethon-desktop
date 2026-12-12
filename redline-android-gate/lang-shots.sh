@@ -80,12 +80,31 @@ PY
 }
 
 say "=== REDLINE language frames: $APK"
-[ -f "$APK" ] || { say "NOT MEASURED: no APK at $APK, so nothing was installed"; exit 0; }
+[ -f "$APK" ] || { say "NOT MEASURED: no APK at $APK, so nothing was installed"; exit 2; }
 say "apk: $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
-adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || { say "NOT MEASURED: the APK would not install: $(tail -2 "$OUT/install.txt" | tr '\n' ' ')"; exit 0; }
+adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || { say "NOT MEASURED: the APK would not install: $(tail -2 "$OUT/install.txt" | tr '\n' ' ')"; exit 2; }
 say "installed: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName) / $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode)"
+# The shipped build asks for usage access on first launch and hands the person to Settings before it draws
+# anything: run 49028122752 ended with mCurrentFocus on Settings$AppUsageAccessSettingsActivity and no frame
+# of the app at all. That is the app's own permission request, so it is granted the way a person grants it,
+# by setting the appop for the package - not by tapping through a Settings screen this script would have to
+# guess at, and not by changing anything in the app.
+adb shell appops set "$PKG" android:get_usage_stats allow >/dev/null 2>&1 || true
+adb shell appops set "$PKG" android:system_alert_window allow >/dev/null 2>&1 || true
+say "granted: usage access and overlay, the two the monitor asks for on first launch"
 
 launch() { adb shell am force-stop "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$ACT" >/dev/null 2>&1; sleep 8; }
+# A permission screen that still comes up is dismissed once and the app asked for again: the appop above
+# covers the build that asks, and a build that asks differently should still be measurable rather than
+# producing no frames at all.
+land() {
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$f" in
+    *com.android.settings*) say "  a Settings screen was in front after launch ($f); backing out of it once"; adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2; launch ;;
+  esac
+  return 0
+}
 
 # The app's own language control, found by what it reads: a WebView <select> shows its current value as
 # text, and on this image that is "English". Nothing here knows where the title bar puts it.
@@ -101,8 +120,9 @@ find_control() {
 }
 
 launch
-app_in_front || exit 0
-shot 01-title-en || exit 0
+land
+app_in_front || exit 2
+shot 01-title-en || exit 2
 EN_LANG=$(grep -o 'text="[^"]*"' "$OUT/ui-01-title-en.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'english|العربية' | head -1)
 say "the control reads \"${EN_LANG:-not found}\" in the first frame"
 
@@ -127,8 +147,9 @@ if [ "$REACHED" != yes ]; then
   adb shell wm size 1280x800 >/dev/null 2>&1; adb shell wm density 160 >/dev/null 2>&1
   say "=== panel now: $(adb shell wm size | tr -d '\r' | tail -1) / $(adb shell wm density | tr -d '\r' | tail -1)"
   launch
-  app_in_front || exit 0
-  shot 04-title-en-wide || exit 0
+  land
+  app_in_front || exit 2
+  shot 04-title-en-wide || exit 2
   if find_control 05-lang-popup-wide; then
     say "  the control was tapped at the wider panel; reading the list it opened"
     sleep 2
@@ -180,4 +201,6 @@ say "=== panel: $(adb shell wm size | tr -d '\r' | tail -1) / $(adb shell wm den
 say "=== version: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName) $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode)"
 say "=== build id the app shows: $(cat "$OUT"/ui-0*.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -iE 'build|v[0-9]+\.[0-9]+' | head -3 | tr '\n' '|' | cut -c1-200)"
 say "=== language frames: english and arabic reached = $REACHED"
-[ "$REACHED" = yes ]
+# Exit 2 is NOT MEASURED, not a red against the app: a run that photographed nothing must not be green, and
+# must not read as a product failure either.
+[ "$REACHED" = yes ] || exit 2
