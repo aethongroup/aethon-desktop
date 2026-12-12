@@ -74,6 +74,27 @@ jobs:
           NOTE: ${{ inputs.note }}
         run: echo "${NOTE:-no note given}"
 
+      # When this deploy was generated, and from which tree. cortex-datum served no build stamp at all: its
+      # /build.json answered 404, so nothing could compare this deploy with what the site was already serving.
+      # A static file is all it needs - nothing the app reads, no version bump.
+      - name: Stamp when this build was generated
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d = {
+              'product': 'cortex',
+              'commit': os.environ['GITHUB_SHA'],
+              'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000),
+          }
+          path = 'cortex/site-src/public/build.json'
+          open(path, 'w').write(json.dumps(d, indent=2) + '\n')
+          print(path + ':', json.dumps(d))
+          PY
+
       - name: Deploy, and read the host back
         shell: bash
         env:
