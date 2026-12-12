@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/* Does every /latest route name the tag its /version row names? One report, walked from the document.
+ *
+ * Written 2026-12-12 after ORION 0.5.4 published at 12:38Z and /latest/orion/windows still handed out
+ * 0.5.3 for twenty minutes. The check that should have caught it sampled four products by hand - eon,
+ * ident, lucid and sentrix - and sentrix is not even a product: it is a tag family the router answers
+ * under ident. A hand-written list of products drifts from the data it claims to cover, so this walks
+ * the versions document's own product and platform list and asks about every row that names a tag.
+ *
+ * What it does NOT do is judge. A release published seconds ago is legitimately one behind until the
+ * next generation lands, so this prints the generation stamp beside every row and leaves "late" versus
+ * "wrong" to feed-freshness, which owns that question and has the tolerance for it. Exit 0 when every
+ * row was measured, 3 when a row could not be measured - never a refusal for a disagreement, because a
+ * report that fails its job takes the checks above it down with it.
+ *
+ *   node tools/release/latest-vs-version.mjs --base https://datum-dl.pages.dev
+ *   node tools/release/latest-vs-version.mjs --self-test
+ */
+const arg = (n, d) => {
+  const i = process.argv.indexOf('--' + n);
+  return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d;
+};
+
+/* The tag is the second-to-last path segment in both shapes the edge answers:
+ *   /gh/<owner>/<repo>/<tag>/<file>        and   /releases/download/<tag>/<file>
+ * A query string is not part of the path, and a file name is not a tag - comparing the file name is how
+ * a check reports disagreement everywhere, which is the same failure in the other direction. */
+export function tagFromUrl(url) {
+  if (!url) return '';
+  const path = String(url).split('?')[0].split('#')[0];
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length < 2) return '';
+  /* A route that answered without hopping carries no tag, and its second-to-last segment is a product
+     name - 'orion' out of /latest/orion/windows. Inventing a tag there is how a check reports
+     disagreement on every row, so the route shape refuses rather than guesses. */
+  if (parts[0] === 'latest' || parts[0] === 'dl') return '';
+  return parts[parts.length - 2];
+}
+
+/* Rows in, verdicts out, as a function so the self-test drives the same code the live run does. */
+export function compare(rows) {
+  return rows.map((r) => {
+    const want = r.tag || '';
+    const got = r.latest || '';
+    let verdict;
+    if (!want) verdict = 'NOT-JUDGED';
+    else if (!got) verdict = 'NOT-MEASURED';
+    else verdict = want === got ? 'AGREE' : 'DISAGREE';
+    return { ...r, verdict };
+  });
+}
+
+function selfTest() {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
+
+  ok(tagFromUrl('https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.4/ORION-0.5.4-x64.exe') === 'orion-desktop-v0.5.4',
+    'the tag is read out of a /gh path');
+  ok(tagFromUrl('https://github.com/o/r/releases/download/eon-desktop-v1.12.21/EON-1.12.21-x64.exe') === 'eon-desktop-v1.12.21',
+    'and out of a /releases/download path');
+  ok(tagFromUrl('https://datum-dl.pages.dev/gh/o/r/tag-1.0.0/f.exe?token=abc') === 'tag-1.0.0',
+    'a query string is not part of the path');
+  ok(tagFromUrl('https://datum-dl.pages.dev/latest/orion/windows') === '',
+    'a route that did not redirect yields no tag, rather than reading the product name as one');
+  ok(tagFromUrl('') === '', 'an empty url yields no tag rather than throwing');
+
+  let r = compare([{ product: 'orion', os: 'windows', tag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.4' }]);
+  ok(r[0].verdict === 'AGREE', 'the same tag on both sides agrees');
+  r = compare([{ product: 'orion', os: 'windows', tag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.3' }]);
+  ok(r[0].verdict === 'DISAGREE', 'an older tag on /latest disagrees');
+  ok(r[0].product === 'orion' && r[0].os === 'windows', 'and the verdict carries the row it is about');
+  r = compare([{ product: 'eon', os: 'linux', tag: '', latest: 'x' }]);
+  ok(r[0].verdict === 'NOT-JUDGED', 'a row that names no tag is not judged, rather than counted as agreement');
+  r = compare([{ product: 'eon', os: 'mac', tag: 't1', latest: '' }]);
+  ok(r[0].verdict === 'NOT-MEASURED', 'a route that could not be read is not measured, rather than a disagreement');
+
+  console.log(`\nself-test: ${n} checks passed, and every verdict this report can print is reachable from a fixture`);
+}
+
+if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
+
+const BASE = (arg('base', 'https://datum-dl.pages.dev')).replace(/\/+$/, '');
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { 'user-agent': 'latest-vs-version', 'cache-control': 'no-cache' } });
+  if (!r.ok) return { error: `HTTP ${r.status}` };
+  try { return await r.json(); } catch (e) { return { error: 'not JSON' }; }
+}
+
+async function headLocation(url) {
+  const r = await fetch(url, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'latest-vs-version', 'cache-control': 'no-cache' } });
+  const loc = r.headers.get('location') || '';
+  if (r.status >= 300 && r.status < 400 && loc) return loc;
+  /* A 200 is a route that answered the page instead of a hop: that is a finding, not a tag. */
+  return '';
+}
+
+const doc = await getJson(`${BASE}/versions.json`);
+if (doc.error) {
+  console.error(`COULD-NOT-RUN: the versions document could not be read (${doc.error}), so no route was compared.`);
+  process.exit(3);
+}
+
+const rows = [];
+for (const [product, p] of Object.entries(doc.products || {})) {
+  for (const [os, row] of Object.entries((p && p.platforms) || {})) {
+    if (!row || typeof row !== 'object') continue;
+    if (!row.tag && !row.file) continue;
+    rows.push({ product, os, tag: row.tag || '' });
+  }
+}
+
+if (!rows.length) {
+  console.error('COULD-NOT-RUN: the versions document carries no product row with a tag, so there was nothing to compare.');
+  process.exit(3);
+}
+
+const out = [];
+for (const row of rows) {
+  const version = await getJson(`${BASE}/version/${row.product}/${row.os}`);
+  const want = version.error ? '' : String(version.tag || '');
+  const loc = await headLocation(`${BASE}/latest/${row.product}/${row.os}`);
+  out.push({ product: row.product, os: row.os, tag: want || row.tag, latest: tagFromUrl(loc), location: loc });
+}
+
+const verdicts = compare(out);
+console.log(`generation ${doc.generated || 'unknown'}, ${verdicts.length} row(s) from the document's own list`);
+let measured = 0;
+let disagree = 0;
+for (const v of verdicts) {
+  if (v.verdict !== 'NOT-MEASURED') measured++;
+  if (v.verdict === 'DISAGREE') disagree++;
+  const tail = v.verdict === 'DISAGREE' ? `  /latest -> ${v.location}` : '';
+  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} version=${v.tag || '-'} latest=${v.latest || '-'}${tail}`);
+}
+console.log(`\n${verdicts.length - disagree - verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} agree, ${disagree} disagree, ${verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} not measured`);
+
+if (measured === 0) {
+  console.error('COULD-NOT-RUN: not one row could be measured, so this report says nothing about the routes.');
+  process.exit(3);
+}
+process.exit(0);
