@@ -2520,6 +2520,25 @@ fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=|probe=click" /tmp/almahdy-cam-log2.txt | tail -8 || true
+# The camera app keeps its own clock. In run 48959926167 the wrapper launched at
+# 10:03:00.652 and the photo came back at 10:03:22.703, so the single read eight
+# seconds after the tap reported "no camera app opened" and "the photo was not
+# accepted back" while the camera was open and the photo did come back. Wait for the
+# wrapper's own verdict instead, and sample the focused window while waiting: a
+# camera window seen at any moment counts, one sample at one instant does not.
+: > /tmp/almahdy-cam-focus.txt
+CAM_SETTLED=0
+for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  adb shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" >> /tmp/almahdy-cam-focus.txt || true
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
+  if grep -qE "camera=result|camera=none installed|camera=launch failed|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
+    CAM_SETTLED=1
+    break
+  fi
+  sleep 3
+done
+echo "camera settled after $_i window samples: $CAM_SETTLED"
+sort -u /tmp/almahdy-cam-focus.txt | head -6 || true
 # Did the press reach the page, and what did it hit? Two candidates that one red row
 # could not tell apart on 48773937545: the tap landed somewhere else, or the page's
 # own handler did not open the chooser.
@@ -2551,15 +2570,26 @@ if [ -z "$CAM" ]; then
   echo "      a camera intent writing through the manifest's own FileProvider."
   grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
 else
-  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
-  grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
+  grep -m3 -E "mCurrentFocus" /tmp/almahdy-cam-focus.txt | sort -u || true
   # Same defect as the back rows, and in run 48769713512 it printed four reds and then a green row
   # saying a camera app opened: this row was emitted whatever the four checks above it found. It now
   # prints only when none of them went red, so "a camera app opened" cannot sit beside "no camera app
   # opened" in one run.
   CAM_RED=0
-  if grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -q "$PKG/$PKG.MainActivity"; then
-    fail "the app is still in front: no camera app opened"
+  # Judged from the wrapper's own lines first: they are the app's evidence, and a
+  # focus sample can miss a camera window that was open. In run 48959926167 the app
+  # logged a launch and a returned photo while the one focus read said "still in
+  # front", and the app was right. A disagreeing sample is the instrument's error.
+  if ! grep -q "camera=handlers" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper never named a camera handler, so this run cannot say whether a camera app exists"
+    CAM_RED=1
+  fi
+  if ! grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
+    CAM_RED=1
+  fi
+  if ! grep -q "camera=result ok uri=" /tmp/almahdy-cam-log2.txt; then
+    fail "the camera app never handed a photo back to the wrapper"
     CAM_RED=1
   fi
   # The file picker is also "not our app", so name the camera itself.
@@ -2567,12 +2597,14 @@ else
     fail "the wrapper fell back to the picker instead of opening the camera"
     CAM_RED=1
   fi
-  if ! grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt; then
-    fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-    CAM_RED=1
-  fi
-  if ! grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -qi "camera"; then
-    fail "the window in front is not a camera app"
+  if grep -qi "camera" /tmp/almahdy-cam-focus.txt; then
+    row PASS "$(inp "window focus:read", "camera log:read")" "a camera app came to the front while the camera was open ($(grep -i camera /tmp/almahdy-cam-focus.txt | tail -1))"
+  elif [ "$CAM_RED" = "0" ]; then
+    echo "NOTE: the focus samples never caught the camera window, but the wrapper logged a"
+    echo "      launch and a returned photo, so the camera was open. A sample can miss a"
+    echo "      window; the app's own log wins and this is not a red."
+  else
+    fail "no camera app came to the front, and the wrapper's log does not say one did"
     CAM_RED=1
   fi
   adb shell screencap -p /sdcard/almahdy-camera.png || true
