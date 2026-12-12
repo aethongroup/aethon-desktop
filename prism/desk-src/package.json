@@ -23,6 +23,7 @@
     },
     "files": [
       "main.js",
+      "updatelog.cjs",
       "drive-auth.js",
       "preload.js",
       "app/**/*"
