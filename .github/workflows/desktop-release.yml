@@ -10,6 +10,23 @@ name: Desktop release
 #
 #   uses: ./.github/workflows/desktop-release.yml
 #   with: { product: ORION, slug: orion, app_id: com.aethon.orion, ... }
+#
+# Three things about tags and drafts that each cost an hour to learn, written here because the next
+# person will hit them in the same order:
+#
+#   1. A tag may move freely until the first asset is attached to its release, and never after.
+#      While the release is an empty draft the tag is only a pointer at the tree the build will ship,
+#      so it is honest to re-point it when main moves between the dispatch and the build. The moment
+#      a file is on the release the tag is a promise about bytes, and moving it is a lie.
+#
+#   2. A draft release is findable through `gh release view <tag>` and NOT through the REST endpoint
+#      /releases/tags/<tag>, which answers 404 for a draft even when the tag ref exists. A lane that
+#      hand-rolls the REST call sees 404, concludes the draft is missing, and creates a second one
+#      under the same tag. Use gh release view, which resolves drafts.
+#
+#   3. A run's age is not a defect. A red run dispatched from a ref older than the fix is both
+#      "already fixed on main" and "broken in the artifact" at the same moment; check the run's
+#      head_sha against main before believing a fix did not land.
 
 on:
   workflow_dispatch:
