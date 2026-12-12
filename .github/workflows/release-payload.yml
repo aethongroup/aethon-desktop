@@ -50,14 +50,6 @@ jobs:
   payload:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # This job asks the desktop build to run when the release did not start it (step "the release started
-    # no desktop run"), and creating a workflow_dispatch event is an Actions write. The repository default
-    # is read since 2026-12-12 13:43Z, so without this line that dispatch is refused with 403 - the same
-    # refusal the Nur publish hit at 23:31Z on a job of its own. Job-level permissions replace the
-    # workflow's, so contents: write is repeated here rather than dropped.
-    permissions:
-      contents: write
-      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
