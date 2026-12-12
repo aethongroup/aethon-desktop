@@ -323,7 +323,7 @@ window.LUCIDTR["hr-HR"] = {
  "No saved code yet. In any reply with code, tap “Save code”.": "Još nema spremljenog koda. U bilo kojem odgovoru s kodom, dodirnite “Save code”.",
  "Not a valid backup": "Nevažeća sigurnosna kopija",
  "Nothing to read": "Nema ničega za čitanje",
- "Popup blocked": "Skুখী prozor blokiran",
+ "Popup blocked": "Popup blokiran",
  "Preparing…": "Pripremanje…",
  "Project name": "Naziv projekta",
  "Projects group chats. Deleting a project only removes its name; the chats stay.": "Grupni razgovori projekata. Brisanje projekta uklanja samo njegov naziv; razgovori ostaju.",

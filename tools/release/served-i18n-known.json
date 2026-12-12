@@ -3,17 +3,9 @@
  "count": 94,
  "deficit": 2068,
  "asked_keys": {
-  "count": 333,
-  "sha256": "aa59280ed858daf51fd9b6d0153cb435742b3fca5b361fb2aa507bc15458a50f",
-  "recorded_at": "2026-12-11T07:12:25.734Z",
-  "also_expected": [
-   {
-    "count": 328,
-    "sha256": "8ae477cea3afd5630b8233b2154f39d67f420e44c15c927e0ce74950aa0f6a40",
-    "for_build": "the first build deployed after vd1af17a, the one carrying the five-key deletion",
-    "why": "The five literal count sets (1 tokens, 3 files, 10 files, 50 files, 0 tokens) are deleted, so the declared list reads 328 and this record's counts must be re-taken in the deploy commit. Listed here so the gate says which side of the change it is on instead of reading as a defect for a day."
-   }
-  ]
+  "count": 331,
+  "sha256": "7114796dbe44d3fe514f305e0f1d23c693b8319379b4b8e2399c746adc85f649",
+  "recorded_at": "2026-12-12T00:05:17.092Z"
  },
  "owner": "the language lane",
  "measured": "2026-12-11T01:34Z, run 48691287557 on 667dbe22e, reproduced locally at 03:37 EET: 94 problem(s), every one a SHORT pack missing 22 of the 332 strings the app asks for",

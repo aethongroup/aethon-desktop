@@ -331,7 +331,7 @@ window.LUCIDTR["hi-IN"] = {
  "Projects group chats. Deleting a project only removes its name; the chats stay.": "प्रोजेक्ट समूह चैट। प्रोजेक्ट हटाने से केवल उसका नाम हटता है; चैट रहती हैं।",
  "Removed; chats kept": "हटाया गया; चैट सुरक्षित रखी गईं",
  "Restored — reloading": "पुनर्स्थापित किया गया — पुनः लोड हो रहा है",
- "Save audio": "ऑडियो सहेਜें",
+ "Save audio": "ऑडियो बचाएं",
  "Saved to codes": "कोड में सहेजा गया",
  "code": "कोड"
 };
