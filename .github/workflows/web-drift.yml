@@ -147,6 +147,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PREFIX: ${{ matrix.tag_prefix }}
           PRODUCT: ${{ matrix.product }}
+          # Named here rather than defaulted inside the script: a version question is answered by the
+          # document, and which document is the caller's to say.
+          DOC_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -e
           # Asked of the versions document, not the releases API. `gh release list --limit 1000` was the

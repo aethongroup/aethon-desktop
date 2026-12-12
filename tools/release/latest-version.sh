@@ -17,11 +17,16 @@
 #
 # usage: latest-version.sh <product> <os> [--field version|tag|url|file|size|sha256|published|json]
 #        latest-version.sh --self-test
-# env:   DOC_BASE  the document's base URL (default https://aethon-dl.aethongroup.workers.dev)
+# env:   DOC_BASE  the document's base URL - required; a caller that names none stops rather than read the live Worker
 # exit:  0 answered; 2 usage; 3 the document could not answer, and the reason is on stderr
 set -uo pipefail
 
-doc_base() { printf '%s' "${DOC_BASE:-https://aethon-dl.aethongroup.workers.dev}"; }
+# No default. This used to fall back to the live Worker, and a live-host default is the one case the
+# defaulted-inputs rule never exempts: a run that meant to measure a fixture, or a lane that meant to ask a
+# staging document, would have measured production and been believed. The caller names the document it
+# wants - nur-apk-behind and web-drift pass the repository's DL_WORKER_HOST - and a caller that names
+# nothing stops here and says so instead of quietly reading the live one.
+doc_base() { printf '%s' "$DOC_BASE"; }
 
 fetch() { # <product> <os> -> body on stdout, exit 3 when it cannot answer
   local product=$1 os=$2 body code
@@ -112,5 +117,14 @@ self_test() {
 case "${1:-}" in
   --self-test) self_test; exit $? ;;
   '') echo "usage: latest-version.sh <product> <os> [--field F] | --self-test" >&2; exit 2 ;;
-  *) run "$@" ;;
+  *)
+    # Checked here, once, rather than inside doc_base: a check in a function called from $( ) exits only
+    # the subshell, and the run carried on to curl with an empty base - which is the quiet wrong answer
+    # this is here to prevent.
+    if [ -z "${DOC_BASE:-}" ]; then
+      echo "COULD-NOT-RUN: DOC_BASE is not set, so which versions document to read is unknown. Pass the base the caller means, for example DOC_BASE=\$DL_WORKER_HOST for the live Worker." >&2
+      exit 3
+    fi
+    run "$@"
+    ;;
 esac

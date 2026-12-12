@@ -53,6 +53,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GRACE: ${{ inputs.grace || '3' }}
           SITE: https://nur-bpc.pages.dev
+          # The versions document's base, named by the caller: the script used to default to the live
+          # Worker, and a live-host default is how a run that meant to measure something else measures
+          # production and is believed.
+          DOC_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
           notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
