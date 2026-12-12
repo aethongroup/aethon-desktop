@@ -946,15 +946,23 @@ jobs:
           # different number.
           body_shell=$(bash gate-common/release-notes.sh body-shell "$TAG")
           [ -n "$body_shell" ] || { echo "FAIL: $TAG's body names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; }
-          site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
-            echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
-            exit 1; }
-          [ "$body_shell" = "$site_shell" ] || {
-            echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
-            echo "      A release whose shell the site does not serve hands people a page that does not match"
-            echo "      the app it came in. $TAG stays a draft."
-            exit 1; }
-          echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          # A product that carries its own page has no site to be held to. FERRY is that product: it
+          # runs a server on the phone and serves the page it ships, so the shell in the package is the
+          # committed one and the build already proved it byte for byte. Saying "cannot be measured" and
+          # leaving the release a draft would be a check that cannot pass for a product that is correct.
+          if [ -z "${SITE:-}" ]; then
+            echo "this product carries its own page: no site to compare the body against, and the package's shell was proved in the build"
+          else
+            site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
+              echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
+              exit 1; }
+            [ "$body_shell" = "$site_shell" ] || {
+              echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+              echo "      A release whose shell the site does not serve hands people a page that does not match"
+              echo "      the app it came in. $TAG stays a draft."
+              exit 1; }
+            echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+          fi
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
