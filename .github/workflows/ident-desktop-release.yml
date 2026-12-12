@@ -157,6 +157,11 @@ jobs:
           # one OS is red too, because the app on that OS would never see a release. The host is read out of
           # the source that ships (sentrix-desk-src/updater.js), not repeated here, so a moved host cannot
           # leave a stale copy behind.
+          # The classifier's own cases first: on 12 December this tool called a 429 a dead host, the
+          # build step below was skipped, and seven later steps failed for a missing installer - one
+          # cause, read as seven product faults. A 429 now exits 3 with COULD-NOT-MEASURE and is never
+          # counted as the host not answering; a 404, a 500 or a connection failure still is.
+          node tools/release/updater-host-check.mjs --selftest
           node tools/release/updater-host-check.mjs --source sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel
 
       - name: The NSIS hooks are defined once, with commands the pinned NSIS has

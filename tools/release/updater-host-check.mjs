@@ -32,8 +32,13 @@
  *
  * Exit: 0 every route answered with a version; 1 the host or a route did not answer (the
  * message names the host, the URL and what came back); 2 the host could not be read out
- * of the source. 2 is never 0: a check that cannot tell "not named" from "no host" is the
- * thing it exists to catch.
+ * of the source; 3 the host rate-limited the check (HTTP 429 on every route that failed).
+ * 2 is never 0: a check that cannot tell "not named" from "no host" is the thing it exists
+ * to catch. 3 is never 1: on 16:42 EET on 12 December the download host answered 429 to
+ * every route, this tool called that a dead host, the build step was skipped, and seven
+ * steps after it failed for a missing installer - a product reported broken because a host
+ * was busy. A throttle is the host refusing to look, so it is named as a throttle and
+ * nothing is concluded about the build.
  */
 import fs from 'node:fs';
 
@@ -65,6 +70,36 @@ if (stateArg) {
   process.exit(r.state === 'current' ? 0 : 1);
 }
 
+// One predicate for every answer a route can give, so the three outcomes cannot drift apart:
+// a version is a pass, a throttle is not a verdict, everything else is the host not answering.
+export function judgeRoute(status, body) {
+  if (status === 429) return { kind: 'throttled', detail: 'answered 429 (the host is rate-limiting requests)' };
+  if (status !== 200) return { kind: 'bad', detail: 'answered ' + status + ' - ' + String(body).slice(0, 120).replace(/\s+/g, ' ') };
+  let j;
+  try { j = JSON.parse(body); } catch { return { kind: 'bad', detail: 'answered 200 with something that is not JSON: ' + String(body).slice(0, 120).replace(/\s+/g, ' ') }; }
+  if (!j.version) return { kind: 'bad', detail: 'answered 200 with no version field - an app asking it has nothing to compare: ' + JSON.stringify(j).slice(0, 160) };
+  return { kind: 'ok', detail: 'with ' + j.version + ' (' + (j.tag || 'no tag') + ')' };
+}
+
+if (args.includes('--selftest')) {
+  const cases = [
+    [200, '{"version":"1.0.0","tag":"v1.0.0"}', 'ok'],
+    [200, '{"tag":"v1.0.0"}', 'bad'],
+    [200, '<html>not json</html>', 'bad'],
+    [404, 'not found', 'bad'],
+    [500, 'boom', 'bad'],
+    [429, '<html>temporarily rate limited</html>', 'throttled'],
+  ];
+  let wrong = 0;
+  for (const [status, body, want] of cases) {
+    const got = judgeRoute(status, body).kind;
+    if (got !== want) { console.log('FAIL: status ' + status + ' judged ' + got + ', expected ' + want); wrong++; }
+  }
+  if (wrong) process.exit(1);
+  console.log('PASS: ' + cases.length + ' answers judged, including a 429 that is a throttle and not a dead host');
+  process.exit(0);
+}
+
 const source = opt('source');
 const product = opt('product');
 const oses = opt('os', 'windows,linux,mac').split(',').map(s => s.trim()).filter(Boolean);
@@ -93,7 +128,7 @@ try { host = new URL(base).host; } catch {
 }
 console.log('update host from ' + source + ': ' + host);
 
-let bad = 0;
+let bad = 0, throttled = 0;
 for (const os of oses) {
   const url = base + '/version/' + product + '/' + os;
   let res, body;
@@ -105,27 +140,23 @@ for (const os of oses) {
     bad++;
     continue;
   }
-  if (res.status !== 200) {
-    console.log('FAIL: the update host ' + host + ' answered ' + res.status + ' for ' + url + ' - ' + body.slice(0, 120).replace(/\s+/g, ' '));
-    bad++;
+  const v = judgeRoute(res.status, body);
+  if (v.kind === 'ok') { console.log('ok: ' + host + ' answers ' + product + '/' + os + ' ' + v.detail); continue; }
+  if (v.kind === 'throttled') {
+    console.log('COULD-NOT-MEASURE: the update host ' + host + ' ' + v.detail + ' for ' + url + ' - nothing here is a verdict about the build');
+    throttled++;
     continue;
   }
-  let j;
-  try { j = JSON.parse(body); } catch {
-    console.log('FAIL: the update host ' + host + ' answered 200 for ' + url + ' with something that is not JSON: ' + body.slice(0, 120).replace(/\s+/g, ' '));
-    bad++;
-    continue;
-  }
-  if (!j.version) {
-    console.log('FAIL: the update host ' + host + ' answered 200 for ' + url + ' with no version field - an app asking it has nothing to compare: ' + JSON.stringify(j).slice(0, 160));
-    bad++;
-    continue;
-  }
-  console.log('ok: ' + host + ' answers ' + product + '/' + os + ' with ' + j.version + ' (' + (j.tag || 'no tag') + ')');
+  console.log('FAIL: the update host ' + host + ' ' + v.detail + ' for ' + url);
+  bad++;
 }
 
 if (bad) {
-  console.log('FAIL: ' + bad + ' of ' + oses.length + ' route(s) on ' + host + ' did not answer. A dead update host is red here; a reachable host with no newer build is green.');
+  console.log('FAIL: ' + bad + ' of ' + oses.length + ' route(s) on ' + host + ' did not answer. A dead update host is red here; a reachable host with no newer build is green.' + (throttled ? ' ' + throttled + ' more were throttled and are not counted in that number.' : ''));
   process.exit(1);
+}
+if (throttled) {
+  console.log('COULD-NOT-MEASURE: ' + throttled + ' of ' + oses.length + ' route(s) on ' + host + ' answered 429, so whether the app can see a release is unmeasured. This is the host refusing to look, not the build being wrong: re-run when it answers.');
+  process.exit(3);
 }
 console.log('PASS: every route the app asks on ' + host + ' answered with a version');
