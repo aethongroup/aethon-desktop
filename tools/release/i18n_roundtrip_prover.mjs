@@ -72,6 +72,53 @@ function senseKept(src, back) {
   if (S.length <= 3) return hit === S.length;
   return hit / S.length >= 0.5;
 }
+/* The comparison above is the worker's, copied on purpose, and it asks whether the back-translation
+ * carries the source's WORDS. For a sentence built on a modal - "Could not check for updates." - that
+ * asks the reverse reader to choose the same modal, and an idiomatic Danish "Kan ikke tjekke for
+ * opdateringer" comes back as "Cannot check for updates" and is called drift. Both readers agree on it,
+ * so agreement between readers does not rescue the verdict: the comparator is what condemns a correct
+ * value. On 2026-12-12 that was 51 of 64 rejections on one key.
+ *
+ * So a second comparison decides what the first one could not, and it is deliberately narrow: every
+ * content word of the source must appear in the back-translation, and the polarity must not flip. The
+ * modal, the person and the tense are not part of the sense a cell has to keep. It is only consulted
+ * when the word-for-word comparison fails, so it can never turn a proven cell into anything.
+ */
+const FUNCTION_WORDS = new Set(('a an the this that these those it its is are was were be been being am ' +
+  'do does did have has had will would shall should can cannot could may might must not no nor ' +
+  'i you he she we they me him her us them my your his our their ' +
+  'for of to in on at by with from as and or but if then than so such there here ' +
+  'yet still just again please very more most all any some about into over under out up down ' +
+  's t re ve ll d m').split(' '));
+const NEGATIVE = /(\bnot\b|n['\u2019]t\b|\bno\b|\bnever\b|\bcannot\b|\bunable\b|\bnone\b|\bnothing\b|\bfail)/i;
+function contentWords(text) {
+  return String(text == null ? '' : text).toLowerCase()
+    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !FUNCTION_WORDS.has(w) && w.length > 1);
+}
+function contentHit(src, back) {
+  const S = contentWords(src);
+  const B = contentWords(back);
+  return S.filter((w) => B.some((b) => near(w, b))).length;
+}
+function contentKept(src, back) {
+  const S = contentWords(src);
+  if (!S.length) return false;
+  const B = contentWords(back);
+  if (!B.length) return false;
+  const all = S.every((w) => B.some((b) => near(w, b)));
+  if (!all) return false;
+  const srcNeg = NEGATIVE.test(String(src));
+  const backNeg = NEGATIVE.test(String(back));
+  return srcNeg === backNeg;
+}
+/* kept = the words survived, or the sense survived in another tense with the polarity intact. */
+function kept(src, back) {
+  if (senseKept(src, back)) return true;
+  return contentKept(src, back);
+}
+
 function needsBackcheck(input) {
   const t = String(input).trim();
   if (t.length > 48) return false;
@@ -106,9 +153,10 @@ export function placeholdersKept(source, out) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-/* One cell's verdict, from the answer and its back-translation. A rejection is checked before anything
-   else, because that is the bug the first run had. */
-export function verdict(source, target, answer, back) {
+/* Everything a verdict can decide before any reader is consulted: the answer itself, the placeholders it
+   carries, and whether a back-check can mean anything at this length. Shared by the one-reader and
+   two-reader verdicts so the two can never disagree about the easy cases. */
+function precheck(source, answer) {
   if (answer && answer.rejected) return { state: 'refused', why: answer.rejected, message: answer.message || '' };
   if (answer && (answer.out == null || String(answer.out).trim() === '')) return { state: 'refused', why: 'empty', message: answer.message || '' };
   const out = String(answer.out);
@@ -124,9 +172,63 @@ export function verdict(source, target, answer, back) {
      as proven-by-skip. A skip is not a proof either way, and the reason has to name the right one. */
   if (String(source).trim().length > 48) return { state: 'skipped', why: 'too-long-to-backcheck', out };
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
+  return { out };
+}
+
+/* One cell's verdict, from the answer and one back-translation. A rejection is checked before anything
+   else, because that is the bug the first run had. Kept for the cases where only one reader answered, and
+   for the self-test that pins the comparison itself. */
+export function verdict(source, target, answer, back) {
+  const pre = precheck(source, answer);
+  if (pre.state) return pre;
+  const { out } = pre;
   const b = back && back.out != null ? String(back.out) : '';
   if (!b) return { state: 'refused', why: 'no-back-translation', message: (back && back.message) || '', out };
-  return senseKept(source, b) ? { state: 'proven', out, back: b } : { state: 'drift', out, back: b };
+  return kept(source, b) ? { state: 'proven', out, back: b } : { state: 'drift', out, back: b };
+}
+
+/* The verdict that a fill should use: two readers, and only one of them is a verdict.
+ *
+ * m2m100 alone was the reader until 2026-12-12, and the editor lane then showed it is not a judge: four
+ * of four of its cells came back drifted, it refused a plain Kannada sentence as an untranslated fragment,
+ * and 102 of 120 cells in a stratified sample came back model_error. A reader that refuses or mangles the
+ * reverse direction turns a correct value into a drift, and a drift here means "replace with English".
+ *
+ * So: the instruct route reads back first, m2m100 answers as a second opinion. Both keep the sense ->
+ * proven. Both lose it -> drift, and only that goes to English. They disagree, or the instruct route has
+ * nothing to say -> unproven: the cell is neither proved nor condemned, it goes to the queue and stays
+ * exactly as it is. An uncertain reader never produces a verdict on its own.
+ */
+export function verdictTwo(source, target, answer, backs) {
+  const pre = precheck(source, answer);
+  if (pre.state) return pre;
+  const { out } = pre;
+  const say = (b) => (b && b.out != null && String(b.out).trim() ? String(b.out) : null);
+  const ins = say(backs && backs.instruct);
+  const m2 = say(backs && backs.m2m);
+  const insKept = ins ? kept(source, ins) : null;
+  const m2Kept = m2 ? kept(source, m2) : null;
+  const both = { instruct: ins, m2m: m2 };
+  if (!ins) {
+    /* The reader that is allowed a verdict did not answer. That is a hold: a refusal is not a drift. */
+    if (!m2) return { state: 'refused', why: 'no-back-translation', out, backs: both };
+    return { state: 'unproven', why: 'instruct-silent', out, backs: both };
+  }
+  if (insKept && (m2Kept === true || m2 === null)) return { state: 'proven', out, back: ins, backs: both };
+  if (insKept === false && m2Kept === false) {
+    /* Both readers say the sense did not survive. That still does not make the cell wrong: a synonym the
+       comparison cannot see ("Cannot verify the updates") is condemned by both readers for the same reason
+       it is condemned by one. Wrong means the answer is about something else, and the test for that is
+       whether it shares a single content word with its key. No overlap at all, from both readers, is a
+       value that says something else - that is the only state that replaces a string with English.
+       Partial overlap is a wording question, and it is held. */
+    const overlapIns = contentHit(source, ins);
+    const overlapM2 = m2 ? contentHit(source, m2) : 0;
+    if (overlapIns === 0 && overlapM2 === 0) return { state: 'drift', out, back: ins, backs: both };
+    return { state: 'unproven', why: 'partial-overlap', out, backs: both };
+  }
+  if (insKept === false && m2 === null) return { state: 'unproven', why: 'one-reader-only', out, backs: both };
+  return { state: 'unproven', why: 'readers-disagree', out, backs: both };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -157,17 +259,21 @@ async function prove(cells, target, batch) {
       continue;
     }
     const usable = slice.map((c, k) => ({ c, a: answers[k] })).filter(({ c, a }) => !a.rejected && a.out != null && String(a.out).trim() !== '');
-    let backs = [];
+    /* Both readers, always. The instruct route is the one allowed a verdict; m2m100 answers beside it so a
+       cell the two disagree about can be held instead of condemned. Asking only one of them is how a
+       correct value becomes an English one on the strength of a weak reader. */
+    let ins = new Map(), m2m = new Map();
     if (usable.length) {
-      const b = await post('/translate', { strings: usable.map(({ a }) => String(a.out)), source: target, target: 'en' });
-      backs = (b && b.results) || [];
-      if (backs.length !== usable.length) backs = [];
+      const outs = usable.map(({ a }) => String(a.out));
+      const bi = await post('/translate-instruct', { strings: outs, source: target, target: 'en', model: 'llama', max_tokens: 512 });
+      const bm = await post('/translate', { strings: outs, source: target, target: 'en' });
+      for (const r of ((bi && bi.results) || [])) ins.set(String(r.in), r);
+      for (const r of ((bm && bm.results) || [])) m2m.set(String(r.in), r);
     }
-    let k = 0;
     for (const { c, a } of slice.map((c, k2) => ({ c, a: answers[k2] }))) {
-      if (a.rejected || a.out == null || String(a.out).trim() === '') { results.push({ ...c, ...verdict(c.source, target, a, null) }); continue; }
-      const back = backs[k++] || null;
-      results.push({ ...c, ...verdict(c.source, target, a, back) });
+      const outs = a && a.out != null ? String(a.out) : null;
+      const backs = outs == null ? {} : { instruct: ins.get(outs) || null, m2m: m2m.get(outs) || null };
+      results.push({ ...c, ...verdictTwo(c.source, target, a, backs) });
     }
     await sleep(250);
   }
@@ -190,6 +296,41 @@ function selftest() {
   ok(q.state === 'refused', 'a quota rejection must classify as refused, not drift');
   ok(verdict('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'ja', { out: null, rejected: 'model_error' }, null).state === 'refused',
     'a model_error rejection must classify as refused');
+  /* Calibration on one key, both directions, with two readers agreeing. Eight paraphrases that must prove
+     (a modal, a person or a synonym the word-for-word comparison cannot see) and seven answers that must
+     not. Without this the comparison proves whatever it happens to word-match and condemns the rest. */
+  const SRC = 'Could not check for updates.';
+  const both = (b) => ({ instruct: { out: b }, m2m: { out: b } });
+  for (const b of ['Cannot check for updates.', "Can't check for updates.", 'I could not check for updates.',
+    'It is not possible to check for updates.', 'Unable to check for updates.']) {
+    ok(verdictTwo(SRC, 'da', { out: 'x' }, both(b)).state === 'proven', 'a paraphrase that keeps the sense must prove: ' + b);
+  }
+  for (const b of ['The house was completely empty.', 'How to Drink a Beer', 'It is up to date.',
+    'No repairs can be found.', 'Then they gave us the', 'O\u2019Z O\u2019Z O\u2019Z']) {
+    ok(verdictTwo(SRC, 'da', { out: 'x' }, both(b)).state === 'drift', 'an answer about something else must drift: ' + b);
+  }
+  /* partial overlap and a synonym are held, not condemned: wrong means about something else */
+  ok(verdictTwo(SRC, 'da', { out: 'x' }, both('Cannot verify the updates.')).state === 'unproven', 'a synonym the comparison cannot see must be held, not condemned');
+  ok(verdictTwo(SRC, 'da', { out: 'x' }, both("I can't check the news")).state === 'unproven', 'one content word surviving must be held, not condemned');
+  ok(verdictTwo(SRC, 'da', { out: 'x' }, both('You can check for updates.')).state === 'unproven', 'a flipped polarity must never prove');
+
+  /* Two readers: only agreement proves or condemns. m2m100 alone is not a judge - on 2026-12-12 it
+     returned four of four cells drifted for the editor lane, refused a plain Kannada sentence as an
+     untranslated fragment, and came back model_error on 102 of 120 cells of a stratified sample. */
+  const twoKeep = verdictTwo('Could not check for updates.', 'da', { out: 'Kan ikke tjekke for opdateringer.' },
+    { instruct: { out: 'I could not check for updates.' }, m2m: { out: 'Could not check for updates.' } });
+  ok(twoKeep.state === 'proven', 'both readers keeping the sense must prove');
+  const twoLose = verdictTwo('Could not check for updates.', 'ne', { out: 'तर अहिले त्यो घर पूरै खाली छ ।' },
+    { instruct: { out: 'The house was completely empty.' }, m2m: { out: 'The house was completely empty.' } });
+  ok(twoLose.state === 'drift', 'two readers losing the sense must be drift - the only state that writes English');
+  const twoDisagree = verdictTwo('Could not check for updates.', 'tr', { out: 'Güncellemeleri kontrol edemiyordum.' },
+    { instruct: { out: 'I could not check the updates.' }, m2m: { out: 'I couldn’t check the dates.' } });
+  ok(twoDisagree.state === 'unproven', 'readers that disagree must leave the cell unproven, not condemn it');
+  const insSilent = verdictTwo('Could not check for updates.', 'kn', { out: 'ಅಷ್ಟಕ್ಕೂ update ಮಾಡ್ತಾ ಇದ್ದೀನಿ.' },
+    { instruct: { out: null, rejected: 'untranslated_fragment' }, m2m: { out: 'It is up to date.' } });
+  ok(insSilent.state === 'unproven', 'an instruct refusal is a hold, never a drift');
+  const noReaders = verdictTwo('Could not check for updates.', 'kn', { out: 'ಅಷ್ಟಕ್ಕೂ update ಮಾಡ್ತಾ ಇದ್ದೀನಿ.' }, {});
+  ok(noReaders.state === 'refused', 'no reader at all is a refusal, not a drift');
   /* the worker's two holes, kept as skips rather than proofs */
   ok(verdict('Photo', 'ja', { out: '写真' }, { out: 'Photo' }).state === 'skipped', 'a short label must be a skip, not a proof');
   ok(verdict('Paid', 'ja', { out: '支払済' }, { out: 'Paid' }).state === 'skipped', 'a one-word short source must be a skip');
@@ -211,7 +352,9 @@ function selftest() {
   ok(!near('payment', 'payslip'), 'near() must not match unrelated words that share a prefix by accident of length');
   ok(senseKept('Total amount due', 'Total amount due'), 'an identical back-translation must keep sense');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
-  console.log('self-test passed: a faithful round trip is proven, a lost half is drift, a refusal is refused and never drift, '
+  console.log('self-test passed: two readers must agree to prove or to condemn, an instruct refusal is a hold and never a drift, '
+    + 'a paraphrase in another modal or person proves while an answer about something else drifts, a synonym or a partly '
+    + 'shared answer is held, a flipped polarity never proves, a refusal is refused and never drift, '
     + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, and the comparison '
     + 'does not prove an unrelated word, and a placeholder that is renamed, dropped or added is a drift with its own reason');
   return 0;

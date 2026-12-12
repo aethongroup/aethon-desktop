@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { verdict } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -95,15 +95,25 @@ for (const [lang, list] of byLang) {
     } catch (e) { err = String(e.message || e); }
   }
   if (!j) { for (const c of list) { c.state = 'unproven'; c.why = 'back-translation unavailable: ' + err; } console.log('fail  ' + lang + ': ' + err); continue; }
-  const backs = new Map();
-  for (const res of (j.results || [])) backs.set(String(res.in), res);
+  /* Two readers, as the fill uses: m2m100 alone is not a judge of the reverse direction. */
+  const m2m = new Map();
+  for (const res of (j.results || [])) m2m.set(String(res.in), res);
+  const ins = new Map();
+  try {
+    const ri = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
+      body: JSON.stringify({ source: lang, target: 'en', strings: list.map(c => c.value), model: 'llama', max_tokens: 512 }),
+    });
+    if (ri.ok) for (const res of ((await ri.json()).results || [])) ins.set(String(res.in), res);
+    else console.log('note  ' + lang + ': instruct reader http ' + ri.status);
+  } catch (e) { console.log('note  ' + lang + ': instruct reader ' + String(e.message).slice(0, 40)); }
   let line = [];
   for (const c of list) {
-    const back = backs.get(c.value);
-    const v = verdict(c.key, c.locale, { out: c.value }, back ? { out: back.out, rejected: back.rejected, message: back.message } : null);
-    c.state = v.state === 'proven' ? 'proven' : v.state;
+    const v = verdictTwo(c.key, c.locale, { out: c.value }, { instruct: ins.get(c.value) || null, m2m: m2m.get(c.value) || null });
+    c.state = v.state;
     c.why = v.why || '';
-    c.back = back && back.out ? String(back.out) : null;
+    c.back = (v.backs && v.backs.instruct) || null;
+    c.back_m2m = (v.backs && v.backs.m2m) || null;
     line.push(c.locale + ':' + c.state);
   }
   console.log('done  ' + lang.padEnd(4) + list.length + '  ' + line.join(' '));
@@ -112,8 +122,8 @@ for (const [lang, list] of byLang) {
 const count = (s) => cells.filter(c => c.state === s).length;
 const summary = {
   commits: COMMITS, cells: cells.length,
-  proven: count('proven'), drift: count('drift'), refused: count('refused'),
-  skipped: count('skipped'), unproven: count('unproven'),
+  proven: count('proven'), drift: count('drift'), unproven: count('unproven'),
+  refused: count('refused'), skipped: count('skipped'),
 };
 console.log('\n== summary');
 for (const [k, v] of Object.entries(summary)) if (k !== 'commits') console.log('  ' + k.padEnd(9) + v);

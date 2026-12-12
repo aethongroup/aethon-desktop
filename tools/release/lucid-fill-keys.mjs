@@ -18,7 +18,7 @@
  */
 import fs from 'node:fs';
 import { resolveRoute } from './i18n_route.mjs';
-import { verdict } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -205,23 +205,28 @@ for (const f of files) {
      back-check) is unproven, and unproven is held. */
   if (got.size) {
     const vals = [...got.values()];
-    const backs = new Map();
-    try {
-      const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
-        method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
-        body: JSON.stringify({ source: target, target: 'en', strings: vals }),
-      });
-      if (br.ok) for (const res of ((await br.json()).results || [])) backs.set(String(res.in), res);
-      else console.log('hold   ' + code + ': no back-translation (http ' + br.status + ')');
-    } catch (e) { console.log('hold   ' + code + ': no back-translation (' + String(e.message).slice(0, 40) + ')'); }
+    const ins = new Map(), m2m = new Map();
+    const ask = async (route, into) => {
+      try {
+        const body = route === 'instruct'
+          ? { source: target, target: 'en', strings: vals, model: 'llama', max_tokens: 512 }
+          : { source: target, target: 'en', strings: vals };
+        const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (route === 'instruct' ? 'translate-instruct' : 'translate'), {
+          method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body),
+        });
+        if (!r.ok) { console.log('note   ' + code + ': ' + route + ' reader http ' + r.status); return; }
+        for (const res of ((await r.json()).results || [])) into.set(String(res.in), res);
+      } catch (e) { console.log('note   ' + code + ': ' + route + ' reader ' + String(e.message).slice(0, 40)); }
+    };
+    await ask('instruct', ins);
+    await ask('m2m', m2m);
     for (const [k, v] of [...got]) {
-      const b2 = backs.get(v);
-      const ver = verdict(k, code, { out: v }, b2 ? { out: b2.out, rejected: b2.rejected, message: b2.message } : null);
+      const ver = verdictTwo(k, code, { out: v }, { instruct: ins.get(v) || null, m2m: m2m.get(v) || null });
       if (ver.state === 'proven') continue;
       got.delete(k);
-      HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (b2 && b2.out) || null });
+      HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (ver.backs && ver.backs.instruct) || null });
     }
-    if (!got.size) { console.log('held   ' + code + ': ' + missing.length + ' cell(s) written by nobody - not one survived a back-translation'); continue; }
+    if (!got.size) { console.log('held   ' + code + ': ' + missing.length + ' cell(s) written by nobody - not one survived two readers'); continue; }
   }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
   if (REPAIR) {
