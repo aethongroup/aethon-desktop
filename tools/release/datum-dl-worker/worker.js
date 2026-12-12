@@ -24,6 +24,53 @@
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v34";
 
+/* The generated download document. The router answers a version question from this document instead of
+   enumerating releases and tags on every request: that walk grew with the release feed until one read of
+   /version/cortex/mac spent the invocation's whole subrequest budget and answered lookup_failed with
+   Cloudflare's "Too many subrequests by single Worker invocation" (2026-12-12, 12:41:55Z, against a feed
+   past a thousand releases). The same releases were also being resolved twice - once when the feed was
+   generated, once per request - and two readers of one fact can disagree. One document, one answer, one
+   subrequest. */
+var DOC_ORIGIN = "https://datum-dl.pages.dev";
+
+function documentRows(env, refresh) {
+  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/document/versions.json";
+  return cachedJson(key, refresh, function () {
+    return fetch(DOC_ORIGIN + "/versions.json", { headers: { "user-agent": "datum-dl-router" } }).then(function (r) {
+      if (!r.ok) throw new Error("the download document answered " + r.status);
+      return r.json();
+    });
+  }).catch(function () { return null; });
+}
+
+/* The row this document states for one product and platform, in the shape this worker already answers.
+   The link is rebuilt from the tag and the file rather than taken from the document: the document's url
+   is the door's own address, and this route has always handed clients GitHub's release path so a download
+   does not stream through our Worker. The facts come from the document; the address stays the same. */
+function rowFromDocument(doc, key, os, repo) {
+  var p = doc && doc.products && doc.products[key];
+  var row = p && p.platforms && p.platforms[os];
+  if (!row || !row.tag || !row.file) return null;
+  /* A row the generator marked as anything but a build is a platform it is deliberately not offering -
+     a held macOS build, a route it withdrew - and this worker has its own rules for those. Those answers
+     come from the walk, which applies them; the document is only trusted for a build it states. */
+  if (row.state && row.state !== "build") return null;
+  var url = githubAssetUrl(repo, row.tag, row.file);
+  if (!url) return null;
+  return {
+    product: key,
+    os: os,
+    version: row.version,
+    tag: row.tag,
+    file: row.file,
+    url: url,
+    size: row.size,
+    sha256: row.sha256,
+    published: row.published,
+    source: "document"
+  };
+}
+
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
   forge: { desk: ["forge-desktop-v"], mac: ["forge-mac-v"], android: ["forge-android-v", "forge-v"], web: ["forge-web-v"] },
@@ -1001,7 +1048,22 @@ function describe(product, os, env, origin, refresh, memo, light) {
   var repo = repoFor(key);
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
   // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
-  // it past the subrequest ceiling; /version/<product>/<os> still does the thorough walk for one answer.
+  // it past the subrequest ceiling.
+  /* The document first: one subrequest, and an answer that cannot disagree with /versions.json because
+     it is the same data. The walk below stays for a product the document does not carry - ORION is one
+     today - so a gap in the feed answers as it always did instead of turning into "no release". */
+  if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
+  return documentRows(env, refresh).then(function (doc) {
+    var row = rowFromDocument(doc, key, os, repo);
+    if (row) return jsonOut(row, 200);
+    return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin);
+  });
+}
+
+/* The walk: enumerate the release feed and follow a tag until the platform has an asset. It costs one
+   subrequest per page and per tag, so it grows with the feed, and it is now the fallback for a product
+   the generated document does not carry rather than the way every answer is computed. */
+function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin) {
   return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(async function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);

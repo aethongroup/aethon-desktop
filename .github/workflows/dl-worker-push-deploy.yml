@@ -20,6 +20,7 @@ on:
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
@@ -94,6 +95,8 @@ jobs:
         run: node tests/dl-asset-preference.mjs
       - name: A rebuild suffix is a build of the version, not part of it
         run: node tests/dl-rebuild-suffix.mjs
+      - name: /version reads the document, and costs one subrequest
+        run: node tests/dl-version-from-document.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
         run: python3 tools/release/dl-latest-parity.py --self-test
 

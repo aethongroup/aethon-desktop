@@ -10,6 +10,7 @@ on:
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
@@ -67,3 +68,7 @@ jobs:
       # after the plain build, instead of handing callers a version string that is not a version.
       - name: A rebuild suffix is a build of the version, not part of it
         run: node tests/dl-rebuild-suffix.mjs
+      # /version answers from the generated document instead of walking a feed past a thousand releases:
+      # one subrequest, and the same row /versions.json carries.
+      - name: /version reads the document, and costs one subrequest
+        run: node tests/dl-version-from-document.mjs
