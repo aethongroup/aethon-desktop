@@ -350,6 +350,9 @@ ipcMain.handle('lucid:agent:request', async (_e, { op, payload, timeoutMs } = {}
 });
 
 app.whenReady().then(() => {
+  // The startup line, so a proof can tell "it never started" from "it started and never offered". The
+  // 1.10.20 run could not: the app left no update.log at all, and nothing here said whether it ran.
+  updLog('start LUCID ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + process.platform + '-' + process.arch);
   const ours = (wc) => { try { return wc.getURL().startsWith('file://'); } catch (e) { return false; } };
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm) && (perm !== 'media' || !details || !details.mediaTypes || details.mediaTypes.every((t) => t === 'audio'))));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm));
