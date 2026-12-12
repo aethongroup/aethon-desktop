@@ -11,7 +11,7 @@ the defect users report.
 | --- | --- | --- |
 | eon | https://aethon-eon.pages.dev | `VER='0.4x'` in eon.js |
 | lucid | https://lucid-aethon.pages.dev | cache name in sw.js (`v41`) |
-| cortex | https://omniverse-6av.pages.dev | app.js build (`?v=570`) |
+| cortex | https://cortex-datum.pages.dev | `<meta name="build">` in index.html (v26dfa7f at the time of writing) |
 
 Packaging-only files are never in a manifest: EON's `native-shim.js` is the Capacitor bridge and
 its `<script>` tag is added to index.html after the pull, so a pull can never overwrite it.
