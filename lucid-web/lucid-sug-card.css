@@ -1,0 +1,58 @@
+/* LUCID - the suggestion card's layout, declared instead of borrowed.
+
+   BEFORE (styles.css + redesign.css + the aurora look, at 390):
+     .sug        flex column, gap 12, padding 9.284/11, radius 20
+     .s-ico      position:absolute, inset-inline-start:11px  <- out of flow
+     .sug b      centred across the whole card
+     .sug::after a 7px rotated box, an undeclared extra flex item (the chevron)
+   The title only looks centred because the icon is absolutely placed on top of the text's own
+   box, and the chevron only sits under the title because a pseudo-element happens to become a
+   flex item. Any direction that turns this card into a row has to undo both tricks first, and
+   every direction in the ten had to.
+
+   AFTER: a three-column grid whose outer columns are equal (30px / 1fr / 30px), so the title is
+   centred because the grid says so; the icon is a real grid item spanning both rows; the chevron
+   is a declared item in the second row of the text column. Nothing is absolutely positioned and
+   nothing relies on a pseudo-element being a flex item.
+
+   Scoped to the phone layout, which is the one that uses the stacked card. Above 720px the app's
+   own row layout is untouched. */
+
+@media (max-width:720px){
+  .sug{
+    display:grid!important;
+    grid-template-columns:30px 1fr 30px!important;
+    grid-template-rows:auto auto!important;
+    column-gap:12px!important;
+    row-gap:12px!important;
+    align-content:start!important;
+    align-items:start!important;
+    padding:9.284px 11px!important;
+  }
+  .sug .s-ico{
+    position:static!important;
+    inset:auto!important;
+    grid-column:1!important;
+    grid-row:1/span 2!important;
+    align-self:start!important;
+    width:30px!important;
+    height:30px!important;
+    flex:none!important;
+  }
+  .sug b{
+    grid-column:2!important;
+    grid-row:1!important;
+    align-self:start!important;
+    /* Shrink-to-fit and centred by the grid, which is what the flex column did by accident: the
+       text keeps the same box width it had, so nothing shifts by a subpixel. A direction that
+       wants the title at the start of a row changes justify-self, not the box. */
+    justify-self:center!important;
+    text-align:start!important;
+  }
+  .sug::after{
+    grid-column:2!important;
+    grid-row:2!important;
+    justify-self:center!important;
+    align-self:start!important;
+  }
+}
