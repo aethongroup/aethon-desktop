@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FERRY serves its own page over plain HTTP and loads it from 127.0.0.1. That loopback hop is the
+     whole of the cleartext this app needs: the transfer endpoints are served BY the phone, so the app
+     itself never fetches over http from a peer, and an app-level policy does not govern a server
+     socket. The base config stays clean, so anything FERRY fetches on the internet is HTTPS only -
+     including the update feed and the APK it downloads.
+
+     The blanket android:usesCleartextTraffic="true" that was here permitted every host in the app,
+     which is more than the product does and more than a shipped build should carry.
+
+     Why the private ranges are not listed: this file matches hostnames, not CIDR blocks. A range
+     entry is not expressible, and enumerating hotspot addresses is not possible because the address
+     changes with tethering state. It is also not needed - a peer reaching the phone's hotspot address
+     is the peer's client making the request, not this app. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false"/>
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">localhost</domain>
+    <domain includeSubdomains="false">127.0.0.1</domain>
+  </domain-config>
+</network-security-config>
