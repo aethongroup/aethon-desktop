@@ -76,6 +76,16 @@ jobs:
           # Read-only route watch: it writes /tmp/dl and nothing is served from it, so it says so with
           # --allow-dropped-fields and opts out of the link check by name rather than by forgetting a flag.
           node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links
+          # The publisher does not serve the tree the generator writes. downloads-page.yml runs
+          # mirror-version-redirects.mjs over it before the deploy, and that step is what replaces the
+          # per-product /version, /sha256 and /latest rules with one splat each and drops the /dl rules so
+          # the worker answers those paths. Asserting the splat on the tree from before that step measured
+          # the wrong artifact: on 2026-12-12 this check went red with "latest splat 0, per-product lines
+          # 150" while the site was serving the splat correctly, because 150 per-product lines is exactly
+          # what the generator writes and exactly what the next step removes. A check that reports a hole
+          # it made itself is worse than no check, so the step the publisher runs runs here too, and the
+          # assertion below is made on the tree that would actually be served.
+          node tools/release/mirror-version-redirects.mjs --dir /tmp/dl
           # What the tree must carry, not how it used to be built. Until 2026-12-12 this counted
           # per-product /dl and /latest rules and demanded at least forty of them. The generator stopped
           # writing those on purpose - a Pages Worker bypasses _redirects entirely, so a per-product rule
