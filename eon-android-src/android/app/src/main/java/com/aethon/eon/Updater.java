@@ -57,6 +57,9 @@ final class Updater {
 
     static void onResume(Activity act) {
         inFront = true;
+        // A downloaded APK that the installer has already taken is dead weight in the app's own storage,
+        // and a person who opens the folder should not find a stray package there.
+        if (readyUri == null && downloadId >= 0 && !"downloading".equals(state)) sweep(act);
         // A download that finished while the app was behind was kept for exactly this moment.
         if (readyUri != null && act != null && !act.isFinishing() && canInstall(act)) {
             Uri uri = readyUri;
@@ -141,7 +144,11 @@ final class Updater {
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
             req.setTitle("EON " + version);
             req.setMimeType("application/vnd.android.package-archive");
-            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            // VISIBILITY_HIDDEN, because our apps do not appear in the notification shade: the only entry
+            // we are allowed there is a media session while audio plays. The card's own progress line is
+            // the progress. If a shade entry appears anyway on the image this is tested on, that is a FAIL
+            // and the download moves in-app rather than a notification being tolerated.
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN);
             req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, fileName);
             final Activity activity = act;
             downloadId = dm.enqueue(req);
@@ -246,6 +253,23 @@ final class Updater {
        generate BuildConfig (AGP 8 leaves it off unless a module asks for it), and a version that has to be
        generated to exist is a version the updater would fail to compile without. The package manager is the
        same answer the installer and the system already agree on. */
+    /* Remove the packages this updater downloaded on earlier runs. App-private external storage, so nobody
+       else can see them, and the current download is left alone while it is running. */
+    private static void sweep(Context ctx) {
+        try {
+            java.io.File dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) return;
+            java.io.File[] files = dir.listFiles();
+            if (files == null) return;
+            for (java.io.File f : files) {
+                if (!f.getName().startsWith("EON-") || !f.getName().endsWith(".apk")) continue;
+                if (f.delete()) Log.i(TAG, "removed a finished update package: " + f.getName());
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "could not sweep old packages: " + t);
+        }
+    }
+
     private static String installedVersion(Context ctx) {
         try {
             return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
