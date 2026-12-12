@@ -215,6 +215,63 @@ jobs:
           echo "digest beside the asset: $ASSET.sha256 = $(cat "$ASSET.sha256")"
           echo "sha=$(cat "$ASSET.sha256")" >> "$GITHUB_OUTPUT"
 
+      # The build leg stops here as far as the release is concerned. It hands its bytes to the job
+      # that publishes them and creates nothing itself: a release is then either absent or whole,
+      # and a run that fails anywhere above this line leaves no draft for anyone to clean up or to
+      # mistake for a product.
+      - name: Hand the bytes to the job that publishes them
+        shell: bash
+        run: |
+          set -e
+          export WANT_PAGE_SHA=$(sha256sum /tmp/page.html | cut -d' ' -f1)
+          python3 -c "import json,os; m={k:os.environ[k] for k in ('VERSION','VCODE','ASSET','TAG','AH_COMMIT')}; m['PAGE_SHA']=os.environ['WANT_PAGE_SHA']; m['APK_SHA256']=open(os.environ['ASSET']+'.sha256').read().strip(); json.dump(m,open('meta.json','w'),indent=1,sort_keys=True)"
+          cat meta.json
+
+      - name: Upload the APK, its digest and what was measured about it
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-apk
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
+            meta.json
+          if-no-files-found: error
+          retention-days: 7
+
+  finalize:
+    # The one job that creates the release, and it runs only after the build leg has uploaded.
+    # Nothing is created here until the bytes are in hand and hash to the digest the build leg made.
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The bytes the build leg uploaded
+        uses: actions/download-artifact@v4
+        with:
+          name: alhayat-apk
+          path: dist
+
+      - name: What the build leg measured, and that these are those bytes
+        shell: bash
+        run: |
+          set -e
+          test -s dist/meta.json || { echo "FAIL: the build leg uploaded no meta.json, so this job does not know what it would publish"; exit 1; }
+          cat dist/meta.json
+          for k in VERSION VCODE ASSET TAG AH_COMMIT PAGE_SHA; do
+            V=$(python3 -c "import json,sys;print(json.load(open('dist/meta.json'))['$k'])")
+            [ -n "$V" ] || { echo "FAIL: the build leg's meta.json carries no $k"; exit 1; }
+            echo "$k=$V" >> "$GITHUB_ENV"
+          done
+          test -s "dist/$ASSET" || { echo "FAIL: the build leg's artifact carries no $ASSET"; exit 1; }
+          test -s "dist/$ASSET.sha256" || { echo "FAIL: the build leg's artifact carries no digest beside the APK"; exit 1; }
+          GOT=$(sha256sum "dist/$ASSET" | cut -d' ' -f1)
+          WANT=$(cat "dist/$ASSET.sha256")
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the APK in this job hashes $GOT and the build leg's digest says $WANT"; exit 1; }
+          echo "$ASSET here is the bytes the build leg hashed: $GOT"
+          cp "dist/$ASSET" "dist/$ASSET.sha256" .
+
       - name: The tag names the commit the APK was built from
         shell: bash
         env:
