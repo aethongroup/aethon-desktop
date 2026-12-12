@@ -18,6 +18,30 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROOF="$HERE/apk-install-proof.sh"
 
 cannot(){ echo "CANNOT MEASURE: $*"; exit 3; }
+
+# The refusals, planted and fired. adb and the proof script are stubbed, because the question is whether each
+# refusal happens and says why - a gate nobody has seen refuse may not refuse at all.
+self_test() {
+  local dir bad=0
+  dir=$(mktemp -d); mkdir -p "$dir/bin"
+  # getprop answers 1 so the boot wait exits at once; every other call is a no-op.
+  printf '#!/bin/bash\ncase "$*" in *getprop*) echo 1;; esac\nexit 0\n' > "$dir/bin/adb"; chmod +x "$dir/bin/adb"
+  : > "$dir/a.apk"; : > "$dir/b.apk"
+  run() { # <label> <want> <env assignments...>
+    local label=$1 want=$2; shift 2
+    local rc
+    env PATH="$dir/bin:$PATH" "$@" bash "$0" >"$dir/out" 2>&1 && rc=0 || rc=$?
+    if [ "$rc" = "$want" ]; then echo "PASS self-test: $label exits $want"
+    else echo "SELF-TEST FAIL: $label exited $rc, wanted $want; said: $(head -1 "$dir/out")"; bad=1; fi
+  }
+  run "no APK_STORE"                  3 APK_FULL="$dir/b.apk" ATTEMPTS=1
+  run "no APK_FULL"                   3 APK_STORE="$dir/a.apk" ATTEMPTS=1
+  run "ATTEMPTS is not a number"      3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=lots
+  run "an APK path that is not there" 3 APK_STORE="$dir/missing.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1
+  rm -rf "$dir"
+  return "$bad"
+}
+[ "${1:-}" = "--self-test" ] && { self_test; exit $?; }
 command -v adb >/dev/null 2>&1 || cannot "no adb on this machine, so no APK was installed anywhere"
 [ -n "$APK_STORE" ] || cannot "APK_STORE is not set, so the store build was not measured"
 [ -n "$APK_FULL" ] || cannot "APK_FULL is not set, so the channel build was not measured"

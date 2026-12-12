@@ -793,7 +793,7 @@
    "state": "none"
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 65,
+   "cases": 66,
    "kind": "suite",
    "refusals": 24,
    "state": "cases"
@@ -836,6 +836,12 @@
   },
   "tools/release/feed-behind.mjs": {
    "cases": 3,
+   "kind": "suite",
+   "refusals": 4,
+   "state": "cases"
+  },
+  "tools/release/first-install-twenty.sh": {
+   "cases": 4,
    "kind": "suite",
    "refusals": 4,
    "state": "cases"
@@ -1135,10 +1141,10 @@
    "state": "none"
   },
   "tools/release/page-run-verdict.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 8,
-   "state": "none"
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 7,
+   "state": "cases"
   },
   "tools/release/pages-routes.sh": {
    "cases": 10,
