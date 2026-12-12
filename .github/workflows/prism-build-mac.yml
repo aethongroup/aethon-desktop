@@ -278,6 +278,9 @@ jobs:
           ARM=$(ls *arm64*.dmg | head -1 || true); echo "attaching $ARM"; hdiutil attach "$ARM" -nobrowse -readonly -mountpoint mnt
           APP=$(ls -d mnt/*.app | head -1 || true)
           npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
+          # Every relative require in the published main.js must resolve inside the package it ships in.
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" ext --lane prism-mac
           # The claim this workflow now makes: the published app says which site build it wraps, and it says
           # the same thing the build fetched. A stamp that is absent, or that differs from the one printed
           # during the build, means the dmg carries a page nobody measured.

@@ -203,6 +203,15 @@ jobs:
             echo "package layout: plain resources/app, no app.asar"
             PAGE="$RES/app/app/index.html"
           fi
+
+          # Every relative require in the packaged main.js must resolve inside the package. build.files
+          # here is an allowlist, and on 12 December it did not name updatelog.cjs while main.js required
+          # it: the same defect LUCID's mac lane caught, one site gate away from shipping. The check runs
+          # on the package, not on work/, because work/ is where the copy lands and the allowlist is what
+          # decides whether it travels.
+          node tools/desktop/shell/check-package-requires.mjs --selftest
+          PKGDIR=rb; [ -n "$ASAR" ] || PKGDIR="$RES/app"
+          node tools/desktop/shell/check-package-requires.mjs "$PKGDIR" --lane forge-desktop2
           test -f "$PAGE" || { echo "FAIL: the package carries no app/index.html at $PAGE"; find "$RES" -name index.html | head -5; exit 1; }
           GOT=$(sha256sum "$PAGE" | cut -d' ' -f1)
           echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP, from $PAGE)"

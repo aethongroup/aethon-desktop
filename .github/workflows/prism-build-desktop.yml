@@ -389,6 +389,11 @@ jobs:
           # accepted: the question is what is inside the package, not which separator the tool chose.
           grep -qE '^[/\\]app[/\\]index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
           grep -qE '^[/\\]main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
+          # Every relative require in the packaged main.js must resolve inside the package: PRISM's
+          # build.files is an allowlist, so a file main.js loads can be dropped while the build is green.
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          rm -rf /tmp/pkgreq && npx --yes @electron/asar extract "$ASAR" /tmp/pkgreq
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" /tmp/pkgreq --lane prism-${{ matrix.target }}
           if grep -qE '^[/\\]node_modules' /tmp/asar-list.txt || grep -qE '^[/\\]dist[/\\]' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
           rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
           grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }

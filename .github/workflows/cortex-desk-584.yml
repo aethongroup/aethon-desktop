@@ -169,6 +169,13 @@ jobs:
           echo "payload sha256: $(sha256sum work/dist/CORTEX-Payload.exe | cut -d' ' -f1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          # Every relative require in the packaged main.js must resolve inside the package. CORTEX ships
+          # resources/app with no asar and its build.files is an allowlist, so the file can be dropped
+          # silently; this reads the package, not work/.
+          PKGDIR=work/dist/win-unpacked/resources/app
+          test -d "$PKGDIR" || { echo "FAIL: no resources/app in the packaged CORTEX at $PKGDIR, so what the package requires is unknown"; ls -l work/dist/win-unpacked/resources 2>/dev/null || true; exit 1; }
+          node tools/desktop/shell/check-package-requires.mjs --selftest
+          node tools/desktop/shell/check-package-requires.mjs "$PKGDIR" --lane cortex-desk-584
           cat unpacked.size
       - name: Build the styled setup host
         shell: bash
