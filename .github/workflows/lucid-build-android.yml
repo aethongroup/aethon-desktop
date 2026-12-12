@@ -834,10 +834,25 @@ jobs:
             --version-code "${VCODE}"
       - name: A release whose bytes are not this run's build goes back to draft
         if: failure() && steps.published.outcome == 'failure'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           # A wrong asset on a public release is worse than a draft: nothing that reads this release
           # should be able to pick up bytes nobody gated.
-          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=true || true
+          #
+          # This step used to be `gh release edit ... --draft=true || true` with no token in the step and
+          # none in the job. gh could not authenticate, every call failed, and `|| true` threw the refusal
+          # away - so the safety step did nothing, the log said nothing, and a release carrying bytes that
+          # are not this run's build stayed public. The `|| true` is gone on purpose: a demote that cannot
+          # run must be red, because the only thing worse than a failed demote is a silent one.
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "FAIL: RELEASE_TOKEN is not set in this workflow, so gh cannot authenticate: ${{ inputs.tag }} was NOT moved back to draft and any asset on it that this run could not verify is still published. Without that token this job also acts as github-actions[bot], whose pushes start no downstream workflow, so nothing after it would have run either."
+            exit 1
+          fi
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=true \
+            || { echo "FAIL: the demote of ${{ inputs.tag }} was refused, so the release was left published with bytes this run could not verify - demote it by hand before anything reads it"; exit 1; }
+          echo "moved ${{ inputs.tag }} back to draft"
 
       - name: Publish the release the verification just passed
         # Without this step a green run only meant "a verified draft exists". The release is created
