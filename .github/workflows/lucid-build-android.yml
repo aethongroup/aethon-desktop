@@ -36,8 +36,9 @@ on:
         required: true
         type: string
       version:
-        description: versionName the APK must carry
-        required: true
+        description: 'Optional. versionName this cut must carry, as an EXPECTATION: the version comes from the payload web tree inside the APK, and a value here that disagrees with it is a FAIL naming both, not an override. Empty is the normal way to cut it.'
+        required: false
+        default: ''
         type: string
       version_code:
         description: 'versionCode the APK must carry. Empty means derive it from the version (20000 + patch), which is the convention every published LUCID APK follows.'
