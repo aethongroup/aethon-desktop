@@ -592,6 +592,31 @@ jobs:
       # the router's own deploy proof read the mirror and failed for it. Two rules at the top of the
       # generated _redirects make the host answer those paths from the Worker, which is the only thing
       # that knows what is current. The generator's own emission is left alone.
+      # A release published, so the site's pins should move with it rather than wait for a person. Three
+      # times on 2026-12-12 a hand pin stood between a release and a green chain: the site job stops on
+      # "version drift: N pin(s) behind a newer release" and somebody runs --update and pushes. The pin
+      # move lives in datumhq (.github/workflows/pins-follow-releases.yml) because that is the repository
+      # whose file moves; this is the handoff, fired when the feed actually changed rather than on a clock.
+      - name: Ask datumhq to move the pins this generation changed
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so the pin move cannot be asked for. The feed is published; the pins will wait for the next dispatch or a person."
+            exit 3
+          fi
+          code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/aethongroup/datumhq/dispatches" \
+            -d '{"event_type":"release-published","client_payload":{"from":"downloads-page","run":"'$GITHUB_RUN_ID'"}}')
+          if [ "$code" != "204" ]; then
+            echo "FAIL: the pin move was not asked for: HTTP $code $(head -c 200 /tmp/dispatch.json)"
+            exit 1
+          fi
+          echo "asked datumhq to move the pins (HTTP 204 from repository_dispatch)"
       - name: The mirror answers /version and /sha256 from the Worker
         if: ${{ steps.newer.outputs.deployed == 'yes' }}
         shell: bash
