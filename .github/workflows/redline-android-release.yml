@@ -78,11 +78,19 @@ jobs:
           cd redline
           git rev-parse HEAD > "$GITHUB_WORKSPACE/source-sha.txt"
           echo "building ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
-          grep -q 'versionName' android/app/build.gradle || { echo "FAIL: no versionName in android/app/build.gradle"; exit 1; }
-          grep -q "versionName \"${{ inputs.version }}\"" android/app/build.gradle \
-            || { echo "FAIL: this dispatch asks for ${{ inputs.version }} and the tree says $(grep -m1 'versionName' android/app/build.gradle)"; exit 1; }
-          grep -q "versionCode ${{ inputs.version_code }}" android/app/build.gradle \
-            || { echo "FAIL: this dispatch asks for versionCode ${{ inputs.version_code }} and the tree says $(grep -m1 'versionCode' android/app/build.gradle)"; exit 1; }
+          # The tree's Android module is Kotlin DSL (android/app/build.gradle.kts) and carries no gradle wrapper,
+          # so this step asks only that an Android build file is here. The version a dispatch asks for is checked
+          # against the built APK below, not against the source: reading the artifact is the only check that
+          # survives the version being declared in more than one place - on v0.8.41 the Android version sat in
+          # build.gradle.kts and did not move with the tag, so the release published 0.8.40's bytes unchanged.
+          if [ ! -f android/app/build.gradle.kts ] && [ ! -f android/app/build.gradle ]; then
+            echo "FAIL: the source carries no android/app/build.gradle or build.gradle.kts, so there is nothing to build"
+            exit 1
+          fi
+          echo "android build file: $(ls android/app/build.gradle* 2>/dev/null | tr '\n' ' ')"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
 
       - uses: actions/setup-java@v4
         with:
@@ -118,7 +126,25 @@ jobs:
         run: |
           set -e
           cd redline/android
-          ./gradlew --no-daemon assembleRelease
+          # gradle, not ./gradlew: this tree carries no wrapper, and a wrapper that is not there reads as a build
+          # fault rather than a missing file. setup-gradle above puts 8.9 on PATH, the same version the capture
+          # workflow builds this tree with.
+          gradle assembleRelease --no-daemon
+
+      - name: The APK says the version this release is
+        shell: bash
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          APK=$(ls redline/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          test -s "$APK" || { echo "FAIL: assembleRelease left no APK, so there is nothing to check or publish"; exit 1; }
+          GOT_NAME=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          GOT_CODE=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          echo "the APK carries versionName '$GOT_NAME' versionCode '$GOT_CODE'; this dispatch asks for ${{ inputs.version }} / ${{ inputs.version_code }}"
+          if [ "$GOT_NAME" != "${{ inputs.version }}" ] || [ "$GOT_CODE" != "${{ inputs.version_code }}" ]; then
+            echo "FAIL: the APK is $GOT_NAME / $GOT_CODE and this release is ${{ inputs.version }} / ${{ inputs.version_code }}. The version is declared in the source as well as in this dispatch; a release that publishes the previous version's bytes with a new name on it is the failure this check exists for."
+            exit 1
+          fi
 
       - name: Audit the artefact before anything is published
         shell: bash
