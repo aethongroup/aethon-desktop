@@ -7,7 +7,11 @@ name: ORION Android build, gate and publish
 # (ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS,
 # ORION_KEY_PASSWORD). That key is ORION's own, never a shared one, because an
 # app can only install an update over itself with the same key. Without it the
-# run builds a debug-signed APK, names it -debug, and publishes nothing.
+# run refuses to build at all. There is no debug path: a debug-signed APK cannot
+# install over a release-signed ORION, so building one would produce a file that
+# looks like ORION, installs on nothing, and has to be found by a person. The
+# signer step below is unconditional because every APK this workflow makes is
+# now signed by ORION's key or the run has already stopped.
 #
 # The web the APK carries is fetched from the live site at build time, so the
 # app always starts from the build the site is serving, and the fetched
@@ -298,13 +302,20 @@ jobs:
             APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
-            echo "No keystore secret is set: building a debug-signed APK. It installs for testing and it is not a release build."
-            gradle_build assembleDebug
-            APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)
-            echo "signed=debug" >> "$GITHUB_OUTPUT"
+            # The debug path is dead, deliberately. A debug-signed APK cannot install over a
+            # release-signed ORION, so it is not a test build of this product - it is a file that
+            # looks like ORION, installs on nothing, and has to be found by a person. Run
+            # 48911928535 is why the branch existed at all: it built release-signed and correct,
+            # and a reader of this file could not tell whether a run without the secret would
+            # still publish. It cannot publish and now it cannot build either.
+            echo "FAIL: no ORION keystore reached this step, so no APK was built."
+            echo "      ORION's key is ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS and"
+            echo "      ORION_KEY_PASSWORD in the signing environment. A debug-signed APK cannot install"
+            echo "      over the ORION on the phone, so this run refuses rather than producing one."
+            exit 1
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
-          SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
+          SUFFIX=release  # no debug path: a run without ORION's key stopped above
           OUT="$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
           cp "$APK" "$OUT"
           ls -l "$GITHUB_WORKSPACE"/*.apk
