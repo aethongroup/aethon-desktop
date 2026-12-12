@@ -479,8 +479,22 @@ jobs:
           set -e
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
           BASE="$RUNNER_TEMP/baseline.apk"
-          curl -sSL -o "$BASE" https://datum-dl.pages.dev/dl/forge/android
-          test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
+          # The baseline is the artifact, so it comes from the release asset. It used to come from the
+          # download route, and on 12 Dec a dead route made this check say "failed opening zip: Invalid
+          # file" about a file that was never an APK - a sentence about a broken product when the pipe was
+          # broken. The two facts are different, and the route has its own step after the publish.
+          PREV_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 \
+            --json tagName,publishedAt --jq '[.[] | select(.tagName | startswith("forge-android-v"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
+          test -n "$PREV_TAG" || { echo "FAIL: no published forge-android release was found, so there is no installed app to compare against"; exit 1; }
+          echo "baseline release: $PREV_TAG"
+          gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base" --clobber \
+            || { echo "FAIL: could not download the APK from $PREV_TAG"; exit 1; }
+          cp "$RUNNER_TEMP"/base/*.apk "$BASE"
+          test -s "$BASE" || { echo "FAIL: $PREV_TAG carries no APK"; exit 1; }
+          if ! python3 -c "import sys,zipfile; sys.exit(0 if zipfile.is_zipfile(sys.argv[1]) else 1)" "$BASE"; then
+            echo "FAIL: the APK from $PREV_TAG is not a readable zip, so the baseline is not an APK"; exit 1
+          fi
+          echo "baseline is a readable zip"
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
           # --removals points at the expected list, which is where the guard's own message says a
@@ -595,6 +609,33 @@ jobs:
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from payload $PAYLOAD_TAG (web asset sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
 
+
+      - name: The download route serves the APK this run published
+        # The pipe, named as the pipe. On 12 Dec the route was dead for every product and the baseline
+        # check above reported it as "failed opening zip: Invalid file" - a sentence about a broken file
+        # when the file was fine and the link was dead. The baseline now comes from the release asset, and
+        # the route gets this step of its own, after the publish, so a dead route is reported as a dead
+        # route against a release that is already public and correct.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          WANT=$(sha256sum "$APK" | cut -d' ' -f1)
+          GOT_FILE="$RUNNER_TEMP/route.apk"
+          CODE=$(curl -sSL -o "$GOT_FILE" -w '%{http_code}' --max-time 60 https://datum-dl.pages.dev/dl/forge/android || true)
+          [ -n "$CODE" ] || CODE=000
+          GOT=$(sha256sum "$GOT_FILE" 2>/dev/null | cut -d' ' -f1 || true)
+          SIZE=$(stat -c%s "$GOT_FILE" 2>/dev/null || echo 0)
+          echo "route answered HTTP $CODE, $SIZE bytes, sha256 ${GOT:-none}"
+          echo "this run published sha256 $WANT"
+          if [ "$CODE" = "200" ] && [ "$GOT" = "$WANT" ]; then
+            echo "PASS: the download route serves the APK this run published"
+            exit 0
+          fi
+          echo "FAIL: the download route does not serve the APK this run published (HTTP $CODE, $SIZE bytes). The release forge-android-v$VERSION is published and its bytes are correct - this is the route, not the product."
+          exit 1
 
       - name: Ask the download feed to rebuild
         shell: bash
