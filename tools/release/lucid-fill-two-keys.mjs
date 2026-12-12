@@ -111,7 +111,20 @@ for (const t of targets) {
   let ok = true;
   for (const k of t.missing) { const next = addKey(text, k, values[k]); if (!next) { ok = false; break; } text = next; }
   if (!ok) { rows.push({ code: t.code, state: 'held', why: 'could-not-write', missing: t.missing }); continue; }
-  if (WRITE) fs.writeFileSync(t.file, text);
+  if (WRITE) {
+    /* A pack that does not parse after the write is reverted and the run stops. Half a filled tree is worse
+       than an unfilled one: the next run's baseline would be measured against it, and the gate would be red
+       for a reason nobody could see. */
+    const before = fs.readFileSync(t.file, 'utf8');
+    fs.writeFileSync(t.file, text);
+    const check = parsePack(fs.readFileSync(t.file, 'utf8'));
+    if (!check || t.missing.some((k) => !(k in check))) {
+      fs.writeFileSync(t.file, before);
+      rows.push({ code: t.code, state: 'reverted', why: 'the pack did not parse or lost the key after the write; stopped here' });
+      console.error(`  STOP ${t.code}: the write did not produce a parsable pack; reverted, and the run stops here`);
+      break;
+    }
+  }
   rows.push({ code: t.code, state: WRITE ? 'filled' : 'fill-dry', filled: t.missing, hand: fromHand, values: t.missing.map((k) => [k, values[k]]) });
   console.log(`  ${code(t.code)} ${t.missing.length} cell(s) ${fromHand.length ? '(one hand-written)' : ''}`);
 }
@@ -143,8 +156,21 @@ if (pick.length && !rateLimited) {
 }
 const by = {};
 for (const r of rows) by[r.state] = (by[r.state] || 0) + 1;
+/* The distinction the report has to keep: a cell the sample read back is not the same thing as a cell only
+   one model produced. Counted here so the report cannot blur them. */
+const sampleCodes = new Set(sample.details.map((d) => d.code));
+const filledCodes = rows.filter((r) => r.state === 'filled' || r.state === 'fill-dry').map((r) => r.code);
+const sampleCovered = filledCodes.filter((c) => sampleCodes.has(c));
 fs.writeFileSync('tools/release/lucid-two-key-fill.json', JSON.stringify({
   why: 'The two strings keeping the served gate open, filled in every pack short of them and nothing else. Arabic is hand-written; am-ET is untouched. A sample of the fills is read back by the second reader, and the record says whether that held.',
-  measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, sample, cells: rows,
+  measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, sample,
+  coverage: {
+    packs_filled: filledCodes.length,
+    packs_in_sample: sampleCovered.length,
+    cells_sample_checked: sample.checked,
+    cells_machine_verified_by_one_model: rows.filter((r) => r.state === 'filled' || r.state === 'fill-dry').reduce((n, r) => n + (r.values || []).filter(([k]) => !(r.hand || []).includes(k)).length, 0) - sample.checked,
+    cells_hand_written: rows.reduce((n, r) => n + (r.hand || []).length, 0),
+  },
+  cells: rows,
 }, null, 1) + '\n');
 console.log('\n' + JSON.stringify(by) + ` | sample ${sample.held_up}/${sample.checked}` + (WRITE ? '' : ' (dry run)'));
