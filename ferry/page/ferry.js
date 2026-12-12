@@ -28,6 +28,7 @@
     chooseFiles: 'Choose files',
     chooseFolder: 'Choose folder',
     queueEmpty: 'Nothing in the queue yet.',
+    sending: 'Sending',
     devices: 'Devices',
     devicesEmpty: 'No device yet. Open this address on the other phone.',
     inFlight: 'In flight',
@@ -847,9 +848,21 @@
 
   /* The main screen is one page now - devices, in flight, done - so there are no panes to switch
    * between. What each tab used to load is loaded here, on the screen the person is already on. */
+  /* 04's shell: one segment at a time. The two lists that used to have their own tabs live under
+   * Devices, where they belong: they are things this device holds. */
   function showPane(name) {
-    if (name === 'from' || name === 'send') loadShare();
-    if (name === 'in' || name === 'send') loadInbox();
+    var segs = { sending: 'seg-sending', done: 'seg-done', devices: 'seg-devices' };
+    var panes = { sending: 'pane-sending', done: 'pane-done', devices: 'pane-devices' };
+    for (var k in segs) {
+      var b = $(segs[k]);
+      if (b) {
+        b.className = 'seg-btn' + (k === name ? ' is-on' : '');
+        b.setAttribute('aria-selected', k === name ? 'true' : 'false');
+      }
+      var pn = $(panes[k]);
+      if (pn) pn.hidden = k !== name;
+    }
+    if (name === 'devices') { loadShare(); loadInbox(); }
     loadTransfers();
   }
 
@@ -933,9 +946,7 @@
       if (peer) bits.push(t.kind === 'in' ? T('fromPeer', { peer: peer }) : T('toPeer', { peer: peer }));
       if (t.at) bits.push(agoText(t.at));
       body.appendChild(el('div', 'done-meta', bits.join(' · ')));
-      var ok = el('div', 'done-ok');
-      ok.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      row.appendChild(body); row.appendChild(ok);
+      row.appendChild(body);
       list.appendChild(row);
     }
     if ($('doneEmpty')) $('doneEmpty').hidden = rows.length > 0;
@@ -988,6 +999,7 @@
     name.title = item.name;
     var meta = el('div', 'row-meta', T('waiting'));
     var acts = el('div', 'row-act');
+    var pctEl = el('div', 'row-pct', '');
     var track = el('div', 'bar-track');
     var fill = el('div', 'bar-fill');
     track.appendChild(fill);
@@ -996,12 +1008,13 @@
     x.setAttribute('aria-label', T('cancel'));
     x.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     acts.appendChild(x);
+    row.appendChild(pctEl);
     row.appendChild(name);
     row.appendChild(acts);
     row.appendChild(meta);
     row.appendChild(track);
     $('queue').appendChild(row);
-    item.node = { row: row, meta: meta, fill: fill, x: x, name: name };
+    item.node = { row: row, meta: meta, fill: fill, x: x, name: name, pct: pctEl };
     on(x, 'click', function () {
       if (item.status === 'sending') {
         cancelItem(item);
@@ -1025,6 +1038,7 @@
     if (!item.node) return;
     var pct = item.size ? Math.min(100, (item.sent / item.size) * 100) : (item.status === 'done' ? 100 : 0);
     item.node.fill.style.width = pct.toFixed(2) + '%';
+    if (item.node.pct) item.node.pct.textContent = Math.round(pct) + '%';
     item.node.row.className = 'row' +
       (item.status === 'done' ? ' is-done' : item.status === 'failed' ? ' is-failed' : '');
     var label = fmtBytes(item.sent) + ' / ' + fmtBytes(item.size);
@@ -1374,7 +1388,10 @@
         } catch (e) { bad(); }
       }
     });
-    // there are no tabs on the main screen any more; the lists load on the screen itself
+    // 04's shell: the three segments
+    on($('seg-sending'), 'click', function () { showPane('sending'); });
+    on($('seg-done'), 'click', function () { showPane('done'); });
+    on($('seg-devices'), 'click', function () { showPane('devices'); });
     /* In the app there is no file input to open: a WebView with no chooser handler swallows the
      * click and nothing happens at all - which is exactly what a person reads as "the permissions
      * are not there", because nothing is asked and nothing opens. On the phone the picker is the

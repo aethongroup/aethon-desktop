@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="v5a73795">
+<meta name="build" content="v9b6195b">
 <meta name="theme-color" content="#071018" id="metaTheme">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,26 +85,16 @@
 
   <main class="main" id="mainArea">
 
-    <!-- 01: the devices this phone has actually moved files with, then what is moving, then what has
-         moved. Every row below is drawn from the engine's own transfer log - the log is the only
+    <!-- 04's shell: three segments at the top, content in cards. 03's list inside them: a rail with a
+         dot per file. Every row is drawn from the engine's own transfer log - the log is the only
          place a device or a finished transfer is ever learned. -->
-    <section class="card dev-card">
-      <div class="card-head">
-        <span class="eyebrow" data-t="devices">Devices</span>
-        <span class="pair" id="pairLine"><span class="pair-dot" id="pairDot"></span><span id="pairName">—</span></span>
-      </div>
-      <div class="dev-list" id="devList"></div>
-      <div class="dev-empty" id="devEmpty" data-t="devicesEmpty">No device yet. Open this address on the other phone.</div>
-      <div class="addr-line">
-        <span class="addr" id="addr" title="Address">—</span>
-        <button type="button" class="btn tiny ghost" id="btnCopy" data-t="copy">Copy address</button>
-        <button type="button" class="btn tiny ghost" id="btnQr" data-t="showQr">QR code</button>
-      </div>
-      <div class="addr-sub"><span id="deviceName">—</span><span class="dot">·</span><span id="verChip">—</span></div>
-      <div class="addr-qr" id="qrBox" aria-hidden="true"></div>
-    </section>
+    <nav class="seg" role="tablist">
+      <button type="button" class="seg-btn is-on" id="seg-sending" data-row="seg-sending" role="tab" aria-selected="true" data-t="sending">Sending</button>
+      <button type="button" class="seg-btn" id="seg-done" data-row="seg-done" role="tab" aria-selected="false" data-t="doneTitle">Done</button>
+      <button type="button" class="seg-btn" id="seg-devices" data-row="seg-devices" role="tab" aria-selected="false" data-t="devices">Devices</button>
+    </nav>
 
-    <section class="card fly-card">
+    <section class="card seg-pane" id="pane-sending">
       <div class="card-head">
         <span class="card-title" data-t="inFlight">In flight</span>
         <span class="card-count" id="flyCount"></span>
@@ -118,31 +108,43 @@
         <input type="file" id="inFiles" multiple hidden>
         <input type="file" id="inFolder" webkitdirectory directory multiple hidden>
       </div>
-      <div class="queue" id="queue"></div>
+      <div class="rail" id="queue"></div>
       <div class="queue-empty" id="queueEmpty" data-t="queueEmpty">Nothing in the queue yet.</div>
     </section>
 
-    <section class="card done-card">
+    <section class="card seg-pane" id="pane-done" hidden>
       <div class="card-head">
         <span class="card-title" data-t="doneTitle">Done</span>
         <span class="card-count" id="doneCount"></span>
       </div>
-      <div class="list done-list" id="doneList"></div>
+      <div class="rail" id="doneList"></div>
       <div class="empty" id="doneEmpty" data-t="doneEmpty">Nothing has moved yet.</div>
     </section>
 
-    <section class="card thin-card">
+    <section class="card seg-pane" id="pane-devices" hidden>
       <div class="card-head">
+        <span class="eyebrow" data-t="devices">Devices</span>
+        <span class="pair" id="pairLine"><span class="pair-dot" id="pairDot"></span><span id="pairName">—</span></span>
+      </div>
+      <div class="dev-list" id="devList"></div>
+      <div class="dev-empty" id="devEmpty" data-t="devicesEmpty">No device yet. Open this address on the other phone.</div>
+      <div class="addr-line">
+        <span class="addr" id="addr" title="Address">—</span>
+        <button type="button" class="btn tiny ghost" id="btnCopy" data-t="copy">Copy address</button>
+        <button type="button" class="btn tiny ghost" id="btnQr" data-t="showQr">QR code</button>
+      </div>
+      <div class="addr-sub"><span id="deviceName">—</span><span class="dot">·</span><span id="verChip">—</span></div>
+      <div class="addr-qr" id="qrBox" aria-hidden="true"></div>
+
+      <div class="sub-head">
         <span class="card-title" data-t="fromDeviceTitle">From this device</span>
         <button type="button" class="btn tiny ghost" id="btnShareRefresh" data-t="refresh">Refresh</button>
       </div>
       <div class="pane-hint" data-t="fromDeviceHint">Files chosen on the device itself. Pick one to pull it to this browser.</div>
       <div class="list" id="shareList"></div>
       <div class="empty" id="shareEmpty" data-t="shareEmpty">The device is not offering any files right now.</div>
-    </section>
 
-    <section class="card thin-card">
-      <div class="card-head">
+      <div class="sub-head">
         <span class="card-title" data-t="receivedTitle">Arrived on this device</span>
         <button type="button" class="btn tiny ghost" id="btnInRefresh" data-t="refresh">Refresh</button>
       </div>
