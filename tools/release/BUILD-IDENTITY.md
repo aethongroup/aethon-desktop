@@ -90,3 +90,33 @@ The rules:
 - After packaging, read the artefact back out of its packaged bytes and compare every one of them to
   the identity, plus the identity's version to the version this run was asked to build. Disagreement
   fails the build. Reading the staged files is not enough: the question is what is inside the artefact.
+
+## Commit first, then build - never the other way round
+
+Decided 2026-12-12, after CORTEX site deploy run 48948658905 refused a tree that had been rebuilt
+after it was stamped:
+
+```
+build stamp: page v9336244 | cache v9336244 | version.json v9336244 | manifest v9336244 - all four agree
+build stamp: FAIL - the build id is not this tree: the page says v9336244, the bytes derive v744c18e
+```
+
+Every carrier agreed with every other carrier and none of them agreed with the bytes. That is what a
+stamp written before the last edit looks like, and it is worse than no stamp: four files agreeing is
+exactly the shape a reader takes as proof.
+
+The order that cannot drift:
+
+1. Commit the change to the sources. A tree that is not its commit cannot carry that commit's id, and
+   the build refuses rather than guessing - `cortex/site-src/build.mjs` prints `this tree is not its
+   commit` and stops.
+2. Run the build **in the same working tree, on that commit**. The id is derived from the bytes that
+   are about to ship, and all four carriers - page meta, service-worker cache name, `version.json`,
+   the manifest - are written from that one derivation in one step.
+3. Commit the carriers, or let the deploy run stamp its own copy. Either way the stamp is part of the
+   build step, not a thing someone remembers to run afterwards.
+
+The failure mode this prevents is not "someone forgot". It is "someone did it in the other order and
+everything looked consistent": rebuilding `public/app.js` after the stamp leaves the carriers
+internally consistent and externally wrong, and only a check that derives the id from the bytes - not
+from the other carriers - can see it.
