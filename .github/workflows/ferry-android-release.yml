@@ -1,0 +1,169 @@
+name: FERRY Android release - build, audit, publish
+# The door FERRY did not have - and its keystore secret already existed.
+#
+# FERRY reached his phone this morning as a chat attachment, built in a sandbox, with no release behind it - the
+# same route REDLINE took on 7 December. This repository already holds FERRY_KEYSTORE_B64 and FERRY_KS_PASS, so the
+# provisioning was done and nobody had ever used it. This is the workflow that uses it: assembleRelease from the
+# lane's own tree, audited on the artefact before anything is published, published from the audited file.
+#
+# It lives here rather than in the private repository for the reason the capture workflow gives: Actions minutes
+# are billed to the repository that owns the workflow, private minutes ran out on 9 December, and a public
+# workflow checking a private tree out with a stored token runs on the public minutes with the source staying
+# private.
+#
+# Nothing is published unless the audit passes. A release that cannot install over what people already have is
+# worse than no release: it looks like an update and then demands an uninstall.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName this release must carry, e.g. 0.8.42'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode it must carry, e.g. 55'
+        required: true
+        type: string
+      ref:
+        description: 'Commit or tag in the source repository to build'
+        required: true
+        type: string
+      gradle_dir:
+        description: 'Directory inside that repository holding the Gradle root, e.g. android'
+        required: false
+        default: 'android'
+        type: string
+      repository:
+        description: 'owner/name of the private repository that holds FERRY'
+        required: false
+        default: ''
+        type: string
+      token_secret:
+        description: 'Name of the stored secret used to read that repository'
+        required: false
+        default: 'FORGE_ORG_READ_TOKEN'
+        type: string
+      expected_cert:
+        description: 'The signing certificate SHA-256 that published REDLINE builds carry; the audit refuses any other'
+        required: true
+        type: string
+      publish:
+        description: 'Publish the audited APK to its release'
+        required: true
+        default: 'false'
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: ferry-android-release-${{ inputs.version }}
+  cancel-in-progress: false
+jobs:
+  release:
+    environment: signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: This repository, for the tooling
+        uses: actions/checkout@v4
+        with:
+          path: here
+
+      - name: FERRY's source, read with the stored token
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets[inputs.token_secret] }}
+          path: ferry
+
+      - name: Prove the source arrived, and name the commit it is
+        shell: bash
+        env:
+          GRADLE_DIR: ${{ inputs.gradle_dir }}
+        run: |
+          set -e
+          cd ferry
+          git rev-parse HEAD > "$GITHUB_WORKSPACE/source-sha.txt"
+          echo "building ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
+          grep -q 'versionName' android/app/build.gradle || { echo "FAIL: no versionName in android/app/build.gradle"; exit 1; }
+          grep -q "versionName \"${{ inputs.version }}\"" android/app/build.gradle \
+            || { echo "FAIL: this dispatch asks for ${{ inputs.version }} and the tree says $(grep -m1 'versionName' android/app/build.gradle)"; exit 1; }
+          grep -q "versionCode ${{ inputs.version_code }}" android/app/build.gradle \
+            || { echo "FAIL: this dispatch asks for versionCode ${{ inputs.version_code }} and the tree says $(grep -m1 'versionCode' android/app/build.gradle)"; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: The keystore, or the name of the secret that is missing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FERRY_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.FERRY_KEY_ALIAS }}
+        run: |
+          set -e
+          # Named, not merely refused: a run that stops here should tell the reader which secret to provision,
+          # because the other thirteen products already have theirs under the same shape.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no FERRY_KEYSTORE_B64 in this repository's secrets, so a release cannot be signed and nothing is built."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "FAIL: no FERRY_KS_PASS in this repository's secrets."; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ferry-release.jks"
+          test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/ferry-release.jks") bytes"
+
+      - name: Build the release APK
+        shell: bash
+        env:
+          GRADLE_DIR: ${{ inputs.gradle_dir }}
+          KEYSTORE_FILE: ${{ runner.temp }}/ferry-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.FERRY_KS_PASS }}
+          KEY_ALIAS: ${{ secrets.FERRY_KEY_ALIAS }}
+        run: |
+          set -e
+          cd ferry/${GRADLE_DIR}
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Audit the artefact before anything is published
+        shell: bash
+        env:
+          GRADLE_DIR: ${{ inputs.gradle_dir }}
+        run: |
+          set -e
+          APK=$(ls ferry/${GRADLE_DIR}/app/build/outputs/apk/release/*.apk | head -1)
+          test -s "$APK" || { echo "FAIL: assembleRelease left no APK"; exit 1; }
+          # The four facts and the certificate, read out of the file rather than the tree, and held to the key
+          # published builds carry, which the dispatch names. An APK signed with anything else cannot install
+          # over what people already have, so it is not published at all.
+          bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Publish the audited file
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="ferry-android-v${{ inputs.version }}"
+          test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
+          gh release create "$TAG" "$APK" "$APK.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FERRY Android ${{ inputs.version }}" \
+            --notes "Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+          echo "published $TAG"
+
+      - name: Keep the audit output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ferry-release-audit
+          path: |
+            ferry/${GRADLE_DIR}/app/build/outputs/apk/release/*.apk.sha256
+          if-no-files-found: warn
+          retention-days: 14
