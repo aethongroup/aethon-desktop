@@ -173,7 +173,33 @@ if [ -n "$J" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done
   echo "PASS: the page signalled its first painted frame, the opening was removed, and the WebView committed the app's own index.html"
 fi
 grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed 's/^/    /' | head -6
-capture first
+# The frame of record is the glass once the app has stopped being blank - and how long that took is part of
+# the answer, because a splash that hands over to a flat grey is a flash whatever the log says it painted.
+# So: sample the glass every 400 ms from the page's own paint signal, keep every sample, and require content
+# within 2 s. Run 48910239075 captured a uniform grey (luma 26 everywhere) 1.2 s after the page said it had
+# painted, and content only later, which is exactly the shape this loop now measures instead of missing.
+BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
+for i in $(seq 1 15); do
+  f="ev/cortex-first-$i.png"
+  adb exec-out screencap -p > "$f" 2>/dev/null
+  if [ ! -s "$f" ]; then fail "first: sample $i could not be captured"; break; fi
+  if frame_is_blank "$f"; then
+    BLANK_FRAMES=$((BLANK_FRAMES+1))
+  else
+    GOT=yes
+    MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+    echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
+    echo "    $f ($(stat -c%s "$f") bytes)"
+    break
+  fi
+  sleep 0.4
+done
+if [ "$GOT" = no ]; then
+  fail "first: the glass was still one flat colour after 6 s of samples, so the app is blank whatever the log says - the samples are in ev/cortex-first-*.png"
+fi
+if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${MS:-0}" -gt 2000 ]; then
+  fail "first: the app was blank for ${MS} ms after its page signalled a painted frame - a splash that hands over to a flat screen is a flash, and ${BLANK_FRAMES} sample(s) caught it"
+fi
 
 echo "--- backgrounded: nothing in the shade and no service of its own"
 PID0=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
