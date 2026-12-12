@@ -348,6 +348,37 @@ jobs:
           cp mirror/_worker.js downloads/_worker.js
           ls -l downloads/
 
+      - name: The router answers before anything is generated
+        # One request to avoid sixty and a deploy. On 2026-12-12 the account's Workers quota was spent and
+        # every publisher run still fetched all 59 rows through the router and hashed 3.13 GB to find out
+        # what one request would have said. A throttle is not a verdict about a file, so a 429, a 1027 or
+        # an edge error here stops the job as COULD-NOT-RUN and claims nothing about any link. A 404 is
+        # deliberately NOT that: a 404 names the probe route (a product can be renamed) and says nothing
+        # about the account, so generation carries on and the link check speaks for the rows.
+        env:
+          WORKER: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          set -uo pipefail
+          if [ -z "${WORKER:-}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set in this run, so no route was probed and nothing here may be read as a pass."
+            exit 3
+          fi
+          code=$(curl -sS -o /tmp/probe-body -w '%{http_code}' --max-time 25 "$WORKER/version/prism" || echo 000)
+          echo "probe: $WORKER/version/prism answered $code"
+          case "$code" in
+            200)
+              echo "the router answers, so this run may generate and check every link" ;;
+            404)
+              echo "the probe route answered 404, which names the route and not the account, so generation continues and the link check speaks for the rows" ;;
+            429|408|425|500|502|503|504|520|521|522|523|524|000)
+              echo "COULD-NOT-RUN: the router answered $code, so this run cannot check anything. That is the account's Workers quota or the edge answering for it, not the files, and no link is claimed wrong or missing."
+              head -c 300 /tmp/probe-body || true
+              exit 3 ;;
+            *)
+              echo "COULD-NOT-RUN: the router answered $code, which this step does not know how to read, so nothing is claimed about any file."
+              exit 3 ;;
+          esac
+
       - name: Generate the page and the feeds from the release feed
         id: gen
         env:
@@ -407,6 +438,46 @@ jobs:
           RAW=$(grep -c 'https://github\.com/[^"]*releases/download/' downloads/index.html || true)
           echo "raw github download links on the page: $RAW"
           test "$RAW" -eq 0 || { echo "FAIL: $RAW download link(s) still name github.com"; exit 1; }
+
+      - name: Is this generation already what the site serves?
+        # A publisher that regenerates what is already live has done nothing, and doing nothing costs a
+        # deploy and, during an outage, every request the deploy and its checks make. The comparison
+        # ignores timestamps and nothing else: a changed feed, or a changed page with the same feed (a
+        # template or a rule), is a real publish and deploys as before. Both reads are static files, so
+        # this step costs no Function request at all. curl, not urllib: the edge refuses urllib's own
+        # user agent with a 403, and a check that cannot read must not call the site unchanged.
+        id: identical
+        run: |
+          set -uo pipefail
+          if ! curl -sS --max-time 25 https://datum-dl.pages.dev/versions.json -o /tmp/live-feed.json \
+             || ! curl -sS --max-time 25 https://datum-dl.pages.dev/ -o /tmp/live-page.html; then
+            echo "same=no" >> "$GITHUB_OUTPUT"
+            echo "could not read the live site, so identity is not claimed and this run continues as a publish"
+            exit 0
+          fi
+          python3 - "$GITHUB_OUTPUT" <<'PY'
+          import json, re, sys
+          out = sys.argv[1]
+          def note(line, same):
+              print(line)
+              with open(out, 'a') as f:
+                  f.write('same=%s\n' % ('yes' if same else 'no'))
+          live_feed = json.load(open('/tmp/live-feed.json'))
+          mine_feed = json.load(open('downloads/versions.json'))
+          live_page = open('/tmp/live-page.html', encoding='utf-8', errors='replace').read()
+          mine_page = open('downloads/index.html', encoding='utf-8').read()
+          for d in (live_feed, mine_feed):
+              for k in ('generated', 'staleAfter'):
+                  d.pop(k, None)
+          if json.dumps(live_feed, sort_keys=True) != json.dumps(mine_feed, sort_keys=True):
+              note('the feed this generation wrote differs from the one the site serves, so this is a real publish', False)
+              sys.exit(0)
+          stamp = re.compile(r'\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z| \d{2}:\d{2})?')
+          if stamp.sub('<stamp>', live_page) != stamp.sub('<stamp>', mine_page):
+              note('the feed is unchanged but the page is not, so this run still deploys: a template or a rule changed', False)
+              sys.exit(0)
+          note('NOTHING TO PUBLISH: the feed and the page this generation wrote are what the site already serves, timestamps aside. No deploy is handed on and nothing was uploaded. This is a skip, not a pass: nothing was checked, because nothing changed.', True)
+          PY
 
       - name: Every row that names a file carries the check that read it
         # The generation above runs the link check, and a flag is a habit: this reads the artifact that is
@@ -626,6 +697,7 @@ jobs:
           node tools/release/apply-pin.mjs --out downloads --pin /tmp/pin.json
 
       - name: Mirror the kit assets under a content address
+        if: steps.identical.outputs.same != 'yes'
         # 49 workflows fetch the setup kit through the authenticated API, and an installation token's
         # hourly budget is shared by the whole repository: when it goes, they all fail together. That is
         # what stopped the Nur build at 08:44, the reciter proof at 11:31, the feed rebuild and the EON
@@ -684,7 +756,7 @@ jobs:
           fi
 
       - name: No page in the downloads tree is an empty file, before any of it is uploaded
-        if: ${{ inputs.skip_deploy != 'true' }}
+        if: ${{ inputs.skip_deploy != 'true' && steps.identical.outputs.same != 'yes' }}
         run: node tools/release/check-deploy.mjs downloads
 
       # Does the edge already serve this generation? That is the only question left in this job, and it is
@@ -698,10 +770,17 @@ jobs:
       - name: Is the edge already serving this generation?
         id: newer
         if: ${{ inputs.skip_deploy != 'true' }}
+        # When the identity step above found the site already serving this generation, there is nothing to
+        # hand the deploy job: deployed=no is set below and the deploy job does not run.
         env:
           SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
+          if [ "${{ steps.identical.outputs.same }}" = "yes" ]; then
+            echo "deployed=no" >> "$GITHUB_OUTPUT"
+            echo "the site already serves this generation, so there is nothing to deploy and no deploy job is handed on"
+            exit 0
+          fi
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "the edge serves generation ${live:-unreadable}; this generation is ${GITHUB_SHA}"
