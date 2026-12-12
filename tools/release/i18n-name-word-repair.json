@@ -1,0 +1,140 @@
+{
+ "why": "Glued-name cells re-asked from the source and proven by both readers, with the name guard refusing any candidate that keeps the name inside a longer word. Unproven cells are left as they are and recorded.",
+ "measured": "2026-12-12",
+ "write": true,
+ "counts": {
+  "held": 8,
+  "rewritten": 2
+ },
+ "cells": [
+  {
+   "product": "PRISM",
+   "locale": "am",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "ይህ ገጽ እዚህ መዳረሻ መጠየቅ አይችልም። PRISMን ከhttps ሊንክ ወይም ከተጫነው መተግበሪያ ይክፈቱ።",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "ይህ ገጽ ከዚህ ቦታ ይህን ፈቃድ ማግኘት አይችልም። PRISMን ከሚገኘው https ሊንክ ወይም ከታተመ አፕሊኬሽን ኖረድ።"
+  },
+  {
+   "product": "PRISM",
+   "locale": "cs",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Povolit PRISMu instalovat aktualizace",
+   "state": "rewritten",
+   "was": "Povolit PRISMu instalovat aktualizace",
+   "now": "Povolit PRISM instalovat aktualizace"
+  },
+  {
+   "product": "PRISM",
+   "locale": "et",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Tere tulemast PRISMi",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM-i",
+   "candidate": "Tere tulemast PRISM-i"
+  },
+  {
+   "product": "PRISM",
+   "locale": "et",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Luba PRISMil värskendusi installida",
+   "state": "rewritten",
+   "was": "Luba PRISMil värskendusi installida",
+   "now": "Luba PRISM paigaldada värskendused"
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Ongi etorri PRISMera",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM-ra",
+   "candidate": "Ongi etorri PRISM-ra"
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMek berak sortzen dituen fitxategietarako sarbidea soilik eskatzen du. Ezin du zure Drivearen gainerakoa ikusi.",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM-ek",
+   "candidate": "PRISM-ek soilik bereak sortzen dituen fitxategietara sartzeko eskatzen du. Ezin du zure Drive-ko gainerakoa ikusi."
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Androidek baimena behar du PRISMek bere eguneraketak instalatu ahal izateko. Aktibatu «Baimendu iturri honetatik» eta itzuli.",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM-ek",
+   "candidate": "Android-ek baimena behar du PRISM-ek bere eguneraketak instalatzeko. Piztu Baimendu iturri honetatik, eta itzuli hemen."
+  },
+  {
+   "product": "PRISM",
+   "locale": "fi",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Tervetuloa PRISMiin",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM:iin",
+   "candidate": "Tervetuloa PRISM:iin"
+  },
+  {
+   "product": "PRISM",
+   "locale": "fi",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Salli PRISMin asentaa päivitykset",
+   "state": "held",
+   "why": "drift:name-inflected-pending-rule:PRISM:in",
+   "candidate": "Salli PRISM:in asentaa päivitykset"
+  },
+  {
+   "product": "PRISM",
+   "locale": "gu",
+   "key": "PRISM was updated",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMને અપડેટ કરવામાં આવ્યું",
+   "state": "held",
+   "why": "no-candidate"
+  }
+ ]
+}
