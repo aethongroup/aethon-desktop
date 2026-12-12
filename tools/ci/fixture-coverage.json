@@ -30,6 +30,12 @@
    "refusals": 10,
    "state": "none"
   },
+  "tools/android/apk-release-audit.sh": {
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 10,
+   "state": "cases"
+  },
   "tools/android/fixture-provenance.py": {
    "cases": 4,
    "kind": "suite",
@@ -564,12 +570,6 @@
    "refusals": 4,
    "state": "cases"
   },
-  "tools/new-signing-key.sh": {
-   "cases": 4,
-   "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
-  },
   "tools/packs/packs.mjs": {
    "cases": 2,
    "kind": "suite",
@@ -623,6 +623,12 @@
    "kind": "nobody-runs-it",
    "refusals": 3,
    "state": "none"
+  },
+  "tools/release/apk-version-agrees.py": {
+   "cases": 11,
+   "kind": "suite",
+   "refusals": 7,
+   "state": "cases"
   },
   "tools/release/ask-feed-rebuild.sh": {
    "cases": 6,
@@ -732,6 +738,12 @@
    "refusals": 3,
    "state": "cases"
   },
+  "tools/release/cleanup-created-release.sh": {
+   "cases": 6,
+   "kind": "suite",
+   "refusals": 6,
+   "state": "cases"
+  },
   "tools/release/console-clean.mjs": {
    "cases": 0,
    "kind": "nobody-runs-it",
@@ -821,6 +833,12 @@
    "kind": "nobody-runs-it",
    "refusals": 4,
    "state": "none"
+  },
+  "tools/release/feed-behind.mjs": {
+   "cases": 3,
+   "kind": "suite",
+   "refusals": 4,
+   "state": "cases"
   },
   "tools/release/forge-desk-source-gate.mjs": {
    "cases": 2,
@@ -1232,7 +1250,7 @@
   },
   "tools/release/read-package-credit.mjs": {
    "cases": 0,
-   "kind": "inline-checked",
+   "kind": "nobody-runs-it",
    "refusals": 4,
    "state": "none"
   },
