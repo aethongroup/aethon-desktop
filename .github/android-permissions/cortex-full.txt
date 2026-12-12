@@ -4,6 +4,7 @@
 #   manifests are merged in at build time. If CORTEX (edition full) has a repo of its own, that repo's manifest is
 #   the product's decision and this file is the copy; the guard prints the difference instead of
 #   settling it, and nobody edits this list to match an APK without the product saying so.
+# note: removed android.permission.POST_NOTIFICATIONS 725ff4e9 the owner's rule that nothing of ours appears in a notification: postNotification() posts nothing and returns false, the channel and the call that created it at start-up are gone, so the permission had nothing left to grant. Removed with the code in that commit, not on its own - this line is why the baseline no longer carries it.
 # baseline: cortex-full-android-v5.16.16, CORTEX-Full-Android-5.16.16-release.apk, 5,186,836 bytes, published 2026-12-09
 # the full edition adds BIND_NOTIFICATION_LISTENER_SERVICE; everything else is the same as the main edition.
 # package: com.aethon.omniverse.full
@@ -17,7 +18,6 @@ android.permission.EXPAND_STATUS_BAR
 android.permission.FLASHLIGHT
 android.permission.INTERNET
 android.permission.MANAGE_EXTERNAL_STORAGE
-android.permission.POST_NOTIFICATIONS
 android.permission.READ_EXTERNAL_STORAGE
 android.permission.RECORD_AUDIO
 android.permission.REQUEST_DELETE_PACKAGES
