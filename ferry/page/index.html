@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="v239cde6">
+<meta name="build" content="v3e11c63">
 <meta name="theme-color" content="#071018" id="metaTheme">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -82,6 +82,10 @@
       </button>
     </div>
   </header>
+
+  <!-- the three directions he adopted draw here; the 03+04 screen below is what a direction's list
+       rows are made of, and stays as the fallback if a direction cannot mount -->
+  <div id="dirHost" class="dirhost"></div>
 
   <main class="main" id="mainArea">
 
@@ -186,6 +190,7 @@
 
 <script src="qr.js"></script>
 <script src="ferry.js"></script>
+<script src="dirs.js"></script>
 <script src="homes.js"></script>
 </body>
 </html>

@@ -871,3 +871,86 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
   background: var(--glass-line);
 }
 .rail .row:last-child::after, .rail .done-row:last-child::after { display: none; }
+
+/* ------------------------------------------------------------------ the three directions
+ * Radar (a dial), Station (QR first), Tray (title, list, actions). Same tokens as the rest of the
+ * page: a direction changes the shape of the screen, never the palette. */
+
+.dirhost { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 4px var(--pad) 10px; }
+.dr { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.dr-card {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-line);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
+  padding: 12px 14px;
+}
+.dr-cardhead { font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+.dr-row { display: flex; gap: 10px; position: relative; padding: 8px 0; align-items: flex-start; }
+.dr-rail { width: 8px; flex: 0 0 8px; }
+.dr-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 6px; }
+.dr-body { flex: 1 1 auto; min-width: 0; }
+.dr-name { font-weight: 650; font-size: 14.5px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dr-meta { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dr-track { height: 4px; border-radius: 999px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.dr-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+.dr-pct { font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dr-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--ink-dim); white-space: nowrap; }
+.dr-chip.is-on { background: var(--accent); color: #04231f; border-color: transparent; }
+.dr-chip.is-done { color: var(--ok); border-color: transparent; }
+.dr-empty { font-size: 12.5px; color: var(--ink-faint); padding: 6px 0; }
+.dr-acts { display: flex; gap: 10px; }
+.dr-acts-stack { flex-direction: column; }
+.dr-btn {
+  flex: 1 1 0; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--glass-line);
+  background: var(--glass); color: var(--ink); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
+}
+.dr-btn-primary { background: var(--accent); color: #04231f; border-color: transparent; }
+.dr-iconbtn {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); cursor: pointer;
+}
+
+/* radar: the dial is the screen */
+.rd-dial { position: relative; flex: 1 1 auto; min-height: 240px; display: grid; place-items: center; }
+.rd-ring {
+  position: relative;
+  width: min(74vw, 290px); aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(from -90deg, var(--accent) var(--p, 0%), var(--track) 0);
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1px var(--glass-line), 0 0 0 10px rgba(63,224,198,.05), 0 0 0 22px rgba(63,224,198,.03);
+}
+.rd-inner {
+  width: 76%; height: 76%; border-radius: 50%;
+  background: linear-gradient(160deg, var(--glass-2), var(--glass));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; text-align: center; padding: 0 16px;
+}
+.rd-file { font-size: 16px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.rd-state { font-size: 12px; color: var(--ink-dim); }
+.rd-pills { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
+.rd-pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--ink-dim); }
+.rd-plus { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--accent); color: #04231f; border-color: transparent; }
+.rd-left { position: absolute; left: 0; bottom: 44px; display: flex; flex-direction: column; gap: 8px; }
+.rd-right { position: absolute; right: 0; bottom: 44px; }
+
+/* station: the code is the first thing */
+.st-qr { background: #fff; border-radius: 16px; padding: 14px; display: grid; place-items: center; }
+.st-qr-inner { width: 190px; height: 190px; }
+.st-addr { font-family: var(--mono); font-size: 12.5px; text-align: center; margin-top: 10px; color: var(--ink-dim); }
+.st-list { display: flex; flex-direction: column; }
+.st-all, .st-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--glass-line); }
+.st-all span { font-size: 12px; color: var(--ink-dim); }
+.st-name { font-size: 13.5px; font-weight: 600; }
+.st-meta { font-size: 11.5px; color: var(--ink-dim); }
+.st-empty { font-size: 12.5px; color: var(--ink-faint); padding: 6px 0; }
+.st-prog { margin-top: 10px; }
+.st-prog-top { font-size: 12px; color: var(--ink-dim); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+
+/* tray: the title says what it is for, the list says what is in it */
+.tr-head { padding: 2px 2px 0; }
+.tr-mark { font-size: 12px; letter-spacing: .26em; color: var(--ink-dim); font-weight: 700; }
+.tr-title { font-size: 26px; line-height: 1.14; margin: 8px 0 6px; font-weight: 750; letter-spacing: -.02em; }
+.tr-sub { font-size: 13px; color: var(--ink-dim); margin: 0; }
+.tr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.tr-drop { border: 1px dashed var(--glass-line); border-radius: 14px; padding: 14px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }

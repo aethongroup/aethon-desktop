@@ -30,6 +30,25 @@
     queueEmpty: 'Nothing in the queue yet.',
     sending: 'Sending',
     devices: 'Devices',
+    setDirection: 'Direction',
+    dir_radar: 'Radar',
+    dir_station: 'Station',
+    dir_tray: 'Tray',
+    nothingMoving: 'Nothing moving',
+    moving: 'Moving',
+    doneWord: 'Done',
+    idle: 'Ready',
+    filesWord: 'files',
+    nothingYet: 'Nothing has moved yet.',
+    stopServing: 'Stop',
+    scanCode: 'Scan this code',
+    chooseFilesTitle: 'Choose files',
+    selectAll: 'Select all',
+    trayTitle: 'Move files without a cable',
+    traySub: 'This phone is the server. The other device opens the address and takes what you offer.',
+    dropHint: 'Drop files here, or use the buttons below.',
+    startTransfer: 'Start transfer',
+    accessTitle: 'Access',
     devicesEmpty: 'No device yet. Open this address on the other phone.',
     inFlight: 'In flight',
     doneTitle: 'Done',
@@ -551,6 +570,11 @@
 
   /* The version row carries both: the ordered number a person can compare, and the build id the
    * bytes answer to. */
+  function dirName() {
+    var now = (window.FerryDirs && window.FerryDirs.get()) || 'radar';
+    return T('dir_' + now);
+  }
+
   function versionText() {
     var v = (state.info && state.info.version) || '—';
     var build = '';
@@ -567,6 +591,15 @@
     body.innerHTML = '';
     var wrap = el('div', 'set');
     wrap.appendChild(settingsRow('language', T('setLang'), langName(), function () { openLangSheet(); }));
+    // which of the three directions this phone shows; each is a full screen, and the choice is the
+    // person's, so it survives a restart
+    wrap.appendChild(settingsRow('direction', T('setDirection'), dirName(), function () {
+      var ds = (window.FerryDirs && window.FerryDirs.dirs) || ['radar'];
+      var now = window.FerryDirs ? window.FerryDirs.get() : 'radar';
+      var next = ds[(ds.indexOf(now) + 1) % ds.length];
+      if (window.FerryDirs) window.FerryDirs.set(next);
+      openSettingsSheet();
+    }));
     // the theme changes under the sheet, so redraw it to show the value it landed on
     wrap.appendChild(settingsRow('appearance', T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
     // turning it on asks the system for permission at that moment, which is when the reason for it
@@ -974,6 +1007,9 @@
       if (!err && data && data.transfers) state.transfers = data.transfers;
       renderDevices();
       renderDone();
+      // a direction is drawn from the same log, so it is redrawn the moment the log lands rather
+      // than at the next tick: the first paint happens before the first read comes back
+      try { if (window.FerryDirs) window.FerryDirs.paint(); } catch (e) {}
       if (cb) cb();
     });
   }
@@ -1497,6 +1533,17 @@
 
   function boot() {
     hideChrome();
+    // the three directions are the app's screens now: they take the space the 03+04 page used
+    try {
+      if (window.FerryDirs) {
+        var main = $('mainArea'); if (main) main.hidden = true;
+        window.FerryApp = {
+          state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
+          showPane: showPane, getJSON: getJSON, toast: toast
+        };
+        window.FerryDirs.mount();
+      }
+    } catch (e) {}
     applyCandidateStyle();
     // In the desktop window the traffic lights are at the top left, so the product's own name
     // moves to the other side of the page bar. Placement only: nothing is removed or restyled.
