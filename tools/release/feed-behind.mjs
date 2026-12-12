@@ -57,6 +57,32 @@ const strip = (v) => {
   return v;
 };
 
+/* The first place two stripped documents disagree, named by its path, so a red says WHICH row is
+   stale instead of "the feeds differ". Both sides are walked, so a key on one side only is named too -
+   that is the shape of a product that appeared or disappeared, and it is the difference most worth
+   naming, because a reader cannot find it by comparing versions by eye. */
+const firstDifference = (want, live, path = '') => {
+  const kind = (v) => (Array.isArray(v) ? 'array' : v && typeof v === 'object' ? 'object' : 'leaf');
+  if (kind(want) !== kind(live)) return { path: path || '(root)', want, live };
+  if (kind(want) === 'leaf') return stable(want) === stable(live) ? null : { path: path || '(root)', want, live };
+  if (kind(want) === 'array') {
+    if (want.length !== live.length) return { path: `${path} (length)`, want: want.length, live: live.length };
+    for (let i = 0; i < want.length; i++) {
+      const d = firstDifference(want[i], live[i], `${path}[${i}]`);
+      if (d) return d;
+    }
+    return null;
+  }
+  for (const k of [...new Set([...Object.keys(want), ...Object.keys(live)])]) {
+    const here = path ? `${path}.${k}` : k;
+    if (!(k in want)) return { path: here, want: '(absent)', live: live[k] };
+    if (!(k in live)) return { path: here, want: want[k], live: '(absent)' };
+    const d = firstDifference(want[k], live[k], here);
+    if (d) return d;
+  }
+  return null;
+};
+
 const uncheckedRows = (doc) => {
   let n = 0;
   const walk = (v) => {
@@ -85,7 +111,9 @@ export function behind(liveText, wantText) {
   if (stable(strip(want)) === stable(strip(live))) {
     return { behind: false, why: 'the live feed already names every published build' };
   }
-  return { behind: true, why: 'the live feed does not match the release feed' };
+  const d = firstDifference(strip(want), strip(live));
+  const where = d ? `: ${d.path} names ${JSON.stringify(d.live)}, and the release feed names ${JSON.stringify(d.want)}` : '';
+  return { behind: true, why: `the live feed does not match the release feed${where}` };
 }
 
 function selfTest() {
@@ -118,10 +146,12 @@ function selfTest() {
   ok(/does not match the release feed/.test(r.why), 'and it says which comparison failed');
   r = behind(doc({ tag: 't0' }), doc());
   ok(r.behind === true, 'a different tag in the live feed is behind');
+  ok(/products\.lucid\.platforms\.web\.tag names "t0", and the release feed names "t1"/.test(r.why), 'and it names the row, the live tag and the generated tag');
 
   // A row present on one side only.
   r = behind(JSON.stringify({ generated: 'x', products: {} }), doc());
   ok(r.behind === true, 'a live feed missing the product entirely is behind');
+  ok(/products\.lucid names "\(absent\)"/.test(r.why), 'and it names the product that is missing rather than saying the documents differ');
 
   // The 2026-12-10 shape: sha256 kept, checkedAt lost.
   const lostCheck = JSON.stringify({ generated: 'x', products: { lucid: { platforms: { web: { version: '1.10.19', tag: 't1', file: 'a.zip', sha256: 'aa' } } } } });
