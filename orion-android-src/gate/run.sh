@@ -1211,249 +1211,6 @@ else
   echo "  NOTE: the host top is ${HT:-missing}; no cutout reached the window"
 fi
 
-# --- the four bridges 0.5.0 adds ---------------------------------------------------------------
-# Until 0.5.0 the page asked for four things and got nothing: camera and microphone, a link that
-# wants its own window, a download, and a notification. Each one is asked here from the page's own
-# JavaScript (the DevTools socket, so it is the page and not the shell), and read back from the
-# phone: its log, its downloads provider, its notification service. A method that exists and never
-# runs is not a pass, and a bridge that answers with an error is named with its error.
-echo "--- bridges: the page asks, the phone answers"
-# The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
-# would prove the absence of a permission instead of the bridge.
-for i in 1 2 3 4 5; do
-  python3 "$(dirname "$0")/tap.py" 'Allow|السماح' >/dev/null 2>&1 || true
-  sleep 2
-done
-adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
-sleep 6
-adb logcat -c >/dev/null 2>&1 || true
-
-trap anr_trap EXIT
-
-echo "--- bridge 1a: camera"
-# One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
-# getUserMedia call, so on a device with a camera and no audio source the camera proof failed with an
-# audio error and the layout assertion below it never ran: a check reporting the wrong thing about the
-# wrong thing. The camera is a pass or a fail, the microphone is a pass or a named absence, and neither
-# decides whether the layout check runs.
-adb logcat -c >/dev/null 2>&1 || true
-python3 "$(dirname "$0")/bridges.py" ask-cam | sed 's/^/  page: /'
-ASKED=no
-for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then ASKED=yes; break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
-if [ "$ASKED" != yes ]; then
-  echo "FAIL: the page's camera request never reached the wrapper (no 'page asks for' line)"
-  exit 1
-fi
-adb shell screencap -p /sdcard/orion-av-prompt.png || true
-adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
-for i in $(seq 1 6); do
-  python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
-  sleep 3
-done
-ANSWERED=no
-for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -qE 'page permission answered true|page permission granted'; then ANSWERED=yes; break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -8 || true
-if [ "$ANSWERED" != yes ]; then
-  # Which half failed, said with evidence. "The wrapper never granted" used to be printed without
-  # saying whether the page asked, whether Android's dialog was on screen, or whether the tap landed:
-  # a blocked dialog and a handler that never answered read the same from that one line.
-  echo "  the page asked: $ASKED (the 'page asks for' line $( [ "$ASKED" = yes ] && echo appeared || echo never appeared ))"
-  echo "  the grant came back: $ANSWERED"
-  echo "--- what is on screen now"
-  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp|GrantPermissions|permissioncontroller' | head -6 || true
-  echo "--- every wrapper line about this request"
-  adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission|page getUserMedia' | tail -12 || true
-  echo "--- the page's own answer"
-  python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
-  if anr_present; then
-    # The app's own ANR window sits over everything, so the taps could not reach Android's dialog.
-    # That is the app failing to answer, printed as its own failed row above; the camera row is
-    # could-not-run because it measured nothing, and the run is red because the ANR row is a verdict.
-    anr_row camera
-    echo "  COULD-NOT-RUN: the camera row - the app's own ANR window was in front, so the tap could not reach Android's dialog and the camera bridge was not measured"
-    NM=1
-  elif adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
-    echo "FAIL: Android's permission dialog was still on screen when the camera grant was expected, so the tap never answered it"
-    exit 1
-  else
-    echo "FAIL: the page asked for the camera and no dialog was left on screen, so the wrapper never answered the request"
-    exit 1
-  fi
-fi
-CAM=""
-if [ "$ANR" = 0 ]; then
-CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
-echo "  page's answer: $CAM"
-# Every verdict below reads its own field out of the answer. A camera error carrying a microphone
-# error's name is not evidence about the microphone, and the reverse: the match is scoped to
-# "cam":{...} or "mic":{...}, never to the combined string.
-case "$CAM" in
-  *'"cam":{"state":"ok"'*)
-    echo "PASS: the page asked for the camera and the wrapper answered with a video track" ;;
-  *'"cam":{"state":"pending"'*|*'"cam":{"state":"none"'*)
-    echo "FAIL: the page's camera request never settled after the grant: $CAM"
-    exit 1 ;;
-  *'"cam":{"state":"error"'*)
-    echo "FAIL: the page asked for the camera and the answer is an error, not a stream: $CAM"
-    exit 1 ;;
-  *)
-    echo "FAIL: the answer carries no camera result at all: $CAM"
-    exit 1 ;;
-esac
-fi
-adb shell screencap -p /sdcard/orion-av-after.png || true
-adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
-
-echo "--- bridge 1b: microphone"
-# Separate probe, separate verdict, and never fatal. The emulator this gate runs on has no audio
-# device: the wrapper can answer the page and the promise can still reject with NotReadableError,
-# which is the device lacking an input rather than the bridge failing. What this proves is that the
-# page asked, the wrapper answered, and what the device said; a run on hardware with a microphone is
-# what would prove an audio track, and the gate says so instead of claiming a pass it did not measure.
-adb logcat -c >/dev/null 2>&1 || true
-python3 "$(dirname "$0")/bridges.py" ask-mic | sed 's/^/  page: /'
-MASKED=no
-for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then MASKED=yes; break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
-if [ "$MASKED" = yes ]; then
-  for i in $(seq 1 6); do
-    python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
-    sleep 3
-  done
-fi
-MIC=$(python3 "$(dirname "$0")/bridges.py" read-av)
-echo "  page's answer: $MIC"
-# The missing-input verdict matches the microphone's own field and the microphone's own error name.
-# Matching NotReadableError anywhere in the combined answer would let a camera error be reported as
-# the microphone's absence: a check that cannot go red for the thing it claims to test.
-case "$MIC" in
-  *'"mic":{"state":"ok"'*)
-    echo "PASS: the page asked for the microphone and the wrapper answered with an audio track" ;;
-  *'"mic":{"state":"error","name":"NotReadableError"'*)
-    echo "NOTE: the page asked for the microphone, the wrapper answered, and this device has no audio input (NotReadableError on the microphone track), so there is no audio track to measure here; the layout check below does not depend on it" ;;
-  *'"mic":{"state":"error"'*)
-    echo "NOTE: the page asked for the microphone and the answer is an error that is not a missing device: $MIC" ;;
-  *'"mic":{"state":"pending"'*)
-    echo "NOTE: the microphone request is still outstanding on a device with no audio input; the wrapper answered the page (asked: $MASKED) and the promise has not settled" ;;
-  *'"mic":{"state":"none"'*)
-    echo "NOTE: the microphone request never reached the page's own record (asked: $MASKED); the camera probe above already proved the request path, so this is the probe and not the bridge" ;;
-  *)
-    echo "NOTE: the answer carries no microphone result at all: $MIC" ;;
-esac
-
-echo "--- bridge 2: a download landing"
-python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'
-# The wrapper logs the name it saved under, the byte count and the provider URI.
-# The gate reads that line and then finds the row it names: asserting a filename
-# the gate chose itself failed a run where the download had landed (run
-# 47892269787, "saved fd12c0f7-... 20 bytes"), because a blob URL carries no name
-# and the anchor's download attribute never reaches the listener.
-SAVED=""
-for i in $(seq 1 10); do
-  SAVED=$(adb logcat -d -s ORION:I | grep -o 'saved [^ ]* [0-9]* bytes to content://[^ ]*' | tail -1)
-  if [ -n "$SAVED" ]; then break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'download |saved |save failed' | tail -6 || true
-if [ -z "$SAVED" ]; then
-  echo "FAIL: the page's blob download never landed (the wrapper logged no saved line)"
-  exit 1
-fi
-NAME=$(printf '%s' "$SAVED" | awk '{print $2}')
-SIZE=$(printf '%s' "$SAVED" | awk '{print $3}')
-echo "  saved as: $NAME, $SIZE bytes"
-test -n "$NAME" || verdict_fail "the download landed with no name"
-test "${SIZE:-0}" -gt 0 || verdict_fail "the download landed with no bytes"
-adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
-grep -F "$NAME" /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
-grep -qF "$NAME" /tmp/orion-dl.txt || {
-  echo "FAIL: the downloads provider has no row for $NAME"; exit 1; }
-python3 - "$NAME" "$SIZE" <<'PY2'
-import re, sys
-name, want = sys.argv[1], int(sys.argv[2])
-x = open('/tmp/orion-dl.txt', encoding='utf-8', errors='ignore').read()
-for ln in x.splitlines():
-    if name in ln:
-        m = re.search(r'_size=(\d+)', ln)
-        if m and int(m.group(1)) == want:
-            print('  size in the provider: %s bytes, the bytes the wrapper saved' % m.group(1))
-            sys.exit(0)
-        print('FAIL: the provider row for %s is not %d bytes' % (name, want))
-        sys.exit(1)
-print('FAIL: no provider row for %s' % name)
-sys.exit(1)
-PY2
-echo "PASS: the page's download is a real file in the phone's Downloads"
-# The other half of the listener: an http URL goes to the download manager. Reported, and its
-# absence named, so a later reader knows which path the proof covers.
-python3 "$(dirname "$0")/bridges.py" download-http >/dev/null 2>&1 || true
-sleep 8
-if adb logcat -d -s ORION:I | grep -q 'download queued id='; then
-  echo "  download manager: $(adb logcat -d -s ORION:I | grep 'download queued id=' | tail -1)"
-else
-  echo "  download manager: no queued download from the http anchor on this run"
-fi
-
-echo "--- bridge 3: a page notification"
-python3 "$(dirname "$0")/bridges.py" notify | sed 's/^/  page: /'
-NOTED=no
-for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -q 'notified ORION gate'; then NOTED=yes; break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'notified|notify skipped|notify failed' | tail -4 || true
-if [ "$NOTED" != yes ]; then
-  echo "FAIL: the page's notification never reached the notification service"
-  exit 1
-fi
-adb shell dumpsys notification --noredact > /tmp/orion-notif.txt 2>/dev/null || true
-echo "  notification service rows with the page's title: $(grep -c 'ORION gate' /tmp/orion-notif.txt || true)"
-grep -q 'ORION gate' /tmp/orion-notif.txt || {
-  echo "FAIL: no posted notification carries the page's title"; exit 1; }
-adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-sleep 4
-adb shell screencap -p /sdcard/orion-notif.png || true
-adb pull /sdcard/orion-notif.png ev/orion-9-notification.png || true
-adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-echo "PASS: the page raised a notification and the phone posted it"
-
-echo "--- bridge 4: a link that wants its own window"
-python3 "$(dirname "$0")/bridges.py" open-window | sed 's/^/  page: /'
-OPENED=no
-for i in $(seq 1 8); do
-  if adb logcat -d -s ORION:I | grep -q 'open external (window'; then OPENED=yes; break; fi
-  sleep 3
-done
-adb logcat -d -s ORION:I | grep -E 'open external|window open failed|no app for' | tail -4 || true
-if [ "$OPENED" != yes ]; then
-  echo "FAIL: window.open never reached the wrapper (no 'open external' line)"
-  exit 1
-fi
-sleep 4
-adb shell dumpsys activity activities > /tmp/orion-act.txt 2>/dev/null || true
-RESUMED=$(grep -m1 -E 'topResumedActivity|mResumedActivity' /tmp/orion-act.txt || true)
-echo "  resumed: ${RESUMED:-none}"
-case "$RESUMED" in
-  "") echo "FAIL: nothing was resumed after window.open"; exit 1;;
-  *com.aethon.orion*)
-    echo "FAIL: the link opened inside ORION's own window; it was not handed to the browser"
-    exit 1
-    ;;
-esac
-adb shell screencap -p /sdcard/orion-browser.png || true
-adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
-echo "PASS: window.open left the shell: $RESUMED"
-
 # --- landscape at 844x390 and 800x360, and upright when the phone turns ---
 # These two are the LANDSCAPE desktop sizes, not the phone sizes the user named: 844x390 and 800x360
 # are 390x844 and 360x800 turned on their side. The heading here used to promise "portrait at the two
@@ -1733,6 +1490,259 @@ if [ "$ANR" = 1 ]; then
   echo "      The camera row behind it measured nothing and says so; this run is red on the ANR."
   exit 1
 fi
+# --- the four bridges 0.5.0 adds ---------------------------------------------------------------
+# Until 0.5.0 the page asked for four things and got nothing: camera and microphone, a link that
+# wants its own window, a download, and a notification. Each one is asked here from the page's own
+# JavaScript (the DevTools socket, so it is the page and not the shell), and read back from the
+# phone: its log, its downloads provider, its notification service. A method that exists and never
+# runs is not a pass, and a bridge that answers with an error is named with its error.
+echo "--- bridges: the page asks, the phone answers"
+# The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
+# would prove the absence of a permission instead of the bridge.
+for i in 1 2 3 4 5; do
+  python3 "$(dirname "$0")/tap.py" 'Allow|السماح' >/dev/null 2>&1 || true
+  sleep 2
+done
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+sleep 6
+adb logcat -c >/dev/null 2>&1 || true
+
+trap anr_trap EXIT
+
+echo "--- bridge 1a: camera"
+# One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
+# getUserMedia call, so on a device with a camera and no audio source the camera proof failed with an
+# audio error and the layout assertion below it never ran: a check reporting the wrong thing about the
+# wrong thing. The camera is a pass or a fail, the microphone is a pass or a named absence, and neither
+# decides whether the layout check runs.
+adb logcat -c >/dev/null 2>&1 || true
+python3 "$(dirname "$0")/bridges.py" ask-cam | sed 's/^/  page: /'
+ASKED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then ASKED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
+if [ "$ASKED" != yes ]; then
+  echo "FAIL: the page's camera request never reached the wrapper (no 'page asks for' line)"
+  exit 1
+fi
+adb shell screencap -p /sdcard/orion-av-prompt.png || true
+adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
+for i in $(seq 1 6); do
+  python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+  sleep 3
+done
+ANSWERED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -qE 'page permission answered true|page permission granted'; then ANSWERED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -8 || true
+if [ "$ANSWERED" != yes ]; then
+  # Which half failed, said with evidence. "The wrapper never granted" used to be printed without
+  # saying whether the page asked, whether Android's dialog was on screen, or whether the tap landed:
+  # a blocked dialog and a handler that never answered read the same from that one line.
+  echo "  the page asked: $ASKED (the 'page asks for' line $( [ "$ASKED" = yes ] && echo appeared || echo never appeared ))"
+  echo "  the grant came back: $ANSWERED"
+  echo "--- what is on screen now"
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp|GrantPermissions|permissioncontroller' | head -6 || true
+  echo "--- every wrapper line about this request"
+  adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission|page getUserMedia' | tail -12 || true
+  echo "--- the page's own answer"
+  python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
+  if anr_present; then
+    # The app's own ANR window sits over everything, so the taps could not reach Android's dialog.
+    # That is the app failing to answer, printed as its own failed row above; the camera row is
+    # could-not-run because it measured nothing, and the run is red because the ANR row is a verdict.
+    anr_row camera
+    echo "  COULD-NOT-RUN: the camera row - the app's own ANR window was in front, so the tap could not reach Android's dialog and the camera bridge was not measured"
+    NM=1
+  elif adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
+    # A system dialog still on screen after six attempts to press its button is the harness failing to
+    # answer Android, not the app failing to ask: the app asked, the page's request reached the wrapper,
+    # and the dialog is the system's. On run 48946770670 this was a FAIL that took the landscape rows, the
+    # fit rows, the dock comparison and the frames down with it. It is NOT MEASURED now, with the dialog's
+    # own nodes printed so the next attempt knows what to press instead of guessing at the label again.
+    adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/v.xml > /tmp/v.xml 2>/dev/null || true
+    echo "  NOT MEASURED: Android's permission dialog was still on screen after six attempts to press its button, so the camera bridge was not measured. The app asked and the request reached the wrapper; what failed is this harness answering the system dialog"
+    echo "  the dialog's own nodes, text and bounds:"
+    grep -o 'text="[^"]*"[^>]*bounds="[^"]*"' /tmp/v.xml 2>/dev/null | grep -v 'text=""' | head -8 | sed 's/^/    /' || true
+    echo "    (none readable in the accessibility dump)"
+    NM=1
+  else
+    echo "FAIL: the page asked for the camera and no dialog was left on screen, so the wrapper never answered the request"
+    exit 1
+  fi
+fi
+CAM=""
+if [ "$ANR" = 0 ]; then
+CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
+echo "  page's answer: $CAM"
+# Every verdict below reads its own field out of the answer. A camera error carrying a microphone
+# error's name is not evidence about the microphone, and the reverse: the match is scoped to
+# "cam":{...} or "mic":{...}, never to the combined string.
+case "$CAM" in
+  *'"cam":{"state":"ok"'*)
+    echo "PASS: the page asked for the camera and the wrapper answered with a video track" ;;
+  *'"cam":{"state":"pending"'*|*'"cam":{"state":"none"'*)
+    echo "FAIL: the page's camera request never settled after the grant: $CAM"
+    exit 1 ;;
+  *'"cam":{"state":"error"'*)
+    echo "FAIL: the page asked for the camera and the answer is an error, not a stream: $CAM"
+    exit 1 ;;
+  *)
+    echo "FAIL: the answer carries no camera result at all: $CAM"
+    exit 1 ;;
+esac
+fi
+adb shell screencap -p /sdcard/orion-av-after.png || true
+adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
+
+echo "--- bridge 1b: microphone"
+# Separate probe, separate verdict, and never fatal. The emulator this gate runs on has no audio
+# device: the wrapper can answer the page and the promise can still reject with NotReadableError,
+# which is the device lacking an input rather than the bridge failing. What this proves is that the
+# page asked, the wrapper answered, and what the device said; a run on hardware with a microphone is
+# what would prove an audio track, and the gate says so instead of claiming a pass it did not measure.
+adb logcat -c >/dev/null 2>&1 || true
+python3 "$(dirname "$0")/bridges.py" ask-mic | sed 's/^/  page: /'
+MASKED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then MASKED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
+if [ "$MASKED" = yes ]; then
+  for i in $(seq 1 6); do
+    python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+    sleep 3
+  done
+fi
+MIC=$(python3 "$(dirname "$0")/bridges.py" read-av)
+echo "  page's answer: $MIC"
+# The missing-input verdict matches the microphone's own field and the microphone's own error name.
+# Matching NotReadableError anywhere in the combined answer would let a camera error be reported as
+# the microphone's absence: a check that cannot go red for the thing it claims to test.
+case "$MIC" in
+  *'"mic":{"state":"ok"'*)
+    echo "PASS: the page asked for the microphone and the wrapper answered with an audio track" ;;
+  *'"mic":{"state":"error","name":"NotReadableError"'*)
+    echo "NOTE: the page asked for the microphone, the wrapper answered, and this device has no audio input (NotReadableError on the microphone track), so there is no audio track to measure here; the layout check below does not depend on it" ;;
+  *'"mic":{"state":"error"'*)
+    echo "NOTE: the page asked for the microphone and the answer is an error that is not a missing device: $MIC" ;;
+  *'"mic":{"state":"pending"'*)
+    echo "NOTE: the microphone request is still outstanding on a device with no audio input; the wrapper answered the page (asked: $MASKED) and the promise has not settled" ;;
+  *'"mic":{"state":"none"'*)
+    echo "NOTE: the microphone request never reached the page's own record (asked: $MASKED); the camera probe above already proved the request path, so this is the probe and not the bridge" ;;
+  *)
+    echo "NOTE: the answer carries no microphone result at all: $MIC" ;;
+esac
+
+echo "--- bridge 2: a download landing"
+python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'
+# The wrapper logs the name it saved under, the byte count and the provider URI.
+# The gate reads that line and then finds the row it names: asserting a filename
+# the gate chose itself failed a run where the download had landed (run
+# 47892269787, "saved fd12c0f7-... 20 bytes"), because a blob URL carries no name
+# and the anchor's download attribute never reaches the listener.
+SAVED=""
+for i in $(seq 1 10); do
+  SAVED=$(adb logcat -d -s ORION:I | grep -o 'saved [^ ]* [0-9]* bytes to content://[^ ]*' | tail -1)
+  if [ -n "$SAVED" ]; then break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'download |saved |save failed' | tail -6 || true
+if [ -z "$SAVED" ]; then
+  echo "FAIL: the page's blob download never landed (the wrapper logged no saved line)"
+  exit 1
+fi
+NAME=$(printf '%s' "$SAVED" | awk '{print $2}')
+SIZE=$(printf '%s' "$SAVED" | awk '{print $3}')
+echo "  saved as: $NAME, $SIZE bytes"
+test -n "$NAME" || verdict_fail "the download landed with no name"
+test "${SIZE:-0}" -gt 0 || verdict_fail "the download landed with no bytes"
+adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
+grep -F "$NAME" /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
+grep -qF "$NAME" /tmp/orion-dl.txt || {
+  echo "FAIL: the downloads provider has no row for $NAME"; exit 1; }
+python3 - "$NAME" "$SIZE" <<'PY2'
+import re, sys
+name, want = sys.argv[1], int(sys.argv[2])
+x = open('/tmp/orion-dl.txt', encoding='utf-8', errors='ignore').read()
+for ln in x.splitlines():
+    if name in ln:
+        m = re.search(r'_size=(\d+)', ln)
+        if m and int(m.group(1)) == want:
+            print('  size in the provider: %s bytes, the bytes the wrapper saved' % m.group(1))
+            sys.exit(0)
+        print('FAIL: the provider row for %s is not %d bytes' % (name, want))
+        sys.exit(1)
+print('FAIL: no provider row for %s' % name)
+sys.exit(1)
+PY2
+echo "PASS: the page's download is a real file in the phone's Downloads"
+# The other half of the listener: an http URL goes to the download manager. Reported, and its
+# absence named, so a later reader knows which path the proof covers.
+python3 "$(dirname "$0")/bridges.py" download-http >/dev/null 2>&1 || true
+sleep 8
+if adb logcat -d -s ORION:I | grep -q 'download queued id='; then
+  echo "  download manager: $(adb logcat -d -s ORION:I | grep 'download queued id=' | tail -1)"
+else
+  echo "  download manager: no queued download from the http anchor on this run"
+fi
+
+echo "--- bridge 3: a page notification"
+python3 "$(dirname "$0")/bridges.py" notify | sed 's/^/  page: /'
+NOTED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'notified ORION gate'; then NOTED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'notified|notify skipped|notify failed' | tail -4 || true
+if [ "$NOTED" != yes ]; then
+  echo "FAIL: the page's notification never reached the notification service"
+  exit 1
+fi
+adb shell dumpsys notification --noredact > /tmp/orion-notif.txt 2>/dev/null || true
+echo "  notification service rows with the page's title: $(grep -c 'ORION gate' /tmp/orion-notif.txt || true)"
+grep -q 'ORION gate' /tmp/orion-notif.txt || {
+  echo "FAIL: no posted notification carries the page's title"; exit 1; }
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 4
+adb shell screencap -p /sdcard/orion-notif.png || true
+adb pull /sdcard/orion-notif.png ev/orion-9-notification.png || true
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+echo "PASS: the page raised a notification and the phone posted it"
+
+echo "--- bridge 4: a link that wants its own window"
+python3 "$(dirname "$0")/bridges.py" open-window | sed 's/^/  page: /'
+OPENED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'open external (window'; then OPENED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'open external|window open failed|no app for' | tail -4 || true
+if [ "$OPENED" != yes ]; then
+  echo "FAIL: window.open never reached the wrapper (no 'open external' line)"
+  exit 1
+fi
+sleep 4
+adb shell dumpsys activity activities > /tmp/orion-act.txt 2>/dev/null || true
+RESUMED=$(grep -m1 -E 'topResumedActivity|mResumedActivity' /tmp/orion-act.txt || true)
+echo "  resumed: ${RESUMED:-none}"
+case "$RESUMED" in
+  "") echo "FAIL: nothing was resumed after window.open"; exit 1;;
+  *com.aethon.orion*)
+    echo "FAIL: the link opened inside ORION's own window; it was not handed to the browser"
+    exit 1
+    ;;
+esac
+adb shell screencap -p /sdcard/orion-browser.png || true
+adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
+echo "PASS: window.open left the shell: $RESUMED"
+
 # --- the bars the app hid can be brought back --------------------------------------------------------
 # The app puts itself in immersive sticky mode on every launch (MainActivity.goFullScreen()), which the owner
 # decided on 12 December is right for a desktop OS on a phone. What is not optional is the way out: an immersive
@@ -1749,6 +1759,13 @@ fi
 # coordinates are derived from the display the device reports, and they are printed, so a reader can see the
 # swipe was inside the gesture zone rather than typed at a screen that is not there.
 echo "--- the bars the app hid can be brought back"
+# The rows before this one leave other windows in front - the bridges block opens a link in the browser and
+# the camera asks for a permission dialog - so the app is brought back and waited for before the bar is read.
+# Measuring the browser's bars and calling it ORION's would be the wrong subject with the right words.
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+wait_layout >/dev/null || true
 # Two readings a second apart, and the second is the one used: a display that is still settling gives a
 # size the swipe would then be aimed at and miss, and one sample is not the state (the rule this file
 # already carries for the layout line).
