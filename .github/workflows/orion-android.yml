@@ -229,9 +229,16 @@ jobs:
           # The committed splash_mark was a plated mark while the site serves the petals bare, and
           # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
           # icon the page shows, is what makes the two the same picture by construction.
+          #
+          # Two sizes, and they are different on purpose. 108 dp is the ink inside the 288 dp canvas
+          # that Android 12+ draws; the platform scales that canvas down when it draws it (0.871,
+          # measured on the API 33 gate), so the launch drawable an older device paints 1:1 carries
+          # 94.1 dp. One number for both was ORION's defect until 2026-12-12: the cover was cut at the
+          # canvas size and popped 32 px wider than the splash it replaces. The ratio is the rule;
+          # 94.1 is only what it gives for 108 dp of ink, and the check below is told both numbers.
           curl -fsS --max-time 60 -o /tmp/orion-icon-512.png "$SITE/icon-512.png"
           bash tools/splash/splash-mark.sh /tmp/orion-icon-512.png \
-            orion-android-src/app/src/main/res 108 288
+            orion-android-src/app/src/main/res 108 288 94.1
 
       - name: Build the APK
         id: build
@@ -323,8 +330,9 @@ jobs:
           set -e
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
-          # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/orion-icon-512.png 108 288
+          # builds a plated control and requires its own verdict to FAIL it. Its control is cut with
+          # the same two sizes as the build, so it proves itself on the shape it is about to judge.
+          bash tools/splash/splash-check.sh --selftest /tmp/orion-icon-512.png 108 288 94.1
 
       - name: The opening mark in the APK is the site's petals, nothing behind them
         run: |
@@ -334,7 +342,12 @@ jobs:
           test -f /tmp/orion-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=orion-android-src/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png
+          #
+          # The cover size is the fifth argument, and it is what lets this gate fail: told only the
+          # canvas size it measures the cover against 108 dp and passes a tree whose cover was cut at
+          # the canvas size (proved 2026-12-12 - the same APK that reports 5 failures with 94.1 here
+          # reports PASS without it).
+          SPLASH_RES=orion-android-src/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png 108 288 94.1
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
