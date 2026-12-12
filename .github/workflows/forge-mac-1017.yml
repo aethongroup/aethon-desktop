@@ -73,6 +73,22 @@ jobs:
           # a number that stops being true the first time the product moves.
           V=$(node -p "require('./work/package.json').version")
           case "$V" in ''|*[!0-9.]*) echo "FAIL: the payload's version reads '$V', which is not a version"; exit 1;; esac
+          # The same gate the Windows path carries, and this path did not have. On 2026-12-12 the Windows
+          # build refused with "the tree says 1.0.39 and the site serves 1.0.38, so this build would name a
+          # version no other surface carries" while this workflow shipped a 1.0.39 dmg carrying the 1.0.38
+          # page - two paths over one tree, opposite verdicts, and not because they disagreed about the rule
+          # but because this one never had it. A version no other surface carries is a lie on a person's
+          # desktop whichever platform it is installed on.
+          SITE_JSON=$(curl -fsS --max-time 30 https://aethonforge.pages.dev/version.json 2>&1) || {
+            echo "cannot compare: the site's version.json could not be read, so whether it serves $V is unknown"
+            echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
+          SITE_VER=$(printf '%s' "$SITE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          echo "site serves: version $SITE_VER"
+          if [ -z "$SITE_VER" ]; then echo "cannot compare: the site's version.json carries no version field"; exit 3; fi
+          test "$V" = "$SITE_VER" || {
+            echo "FAIL: this build would publish $V and the site serves $SITE_VER, so the app would name a version no other surface carries"
+            exit 1; }
+          echo "PASS: the payload, and so this mac release, names $V, which is what the site serves"
           echo "FORGE_VERSION=$V" >> "$GITHUB_ENV"
           echo "FORGE_TAG=forge-mac-v$V" >> "$GITHUB_ENV"
           echo "this run publishes forge-mac-v$V, read from the payload it copies"
