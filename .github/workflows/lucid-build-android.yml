@@ -83,6 +83,11 @@ on:
         required: false
         default: ''
         type: string
+      payload_run_id:
+        description: 'Optional. The run that packed the payload, when it was a preview pack: a preview payload is handed over as an artifact and never published, so it has no release to download from. Empty means the payload release named above.'
+        required: false
+        default: ''
+        type: string
       publish:
         description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
         required: false
@@ -147,15 +152,22 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: The payload must be the newest one for this product
+      - name: The payload must be the tree this APK is cut from
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           # The chain is web tree -> payload -> APK, and this is the step that stops it being started at
-          # the middle: an APK built from a payload the product has already moved past is the pinned
-          # payload defect with a green tick on it. A newer payload existing means this run is stale.
+          # the middle. It used to ask "is this the newest payload", which is a proxy for the question
+          # that matters and cannot express it: on 12 December a wrapper fix needed a 1.10.25 APK, the
+          # newest payload carried 1.10.24, and packing a 1.10.25 payload was refused because the site
+          # still served 1.10.24 - a closed loop with no way in, created by the proxy.
+          #
+          # The question is "is this the tree I am building", and the payload answers it itself: its web
+          # tree carries packed_by_commit. That is checked against this run's commit in the version step
+          # below, where the payload has been unpacked and the file is in hand. A payload from another
+          # commit is refused there, and a payload that records no commit at all is refused there too.
           WANT="${{ inputs.payload_tag }}"
           # `^luci(de)?-payload-v` reads like it accepts both spellings and accepts neither: `(de)?` is
           # "nothing" or "de", so it matches luci-payload-v and lucide-payload-v, and a published
@@ -167,11 +179,23 @@ jobs:
           done
           printf '%s' 'prism-payload-v132' | grep -Eq "$GUARD" && { echo "FAIL: the LUCID payload guard accepts a PRISM tag"; exit 1; }
           printf '%s' 'lucid-payload-788' | grep -Eq "$GUARD" && { echo "FAIL: the payload guard accepts a tag with no -v"; exit 1; }
-          NEWEST=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt \
-            | jq -r --arg re "$GUARD" '[.[] | select(.tagName | test($re))] | sort_by(.createdAt) | last | .tagName // ""')
-          echo "newest LUCID payload: ${NEWEST:-none}; this run was given $WANT"
-          test -n "$NEWEST" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
-          test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest LUCID payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
+          RUN_ID='${{ inputs.payload_run_id }}'
+          if [ -n "$RUN_ID" ]; then
+            echo "$WANT comes from the artifact of run $RUN_ID, which is a preview pack and has no release"
+            exit 0
+          fi
+          gh release view "$WANT" --repo ${{ github.repository }} --json tagName >/dev/null 2>&1 \
+            || { echo "FAIL: there is no payload release $WANT. Cut one with the release chain workflow, or pass payload_run_id for a preview pack."; exit 1; }
+          echo "$WANT is a payload release; its packed commit is checked once it is unpacked"
+
+      - name: The payload from the run that packed it, when it was a preview
+        if: inputs.payload_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: payload-lucid-${{ inputs.payload_tag }}
+          run-id: ${{ inputs.payload_run_id }}
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+          path: /tmp/payload-preview
 
       - name: Install the Capacitor packages the native project points at
         shell: bash
@@ -190,7 +214,15 @@ jobs:
         run: |
           set -e
           MANIFEST="${{ inputs.payload_tag }}"
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            # A preview pack: the payload was handed over as an artifact and never published.
+            MF=$(find /tmp/payload-preview -name 'lucid-payload-manifest.json' | head -1)
+            test -n "$MF" || { echo "FAIL: the artifact of run ${{ inputs.payload_run_id }} carries no lucid-payload-manifest.json"; find /tmp/payload-preview -maxdepth 3 | head; exit 1; }
+            cp "$MF" /tmp/manifest.json
+            echo "payload manifest from the preview artifact: $MF"
+          else
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
+          fi
           _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
           [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
           test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
@@ -198,7 +230,13 @@ jobs:
           AND_SHA=$(jq -r '.assets.android.sha256' /tmp/manifest.json)
           WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
           WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            AT=$(find /tmp/payload-preview -name "$AND_NAME" | head -1)
+            test -n "$AT" || { echo "FAIL: the preview artifact carries no $AND_NAME, so the payload bytes cannot be proved"; exit 1; }
+            cp "$AT" /tmp/android.tar.gz
+          else
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
+          fi
           echo "android payload: $AND_NAME expected sha256 $AND_SHA"
           # These four values cross a step boundary, and a variable set in one step is gone in the next:
           # the hash comparison then ran with an empty expected hash, which turns every real payload into a
@@ -293,6 +331,13 @@ jobs:
           test -s "$VJ" || { echo "FAIL: the copied web tree carries no version.json, so there is no version to cut the APK as"; exit 1; }
           V=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$VJ")
           echo "the web tree inside the app says $V"
+          # The payload must be the tree this APK is cut from, and it says so itself: packed_by_commit is
+          # written when the payload is packed. A payload from another commit is a payload for another
+          # build; a payload that records no commit is not checkable and is refused rather than trusted.
+          PACKED=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("packed_by_commit") or "")' "$VJ")
+          test -n "$PACKED" || { echo "FAIL: the payload records no packed_by_commit, so there is no way to know which tree this APK would carry"; exit 1; }
+          test "$PACKED" = '${{ github.sha }}' || { echo "FAIL: the payload was packed from $PACKED and this APK is being cut from ${{ github.sha }}. The payload must be the tree being built: pack a payload from this commit (a preview pack is enough - it carries the tree and publishes nothing) and pass its run id."; exit 1; }
+          echo "the payload was packed from $PACKED, which is the commit this APK is cut from"
           WANT='${{ inputs.version }}'
           if [ -n "$WANT" ] && [ "$WANT" != "$V" ]; then
             echo "FAIL: this dispatch asks for $WANT and the web tree it bundles is $V. The tree is what ships inside the APK, so the tree decides - re-cut the payload, or dispatch $V"
