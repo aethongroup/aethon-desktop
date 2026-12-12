@@ -13,3 +13,21 @@ on purpose (the grid has to scroll before hiding the chevron proves anything); t
 after that control and the front row waits for `mCurrentFocus`, not for a string in the window dump;
 and `check_fit` writes only the probe's JSON object, because `dock-compare.py` `json.load()`s the
 whole file.
+
+Two rules decide whether a row may judge what it is about to look at, and they live in one tool,
+`row-verdict.py`, so one self-test drives both and the two cannot drift apart. `python3 row-verdict.py
+--self-test` runs every case, and both rules came from a run that reported a verdict on something nobody
+had measured:
+
+* **the line.** A portrait row may only judge a line whose height is greater than its width. On run
+  48911928535 the row asked for 390x844 and was handed 798x390 - landscape, and 798 is 844 minus the 46 px
+  notch inset - so the display had not finished turning, and the row reported FAIL, which reads exactly
+  like a shell defect. A landscape, missing, unreadable or square line is now NOT MEASURED with the
+  rotation that was read.
+* **the subject.** A row may only judge a live process. On run 48926743958 the app was killed mid-run
+  (exit-info `reason=12 DEPENDENCY DIED`, a provider in `com.google.android.gms.persistent`, no crash, no
+  ANR) and the gate went on to fail twelve landscape rows about a layout nobody had drawn. A dead subject
+  the system killed is NOT MEASURED with the exit-info reason and the run stops (exit 3); one that died of
+  its own fault - a crash, a native crash, an ANR, an initialization failure - is a FAIL, because filing a
+  crash as "not measured" would hide the defect this gate exists to catch. The question is asked before
+  each landscape size and on the way out through the EXIT trap, so a row written later cannot forget it.

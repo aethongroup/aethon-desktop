@@ -11,6 +11,9 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb pytho
 # the sentence above it says.
 set -euo pipefail
 mkdir -p ev
+# When this run began, so a death the phone remembers can be told from one during this run: an exit
+# record older than this line does not explain the process that is missing now.
+RUN_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Used by the planted controls below; with set -u an unset G is an unbound variable and
 # kills the run in the middle of the check it was meant to prove.
 G="$(dirname "$0")"
@@ -59,6 +62,7 @@ rotation_word() {  # portrait | landscape | unknown, from the input system's own
 }
 
 wait_layout() {  # the first layout line after a (re)start, or nothing
+  subject_check "the layout wait after a launch" soft
   local L=""
   local i
   for i in $(seq 1 25); do
@@ -367,15 +371,15 @@ for PSIZE in 360x800 390x844; do
   # 798x390 line (798 is 844 minus the 46 px notch inset, so the display had not finished turning) and
   # reported FAIL - indistinguishable from a real shell defect. The rule is now the measurement's, not a
   # special case: keep reading until a line arrives with h > w, and if none does say NOT MEASURED with the
-  # rotation, never a pass and never a FAIL. portrait-verdict.py holds the rule so its self-test drives the
-  # same code this run does.
+  # rotation, never a pass and never a FAIL. row-verdict.py holds the rule, beside the subject rule below, so one self-test drives
+  # both and the two cannot drift apart.
   PL=""; PV_RC=3; PV_OUT=""
   for P_TRY in 1 2 3 4; do
     # The first attempt takes the existing bounded wait. The later ones are cheap re-reads with a short
     # pause, because a display that is turning needs a second, not another 75-second wait: five attempts of
     # wait_layout would have been six minutes per size.
     if [ "$P_TRY" = 1 ]; then PL=$(wait_layout); else sleep 3; PL=$(layout_line); fi
-    PV_OUT=$(python3 "$(dirname "$0")/portrait-verdict.py" --size "$PSIZE" --layout "$PL" --rotation "$(rotation_word)" 2>&1)
+    PV_OUT=$(python3 "$(dirname "$0")/row-verdict.py" line --size "$PSIZE" --layout "$PL" --rotation "$(rotation_word)" 2>&1)
     PV_RC=$?
     [ "$PV_RC" = 0 ] && break
     echo "  attempt $P_TRY at $PSIZE: $(printf '%s' "$PV_OUT" | head -1)"
@@ -986,6 +990,41 @@ adb logcat -c >/dev/null 2>&1 || true
 # out, which no row - present or written later - can forget to call, and every FAIL goes through
 # verdict_fail() so the row that stops the run is the row that names the ANR.
 ANR=0
+# --- the subject has to be alive to be measured -----------------------------------
+# Run 48926743958: the app process was killed mid-run (exit-info reason=12 DEPENDENCY DIED, a provider in
+# com.google.android.gms.persistent, no crash, no ANR, empty crash buffer) and the gate went on to fail
+# twelve landscape rows about a layout nobody had drawn. Every one of those FAILs reads like a shell
+# defect. So a row asks whether its subject is there before it judges it, and the judgement of that state
+# lives in row-verdict.py beside the portrait rule: one tool, two rules, one vocabulary.
+# A dead subject is NOT MEASURED when the system took it - the run stops, claims nothing, exits 3 - and a
+# FAIL only when the app died of its own fault (a crash, a native crash, an ANR, an initialization
+# failure), because filing a crash as "not measured" would hide the defect this gate exists to catch.
+subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
+subject_check() { # subject_check <row> [soft|strict]
+  # soft: only speak when the phone has a record explaining the absence - used right after a launch,
+  #       where a process that has not appeared yet is not a death.
+  # strict: a row that needs a live app is about to measure; no pid after ten seconds is nothing to measure,
+  #       whether or not the phone can say why.
+  local row="$1" mode="${2:-strict}" pid="" i ei
+  pid=$(subject_pid)
+  if [ -z "$pid" ]; then
+    for i in 1 2 3 4 5; do sleep 2; pid=$(subject_pid); [ -n "$pid" ] && break; done
+  fi
+  if [ -n "$pid" ]; then SUBJ_PID="$pid"; return 0; fi
+  ei=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
+  if [ "$mode" = soft ] && ! printf '%s' "$ei" | grep -q 'reason='; then return 0; fi
+  local out rc=0
+  out=$(printf '%s\n' "$ei" | python3 "$G/row-verdict.py" alive --row "$row" --run-start "$RUN_START" 2>&1) || rc=$?
+  echo "  $out"
+  if [ "$rc" = 0 ]; then return 0; fi
+  SUBJ=1
+  if [ "$rc" = 3 ]; then
+    NM=1
+    echo "  NOT RUN: every row after this point - a process that is not there draws nothing, and a green or a red below here would both be about the harness rather than the app"
+    exit 3
+  fi
+  exit 1
+}
 anr_stop() { # <why> - capture first, then say it, then stop the run
   ANR=1
   local why="$1"
@@ -1003,6 +1042,22 @@ anr_trap() { # the exit path: any non-zero exit asks the ANR question before the
     echo "--- row: the app stopped answering (ANR), found on the way out of a failing run"
     echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window when this run stopped, so the failure above is not a verdict about the app until the ANR is explained"
     anr_evidence "exit-$(date -u +%H%M%S)"
+  fi
+  # The same question for a process that is gone rather than silent, and asked on the way out so that no
+  # row - present or written later - can forget it. A FAIL printed by a row whose subject had died is
+  # replaced by the truth: exit 3, nothing measured, the exit-info reason named. Only a red is converted;
+  # a run already exiting 3 has said it, and a crash keeps its FAIL.
+  if [ "$rc" -eq 1 ] && [ "$ANR" = 0 ] && [ "${SUBJ:-0}" = 0 ] && [ -z "$(subject_pid)" ]; then
+    local out src=0
+    out=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' | python3 "$G/row-verdict.py" alive --row "the row that just failed" --run-start "$RUN_START" 2>&1) || src=$?
+    if [ "$src" = 3 ]; then
+      echo "--- row: the subject was not there when this run failed"
+      echo "  $out"
+      echo "  NOT RUN: every row after the failure above - the app was gone, so the FAIL above was about a screen nobody drew"
+      echo "  COULD-NOT-RUN: this run is not red on the app; the process it was measuring had been killed (the reason is on the line above)"
+      exit 3
+    fi
+    echo "  $out"
   fi
   return $rc
 }
@@ -1292,6 +1347,7 @@ echo "PASS: window.open left the shell: $RESUMED"
 # status bar and the navigation bar are read at those widths.
 echo "--- landscape desktop layout at 844x390 and 800x360"
 for SIZE in 844x390 800x360; do
+  subject_check "landscape desktop layout at $SIZE" strict
   PW=${SIZE%x*}; PH=${SIZE#*x}
   adb shell wm size "$SIZE" >/dev/null 2>&1
   adb shell wm density 160 >/dev/null 2>&1
