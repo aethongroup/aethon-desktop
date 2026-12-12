@@ -1315,3 +1315,18 @@ baseline and still refuses a loss with no record at all.
 Without this, every deliberate removal reads as a regression, and the person it blocks "fixes" it by
 restoring the permission - which is how a product ends up asking for something nobody decided it should
 have.
+
+
+## A pre-push hook cannot fire in a sandboxed clone
+
+Every git call made from these sandboxes carries
+`GIT_CONFIG_PARAMETERS='core.hookspath'='/dev/null'`, so git runs no hooks in any clone, whatever is
+installed in `.git/hooks`. Measured 2026-12-12 in both working clones (`aethon-desktop`, `datumhq`):
+no `.git/hooks/pre-push`, and `git config --show-origin --get-all core.hooksPath` answers
+`command line: /dev/null`.
+
+So `tools/ci/pre-push-consistency.sh` has to be a command a lane runs, not a hook it relies on, and
+seven workflows used to print advice ("install it once with tools/ci/install-pre-push-hook.sh") that
+cannot take effect for a lane working here. They now say that plainly and name which kind of clone a
+person is in. `tools/ci/install-pre-push-hook.sh` already detects the case and refuses by name rather
+than installing a hook that would never fire.

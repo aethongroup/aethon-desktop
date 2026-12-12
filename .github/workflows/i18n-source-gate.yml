@@ -75,4 +75,4 @@ jobs:
     steps:
       - name: The same rules run in the lane, before the push
         run: |
-          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
+          echo "::notice::Run 'bash tools/ci/pre-push-consistency.sh' before you push: it is the same checks this job just ran, and it answers in seconds. On your own machine you can make it a pre-push hook with 'bash tools/ci/install-pre-push-hook.sh'. A lane working in these sandboxes cannot: git is configured there with core.hooksPath=/dev/null on every call, so a hook installed in .git/hooks would never fire."
