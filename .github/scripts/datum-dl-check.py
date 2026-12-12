@@ -42,7 +42,16 @@ OVERRIDES = {"lucid": ["mac-intel"]}
 # releases carry Linux and Mac builds under omniverse-* tags, but CORTEX ships Windows and Android
 # and its worker mapping deliberately has no Linux or Mac route. If CORTEX ships Linux again, delete
 # this line rather than widening it.
-EXCLUDE = {"cortex": ["linux", "linux-deb", "mac", "mac-intel"]}
+#
+# `web` is in that list for a different reason, and it is the same shape as the comparison this lane
+# fixed an hour earlier: an inference from a name that does not carry the distinction. CORTEX has six
+# releases named cortex-payload-v<id>-web.zip, and ASSET_TESTS reads any .zip as a web build. Those are
+# the payloads the desktop and APK wrappers pack, not a web package a person downloads - CORTEX's web
+# version is the live site itself, which the desktop package mirrors at build time. The route says so
+# in its own words ("cortex has no web build ... There is no separate web package to download, on
+# purpose"), and a name pattern cannot tell a payload from a product. The route stays: it is the only
+# place that states the fact, and a generic 404 would say less.
+EXCLUDE = {"cortex": ["linux", "linux-deb", "mac", "mac-intel", "web"]}
 
 ASSET_TESTS = {
     "windows": r"(Setup|x64).*\.exe$",
@@ -308,7 +317,15 @@ def version(product, platform):
         except Exception:
             err = ""
         if err in ("not_available", "no_release", "no_asset"):
-            return None, "n/a"
+            # An explicit answer with a reason is a pass, and the reason is worth carrying: the route
+            # said what it does not have and why ("cortex has no web build ... There is no separate web
+            # package to download, on purpose"), which is more than a generic 404 says and more than the
+            # word "n/a" repeats. A checker that calls that a defect is calling a correct answer wrong.
+            try:
+                said = str(json.loads(body).get("message", "") or "")
+            except Exception:
+                said = ""
+            return None, ("n/a: " + said) if said else "n/a"
         return None, "HTTP %s %s" % (e.code, err or body[:120])
     except Exception as e:  # noqa: BLE001 - any transport failure is a real failure
         return None, "error %s" % e
@@ -420,12 +437,13 @@ def main():
     for product in PRODUCTS:
         for platform in PLATFORMS:
             info, why = version(product, platform)
-            if why == "n/a":
+            if why and why.startswith("n/a"):
                 if platform in ships.get(product, set()):
                     rows.append((product, platform, "FAIL", "this product ships this platform but the route has no release"))
                     failures.append("%s/%s: the route answers no release or no asset, but %s does ship %s" % (product, platform, product, platform))
                 else:
-                    rows.append((product, platform, "n/a", "no build for this platform"))
+                    said = why.split(": ", 1)[1] if ": " in why else ""
+                    rows.append((product, platform, "n/a", said or "no build for this platform"))
                 continue
             if why:
                 rows.append((product, platform, "FAIL", why))
