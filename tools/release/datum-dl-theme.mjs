@@ -48,6 +48,11 @@ const CSS = `
    .meta/.file was 4.38 and footer was 3.22 against #08090c. A theme that misses the ratio does not
    ship, and the dark theme is the one a person already has, so it gets fixed too. */
 .meta,.file{color:#7d8496}
+/* The class rule behind the dir="ltr" the generator puts on the size line. The page is served in Arabic
+   with dir="rtl", and a run that mixes a number, a unit and a date reorders under bidi: on 2026-12-12 a
+   card read "MB 2026-12-12 77.3". Anything carrying a number, a unit, a date or a file name is a
+   directionless fact, so it is isolated from the paragraph's direction here rather than case by case. */
+.meta,.ver,.file{unicode-bidi:isolate;direction:ltr}
 li.none{color:#7d8496}
 footer{color:#7a8194}
 /* light theme: only what the dark theme sets, and only when it is chosen */

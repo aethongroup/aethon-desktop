@@ -2020,7 +2020,30 @@ if (CHECK_LINKS || SAMPLE > 0) {
   console.log('every generated link resolves 200');
 }
 
-writeFileSync(join(OUT, 'index.html'), renderPage());
+/* Numbers, units and dates are directionless facts, but this page is also served in Arabic with
+   dir="rtl", and on 2026-12-12 bidi reordered a card's "77.3 MB - 2026-12-12" into "MB 2026-12-12 77.3" -
+   the number landed after the date and the line said nothing. The direction belongs to the string, so
+   every line that mixes a number, a unit and a date carries dir="ltr"; this refuses to write a page
+   where a future card line lost it, and refuses to pass when it found no such line to look at. */
+function assertDirection(html) {
+  const spans = html.match(/<span class="meta"[^>]*>/g) || [];
+  const bare = spans.filter((x) => !/dir="ltr"/.test(x));
+  if (!spans.length) {
+    console.error('FAIL: the page carries no size line at all, so this check looked at nothing and cannot pass. That is a hole in the page, not a clean run.');
+    process.exit(1);
+  }
+  if (bare.length) {
+    console.error(`FAIL: ${bare.length} of ${spans.length} size lines carry no direction. In Arabic the document is dir="rtl" and bidi reorders "77.3 MB - 2026-12-12" into "MB 2026-12-12 77.3".`);
+    process.exit(1);
+  }
+  console.log(`direction: all ${spans.length} size lines carry dir="ltr", so the Arabic page keeps the number, the unit and the date in that order`);
+}
+
+{
+  const html = renderPage();
+  assertDirection(html);
+  writeFileSync(join(OUT, 'index.html'), html);
+}
 
 // The update feeds: the same body the worker returns, so an app that reads either gets one answer.
 const versionDir = join(OUT, 'version');
@@ -2977,7 +3000,9 @@ if (ASSETS_OUT) {
        measurement must not be able to disagree, and the only way to keep them agreeing is to write the
        second one after the judgement rather than before it. Re-rendered here from the same `all` the
        feed was just written from, so a withheld row is a withheld row on both. */
-    writeFileSync(join(OUT, 'index.html'), renderPage());
+    const html = renderPage();
+    assertDirection(html);
+    writeFileSync(join(OUT, 'index.html'), html);
     console.log('page re-rendered after the edge decision, so the page and versions.json carry the same judged rows');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
