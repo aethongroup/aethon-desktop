@@ -87,8 +87,14 @@ jobs:
       - name: The worker's own test, before anything is uploaded
         run: |
           set -euo pipefail
-          node tests/dl-stream-worker.mjs | tail -3
-          grep -q "orion-iso/part-1" downloads/_worker.js || { echo "FAIL: the deployed worker has no ORION part route, so this run would publish nothing"; exit 1; }
+          out=$(node tests/dl-stream-worker.mjs)
+          printf '%s\n' "$out" | tail -3
+          # The route is a regular expression, so the file does not contain the literal address; the
+          # test is what names the two parts, and a run that did not reach those checks publishes
+          # nothing even if every other check passed.
+          printf '%s' "$out" | grep -q 'the second ISO part answers 200 too' \
+            || { echo "FAIL: the worker test did not reach the ORION part checks, so this run would publish a worker with no part route"; exit 1; }
+          grep -q 'orion-iso' downloads/_worker.js || { echo "FAIL: the deployed worker has no ORION part route at all"; exit 1; }
 
       - name: Deploy the live tree with the reviewed worker
         env:
