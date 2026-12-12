@@ -77,19 +77,64 @@ function versionIsNewer(a, b, pre) {
   return false;
 }
 
+/* The newest tag across EVERY family the route accepts, not the first family that happens to have tags.
+   A route accepts two families when a product moved from a per-platform tag to the shared desktop one:
+   `prefixesFor` returns both, newest release first. This used to stop at the first family with any tags
+   ("if (best) return best"), which for a product that ever shipped a -mac- family is the RETIRED one -
+   so the "is the document behind" test compared the document's desk tag against the retired family's
+   newest tag, could not parse one with the other's prefix, and answered "not behind" for good.
+
+   Measured 2026-12-12: lucid has 34 lucid-mac-v tags, newest lucid-mac-v1.9.97, while its dmgs publish
+   on lucid-desktop-v. /version/lucid/mac therefore answered source "document" and served the 1.10.21
+   row from a document generated at 13:39:53Z, while linux, windows and android on the same document
+   answered "document_behind" and walked to 1.10.22. The platform with a retired family is the one that
+   silently serves a stale build, and every product that ever shipped one inherits that.
+
+   Two tags from different families cannot be compared with one prefix, so each is parsed with the
+   prefix it actually carries. A tag that does not parse loses to one that does. */
 function newestTagFor(env, repo, prefixes, refresh) {
   var chain = Promise.resolve(null);
   prefixes.forEach(function (pre) {
     chain = chain.then(function (best) {
-      if (best) return best;
       return tagsFor(env, repo, pre, refresh).then(function (t) {
         if (!t || !t.ok || !t.tags || !t.tags.length) return best;
         var sorted = t.tags.slice().sort(function (a, b) { return cmpTagsDesc(a, b, pre); });
-        return sorted[0] || best;
+        var candidate = sorted[0];
+        if (!candidate) return best;
+        if (!best) return candidate;
+        var bestPre = prefixes.filter(function (x) { return familyMatch(best, x); })[0] || pre;
+        return newerAcross(candidate, pre, best, bestPre) ? candidate : best;
       }).catch(function () { return best; });
     });
   });
   return chain;
+}
+
+/* Is the row the document carries behind the newest tag this route has? Both tags are parsed with the
+   prefix each one carries, because a document row can come from the retired family while the newest tag
+   comes from the live one, and comparing that pair with one prefix made both unparsable and the answer
+   "not behind" - the same fault as newestTagFor's, from the other side. Named so the test can call the
+   thing that runs, not a copy of it. */
+function documentIsBehind(newest, rowTag, prefixes) {
+  if (!newest || !rowTag || newest === rowTag) return false;
+  var newPre = prefixes.filter(function (x) { return familyMatch(newest, x); })[0] || prefixes[0];
+  var rowPre = prefixes.filter(function (x) { return familyMatch(rowTag, x); })[0] || newPre;
+  return newerAcross(newest, newPre, rowTag, rowPre);
+}
+
+/* Is tag a newer than tag b, when each carries its own family prefix? versionIsNewer takes one prefix
+   for both, which is right inside a family and wrong across two. A tag that does not parse under its own
+   prefix is not evidence of anything, so it never wins; if only one side parses, that side is the answer. */
+function newerAcross(a, aPre, b, bPre) {
+  var x = semverParts(a, aPre), y = semverParts(b, bPre);
+  if (!x) return false;
+  if (!y) return true;
+  var n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    var p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q;
+  }
+  return false;
 }
 
 function rowFromDocument(doc, key, os, repo) {
@@ -1120,8 +1165,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
       if (newest && newest !== row.tag) {
-        var pre = prefixes.filter(function (x) { return familyMatch(newest, x); })[0] || prefixes[0];
-        if (versionIsNewer(newest, row.tag, pre)) {
+        if (documentIsBehind(newest, row.tag, prefixes)) {
           return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind");
         }
       }
