@@ -12,6 +12,30 @@
 // back to English on purpose instead of shipping whatever the model said.
 
 const MODEL = "@cf/meta/m2m100-1.2b";
+
+/* The languages this model actually has, copied from its own refusal.
+
+   It answers for a closed list of names and codes, and it refuses anything else with
+   `8006 ... "haw" is not one of [...]`. The worker used to pass the caller's code straight through,
+   so every locale a product ships with a region - ar-EG, pt-BR, zh-CN, and eighty-two more of LUCID's
+   one hundred and five - failed with a model error while the same language without its region worked.
+   On 2026-12-12 that was 85 of 105 locales failing for a reason that had nothing to do with the string:
+   the caller's code, not the model's.
+
+   Two fixes, both here rather than at every caller: the region is stripped before the model is asked,
+   and a language the model does not have is refused by name - `unsupported_language` - instead of
+   arriving as a model error string a caller can only count as "nothing". */
+const MODEL_LANGS = new Set(("af am ar ast az ba be bg bn br bs ca ceb cs cy da de el en es et fa ff fi fr fy ga gd gl gu ha he hi hr ht hu hy id ig ilo is it ja jv ka kk km kn ko lb lg ln lo lt lv mg mk ml mn mr ms my ne nl no ns oc or pa pl ps pt ro ru sd si sk sl so sq sr ss su sv sw ta th tl tn tr uk ur uz vi wo xh yi yo zh zu").split(" "));
+/* Codes that are not the model's own but name a language it has. */
+const LANG_ALIASES = { nb: "no", nn: "no", fil: "tl", iw: "he", in: "id", ji: "yi", mo: "ro", tlh: "tl" };
+
+function langFor(code) {
+  const raw = String(code || "").trim().toLowerCase();
+  if (!raw) return null;
+  const base = raw.split(/[-_]/)[0];
+  const mapped = LANG_ALIASES[base] || base;
+  return MODEL_LANGS.has(mapped) ? mapped : null;
+}
 const MAX_TARGETS = 25;
 const MAX_STRINGS = 200;
 const MAX_CHARS = 2000;
@@ -241,6 +265,15 @@ function cacheKey(source, target, text) {
 }
 
 async function translateOne(env, input, source, target) {
+  /* Refused by name before the model is asked: a language it does not have is not a model failure, and
+     a caller that receives "model_error" for it can only count it as nothing. */
+  const targetLang = langFor(target);
+  if (!targetLang) {
+    return {
+      in: input, out: null, rejected: "unsupported_language",
+      message: "the translation model has no " + String(target) + ". This is a language the route cannot serve, not a failure on this string: the caller should mark the cell untranslatable rather than retry it."
+    };
+  }
   const key = cacheKey(source, target, input);
   let hit = null;
   try {
@@ -257,7 +290,9 @@ async function translateOne(env, input, source, target) {
   let out = null;
   let why = null;
   try {
-    const r = await env.AI.run(MODEL, { text: input, source_lang: source, target_lang: target });
+    // The model's own code for the language, not the caller's: ar-EG is arabic to this model, and it
+    // says so in as many words when it is handed the region.
+    const r = await env.AI.run(MODEL, { text: input, source_lang: langFor(source) || source, target_lang: targetLang });
     out = r && (r.translated_text != null ? r.translated_text : r.response);
   } catch (e) {
     const msg = String(e && e.message ? e.message : e);
