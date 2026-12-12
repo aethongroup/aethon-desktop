@@ -74,6 +74,37 @@ def check_text(text, label="<text>"):
     return fatal, warnings
 
 
+ROUTER_DEPLOY = "dl-worker-deploy.yml"
+ROUTER_DISPATCH = (
+    re.compile(r"actions/workflows/" + re.escape(ROUTER_DEPLOY) + r"/dispatches"),
+    re.compile(r"gh\s+workflow\s+run\s+" + re.escape(ROUTER_DEPLOY)),
+)
+ROUTER_HELPER = "ask-router-deploy.sh"
+
+
+def raw_router_dispatch(path, text):
+    """A workflow that asks for a router deploy without going through the helper.
+
+    The shared group holds one in-progress and one pending run, so a duplicate ask does not make the
+    deploy faster - it evicts the run already waiting, and the evicted run reports as cancelled with no
+    jobs, which reads as somebody having stopped it. On 2026-12-12 that was four dispatches and two
+    worker-file pushes inside one pending window: six cancelled runs, none of them started.
+    tools/release/ask-router-deploy.sh refuses to ask when a run for the same commit is queued or
+    running. A convention that lives in a lane's memory decays on the next busy night, so it lives in
+    the lint instead: a file may dispatch directly only if it also calls the helper.
+    """
+    if path.endswith(ROUTER_DEPLOY):
+        return None
+    if not any(r.search(text) for r in ROUTER_DISPATCH):
+        return None
+    if ROUTER_HELPER in text:
+        return None
+    return ("asks for a %s run without going through tools/release/%s. A duplicate ask evicts the run "
+            "already waiting in the shared group instead of making the deploy faster, and the evicted "
+            "run reports as cancelled with no jobs - which reads as somebody having stopped it"
+            % (ROUTER_DEPLOY, ROUTER_HELPER))
+
+
 def self_test():
     clean = (
         "name: ok\non: workflow_dispatch\njobs:\n  a:\n    runs-on: ubuntu-latest\n"
@@ -106,6 +137,18 @@ def self_test():
     problems = []
     if not joined_fatal:
         problems.append("a job name joined onto the jobs: line was not caught")
+    # The router-deploy ask rule, both directions: a direct dispatch is a finding, and the same dispatch
+    # beside the helper is not - otherwise the rule would flag the correct file too and be turned off.
+    direct = ("name: x\non: workflow_dispatch\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
+              "      - run: |\n          curl -X POST \"https://api.github.com/repos/o/r/actions/workflows/"
+              "dl-worker-deploy.yml/dispatches\" -d '{\"ref\":\"main\"}'\n")
+    helped = direct.replace("curl -X POST", "sh tools/release/ask-router-deploy.sh\n          curl -X POST")
+    if raw_router_dispatch("w.yml", direct) is None:
+        problems.append("a direct dl-worker-deploy dispatch was not caught")
+    if raw_router_dispatch("w.yml", helped) is not None:
+        problems.append("a dispatch through ask-router-deploy.sh was wrongly caught")
+    if raw_router_dispatch("dl-worker-deploy.yml", direct) is not None:
+        problems.append("the router deploy workflow was flagged for a dispatch of itself")
     # The timeout rule, both directions: a job whose waits fit inside its timeout passes, and the same job with a
     # wait that outlasts it fails. The second case is the shape that reports a good publish as cancelled.
     if wait_budget_minutes('for i in 1 2 3; do sleep $((i * 20)); done') != 2.0:
@@ -383,6 +426,10 @@ def main():
             wf, None, "job %s runs `%s %s`, and %s cannot read a %s file - the step dies at the first line of the "
             "file that is not in its syntax, which reads as a broken machine and is a broken invocation"
             % (jid, interp, path, interp, path.rsplit(".", 1)[-1])))
+    for p in files:
+        why = raw_router_dispatch(str(p), p.read_text(encoding="utf-8"))
+        if why:
+            fatal.append(findings.format_finding(str(p), None, why))
     for path, wf, job in referenced_jobs():
         fatal.append(findings.format_finding(
             path, None, "names %s:%s, and %s does not define a job called %s. A job id is part of a caller's "
