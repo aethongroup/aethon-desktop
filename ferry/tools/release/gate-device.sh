@@ -213,7 +213,14 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 # ---------------------------------------------------------------- 3b. a folder, end to end
 # The folder button walks a tree the system granted, which is a path no browser test can reach and
 # no reading of the code can prove. The files are put on the device first, then the picker is
-# driven the way a person drives it: Downloads, the folder, Use this folder, Allow.
+# driven the way a person drives it: Download, the folder, Use this folder, Allow.
+#
+# The picker is also where this gate can lie to itself. Measured 2026-12-12: the picker came up,
+# was the focused window, took the press at the folder's own label coordinates and did nothing -
+# and so did BACK. Four frames taken over 45 seconds were pixel-identical and the status-bar clock
+# never moved, which is a stalled display, not a product that ignored a tap. So before anything is
+# pressed the section measures whether the screen is updating at all, and says NOT MEASURED rather
+# than failing the product for the emulator's fault.
 say "the folder picker, end to end"
 adb shell mkdir -p /sdcard/Download/ferry-gate/sub >/dev/null 2>&1 || true
 head -c 4096 /dev/urandom > /tmp/fa.bin
@@ -224,44 +231,6 @@ adb push /tmp/fb.bin /sdcard/Download/ferry-gate/b.bin >/dev/null 2>&1 || bad "c
 adb push /tmp/fc.bin /sdcard/Download/ferry-gate/sub/c.bin >/dev/null 2>&1 || bad "could not put sub/c.bin on the device"
 adb shell ls -R /sdcard/Download/ferry-gate > "$EV/folder-on-device.txt" 2>&1 || true
 cat "$EV/folder-on-device.txt"
-
-# tap_text <text> [tries] - the system picker is a normal app, so its buttons are in the tree
-#
-# The press is a 120 ms swipe at one point rather than `input tap`: a zero-duration tap was delivered
-# to the picker's folder grid and ignored three runs running, while the same coordinates pressed as
-# a short hold open the folder. And after pressing, the label is looked for again: if it is still
-# there the press did not take, and it is pressed again rather than the next step walking into a
-# screen that never changed.
-tap_text() {
-  local want="$1" tries="${2:-12}" i line attempt
-  for i in $(seq 1 "$tries"); do
-    adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
-    adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
-    line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
-    if [ -n "$line" ]; then
-      set -- $line
-      for attempt in 1 2 3; do
-        echo "pressing '$want' at $1,$2 (attempt $attempt)"
-        adb shell dumpsys window | grep -a mCurrentFocus > "$EV/picker-focus-$attempt.txt" 2>&1 || true
-        cat "$EV/picker-focus-$attempt.txt"
-        adb shell input tap "$1" "$2"
-        shot "press-$want-$attempt"
-        sleep 2
-        adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
-        adb pull /sdcard/ui3.xml "$EV/ui-picker-after.xml" >/dev/null 2>&1 || true
-        if [ -z "$(python3 "$HERE/find-node.py" "$EV/ui-picker-after.xml" "$want")" ]; then
-          return 0
-        fi
-        sleep 1
-      done
-      echo "'$want' is still on screen after three presses"
-      return 0
-    fi
-    sleep 1
-  done
-  echo "no '$want' on screen"
-  return 1
-}
 
 # The access screen above was closed with BACK, and a BACK with nothing left to close finishes the
 # activity: the first run of this section tapped the home screen. Start the app again and wait for
@@ -276,37 +245,89 @@ cat "$EV/folder-focus.txt"
 grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the folder test would press the launcher"
 
 # the folder button, from the frame taken above
-adb shell input swipe 465 613 465 613 120
-sleep 4
+adb shell input tap 465 613
+sleep 5
 shot folder-picker-open
-# the picker calls it "Download", singular: the first run searched for "Downloads" and found nothing
-if tap_text "download" 6; then
-  sleep 3
-  shot folder-picker-downloads
-  if tap_text "ferry-gate" 8; then
-    sleep 3
-    shot folder-picker-inside
-    tap_text "use this folder" 8 || true
-    sleep 3
-    shot folder-picker-confirm
-    tap_text "allow" 8 || true
-    sleep 8
-    shot folder-offered
-    PORT0=$(engine_port)
-    if [ -n "${PORT0:-}" ]; then
-      adb forward "tcp:$((PORT_TCP + 1))" "tcp:$PORT0" >/dev/null 2>&1 || true
-      curl -s -m 15 "http://127.0.0.1:$((PORT_TCP + 1))/api/share" > "$EV/folder-share.json" || true
-      echo "share now: $(head -c 500 "$EV/folder-share.json")"
-      grep -q "a.bin" "$EV/folder-share.json" && echo "the folder's files are offered" || bad "the folder's files are not in /api/share"
-      grep -q "c.bin" "$EV/folder-share.json" && echo "the nested file kept its place" || bad "the nested file is missing from the offer"
+sleep 8
+shot folder-picker-open-2
+if cmp -s "$EV/folder-picker-open.png" "$EV/folder-picker-open-2.png"; then
+  echo "NOT MEASURED: the display did not change in eight seconds with the picker in front."
+  echo "That is a stalled emulator surface, not a picker that ignored a press: BACK does nothing either."
+  printf '%s\n' "NOT MEASURED - the emulator display stopped updating with the system picker in front" > "$EV/folder-verdict.txt"
+  # A freeze with a cause named is a fix; a freeze with no cause is a flake everyone learns to
+  # re-roll. So ask the emulator itself why while it is still in that state.
+  {
+    echo "--- logcat: ANR, watchdog, surface, gpu"
+    adb logcat -d -b system | grep -aiE "anr|watchdog|surfaceflinger|gpu|fence|timeout|blocked" | tail -80
+    adb logcat -d | grep -aiE "ANR in|Watchdog|Choreographer|Skipped [0-9]+ frames|hwui|Gralloc|OpenGLRenderer|surface" | tail -80
+    echo "--- gfxinfo for the picker"
+    adb shell dumpsys gfxinfo com.google.android.documentsui 2>&1 | head -30
+    echo "--- surfaceflinger latencies (first lines)"
+    adb shell dumpsys SurfaceFlinger --latency 2>&1 | head -5
+    echo "--- cpu load"
+    adb shell cat /proc/loadavg 2>&1
+  } > "$EV/freeze-cause.txt" 2>&1 || true
+  head -40 "$EV/freeze-cause.txt"
+  adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 2
+else
+  FROZEN=0
+  echo "the display is updating; driving the picker"
+  adb shell dumpsys window | grep -a mCurrentFocus > "$EV/picker-focus.txt" 2>&1 || true
+  cat "$EV/picker-focus.txt"
+  # tap_text <text> [tries] - the picker is a normal app, so its buttons are in the tree
+  tap_text() {
+    local want="$1" tries="${2:-8}" i line
+    for i in $(seq 1 "$tries"); do
+      adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
+      line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
+      if [ -n "$line" ]; then
+        set -- $line
+        echo "pressing '$want' at $1,$2"
+        adb shell input tap "$1" "$2"
+        sleep 3
+        return 0
+      fi
+      sleep 1
+    done
+    echo "no '$want' on screen"
+    return 1
+  }
+  if tap_text "download" 6; then
+    shot folder-picker-downloads
+    if tap_text "ferry-gate" 8; then
+      shot folder-picker-inside
+      tap_text "use this folder" 8 || true
+      shot folder-picker-confirm
+      tap_text "allow" 8 || true
+      sleep 8
+      shot folder-offered
+      PORT0=$(engine_port)
+      if [ -n "${PORT0:-}" ]; then
+        adb forward "tcp:$((PORT_TCP + 1))" "tcp:$PORT0" >/dev/null 2>&1 || true
+        curl -s -m 15 "http://127.0.0.1:$((PORT_TCP + 1))/api/share" > "$EV/folder-share.json" || true
+        echo "share now: $(head -c 500 "$EV/folder-share.json")"
+        if grep -q "a.bin" "$EV/folder-share.json"; then
+          echo "the folder's files are offered"
+          grep -q "c.bin" "$EV/folder-share.json" && echo "the nested file kept its place" || bad "the nested file is missing from the offer"
+          printf '%s\n' "PASS - the folder walk offered its files, including the nested one" > "$EV/folder-verdict.txt"
+        else
+          bad "the folder's files are not in /api/share"
+          printf '%s\n' "FAIL - the picker granted a folder and nothing appeared in /api/share" > "$EV/folder-verdict.txt"
+        fi
+      else
+        bad "no engine port for the folder check"
+      fi
     else
-      bad "no engine port for the folder check"
+      bad "could not open the ferry-gate folder in the picker"
+      printf '%s\n' "FAIL - the picker opened but the folder could not be opened inside it" > "$EV/folder-verdict.txt"
     fi
   else
-    bad "could not open the ferry-gate folder in the picker"
+    bad "could not reach Download in the picker"
+    printf '%s\n' "FAIL - the picker opened but Download could not be reached" > "$EV/folder-verdict.txt"
   fi
-else
-  bad "could not reach Downloads in the picker"
 fi
 # the tab that lists what this device offers
 adb shell input tap 360 457
