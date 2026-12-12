@@ -41,8 +41,14 @@ concurrency:
   # The same group dl-worker-deploy.yml uses: one worker, one deploy at a time. Keyed on the worker rather
   # than the ref, because a hand dispatch and a push deploy of the same worker are the same resource even
   # when they come from different refs.
+  # Not cancelled by a newer arrival, on purpose, and this is the one deploy workflow that differs.
+  # This group is shared with dl-worker-deploy.yml, which carries the reasoning: the duplicate asks that
+  # starved it were five lanes asking for the same regeneration of the same rules from the same feed, and
+  # they are cut at the call sites by tools/release/ask-router-deploy.sh rather than by cancelling a run
+  # that is mid-deploy. A push deploy with cancel-in-progress true would kill a running scheduled deploy
+  # of the same worker and take its readback evidence with it.
   group: dl-worker-aethon-dl
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}

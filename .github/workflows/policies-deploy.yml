@@ -23,8 +23,16 @@ permissions:
 # able to run at once and race each other's upload, and the later one would revert the earlier. Nothing else
 # deploys this project today, so this is the whole rule rather than a shared group.
 concurrency:
+  # Supersede, do not queue. With cancel-in-progress false GitHub keeps one pending run per group and
+  # each new arrival replaces that pending run, so a target can sit on an old build while its runs are
+  # recorded `cancelled` with no job ever assigned: six of lucid-web-deploy's last eight runs died that
+  # way, killed while still queued, while pushes kept arriving. The group names the deploy target and the
+  # newest run cancels the older one, because a Pages and a Worker deploy are both atomic - a cancelled
+  # upload leaves the previous deployment serving - and main is linear, so the newest run carries every
+  # earlier commit. A group named after the repository would cancel work that has nothing to do with this
+  # target, and a cancel with no replacement behind it is worse than no cancel at all.
   group: datum-policies-site
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-policies

@@ -49,7 +49,8 @@ concurrency:
   # Keyed on the worker, and shared with dl-worker-push-deploy.yml, so no two deploys of aethon-dl can run at
   # once - a hand dispatch, a cron run and a push deploy all queue behind each other. The comment above used
   # to claim this group was already shared with the push deploy; it was not, and that sentence is why nobody
-  # looked. cancel-in-progress stays false so a running deploy is never killed.
+  # looked. cancel-in-progress stays false so a running deploy is never killed, and dl-worker-push-deploy
+  # stays false with it: the two share this group, so a true on either side would cancel the other's run.
   #
   # The cost is real and it is the reason the per-run group was tried: GitHub keeps one in-progress and one
   # pending run per group, so a third arrival cancels the pending one. That was measured on 11 Dec as nine
