@@ -590,7 +590,42 @@ jobs:
           # the same run shows a camera device and a video track, so adding -camera-back would change a
           # path that already works.
           extra-emulator-options: -allow-host-audio
-          script: bash orion-android-src/gate/run.sh
+          # 4096, the same guest RAM CORTEX's gate runs on. ORION ran at the action's 3072 default and
+          # run 48926743958 lost the app two seconds in - com.aethon.orion killed with reason=12
+          # (DEPENDENCY DIED) because com.google.android.gms.persistent died under it - after four kill
+          # lines had already been logged before the app started. Memory is not proven to be the cause,
+          # which is why the script below now records whether the subject was alive, rather than
+          # trusting the number alone.
+          memory: 4096
+          script: |
+            bash orion-android-src/gate/run.sh; rc=$?
+            # The belt for a gate whose subject died. run.sh judges layout; this records whether there
+            # was an app to judge, from the platform's own exit-info, while the emulator is still up.
+            # A row measured against a dead process is not a layout finding, and twelve of them read as
+            # one only if nobody wrote down that the process was gone.
+            mkdir -p ev
+            adb shell dumpsys activity exit-info com.aethon.orion > ev/exit-info.txt 2>&1 || true
+            adb shell pidof com.aethon.orion > ev/alive-at-end.txt 2>&1 || true
+            exit $rc
+
+      - name: If the app was not running, say so instead of leaving layout rows to be read as findings
+        if: failure()
+        shell: bash
+        run: |
+          set -e
+          if [ ! -s ev/exit-info.txt ]; then
+            echo "note: the gate left no exit-info, so whether the app was alive at the end was not recorded"
+            exit 0
+          fi
+          ALIVE=$(cat ev/alive-at-end.txt 2>/dev/null | tr -d '\r' | head -1)
+          if [ -n "$ALIVE" ]; then
+            echo "the app was still running at the end of the gate (pid $ALIVE)"
+            exit 0
+          fi
+          echo "NOT MEASURED: the app was not running when the gate finished, so any row it reported after the"
+          echo "process died measured a dead subject. The platform's own record:"
+          grep -E 'process=com.aethon.orion|reason=|timestamp=' ev/exit-info.txt | tail -8 | sed 's/^/    /' || true
+          echo "This run is a red, and it is a red about the environment or the app's start-up, not about layout."
 
       - name: Publish the APK to its release
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
