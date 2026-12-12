@@ -150,7 +150,11 @@ grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall
 # compared the host to the same placeholder. A check that reads a placeholder reports a pass.
 bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
-grep -q "cortex-${V}" "$OUT/sw.js" || fail "version.json says build $V and sw.js does not agree"
+# There is no sw.js check here on purpose. assert-cortex-stamp.sh above reads all four carriers - the page,
+# the cache name, version.json and the manifest - and refuses when they disagree, so a check here could
+# never fire: it would only tell a reader that sw.js disagreement is caught in this file. The self-test's
+# "sw.js carries another build id" case asserts the sentence a person actually sees, "cannot name its own
+# build", which is the guard's.
 cmp -s "$OUT/auth.html" tools/release/datum-auth-page.html || fail "/auth is not the shared template"
 [ -s "$SITE/functions/api/health.js" ] || fail "there is no Functions tree beside the site, and a deploy without it is a site with no API"
 echo "   build $V, wallpaper mask present, /auth is the template, Functions present"
