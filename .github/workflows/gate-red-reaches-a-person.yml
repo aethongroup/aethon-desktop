@@ -99,6 +99,12 @@ jobs:
             # does not break a sweep's streak by arithmetic.
             "Workflow hygiene - the push path") TAG=hygiene; WF_FILE=workflow-hygiene-push.yml ;;
             "Gate rules")       TAG=gate-rules; WF_FILE=gate-rules.yml ;;
+            # The three checks merged into one workflow on 12 December kept their own job-level groups and
+            # their own names, but the run that carries them is called Hygiene checks - and this reporter,
+            # told about that name, exited 1 with "no tag for" instead of filing. A reporter that fails on a
+            # red is worse than none: the red reaches nobody and the receipt job adds a second failure that
+            # says nothing about the tree. Same tag and same issue as the two hygiene workflows above.
+            "Hygiene checks")   TAG=hygiene; WF_FILE=hygiene-checks.yml ;;
             *) echo "FAIL: this reporter was told about '${WORKFLOW_NAME}', which it has no tag for, so its red would be filed under another gate"; exit 1 ;;
           esac
 
