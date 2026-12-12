@@ -80,11 +80,15 @@ for want in "${TAPS[@]:-}"; do
   case "$want" in
     xy:*)
       coords="${want#xy:}"
-      echo "--- tap at device coordinates $coords"
+      # `input tap` takes two arguments, not one: "537,315" is a single argument the shell hands over as
+      # text, and adb rejects it silently - which is what the first corrected attempt did, tapping nothing.
+      X="${coords%%,*}"; Y="${coords##*,}"
+      case "$X$Y" in *[!0-9]*) echo "--- tap at device coordinates $coords: not two numbers, refusing"; snap "bad-coords"; continue ;; esac
+      echo "--- tap at device coordinates $X $Y"
       # The frame at the instant of the tap, kept beside the result: a tap that missed and a control that
       # refused look identical afterwards, and only the frame before and after tells them apart.
       $ADB exec-out screencap -p > "$OUT/tap-$(echo "$coords" | tr ',' '-')-before.png" 2>/dev/null || true
-      $ADB shell input tap $coords
+      $ADB shell input tap "$X" "$Y"
       sleep "$SETTLE"
       snap "after-xy-$(echo "$coords" | tr ',' '-')"
       continue ;;
