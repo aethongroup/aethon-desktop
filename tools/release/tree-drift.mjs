@@ -45,6 +45,7 @@ const rows = [];
 const findings = [];
 let bad = 0;
 let incomparable = 0;
+let unreadable = 0;
 const record = (name, status, detail) => findings.push({ product: name, status, detail });
 
 const derive = (name, dir, definition) => {
@@ -67,6 +68,21 @@ for (const [name, p] of Object.entries(products)) {
     const m = src.match(new RegExp(rx));
     treeBuild = m ? m[1] : '';
   } catch (e) {
+    /* A tree that lives in another repository is not a broken tree. products.json names the owner
+       (eon: aethongroup/eon), so reading web/public from here can only ever fail - and that made this
+       row "broken" on every run for eighteen hours, which taught everyone to skim past the job. A
+       check that cannot see a tree has not found a defect in it: this is COULD-NOT-RUN with the tree
+       named, and the gap it stands for is tracked as "every web surface deploys from a committed
+       source" rather than left sitting in a red nobody owns. */
+    /* The owner is declared on the build block (eon: build.owner aethongroup/eon), not on web. */
+    const owner = String(build.owner || web.owner || '').trim();
+    const here = String(process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop').trim();
+    if (owner && owner.toLowerCase() !== here.toLowerCase()) {
+      rows.push(`${name}: COULD-NOT-RUN - its tree ${dir} is in ${owner} and cannot be read from ${here}, so its drift was not measured`);
+      record(name, 'unmeasurable', `its tree ${dir}/${file} is in ${owner}, which is not ${here}, so nothing in this repository can compare its stamps`);
+      unreadable++;
+      continue;
+    }
     rows.push(`${name}: TREE UNREADABLE ${dir}/${file} (${e.message})`); bad++;
     record(name, 'broken', `the tree file ${dir}/${file} could not be read: ${e.message}`); continue;
   }
@@ -172,6 +188,13 @@ if (verdictPath) {
   console.log(`\nverdict written to ${verdictPath}: ${JSON.stringify(counts)}`);
 }
 
-if (incomparable) { console.log(`\nCOULD-NOT-RUN: ${incomparable} product(s) carry an id derived under a different definition, so whether they drift was not measured`); process.exit(3); }
+if (incomparable) console.log(`\nCOULD-NOT-RUN: ${incomparable} product(s) carry an id derived under a different definition, so whether they drift was not measured`);
 if (bad) { console.log(`\nRED: ${bad} product(s) do not have a live site that matches the committed tree`); process.exit(1); }
+if (unreadable) {
+  const names = findings.filter(f => f.status === 'unmeasurable' && /which is not /.test(f.detail)).map(f => f.product);
+  console.log(`\nCOULD-NOT-RUN: ${unreadable} product(s) have a tree that is not in this repository, so their drift was not measured: ${names.join(', ')}`);
+}
+/* Both unmeasured cases are the same verdict - COULD-NOT-RUN, exit 3 - and both say which product and
+   why before the exit, so a reader never sees one of them and infers the other did not happen. */
+if (incomparable || unreadable) process.exit(3);
 console.log('\nok: every product with a web tree serves the build its own tree names');
