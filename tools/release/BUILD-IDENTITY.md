@@ -120,3 +120,26 @@ The failure mode this prevents is not "someone forgot". It is "someone did it in
 everything looked consistent": rebuilding `public/app.js` after the stamp leaves the carriers
 internally consistent and externally wrong, and only a check that derives the id from the bytes - not
 from the other carriers - can see it.
+
+## What may be attached to a message
+
+Decided 2026-12-12, after two packages turned up on his phone that no pipeline could account for: REDLINE
+0.8.30, sent as `REDLINE-0.8.30.apk.txt` on 7 December, and FERRY, sent as `FERRY.apk.txt` on 12 December.
+Neither was a release asset. Neither has a workflow run behind it. The REDLINE one cannot even be identified
+now - the file exists only on his phone, so its certificate cannot be read and "does it install over what he
+has" is unanswerable.
+
+He asked to be sent the real app every update, renamed so the chat will carry it. That keeps working. The rule
+is narrower than "never attach an APK", because that would take away the only way he installs anything on a
+phone with no computer:
+
+- **An attached APK is a published release asset, byte for byte.** The file you attach is the file the release
+  serves, and its sha256 is the release's sha256. Not a rebuild of it, not a copy from a build directory.
+- **The delivery names the release tag.** A message that carries a package says which release it is.
+- **Nothing built in a sandbox is sent.** If it is not published, it is not sent. A package that cannot be
+  pointed at a release is a package with no gates behind it, and the gates are the only reason any of these
+  builds is worth trusting.
+- The `.txt` rename is a transport detail, not a provenance one. It stays exactly as it is.
+
+The point is not ceremony. Every gate we own assumes the release is the only door to his phone; two packages
+this week came through a different one, and one of them is now unidentifiable.
