@@ -101,9 +101,20 @@ jobs:
           GLOB: ${{ inputs.old_asset_glob }}
         run: |
           set -e
-          url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-                 --jq ".assets[] | select(.name|test(\"${GLOB//\*/.*}\")) | .url" | head -1)
-          test -n "$url" || { echo "FAIL: release $TAG has no asset matching $GLOB"; exit 1; }
+          # The jq program is a constant here and the glob stays data. Until 2026-12-12 this line built the
+          # program by interpolating the glob into it (${GLOB//\*/.*}), so a glob holding a quote, a
+          # backslash or a regex character changed the program instead of the pattern it searches for - and a
+          # glob that happened to be valid jq matched something else and said nothing. The names come back as
+          # name<TAB>url and the shell matches the glob, which is the language the glob was written in.
+          test -n "$GLOB" || { echo "FAIL: old_asset_glob is empty, so there is no asset to look for in release $TAG"; exit 1; }
+          ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name)\t\(.url)"')
+          url=""
+          while IFS=$'\t' read -r name u; do
+            case "$name" in
+              $GLOB) url="$u"; break ;;
+            esac
+          done <<< "$ASSETS"
+          test -n "$url" || { echo "FAIL: release $TAG has no asset matching $GLOB (it has: $(printf '%s' "$ASSETS" | cut -f1 | tr '\n' ' '))"; exit 1; }
           gh api "$url" -H "Accept: application/octet-stream" > old.apk
           ls -l old.apk
           sha256sum old.apk
