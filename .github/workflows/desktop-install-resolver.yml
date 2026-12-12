@@ -37,7 +37,10 @@ jobs:
           New-Item -ItemType Directory -Path $fx | Out-Null
           # A real executable, so the version resource being read is a real one rather than a stub.
           $src = (Get-Command node).Source
-          Write-Host ("fixture exe source: {0} ({1} bytes)" -f $src, (Get-Item $src).Length)
+          # The fixture's package.json has to agree with the exe it sits beside for the agreeing case to
+          # mean anything, and the only version we can put in a real executable is the one it already has.
+          $nodeVersion = (Get-Item $src).VersionInfo.FileVersion
+          Write-Host ("fixture exe source: {0} ({1} bytes), FileVersion {2}" -f $src, (Get-Item $src).Length, $nodeVersion)
 
           function New-Install([string]$root, [string]$name, [string]$layout, [string]$version, [switch]$Vendor) {
             $dir = Join-Path (Join-Path $fx $root) $name
@@ -56,19 +59,21 @@ jobs:
             }
           }
 
-          New-Install 'Programs' 'FIXA' 'unpacked' '9.9.1'
-          New-Install 'Program Files' 'FIXB' 'unpacked' '9.9.2'
+          New-Install 'Programs' 'FIXA' 'unpacked' $nodeVersion
+          New-Install 'Program Files' 'FIXB' 'unpacked' '0.0.0'
           New-Install 'Program Files' 'FIXC' 'unpacked' '9.9.3' -Vendor
           New-Install 'Programs' 'FIXD' 'none' '9.9.4'
           New-Install 'Programs' 'FIXD-tools' 'none' '9.9.5'
           Get-ChildItem $fx -Recurse -File | ForEach-Object { Write-Host ("  " + $_.FullName.Replace($fx, 'fx')) }
           "FX=$fx" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "NODEVERSION=$nodeVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Ask the resolver, and fail on the first shape it gets wrong
         shell: pwsh
         run: |
           . ./tools/release/resolve-install.ps1
           $roots = @((Join-Path $env:FX 'Programs'), (Join-Path $env:FX 'Program Files'))
+          $nodeVersion = $env:NODEVERSION
           $bad = 0
           function Check($label, $cond, $detail) {
             if ($cond) { Write-Host ("PASS  {0}: {1}" -f $label, $detail) }
@@ -78,12 +83,15 @@ jobs:
           $a = Resolve-Install -Product 'FIXA' -Roots $roots
           Check 'per-user unpacked' ($a.Found -and (Split-Path -Leaf $a.Exe) -eq 'FIXA.exe') ("exe " + $a.Exe)
           Check 'per-user unpacked layout' ($a.Layout -eq 'unpacked') ("layout " + $a.Layout)
-          Check 'per-user unpacked version' ($a.PackagedVersion -eq '9.9.1') ("packaged " + $a.PackagedVersion)
+          Check 'per-user unpacked version' ($a.PackagedVersion -eq $nodeVersion) ("packaged " + $a.PackagedVersion)
           Check 'exe and package agree' ($a.Agree -eq $true) ("agree " + $a.Agree)
 
           $b = Resolve-Install -Product 'FIXB' -Roots $roots
           Check 'per-machine install found' ($b.Found -and (Split-Path -Leaf $b.Exe) -eq 'FIXB.exe') ("exe " + $b.Exe)
-          Check 'per-machine version' ($b.PackagedVersion -eq '9.9.2') ("packaged " + $b.PackagedVersion)
+          Check 'per-machine version' ($b.PackagedVersion -eq '0.0.0') ("packaged " + $b.PackagedVersion)
+          # A packaged app that disagrees with its own exe must be reported as a disagreement, not smoothed
+          # over: that is the case where the archive says one build and the binary another.
+          Check 'a disagreement is reported' ($b.Agree -eq $false) ("agree " + $b.Agree + " (exe " + $b.FileVersion + ", package " + $b.PackagedVersion + ")")
 
           $c = Resolve-Install -Product 'FIXC' -Roots $roots
           Check 'vendor exe is not the app' ($c.Exe -notmatch '\\resources\\') ("exe " + $c.Exe)
