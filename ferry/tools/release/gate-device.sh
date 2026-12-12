@@ -371,6 +371,48 @@ adb shell input tap 360 457 >/dev/null 2>&1 || true
 adb shell am start -W -n app.ferry/.MainActivity >/dev/null 2>&1 || true
 sleep 3
 
+# ---------------------------------------------------------------- 3d. stopping mid-transfer
+# "Transfers already running will finish" is a sentence on a button, so it has to be true. A 24 MiB
+# upload starts, the stop action is delivered while it is in flight - the same intent the
+# notification's action and the app's control both send - and then two things are checked: the file
+# that was moving arrived whole, and the server stopped answering afterwards.
+say "stopping while a transfer is running"
+PORTD=$(engine_port)
+if [ -n "${PORTD:-}" ]; then
+  adb forward "tcp:$((PORT_TCP + 3))" "tcp:$PORTD" >/dev/null 2>&1 || true
+  BD="http://127.0.0.1:$((PORT_TCP + 3))"
+  head -c $((24 * 1024 * 1024)) /dev/urandom > /tmp/drain.bin
+  DSIZE=$(stat -c%s /tmp/drain.bin)
+  DSHA=$(sha256sum /tmp/drain.bin | cut -d' ' -f1)
+  curl -s -m 20 -X POST "$BD/api/upload/init" -H 'Content-Type: application/json' \
+    -d "{\"name\":\"drain.bin\",\"rel\":\"\",\"size\":$DSIZE,\"lastModified\":1}" > "$EV/drain-init.json"
+  DID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$EV/drain-init.json")
+  ( curl -s -m 180 -X PUT "$BD/api/upload/$DID?offset=0" --data-binary @/tmp/drain.bin \
+      -H 'Content-Type: application/octet-stream' > "$EV/drain-put.json"; echo $? > /tmp/drain-rc ) &
+  DPID=$!
+  sleep 1
+  adb shell am startservice -n app.ferry/.FerryService -a app.ferry.STOP_SERVING > "$EV/drain-stop.txt" 2>&1 || true
+  cat "$EV/drain-stop.txt"
+  wait $DPID 2>/dev/null || true
+  curl -s -m 60 -X POST "$BD/api/upload/$DID/done" > "$EV/drain-done.json" 2>/dev/null || true
+  DGOT=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/drain-done.json")
+  echo "put exit=$(cat /tmp/drain-rc 2>/dev/null || echo ?) digest_match=$([ "$DGOT" = "$DSHA" ] && echo yes || echo no)"
+  [ "$DGOT" = "$DSHA" ] && echo "the transfer in flight finished whole" || bad "the transfer in flight was cut by the stop"
+  sleep 3
+  DCODE2=$(curl -s -o /dev/null -m 8 -w '%{http_code}' "$BD/api/info" 2>/dev/null)
+  echo "after the stop, /api/info answers ${DCODE2:-none}"
+  [ "${DCODE2:-000}" = "000" ] && echo "the server stopped after the drain" || bad "the server still answers after being told to stop"
+  adb logcat -d -s FERRY:* | grep -a "drained:" | tail -2 > "$EV/drain-log.txt" 2>&1 || true
+  cat "$EV/drain-log.txt"
+  printf '%s\n' "stop with a transfer in flight: digest_match=$([ "$DGOT" = "$DSHA" ] && echo yes || echo no) after_stop=${DCODE2:-none}" > "$EV/drain-verdict.txt"
+else
+  bad "no engine port for the drain check"
+fi
+# the app was stopped on purpose, so start it again for the transfer section below
+adb shell am start -W -n app.ferry/.MainActivity > /dev/null 2>&1 || true
+for i in $(seq 1 30); do adb logcat -d -s FERRY:I | grep -q "page finished" && break; sleep 1; done
+sleep 10
+
 # ---------------------------------------------------------------- 4. a real transfer
 say "a real transfer: $BIG_MB MiB from the other machine into the phone"
 PORT=$(engine_port)
