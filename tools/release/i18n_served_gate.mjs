@@ -29,23 +29,57 @@ const read = async (rel) => {
   return await r.text();
 };
 
-const html = await read('index.html');
-const wl = /const WL="([^"]+)"/.exec(html);
-if (!wl) { console.error('FAIL: the page has no WL language list'); process.exit(1); }
-const offered = wl[1].split(' ').filter(Boolean);
+/* Two ways to know what the app asks for. An app that keeps its strings inline is read from its own
+   page, which is what PRISM and LUCID do. An app that ships a minified bundle cannot be read that way at
+   all - CORTEX has 917KB of it and no inline dictionary - so it can serve the list instead, and the build
+   emits i18n-src.json for exactly this. Measuring a served list is still measuring the app; measuring a
+   hand-maintained declaration would be measuring a file ABOUT the app, which is the difference that
+   produced the 105-key drift on the CORTEX side. */
+const askedSrc = opt('--asked');
+const langsOpt = opt('--langs');
+let offered = null;
+let inline = null;
+if (askedSrc) {
+  const text = /^https?:/.test(askedSrc)
+    ? await (await fetch(askedSrc, { cache: 'no-store' })).text()
+    : fs.readFileSync(askedSrc, 'utf8');
+  const parsed = JSON.parse(text);
+  const list = Array.isArray(parsed) ? parsed : (parsed.keys || []);
+  if (!list.length) { console.error('FAIL: the asked list at ' + askedSrc + ' is empty'); process.exit(1); }
+  inline = { en: Object.fromEntries(list.map((k) => [k, k])) };
+  if (langsOpt) offered = langsOpt.split(/[\s,]+/).filter(Boolean);
+  else {
+    const dir = path.join(app, 'i18n');
+    /* Not every .json in a pack directory is a locale pack: index, notice and origin sit beside them, and
+       counting them as locales reported 927 of 934 strings missing for a file that is not a language. */
+    const NOT_A_PACK = new Set(['index', 'notice', 'origin', 'en']);
+    offered = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json'))
+      .map((f) => f.replace(/\.json$/, '')).filter((c) => !NOT_A_PACK.has(c)).sort() : [];
+  }
+  if (!offered.length) { console.error('FAIL: no offered locales: pass --langs or point the app dir at a pack directory'); process.exit(1); }
+}
 
-const start = html.indexOf('const I18N=');
-if (start < 0) { console.error('FAIL: no inline I18N dictionary'); process.exit(1); }
+const html = askedSrc ? '' : await read('index.html');
+if (!askedSrc) {
+  const wl = /const WL="([^"]+)"/.exec(html);
+  if (!wl) { console.error('FAIL: the page has no WL language list'); process.exit(1); }
+  offered = wl[1].split(' ').filter(Boolean);
+}
+
+const start = askedSrc ? -1 : html.indexOf('const I18N=');
+if (!askedSrc && start < 0) { console.error('FAIL: no inline I18N dictionary'); process.exit(1); }
 let depth = 0, end = -1, inStr = null, esc = false;
-for (let i = html.indexOf('{', start); i < html.length; i++) {
+for (let i = askedSrc ? -1 : html.indexOf('{', start); i >= 0 && i < html.length; i++) {
   const c = html[i];
   if (inStr) { if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (c === inStr) inStr = null; continue; }
   if (c === '"' || c === "'" || c === '`') { inStr = c; continue; }
   if (c === '{') depth++;
   else if (c === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
 }
-if (end < 0) { console.error('FAIL: could not delimit the inline dictionary'); process.exit(1); }
-const inline = new Function('return ' + html.slice(html.indexOf('{', start), end))();
+if (!askedSrc) {
+  if (end < 0) { console.error('FAIL: could not delimit the inline dictionary'); process.exit(1); }
+  inline = new Function('return ' + html.slice(html.indexOf('{', start), end))();
+}
 
 /* The asked list, as the app asks it. */
 const asked = new Map();               // english string -> identifier that asks for it
@@ -131,13 +165,22 @@ for (const e of (QUEUE.queue || [])) {
   PENDING.get(shortCode).add(e.key);
 }
 
+/* Asked strings with no English source. They are a fourth thing: not missing in a locale, not debt, not
+   pending - unshippable, because there is nothing to translate from. Left in `missing` they fail 104
+   locales for one source-side defect and drown every real one; left out silently they are invisible. So
+   they get their own line, their own record and their own ceiling. */
+const noSourcePath = `tools/release/${PRODUCT}-i18n-asked-without-source.json`;
+let NOSOURCE = { keys: [], baseline: 0 };
+try { NOSOURCE = JSON.parse(fs.readFileSync(noSourcePath, 'utf8')); } catch (e) { NOSOURCE = { keys: [], baseline: 0 }; }
+const NOSOURCE_KEYS = new Set((NOSOURCE.keys || []).map((x) => (typeof x === 'string' ? x : x.key)));
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
   let pack;
   try { pack = JSON.parse(await read(`i18n/${code}.json`)); }
   catch (e) { rows.push({ code, error: String(e.message || e), missing: ['<pack unreadable>'], undeclared: [], fallback: [], total: askedKeys.length }); continue; }
-  const missing = askedKeys.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
+  const missing = askedKeys.filter((k) => { if (NOSOURCE_KEYS.has(k)) return false; const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
   /* The three states are enforced on the strings this release fills, which are the ones the sidecar
      records. Every other asked string keeps the rule this gate has always applied, presence, because a
      pack that has carried an English value since it was cut is a different, older question: moving the
@@ -177,7 +220,7 @@ for (const code of offered) {
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
-console.log(`asked strings: ${askedKeys.length} (from ${Object.keys(inline.en).length} identifiers)`);
+console.log(`asked strings: ${askedKeys.length} (from ${Object.keys(inline.en).length} identifiers${askedSrc ? ', served by the app at ' + askedSrc : ''})`);
 console.log(`languages offered: ${offered.length} (2 inline, ${rows.length} file-backed)`);
 for (const [code, missing] of inlineShort) console.log(`  inline ${code}: ${missing.length} identifier(s) short -> ${missing.slice(0, maxReport).join(', ')}`);
 for (const r of rows) {
@@ -222,6 +265,12 @@ const pendingLocales = rows.filter((r) => r.pending.length).length;
    ships (the pack carries them and the app asks for them), and how many are in the queue at all (some
    wait on a string this build does not ask for yet). The ceiling is on the queue, which is the thing a
    person works down; the shipped count is what the release has to say about itself. */
+const noSourceAsked = askedKeys.filter((k) => NOSOURCE_KEYS.has(k));
+console.log(`NO-SOURCE: ${noSourceAsked.length} asked string(s) have no English source and cannot be translated by any route (ceiling ${NOSOURCE.baseline || 0}, and it may only shrink)`);
+if (noSourceAsked.length > Number(NOSOURCE.baseline || 0)) {
+  console.error(`FAIL [i18n served]: ${noSourceAsked.length} asked string(s) have no English source, above the recorded ceiling of ${NOSOURCE.baseline || 0} - a new one has to be added to the English source or declared in ${noSourcePath} on purpose`);
+  process.exit(1);
+}
 const pendingQueued = (QUEUE.queue || []).filter((e) => e.status === 'awaiting-native-check'
   && (!e.product || String(e.product).toLowerCase() === PRODUCT)).length;
 /* Per product, like the queue check: one product's pending cells are not another's ceiling. */

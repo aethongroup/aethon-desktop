@@ -1,0 +1,38 @@
+{
+ "why": "Strings the CORTEX app asks for that have no English source in the pack. They cannot be translated by any route, because there is nothing to translate from: they render English through the fallback, which works but is not a translation. Counted here so they are visible rather than appearing as a per-locale missing string in 104 locales, and the baseline is the ceiling - a new one has to be fixed at the source or declared on purpose.",
+ "product": "CORTEX",
+ "build": "vc361aca",
+ "version": "5.161.0",
+ "measured": "asked list https://cortex-datum.pages.dev/i18n-src.json (934 strings) against the served English pack https://cortex-datum.pages.dev/i18n/en.json (1156 keys), on 2026-12-12",
+ "baseline": 7,
+ "keys": [
+  {
+   "key": "1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "2. Settings > Notifications > Notification access > CORTEX > On, then Allow.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "The privacy policy and the terms of use, in English and Arabic. They open in a new tab.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  },
+  {
+   "key": "Turn on phone notifications - two screens",
+   "note": "asked by the app, absent from the English pack: no source to translate from"
+  }
+ ]
+}
