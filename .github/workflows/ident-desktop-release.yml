@@ -172,27 +172,38 @@ jobs:
           pv=$(node -p "require('./work/package.json').version")
           echo "the payload's own package.json says $pv; this run was asked for ${{ matrix.ver }}"
           if [ "$pv" != "${{ matrix.ver }}" ]; then echo "FAIL: the payload declares $pv and this run was asked for ${{ matrix.ver }} - bump the payload or build the version it declares; this workflow will not relabel it"; exit 1; fi
+          # Which builder builds the payload. The release path uses the one that built the last shipped Windows
+          # payload - ident-v2.2.24, published by sentrix-desk-2216.yml - because that version carries the bounded
+          # read in electron-builder's NSIS template. 25.1.8 reads the per-user Programs path with a fixed 16 KB
+          # copy and a first install on a clean machine faults at System.dll+0x1581 (upstream #9769, fixed in
+          # 26.12.0). The guard below refuses that read by name, which is exactly what this lane hit on run
+          # 48954692453 the first time it got past the missing include: the lane was building its payload with a
+          # builder whose template the release cannot ship. The linux and mac lanes stay on 25.1.8 because NSIS
+          # is the only place this code runs; gate-common/nsis-template-guard.sh records why and what would unify
+          # the fleet.
+          builder=26.18.0
+          if [ "${{ inputs.nsis_binary }}" != "pinned" ]; then
+            builder=25.1.8
+            echo "NSIS binary experiment: builder $builder, measurement only - this run cannot publish"
+          fi
+          echo "electron-builder this run installs: $builder"
+          (cd work && npm install --no-save --no-audit --no-fund "electron-builder@$builder" 2>&1 | tail -2)
+          test -f gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out ($(git rev-parse HEAD)), so the NSIS template is unguarded and this build must not proceed"; exit 1; }
           # The tree's build/installer.nsh includes dform.nsh, which declares the /D form this payload parses.
-          # Nothing in this lane wrote that file, so makensis stopped at the first include and this lane built
-          # no payload at all since the marker landed (run 48951494171: '!include: could not find: "dform.nsh"',
-          # on all three attempts). The value comes from the template this build resolves, not from a version
-          # string: electron-builder 25.1.8 is installed into a scratch folder, its version is asserted, and the
-          # guard classifies that exact file. A form nobody established is not a default to fall back on.
-          # --prefix, not cd: a folder with no package.json makes npm walk up to the repository's own and install
-          # there, which is how run 48953912447 got an empty nsisprobe and a module-not-found instead of a form.
-          rm -rf nsisprobe && mkdir -p nsisprobe
-          npm install --prefix nsisprobe --no-save --no-audit --no-fund --ignore-scripts electron-builder@25.1.8 > nsisprobe-install.log 2>&1 || true
-          tail -20 nsisprobe-install.log
-          test -f nsisprobe/node_modules/electron-builder/package.json || { echo "FAIL: electron-builder did not install into nsisprobe; the log above says why"; exit 1; }
-          EBV=$(node -p "require('./nsisprobe/node_modules/electron-builder/package.json').version")
-          ABL=$(node -p "require('./nsisprobe/node_modules/app-builder-lib/package.json').version")
-          echo "classified against electron-builder $EBV, app-builder-lib $ABL"
-          test "$EBV" = "25.1.8" || { echo "FAIL: the probe installed electron-builder $EBV and the build uses 25.1.8, so the template classified would not be the template used"; exit 1; }
-          TPL=nsisprobe/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+          # Nothing in this lane wrote that file, so makensis stopped at the first include and the lane built no
+          # payload at all since the marker landed (run 48951494171: '!include: could not find: "dform.nsh"', on
+          # all three attempts). The value comes from the template this build resolved, not from a version string,
+          # and a template that carries neither form is a failure here rather than a default somewhere else.
+          TPL=work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
           test -f "$TPL" || { echo "FAIL: no NSIS template at $TPL, so the /D form this payload parses cannot be established"; exit 1; }
-          bash gate-common/nsis-template-guard.sh "$TPL"
+          if [ "$builder" = "26.18.0" ]; then
+            bash gate-common/nsis-template-guard.sh "$TPL"
+          else
+            echo "GUARD SKIPPED on purpose: this run measures electron-builder $builder with a different NSIS binary, and the fixed-size read is the defect being measured. It cannot publish; the experiment step above refuses."
+          fi
           form=$(bash gate-common/nsis-template-guard.sh --classify "$TPL") || { echo "FAIL: the guard could not say which /D form this payload parses, so this payload must not be built with a form nobody established"; exit 1; }
           echo "payload /D form: $form"
+          mkdir -p work/build
           printf 'VIAddVersionKey /LANG=1033 "Comments" "aethon-dform=%s"\r\n' "$form" > work/build/dform.nsh
           cat work/build/dform.nsh
           ok=0
@@ -211,7 +222,7 @@ jobs:
             # DEBUG=electron-builder prints the generated NSIS script into this log. The script is piped
             # to makensis on stdin and never exists as a file on disk, so the build log is the only place
             # it can be kept from - and the System:: call sites that fault are in it.
-            (cd work && DEBUG=electron-builder npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
+            (cd work && DEBUG=electron-builder npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
             rc=$?
             set -e
             if [ "$rc" = "0" ]; then ok=1; break; fi
