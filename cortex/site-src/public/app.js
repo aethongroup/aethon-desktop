@@ -237,7 +237,7 @@
         ${o.map(h=>`<div class="f-line"><button class="f-row" data-id="${h.id}">
           <span class="f-ico">${Me(h.folder?"folder":h.bin?"clip":"file")}</span><span class="f-meta" dir="auto"><b><bdi dir="auto">${un(h.name)}</bdi></b>
           <span class="muted small">${h.folder?"":h.bin?un(h.mime||""):un((h.content||"").slice(0,40))}</span></span>
-        </button><button class="ghost small f-more" data-more="${h.id}" title="${l("More")}" aria-label="${l("More")}"><span aria-hidden="true">\u22EF</span></button></div>`).join("")||`<p class="muted pad">${l("Empty folder.")}</p>`}
+        </button><button class="ghost small f-more" data-more="${h.id}" title="${l("More actions")}" aria-label="${l("More actions")}"><span aria-hidden="true">\u22EF</span></button></div>`).join("")||`<p class="muted pad">${l("Empty folder.")}</p>`}
       </div>
       <p class="muted small pad">${l("Stored in this browser on this device. Clearing this site's data erases these files; use Download to keep a copy.")}</p>
       ${c()}

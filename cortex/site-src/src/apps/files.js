@@ -103,7 +103,7 @@ export function renderFiles(body, params = {}) {
         ${here.map(f => `<div class="f-line"><button class="f-row" data-id="${f.id}">
           <span class="f-ico">${mark(f.folder ? 'folder' : f.bin ? 'clip' : 'file')}</span><span class="f-meta" dir="auto"><b><bdi dir="auto">${E(f.name)}</bdi></b>
           <span class="muted small">${f.folder ? '' : f.bin ? E(f.mime || '') : E((f.content || '').slice(0, 40))}</span></span>
-        </button><button class="ghost small f-more" data-more="${f.id}" title="${t('More')}" aria-label="${t('More')}"><span aria-hidden="true">⋯</span></button></div>`).join('') || `<p class="muted pad">${t('Empty folder.')}</p>`}
+        </button><button class="ghost small f-more" data-more="${f.id}" title="${t('More actions')}" aria-label="${t('More actions')}"><span aria-hidden="true">⋯</span></button></div>`).join('') || `<p class="muted pad">${t('Empty folder.')}</p>`}
       </div>
       <p class="muted small pad">${t('Stored in this browser on this device. Clearing this site\'s data erases these files; use Download to keep a copy.')}</p>
       ${sheetHTML()}
