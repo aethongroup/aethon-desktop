@@ -120,6 +120,26 @@ focused_app() { # 0 when this app is the activity in front
   return 1
 }
 
+# frame_has_content <png> -> 0 when the frame has range in it, 1 when it is one flat colour, 2 when the
+# range could not be read. The name says what 0 means, because the first version of this was called
+# frame_is_blank and returned 0 for "has content", and every caller read it as its own name. On run
+# 48921517012 that inverted verdict passed a frame that is one flat colour (luma 26 everywhere) as content,
+# and on 48916554118 it failed a frame full of content as blank. The name is the fix.
+frame_has_content() { # <png>
+  local out
+  out=$(ffmpeg -v error -i "$1" -vf "signalstats,metadata=print:file=-" -f null - 2>/dev/null || true)
+  local ymin ymax
+  ymin=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMIN=\([0-9]*\).*/\1/p' | head -1)
+  ymax=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMAX=\([0-9]*\).*/\1/p' | head -1)
+  if [ -z "$ymin" ] || [ -z "$ymax" ]; then return 2; fi
+  [ $((ymax - ymin)) -ge 24 ] && return 0
+  return 1
+}
+# A screenshot photographs whatever is on the glass, and on run 48916554118 the first sample was the
+# Android launcher - the search bar, the icons, the clock - while the app's own log said it had painted. The
+# verdict that followed ("blank for 3036 ms") was a verdict about the launcher, not about CORTEX. So no
+# sample is taken or judged without first reading which window has focus, and a sample whose focus is not
+# this app is a failure that says so rather than a picture of something else.
 # --self-test: every refusal above, fired on a planted input, and one good input that must stay green.
 if [ "$SELFTEST" = 1 ]; then
   ST=0
@@ -156,8 +176,22 @@ I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
   if [ -z "$(judge_focus "mCurrentFocus=Window{1 u0 $PKG/$PKG.MainActivity}")" ]; then echo "PASS self-test: our own activity in front passes"; else echo "SELF-TEST FAIL: our own activity was refused"; ST=1; fi
   want_focus "the launcher in front is refused" "mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/com.android.launcher3.Launcher}" "not this app"
   want_focus "an unreadable window list is refused" "<window list unreadable>" "could not be read"
+  # The frame verdict's direction, on two planted pictures: one flat colour and one with range in it. The
+  # bug this guards against is the function's own name disagreeing with its exit code.
+  if command -v ffmpeg >/dev/null; then
+    tmp=$(mktemp -d)
+    ffmpeg -v error -f lavfi -i color=c=black:s=64x64 -frames:v 1 "$tmp/flat.png" 2>/dev/null
+    ffmpeg -v error -f lavfi -i "testsrc=s=64x64" -frames:v 1 "$tmp/busy.png" 2>/dev/null
+    frame_has_content "$tmp/flat.png"; r=$?
+    if [ "$r" -eq 1 ]; then echo "PASS self-test: a frame of one colour is blank (exit 1)"; else echo "SELF-TEST FAIL: a flat frame returned $r, and 1 is the only answer that means blank"; ST=1; fi
+    frame_has_content "$tmp/busy.png"; r=$?
+    if [ "$r" -eq 0 ]; then echo "PASS self-test: a frame with content passes (exit 0)"; else echo "SELF-TEST FAIL: a frame with content returned $r"; ST=1; fi
+    rm -rf "$tmp"
+  else
+    echo "COULD-NOT-RUN: no ffmpeg, so the frame verdict's direction was not proven in this run"
+  fi
   echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
-  echo "self-test: 12 planted states, each refused for its own reason, and the good ones stay green"
+  echo "self-test: 14 planted states, each refused for its own reason, and the good ones stay green"
   exit 0
 fi
 
@@ -168,21 +202,6 @@ echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256s
 
 # A frame with no content in it is a blank app: measure it rather than eyeball it. ffmpeg's signalstats
 # reports the luma range of the frame; a flat screen has none.
-frame_is_blank() { # <png> -> 0 when the frame has range in it
-  local out
-  out=$(ffmpeg -v error -i "$1" -vf "signalstats,metadata=print:file=-" -f null - 2>/dev/null || true)
-  local ymin ymax
-  ymin=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMIN=\([0-9]*\).*/\1/p' | head -1)
-  ymax=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMAX=\([0-9]*\).*/\1/p' | head -1)
-  if [ -z "$ymin" ] || [ -z "$ymax" ]; then return 2; fi
-  [ $((ymax - ymin)) -ge 24 ] && return 0
-  return 1
-}
-# A screenshot photographs whatever is on the glass, and on run 48916554118 the first sample was the
-# Android launcher - the search bar, the icons, the clock - while the app's own log said it had painted. The
-# verdict that followed ("blank for 3036 ms") was a verdict about the launcher, not about CORTEX. So no
-# sample is taken or judged without first reading which window has focus, and a sample whose focus is not
-# this app is a failure that says so rather than a picture of something else.
 capture() { # <label>
   local label=$1 f="ev/cortex-$1.png"
   if ! focused_app; then
@@ -192,7 +211,7 @@ capture() { # <label>
   echo "    $label: focus=$FOCUS_NOW | resumed=$RESUMED_NOW"
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "$label: the frame could not be captured"; return 1; fi
-  frame_is_blank "$f"; local rc=$?
+  frame_has_content "$f"; local rc=$?
   case $rc in
     0) echo "PASS: $label frame saved, $(stat -c%s "$f") bytes, and it has content in it" ;;
     1) fail "$label: the frame is flat - one colour across the screen, so the app is blank whatever the log says" ;;
@@ -246,13 +265,17 @@ for i in $(seq 1 15); do
   fi
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "first: sample $i could not be captured"; break; fi
-  if frame_is_blank "$f"; then
-    BLANK_FRAMES=$((BLANK_FRAMES+1))
-  else
+  frame_has_content "$f"; local rc=$?
+  if [ "$rc" -eq 0 ]; then
     GOT=yes
     MS=$(( ($(date +%s%N) - T0) / 1000000 ))
     echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
     echo "    $f ($(stat -c%s "$f") bytes)"
+    break
+  elif [ "$rc" -eq 1 ]; then
+    BLANK_FRAMES=$((BLANK_FRAMES+1))
+  else
+    fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
     break
   fi
   sleep 0.4
