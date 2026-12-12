@@ -106,6 +106,8 @@ jobs:
           test -f forge-desk-src/package.json || { echo "forge-desk-src is missing from this checkout"; exit 1; }
           mkdir -p work out
           cp -r forge-desk-src/. work/
+          # The one shared updater log, beside main.js in the package.
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           # The uninstall cleanup is shared: one file under tools/release/nsis that every
           # product's build/installer.nsh includes, so the fix lands once and not per product.
           test -f tools/release/nsis/uninstall-cleanup.nsh || { echo 'the shared uninstall cleanup is missing from this checkout'; exit 1; }

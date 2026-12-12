@@ -96,6 +96,7 @@ jobs:
           # code is the repo's, so take it from the checkout at the commit this build runs on: a payload
           # that predates a main.js change would otherwise ship that older main.js, and the readback
           # below would call it correct because it compares against the payload's own manifest.
+          cp "$GITHUB_WORKSPACE/tools/desktop/shell/updatelog.cjs" "work/updatelog.cjs"
           for f in main.js preload.js app/ota.js app/sw.js; do
             mkdir -p "work/$(dirname "$f")"
             cp "$GITHUB_WORKSPACE/prism/desk-src/$f" "work/$f"

@@ -370,12 +370,10 @@ const UPDATE_PRODUCT = 'prism';
    step below writes a line here as well as to the console. Added 2026-12-12: the self-update proof
    could not measure PRISM at all - the installed archive mentioned update.log zero times - so a real
    update on someone's machine left no trace to read. */
-const UPDATE_LOG = path.join(app.getPath('userData'), 'update.log');
-function ulog(m) {
-  const line = new Date().toISOString() + ' ' + m;
-  try { console.log('[update] ' + m); } catch (e) {}
-  try { fs.appendFileSync(UPDATE_LOG, line + '\n'); } catch (e) { /* a read-only profile still gets the update; it just cannot record it */ }
-}
+const { createUpdateLog } = require('./updatelog.cjs');
+const prismLog = createUpdateLog({ app, product: 'PRISM' });
+const UPDATE_LOG = prismLog.file();
+function ulog(m) { prismLog.write(m); }
 
 function updateOs() {
   if (process.platform === 'win32') return 'windows';

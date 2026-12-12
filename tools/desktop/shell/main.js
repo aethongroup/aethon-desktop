@@ -466,12 +466,13 @@ async function applyUpdate(entry) {
 /* The updater's own record. A packaged Windows app has no stdout anyone can read, and "it did not
    update" without a reason is the state this whole path exists to end: every step below writes a line
    here as well as to the console, so a machine that did not update can say which step it stopped at. */
-const UPDATE_LOG = path.join(app.getPath('userData'), 'update.log');
-function ulog(m) {
-  const line = new Date().toISOString() + ' ' + m;
-  console.log('[update] ' + m);
-  try { fs.appendFileSync(UPDATE_LOG, line + '\n'); } catch (e) {}
-}
+// One implementation, shared with every product shell that does not use this template:
+// tools/desktop/shell/updatelog.cjs. Each shell used to grow its own, and four products could not say
+// what they did during a real update because theirs wrote nothing.
+const { createUpdateLog } = require('./updatelog.cjs');
+const updateLog = createUpdateLog({ app, product: PRODUCT });
+const UPDATE_LOG = updateLog.file();
+function ulog(m) { updateLog.write(m); }
 
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
 function dismissedVersion() {

@@ -215,6 +215,9 @@ jobs:
         run: |
           set -e
           SRC=prism/desk-src
+          # The one shared updater log, placed beside main.js so the package carries the same
+          # implementation every product carries instead of its own.
+          cp tools/desktop/shell/updatelog.cjs "$SRC/updatelog.cjs"
           rm -rf "$SRC/app" && mkdir -p "$SRC/app" && cp -a /tmp/payload-web/. "$SRC/app/"
           test -f "$SRC/app/index.html" || { echo "FAIL: staged app has no index.html"; exit 1; }
           # The packaged shell is the repo file or the build stops here.

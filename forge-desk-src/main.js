@@ -150,11 +150,9 @@ const UPDATE_PRODUCT = 'forge';
    2026-12-12 with PRISM's: the self-update proof could not measure a product whose shell keeps no log.
    Press route for this product: in-app card, so the proof must drive the renderer and click the control
    by its label - there is no native dialog to press ENTER on. */
-function forgeUpdateLog(m) {
-  const line = new Date().toISOString() + ' ' + m;
-  try { console.log('[update] ' + m); } catch (e) {}
-  try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), line + '\n'); } catch (e) {}
-}
+const { createUpdateLog } = require('./updatelog.cjs');
+const forgeLog = createUpdateLog({ app, product: 'FORGE' });
+function forgeUpdateLog(m) { forgeLog.write(m); }
 
 function updateOs() {
   if (process.platform === 'win32') return 'windows';
