@@ -253,7 +253,7 @@ window.LUCIDTR['tg-TJ'] = {
   "Run this project in a sandbox? It cannot read your files or reach the network.": "Ин лоиҳаро дар қуттии қум иҷро кунед? Он файлҳои шуморо хонда наметавонад ё ба шабака дастрасӣ пайдо карда наметавонад.",
   "Cancelled. Nothing ran.": "Бекор карда шуд. Ҳеҷ чиз давида нашуд.",
   "Could not read the project.": "Лоиҳаро хонда натавонистам.",
-  "The project is empty. Open Code Canvas and write something first.": "The project is empty. Open Code Canvas and write something first.",
+  "The project is empty. Open Code Canvas and write something first.": "Лоиҳа холӣ аст. Code Canvas-ро кушоед ва аввал чизе нависед.",
   "Running in the sandbox. Output appears below; Stop is next to the input.": "Давидан дар қуттии қум. Натиҷа дар зер пайдо мешавад; Истгоҳ дар паҳлӯи вуруд аст.",
   "Stopped.": "Истед.",
   "Undo": "Бекор кардан",

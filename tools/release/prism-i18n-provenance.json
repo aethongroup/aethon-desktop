@@ -957,6 +957,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "az": {
@@ -1941,6 +1962,20 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can't look at the publication.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "bg": {
@@ -2433,6 +2468,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "bn": {
@@ -2906,6 +2955,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "bs": {
@@ -3846,6 +3916,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ceb": {
@@ -5056,6 +5147,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "cy": {
@@ -5539,6 +5651,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "da": {
@@ -6170,6 +6303,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "de": {
@@ -7181,6 +7335,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "en": {
@@ -7859,6 +8034,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "es": {
@@ -8827,6 +9023,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "eu": {
@@ -9432,6 +9642,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "fa": {
@@ -9907,6 +10131,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can’t wait for the day.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "fi": {
@@ -10367,6 +10612,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "fr": {
@@ -11789,6 +12048,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"How to Drink a Beer\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "gl": {
@@ -12261,6 +12541,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "gu": {
@@ -12727,6 +13028,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ha": {
@@ -13198,6 +13513,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "haw": {
@@ -14385,6 +14721,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "hi": {
@@ -14850,6 +15207,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "hr": {
@@ -15315,6 +15693,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ht": {
@@ -15783,6 +16182,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "hu": {
@@ -16250,6 +16670,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "hy": {
@@ -17197,6 +17631,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ig": {
@@ -17846,6 +18301,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "index": {
@@ -18338,6 +18814,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "it": {
@@ -19302,6 +19799,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ka": {
@@ -19813,6 +20331,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "kk": {
@@ -20299,6 +20838,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Then they gave us the\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "km": {
@@ -20803,6 +21363,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"No repairs can be found.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "kn": {
@@ -21276,6 +21857,20 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"It is up to date.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ko": {
@@ -21757,6 +22352,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ku": {
@@ -22459,6 +23075,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ky": {
@@ -23153,6 +23790,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "la": {
@@ -23802,6 +24460,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "lb": {
@@ -24267,6 +24946,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "lo": {
@@ -24790,6 +25490,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "lt": {
@@ -25255,6 +25976,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "lv": {
@@ -25721,6 +26463,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "mg": {
@@ -26170,6 +26933,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "mk": {
@@ -26639,6 +27423,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ml": {
@@ -27119,6 +27924,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "mn": {
@@ -27618,6 +28444,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "mr": {
@@ -28084,6 +28931,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ms": {
@@ -28553,6 +29421,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "mt": {
@@ -29225,6 +30114,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "my": {
@@ -29726,6 +30636,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ne": {
@@ -30220,6 +31151,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"The house was completely empty.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "nl": {
@@ -30671,6 +31623,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "no": {
@@ -32318,6 +33291,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "pl": {
@@ -32779,6 +33773,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ps": {
@@ -33263,6 +34278,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Do not be prepared for apps.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "pt": {
@@ -33735,6 +34771,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ro": {
@@ -34203,6 +35260,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ru": {
@@ -34672,6 +35750,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "rw": {
@@ -35836,6 +36928,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "si": {
@@ -36329,6 +37442,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sk": {
@@ -36796,6 +37930,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sl": {
@@ -38958,6 +40113,13 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sq": {
@@ -39417,6 +40579,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sr": {
@@ -39921,6 +41104,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sv": {
@@ -40538,6 +41742,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "sw": {
@@ -41001,6 +42226,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ta": {
@@ -41496,6 +42735,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "te": {
@@ -42088,6 +43348,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "tg": {
@@ -42664,6 +43945,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "th": {
@@ -43133,6 +44435,20 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "tl": {
@@ -44436,6 +45752,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "uk": {
@@ -44905,6 +46242,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "ur": {
@@ -45374,6 +46732,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "uz": {
@@ -46317,6 +47696,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "xh": {
@@ -46788,6 +48188,27 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You may not be able to install a review.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "yi": {
@@ -47772,6 +49193,27 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  },
  "zh-CN": {
@@ -49197,6 +50639,165 @@
    "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You can't review the review.\"",
    "route": "roundtrip-drift",
    "source": "fallback"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "ar": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "jv": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "nb": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "tk": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "ug": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  }
+ },
+ "zh": {
+  "No project open. Start one in Code Canvas.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "at": "2026-12-12",
+   "model": "m2m100",
+   "reason": "the machine translation this cell already carried, with the product name put back in Latin script by hand after the name had been translated or transliterated",
+   "route": "name-restore",
+   "source": "machine"
   }
  }
 }
