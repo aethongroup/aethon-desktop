@@ -2459,6 +2459,7 @@ NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1
 NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
 NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
 echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
+CTRL_TAP_OK=0
 if [ "${SESSION:-0}" != "1" ]; then
   row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page is signed out, so there is no nav bar to tap and whether a synthetic tap reaches this WebView is not measured here"
 elif [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
@@ -2466,6 +2467,7 @@ elif [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
   sleep 5
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log2.txt 2>/dev/null || true
   if grep -q "probe=click tag=" /tmp/almahdy-nav-log2.txt; then
+    CTRL_TAP_OK=1
     row PASS "$(inp "control tap log:read")" "a synthetic tap reaches the page: tapping the nav button logged $(grep -o 'probe=click tag=.*' /tmp/almahdy-nav-log2.txt | tail -1)"
   else
     row COULD-NOT-MEASURE "$(inp "control tap log:read")" "a synthetic tap on a known-good nav button logged no click either, so no tap reaches this WebView and every camera row that depends on a tap is a fact about this box, not about the app. Nothing about the camera's tap is judged in this run."
@@ -2608,6 +2610,14 @@ else
   # prints only when none of them went red, so "a camera app opened" cannot sit beside "no camera app
   # opened" in one run.
   CAM_RED=0
+  # Run 48966042522 tapped nothing that reached the WebView - its control tap came back
+  # could-not-measure - and the camera rows still printed FAIL, which is the one thing this
+  # gate may not do: blame the app for an input the box never delivered. When taps do not
+  # reach the page, the camera is not judged.
+  if [ "${CTRL_TAP_OK:-0}" != "1" ]; then
+    row COULD-NOT-MEASURE "$(inp "camera log:refused")" "the control tap proved no tap reaches this WebView on this box, so nothing about the camera's tap is judged in this run"
+  fi
+  if [ "${CTRL_TAP_OK:-0}" = "1" ]; then
   # Judged from the wrapper's own lines first: they are the app's evidence, and a
   # focus sample can miss a camera window that was open. In run 48959926167 the app
   # logged a launch and a returned photo while the one focus read said "still in
@@ -2643,6 +2653,7 @@ else
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
   if [ "$CAM_RED" = "0" ]; then
     row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
+  fi
   fi
   adb shell input keyevent KEYCODE_CAMERA || true
   sleep 3
