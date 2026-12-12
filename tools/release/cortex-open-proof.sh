@@ -1,0 +1,219 @@
+#!/bin/bash
+# Install the CORTEX APK and prove what a person sees when it opens.
+#
+# His rule, and the reason this file exists: nothing reaches him until it has been run on the thing it will
+# run on. A build that is signed, gated and read back correctly has still never been installed.
+#
+# What is asserted, and where the evidence comes from:
+#
+#   the page painted        the page's own signal, "page signalled its first painted frame", which the
+#                           wrapper logs when the page tells it - not a clock and not a guess
+#   the page is what shows  "page shown, opening removed" and the URL the WebView committed, which must be
+#                           the app's own index.html and not an error page or a fallback
+#   the glass has content   a screenshot, measured: a flat frame (one colour) is a blank app whatever the
+#                           log says
+#   nothing in the shade    dumpsys notification for the package while it is backgrounded
+#   no service of its own   dumpsys activity services for the package, with chromium's and androidx's
+#                           named as exempt rather than silently dropped
+#   it comes back           the same pid after leaving and returning, so it returned rather than restarted
+#   the console is live     a control launch with --ez aethon_console_probe true, which makes the wrapper
+#                           call console.log inside the page; without that control "the page printed
+#                           nothing" would be indistinguishable from a wrapper that swallows the console
+#
+# The release WebView exposes no devtools socket - CORTEX has no webdebug extra and the read-back step
+# refuses a debuggable APK - so this gate reads the page through the signals the page and the wrapper
+# already emit, and never through the accessibility tree, which sees one WebView node with no text.
+set -uo pipefail
+PKG=com.aethon.omniverse
+ACT="$PKG/.MainActivity"
+TAG=CORTEX
+mkdir -p ev
+FAILS=0
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+note() { echo "  $*"; }
+
+SELFTEST=0
+[ "${1:-}" = "--self-test" ] && SELFTEST=1
+
+# judge_launch <logcat text> - one line per thing wrong with a launch, and nothing when it is right.
+judge_launch() {
+  local log="$1"
+  case "$log" in
+    *"FATAL EXCEPTION"*) echo "FAIL: the app crashed on launch" ;;
+  esac
+  case "$log" in
+    *"page never signalled a paint"*) echo "FAIL: the wrapper gave up waiting for the page" ;;
+  esac
+  case "$log" in
+    *"page signalled its first painted frame"*) : ;;
+    *) echo "FAIL: the page never signalled its first painted frame" ;;
+  esac
+  case "$log" in
+    *"page shown, opening removed"*) : ;;
+    *) echo "FAIL: the opening was never removed, so the page is not what is on the glass" ;;
+  esac
+  case "$log" in
+    *"loaded=https://appassets.androidplatform.net/index.html"*) : ;;
+    *) echo "FAIL: the WebView did not commit the app's own index.html" ;;
+  esac
+  return 0
+}
+
+# judge_shade <dumpsys notification> - a notification of this app in the shade is a failure.
+judge_shade() {
+  local d="$1"
+  if printf '%s' "$d" | grep -q "pkg=$PKG"; then
+    echo "FAIL: a notification of $PKG is in the shade while the app is backgrounded"
+  fi
+  return 0
+}
+
+# judge_services <dumpsys activity services> - a service of this app's own is a failure; chromium's and
+# androidx's are the WebView's and are named here rather than dropped quietly.
+judge_services() {
+  local d="$1" ours
+  ours=$(printf '%s' "$d" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
+  if [ -n "$ours" ]; then
+    echo "FAIL: the app registers a service of its own while backgrounded:"
+    printf '%s\n' "$ours" | sed 's/^/      /'
+  fi
+  return 0
+}
+
+# --self-test: every refusal above, fired on a planted input, and one good input that must stay green.
+if [ "$SELFTEST" = 1 ]; then
+  ST=0
+  want_launch() { # <label> <log> <needle>
+    local got; got=$(judge_launch "$2")
+    case "$got" in
+      *"$3"*) echo "PASS self-test: $1" ;;
+      *) echo "SELF-TEST FAIL: $1 - expected '$3', got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1 ;;
+    esac
+  }
+  want_shade() { local got; got=$(judge_shade "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '$(printf '%s' "$got" | tr '\n' ' ')'"; ST=1;; esac; }
+  want_svc() { local got; got=$(judge_services "$2"); case "$got" in *"$3"*) echo "PASS self-test: $1";; *) echo "SELF-TEST FAIL: $1 - got '$(printf '%s' "$got" | tr '\n' ' ')'"; ST=1;; esac; }
+  GOOD="I/CORTEX: loaded=https://appassets.androidplatform.net/index.html
+I/CORTEX: pagepaint ms=812 wall=1699999999
+I/CORTEX: page signalled its first painted frame
+I/CORTEX: page shown, opening removed path=pagepaint"
+  if [ -z "$(judge_launch "$GOOD")" ]; then echo "PASS self-test: a launch that painted the page passes"; else
+    echo "SELF-TEST FAIL: a good launch was refused: $(judge_launch "$GOOD")"; ST=1; fi
+  want_launch "a crash is refused"          "$GOOD
+E/AndroidRuntime: FATAL EXCEPTION: main"   "crashed on launch"
+  want_launch "a wrapper that gave up is refused" "$GOOD
+I/CORTEX: page never signalled a paint, opening removed after 8 s" "gave up waiting"
+  want_launch "a page that never painted is refused" "I/CORTEX: loaded=https://appassets.androidplatform.net/index.html" "never signalled its first painted frame"
+  want_launch "an opening left up is refused" "I/CORTEX: loaded=https://appassets.androidplatform.net/index.html
+I/CORTEX: page signalled its first painted frame" "opening was never removed"
+  want_launch "another page is refused"     "I/CORTEX: loaded=https://example.invalid/
+I/CORTEX: page signalled its first painted frame
+I/CORTEX: page shown, opening removed" "did not commit the app's own index.html"
+  if [ -z "$(judge_shade 'NotificationRecord(0x1: pkg=com.android.systemui)')" ]; then echo "PASS self-test: another app's notification is not this app's"; else echo "SELF-TEST FAIL: a system notification was counted"; ST=1; fi
+  want_shade "our own notification is refused" "NotificationRecord(0x2: pkg=$PKG user=0)" "is in the shade"
+  if [ -z "$(judge_services "ServiceRecord{1 u0 $PKG/org.chromium.content.app.SandboxedProcessService0}")" ]; then echo "PASS self-test: chromium's service is exempt and named as exempt"; else echo "SELF-TEST FAIL: chromium's service was counted as the app's"; ST=1; fi
+  want_svc "a service of the app's own is refused" "ServiceRecord{2 u0 $PKG/.KeepAlive}" "registers a service of its own"
+  echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
+  echo "self-test: 10 planted states, each refused for its own reason, and the good ones stay green"
+  exit 0
+fi
+
+APK="${APK:-}"
+if [ -z "$APK" ]; then echo "FAIL: APK is not set - the build step names the file this proof installs, and this proof installs no other"; exit 1; fi
+test -s "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
+echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1))"
+
+# A frame with no content in it is a blank app: measure it rather than eyeball it. ffmpeg's signalstats
+# reports the luma range of the frame; a flat screen has none.
+frame_is_blank() { # <png> -> 0 when the frame has range in it
+  local out
+  out=$(ffmpeg -v error -i "$1" -vf "signalstats,metadata=print:file=-" -f null - 2>/dev/null || true)
+  local ymin ymax
+  ymin=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMIN=\([0-9]*\).*/\1/p' | head -1)
+  ymax=$(printf '%s' "$out" | sed -n 's/.*lavfi.signalstats.YMAX=\([0-9]*\).*/\1/p' | head -1)
+  if [ -z "$ymin" ] || [ -z "$ymax" ]; then return 2; fi
+  [ $((ymax - ymin)) -ge 24 ] && return 0
+  return 1
+}
+capture() { # <label>
+  local label=$1 f="ev/cortex-$1.png"
+  adb exec-out screencap -p > "$f" 2>/dev/null
+  if [ ! -s "$f" ]; then fail "$label: the frame could not be captured"; return 1; fi
+  frame_is_blank "$f"; local rc=$?
+  case $rc in
+    0) echo "PASS: $label frame saved, $(stat -c%s "$f") bytes, and it has content in it" ;;
+    1) fail "$label: the frame is flat - one colour across the screen, so the app is blank whatever the log says" ;;
+    *) fail "$label: the frame's luma range could not be read, so whether it is blank was not measured" ;;
+  esac
+  echo "    $f"
+}
+
+echo "--- the app is not already installed, and a first launch paints the page"
+adb uninstall "$PKG" > ev/uninstall.txt 2>&1 || true
+if [ -n "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+  fail "the package is still installed, so the launch after this would not be a first launch"
+fi
+adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; fail "the APK would not install"; }
+grep -q "Success" ev/install.txt || { cat ev/install.txt; fail "adb install did not report Success"; }
+[ "$FAILS" -eq 0 ] || { echo; echo "FAILED: $FAILS row(s) went red before the app was opened"; exit 1; }
+
+adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1
+adb shell settings put system user_rotation 0 >/dev/null 2>&1
+adb shell wm size reset >/dev/null 2>&1
+adb logcat -c >/dev/null 2>&1
+adb shell am start -W -n "$ACT" > ev/start.txt 2>&1 || fail "the launcher could not start $ACT"
+# The page's own signal, waited for rather than slept through.
+for i in $(seq 1 30); do
+  adb logcat -d -s ${TAG}:I > ev/launch.logcat.txt 2>/dev/null || true
+  grep -q "page shown, opening removed" ev/launch.logcat.txt && break
+  sleep 1
+done
+LAUNCH=$(cat ev/launch.logcat.txt 2>/dev/null || true)
+J=$(judge_launch "$LAUNCH")
+if [ -n "$J" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$J"; else
+  echo "PASS: the page signalled its first painted frame, the opening was removed, and the WebView committed the app's own index.html"
+fi
+grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed 's/^/    /' | head -6
+capture first
+
+echo "--- backgrounded: nothing in the shade and no service of its own"
+PID0=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+sleep 4
+adb shell dumpsys notification --noredact > ev/notification.txt 2>/dev/null || true
+adb shell dumpsys activity services "$PKG" > ev/services.txt 2>/dev/null || true
+S=$(judge_shade "$(cat ev/notification.txt)"); [ -z "$S" ] || fail "${S#FAIL: }"
+[ -n "$S" ] || echo "PASS: no notification of $PKG is in the shade while it is backgrounded"
+V=$(judge_services "$(cat ev/services.txt)"); if [ -n "$V" ]; then while read -r l; do [ -n "$l" ] && fail "${l#FAIL: }"; done <<< "$V"; else
+  echo "PASS: no service of $PKG's own is registered while it is backgrounded (chromium's and androidx's are the WebView's, and are exempt by name)"
+fi
+grep -m1 "notification suppressed" ev/launch.logcat.txt | sed 's/^/    /' || true
+
+echo "--- returned: the same process, still the same page"
+adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not be brought back"
+sleep 3
+PID1=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$PID1" ]; then fail "the app is not running after being brought back"
+elif [ -n "$PID0" ] && [ "$PID1" != "$PID0" ]; then fail "the app came back as a new process ($PID0 -> $PID1), so it restarted rather than returned"
+else echo "PASS: the app came back in the same process (pid $PID1)"; fi
+adb logcat -d -s ${TAG}:I > ev/return.logcat.txt 2>/dev/null || true
+if grep -q "page never signalled a paint" ev/return.logcat.txt; then fail "after returning the wrapper gave up waiting for the page"; fi
+capture returned
+
+echo "--- the console is live: a line the page prints reaches this log"
+adb logcat -c >/dev/null 2>&1
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true > ev/console-start.txt 2>&1 || fail "the control launch did not start"
+for i in $(seq 1 20); do
+  adb logcat -d -s ${TAG}:I > ev/console.logcat.txt 2>/dev/null || true
+  grep -q "console console-gate probe" ev/console.logcat.txt && break
+  sleep 1
+done
+if grep -q "console console-gate probe" ev/console.logcat.txt; then
+  echo "PASS: a console line from the page's own JS context reached logcat, so this log is a live channel from the page"
+else
+  fail "the console control did not reach logcat, so nothing this gate reads from the page's console can be trusted"
+fi
+
+echo
+if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
+echo "PASS: installed, painted, backgrounded with nothing of its own, returned in the same process, and the console is a live channel from the page"

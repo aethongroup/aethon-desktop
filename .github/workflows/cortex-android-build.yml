@@ -472,6 +472,32 @@ jobs:
           echo "the APK this run built: $APK"
           bash tools/release/check-signer.sh "$APK" "$EXPECT"
 
+      # His rule: nothing reaches him until it has been run on the thing it will run on. A build that is
+      # signed, gated and read back correctly has still never been installed, so this is the last thing
+      # between the APK and a release. Same shape as Al-Hayat's: install the artifact this run built,
+      # open it, and assert what is on the glass - the page's own first-paint signal, the opening gone,
+      # the app's own index.html committed, a frame with content in it, nothing in the shade, no service
+      # of its own, the same process after leaving and returning, and a control that proves the page's
+      # console is a live channel rather than a swallowed one.
+      - name: Install, open, and prove what is on the glass
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        env:
+          # Named by the build step, never discovered: a glob or a "newest APK" search here would find
+          # whatever else is in the checkout and report a verdict about that file instead of this build.
+          APK: ${{ env.APK }}
+        with:
+          script: bash tools/release/cortex-open-proof.sh
+          target: default
+          memory: '4096'
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-open-proof-${{ inputs.edition }}
+          path: ev/
+          if-no-files-found: warn
+
       - name: Publish the release, when this build was asked to
         # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift
         # job asks for it, so a package that matches the live site becomes a release instead of an artifact

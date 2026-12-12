@@ -53,6 +53,12 @@ the phone. The fallback order is deliberate and the gate above proves which key 
 
 ## What follows from it
 
+- **The certificate subject says Sentrix, and it stays that way.** Six products carry
+  `CN=Sentrix, O=Aethon Group, C=EG`, CORTEX among them (CORTEX's signer row printed it on 12 Dec when it
+  ran for the first time: "signer: CN=Sentrix, O=Aethon Group, C=EG"). The CN names the certificate that
+  the installed apps already trust, not the company as it is filed today. Changing it to match a newer
+  company name would give every app in the field a different key, and Android installs an update only when
+  the key matches: the update would be refused and the installed app would stay. Leave the subject alone.
 - **The blast radius of `FORGE_KEYSTORE_B64` is six products, not one** (EON, PRISM, FORGE, CORTEX, SENTRIX, IDENT - measured, not inferred). It is the most valuable
   secret in the organisation: the one with the shortest rotation window, and the one whose loss has to
   be written down before it happens rather than discovered afterwards.
