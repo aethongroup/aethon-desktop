@@ -149,7 +149,19 @@ jobs:
           printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
+          # Read it back before three minutes of building. On 12 Dec run 48934918129 the write above put
+          # process.env.VER into work/package.json, and VER was empty because the constant it came from had
+          # been deleted that hour; JSON.stringify drops an undefined key, so the packaged package.json had
+          # no version at all and electron-builder died with "Please specify 'version' in the package.json"
+          # on both legs. The guard at the top of this job could not see it: it compares the tree before the
+          # build, and this is the build's own file. A write with no read-back is a write nobody checked.
+          test -n "${VER:-}" || { echo "FAIL: VER is empty in this step, so the packaged version would be absent rather than wrong"; exit 1; }
+          PKG_VER=$(python3 -c "import json;print(json.load(open('work/package.json')).get('version') or '')")
+          test -n "$PKG_VER" || { echo "FAIL: work/package.json carries no version after the write, so electron-builder would be asked to package a nameless build"; exit 1; }
+          test "$PKG_VER" = "$VER" || { echo "FAIL: work/package.json says $PKG_VER and this run derived $VER"; exit 1; }
+          echo "packaged version reads back as $PKG_VER, which is the version this run derived"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json written for '+v)"
+
           # Windows only: 25.1.8 carries a fixed-size read of the per-user Programs path in
           # templates/nsis/multiUser.nsh, which only a first install reaches, and what it does is die at
           # 0xC0000005 in System.dll+0x1581 before the app is written. Upstream fixed it in 26.12.0. The
@@ -193,6 +205,15 @@ jobs:
           GOT=$(sha256sum "$PAGE" | cut -d' ' -f1)
           echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP, from $PAGE)"
           test "$GOT" = "$SHELL_SHA" || { echo "FAIL: the package does not carry the page that was fetched"; exit 1; }
+          # The same question about the version, asked of the artifact rather than the build directory: a
+          # packaged app that names a different version than its installer is the "surfaces disagree" defect
+          # inside one download. Read from the extracted package, not from work/app, because work/app is what
+          # the build was told and the package is what a user gets.
+          PAPP=$(dirname "$PAGE")/version.json
+          test -f "$PAPP" || { echo "FAIL: the packaged app carries no version.json at $PAPP, so the download cannot say which version it is"; exit 1; }
+          PVER=$(python3 -c "import json;print(json.load(open('$PAPP')).get('version') or '')")
+          test "$PVER" = "$VER" || { echo "FAIL: the packaged app names version '$PVER' and this run derived $VER"; exit 1; }
+          echo "the packaged app names version $PVER, which is what this run derived and what its installer is called"
           case "${{ matrix.name }}" in
             win) cp work/dist/*.exe out/ ;;
             linux) cp work/dist/*.AppImage out/; cp work/dist/*.deb out/ ;;
