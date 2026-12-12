@@ -280,12 +280,20 @@ capture() {  # $1 = label ; empty capture is a failure
 
 # Case 1: a genuinely fresh install on the emulator's own screen, portrait.
 #
-# The door - the app's front page with its name, its promise, the centre's licence and one button -
-# appears on the very first launch only. On run 48901728685 the closed case had already opened the app,
-# so the case labelled "first launch" was really a second one and the door was never exercised: the
-# proof reported the app he asked for and never looked at the one he might not have. Uninstalling and
-# reinstalling here makes the label true.
-echo "--- fresh install: the door on the first launch, and into the document through it"
+# What a cold first launch must do: go straight into the shared document. That is what he asked for
+# («عايز ادخل ع طول في البرنامج مش لسه هكتب بيانات»), and it is what the page's boot does - it takes
+# the one server named in the page, generates a guest name when nothing is stored, and joins.
+#
+# The screen with the app's name, its promise, the licence and one button is NOT a front page: it is
+# the join-failure branch. Until 2.7.4 the boot lost its race with the app's own server on a cold start
+# and that failure screen appeared, reading as a welcome when it was an error. 2.7.4 retries six times
+# over about twenty-five seconds before it gives up. So on a cold first launch that screen appearing is
+# now the defect, and this case fails on it rather than on its absence.
+#
+# On run 48901728685 the closed case had already opened the app, so the case labelled "first launch" was
+# really a second one. Uninstalling and reinstalling here makes the label true, and the uninstall has to
+# prove the package is gone.
+echo "--- fresh install: a cold first launch goes straight into the shared document"
 # The uninstall's own answer is kept and required: `install -r` over an app that was never removed also
 # prints Success, so a discarded uninstall turns "fresh install" back into a second launch and the case
 # measures nothing. The package must be gone before the install runs.
@@ -303,9 +311,9 @@ sleep 3
 launch webdebug || fail "the app did not come up for the fresh-install case"
 enter_if_door "fresh install, first launch"
 if [ "$DOOR_SEEN" = yes ]; then
-  echo "PASS: the door is there on a genuinely first launch, and it was tapped"
+  fail "a cold first launch showed the join-failure screen: the boot lost its race with the app's own server and the screen that appeared reads as a welcome when it is an error - 2.7.4 retries six times over about twenty-five seconds before it gives up, so this is the defect that fix was for"
 else
-  fail "no door on a genuinely fresh install - either the front page is gone or it needs a launch to appear, and both are findings for the product"
+  echo "PASS: a cold first launch goes straight into the shared document, with no failure screen in between"
 fi
 assert_case "fresh install"
 capture "fresh"
