@@ -117,6 +117,22 @@ mode_word() {  # phone | desktop | empty - the shell's own answer, from the up l
 # ANR window at 02:09:15 and the run failed at the layout row a second later without ever asking: the
 # ANR row lived in the camera section, which that row exits before. So the guard is a trap on the way
 # out, which no row - present or written later - can forget to call, and every FAIL goes through
+# Every press of a system control goes through here, and every one of them says what happened. On
+# 2026-12-12 ORION pressed Android's camera dialog six times with the output sent to /dev/null and the
+# exit status ignored, so the log could not tell a press that landed on the wrong thing from a dialog
+# that would not answer. tap.py now targets the button that owns the label, waits for the screen to
+# answer, and names the node it could not find; this prints that answer instead of swallowing it.
+tap_report() {  # <label> <pattern> [wait-seconds]
+  local label="$1" pat="$2" wait="${3:-8}" out rc
+  out=$(python3 "$(dirname "$0")/tap.py" "$pat" --wait "$wait" 2>&1); rc=$?
+  case "$rc" in
+    0) echo "  tap: $label - $(printf '%s\n' "$out" | head -1)" ;;
+    1) echo "  tap: $label - NOTHING MATCHED: $(printf '%s\n' "$out" | grep -m1 'nothing on screen' || echo 'nothing on screen matched')" ;;
+    4) echo "  tap: $label - PRESSED AND THE SCREEN DID NOT ANSWER: $(printf '%s\n' "$out" | grep -m1 'still on screen' || echo 'the match survived the wait')" ;;
+    *) echo "  tap: $label - COULD NOT RUN (exit $rc): $(printf '%s\n' "$out" | head -1)" ;;
+  esac
+}
+
 # verdict_fail() so the row that stops the run is the row that names the ANR.
 ANR=0
 # --- the subject has to be alive to be measured -----------------------------------
@@ -244,7 +260,7 @@ anr_row() { # <label> - the row itself: what happened, the trace, and whether it
   anr_evidence "$1"
   # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
   # So: dismiss the window, ask for the camera once more, and say which of the two this is.
-  python3 "$(dirname "$0")/tap.py" 'Wait|انتظار|Close app|إغلاق التطبيق' >/dev/null 2>&1 || true
+  tap_report 'the ANR dialog' 'Wait|انتظار|Close app|إغلاق التطبيق' 5
   sleep 3
   adb logcat -c >/dev/null 2>&1 || true
   python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
@@ -1734,7 +1750,7 @@ echo "--- bridges: the page asks, the phone answers"
 # The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
 # would prove the absence of a permission instead of the bridge.
 for i in 1 2 3 4 5; do
-  python3 "$(dirname "$0")/tap.py" 'Allow|السماح' >/dev/null 2>&1 || true
+  tap_report 'a system Allow' 'Allow|السماح' 8
   sleep 2
 done
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
@@ -1764,7 +1780,7 @@ fi
 adb shell screencap -p /sdcard/orion-av-prompt.png || true
 adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
 for i in $(seq 1 6); do
-  python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+  tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10
   sleep 3
 done
 ANSWERED=no
@@ -1850,7 +1866,7 @@ done
 adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
 if [ "$MASKED" = yes ]; then
   for i in $(seq 1 6); do
-    python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+    tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10
     sleep 3
   done
 fi
