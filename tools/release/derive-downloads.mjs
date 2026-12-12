@@ -1591,7 +1591,11 @@ function productSection(product) {
     // A platform left out of a newer release says so here, in the release's own words, rather than showing a
     // bare older version that reads like a product which has not shipped.
     const heldNote = r.held ? `<span class="held">${esc(r.held.reason)}</span>` : '';
-    return `<li><a href="${esc(doorHref(r))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    /* dir="ltr" on the meta, because the meta is "77.3 MB - 2026-12-12" and the page is also served in
+       Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
+       card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The
+       direction is a property of the string, not of the page, so it is set on the string. */
+    return `<li><a href="${esc(doorHref(r))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
