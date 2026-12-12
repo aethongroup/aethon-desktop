@@ -129,6 +129,9 @@ def check_release(tag, repo, token):
         return 0
     print(f"SILENT: {tag} says nothing about being installed anywhere, and nothing says it was not")
     print("  body: " + detail)
+    print(f"FAIL: {tag}'s notes do not say whether these bytes were installed on a device, and a release "
+          "silent about the one thing this check reads is not evidence - add the install line to the "
+          "release notes, or say in them that it was not installed")
     return 1
 
 

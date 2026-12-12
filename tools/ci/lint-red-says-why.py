@@ -16,6 +16,12 @@ Blind spots, written down so that silence from this lint means something:
 
 - The Python rule reads the syntax tree, so it knows which function a red exit is in. The JavaScript rule
   is a line window and does not: a FAIL printed in a different function above the exit would satisfy it.
+- On 2026-12-12 this lint named four files as reds without a reason. Two were real and were fixed in the
+  files (apk-install-evidence.py, sync-installer-check.mjs). Two were the lint reading its own subject
+  wrong: gate-run.mjs:30 is a self-test fixture - a process.exit(1) inside a string it plants on purpose -
+  and lint-workflow-parse.mjs:90 prints FAIL on the same line as the exit, which is a person's whole red in
+  one line. Both are now handled below: a match inside a quoted string is not code, and a FAIL earlier on
+  the same line counts. A check that names correct code teaches people to ignore its reds.
 - A red exit through a helper, a variable, or an exit code other than 1 is not looked at. Exit 3 is the
   fleet's could-not-run and prints COULD-NOT-RUN or NOT MEASURED; this lint does not police those words.
 - The set it checks is the set the workflow names. A gate that runs from somewhere else is not covered.
@@ -138,6 +144,28 @@ def python_findings(path, rel=None):
     return out
 
 
+def _in_string(line, pos):
+    """True when pos falls inside a quoted literal on this line, so the match is text and not code.
+
+    gate-run.mjs plants `process.exit(1)` inside a string on purpose - it is the fixture that proves a
+    gate with findings stays findings - and a lint that counts it is reading a test case as a gate.
+    """
+    quote = None
+    i = 0
+    while i < pos:
+        c = line[i]
+        if quote:
+            if c == '\\':
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in ('"', "'", '`'):
+            quote = c
+        i += 1
+    return quote is not None
+
+
 def js_findings(path, rel=None):
     rel = rel or path
     try:
@@ -146,9 +174,17 @@ def js_findings(path, rel=None):
         return []
     out = []
     for i, line in enumerate(lines, 1):
-        if 'process.exit(1)' not in line and 'exitCode = 1' not in line:
+        marks = [m for m in ('process.exit(1)', 'exitCode = 1') if m in line]
+        if not marks:
             continue
         if line.lstrip().startswith('//'):
+            continue
+        pos = min(line.find(m) for m in marks)
+        if _in_string(line, pos):
+            continue
+        # A FAIL earlier on the same line is the same red in one line: `if (!x) { console.log('FAIL: ...');
+        # process.exit(1); }`. The statement that decides is the statement that prints.
+        if 'FAIL' in line[:pos]:
             continue
         window = '\n'.join(lines[max(0, i - 1 - JS_WINDOW):i - 1])
         if 'FAIL' not in window:
@@ -179,6 +215,8 @@ def self_test():
         'other_function.py': ('def show():\n    print("FAIL: elsewhere")\n\ndef main():\n    return 1\n', True),
         'silent.mjs': ('console.log("n: 1");\nprocess.exit(1);\n', True),
         'says_why.mjs': ('console.log("FAIL: n is 1");\nprocess.exit(1);\n', False),
+        'same_line.mjs': ('if (!x) { console.log("FAIL: no x"); process.exit(1); }\n', False),
+        'fixture.mjs': ('const cases = [[\'finds.mjs\', \'console.log(1); process.exit(1);\\n\', 1]];\n', False),
     }
     ok = True
     for name, (body, want) in cases.items():
@@ -191,8 +229,9 @@ def self_test():
             ok = False
     if ok:
         print('SELF-TEST PASS: a silent red exit is flagged in Python and JavaScript, a FAIL line above '
-              'it is left alone, a red through a helper is left alone, and a FAIL in another function '
-              'does not excuse one')
+              'it is left alone, a red through a helper is left alone, a FAIL in another function does '
+              'not excuse one, and neither a FAIL on the same line nor a process.exit(1) inside a planted '
+              'fixture string is named')
     return 0 if ok else 1
 
 

@@ -39,5 +39,8 @@ for (const rel of TARGETS) {
   writeFileSync(p, canon);
   console.log(`wrote ${rel}`);
 }
-if (check && drift) { console.error(`${drift} installer-check copy/copies out of date - run without --check`); process.exit(1); }
+if (check && drift) {
+  console.error(`FAIL: ${drift} installer-check copy/copies do not match ${CANON}, so a desk build would ship a check that is not the canonical one - run node tools/release/sync-installer-check.mjs with no --check to rewrite them`);
+  process.exit(1);
+}
 if (check) console.log('all installer-check copies match the canonical file');
