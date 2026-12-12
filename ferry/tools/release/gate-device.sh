@@ -901,6 +901,7 @@ if [ -n "${PORTD:-}" ]; then
     if [ -n "$STOPXY" ]; then
       echo "pressing stop serving at $STOPXY"
       adb shell input tap $STOPXY
+      STOP_PRESSED=1
     else
       unmeasured "the drain was not measured: the page's own stop control never came on screen"
     fi
@@ -908,6 +909,10 @@ if [ -n "${PORTD:-}" ]; then
     unmeasured "the drain was not measured: the access sheet could not be opened to reach stop"
   fi
   sleep 1
+  # Nothing below is a fact about FERRY unless the stop was actually pressed: a section that reports
+  # "the server still answers" after failing to press anything is blaming the product for the
+  # instrument's own miss, which is the red this gate exists to stop producing.
+  STOP_PRESSED=${STOP_PRESSED:-0}
   wait $DPID 2>/dev/null || true
   curl -s -m 60 -X POST "$BD/api/upload/$DID/done" > "$EV/drain-done.json" 2>/dev/null || true
   DGOT=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/drain-done.json")
@@ -915,7 +920,9 @@ if [ -n "${PORTD:-}" ]; then
   DRAINED_EMPTY=0
   grep -qa "nothing left in flight" "$EV/drain-log.txt" && DRAINED_EMPTY=1
   echo "put exit=$(cat /tmp/drain-rc 2>/dev/null || echo ?) digest_match=$([ "$DGOT" = "$DSHA" ] && echo yes || echo no) drained_with_nothing_in_flight=$DRAINED_EMPTY"
-  if [ "$DGOT" = "$DSHA" ]; then
+  if [ "$STOP_PRESSED" != "1" ]; then
+    echo "the stop was never pressed, so the transfer finishing says nothing about a drain"
+  elif [ "$DGOT" = "$DSHA" ]; then
     echo "the transfer in flight finished whole, including the call that makes it appear"
   elif [ "$DRAINED_EMPTY" = "1" ] && [ "$(cat /tmp/drain-rc 2>/dev/null || echo 1)" = "0" ]; then
     # the bytes all arrived before the press, so there was nothing left to drain; the file is whole
@@ -927,7 +934,23 @@ if [ -n "${PORTD:-}" ]; then
   sleep 3
   DCODE2=$(curl -s -o /dev/null -m 8 -w '%{http_code}' "$BD/api/info" 2>/dev/null)
   echo "after the stop, /api/info answers ${DCODE2:-none}"
-  [ "${DCODE2:-000}" = "000" ] && echo "the server stopped after the drain" || bad "the server still answers after being told to stop"
+  if [ "$STOP_PRESSED" = "1" ]; then
+    [ "${DCODE2:-000}" = "000" ] && echo "the server stopped after the drain" || bad "the server still answers after being told to stop"
+    # Stopping means four things, and the port is only one of them. A service left running behind a
+    # closed socket comes back, and a notification left behind is the permanent entry he asked not
+    # to have. All four are checked here, so "the stop works" is a claim about the whole stop.
+    adb shell dumpsys activity services app.ferry > "$EV/drain-services.txt" 2>&1 || true
+    if grep -q "FerryService" "$EV/drain-services.txt"; then
+      bad "the service is still running after the stop, so it can come back"
+    else
+      echo "the service is gone after the stop"
+    fi
+    NOTIF_AFTER=$(notif_count)
+    echo "notifications after the stop: $NOTIF_AFTER"
+    [ "$NOTIF_AFTER" = "0" ] && echo "no notification is left after the stop" || bad "a notification is left after the stop"
+  else
+    echo "the server answering here is what a server does when nobody told it to stop"
+  fi
   adb logcat -d -s FERRY:* | grep -a "drained:" | tail -2 > "$EV/drain-log.txt" 2>&1 || true
   cat "$EV/drain-log.txt"
   printf '%s\n' "stop with a transfer in flight: digest_match=$([ "$DGOT" = "$DSHA" ] && echo yes || echo no) after_stop=${DCODE2:-none}" > "$EV/drain-verdict.txt"

@@ -620,6 +620,20 @@
    * keyboard was there. A resize is the event that says the layout moved, so that is when the page
    * says where things are now. */
   try { window.addEventListener('resize', function () { setTimeout(reportRects, 150); }); } catch (e) {}
+  /* A sheet that is scrolled moves its own controls without resizing the window, so nothing above
+   * fires and the last positions the gate holds describe a screen that has moved on. On 2026-12-13
+   * that is exactly what happened: the access sheet's stop control sits at y=1675 on a 1280-tall
+   * screen, the gate swiped six times and was told, six times, the same stale position, and a
+   * control that had come into view two swipes earlier was reported as never appearing. Scrolling
+   * is the event that says the sheet's own layout moved, so that is when the page says where things
+   * are now. */
+  try {
+    var sheetEl = $('sheet');
+    if (sheetEl) sheetEl.addEventListener('scroll', function () {
+      clearTimeout(sheetEl._rectTimer);
+      sheetEl._rectTimer = setTimeout(reportRects, 120);
+    });
+  } catch (e) {}
   function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
 
   /* ------------------------------------------------------------------ access
