@@ -171,15 +171,17 @@ proof_over_existing() {
   act=$($ADB shell cmd package resolve-activity --brief "$pkg" 2>/dev/null | tail -1 | tr -d '\r')
   [ -n "$act" ] || fail "the older build installed but the device resolves no launchable activity for it"
   $ADB shell am start -W -n "$act" >/dev/null 2>&1
-  local waited=0 focus=""
+  local waited=0 focus="" resumed=""
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tr -d '\r' | head -1)
-    echo "$focus" | grep -q "$pkg" && break
+    resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity' | head -1)
+    echo "$resumed" | grep -q "$pkg" && break
     [ "$waited" -ge "$((SETTLE * 3))" ] && break
     sleep 1; waited=$((waited + 1))
   done
-  echo "  older build in front: $(echo "$focus" | grep -q "$pkg" && echo yes || echo no)"
-  echo "$focus" | grep -q "$pkg" || fail "the older build installed but never came to the front, so the state a person would be in was never reached"
+  echo "  older build resumed: $(echo "$resumed" | grep -q "$pkg" && echo yes || echo no)"
+  echo "  window on top: ${focus:-unread}"
+  echo "$resumed" | grep -q "$pkg" || fail "the older build installed but never came to the front, so the state a person would be in was never reached"
 
   local over
   over=$($ADB install -r "$apk" 2>&1)
@@ -195,15 +197,24 @@ proof_over_existing() {
   local started
   started=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r')
   echo "$started" | tail -4 | sed 's/^/  restart: /'
+  # What "still opens" means here, and it is not the same test as the first install. After a refused install
+  # the window on top can legitimately be a system window - the installer's own dialog - while the app itself
+  # is resumed underneath it. Run 48966490086 showed exactly that: topResumedActivity named
+  # com.datum.alhayat/.MainActivity with the process alive, and this check failed because mCurrentFocus named
+  # something else. So the pass is the app being the resumed activity with a live process, and the focus line
+  # is printed as evidence of what is drawn over it rather than used as the verdict.
+  local resumed
   waited=0
   while :; do
     focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | tr -d '\r' | head -1)
-    echo "$focus" | grep -q "$pkg" && break
+    resumed=$($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity' | head -1)
+    echo "$resumed" | grep -q "$pkg" && break
     [ "$waited" -ge "$((SETTLE * 3))" ] && break
     sleep 1; waited=$((waited + 1))
   done
-  echo "  old copy in front after ${waited}s: $(echo "$focus" | grep -q "$pkg" && echo yes || echo no)"
-  if ! echo "$focus" | grep -q "$pkg"; then
+  echo "  old copy resumed after ${waited}s: $(echo "$resumed" | grep -q "$pkg" && echo yes || echo no)"
+  echo "  window on top: ${focus:-unread}"
+  if ! echo "$resumed" | grep -q "$pkg"; then
     # Same rule as the first-install path: a red has to name its reason. The app could have died, the start
     # could have been refused, or the window could simply not have come forward - three different findings.
     echo "  process: $($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)"
@@ -412,6 +423,10 @@ case "$1" in
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Status: ok" ;;
            uiautomator) echo "UI hierchary dumped to: /sdcard/ui.xml" ;;
+           dumpsys) case "$3" in
+                      activity) echo "    topResumedActivity=ActivityRecord{1 u0 app.sentrix/.MainActivity t8}" ;;
+                      *) echo "  mCurrentFocus=Window{9 u0 com.android.packageinstaller/.InstallFailed}" ;;
+                    esac ;;
            cat) echo "<node text=\"Update failed, try again\" />" ;;
            dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
          esac ;;
