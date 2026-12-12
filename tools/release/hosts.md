@@ -75,6 +75,16 @@ delete them and do not republish them.** If the video is published, those URLs a
 post; removing a project breaks a link a person may still click. No source is not the same as no
 owner, and here tidying up is the damage.
 
+**Resolved 2026-12-12: all twelve were retired to a 301.** Every one of them still answered 200 with
+the old title and between 121 and 126 visible "aethon" strings, so the choice had stopped being "keep
+the video's previews" and become "keep twelve indexable pages carrying the old company name as the
+first thing a search can find". A 301 answers the worry this note was written for - the video's links
+still resolve, to the current product instead of a stale preview - and it is not a deletion, so
+nothing a person saved answers 404. The retirement is `.github/workflows/retire-pages-host.yml`, one
+rule per project: everything answers 301 to https://datumhq.pages.dev, with an index.html saying where
+the address went for anything that does not follow a redirect. Nothing was reused from the old
+projects; their source is still gone, and this is the one change that does not need it.
+
 **astra-0705b83f.pages.dev is an orphan.** 629 bytes, the "DATUM ASTRA" wordmark, created
 2026-11-29 09:51:23 UTC (11:51 EET), 21 deployments, the last at 2026-12-06 10:33:24 UTC. Nothing links
 to it, the site agent is not its owner, and ASTRA is not a product. It carries an old brand. Left alone
