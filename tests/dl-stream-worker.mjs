@@ -26,7 +26,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.includes('/version/')) return rowReply();
   return assetReply();
 };
-const env = { ASSETS: { fetch: async () => { assetsCalled++; return new Response('static', { status: 200 }); } } };
+let assetsReply = () => new Response('static', { status: 200 });
+const assetsCalls = [];
+const env = { ASSETS: { fetch: async (req) => { assetsCalled++; assetsCalls.push(typeof req === 'string' ? req : req.url); return assetsReply(); } } };
 
 const { default: worker } = await import('../mirror/_worker.js');
 let n = 0;
@@ -102,6 +104,31 @@ r = await call('/dl/lucid');
 ok(r.status === 302 && r.headers.get('location') === 'https://aethon-dl.aethongroup.workers.dev/version/lucid', '/dl/<product> answers the Worker rollup, not a static copy');
 r = await call('/dl/version/lucid/windows');
 ok(r.status === 200 && /json/.test(r.headers.get('content-type') || ''), '/dl/version keeps meaning /version, and answers it here too');
+/* /versions is an alias for the feed document and it is answered by the worker, because the static
+ * copy's edge entry was stored under a week-long lifetime: measured 2026-12-12, /versions answered a
+ * body generated 08:35:40Z with cf-cache-status HIT and age 12964s while /versions.json was current,
+ * so every app reading the alias was told EON desktop was 1.12.20 and that there was no update. The
+ * assertions below are the contract: the body is the deployed document (so the two addresses cannot
+ * disagree), the lifetime is sixty seconds (so the alias cannot outlive it), and an unreadable
+ * document is a 502 rather than an empty feed that reads as "nothing published". */
+assetsReply = () => new Response('{"generated":"2026-12-12T12:16:32.563Z","products":{}}', { status: 200, headers: { 'content-type': 'application/json' } });
+assetsCalls.length = 0;
+r = await call('/versions');
+ok(r.status === 200, '/versions answers 200');
+ok(r.headers.get('content-type') === 'application/json; charset=utf-8', 'as JSON');
+ok(/max-age=60/.test(r.headers.get('cache-control') || ''), 'with the sixty-second lifetime the document carries, not a week');
+ok(r.headers.get('access-control-allow-origin') === '*', 'and the allowance a browser on another origin needs');
+ok((await r.text()).includes('2026-12-12T12:16:32.563Z'), 'the body is the deployed document, so the alias and /versions.json cannot disagree');
+ok(assetsCalls.length === 1 && assetsCalls[0].endsWith('/versions.json'), 'and it read /versions.json to get it');
+r = await call('/versions', { method: 'HEAD' });
+ok(r.status === 200 && r.body === null, 'HEAD answers the headers with no body');
+assetsReply = () => new Response('nope', { status: 404 });
+r = await call('/versions');
+ok(r.status === 502, 'a document that cannot be read is reported as unreadable, not served as an empty feed');
+ok((await r.text()).includes('could not be read'), 'and the report says what happened');
+assetsReply = () => new Response('static', { status: 200 });
+assetsCalled = 0;
+
 r = await call('/');
 ok(assetsCalled === 1 && r.status === 200, 'everything else is the static site');
 

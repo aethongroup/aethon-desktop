@@ -107,6 +107,36 @@ async function proxyMetadata(path, url, request) {
   return new Response(method === 'HEAD' ? null : res.body, { status: 200, headers: h });
 }
 
+/* /versions is an alias for the feed document, and it is answered here rather than from the static
+   tree because the static copy's edge entry was stored under a week-long lifetime. Measured
+   2026-12-12: /versions answered a body generated 08:35:40Z with cf-cache-status HIT and age 12964
+   seconds while /versions.json was current, so every app reading the alias was told EON desktop was
+   1.12.20 and that there was no update. A header in the tree cannot reach an entry that already
+   exists, and a purge is off-limits, so the alias is served from the deployed document instead: one
+   request, no cached copy of its own, and the two addresses carry the same bytes by construction -
+   they cannot disagree, which a second rendering of the same facts could.
+   A 302 would leave a client that does not follow redirects with nothing, so the body is served. */
+async function serveVersionsAlias(request, env) {
+  const assetUrl = new URL(request.url);
+  assetUrl.pathname = '/versions.json';
+  assetUrl.search = '';
+  const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: 'GET' }));
+  if (!res.ok) {
+    return new Response(JSON.stringify({ error: 'the feed document could not be read', status: res.status }), {
+      status: 502,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
+    });
+  }
+  const h = new Headers();
+  h.set('content-type', 'application/json; charset=utf-8');
+  /* Sixty seconds, the same lifetime /versions.json carries: an alias may not outlive the document it
+     names, or an update check reads a day-old answer and tells a phone there is nothing to install. */
+  h.set('cache-control', 'public, max-age=60');
+  h.set('access-control-allow-origin', '*');
+  h.set('x-versions-source', 'versions.json');
+  return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers: h });
+}
+
 async function rowFor(product, os) {
   const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': 'datum-dl-download' } });
   let body = null;
@@ -226,6 +256,7 @@ export default {
     const rollup = path.match(ROLLUP);
     if (rollup) return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: `${WORKER}/version/${rollup[1]}` } });
 
+    if (path === '/versions' || path === '/versions/') return serveVersionsAlias(request, env);
     if (/^\/dl\/(version|sha256)\//.test(path)) return proxyMetadata(path.replace(/^\/dl\//, '/'), url, request);
     if (METADATA.test(path)) return proxyMetadata(path, url, request);
 
