@@ -270,6 +270,20 @@ jobs:
           ASSET=$(jq -r '.assets.web.name' "$PJ"); WANT_SHA=$(jq -r '.assets.web.sha256' "$PJ")
           echo "payload $TAG: version $PV, web build $PB (the site served $PS when it was packed)"
           test "$PV" = "$VERSION" || { echo "FAIL: the payload is version $PV and this APK is $VERSION. Cut a payload at $VERSION, then build the APK."; exit 1; }
+          # The payload record is a claim about the site. This asks the site, the same way the desktop
+          # lane now asks it, because a record can be right about what it packed and wrong about what is
+          # being served: a payload cut at $VERSION whose deploy was refused leaves a record naming a
+          # version no visitor sees. Exit 3 when the site cannot answer - a comparison that could not be
+          # made is not a pass, and it is not the same failure as a disagreement.
+          SITE_URL=https://aethonforge.pages.dev
+          SITEV=$(curl -fsS --max-time 30 "$SITE_URL/version.json" 2>&1) || {
+            echo "cannot compare: $SITE_URL/version.json could not be read, so whether the site serves $VERSION is unknown"
+            echo "curl said: $(printf '%s' "$SITEV" | head -c 300)"; exit 3; }
+          SITE_VN=$(printf '%s' "$SITEV" | jq -r '.version // ""')
+          test -n "$SITE_VN" || { echo "cannot compare: the site's version.json carries no version field"; exit 3; }
+          test "$SITE_VN" = "$VERSION" || { echo "FAIL: the site serves version $SITE_VN and this APK would be $VERSION - the APK would name a version the page does not carry"; exit 1; }
+          echo "the site serves version $SITE_VN, which is what this APK carries"
+
           LIVE=$(curl -sSL -A 'Mozilla/5.0' https://aethonforge.pages.dev/sw.js | grep -o 'const C="[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
           test -n "$LIVE" || { echo "FAIL: the site did not answer sw.js, so whether this payload is current cannot be checked"; exit 1; }
           # The question this asks is "is this payload the page the site is serving", because an APK built from
