@@ -874,6 +874,26 @@ jobs:
           # unmistakable - it is the page, not data.
           bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json
           bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
+          # Both of those are static files, so a deployment that uploaded the tree WITHOUT its Functions
+          # bundle passes them. On 2026-12-12 that is exactly what happened: build 88897a21 published at
+          # 14:34 with no Functions, /dl and /gh had no handler at all, and every download link on the
+          # site answered the 404 page while this step went green - the route watch read 149 of 150 routes
+          # at 14:19 and 404 on all of them at 14:43. The two paths below are answered only by _worker.js:
+          # /versions/ because _redirects carries a rule for /versions and none for the trailing slash,
+          # and a /dl route because no rule in the generated table names /dl at all.
+          fn=$(curl -sS -o /tmp/fn-versions.out -w '%{http_code}' --max-time 25 "$SITE/versions/" || true)
+          test "$fn" = 200 || {
+            echo "FAIL: $SITE/versions/ answered ${fn:-nothing}, and that path is answered only by the site's Function."
+            echo "      This deployment published its static files without a Functions bundle, so every /dl and /gh path has no handler and every download link on the site is dead. Not a green deploy."
+            exit 1; }
+          dl=$(curl -sS -o /tmp/fn-dl.out -w '%{http_code}' --max-time 25 "$SITE/dl/ferry/windows" || true)
+          case "$dl" in
+            200|206|301|302|307|308) ;;
+            *) echo "FAIL: $SITE/dl/ferry/windows answered ${dl:-nothing}, and /dl is answered only by the site's Function, so this deployment has no download handler."
+               head -c 200 /tmp/fn-dl.out 2>/dev/null || true
+               exit 1 ;;
+          esac
+          echo "the site Function answers: /versions/ 200, /dl/ferry/windows ${dl}"
 
       - name: Read the live page and feeds back
         run: |
