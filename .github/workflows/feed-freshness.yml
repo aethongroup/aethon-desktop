@@ -209,32 +209,67 @@ jobs:
           test -f downloads/versions.json || { echo "FAIL: this run has no generated feed to compare the edge against, so its freshness was not measured"; exit 1; }
           row=$(jq -r '[.products | to_entries[] | .key as $p | .value.platforms | to_entries[]
                         | select(.value.published != null and .value.file != null)
-                        | {p: $p, os: .key, published: .value.published, file: .value.file}]
+                        | {p: $p, os: .key, published: .value.published, file: .value.file, tag: .value.tag}]
                        | sort_by(.published) | .[-1]
-                       | "\(.published)|\(.p)|\(.os)|\(.file)"' downloads/versions.json)
+                       | "\(.published)|\(.p)|\(.os)|\(.file)|\(.tag)"' downloads/versions.json)
           test -n "$row" && test "$row" != "null" || { echo "FAIL: the generated feed carries no published row, so there is nothing to compare the edge against"; exit 1; }
           rel_at=${row%%|*}; rest=${row#*|}
           p=${rest%%|*}; rest=${rest#*|}
-          os=${rest%%|*}; file=${rest#*|}
+          os=${rest%%|*}; rest=${rest#*|}
+          file=${rest%%|*}; row_tag=${rest#*|}
+          # jq prints the word null for a row that carries no tag, and a row with no tag is compared by file name.
+          [ "$row_tag" = "null" ] && row_tag=""
           age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
           echo "the newest release in the feed is ${p}/${os}, ${file}, published ${rel_at} (${age} minute(s) ago)"
           if [ "$age" -le "$TOLERANCE_MIN" ]; then
             echo "that is inside the ${TOLERANCE_MIN}-minute window a release has to reach the edge, so freshness is not judged yet"
             exit 0
           fi
-          loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
-          test -n "$loc" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
-          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
-          echo "the edge answers /latest/${p}/${os} with: ${loc}"
-          case "$loc" in
-            *"$want") echo "the edge names the newest release's own file, so the edge is fresh" ;;
+          # Where the chain ENDS, not what its first hop says. Since the /gh shim went in, /latest answers
+          # 302 to the router and the router answers 302 to the asset, so the first Location is a different
+          # string from the release URL by construction. Comparing that first hop made this step red for
+          # correct builds - 8 in 20 in one hour, every one of them a correct build - and it would have been
+          # equally red for a stale one, which is the worst state a check can be in: the alarm it exists for
+          # becomes invisible behind its own noise.
+          #
+          # The tag is the thing that carries meaning. The /gh form and the release form of the same release
+          # are two spellings of one fact, so the tag is compared and the rest of the URL is not.
+          final=$(curl -sSLI -o /dev/null -w '%{http_code} %{url_effective}' --max-time 40 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+          code=${final%% *}; url=${final#* }
+          case "$code" in
+            200|206) ;;
             *)
-              echo "FAIL: the newest release is ${age} minutes old and the edge still answers /latest/${p}/${os} with"
-              echo "      ${loc}"
-              echo "      which is not ${file}. Every app that reads this route is offered the older build."
-              echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
-              echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
-              exit 1 ;;
+              # A HEAD that one hop will not answer is not a stale edge. Ask again for one byte before judging.
+              final=$(curl -sSL -o /dev/null -H 'range: bytes=0-0' -w '%{http_code} %{url_effective}' --max-time 60 "$SITE/latest/${p}/${os}" 2>/dev/null || true)
+              code=${final%% *}; url=${final#* } ;;
+          esac
+          test -n "${code:-}" || { echo "FAIL: the edge answers nothing for /latest/${p}/${os}, so it is not serving the newest release"; exit 1; }
+          case "$code" in
+            200|206) ;;
+            *) echo "FAIL: following /latest/${p}/${os} end to end answered ${code} at ${url:-<no url>}, so the route does not lead to a file"; exit 1 ;;
+          esac
+          # The tag sits in the path in both shapes: /releases/download/<tag>/<file> and /gh/<owner>/<repo>/<tag>/<file>.
+          path_only=${url%%\?*}
+          case "$path_only" in
+            */releases/download/*) after=${path_only#*/releases/download/}; end_tag=${after%%/*} ;;
+            */gh/*) after=${path_only#*/gh/}; after=${after#*/}; after=${after#*/}; end_tag=${after%%/*} ;;
+            *) end_tag="" ;;
+          esac
+          echo "the chain for /latest/${p}/${os} ends at ${url} (${code}); the tag in its path is '${end_tag}', the feed names '${row_tag}'"
+          if [ -n "$end_tag" ] && [ -n "$row_tag" ]; then
+            if [ "$end_tag" = "$row_tag" ]; then echo "the chain ends on the tag the feed names, so the edge is fresh"; exit 0; fi
+            echo "FAIL: the newest release is ${age} minutes old and the chain from /latest/${p}/${os} ends on tag ${end_tag},"
+            echo "      while the feed names ${row_tag} (${file}). Every app that reads this route is offered the older build."
+            echo "      This is not a slow deploy. Read the publisher's runs: a green one that yielded did not deploy,"
+            echo "      and the read-back only runs when a deploy does. The edge is the fact; the run list is the claim."
+            exit 1
+          fi
+          # No tag in the path: a shape this does not know (an R2 signed address, say). Then the file name is
+          # the only fact left that means anything, and it is compared rather than guessed at.
+          want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
+          case "$path_only" in
+            *"$want") echo "the chain ends on ${file}, the file the feed names, so the edge is fresh" ;;
+            *) echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither the tag ${row_tag:-<none>} nor the file ${file}"; exit 1 ;;
           esac
 
       - name: What do the two hosts actually answer on /latest? (read-only, reports only)
