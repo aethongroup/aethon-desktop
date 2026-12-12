@@ -226,17 +226,32 @@ adb shell ls -R /sdcard/Download/ferry-gate > "$EV/folder-on-device.txt" 2>&1 ||
 cat "$EV/folder-on-device.txt"
 
 # tap_text <text> [tries] - the system picker is a normal app, so its buttons are in the tree
+#
+# The press is a 120 ms swipe at one point rather than `input tap`: a zero-duration tap was delivered
+# to the picker's folder grid and ignored three runs running, while the same coordinates pressed as
+# a short hold open the folder. And after pressing, the label is looked for again: if it is still
+# there the press did not take, and it is pressed again rather than the next step walking into a
+# screen that never changed.
 tap_text() {
-  local want="$1" tries="${2:-12}" i line
+  local want="$1" tries="${2:-12}" i line attempt
   for i in $(seq 1 "$tries"); do
     adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
     line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
     if [ -n "$line" ]; then
       set -- $line
-      echo "tapping '$want' at $1,$2"
-      adb shell input tap "$1" "$2"
-      sleep 2
+      for attempt in 1 2 3; do
+        echo "pressing '$want' at $1,$2 (attempt $attempt)"
+        adb shell input swipe "$1" "$2" "$1" "$2" 120
+        sleep 2
+        adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
+        adb pull /sdcard/ui3.xml "$EV/ui-picker-after.xml" >/dev/null 2>&1 || true
+        if [ -z "$(python3 "$HERE/find-node.py" "$EV/ui-picker-after.xml" "$want")" ]; then
+          return 0
+        fi
+        sleep 1
+      done
+      echo "'$want' is still on screen after three presses"
       return 0
     fi
     sleep 1
@@ -258,7 +273,7 @@ cat "$EV/folder-focus.txt"
 grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the folder test would press the launcher"
 
 # the folder button, from the frame taken above
-adb shell input tap 465 613
+adb shell input swipe 465 613 465 613 120
 sleep 4
 shot folder-picker-open
 # the picker calls it "Download", singular: the first run searched for "Downloads" and found nothing
