@@ -1623,6 +1623,9 @@ const visible = LISTED.filter((p) => !UNLISTED.has(p));
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
+/* The platform the probe's second request asks about: the first one this product actually publishes, so
+   /latest/<product>/<os> is a route the router serves rather than one it refuses. */
+const PROBE_OS = PAGE_PLATFORMS.find((os) => resolved[PROBE_PRODUCT] && resolved[PROBE_PRODUCT][os] && resolved[PROBE_PRODUCT][os].ok) || PAGE_PLATFORMS[0];
 
 // Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
 // quarantine happens in the check below. A function for that reason - the page used to be rendered from
@@ -1685,17 +1688,43 @@ ${visible.map(productSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
-/* One request, once, to the thing every link points at. If it fails the page says so out loud. */
+/* Two requests, once, to the thing every link points at - and the page only accuses the router when an
+   answer came back and said no.
+
+   Until 2026-12-12 any rejection here raised the alarm, including the ones that mean the probe never
+   ran: a blocked request, an extension, an offline tab, a CORS refusal. The sentence it printed is the
+   most expensive one this page can print - "Every link below points at it, so none of them will work
+   right now" - and it was shown to visitors whose links worked. A page that cannot see must not borrow
+   the words of one that looked.
+
+   So: a readable answer that is not ok, on both a /version row and the /latest redirect for the same
+   product, is the proof. Anything we could not read - an exception, a throw, an unparseable body -
+   proves nothing and says nothing. */
 (function(){
-  var down=function(){document.documentElement.className+=' router-down';};
-  try{
-    fetch('${PUBLIC_DOOR}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return r.json();
-    }).then(function(j){
-      if(!j||!j.product) throw new Error('not a feed');
-    }).catch(down);
-  }catch(e){down();}
+  var root=document.documentElement;
+  var down=function(){root.className+=' router-down';};
+  var product='${esc(PROBE_PRODUCT)}';
+  var os='${esc(PROBE_OS)}';
+  var readVersion=function(){
+    return fetch('${PUBLIC_DOOR}/version/'+product,{cache:'no-store'}).then(function(r){
+      return {ok:r.ok, status:r.status, body:r.ok?r.json():null};
+    });
+  };
+  var readLatest=function(){
+    return fetch('${PUBLIC_DOOR}/latest/'+product+'/'+os,{cache:'no-store',redirect:'manual'}).then(function(r){
+      return {ok:r.type==='opaqueredirect'||(r.status>=300&&r.status<400)||r.ok, status:r.status};
+    });
+  };
+  Promise.all([readVersion().then(function(v){return v.body? v.body.then(function(j){return {ok:v.ok&&!!(j&&j.product),status:v.status};}) : v;}, function(){return null;}),
+               readLatest().catch(function(){return null;})]).then(function(res){
+    var version=res[0], latest=res[1];
+    /* No answer we could read at all: nothing is claimed. */
+    if(!version&&!latest) return;
+    /* An answer we could read, and it said the route is not there. Both routes must say so: one 404 on
+       a product that was renamed is not a router that is down. */
+    var versionNo=version&&!version.ok, latestNo=latest&&!latest.ok;
+    if(versionNo&&latestNo) down();
+  }).catch(function(){});
 })();
 /* The other quiet failure: this page is only as new as the last time the publisher ran, and a stale feed
    does not look broken - every link on it still resolves. The feed carries the moment it should have been
