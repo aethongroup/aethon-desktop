@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="alhayat-web-2.7.3">
+<meta name="build" content="alhayat-web-2.7.4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0d12">
 <meta name="description" content="الحياة - اكتبوا كود مع بعض، لايف، في الفصل.">
@@ -108,6 +108,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }
 
 #screen-join { display: flex; flex-direction: column; padding: calc(18px + var(--inset-top)) 18px calc(18px + max(var(--inset-bottom), 12px)); overflow-y: auto; }
+/* When the connection has given up, the splash stops being a welcome: the tagline goes, the error
+   line is the message, and the retry is the primary control. Courses stay, because they are
+   offline content and they work when nothing else does. */
+#screen-join[data-state="offline"] #join-tagline { display: none; }
+#screen-join[data-state="offline"] .joinmsg { color: var(--warn, #ffb4a2); }
 #screen-join .join-top { margin-top: auto; }
 #screen-join .join-card { margin-bottom: auto; }
 #screen-join .foot { margin-top: 0; }
@@ -707,6 +712,11 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
          the way into the courses. -->
     <div class="join-card">
       <p id="join-msg" class="joinmsg" role="status"></p>
+      <!-- The retry is the only control the splash ever needs: a cold start can lose the race with
+           the radio, and pressing this asks again rather than reloading the app. It is hidden
+           unless the connection has actually given up, so a splash that is still connecting never
+           looks like something the person has to fix. -->
+      <button id="btn-retry" class="primary hidden" type="button">إعادة المحاولة</button>
       <button id="btn-courses" class="ghost" type="button">الكورسات</button>
     </div>
 
@@ -2595,6 +2605,7 @@ const PACKS = {
     'join.mentor': 'Mentor',
     'join.go': 'Save',
     'srv.offline': 'Connecting to the server...',
+    'srv.unreachable': 'The server cannot be reached. Check the connection, then try again.',
     'join.needName': 'Write your name first',
     'rooms.empty': 'Nobody else is on the server right now.',
     'room.guestNamed': 'You are on the server as {name}. Change it from the menu.',
@@ -2808,6 +2819,7 @@ const PACKS = {
     'join.mentor': 'مدرّب',
     'join.go': 'حفظ',
     'srv.offline': 'بيتصل بالسيرفر...',
+    'srv.unreachable': 'مش قادر يوصل للسيرفر. اتأكد من الاتصال وجرّب تاني.',
     'join.needName': 'اكتب اسمك الأول',
     'rooms.empty': 'مفيش حد تاني على السيرفر دلوقتي.',
     'room.guestNamed': 'انت على السيرفر باسم {name}. غيّره من القائمة.',
@@ -4172,6 +4184,10 @@ function paintStatic() {
      were the last strings in the page naming the old model, and a guard built around strings
      should not have to be told to ignore them. */
   paintJoinMsg();
+  /* Both splash buttons are labelled from the pack. They were not: their Arabic text sat in the
+     markup, so an English page showed an Arabic "الكورسات" under an English sentence. */
+  set('#btn-courses', 'courses.title');
+  set('#btn-retry', 'common.retry');
   set('#btn-voice', 'voice.join');
   set('#btn-ptt', 'voice.hold');
   set('#voice-note', 'voice.note');
@@ -4256,7 +4272,13 @@ async function joinRoom(code, name, role) {
   try {
     await room.join();
   } catch (e) {
-    setJoinMsg(['conn.offline', 'common.retry']);
+    /* this Room keeps its own reconnect timer; leaving it stops that, so six attempts do not
+       become six sockets racing each other */
+    try { room.leave(); } catch (e2) {}
+    if (state.room === room) state.room = null;
+    /* no message here: the caller knows whether this was the last attempt or one of several, and
+       a retry that flashes "Offline - Retry" between attempts tells the person it failed when it
+       has not finished trying */
     return false;
   }
   setJoinMsg(null);
@@ -4384,6 +4406,20 @@ function setJoinMsg(keys) {
   paintJoinMsg();
 }
 
+/* The splash is a splash, not a door. It has three states and says which one it is in: connecting,
+   which is normal and brief; offline, which is a fact about the network and offers a retry; and
+   gone, once the room is up. The state is on the section so the CSS can stop it reading as a
+   welcome when the connection has actually failed. */
+function setSplashState(s) {
+  const scr = $('#screen-join');
+  if (!scr) return;
+  scr.dataset.state = s;
+  const retry = $('#btn-retry');
+  if (retry) retry.classList.toggle('hidden', s !== 'offline');
+  if (s === 'offline') setJoinMsg('srv.unreachable');
+  else if (s === 'connecting') setJoinMsg('srv.offline');
+}
+
 function paintJoinMsg() {
   const n = $('#join-msg');
   if (!n) return;
@@ -4405,16 +4441,23 @@ async function autoEnter() {
      until now, was a name field and a button standing between the link and the class. */
   let name = state.name || stored;
   if (!name) { name = guestName(); store.set('bench.name', name); state.guestNamed = true; }
-  const ok = await joinRoom(code, name);
-  if (!ok) {
-    /* The server could not be reached. There is no form to fall back to any more: the splash says
-       what is happening and the connection layer keeps trying, because the alternative - asking a
-       person to type something to get back in - is the room model this replaced. */
-    $('#screen-room').classList.add('hidden');
-    $('#screen-join').classList.remove('hidden');
-    setJoinMsg('srv.offline');
+  /* A cold start is not a failure. The radio is waking, nothing is cached, and the brokers are a
+     TLS handshake away, so the first attempt can lose that race by seconds - which is exactly what
+     a fresh install did on the glass: it showed the splash as though it were a welcome page. The
+     attempts below are retries, not errors: about twenty-five seconds of trying, announced as
+     connecting, before anything is called a failure. */
+  const waits = [0, 1200, 2500, 4500, 7000, 10000];
+  for (let i = 0; i < waits.length; i++) {
+    if (waits[i]) await new Promise((r) => setTimeout(r, waits[i]));
+    if (i === 0) setSplashState('connecting');
+    if (await joinRoom(code, name)) return true;
   }
-  return ok;
+  /* It genuinely cannot reach the server. There is no form to fall back to any more: the splash
+     says what happened, in words, and offers the one control that is worth anything here. */
+  $('#screen-room').classList.add('hidden');
+  $('#screen-join').classList.remove('hidden');
+  setSplashState('offline');
+  return false;
 }
 
 /* ---- there is no server-side roster ----------------------------------------
@@ -5069,6 +5112,7 @@ function applyRemote(text, lang) {
 
 function showRoom() {
   $('#screen-join').classList.add('hidden');
+  $('#screen-join').dataset.state = '';
   $('#screen-room').classList.remove('hidden');
   /* one server, so the screen has one name and there is nothing to look up */
   state.roomName = t('rooms.room');
@@ -5791,6 +5835,8 @@ function boot() {
 
   const crs = $('#btn-courses');
   if (crs) crs.onclick = () => openCourses();
+  const again = $('#btn-retry');
+  if (again) again.onclick = () => { setSplashState('connecting'); autoEnter(); };
   /* There is nothing to open and nothing to join: the app is one server, the server is named in
      this page, and boot goes straight into it. The create-a-room path, the room list and the code
      chip are gone with the room model they belonged to. */
