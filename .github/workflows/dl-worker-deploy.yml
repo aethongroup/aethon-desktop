@@ -112,7 +112,15 @@ jobs:
     # somebody asking, and asking gets a deploy.
     if: ${{ github.event_name != 'schedule' || needs.decide.outputs.differs == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30, not 20, and the arithmetic is the reason: this job waits for three things in series - up to
+    # 10 x 30s for the served bytes to match the newest release, up to 30 x 10s for a page regeneration it
+    # dispatched to appear, and up to 40 x 15s for that regeneration to finish - which is 20 minutes of waits
+    # before the deploy and the two wrangler calls that come before them are counted at all. A 20-minute
+    # ceiling under a 20-minute wait budget cancels a publish that would have succeeded, and CANCELLED reads
+    # downstream as somebody having stopped it. Measured runs finish in 3 to 6 minutes; the waits are the
+    # tail for a slow edge or a queued regeneration, and they are bounded, so the ceiling goes above them
+    # rather than the waits being cut to fit a ceiling.
+    timeout-minutes: 30
     # The comment above the decide job says the workflow grants actions: write because this job
     # dispatches the page regeneration. Nothing did: there is no workflow-level permissions block, so
     # the token arrived read-only and the dispatch answered "HTTP 403: Resource not accessible by
