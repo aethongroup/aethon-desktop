@@ -556,6 +556,9 @@ if (!aethonGotLock) {
 }
 
 app.whenReady().then(async () => {
+  // The startup line: every product says what it is, in a file, from the moment it runs. A build that
+  // cannot say its own version is a build nobody can prove updated. Required of every cut.
+  ulog('start PRISM ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + process.platform + '-' + process.arch);
   setupPermissions();
   createWindow();
   // Cold start from a sign-in link: the URL arrives as an argument, before any window existed.

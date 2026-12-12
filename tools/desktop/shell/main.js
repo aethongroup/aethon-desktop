@@ -547,6 +547,11 @@ if (!lock) {
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    /* The startup line. Every product must be able to say what it is, in a file, from the moment it runs -
+       a build that cannot say its own version is a build nobody can prove updated, and proving an update
+       then comes down to reading exit codes and guessing. One line, one path (the resolver knows the
+       directory), three facts: what it is, which build, on what. Required of every cut. */
+    ulog('start ' + PRODUCT + ' ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || (CONFIG && CONFIG.build) || 'unlabelled') + ' on ' + process.platform + '-' + process.arch + ' (electron ' + (process.versions.electron || '?') + ')');
     menu();
     create();
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.

@@ -136,6 +136,19 @@ function sha256File(file) {
   });
 }
 
+/* The updater's own record, the same file the shared shell writes: a build that cannot say what it is
+   cannot be proved updated. Added 2026-12-12 after the self-update proof measured CORTEX to 5.87.1 and
+   then found no log to read, so whether it updates could not be measured at all. */
+function cortexUpdateLog(app, m) {
+  const line = new Date().toISOString() + ' ' + m;
+  try { console.log('[update] ' + m); } catch (e) {}
+  try { require('fs').appendFileSync(require('path').join(app.getPath('userData'), 'update.log'), line + '\n'); } catch (e) {}
+}
+
+function logStartup(app, version, platform) {
+  cortexUpdateLog(app, 'start CORTEX ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
+}
+
 function installUpdater({app, ipcMain, getWindow}) {
   ipcMain.handle('update:check', () => updateCheck(app));
 
@@ -191,4 +204,4 @@ function installUpdater({app, ipcMain, getWindow}) {
   });
 }
 
-module.exports = {installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT};
+module.exports = {logStartup, cortexUpdateLog, installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT};

@@ -291,6 +291,9 @@ ipcMain.handle('update:apply', async () => {
 });
 
 app.whenReady().then(() => {
+  // The startup line: every product says what it is, in a file, from the moment it runs. Required of
+  // every cut, so proving an update is one comparison rather than a per-product probe.
+  forgeUpdateLog('start FORGE ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + process.platform + '-' + process.arch);
   // Publish server answers other origins only; let the app's own origin call it (Publish / Unpublish).
   session.defaultSession.webRequest.onBeforeSendHeaders({urls: ['https://*/*']}, (d, cb) => {
     let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}

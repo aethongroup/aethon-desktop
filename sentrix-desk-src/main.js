@@ -74,7 +74,10 @@ async function shot(sh) {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(async () => { try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
+  app.whenReady().then(async () => {
+    // The startup line: every product says what it is, in a file, from the moment it runs.
+    try { require('./updater').logStartup(app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
+    try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
   app.on('before-quit', () => { app.isQuitting = true; if (child) child.kill(); });
   app.on('window-all-closed', () => app.quit());
 }

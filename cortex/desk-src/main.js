@@ -173,6 +173,8 @@ app.whenReady().then(() => {
   // reports and the caller decides; it never applies on its own.
   const updater = require('./updater.cjs');
   updater.installUpdater({app, ipcMain, getWindow: () => content});
+  // The startup line: every product says what it is, in a file, from the moment it runs.
+  try { updater.logStartup(app, app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
   // Test hook, same idea as AETHON_TEST_GPU_RESCUE: run the real check in the real app process and
   // print what it reports, then exit. AETHON_UPDATE_SELFTEST can name the version to pretend to be.
   if (process.env.AETHON_UPDATE_SELFTEST) {

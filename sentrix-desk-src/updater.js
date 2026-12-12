@@ -182,4 +182,8 @@ function install({ product, getView }) {
   });
 }
 
-module.exports = { install, updateOs, cmpVer };
+function logStartup(version, platform) {
+  identUpdateLog('start IDENT ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
+}
+
+module.exports = { install, updateOs, cmpVer, logStartup };
