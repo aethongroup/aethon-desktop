@@ -227,6 +227,15 @@ def self_test():
             print('SELF-TEST FAIL: %s was %s and should have been %s'
                   % (name, 'flagged' if got else 'left alone', 'flagged' if want else 'left alone'))
             ok = False
+    # Each correction gets its own line, so a regression names the shape that came back rather than
+    # failing the suite as a whole: a FAIL earlier on the exit line, and a process.exit(1) planted inside
+    # a fixture string, are the two ways this check named correct code on 2026-12-12.
+    for name, why in (('same_line.mjs', 'a FAIL earlier on the exit line'),
+                      ('fixture.mjs', 'a process.exit(1) inside a planted fixture string')):
+        clean = not js_findings(os.path.join(tmp, name), name)
+        print(('PASS ' if clean else 'SELF-TEST FAIL ') + 'self-test: %s is not named' % why)
+        if not clean:
+            ok = False
     if ok:
         print('SELF-TEST PASS: a silent red exit is flagged in Python and JavaScript, a FAIL line above '
               'it is left alone, a red through a helper is left alone, a FAIL in another function does '

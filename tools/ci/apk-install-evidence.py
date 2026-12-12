@@ -111,6 +111,20 @@ def judge_body(body):
     return "SILENT", " ".join(body.split())[:200]
 
 
+def report_silent(tag, detail):
+    """Print the red a silent release earns, and answer 1. The print and the exit live in one function.
+
+    Split out so a case can read the red without a network - and kept together because a red whose FAIL
+    line is printed somewhere else is a red the person reading the job has to go looking for.
+    """
+    print(f"SILENT: {tag} says nothing about being installed anywhere, and nothing says it was not")
+    print("  body: " + detail)
+    print(f"FAIL: {tag}'s notes do not say whether these bytes were installed on a device, and a release "
+          "silent about the one thing this check reads is not evidence - add the install line to the "
+          "release notes, or say in them that it was not installed")
+    return 1
+
+
 def check_release(tag, repo, token):
     url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
@@ -127,12 +141,7 @@ def check_release(tag, repo, token):
     if verdict == "STATES A MEASUREMENT":
         print(f"STATES A MEASUREMENT: {tag} names where it was installed: {detail}")
         return 0
-    print(f"SILENT: {tag} says nothing about being installed anywhere, and nothing says it was not")
-    print("  body: " + detail)
-    print(f"FAIL: {tag}'s notes do not say whether these bytes were installed on a device, and a release "
-          "silent about the one thing this check reads is not evidence - add the install line to the "
-          "release notes, or say in them that it was not installed")
-    return 1
+    return report_silent(tag, detail)
 
 
 def main():
@@ -208,7 +217,18 @@ def self_test():
         ok = got == want
         print(("PASS " if ok else "FAIL ") + f"body: {name}: {got}")
         bad += 0 if ok else 1
-    total = len(cases) + len(bodies)
+    # The red itself, not just the verdict: a silent release has to print a line starting FAIL before it
+    # exits 1, and that line is what a person reading the job actually acts on.
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = report_silent("t", "body")
+    red = buf.getvalue().splitlines()
+    ok = code == 1 and any(line.startswith("FAIL:") for line in red)
+    print(("PASS " if ok else "FAIL ") + "self-test: a silent release prints a FAIL line before it exits 1")
+    bad += 0 if ok else 1
+    total = len(cases) + len(bodies) + 1
     print(f"self-test: {total - bad}/{total}")
     return 1 if bad else 0
 
