@@ -71,7 +71,12 @@ jobs:
           HEAD_SHA="${AFTER:-$(git rev-parse HEAD)}"
           # A shallow clone does not have the base: fetch that one commit rather than the history.
           git fetch -q --depth=1 origin "$BASE" 2>/dev/null || true
-          bash tools/release/lucid-web-version-guard.sh --base "$BASE" --head "$HEAD_SHA"
+          # --live, because the comparison is between two commits and cannot tell a move from a restore: a commit
+          # that puts back the bytes the live site already serves changes files under lucid-web/ and leaves the
+          # version alone. With the site given, the head tree's own derived build id is compared with the build
+          # the site reports, and a restore passes saying so while a real move under the same version is still
+          # refused. Proved both ways in the script's --selftest.
+          bash tools/release/lucid-web-version-guard.sh --base "$BASE" --head "$HEAD_SHA" --live https://lucid-aethon.pages.dev
 
       - uses: actions/setup-node@v4
         with:
