@@ -228,6 +228,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The request is this lane's job; the waiting is below, in a loop that actually waits.
+          FEED_REBUILD_WAIT: '0'
         run: |
           set -e
           # Publishing a release does not make the download feed serve it: the rebuild it triggers with
@@ -258,20 +260,42 @@ jobs:
             echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."
             exit 78
           fi
-          if timeout 600 gh run watch "$RUN" --exit-status --interval 15 >/tmp/feed-watch.log 2>&1; then
-            echo "PASS: the download feed rebuilt from this release"
-          else
-            # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and this watcher would
-            # then skip a check on a feed that is in fact live. Ask what published, not what conclusion
-            # the run reached: a cancelled run whose successor is serving is a replacement.
-            if SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$RUN"; then
-              echo "PASS: the rebuild this lane asked for was replaced in the edge-deploy queue, and the generation that published is live"
-            else
-              echo "NOT RUN: the download feed rebuild (run $RUN) did not finish green, so the check below would be reading a stale feed, not a wrong build."
-              tail -6 /tmp/feed-watch.log || true
+          # The wait happens here, and it says which of the two endings happened.
+          # Run 48988720875 asked for a rebuild and reported "still queued/ after 1500s" 0.3 s after it
+          # dispatched: gh run watch returns at once on a queued run, so the timeout branch fired with no
+          # time spent, no status read, and a slash where a state belongs. A wait that never waits, dressed
+          # as patience, is the same fault as a guard that reads green on nothing.
+          start=$(date +%s); deadline=$(( start + ${FEED_WAIT_SECONDS:-900} ))
+          st=""; concl=""
+          while :; do
+            got=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+              --jq '(.status) + " " + ((.conclusion // "none") | if . == "" then "none" else . end)' 2>/dev/null || echo "unknown none")
+            st=${got%% *}; concl=${got##* }
+            [ "$st" = "completed" ] && break
+            now=$(date +%s)
+            if [ "$now" -ge "$deadline" ]; then
+              echo "NOT RUN: the feed rebuild run $RUN was still $st after $(( now - start ))s of waiting here, so the feed was not rebuilt and its state is unknown - nothing was measured"
               exit 78
             fi
-          fi
+            sleep 15
+          done
+          case "$concl" in
+            success)
+              echo "PASS: the download feed rebuilt from this release" ;;
+            cancelled)
+              # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and calling that a
+              # release failure asks a question that cannot be answered. Ask what published, not what
+              # conclusion the run reached: a cancelled run whose successor is serving is a replacement.
+              if SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$RUN"; then
+                echo "PASS: the rebuild this lane asked for was replaced in the edge-deploy queue, and the generation that published is live"
+              else
+                echo "FAIL: the feed rebuild run $RUN was cancelled and no newer generation is serving, so the feed was not rebuilt"
+                exit 1
+              fi ;;
+            *)
+              echo "FAIL: the feed rebuild run $RUN finished $concl, so the routes still answer the last deploy. That run is the failure, not a timeout waiting for it."
+              exit 1 ;;
+          esac
 
       - name: The packaged updater asks the live host and gets a build number back
         shell: bash
