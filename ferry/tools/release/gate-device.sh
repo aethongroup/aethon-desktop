@@ -261,16 +261,17 @@ grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the
 adb shell input tap 465 613
 sleep 4
 shot folder-picker-open
-if tap_text "downloads" 8; then
+# the picker calls it "Download", singular: the first run searched for "Downloads" and found nothing
+if tap_text "download" 6; then
   sleep 3
   shot folder-picker-downloads
-  if tap_text "ferry-gate" 10; then
+  if tap_text "ferry-gate" 8; then
     sleep 3
     shot folder-picker-inside
-    tap_text "use this folder" 10 || true
+    tap_text "use this folder" 8 || true
     sleep 3
     shot folder-picker-confirm
-    tap_text "allow" 10 || true
+    tap_text "allow" 8 || true
     sleep 8
     shot folder-offered
     PORT0=$(engine_port)
