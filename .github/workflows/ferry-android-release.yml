@@ -89,7 +89,12 @@ jobs:
             echo "FAIL: this dispatch says $GIVEN but $FILE says $FROM_FILE. The file is the order; bump it in the same change as the build."
             exit 1
           fi
-          OUT=$(node here/tools/release/resolve-version.mjs --product ferry --family ferry-android --file "$FILE")
+          # The tag family is the product's, not the platform's. FERRY has one release per version that
+          # carries every platform, so a family named after android produced ferry-android-v0.1.1 - a
+          # second release under a second name for the same number, which is exactly the split the
+          # version work exists to prevent. It found no such release, tried to create it, and the
+          # --verify-tag refused the tag it had just failed to push.
+          OUT=$(node here/tools/release/resolve-version.mjs --product ferry --family ferry --file "$FILE")
           echo "$OUT"
           echo "VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')" >> "$GITHUB_ENV"
