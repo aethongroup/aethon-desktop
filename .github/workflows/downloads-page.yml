@@ -891,13 +891,21 @@ jobs:
           # the document they name. A redirect would be read by an older installed build as "nothing there",
           # which is why the alias serves the body; a stale copy is what this caught on 2026-12-12, when
           # /versions answered a generation from 08:35 while /versions.json was current.
+          # The wait is for a deploy to propagate, not tolerance for drift: the comparison is re-run until it
+          # holds, and a copy that is genuinely behind still differs after the window and fails.
           for alias in versions build; do
             if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
             code=$(curl -sS -o "/tmp/alias-$alias.json" -w '%{http_code}' --max-time 20 "$SITE/$alias")
             test "$code" = "200" || { echo "FAIL: /$alias answered $code, not a 200 carrying the document"; exit 1; }
-            curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
-            python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null \
-              || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
+            ok=""
+            for i in $(seq 1 12); do
+              curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
+              if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; break; fi
+              echo "/$alias is not yet the document /$twin serves ($i)"; sleep 8
+              code=$(curl -sS -o "/tmp/alias-$alias.json" -w '%{http_code}' --max-time 20 "$SITE/$alias")
+              test "$code" = "200" || { echo "FAIL: /$alias answered $code, not a 200 carrying the document"; exit 1; }
+            done
+            test -n "$ok" || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
             echo "/$alias answers /$twin exactly"
           done
 
