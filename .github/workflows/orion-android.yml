@@ -597,6 +597,14 @@ jobs:
           # which is why the script below now records whether the subject was alive, rather than
           # trusting the number alone.
           memory: 4096
+          # default, not google_apis: ORION is a local shell and needs no Google service to draw a grid, and the
+          # Play Services process on the image has now killed this app twice - run 48926743958 and run
+          # 48940423466 attempt 1, both exit-info reason=12 (DEPENDENCY DIED) with a provider in
+          # com.google.android.gms.persistent. The app is then gone before the first row, and the gate spends an
+          # emulator to report that the image died. The action's own note on this input is the rule: a gate that
+          # does not need Play services passes target: default, because an app that needs none cannot be killed by
+          # them. This changes the image the app is measured on, nothing a person sees.
+          target: default
           # One line, not a block: reactivecircus runs each line of a script: block as its own sh -c,
           # so a block here would lose rc, and the exit-info would never be written at all because the
           # first line failing ends the step. This action's own comments record that trap twice.

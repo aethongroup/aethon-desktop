@@ -341,6 +341,25 @@ JS = {
                       "document.head.appendChild(s);}'hidden';})()"),
     'show-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
                       "if(s)s.remove();return 'shown';})()"),
+    # The chevron control needs a grid that really scrolls, and it used to borrow the build's own overflow:
+    # at 1280x740 this build puts five tiles in a grid that fits, so on 12 December the control reported
+    # GATE BROKEN and exited 1 on every run - a red nobody could act on, which is the same failure as a green
+    # nobody should trust. A planted control has to plant its premise too, so this clones the grid's own tiles
+    # until the box overflows and reports what it did. It adds nothing to the page the product ships: the
+    # clones are marked, removed again by clear-overflow, and the app is restarted before anything below runs.
+    'force-overflow': ("(function(){var g=document.getElementById('homegrid');"
+                       "if(!g)return JSON.stringify({err:'no homegrid'});"
+                       "var t=[].slice.call(g.querySelectorAll('button,.lapp'));"
+                       "if(!t.length)return JSON.stringify({err:'no tiles'});"
+                       "var made=0,rounds=0;"
+                       "while(g.scrollHeight<=g.clientHeight+1&&rounds<200){"
+                       "for(var i=0;i<t.length&&g.scrollHeight<=g.clientHeight+1;i++){"
+                       "var c=t[i].cloneNode(true);c.setAttribute('data-gate-clone','1');"
+                       "g.appendChild(c);made++;}rounds++;}"
+                       "return JSON.stringify({made:made,sh:g.scrollHeight,ch:g.clientHeight,scrolls:g.scrollHeight>g.clientHeight+1});})()"),
+    'clear-overflow': ("(function(){var n=0;"
+                       "[].slice.call(document.querySelectorAll('[data-gate-clone]')).forEach(function(e){e.remove();n++;});"
+                       "return 'removed '+n;})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 

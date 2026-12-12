@@ -829,6 +829,8 @@ if [ -z "$L" ]; then
   echo "GATE BROKEN: the app reported no layout at $CTRL_SIZE, so the chevron control cannot run"
   exit 1
 fi
+python3 "$G/bridges.py" force-overflow > /tmp/chevron-overflow.txt 2>&1 || true
+echo "  the premise, planted by the control: $(cat /tmp/chevron-overflow.txt 2>/dev/null || echo 'the bridge did not answer')"
 python3 "$G/bridges.py" hide-chevron >/dev/null 2>&1 || true
 CTRL=""
 for i in $(seq 1 10); do
@@ -841,16 +843,20 @@ evidence ev/fit-ctrl-chevron.json "$CTRL" "the fit probe on the chevron control"
 case "$CTRL" in
   *'"scrollable":true'*) : ;;
   *)
-    echo "GATE BROKEN: at $CTRL_SIZE the grid is not scrollable, so hiding the chevron proves"
-    echo "             nothing and this control is not reported as a pass. The probe said:"
+    echo "GATE BROKEN: at $CTRL_SIZE the grid is not scrollable even after the control cloned tiles into"
+    echo "             it, so hiding the chevron proves nothing and this control is not reported as a pass."
+    echo "             What the planting did, and what the probe said:"
+    sed 's/^/    /' /tmp/chevron-overflow.txt 2>/dev/null || true
     printf '%s' "$CTRL" | head -c 300 | sed 's/^/    /'
     echo
     python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
+    python3 "$G/bridges.py" clear-overflow >/dev/null 2>&1 || true
     exit 1 ;;
 esac
 CTRL_VERDICT=$(printf '%s' "$CTRL" | python3 "$G/fit.py" 2>&1 || true)
 printf '%s\n' "$CTRL_VERDICT" | sed 's/^/  /'
 python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
+python3 "$G/bridges.py" clear-overflow >/dev/null 2>&1 || true
 # Back to the phone screen, and restart the app on it: changing wm size under a running
 # activity leaves it laid out for the old screen.
 if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
@@ -889,7 +895,7 @@ fi
 printf '%s\n' "$L_RESTART" | sed 's/^/  layout after the restart: /'
 case "$CTRL_VERDICT" in
   *"the chevron is hidden"*)
-    echo "PASS: the fit judge goes red on a chevron that is really hidden, on a grid the probe measured as scrollable at $CTRL_SIZE" ;;
+    echo "PASS: the fit judge goes red on a chevron that is really hidden, on a grid the control made scrollable by cloning its own tiles at $CTRL_SIZE" ;;
   *)
     echo "FAIL: with the chevron hidden on a grid the probe measured as scrollable, the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
     exit 1 ;;
