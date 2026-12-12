@@ -109,6 +109,8 @@ jobs:
           #   and the product's number therefore steps by two per Android release.
           # Written down in tools/release/RELEASE-NUMBERS.md. Do not re-derive it anywhere else.
           CHANNEL_VN=$(python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print("%s.%s.%d" % (a, b, int(c) + 1))' "$PRODUCT_VN")
+          # Under set -u an unset variable is fatal, and an empty input arrives as one on some dispatches.
+          GIVEN_FULL_VN=${GIVEN_FULL_VN:-}
           [ -z "$GIVEN_FULL_VN" ] || { echo "FAIL: vn_full was given as '$GIVEN_FULL_VN', but the channel build's versionName is derived from the product's number: $PRODUCT_VN -> $CHANNEL_VN. Leave the input empty."; exit 1; }
           # From here on the channel number is the derived one; nothing downstream reads a typed value.
           WANTED="$CHANNEL_VN"
