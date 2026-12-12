@@ -29,14 +29,14 @@ on:
         required: true
         type: string
       gradle_dir:
-        description: 'Directory inside that repository holding the Gradle root, e.g. android'
+        description: 'Gradle root inside the tree, which is ferry/android for this product'
         required: false
         default: 'android'
         type: string
       repository:
-        description: 'owner/name of the private repository that holds FERRY'
+        description: 'owner/name of the repository that holds FERRY; this one by default, where the tree lives on the ferry branch'
         required: false
-        default: ''
+        default: 'aethongroup/aethon-desktop'
         type: string
       token_secret:
         description: 'Name of the stored secret used to read that repository'
@@ -73,7 +73,9 @@ jobs:
         with:
           repository: ${{ inputs.repository }}
           ref: ${{ inputs.ref }}
-          token: ${{ secrets[inputs.token_secret] }}
+          # The tree lives in this repository on the ferry branch, so a same-repository checkout needs no token;
+          # a stored token is used only when the dispatch names another repository.
+          token: ${{ inputs.repository == github.repository && secrets.GITHUB_TOKEN || secrets[inputs.token_secret] }}
           path: ferry
 
       - name: Prove the source arrived, and name the commit it is
