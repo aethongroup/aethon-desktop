@@ -177,6 +177,13 @@ jobs:
         run: |
           set -e
           test -s "$APK" || { echo "FAIL: the build left no APK at $APK"; exit 1; }
+          # aapt2 is not on PATH on this runner: it lives in the newest build-tools directory. The audit
+          # answered COULD-NOT-RUN and refused to publish, which is the right refusal for the wrong
+          # reason - the file was fine, the instrument could not read it. The gate finds aapt2 the same
+          # way, so this is the same lookup rather than a new one.
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          test -n "$BT" || { echo "COULD-NOT-RUN: no build-tools under $ANDROID_HOME"; exit 3; }
+          export PATH="$BT:$PATH"
           bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
 
