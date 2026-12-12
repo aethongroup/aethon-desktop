@@ -12,6 +12,11 @@
 param([string]$Exe)
 
 $ErrorActionPreference = 'Stop'
+# A cross-check that finds nothing is a result, not a failure: the node helper exits 3 and writes the reason
+# to stderr when an install has neither an asar nor an unpacked app, and PowerShell 7 turns a native
+# command's stderr into a terminating error by default. That is what ended five runs of the self-update
+# proof at this file, line 35, on 2026-12-12 - the instrument reported itself broken while reading fine.
+$PSNativeCommandUseErrorActionPreference = $false
 
 function Normalize-Version([string]$s) {
   # The leading numeric run only. "5.87.1-r29" and "5.87.1.29" agree on 5.87.1; a revision suffix is
@@ -39,7 +44,7 @@ function Get-InstalledVersion([string]$exePath) {
   $dir = Split-Path -Parent $exePath
   $cross = ''
   $agree = $null
-  $crossOut = (& node (Join-Path $PSScriptRoot 'read-installed-version.mjs') $dir 2>&1 | Out-String).Trim()
+  $crossOut = (& node (Join-Path $PSScriptRoot 'read-installed-version.mjs') $dir 2>$null | Out-String).Trim()
   if ($LASTEXITCODE -eq 0 -and $crossOut) {
     $cross = $crossOut
     $agree = Test-VersionSame $fileVersion $cross
