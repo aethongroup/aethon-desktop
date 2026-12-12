@@ -96,6 +96,20 @@ compile_gradle() {
     if ( cd "$project" && ./gradlew --no-daemon -q "${GRADLE_NET[@]}" $extra $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
       if [ "$attempt" = 2 ]; then echo "PASS: $name compiles from the warm Gradle cache, with no network"
       else echo "PASS: $name compiles"; fi
+      # A build that carries a configurable endpoint says which one it resolved, and this check - which
+      # passes no override at all - is where that has to be the shipped answer. Silence here is fine
+      # (most wrappers have nothing to say); a proof host here is a default that has gone wrong, and it
+      # would ship to phones as a product that can never find an update.
+      local fb
+      fb=$(grep -m1 -aE 'feed base:' "$OUT/$name-gradle.log" || true)
+      if [ -n "$fb" ]; then
+        echo "  $(printf '%s' "$fb" | sed -E 's/^\s+//')"
+        if printf '%s' "$fb" | grep -qE '10\.0\.2\.2|127\.0\.0\.1|localhost'; then
+          echo "FAIL: $name resolves its feed base to a local proof host with no override given."
+          echo "  That is the default, so every APK it builds would ask a host no phone can reach."
+          return 1
+        fi
+      fi
       return 0
     fi
     if ! resolution_failure "$OUT/$name-gradle.log" || [ "$attempt" -ge "$max" ]; then break; fi
