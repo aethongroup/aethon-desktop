@@ -280,3 +280,23 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+
+/* ---------- phone: controls at the size of controls, not tiles ----------
+   He said the buttons are big and not nice, on PRISM and then "وكمان في لوسيد". Measured at 390 before
+   this: the new-chat pill 263x52 with 16px type and 14/20 padding, the round composer controls 40px, the
+   web chip 38px, the header controls 40px, the folder chips 29 high with 12px type, the tool rows 30-32
+   high with 12.5px type. Height, padding and label size come down together so the proportions stay as
+   they are; colours, radii and shapes are untouched, and nothing moves. */
+@media (max-width:480px){
+  .composer .call-btn,.composer .send-btn{width:34px;height:34px}
+  .composer .icon-btn{width:32px;height:32px}
+  .composer .icon-btn svg,.composer .call-btn svg,.composer .send-btn svg{width:18px;height:18px}
+  .send-group{padding:2px;gap:2px}
+  .composer textarea{font-size:14.5px;min-height:36px;padding:7px 6px}
+  .new-chat{height:44px;font-size:14.5px;padding:10px 16px}
+  .folder-chip{height:25px;font-size:11.5px;padding:4px 9px}
+  #toolRow .tool-btn{min-height:28px;height:28px;font-size:12px;padding:5px 8px}
+  .datum-account-btn{height:30px;font-size:11.5px}
+  #menuBtn,#settingsBtn,#sideClose{width:34px;height:34px}
+  #menuBtn svg,#settingsBtn svg,#sideClose svg{width:18px;height:18px}
+}
