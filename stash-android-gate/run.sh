@@ -619,16 +619,34 @@ else
   # pass: a queue nobody could read is not a queue that survived.
   V4_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
   V4_PREFS_MODE=unread
-  prefsread() { # $1 = label -> ev/prefs-$1.txt; echoes root or noroot
-    adb root >/dev/null 2>&1 || true
-    sleep 2
-    adb wait-for-device >/dev/null 2>&1 || true
-    if adb shell id 2>/dev/null | grep -q 'uid=0'; then
-      adb shell "cat /data/data/$PKG/shared_prefs/*.xml 2>&1" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1
+  prefsread() { # $1 = label -> ev/prefs-$1.txt; echoes root (preferences were read) or noroot
+    # On 10 Dec (run 48603317156) this answered noroot and the row that needed it was NOT MEASURED with
+    # nothing in the log to say why: adb root's own answer went to /dev/null and one sleep(2) was the
+    # whole wait, so "adbd is still restarting" and "this image refuses root" read alike. Two routes are
+    # tried now and both are kept in ev/prefs-$1-route.log: root, which reads any app's preferences, and
+    # run-as, which reads a debuggable app's without root and so can read the test build on an image that
+    # will not give the guest root. Whichever answered is named in that file, so the row says which route
+    # measured it - and a noroot verdict now carries the reason instead of an absence.
+    : > "ev/prefs-$1-route.log"
+    for attempt in 1 2 3 4 5; do
+      adb root >>"ev/prefs-$1-route.log" 2>&1 || true
+      adb wait-for-device >/dev/null 2>&1 || true
+      echo "--- attempt $attempt: adb shell id says $(adb shell id 2>&1 | tr -d '\r')" >>"ev/prefs-$1-route.log"
+      if adb shell id 2>/dev/null | grep -q 'uid=0'; then
+        adb shell "cat /data/data/$PKG/shared_prefs/*.xml 2>&1" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1
+        echo "--- read by root" >>"ev/prefs-$1-route.log"
+        printf 'root'
+        return 0
+      fi
+      sleep 2
+    done
+    if adb shell "run-as $PKG cat /data/data/$PKG/shared_prefs/*.xml 2>&1" 2>>"ev/prefs-$1-route.log" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1 && grep -q '<map' "ev/prefs-$1.txt" 2>/dev/null; then
+      echo "--- read by run-as (no root on this image; the app is debuggable)" >>"ev/prefs-$1-route.log"
       printf 'root'
-    else
-      printf 'noroot'
+      return 0
     fi
+    echo "--- neither root nor run-as could read $PKG's preferences" >>"ev/prefs-$1-route.log"
+    printf 'noroot'
   }
   adb shell am start -W -n "$PKG/$ACT" > ev/v4-start.txt 2>&1 || true
   sleep 6
