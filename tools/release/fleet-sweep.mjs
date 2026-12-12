@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+/* One number for the estate: for every product and platform the document names, what the route serves,
+ * what /latest hands out, and the newest published tag in that family.
+ *
+ * The question it answers is the standing rule's: does every product's live version match its newest
+ * tested build on every platform it runs on. Three surfaces answer that question independently today -
+ * /version, /latest and the generated document - and on 2026-12-12 they gave three different tags for
+ * lucid/web at the same moment, none of them stale. A sweep that reads all three and the releases
+ * themselves is the only way to see that as a row rather than as three lanes' separate reports.
+ *
+ * The family prefixes are the router's own table, parsed out of the Worker rather than copied: a second
+ * copy of the families is a second opinion about what a tag belongs to.
+ *
+ *   node tools/release/fleet-sweep.mjs [--base https://datum-dl.pages.dev] [--token-file FILE]
+ * Exit 0 when every row was measured, 3 when the release list or the document could not be read.
+ */
+import { readFileSync } from 'node:fs';
+import { ghJson } from './gh-budget.mjs';
+
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+const BASE = arg('base', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
+const TOKEN_FILE = arg('token-file', '');
+let TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+if (!TOKEN && TOKEN_FILE) { try { TOKEN = readFileSync(TOKEN_FILE, 'utf8').trim(); } catch { TOKEN = ''; } }
+
+/* The router's product table, read from the Worker so the families are not a second copy. */
+const src = readFileSync(new URL('./datum-dl-worker/worker.js', import.meta.url), 'utf8');
+const block = src.match(/var PRODUCTS = \{([\s\S]*?)\n\};/);
+if (!block) { console.log('COULD-NOT-RUN: the router\'s PRODUCTS table could not be read out of worker.js, so no family is known and nothing was swept.'); process.exit(3); }
+const PRODUCTS = {};
+for (const line of block[1].split('\n')) {
+  const m = line.match(/^\s{2}([a-z0-9-]+):\s*\{(.*)\},?\s*$/);
+  if (!m) continue;
+  const entry = {};
+  for (const part of m[2].split(/,\s*(?=[a-z-]+:)/)) {
+    const kv = part.match(/^\s*([a-z-]+):\s*(null|\[[^\]]*\])/);
+    if (!kv) continue;
+    entry[kv[1]] = kv[2] === 'null' ? null : [...kv[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  }
+  PRODUCTS[m[1]] = entry;
+}
+const familiesFor = (p, os) => {
+  const e = PRODUCTS[p];
+  if (!e) return null;
+  if (os === 'android') return e.android || null;
+  if (os === 'web') return e.web || null;
+  if (os === 'mac' || os === 'mac-intel') return [...(e.mac || []), ...(e.desk || [])];
+  return e.desk || null;
+};
+const belongs = (tag, prefix) => String(tag).startsWith(prefix);
+
+/* The router's own asset scoring, lifted from the Worker rather than rewritten: a second copy of "which
+   file fits this platform" would be a second opinion, and the whole point of this sweep is to compare
+   opinions. scoreAsset is pure - it reads a name and an os - so the extracted source runs as-is. */
+const scoreSrc = src.match(/function scoreAsset\(name, os\) \{[\s\S]*?\n\}/);
+if (!scoreSrc) { console.log('COULD-NOT-RUN: the router\'s scoreAsset could not be read out of worker.js, so no asset fit could be judged and no row was swept.'); process.exit(3); }
+const scoreAsset = new Function(`${scoreSrc[0]}\nreturn scoreAsset;`)();
+const bestAsset = (assets, os) => {
+  let best = null, bestScore = 0;
+  for (const name of assets || []) {
+    const sc = scoreAsset(name, os);
+    if (sc > bestScore) { bestScore = sc; best = name; }
+  }
+  return best;
+};
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { 'cache-control': 'no-cache', 'user-agent': 'fleet-sweep' } });
+  if (!r.ok) return { error: `HTTP ${r.status}` };
+  try { return await r.json(); } catch { return { error: 'not JSON' }; }
+}
+
+const doc = await getJson(`${BASE}/versions.json?cb=${Date.now()}`);
+if (doc.error) { console.log(`COULD-NOT-RUN: the document could not be read (${doc.error}), so nothing was swept.`); process.exit(3); }
+
+/* The releases themselves, so "newest published tag" is a fact and not a third opinion. */
+let releases = [];
+try {
+  for (let page = 1; page <= 5; page++) {
+    const r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: TOKEN });
+    if (!r.ok) { console.log(`COULD-NOT-RUN: the release list answered ${r.status}, so the newest published tag is unknown and no row was judged.`); process.exit(3); }
+    const batch = await r.json();
+    releases.push(...batch);
+    if (batch.length < 100) break;
+  }
+} catch (e) {
+  console.log(e && e.name === 'BudgetSpent' ? e.message : `COULD-NOT-RUN: the release list could not be read (${e && e.message}), so no row was judged.`);
+  process.exit(3);
+}
+const published = releases.filter((r) => !r.draft && !r.prerelease)
+  .sort((a, b) => Date.parse(b.published_at || b.created_at) - Date.parse(a.published_at || a.created_at));
+
+/* The newest published tag in the family that actually carries a file for this platform - the same
+   question the router answers, so a route that agrees with it is not behind. A tag with no fitting asset
+   is not a newer build for this platform, and calling it one is how a sweep reports thirteen defects
+   where there are three. */
+const newestFor = (p, os) => {
+  const fams = familiesFor(p, os);
+  if (!fams) return null;
+  for (const r of published) {
+    if (!fams.some((f) => belongs(r.tag_name, f))) continue;
+    const names = (r.assets || []).map((a) => a.name);
+    if (bestAsset(names, os)) return r.tag_name;
+  }
+  return null;
+};
+
+const rows = [];
+for (const [product, p] of Object.entries(doc.products || {})) {
+  for (const [os, row] of Object.entries((p && p.platforms) || {})) {
+    if (!row || typeof row !== 'object') continue;
+    if (!row.tag && !row.file) continue;
+    const version = await getJson(`${BASE}/version/${product}/${os}`);
+    const latestRes = await fetch(`${BASE}/latest/${product}/${os}`, { method: 'HEAD', redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
+    const loc = latestRes.headers.get('location') || '';
+    const parts = loc.split('?')[0].split('/').filter(Boolean);
+    const latestTag = parts.length >= 2 && parts[0] !== 'latest' && parts[0] !== 'dl' ? parts[parts.length - 2] : '';
+    const liveTag = version.error ? '' : String(version.tag || '');
+    const newest = newestFor(product, os);
+    const flags = [];
+    if (newest && liveTag && liveTag !== newest) flags.push('ROUTE-BEHIND');
+    if (liveTag && row.tag && row.tag !== liveTag) flags.push('DOC-BEHIND');
+    if (liveTag && latestTag && latestTag !== liveTag) flags.push('LATEST-DISAGREES');
+    rows.push({ product, os, liveTag, latestTag, newest, docTag: row.tag || '', stale: version.stale === true, savedAt: version.saved_at || '', flags });
+  }
+}
+
+console.log(`document generated ${doc.generated || 'unknown'} (staleAfter ${doc.staleAfter || 'unknown'}); ${published.length} published release(s) read`);
+console.log('product/os'.padEnd(26), 'route'.padEnd(34), 'newest published'.padEnd(34), 'latest'.padEnd(34), 'flags');
+for (const r of rows) {
+  console.log(
+    `${(r.product + '/' + r.os).padEnd(26)} ${(r.liveTag || '-').padEnd(34)} ${(r.newest || '-').padEnd(34)} ${(r.latestTag || '-').padEnd(34)} ${r.flags.join(',') || 'ok'}${r.stale ? '  LAST-GOOD since ' + (r.savedAt || '?') : ''}`,
+  );
+}
+const count = (f) => rows.filter((r) => r.flags.includes(f)).length;
+const stale = rows.filter((r) => r.stale).length;
+console.log(`\n${rows.length} row(s): ${rows.filter((r) => !r.flags.length).length} ok, ${count('ROUTE-BEHIND')} route behind the newest published tag, ${count('DOC-BEHIND')} document behind the route, ${count('LATEST-DISAGREES')} /latest disagreeing with /version, ${stale} served from the router's own cache`);
