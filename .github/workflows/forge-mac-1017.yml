@@ -38,6 +38,12 @@ jobs:
         run: |
           set -e
           mkdir -p work && cp -r forge-desk-src/. work/
+          # The one shared updater log, beside main.js in the package. forge-desktop2 carries this line
+          # and the mac lane did not, so main.js required ./updatelog.cjs inside a bundle that never had
+          # it: run 48985118521 packaged both dmgs, then the app died on launch with "Cannot find module
+          # './updatelog.cjs'" and the publish step was skipped. The check that caught it was the one that
+          # opens the app and waits 15s, which is why this never reached a release.
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           # Which pack release to build with is one value, in products.json, read here rather than typed.
           # Packs move on their own version, so this is not the app version and must not follow it; but a pin
           # that only exists on this line turns a pack bump into an edit here and a wrong pin into a 404 in
