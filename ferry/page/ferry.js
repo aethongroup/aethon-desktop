@@ -330,6 +330,7 @@
             L.code.toLowerCase().indexOf(ql) < 0) continue;
         var b = el('button', 'lang-item' + (L.code === state.lang ? ' is-on' : ''));
         b.type = 'button';
+        b.setAttribute('data-row', 'lang-' + L.code);
         var left = el('span', null, L.native);
         var right = el('span', 'lang-native', L.code === 'en' ? 'EN' : L.english);
         b.appendChild(left);
@@ -354,9 +355,11 @@
 
   /* One surface for the things a person sets once. A row that cannot do anything is not drawn:
    * a settings row that opens nothing is worse than no row at all. */
-  function settingsRow(label, value, act) {
+  function settingsRow(name, label, value, act) {
     var r = el('button', 'set-row');
     r.type = 'button';
+    // the name the gate presses this row by; the page reports where the row actually landed
+    if (name) r.setAttribute('data-row', name);
     r.appendChild(el('span', 'set-label', label));
     r.appendChild(el('span', 'set-value', value || ''));
     if (act) on(r, 'click', act); else r.disabled = true;
@@ -400,6 +403,7 @@
 
     var save = el('button', 'set-row');
     save.type = 'button';
+    save.setAttribute('data-row', 'save');
     save.appendChild(el('span', 'set-label', T('setBackupSave')));
     on(save, 'click', function () {
       var where = '';
@@ -414,6 +418,7 @@
 
     var restore = el('button', 'set-row');
     restore.type = 'button';
+    restore.setAttribute('data-row', 'restore');
     restore.appendChild(el('span', 'set-label', T('setBackupRestore')));
     var pick = el('input');
     pick.type = 'file';
@@ -543,27 +548,53 @@
     var body = $('sheetBody');
     body.innerHTML = '';
     var wrap = el('div', 'set');
-    wrap.appendChild(settingsRow(T('setLang'), langName(), function () { openLangSheet(); }));
+    wrap.appendChild(settingsRow('language', T('setLang'), langName(), function () { openLangSheet(); }));
     // the theme changes under the sheet, so redraw it to show the value it landed on
-    wrap.appendChild(settingsRow(T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
+    wrap.appendChild(settingsRow('appearance', T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
     // turning it on asks the system for permission at that moment, which is when the reason for it
     // is on screen; the row is redrawn either way so it shows what was actually chosen
-    wrap.appendChild(settingsRow(T('setNotif'), arrivalsWanted() ? T('setNotifOn') : T('setNotifOff'), function () {
+    wrap.appendChild(settingsRow('notifications', T('setNotif'), arrivalsWanted() ? T('setNotifOn') : T('setNotifOff'), function () {
       var want = !arrivalsWanted();
       if (want) { try { if (window.FerryNative && window.FerryNative.askNotifications) window.FerryNative.askNotifications(); } catch (e) {} }
       try { if (window.FerryNative && window.FerryNative.setNotifyArrivals) window.FerryNative.setNotifyArrivals(want); } catch (e) {}
       try { localStorage.setItem('ferry.notifyArrivals', want ? '1' : '0'); } catch (e) {}
       openSettingsSheet();
     }));
-    wrap.appendChild(settingsRow(T('setBackup'), '', function () { openBackupSheet(); }));
-    wrap.appendChild(settingsRow(T('setUpd'), updLabel(), function () { openUpdate(); }));
-    wrap.appendChild(settingsRow(T('setVersion'), versionText(), null));
+    wrap.appendChild(settingsRow('backup', T('setBackup'), '', function () { openBackupSheet(); }));
+    wrap.appendChild(settingsRow('update', T('setUpd'), updLabel(), function () { openUpdate(); }));
+    wrap.appendChild(settingsRow('version', T('setVersion'), versionText(), null));
     body.appendChild(wrap);
     state.settingsOpen = true;
     openSheet();
   }
 
-  function openSheet() { $('sheet').hidden = false; }
+  /* Where this page's own controls are, in device pixels, told to the app so the gate can press
+   * them. A WebView's insides are not in the accessibility tree, so the gate used to press
+   * coordinates read off an earlier frame - and those stop being true the moment the layout changes.
+   * Switching to Arabic mirrors the header and re-wraps every row, which is exactly what the gate
+   * does before it presses them; on 2026-12-12 that made four different rows press the access icon
+   * and photograph the same sheet four times, and the run reported four rows working. */
+  function reportRects() {
+    try {
+      if (!(window.FerryNative && window.FerryNative.mark)) return;
+      var dpr = window.devicePixelRatio || 1, out = {};
+      var add = function (name, node) {
+        if (!node || !node.getBoundingClientRect) return;
+        var r = node.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        out[name] = [Math.round((r.left + r.width / 2) * dpr), Math.round((r.top + r.height / 2) * dpr)];
+      };
+      var named = document.querySelectorAll('[data-row]');
+      for (var i = 0; i < named.length; i++) add(named[i].getAttribute('data-row'), named[i]);
+      add('settings', document.getElementById('btnSettings'));
+      add('access', document.getElementById('btnPerm'));
+      add('lang', document.getElementById('btnLang'));
+      add('theme', document.getElementById('btnTheme'));
+      window.FerryNative.mark(JSON.stringify(out));
+    } catch (e) {}
+  }
+
+  function openSheet() { $('sheet').hidden = false; reportRects(); }
   function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
 
   /* ------------------------------------------------------------------ access
@@ -1288,6 +1319,10 @@
           showPane('send');
           state.ready = true;
           ready();
+          // the gate presses the header before it opens anything, so the page says where its
+          // controls are as soon as it has drawn them, and again once the layout has settled
+          reportRects();
+          setTimeout(reportRects, 1500);
           // it checks on its own, quietly, so the row already knows the answer when he opens it
           setTimeout(function () { if (upd.state === 'idle') checkUpdate(); }, 4000);
         });

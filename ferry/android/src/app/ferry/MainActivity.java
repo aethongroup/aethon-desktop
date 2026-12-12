@@ -698,6 +698,16 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* Where the page's own controls are, in device pixels, logged so the gate can press them
+         * instead of guessing. WebView content is not in the accessibility tree, so a gate that
+         * presses coordinates read off an earlier frame is measuring the layout it remembers, not
+         * the one on screen - and the layout mirrors and re-wraps when the app is switched to
+         * Arabic, which the gate does before it presses anything. */
+        @JavascriptInterface
+        public void mark(String json) {
+            try { android.util.Log.i("FERRY", "MARK " + json); } catch (Throwable t) {}
+        }
+
         /* the arrival notification is the one setting a person can switch off; serving keeps its
          * own notification whatever they choose */
         @JavascriptInterface

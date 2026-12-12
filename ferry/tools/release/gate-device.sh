@@ -280,6 +280,50 @@ say "the settings surface"
 # between rows, that press closed the whole sheet instead of the one over it, and the next press
 # landed on the page behind and opened the system file picker - so the run photographed a picker and
 # called it the appearance row. Reopening from scratch costs a few seconds and removes the guess.
+# The page reports where its own controls are, in device pixels, once at boot and again every time a
+# sheet opens. The gate presses what the page reported instead of coordinates read off an earlier
+# frame. The earlier version pressed fixed positions: the section switches the app to Arabic before
+# it presses the other rows, Arabic mirrors the header and re-wraps every row, and the run that came
+# back pressed the access icon four times, photographed the same sheet four times, and reported the
+# appearance, notifications, backup and update rows as working. A position read off a frame is
+# evidence about the frame it was read from, not about the screen in front of you.
+rows_now() {
+  adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
+  grep -o 'MARK {.*}' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
+  if [ ! -s "$EV/rows.json" ]; then bad "the page reported no control positions, so nothing could be pressed by name"; return 1; fi
+  return 0
+}
+row_xy() {
+  rows_now || return 1
+  jq -r --arg n "$1" '.[$n] // empty | "\(.[0]) \(.[1])"' "$EV/rows.json" 2>/dev/null
+}
+tap_named() {
+  xy=$(row_xy "$1")
+  if [ -z "$xy" ]; then bad "the page did not report a control called $1, so it was never pressed"; return 1; fi
+  echo "pressing $1 at $xy"
+  adb shell input tap $xy
+  return 0
+}
+# Arabic sits somewhere in a 97-language list, so it is pressed only once the page says it is on
+# screen; until then the list is scrolled. Pressing a row that is scrolled out is pressing nothing.
+pick_arabic() {
+  i=0
+  while [ "$i" -lt 8 ]; do
+    i=$((i + 1))
+    xy=$(row_xy lang-ar)
+    if [ -n "$xy" ]; then
+      y=${xy#* }
+      case "$y" in ''|*[!0-9]*) y=0 ;; esac
+      if [ "$y" -ge 160 ] && [ "$y" -le 1180 ]; then echo "Arabic is on screen at $xy"; adb shell input tap $xy; return 0; fi
+    fi
+    echo "Arabic is not on screen yet; scrolling the language list"
+    adb shell input swipe 360 1000 360 420 400
+    sleep 2
+  done
+  bad "Arabic never came on screen in the language list, so the language was not switched"
+  return 1
+}
+
 reopen_settings() {
   adb shell am force-stop app.ferry >/dev/null 2>&1 || true
   sleep 2
@@ -288,7 +332,7 @@ reopen_settings() {
   allow_prompt
   wait_page || true
   sleep 8
-  adb shell input tap 296 108          # the settings control, first of the four in the header
+  tap_named settings || true           # the settings control, wherever the page says it is
   sleep 3
 }
 reopen_settings
@@ -301,55 +345,66 @@ else
 fi
 
 # language: the row opens the language sheet over the settings sheet
-adb shell input tap 360 608
+tap_named language
 sleep 3
 shot set-language
 cmp -s "$EV/set-open.png" "$EV/set-language.png" && bad "the language row opened nothing" || echo "the language row opened its sheet"
 # and the switch itself, not just the sheet it opens: Arabic, then the surface has to say so - and
 # still say so after the app is killed and opened again, which is the part a saved setting fails
-adb shell input tap 300 539
+pick_arabic
 sleep 4
 shot set-language-applied
 cmp -s "$EV/set-language.png" "$EV/set-language-applied.png" && bad "pressing Arabic changed nothing" || echo "pressing Arabic applied a language"
 
 # appearance: system -> dark -> light, and the row redraws with what it landed on
 reopen_settings
-adb shell input tap 360 702
+tap_named appearance
 sleep 3
 shot set-appearance
 cmp -s "$EV/set-open.png" "$EV/set-appearance.png" && bad "the appearance row changed nothing" || echo "the appearance row changed the theme"
 
 # notifications: the toggle flips and the row shows what it landed on
 reopen_settings
-adb shell input tap 360 796
+tap_named notifications
 sleep 3
 shot set-notifications
 cmp -s "$EV/set-open.png" "$EV/set-notifications.png" && bad "the notifications row changed nothing" || echo "the notifications row toggled"
 
 # backup: the row opens the save/restore surface
 reopen_settings
-adb shell input tap 360 890
+tap_named backup
 sleep 3
 shot set-backup
 cmp -s "$EV/set-open.png" "$EV/set-backup.png" && bad "the backup row opened nothing" || echo "the backup row opened save/restore"
 # and the two rows on it do what they say: Save writes a file the phone can find, with the settings
 # in it; Restore opens the picker a person picks a file with.
-adb shell input tap 360 986
+tap_named save
 sleep 4
 shot set-backup-saved
+# The check that lied: ls's failure message contains the file name it could not find, so grepping the
+# output for the name passed on a file that did not exist and the run printed "wrote the file" over an
+# ls error. Ask the phone whether the file is there instead of reading a message about it.
 adb shell ls -l /sdcard/Download/FERRY-settings.json > "$EV/backup-file.txt" 2>&1 || true
 cat "$EV/backup-file.txt"
-grep -q 'FERRY-settings.json' "$EV/backup-file.txt" && echo "Save a copy wrote the file to Download" || bad "Save a copy wrote no file to Download"
+if adb shell test -f /sdcard/Download/FERRY-settings.json 2>/dev/null; then
+  echo "Save a copy wrote the file to Download"
+else
+  bad "Save a copy wrote no file to Download; the ls output in backup-file.txt is the error, not a listing"
+fi
 adb shell cat /sdcard/Download/FERRY-settings.json > "$EV/backup-contents.json" 2>&1 || true
 echo "the file says: $(head -c 240 "$EV/backup-contents.json")"
-grep -q '"app"' "$EV/backup-contents.json" && echo "and it carries this app's own settings, not an empty file" || bad "the settings file has no app field, so it is not a settings file"
-adb shell input tap 360 1095
+if head -c 1 "$EV/backup-contents.json" | grep -q '{' && grep -q '"app"' "$EV/backup-contents.json"; then
+  echo "and it carries this app's own settings, not an empty file"
+else
+  bad "the settings file is not JSON with an app field, so it is not a settings file"
+fi
+tap_named restore
 sleep 4
 shot set-backup-restore-picker
 
 # update: it asks the router and says what came back, and the row answers rather than hanging
 reopen_settings
-adb shell input tap 360 984
+tap_named update
 sleep 8
 shot set-update
 cmp -s "$EV/set-open.png" "$EV/set-update.png" && echo "the update row answered with the same value it started with" || echo "the update row answered; what it says is in the frame"
@@ -363,7 +418,7 @@ allow_prompt
 wait_page || true
 sleep 8
 shot set-after-restart
-adb shell input tap 296 108
+tap_named settings || true
 sleep 3
 shot set-after-restart-rows
 if cmp -s "$EV/set-after-restart-rows.png" "$EV/set-notifications.png"; then
