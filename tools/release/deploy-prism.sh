@@ -229,7 +229,41 @@ echo "== 3/6 deploy"
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
-  npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3
+  # Keep every line wrangler prints, not the last three, and ask the deployment itself what it carries.
+  # On 2026-12-12 a CORTEX deploy published a tree with no Functions bundle and this shape of step
+  # reported success: its only evidence was wrangler's exit code and tail -3, and those three lines
+  # ("Uploading _routes.json", "Deploying...", "Deployment complete!") are identical whether the bundle
+  # went up or not - a green run and a red one on that day printed exactly the same three. The
+  # deployment's own address is printed in the lines the tail threw away, and it is the only place the
+  # deployment can be asked before the alias is read, which lags it and, during an account-wide outage,
+  # says nothing about what this deploy carried.
+  if ! DEPLOY_OUT=$( npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ); then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
+    exit 1
+  fi
+  printf '%s\n' "$DEPLOY_OUT" | tail -3
+  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
+  if [ -z "$DEPLOYED_AT" ]; then
+    echo "FAIL: wrangler printed no deployment address, so this deploy cannot be asked what it carries - and every step below grades the alias, not this deploy"
+    exit 1
+  fi
+  echo "== 3b/6 what the deployment answers at /api/health"
+  # Measurements only: the address, its answer, the content-type, and whether wrangler's Functions upload
+  # line appeared in this deploy's own output. It does not say what the answer means - on 2026-12-12 every
+  # deployment on the account answered 404 at this path, including ones that had served it as data an hour
+  # earlier, so "this deployment carries no Functions" would have been the wrong sentence for all of them.
+  PROBE=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$DEPLOYED_AT/api/health" 2>/dev/null || true)
+  PROBE_CODE=${PROBE%% *}
+  PROBE_TYPE=${PROBE#* }
+  [ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
+  UPLOAD_LINE=$(printf '%s\n' "$DEPLOY_OUT" | grep -c 'Uploading Functions bundle' || true)
+  echo "   $DEPLOYED_AT/api/health -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output"
+  if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
+    echo "FAIL: the deployment at $DEPLOYED_AT answered /api/health with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared ${UPLOAD_LINE} time(s) in this deploy's output."
+    echo "      Those are the measurements, not a diagnosis - the address, the answer, and whether the upload line was printed at all."
+    exit 1
+  fi
 fi
 
 echo "== 4/6 wait for the alias to serve these bytes"
