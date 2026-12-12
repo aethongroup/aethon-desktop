@@ -375,10 +375,22 @@ async function streamAsset(request, repo, tag, asset) {
 // gets the file from GitHub - what it got before the router carried bytes at all. A genuinely
 // missing asset lands on GitHub's own 404 from here rather than our JSON 404; the route that answers
 // "nothing published" is /version, and that still answers JSON.
+/* A redirect is a hop a browser checks CORS on, and the check happens on the 302 itself rather than on
+   the response it points at. On 2026-12-12 the ORION lane found that datum-dl's /version/* 302 carried
+   no access-control-allow-origin while the Worker's JSON at the other end carried *, so a cross-origin
+   fetch died at the hop - and every check here said the route was fine, because curl follows a redirect
+   and reads the final header. curl is the tool that hid it.
+
+   So every redirect this Worker emits carries the same allowance as the response it leads to. The static
+   /latest rules are answered by the edge before this code runs and cannot carry a header at all; the
+   Pages-level /version hop is the site's _redirects, fixed in that tree. What is here is what this file
+   answers itself. */
+const REDIRECT_CORS = { "access-control-allow-origin": "*" };
+
 function fallback(target, why) {
   return new Response(null, {
     status: 302,
-    headers: { location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
+    headers: { ...REDIRECT_CORS, location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
   });
 }
 
@@ -1320,7 +1332,7 @@ async function handle(request, env) {
           // repo, so the repo comes from the product the route names - which is where every other
           // lookup in this worker takes it from too.
           var staleTarget = routerUrl(url.origin, repoFor(product2), latestLast.tag, latestLast.file);
-          return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
+          return new Response(null, { status: 302, headers: { ...REDIRECT_CORS, location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
         return resolved;
       }
@@ -1373,14 +1385,14 @@ async function handle(request, env) {
         var fromRow = resolved.headers.get("cache-control");
         if (fromRow) rowCache = fromRow;
       } catch (e) { /* a response without headers keeps the row's default */ }
-      var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
       return new Response(null, { status: 302, headers: headers });
     }
 
     // The host on its own: a person who opens it gets the download page rather than a JSON 404,
     // and it costs one redirect instead of a lookup.
     if (path === "/" || path === "") {
-      return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
+      return new Response(null, { status: 302, headers: { ...REDIRECT_CORS, location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
     }
 
     // A name is not a selection. /gh/<owner>/<repo>/<file> names a file and no release, and two
@@ -1438,7 +1450,7 @@ async function handle(request, env) {
     var target = githubAssetUrl(full, tag, asset);
     return new Response(null, {
       status: 302,
-      headers: { location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }
+      headers: { ...REDIRECT_CORS, location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }
     });
 }
 
