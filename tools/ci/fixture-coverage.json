@@ -25,10 +25,10 @@
    "state": "cases"
   },
   "tools/alhayat-publish.sh": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 10,
-   "state": "none"
+   "cases": 6,
+   "kind": "suite",
+   "refusals": 13,
+   "state": "cases"
   },
   "tools/android/apk-release-audit.sh": {
    "cases": 4,
