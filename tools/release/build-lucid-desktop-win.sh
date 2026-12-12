@@ -11,6 +11,70 @@ set -e
 # used everywhere, so the class cannot come back one call site at a time.
 jqr() { jq -r "$@" | tr -d '\r'; }
 
+# --self-test drives the refusals that stand before packaging, in preview-payload mode where the payload
+# comes from a directory instead of a release: the mode's own two refusals, the manifest's identity, and
+# whether the tarball is the one the manifest names. Everything after those reads a real payload and runs
+# electron-builder (the per-file hash comparisons, the packaged-app probes, the installer and publish
+# gates), so it is not reachable here and is not claimed.
+if [ "${1:-}" = "--self-test" ]; then
+  SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  cases=0; bad=0
+  badrow() { echo "SELF-TEST FAIL: $*"; }
+  rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
+  row() { # <name> <want rc> <must appear> <command...>
+    local name="$1" want="$2" text="$3"; shift 3
+    cases=$((cases+1))
+    local out rc=0
+    out=$("$@" 2>&1) || rc=$?
+    if [ "$rc" -ne "$want" ]; then badrow "$name: exited $rc, wanted $want - $(printf '%s' "$out" | tail -3)"; bad=$((bad+1)); return 0; fi
+    case "$out" in
+      *"$text"*) echo "PASS self-test: $name (exit $rc, said: $text)" ;;
+      *) badrow "$name: exited $rc but never said '$text' - $(printf '%s' "$out" | tail -3)"; bad=$((bad+1)) ;;
+    esac
+  }
+
+  mkdir -p "$ST/r1/lucid-desk-src"
+  row "preview payload mode with no payload directory" 1 "preview payload mode with no payload directory" \
+    rundir "$ST/r1" env LUCID_PREVIEW_PAYLOAD=1 bash "$SELF"
+  mkdir -p "$ST/payload"
+  row "preview payload mode with no expected site" 1 "preview payload mode with no expected site" \
+    rundir "$ST/r1" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" bash "$SELF"
+
+  # The app and the agent are in place, so the payload directory is the next thing that can refuse.
+  mkdir -p "$ST/r2/lucid-desk-src" "$ST/r2/lucid-desk-agent-src/src"
+  : > "$ST/r2/lucid-desk-agent-src/src/index.js"
+  row "a payload directory with no manifest" 1 "the payload artifact carries no lucid-payload-manifest.json" \
+    rundir "$ST/r2" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" LUCID_EXPECT_SITE=https://lucid.example \
+      PAYLOAD_TAG=v73 bash "$SELF"
+
+  # A manifest that arrived truncated: jq reads nothing at all, which is the case the guard exists for.
+  printf 'not json at all\n' > "$ST/payload/lucid-payload-manifest.json"
+  row "a manifest jq prints nothing for" 1 "nothing was compared: jq printed nothing for /tmp/manifest.json" \
+    rundir "$ST/r2" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" LUCID_EXPECT_SITE=https://lucid.example \
+      PAYLOAD_TAG=v73 bash "$SELF"
+  printf '{"payload_tag":"some-other-tag","assets":{"desktop":{"name":"lucid-desktop.tar.gz","sha256":"deadbeef"}}}\n' \
+    > "$ST/payload/lucid-payload-manifest.json"
+  row "a manifest that belongs to another tag" 1 "the manifest does not belong to v73" \
+    rundir "$ST/r2" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" LUCID_EXPECT_SITE=https://lucid.example \
+      PAYLOAD_TAG=v73 bash "$SELF"
+
+  printf '{"payload_tag":"v73","assets":{"desktop":{"name":"lucid-desktop.tar.gz","sha256":"deadbeef"}}}\n' \
+    > "$ST/payload/lucid-payload-manifest.json"
+  row "a payload directory that carries no tarball" 1 "the payload artifact does not carry lucid-desktop.tar.gz" \
+    rundir "$ST/r2" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" LUCID_EXPECT_SITE=https://lucid.example \
+      PAYLOAD_TAG=v73 bash "$SELF"
+  printf 'not the tarball the manifest names\n' > "$ST/payload/lucid-desktop.tar.gz"
+  row "a tarball that is not the one the manifest names" 1 "the payload tarball is not the one the manifest names" \
+    rundir "$ST/r2" env LUCID_PREVIEW_PAYLOAD=1 LUCID_PAYLOAD_DIR="$ST/payload" LUCID_EXPECT_SITE=https://lucid.example \
+      PAYLOAD_TAG=v73 bash "$SELF"
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
+  echo "self-test: $cases/$cases - the entry refusals fire from a fixture; the payload and probe refusals need a build and are not claimed"
+  exit 0
+fi
+
 # DIAGNOSTIC BUILD. A diagnostic is the shipping build with exactly one setting changed, and it must
 # never reach a release: with LUCID_DIAG_ONECLICK=1 the electron-builder call gains
 # -c.nsis.oneClick=true and the upload section is skipped entirely, so a throwaway cannot become

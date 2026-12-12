@@ -75,7 +75,122 @@ def webp_data_uri(path, size, quality, encoder):
         return 'data:image/webp;base64,' + base64.b64encode(fh.read()).decode('ascii')
 
 
+def self_test():
+    """Drive every refusal in this file from a temp tree, so none of them needs a real mark to be reached.
+
+    The generator's subject is the pattern it rewrites and the copies it keeps in step, so the tree here is
+    two lines of JavaScript and a source file. The encoder is stubbed: what this proves is the three
+    refusals and the two paths that must pass, not what Pillow or ImageMagick writes.
+    """
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+
+    global ROOT, APPS, HASHFILE
+    URI = 'data:image/webp;base64,AAAA'
+    cases = [0]
+    bad = [0]
+
+    def bad_row(why):
+        print('SELF-TEST FAIL: ' + why)
+        bad[0] += 1
+
+    def row(name, argv, want_rc, want_text, tree):
+        global ROOT, APPS, HASHFILE
+        cases[0] += 1
+        saved = (ROOT, dict(APPS), HASHFILE, list(sys.argv))
+        ROOT = tree
+        HASHFILE = os.path.join(tree, 'tools', 'open-mark.hash')
+        APPS = {k: v for k, v in APPS.items()}
+        sys.argv = ['make-open-mark.py'] + argv
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = main()
+        except Exception as exc:  # a removed rule turns into a raise here, and a raise is a red row
+            bad_row('%s: raised %s: %s' % (name, type(exc).__name__, exc))
+            return
+        finally:
+            ROOT, HASHFILE, sys.argv = saved[0], saved[2], saved[3]
+            APPS.clear()
+            APPS.update(saved[1])
+        out = buf.getvalue()
+        if rc != want_rc:
+            bad_row('%s: exited %d, wanted %d - %s' % (name, rc, want_rc, out.strip()))
+        elif want_text not in out:
+            bad_row("%s: exited %d but never said '%s' - %s" % (name, rc, want_text, out.strip()))
+        else:
+            print('PASS self-test: %s (exit %d, said: %s)' % (name, rc, want_text))
+
+    def tree(name, overlay, mirror=None, mirror_text=None):
+        """A tree with one app: its source, its overlay, and optionally the copy that must stay in step."""
+        d = tempfile.mkdtemp(prefix='open-mark-%s-' % name)
+        os.makedirs(os.path.join(d, 'tools'), exist_ok=True)
+        with open(os.path.join(d, 'mark.png'), 'wb') as fh:
+            fh.write(b'not really a png: the encoder is stubbed in this self-test\n')
+        with open(os.path.join(d, 'app-open.js'), 'w') as fh:
+            fh.write(overlay)
+        spec = ('app-open.js', 'mark.png', 'THUMB', 96, 80, 'pil')
+        if mirror:
+            spec = spec + ((mirror,),)
+            if mirror_text is not None:
+                os.makedirs(os.path.dirname(os.path.join(d, mirror)), exist_ok=True)
+                with open(os.path.join(d, mirror), 'w') as fh:
+                    fh.write(mirror_text)
+        APPS.clear()
+        APPS['testapp'] = spec
+        return d
+
+    saved_uri = globals()['webp_data_uri']
+    globals()['webp_data_uri'] = lambda path, size, quality, encoder: URI
+    try:
+        d = tree('none', "var THUMB = '';\n")
+        row('an overlay with no embedded constant', ['--only', 'testapp'], 1,
+            'no embedded THUMB constant to rewrite', d)
+        shutil.rmtree(d)
+
+        d = tree('nomirror', "var THUMB = 'data:image/webp;base64,OLD';\n", mirror='web/app-open.js')
+        row('a listed copy that is not there', ['--only', 'testapp'], 1,
+            'the copy web/app-open.js is missing', d)
+        shutil.rmtree(d)
+
+        d = tree('mirrornone', "var THUMB = 'data:image/webp;base64,OLD';\n", mirror='web/app-open.js',
+                 mirror_text='var OTHER = 1;\n')
+        row('a listed copy with no embedded constant', ['--only', 'testapp'], 1,
+            'web/app-open.js carries no embedded THUMB constant', d)
+        shutil.rmtree(d)
+
+        d = tree('current', "var THUMB = '%s';\n" % URI)
+        row('an overlay already carrying the mark passes --check', ['--check', '--only', 'testapp'], 0,
+            'embedded mark is current', d)
+        shutil.rmtree(d)
+
+        d = tree('write', "var THUMB = 'data:image/webp;base64,OLD';\n", mirror='web/app-open.js',
+                 mirror_text="var THUMB = 'data:image/webp;base64,OLD';\n")
+        row('a stale overlay is rewritten and the copy is kept in step', ['--only', 'testapp'], 0,
+            'wrote the same bytes to web/app-open.js', d)
+        cases[0] += 1
+        got = open(os.path.join(d, 'web', 'app-open.js')).read()
+        if URI not in got:
+            bad_row('the copy still does not carry the bytes the generator wrote - it says: %s' % got.strip())
+        else:
+            print('PASS self-test: the copy on disk carries the bytes the generator wrote')
+        shutil.rmtree(d)
+    finally:
+        globals()['webp_data_uri'] = saved_uri
+
+    if bad[0]:
+        print('SELF-TEST FAILED: %d of %d case(s) did not behave' % (bad[0], cases[0]))
+        return 1
+    print('self-test: %d/%d - every refusal in this generator fires from a fixture, and the two that must pass do'
+          % (cases[0], cases[0]))
+    return 0
+
+
 def main():
+    if '--self-test' in sys.argv:
+        return self_test()
     check = '--check' in sys.argv
     # --hash-only records what the current embeds were generated from without
     # rewriting them: the shipped marks are the ones that passed a gate, and a

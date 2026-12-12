@@ -237,9 +237,11 @@ def main(argv):
           'run there), %d nobody runs at all, %d suite(s) that print no count, %d recorded as not a suite'
           % (kinds.get('suite', 0), kinds.get('inline-checked', 0), kinds.get('nobody-runs-it', 0),
              len(unreadable), kinds.get('runner', 0)))
-    print('  only the suites are measured by the no-refusal-without-a-case rule; a build script\'s refusals are '
-          'exercised by the build, every time it runs, and a decorative self-test would be a count filled with '
-          'theatre rather than a fixture')
+    print('  every recorded file is measured by the no-refusal-without-a-case rule, build scripts included. A build '
+          'that runs and never takes the refusal path has not exercised the refusal, so "the build runs it" is not '
+          'a fixture and a refusal added to a build script still owes a case. What is not measured is a file '
+          'recorded as not a suite above, which has no refusals of its own. A decorative self-test is still a '
+          'count filled with theatre; a table-driven one that walks the guard with named rows is a fixture')
     for rel, why in sorted(NON_SUITE.items()):
         print('  recorded as not a suite: %s - %s' % (rel, why))
     if unreadable:

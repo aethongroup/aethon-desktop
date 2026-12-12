@@ -6,6 +6,62 @@ set -e
 # used everywhere, so the class cannot come back one call site at a time.
 jqr() { jq -r "$@" | tr -d '\r'; }
 
+# --self-test drives the refusals that stand before packaging - the agent fetch, the manifest's identity,
+# and whether jq read anything at all - from a temp tree and a stub curl. Everything after those reads a
+# real payload and a real build (the per-file hash comparisons, the packaged-app probes, the publish
+# gates), so it is not reachable here and is not claimed: this says only what it drove.
+if [ "${1:-}" = "--self-test" ]; then
+  SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  cases=0; bad=0
+  badrow() { echo "SELF-TEST FAIL: $*"; }
+  rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
+  row() { # <name> <want rc> <must appear> <command...>
+    local name="$1" want="$2" text="$3"; shift 3
+    cases=$((cases+1))
+    local out rc=0
+    out=$("$@" 2>&1) || rc=$?
+    if [ "$rc" -ne "$want" ]; then badrow "$name: exited $rc, wanted $want - $(printf '%s' "$out" | tail -3)"; bad=$((bad+1)); return 0; fi
+    case "$out" in
+      *"$text"*) echo "PASS self-test: $name (exit $rc, said: $text)" ;;
+      *) badrow "$name: exited $rc but never said '$text' - $(printf '%s' "$out" | tail -3)"; bad=$((bad+1)) ;;
+    esac
+  }
+  # A curl that serves one fixture to -o: the manifest the build is about to judge.
+  mkdir -p "$ST/bin"
+  cat > "$ST/bin/curl" <<'CURLSTUB'
+#!/bin/sh
+out=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+[ -n "$out" ] || exit 2
+cp "$CURL_FIXTURE" "$out"
+CURLSTUB
+  chmod +x "$ST/bin/curl"
+
+  # The app source is present and the agent is not: the fetch that would bring the agent is the first
+  # refusal this build can reach, and it has to refuse rather than package a shell with no hands.
+  mkdir -p "$ST/r1/lucid-desk-src"
+  row "no agent tree and no main to fetch it from" 1 "could not fetch main to take the desk agent from it" \
+    rundir "$ST/r1" env PATH="$ST/bin:$PATH" bash "$SELF"
+
+  # The agent is there, so the fetch is skipped, and the manifest is the next thing that can refuse.
+  mkdir -p "$ST/r2/lucid-desk-src" "$ST/r2/lucid-desk-agent-src/src"
+  : > "$ST/r2/lucid-desk-agent-src/src/index.js"
+  printf '{"payload_tag":"some-other-tag","assets":{"desktop":{"name":"x.tar.gz","sha256":"deadbeef"}}}\n' \
+    > "$ST/manifest-other.json"
+  row "a manifest that belongs to another tag" 1 "the manifest does not belong to v73" \
+    rundir "$ST/r2" env PATH="$ST/bin:$PATH" PAYLOAD_TAG=v73 REPO=o/r CURL_FIXTURE="$ST/manifest-other.json" bash "$SELF"
+  # A download that arrived truncated: jq reads nothing at all, which is the case the guard exists for.
+  printf 'not json at all\n' > "$ST/manifest-empty.json"
+  row "a manifest jq prints nothing for" 1 "nothing was compared: jq printed nothing for /tmp/manifest.json" \
+    rundir "$ST/r2" env PATH="$ST/bin:$PATH" PAYLOAD_TAG=v73 REPO=o/r CURL_FIXTURE="$ST/manifest-empty.json" bash "$SELF"
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
+  echo "self-test: $cases/$cases - the entry refusals fire from a fixture; the payload and probe refusals need a build and are not claimed"
+  exit 0
+fi
+
 cp -r lucid-desk-src work
 # The desk agent is what actually operates the machine, and the shell spawns it from resources/agent
 # (agent-client.js agentEntry). The payload's package.json, copied below, carries the extraResources

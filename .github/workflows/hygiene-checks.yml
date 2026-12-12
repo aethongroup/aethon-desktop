@@ -79,6 +79,26 @@ jobs:
         # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
         # check named every commit on main for it. This runs the cases here, where a person reads reds.
         run: bash tools/alhayat-publish.sh --self-test
+      - name: The guards whose refusals had no case still refuse, and their cases still fail when a rule goes
+        # These seven were named by the push-path audit on 12 December for adding a refusal with no fixture.
+        # Each case was proved by removing its rule and watching that case go red; this step is what keeps them
+        # running, since a build script's self-test is not otherwise invoked by anything.
+        shell: bash
+        run: |
+          set -e
+          for f in tools/release/payload-file-guard.sh \
+                   tools/release/icon-png-check.py \
+                   tools/make-open-mark.py \
+                   tools/release/draft-janitor.sh \
+                   tools/android/eon-shade-proof.sh \
+                   tools/release/build-lucid-desktop-linux.sh \
+                   tools/release/build-lucid-desktop-win.sh; do
+            echo "== $f --self-test"
+            case "$f" in
+              *.py) python3 "$f" --self-test ;;
+              *)    bash "$f" --self-test ;;
+            esac
+          done
 
   touched:
     name: The files this push changed, and the two lints that read them

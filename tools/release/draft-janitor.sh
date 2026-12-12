@@ -28,6 +28,91 @@
 # because a listing that failed looks exactly like a repo with no drafts.
 set -uo pipefail
 
+# --self-test drives the refusals in this file from a stub gh and two fixtures, so none of them needs a real
+# repo to be reached. One row per distinct condition.
+if [ "${1:-}" = "--self-test" ]; then
+  SELF="$0"
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  cases=0; bad=0
+  badrow() { echo "SELF-TEST FAIL: $*"; }
+  row() { # <name> <want rc> <must appear> <command...>
+    local name="$1" want="$2" text="$3"; shift 3
+    cases=$((cases+1))
+    local out rc=0
+    out=$("$@" 2>&1) || rc=$?
+    if [ "$rc" -ne "$want" ]; then badrow "$name: exited $rc, wanted $want - $out"; bad=$((bad+1)); return 0; fi
+    case "$out" in
+      *"$text"*) echo "PASS self-test: $name (exit $rc, said: $text)" ;;
+      *) badrow "$name: exited $rc but never said '$text' - $out"; bad=$((bad+1)) ;;
+    esac
+  }
+
+  # A gh that answers from fixtures, and can be told to fail the two ways this file refuses: a page it could
+  # not read, and a delete the token is not allowed to make.
+  mkdir -p "$ST/bin"
+  cat > "$ST/bin/gh" <<'GHSTUB'
+#!/bin/sh
+del=0
+for a in "$@"; do
+  case "$a" in
+    *actions/runs*) cat "$GH_RUNS"; exit 0 ;;
+    *"releases?"*)
+      case "${GH_MODE:-ok}" in
+        readfail) echo "gh: HTTP 404 Not Found" >&2; exit 1 ;;
+        notarray) printf '{"message":"Not Found"}\n'; exit 0 ;;
+      esac
+      cat "$GH_RELEASES"; exit 0 ;;
+    -X) del=1 ;;
+  esac
+done
+[ "$del" = 1 ] && { echo "gh: HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+exit 0
+GHSTUB
+  chmod +x "$ST/bin/gh"
+
+  # Every binary this file calls except gh, so "gh is not on PATH" can be a real absence.
+  mkdir -p "$ST/nogh"
+  for b in mktemp jq sed sort head tr cut cat rm date dirname basename printf env; do
+    p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$ST/nogh/$b"
+  done
+
+  # One draft that a published successor supersedes, and one draft that wedges its product.
+  cat > "$ST/releases.json" <<'JSON'
+[{"id":11,"tag_name":"lucid-desktop-v1.0.0","draft":true,"created_at":"2026-12-01T00:00:00Z","target_commitish":"aaa","assets":[{"name":"Lucid-Setup.exe"}]},
+ {"id":12,"tag_name":"lucid-desktop-v1.1.0","draft":false,"created_at":"2026-12-02T00:00:00Z","published_at":"2026-12-02T00:00:00Z","target_commitish":"bbb","assets":[{"name":"Lucid-Setup.exe"}]},
+ {"id":21,"tag_name":"forge-desktop-v1.0.0","draft":false,"created_at":"2026-12-01T00:00:00Z","published_at":"2026-12-01T00:00:00Z","target_commitish":"ccc","assets":[{"name":"Forge-Setup.exe"},{"name":"Forge.dmg"}]},
+ {"id":22,"tag_name":"forge-desktop-v2.0.0","draft":true,"created_at":"2026-12-02T00:00:00Z","target_commitish":"sha22","assets":[{"name":"Forge-Setup.exe"}]}]
+JSON
+  cat > "$ST/runs.json" <<'JSON'
+{"workflow_runs":[{"id":900,"head_sha":"sha22","conclusion":"cancelled","created_at":"2026-12-02T01:00:00Z","name":"forge-desktop build"},
+                  {"id":901,"head_sha":"ddd","conclusion":"failure","created_at":"2026-12-02T02:00:00Z","name":"forge-desktop build"}]}
+JSON
+  export GH_RELEASES="$ST/releases.json" GH_RUNS="$ST/runs.json"
+  BASHBIN=$(command -v bash)
+
+  row "gh is not on PATH" 3 "gh is not on PATH" \
+    env PATH="$ST/nogh" "$BASHBIN" "$SELF" --repo fixture/repo
+  row "jq is not on PATH" 3 "jq is not on PATH" \
+    env PATH="$ST/bin" "$BASHBIN" "$SELF" --repo fixture/repo
+  row "no temp dir" 3 "no temp dir" \
+    env TMPDIR="$ST/not-a-dir" bash "$SELF" --repo fixture/repo
+  row "a page of releases that could not be read" 3 "reading page 1 of the releases in fixture/repo failed" \
+    env PATH="$ST/bin:$PATH" GH_MODE=readfail bash "$SELF" --repo fixture/repo
+  row "a page that is not a JSON array" 3 "is not a JSON array" \
+    env PATH="$ST/bin:$PATH" GH_MODE=notarray bash "$SELF" --repo fixture/repo
+  row "a dry run deletes nothing" 0 "DELETE  lucid-desktop-v1.0.0" \
+    env PATH="$ST/bin:$PATH" bash "$SELF" --repo fixture/repo
+  row "a superseded draft whose delete is refused" 0 "FAILED to delete lucid-desktop-v1.0.0 (11)" \
+    env PATH="$ST/bin:$PATH" bash "$SELF" --repo fixture/repo --delete
+  row "a wedged draft whose delete is refused" 0 "FAILED to delete forge-desktop-v2.0.0 (22)" \
+    env PATH="$ST/bin:$PATH" bash "$SELF" --repo fixture/repo --delete
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
+  echo "self-test: $cases/$cases - every refusal in this janitor fires from a fixture, and the dry run still deletes nothing"
+  exit 0
+fi
+
 REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 DO_DELETE=no
 JSON=no

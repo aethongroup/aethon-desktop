@@ -36,6 +36,12 @@
    "refusals": 10,
    "state": "cases"
   },
+  "tools/android/eon-shade-proof.sh": {
+   "cases": 5,
+   "kind": "suite",
+   "refusals": 6,
+   "state": "cases"
+  },
   "tools/android/fixture-provenance.py": {
    "cases": 4,
    "kind": "suite",
@@ -355,9 +361,9 @@
    "state": "cases"
   },
   "tools/ci/main-push-audit.sh": {
-   "cases": 9,
+   "cases": 14,
    "kind": "suite",
-   "refusals": 11,
+   "refusals": 20,
    "state": "cases"
   },
   "tools/ci/org-gate-scripts.py": {
@@ -570,6 +576,12 @@
    "refusals": 4,
    "state": "cases"
   },
+  "tools/make-open-mark.py": {
+   "cases": 7,
+   "kind": "suite",
+   "refusals": 5,
+   "state": "cases"
+  },
   "tools/packs/packs.mjs": {
    "cases": 2,
    "kind": "suite",
@@ -661,16 +673,16 @@
    "state": "cases"
   },
   "tools/release/build-lucid-desktop-linux.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 94,
-   "state": "none"
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 101,
+   "state": "cases"
   },
   "tools/release/build-lucid-desktop-win.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 109,
-   "state": "none"
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 116,
+   "state": "cases"
   },
   "tools/release/build-prism-apk.sh": {
    "cases": 0,
@@ -815,6 +827,12 @@
    "kind": "inline-checked",
    "refusals": 4,
    "state": "none"
+  },
+  "tools/release/draft-janitor.sh": {
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 11,
+   "state": "cases"
   },
   "tools/release/emulator-provenance-gate.sh": {
    "cases": 13,
@@ -1044,6 +1062,12 @@
    "refusals": 6,
    "state": "none"
   },
+  "tools/release/icon-png-check.py": {
+   "cases": 6,
+   "kind": "suite",
+   "refusals": 5,
+   "state": "cases"
+  },
   "tools/release/id-def-ratchet.mjs": {
    "cases": 7,
    "kind": "suite",
@@ -1153,10 +1177,10 @@
    "state": "cases"
   },
   "tools/release/payload-file-guard.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 11,
-   "state": "none"
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 17,
+   "state": "cases"
   },
   "tools/release/payload-freshness.sh": {
    "cases": 23,

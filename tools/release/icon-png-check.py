@@ -63,7 +63,95 @@ def ico_check(path):
                f'({", ".join("%dx%d" % s for s in sorted(sizes))})')
 
 
+def self_test():
+    """Drive every refusal in this file from bytes, so none of them needs a build to be reached.
+
+    The two slots take different files, and the mistake is passing one where the other belongs, so each
+    row below is a real file written to a temp dir and fed to the same main() the build calls.
+    """
+    import contextlib
+    import io
+    import tempfile
+
+    cases = [0]
+    bad = [0]
+
+    def bad_row(why):
+        print('SELF-TEST FAIL: ' + why)
+        bad[0] += 1
+
+    def row(name, argv, want_rc, want_text):
+        cases[0] += 1
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = main(argv)
+        except Exception as exc:  # a removed rule turns into a raise here, and a raise is a red row, not a crash
+            bad_row('%s: raised %s: %s' % (name, type(exc).__name__, exc))
+            return
+        out = buf.getvalue()
+        if rc != want_rc:
+            bad_row('%s: exited %d, wanted %d - %s' % (name, rc, want_rc, out.strip()))
+        elif want_text not in out:
+            bad_row("%s: exited %d but never said '%s' - %s" % (name, rc, want_text, out.strip()))
+        else:
+            print('PASS self-test: %s (exit %d, said: %s)' % (name, rc, want_text))
+
+    def png(path, w, h):
+        # magic, the IHDR length and tag, then the two 32-bit dimensions main() reads.
+        with open(path, 'wb') as fh:
+            fh.write(PNG_MAGIC + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', w, h) + b'\x08\x06\x00\x00\x00')
+
+    def ico(path, sizes, kind=1):
+        with open(path, 'wb') as fh:
+            fh.write(struct.pack('<HHH', 0, kind, len(sizes)))
+            for s in sizes:
+                fh.write(struct.pack('<BBBBHHII', 0 if s >= 256 else s, 0 if s >= 256 else s, 0, 0, 1, 32, 0, 0))
+
+    d = tempfile.mkdtemp()
+    big = os.path.join(d, 'icon.png')
+    small = os.path.join(d, 'small.png')
+    text = os.path.join(d, 'icon.ico')
+    png(big, 1024, 1024)
+    png(small, 64, 64)
+    with open(text, 'w') as fh:
+        fh.write('not a picture\n')
+    one = os.path.join(d, 'one.ico')
+    ico(one, [256])
+    tiny = os.path.join(d, 'tiny.ico')
+    ico(tiny, [48, 128])
+    good = os.path.join(d, 'good.ico')
+    ico(good, [32, 256])
+    short = os.path.join(d, 'short.ico')
+    with open(short, 'wb') as fh:
+        fh.write(b'\x00\x00')
+    notico = os.path.join(d, 'notico.ico')
+    ico(notico, [32, 256], kind=2)
+    missing = os.path.join(d, 'nope.png')
+
+    row('no path given is a could-not-run, not a pass', ['icon-png-check.py'], 3, 'COULD-NOT-RUN [icon-png]: no icon path given')
+    row('a build icon that is not there', ['icon-png-check.py', missing], 1, 'there is no icon at')
+    row('a file that is not a PNG', ['icon-png-check.py', text], 1, 'is not a PNG')
+    row('a PNG below 512', ['icon-png-check.py', small], 1, 'is a PNG at 64x64')
+    row('a PNG at 1024 passes', ['icon-png-check.py', big], 0, 'is a PNG at 1024x1024')
+    row('an installer icon that is not there', ['icon-png-check.py', '--ico', missing], 1, 'there is no icon at')
+    row('an installer icon too short to hold a header', ['icon-png-check.py', '--ico', short], 1, 'is too short to be an ICO')
+    row('a file that is not an ICO at all', ['icon-png-check.py', '--ico', notico], 1, 'is not an ICO (type 2)')
+    row('an installer icon with one size', ['icon-png-check.py', '--ico', one], 1, 'carries 1 size(s)')
+    row('an installer icon with no size at 256', ['icon-png-check.py', '--ico', tiny], 1, 'carries no size at or above 256')
+    row('an installer icon with a 256 in it passes', ['icon-png-check.py', '--ico', good], 0, 'is an ICO with 2 sizes')
+
+    if bad[0]:
+        print('SELF-TEST FAILED: %d of %d case(s) did not behave' % (bad[0], cases[0]))
+        return 1
+    print('self-test: %d/%d - every refusal in this file fires from bytes, and the two that must pass do'
+          % (cases[0], cases[0]))
+    return 0
+
+
 def main(argv):
+    if '--self-test' in argv:
+        return self_test()
     if len(argv) > 2 and argv[1] == '--ico':
         rc, line = ico_check(argv[2])
         print(line)

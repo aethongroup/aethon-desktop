@@ -14,6 +14,100 @@
 #
 # Exit: 0 PASS, 1 FAIL, 3 COULD-NOT-RUN - the same three endings as every other gate in this tree.
 set -u
+
+# --self-test drives every refusal in this file from a stub device, so the shade rule is exercised without a
+# phone. One row per distinct condition; the two that must decide the shade both run.
+if [ "${1:-}" = "--self-test" ]; then
+  SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  ST=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir, so nothing was driven"; exit 3; }
+  trap 'rm -rf "$ST"' EXIT
+  cases=0; bad=0
+  badrow() { echo "SELF-TEST FAIL: $*"; }
+  rundir() { local d="$1"; shift; ( cd "$d" && "$@" ); }
+  row() { # <name> <want rc> <must appear> <command...>
+    local name="$1" want="$2" text="$3"; shift 3
+    cases=$((cases+1))
+    local out rc=0
+    out=$("$@" 2>&1) || rc=$?
+    if [ "$rc" -ne "$want" ]; then badrow "$name: exited $rc, wanted $want - $out"; bad=$((bad+1)); return 0; fi
+    case "$out" in
+      *"$text"*) echo "PASS self-test: $name (exit $rc, said: $text)" ;;
+      *) badrow "$name: exited $rc but never said '$text' - $out"; bad=$((bad+1)) ;;
+    esac
+  }
+
+  # A device that answers by subcommand. ADB_SHADE decides whether our package has a notification recorded,
+  # which is the one fact this gate exists to read; sleep is a no-op so the harness's own waits do not
+  # decide how long the self-test takes.
+  mkdir -p "$ST/bin"
+  cat > "$ST/bin/adb" <<'ADBSTUB'
+#!/bin/sh
+case "$1" in
+  logcat|uninstall|install) exit 0 ;;
+  exec-out) printf '\211PNG\r\n\032\n'; exit 0 ;;
+  shell)
+    shift
+    case "$1" in
+      cat) cat "$ADB_UI"; exit 0 ;;
+      dumpsys)
+        case "$2" in
+          notification) [ "${ADB_SHADE:-no}" = yes ] && echo 'NotificationRecord(pkg=com.aethon.eon userid=0)'; exit 0 ;;
+          window) echo 'mCurrentFocus=Window{eon}'; exit 0 ;;
+          activity) echo 'topResumedActivity=Activity{eon}'; exit 0 ;;
+        esac
+        exit 0 ;;
+      pidof) echo 4242; exit 0 ;;
+    esac
+    exit 0 ;;
+esac
+exit 0
+ADBSTUB
+  chmod +x "$ST/bin/adb"
+  printf '#!/bin/sh\nexit 0\n' > "$ST/bin/sleep"; chmod +x "$ST/bin/sleep"
+  mkdir -p "$ST/noadb"
+  for b in cat grep sed tr head tail seq python3 rm cp mkdir mktemp sleep; do
+    p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$ST/noadb/$b"
+  done
+
+  # The card, as uiautomator would hand it over: the bar carries the versions and the action carries the word.
+  cat > "$ST/ui.xml" <<'UI'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="EON 2.2.32 → 2.2.33" bounds="[40,100][760,200]" />
+  <node index="1" text="Install" bounds="[800,100][1000,200]" />
+</hierarchy>
+UI
+  printf 'not really an apk\n' > "$ST/older.apk"
+  export ADB_UI="$ST/ui.xml"
+  mkdir -p "$ST/run1" "$ST/run2" "$ST/run3"
+
+  row "PKG and ACTIVITY unset" 3 "COULD-NOT-RUN: PKG and ACTIVITY have to be given" \
+    rundir "$ST/run1" env PATH="$ST/bin:$PATH" bash "$SELF"
+  row "INSTALL_APK unset" 1 "INSTALL_APK is required" \
+    rundir "$ST/run1" env PATH="$ST/bin:$PATH" PKG=com.aethon.eon ACTIVITY=com.aethon.eon/.MainActivity bash "$SELF"
+  row "no adb on PATH" 3 "CHECK harness: COULD-NOT-RUN - no adb on PATH" \
+    rundir "$ST/run1" env PATH="$ST/noadb" PKG=com.aethon.eon ACTIVITY=com.aethon.eon/.MainActivity \
+      INSTALL_APK="$ST/older.apk" "$(command -v bash)" "$SELF"
+  row "an install apk that is not there" 3 "no file at $ST/nope.apk" \
+    rundir "$ST/run1" env PATH="$ST/bin:$PATH" PKG=com.aethon.eon ACTIVITY=com.aethon.eon/.MainActivity \
+      INSTALL_APK="$ST/nope.apk" bash "$SELF"
+  row "a notification of ours in the shade fails the gate" 1 "CHECK shade-empty: FAIL" \
+    rundir "$ST/run2" env PATH="$ST/bin:$PATH" PKG=com.aethon.eon ACTIVITY=com.aethon.eon/.MainActivity \
+      INSTALL_APK="$ST/older.apk" ADB_SHADE=yes bash "$SELF"
+  row "an empty shade passes, and the card's own line carried the progress" 0 "CHECK shade-empty: PASS" \
+    rundir "$ST/run3" env PATH="$ST/bin:$PATH" PKG=com.aethon.eon ACTIVITY=com.aethon.eon/.MainActivity \
+      INSTALL_APK="$ST/older.apk" ADB_SHADE=no bash "$SELF"
+  cases=$((cases+1))
+  verdict=$(cat "$ST/run3/ev/verdict.txt" 2>/dev/null)
+  case "$verdict" in
+    PASS*) echo "PASS self-test: the empty-shade run leaves a PASS verdict on disk ($verdict)" ;;
+    *) badrow "the empty-shade run left no PASS verdict in ev/verdict.txt: $verdict"; bad=$((bad+1)) ;;
+  esac
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $cases case(s) did not behave"; exit 1; fi
+  echo "self-test: $cases/$cases - every refusal in this gate fires from a stub device, and the shade question is answered both ways"
+  exit 0
+fi
 PKG=${PKG:-}
 ACTIVITY=${ACTIVITY:-}
 if [ -z "$PKG" ] || [ -z "$ACTIVITY" ]; then
