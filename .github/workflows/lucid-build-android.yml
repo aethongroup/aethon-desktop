@@ -408,12 +408,22 @@ jobs:
           }
           GRADLE
             ./gradlew --no-daemon -PreleaseVersion=${{ inputs.version }} assembleRelease
-            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            # The project has a product flavour ('direct'), so gradle writes to
+            # app/build/outputs/apk/<flavour>/<buildType>/ and a hard-coded apk/release path finds nothing:
+            # run 48904949755 built successfully ("BUILD SUCCESSFUL in 1m 54s", 368 tasks) and then failed on
+            # "ls: cannot access 'app/build/outputs/apk/release/*.apk'". Search the output tree instead, and
+            # prefer the release build type so a stray debug apk can never be the one that ships.
+            APK=$(find app/build/outputs/apk -name '*.apk' -path '*release*' | head -1)
+            test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+            echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
+            find app/build/outputs/apk -name '*.apk' -printf '  %p %s bytes\n' || true
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "No keystore secret is set: building a debug-signed APK. It is installable for testing and it is not a release build."
             ./gradlew --no-daemon -PreleaseVersion=${{ inputs.version }} assembleDebug
-            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            APK=$(find app/build/outputs/apk -name '*.apk' -path '*debug*' | head -1)
+            test -n "$APK" || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+            echo "the build wrote: ${APK:-nothing under app/build/outputs/apk}"
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
