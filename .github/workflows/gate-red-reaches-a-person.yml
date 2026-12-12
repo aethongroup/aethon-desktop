@@ -73,6 +73,7 @@ jobs:
           # own tool-absence check enforces on shell files applies to this block too.
           command -v gh >/dev/null 2>&1 || { echo "FAIL: gh is not on this runner, so a red could not be reported"; exit 1; }
           command -v jq >/dev/null 2>&1 || { echo "FAIL: jq is not on this runner, so a receipt could not be built"; exit 1; }
+          command -v curl >/dev/null 2>&1 || { echo "FAIL: curl is not on this runner, so a failed job's log could not be read"; exit 1; }
 
           # DRY_RUN=1 turns every write into a line saying what it would have written, and nothing else changes.
           # This block is otherwise reachable only from a failed run, which made it the one place in the repo
@@ -172,7 +173,26 @@ jobs:
           # this repo's checks name, so a stack trace, a runner path or a node_modules line cannot become a title.
           # A log that cannot be read is not a red of its own: the receipt falls back to one issue per check, which
           # is what it did before, and says so.
-          if gh run view "$RUN" --repo "$REPO" --log-failed > /tmp/failed.log 2>/dev/null; then
+          # Per-job logs, not the run's log archive. The reporter runs INSIDE the run it is reporting on, so that run can
+          # never be complete while this reads it, and `gh run view --log-failed` needs a completed run - it returned
+          # nothing, this block took the fallback path, and the first CI run of it commented on the old job-level issue
+          # for the 93rd time while the three file names sat in a log one API call away. A job that has finished has its
+          # own log, and the failing job always has by the time this runs: it is what `needs:` waits for.
+          : > /tmp/failed.log
+          LOGS_READ=0
+          gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .id' > /tmp/failedjobs.txt \
+            || { echo "note: the failed job list could not be read for run $RUN"; : > /tmp/failedjobs.txt; }
+          while read -r jid; do
+            [ -n "$jid" ] || continue
+            if curl -sfL -H "Authorization: token $GH_TOKEN" \
+                "https://api.github.com/repos/$REPO/actions/jobs/$jid/logs" >> /tmp/failed.log; then
+              LOGS_READ=$((LOGS_READ + 1))
+            else
+              echo "note: the log of failed job $jid could not be read for run $RUN"
+            fi
+          done < /tmp/failedjobs.txt
+          if [ "$LOGS_READ" -gt 0 ]; then
             # The marker is part of the match on purpose. A first draft took every path the failed log mentioned and
             # got 28 files out of a run that refused three: the gate prints the files it measured, the ones it improved
             # and the ones other lanes left red, and a receipt for a file that is not refused is a false red with a
@@ -182,7 +202,7 @@ jobs:
               | sed -E 's/^(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]+//' \
               | sort -u > /tmp/files.txt || true
           else
-            echo "note: the failed log could not be read for run $RUN, so the receipt falls back to one issue per check"
+            echo "note: no failed job's log could be read for run $RUN, so the receipt falls back to one issue per check"
             : > /tmp/files.txt
           fi
 
@@ -284,6 +304,7 @@ jobs:
           # the whole gate to be green - the three files this gate refuses do not get fixed on the same day, and the
           # two that are fixed should stop arriving as a receipt.
           CLOSED=0
+          if [ "$LOGS_READ" -gt 0 ] && [ -s /tmp/files.txt ]; then
           # gh --json reports state in capitals. Comparing it to "open" selected nothing and the close path then ran over
           # an empty list and reported success, which is the shape-of-a-field defect this repo keeps meeting: the answer
           # is the field's spelling, not the defect's. Compared case-insensitively, and the count of open receipts is
@@ -305,5 +326,12 @@ jobs:
               CLOSED=$((CLOSED + 1))
             fi
           done < /tmp/open.txt
+          else
+            # The close path says "this file is fixed", and it may only be said by a run that read the failing logs. The
+            # first CI run of this block read no log, took the fallback, and the close loop then closed every per-file
+            # receipt it had just filed - three real defects marked fixed by a reporter that could not read the thing it
+            # was reporting on.
+            echo "note: no failing log was read, so no receipt was closed: a run that cannot read the logs cannot say a file is fixed"
+          fi
 
           echo "red: $FILED file(s) filed or updated, $CLOSED closed for run $RUN"
