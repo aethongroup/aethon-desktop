@@ -3,6 +3,35 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A gate that dies before it reaches its subject reads as the subject failing (recorded 2026-12-12)
+
+Three instances of one class, and the class is the finding: a check whose failure happens before it
+measures anything still shows up in a run list as the thing it was checking failing.
+
+1. **The odd-path installs in ident-desktop-release.yml, 2026-12-09 to 2026-12-12.** The step "A folder
+   with a space and a folder with an Arabic letter" failed in runs 48352947274, 48425426738 and
+   48426090511, and every one of them failed as a PowerShell parser error before a single install ran:
+   `ParserError ... Missing closing '}' in statement block`, from a `foreach` over the Add/Remove entries
+   that was opened and never closed (line 52 of the step). For four days "the Windows lane is red" meant
+   nothing about Windows. Closed in 8af393621, which makes the next run the first one whose answer to
+   that question is evidence.
+2. **A SIGPIPE in the ORION gate.** The producer exited on a closed pipe and the gate reported the check
+   as failed rather than as unread.
+3. **A frames glob that read a name the gate never wrote.** The glob matched nothing because the earlier
+   step wrote a different name, and an empty match was scored as a bad frame.
+
+What separates this class from a real failure is a measurement line. A gate that can fail before it
+measures must print what it measured and with what input, so the log says "4 installs attempted, 4
+landed in the folder they were given" and not only a verdict. A red whose log carries no measurement of
+its own subject is NOT MEASURED, whatever the step is called.
+
+Two cheap rules that would have caught instance 1 on the first push:
+
+- a workflow step in a scripting language is parsed before it is trusted: one run of that step's body, or
+  a syntax check of the extracted block, is cheaper than four days of a red that means nothing;
+- braces and quotes in a long PowerShell step are a balance, not a style: the count of `{` and `}` in the
+  extracted `run:` block is a one-line check and it was 26 against 25 for four days.
+
 ## The public app catalogue we measured on 9 December cannot be located (recorded 2026-12-11)
 
 On 9 December a public catalogue was read at `/apps` on the console host: 524 apps and 61,823 operations
