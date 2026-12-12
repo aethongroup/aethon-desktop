@@ -117,6 +117,58 @@ check(mixed.kept.length === 1 && mixed.dropped.length === 1 && !mixed.refused,
   'a mixed answer keeps the supported sentence and drops the other',
   `kept=${mixed.kept.length} dropped=${mixed.dropped.length}`);
 
+// 8. The whole path with a model that is a stub, because the model is the untrusted part.
+const answer = await import(join(root, 'lucid-web', 'notebook', 'answer.mjs'));
+const stub = (reply) => { const calls = []; const fn = async (m) => { calls.push(m); return typeof reply === 'function' ? reply(m) : reply; }; fn.calls = calls; return fn; };
+const json = (o) => JSON.stringify(o);
+
+const goodSentence = { text: 'The passage says ' + quoteFromReal, passage_ids: [real.id], quote: quoteFromReal };
+const lieSentence = { text: 'The mitochondria produce most of the ATP through oxidative phosphorylation.', passage_ids: [real.id] };
+
+const m1 = stub(json({ sentences: [goodSentence, lieSentence] }));
+const a1 = await answer.ask(C, 'what pigment absorbs light in photosynthesis?', m1);
+check(!a1.refused && a1.sentences.length === 1 && a1.dropped.length === 1,
+  'a model answer keeps the cited sentence and drops the one its citation does not support',
+  `kept=${a1.sentences.length} dropped=${a1.dropped.length} refused=${a1.refused}`);
+
+const m2 = stub('Photosynthesis happens in chloroplasts and that is the answer.');
+const a2 = await answer.ask(C, 'what pigment absorbs light in photosynthesis?', m2);
+check(a2.refused && a2.reason === 'unparseable' && !String(a2.answer || '').includes('chloroplasts'),
+  'a reply that is not the JSON it was asked for is a refusal, never shown as prose', `reason=${a2.reason}`);
+
+const notShown = C.passages.find((p) => p.docId === 'cell').id;
+const m3 = stub(json({ sentences: [{ text: 'A claim citing a passage that was not retrieved.', passage_ids: [notShown] }] }));
+const a3 = await answer.ask(C, 'what pigment absorbs light in photosynthesis?', m3);
+check(a3.refused, 'a citation to a passage the answer was not shown is dropped, and alone it refuses the answer', `reason=${a3.reason}`);
+
+const m4 = stub(json({ sentences: [goodSentence] }));
+const a4 = await answer.ask(C, 'what is the capital of Peru and who founded it?', m4);
+check(a4.refused && a4.reason === 'not-in-files' && m4.calls.length === 0,
+  'a question the files do not cover never reaches the model at all',
+  `reason=${a4.reason} model calls=${m4.calls.length}`);
+
+// 9. Study material: every surviving point carries its passage; an uncited point is dropped, not shown.
+const m5 = stub(json({ sections: [
+  { heading: 'Light reactions', points: [goodSentence, { text: 'An uncited point.', passage_ids: [] }] },
+  { heading: 'Invented', points: [{ text: 'The mitochondria produce most of the ATP.', passage_ids: [real.id] }] },
+] }));
+const s5 = await answer.study(C, 'notes', m5);
+const allPoints = s5.items.flatMap((sec) => sec.points || []);
+check(!s5.refused && allPoints.length === 1 && allPoints.every((p) => p.citations.length > 0),
+  'notes keep only the points that carry a passage, and every surviving point has one',
+  `sections=${s5.items.length} points=${allPoints.length} dropped=${s5.dropped.length}`);
+
+const m6 = stub(json({ items: [goodSentence, lieSentence] }));
+const s6 = await answer.study(C, 'review', m6);
+check(!s6.refused && s6.items.length === 1 && s6.dropped.length === 1,
+  'a review sheet drops the item whose citation does not support it',
+  `items=${s6.items.length} dropped=${s6.dropped.length}`);
+
+const m7 = stub(json({ sentences: [goodSentence] }));
+const s7 = await answer.study(C, 'questions', m7);
+check(!s7.refused && s7.items.length === 1 && s7.items[0].citations[0].doc.includes('Photosynthesis'),
+  'a question item names the document it came from', JSON.stringify(s7.items[0] && s7.items[0].citations));
+
 console.log(bad === 0
   ? `notebook-grounding-test: PASS (${ok} cases, ${C.passages.length} passages from ${C.docs.length} real documents)`
   : `notebook-grounding-test: FAIL (${bad} of ${ok + bad} cases)`);
