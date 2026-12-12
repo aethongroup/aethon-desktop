@@ -1,0 +1,93 @@
+{
+ "why": "Cells whose language the translation model does not have. The route refuses them by name (unsupported_language), which is a fact about the language and not a failed attempt: these are never retried, because retrying turns a known fact into \"nothing came back\" and loses it. They read English in the product, and the count of languages a product really has must match the count it claims.",
+ "product": "LUCID",
+ "measured": "2026-12-12",
+ "languages": [
+  "haw-US",
+  "ny-MW",
+  "sm-WS",
+  "sn-ZW"
+ ],
+ "cells": [
+  {
+   "locale": "haw-US",
+   "key": "by DATUM. Web 1.0, built from scratch.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "haw-US",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "haw-US",
+   "key": "LUCID asks only for what it uses.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "haw-US",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "ny-MW",
+   "key": "by DATUM. Web 1.0, built from scratch.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "ny-MW",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "ny-MW",
+   "key": "LUCID asks only for what it uses.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "ny-MW",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sm-WS",
+   "key": "by DATUM. Web 1.0, built from scratch.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sm-WS",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sm-WS",
+   "key": "LUCID asks only for what it uses.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sm-WS",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sn-ZW",
+   "key": "by DATUM. Web 1.0, built from scratch.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sn-ZW",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sn-ZW",
+   "key": "LUCID asks only for what it uses.",
+   "reason": "unsupported_language"
+  },
+  {
+   "locale": "sn-ZW",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "reason": "unsupported_language"
+  }
+ ]
+}

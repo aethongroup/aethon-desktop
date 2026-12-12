@@ -313,5 +313,6 @@ window.LUCIDTR["da-DK"] = {
  "Could not check for updates.": "Kan ikke tjekke for opdateringer.",
  "New folder": "Ny mappe",
  "Folder name": "Mappe",
- "Delete folder": "Slet mappe"
+ "Delete folder": "Slet mappe",
+ "Use the device setting": "Brug af enhedens indstilling"
 };

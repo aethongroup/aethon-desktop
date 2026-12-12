@@ -331,5 +331,6 @@ window.LUCIDTR["fr-FR"] = {
  "Save audio": "Enregistrer l'audio",
  "Saved to codes": "Enregistré dans les codes",
  "No saved code yet. In any reply with code, tap “Save code”.": "Pas encore de code enregistré. Dans toute réponse contenant du code, appuyez sur « Enregistrer le code ».",
- "code": "code"
+ "code": "code",
+ "Use the device setting": "Utilisez le dispositif de configuration"
 };

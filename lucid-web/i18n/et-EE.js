@@ -332,5 +332,6 @@ window.LUCIDTR["et-EE"] = {
  "Save audio": "Salvesta heli",
  "Saved to codes": "Salvestatud koodidesse",
  "code": "code",
- "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida."
+ "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida.",
+ "Use the device setting": "Kasutage seadme seadistamist"
 };

@@ -310,5 +310,6 @@ window.LUCIDTR["fi-FI"] = {
  "Mini games": "Mini pelit",
  "Small offline games that run inside the app.": "Pienet offline-pelit, jotka toimivat sovelluksen sisällä.",
  "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen.",
- "Could not check for updates.": "En pystynyt tarkistamaan päivityksiä."
+ "Could not check for updates.": "En pystynyt tarkistamaan päivityksiä.",
+ "Use the device setting": "Käytä laitteen asetusta"
 };

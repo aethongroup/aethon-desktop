@@ -332,5 +332,6 @@ window.LUCIDTR["gl-ES"] = {
  "Saved to codes": "Gardado en códigos",
  "code": "código",
  "{n} chats": "{n} chats",
- "Could not check for updates.": "Non podo comprobar as actualizacións."
+ "Could not check for updates.": "Non podo comprobar as actualizacións.",
+ "Use the device setting": "Use a configuración do dispositivo"
 };

@@ -335,5 +335,6 @@ window.LUCIDTR["el-GR"] = {
  "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις.",
  "New folder": "Νέος φάκελος",
  "Folder name": "Φάκελος",
- "Delete folder": "Διαγραφή φακέλου"
+ "Delete folder": "Διαγραφή φακέλου",
+ "Use the device setting": "Χρησιμοποιήστε τη ρύθμιση συσκευής"
 };

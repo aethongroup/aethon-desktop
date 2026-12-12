@@ -334,5 +334,6 @@ window.LUCIDTR["bs-BA"] = {
  "Could not check for updates.": "Ne mogu proveriti za ažuriranje.",
  "New folder": "Novi fascikl",
  "Folder name": "Mapa",
- "Delete folder": "Obriši fasciklu"
+ "Delete folder": "Obriši fasciklu",
+ "Use the device setting": "Koristite uređaj za podešavanje"
 };

@@ -335,5 +335,6 @@ window.LUCIDTR["ca-ES"] = {
  "Could not check for updates.": "No puc comprovar les actualitzacions.",
  "New folder": "Carpeta nova",
  "Folder name": "Carpeta",
- "Delete folder": "Eliminar carpeta"
+ "Delete folder": "Eliminar carpeta",
+ "Use the device setting": "Utilitza el dispositiu de configuració"
 };

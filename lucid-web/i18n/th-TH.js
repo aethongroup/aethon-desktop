@@ -309,5 +309,6 @@ window.LUCIDTR["th-TH"] = {
  "Mini games": "มินิเกม",
  "Small offline games that run inside the app.": "เกมออฟไลน์ขนาดเล็กที่ทำงานภายในแอป",
  "The preview did not open. Try again.": "เปิดตัวอย่างไม่ได้ ลองอีกครั้ง",
- "Could not check for updates.": "ไม่สามารถตรวจสอบการปรับปรุงได้"
+ "Could not check for updates.": "ไม่สามารถตรวจสอบการปรับปรุงได้",
+ "Use the device setting": "ใช้อุปกรณ์ตั้งค่า"
 };

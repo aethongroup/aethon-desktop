@@ -310,5 +310,6 @@ window.LUCIDTR["sk-SK"] = {
  "Mini games": "Mini hry",
  "Small offline games that run inside the app.": "Malé offline hry, ktoré sa spúšťajú v aplikácii.",
  "The preview did not open. Try again.": "Ukážka sa neotvorila. Skúste to znova.",
- "Could not check for updates.": "Nedokázala som skontrolovať aktualizácie."
+ "Could not check for updates.": "Nedokázala som skontrolovať aktualizácie.",
+ "Use the device setting": "Použite nastavenie zariadenia"
 };

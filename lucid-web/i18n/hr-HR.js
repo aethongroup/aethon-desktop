@@ -335,5 +335,6 @@ window.LUCIDTR["hr-HR"] = {
  "Could not check for updates.": "Ne mogu provjeriti ažuriranje.",
  "New folder": "Novi fascikl",
  "Folder name": "Mapa",
- "Delete folder": "Izbriši mapu"
+ "Delete folder": "Izbriši mapu",
+ "Use the device setting": "Koristite uređaj za postavljanje"
 };

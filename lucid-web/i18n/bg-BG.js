@@ -332,5 +332,6 @@ window.LUCIDTR["bg-BG"] = {
  "Could not check for updates.": "Не можах да проверя за актуализации.",
  "New folder": "Нова папка",
  "Folder name": "Папка",
- "Delete folder": "Изтрий папка"
+ "Delete folder": "Изтрий папка",
+ "Use the device setting": "Използвайте устройството за настройка"
 };

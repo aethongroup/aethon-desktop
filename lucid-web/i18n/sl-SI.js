@@ -310,5 +310,6 @@ window.LUCIDTR["sl-SI"] = {
  "Could not check for updates.": "Ne morem preveriti za posodobitve.",
  "New folder": "Nova mapa",
  "Folder name": "Mapa",
- "Delete folder": "Izbriši mapo"
+ "Delete folder": "Izbriši mapo",
+ "Use the device setting": "Uporabite nastavitev naprave"
 };

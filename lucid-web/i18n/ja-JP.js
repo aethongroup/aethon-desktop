@@ -337,5 +337,6 @@ window.LUCIDTR["ja-JP"] = {
  "Could not check for updates.": "更新をチェックできませんでした。",
  "New folder": "新しいフォルダー",
  "Folder name": "フォルダ名",
- "Delete folder": "フォルダを削除"
+ "Delete folder": "フォルダを削除",
+ "Use the device setting": "デバイス設定を使用する"
 };
