@@ -18,6 +18,49 @@ import os
 import sys
 
 
+def self_test():
+    """Plant each case and check the direction, because a refusal nobody has seen fire may not work.
+
+    The four things this file can be asked to decide: a fixture that matches, a hash that moved, a file the
+    fixture names that the tree no longer has, and a sidecar with nothing to check. The first must pass and
+    the other three must refuse - a checker that passes everything would look identical from the outside
+    until a stale fixture shipped a proof about code that no longer exists.
+    """
+    import tempfile
+
+    bad = 0
+    tmp = tempfile.mkdtemp()
+    src = os.path.join(tmp, "Updater.java")
+    with open(src, "w", encoding="utf-8") as fh:
+        fh.write("class Updater {}\n")
+    good = hashlib.sha256(open(src, "rb").read()).hexdigest()
+
+    def sidecar(name, sources):
+        path = os.path.join(tmp, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"apk": "X.apk", "built_from": "test", "feed_base": "test", "updater_sources": sources}, fh)
+        return path
+
+    cases = [
+        ("a fixture whose sources match", sidecar("ok.json", {src: good}), 0),
+        ("a hash that moved", sidecar("stale.json", {src: "0" * 64}), 1),
+        ("a file the fixture names and the tree lacks", sidecar("gone.json", {os.path.join(tmp, "Gone.java"): good}), 1),
+        ("a sidecar with nothing to check", sidecar("empty.json", {}), 1),
+        ("a sidecar that is not there", os.path.join(tmp, "absent.json"), 1),
+    ]
+    for label, path, want in cases:
+        rc = main(["fixture-provenance.py", path])
+        if rc == want:
+            print(f"PASS self-test: {label} exits {want}")
+        else:
+            print(f"SELF-TEST FAIL: {label} exited {rc}, expected {want}")
+            bad = 1
+    for name in os.listdir(tmp):
+        os.unlink(os.path.join(tmp, name))
+    os.rmdir(tmp)
+    return bad
+
+
 def main(argv):
     if len(argv) != 2:
         print("COULD-NOT-RUN: usage: fixture-provenance.py <sidecar.json>")
@@ -62,4 +105,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--self-test":
+        sys.exit(self_test())
     sys.exit(main(sys.argv))

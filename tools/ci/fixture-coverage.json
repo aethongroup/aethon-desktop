@@ -30,8 +30,14 @@
    "refusals": 10,
    "state": "none"
   },
+  "tools/android/fixture-provenance.py": {
+   "cases": 4,
+   "kind": "suite",
+   "refusals": 5,
+   "state": "cases"
+  },
   "tools/android/self-update-proof.sh": {
-   "cases": 2,
+   "cases": 3,
    "kind": "suite",
    "refusals": 4,
    "state": "cases"
@@ -366,6 +372,12 @@
    "refusals": 10,
    "state": "cases"
   },
+  "tools/ci/verdict-annotate.sh": {
+   "cases": 7,
+   "kind": "suite",
+   "refusals": 5,
+   "state": "cases"
+  },
   "tools/ci/web-deploy-order-test.sh": {
    "cases": 1,
    "kind": "suite",
@@ -373,10 +385,10 @@
    "state": "cases"
   },
   "tools/ci/wrapper-compile.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 10,
-   "state": "none"
+   "cases": 8,
+   "kind": "suite",
+   "refusals": 14,
+   "state": "cases"
   },
   "tools/desktop/assemble.mjs": {
    "cases": 9,
@@ -1049,6 +1061,12 @@
    "kind": "inline-checked",
    "refusals": 7,
    "state": "none"
+  },
+  "tools/release/lucid-web-version-guard.sh": {
+   "cases": 15,
+   "kind": "suite",
+   "refusals": 14,
+   "state": "cases"
   },
   "tools/release/mac-bundle-identity.sh": {
    "cases": 15,

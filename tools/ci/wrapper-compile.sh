@@ -22,7 +22,10 @@ echo "gradle cache: $(du -sh "$GRADLE_USER_HOME" 2>/dev/null | cut -f1 || echo n
 # Gradle's own resolution retry, raised: a single 429 inside a build is retried by Gradle before the
 # ladder below ever sees it.
 GRADLE_NET=(-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000)
-[ -f "$AJ" ] || { echo "FAIL: no android.jar at $AJ"; exit 1; }
+# The self-test exercises the feed-base guard on planted logs and needs no SDK; everything else needs the jar.
+if [ "${1:-}" != "--self-test" ]; then
+  [ -f "$AJ" ] || { echo "FAIL: no android.jar at $AJ"; exit 1; }
+fi
 
 # javac-style wrappers: one source tree, compiled against android.jar alone.
 compile_javac() {
@@ -68,6 +71,44 @@ report_resolution_failure() {
   echo "  asks the Gradle cache first, then waits a minute, then five, before it calls it."
 }
 
+# A build that carries a configurable endpoint says which one it resolved, and this check - which passes no
+# override at all - is where that has to be the shipped answer. Silence is fine (most wrappers have nothing to
+# say); a proof host here is a default that has gone wrong, and it would ship to phones as a product that can
+# never find an update. Kept as its own function so --self-test can plant both kinds of log and see the
+# direction: a guard that has never refused anything may not be able to.
+check_feed_base() {
+  local name=$1 log=$2 fb
+  fb=$(grep -m1 -aE 'feed base:' "$log" 2>/dev/null || true)
+  [ -n "$fb" ] || return 0
+  echo "  $(printf '%s' "$fb" | sed -E 's/^\s+//')"
+  if printf '%s' "$fb" | grep -qE '10\.0\.2\.2|127\.0\.0\.1|localhost'; then
+    echo "FAIL: $name resolves its feed base to a local proof host with no override given."
+    echo "  That is the default, so every APK it builds would ask a host no phone can reach."
+    return 1
+  fi
+  return 0
+}
+
+# The cases above, planted. Run by hand and by the hygiene lane: bash tools/ci/wrapper-compile.sh --self-test
+self_test() {
+  local tmp bad=0
+  tmp=$(mktemp -d)
+  printf 'cortex updater feed base: https://aethon-dl.aethongroup.workers.dev\n' > "$tmp/prod.log"
+  printf 'cortex updater feed base: http://10.0.2.2:8799\n' > "$tmp/proof.log"
+  printf 'warning: nothing to say about endpoints here\n' > "$tmp/silent.log"
+  check_feed_base cortex "$tmp/prod.log" >/dev/null \
+    && echo "PASS self-test: a production base passes" \
+    || { echo "SELF-TEST FAIL: a production base was refused"; bad=1; }
+  check_feed_base cortex "$tmp/proof.log" >/dev/null \
+    && { echo "SELF-TEST FAIL: a local proof host was accepted as the default"; bad=1; } \
+    || echo "PASS self-test: a local proof host as the default is refused"
+  check_feed_base cortex "$tmp/silent.log" >/dev/null \
+    && echo "PASS self-test: a build with nothing to say passes" \
+    || { echo "SELF-TEST FAIL: a silent build was refused"; bad=1; }
+  rm -rf "$tmp"
+  return "$bad"
+}
+
 # gradle wrappers: the task the release build runs first.
 compile_gradle() {
   local name=$1 project=$2 node=$3
@@ -96,20 +137,7 @@ compile_gradle() {
     if ( cd "$project" && ./gradlew --no-daemon -q "${GRADLE_NET[@]}" $extra $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
       if [ "$attempt" = 2 ]; then echo "PASS: $name compiles from the warm Gradle cache, with no network"
       else echo "PASS: $name compiles"; fi
-      # A build that carries a configurable endpoint says which one it resolved, and this check - which
-      # passes no override at all - is where that has to be the shipped answer. Silence here is fine
-      # (most wrappers have nothing to say); a proof host here is a default that has gone wrong, and it
-      # would ship to phones as a product that can never find an update.
-      local fb
-      fb=$(grep -m1 -aE 'feed base:' "$OUT/$name-gradle.log" || true)
-      if [ -n "$fb" ]; then
-        echo "  $(printf '%s' "$fb" | sed -E 's/^\s+//')"
-        if printf '%s' "$fb" | grep -qE '10\.0\.2\.2|127\.0\.0\.1|localhost'; then
-          echo "FAIL: $name resolves its feed base to a local proof host with no override given."
-          echo "  That is the default, so every APK it builds would ask a host no phone can reach."
-          return 1
-        fi
-      fi
+      check_feed_base "$name" "$OUT/$name-gradle.log" || return 1
       return 0
     fi
     if ! resolution_failure "$OUT/$name-gradle.log" || [ "$attempt" -ge "$max" ]; then break; fi
@@ -161,6 +189,8 @@ compile_gradle() {
   tail -25 "$OUT/$name-gradle.log" | sed 's/^/  /'
   return 1
 }
+
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
 
 rc=0
 want=${1:-all}
