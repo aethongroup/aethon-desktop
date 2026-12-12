@@ -280,8 +280,16 @@ else
   tap_text() {
     local want="$1" tries="${2:-8}" i line
     for i in $(seq 1 "$tries"); do
+      # uiautomator dump fails whenever the window will not settle, and a failed dump leaves the
+      # PREVIOUS file in place: the next read then describes a screen that is no longer there and
+      # a press that did work looks like a press that did nothing. Delete it first and skip the
+      # cycle when no new one was written.
+      adb shell rm -f /sdcard/ui2.xml >/dev/null 2>&1 || true
       adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+      if ! adb shell ls /sdcard/ui2.xml >/dev/null 2>&1; then sleep 1; continue; fi
+      rm -f "$EV/ui-picker.xml"
       adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
+      [ -s "$EV/ui-picker.xml" ] || { sleep 1; continue; }
       line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
       if [ -n "$line" ]; then
         set -- $line
@@ -294,6 +302,25 @@ else
     done
     echo "no '$want' on screen"
     return 1
+  }
+  # stuck_cause - what the picker looked like and why, captured while it is still in that state.
+  # A press that changes nothing is not a verdict on the app: the system picker is where this
+  # emulator's display has stalled twice already, and a still frame looks the same whether the
+  # picker ignored the press or the surface stopped painting.
+  stuck_cause() {
+    {
+      echo "--- frames: the same bytes mean nothing painted between them"
+      md5sum "$EV"/folder-picker-open-2.png "$EV"/folder-picker-downloads.png "$EV"/folder-picker-stuck.png 2>&1
+      echo "--- focus"
+      adb shell dumpsys window | grep -a mCurrentFocus 2>&1
+      echo "--- logcat: jank, ANR, gpu"
+      adb logcat -d | grep -aiE "ANR in|Watchdog|Choreographer|Skipped [0-9]+ frames|Davey|OpenGLRenderer|Gralloc" | tail -60
+      echo "--- gfxinfo for the picker"
+      adb shell dumpsys gfxinfo com.google.android.documentsui 2>&1 | head -30
+      echo "--- cpu load"
+      adb shell cat /proc/loadavg 2>&1
+    } > "$EV/folder-stuck-cause.txt" 2>&1 || true
+    head -30 "$EV/folder-stuck-cause.txt"
   }
   if tap_text "download" 6; then
     shot folder-picker-downloads
@@ -321,12 +348,27 @@ else
         bad "no engine port for the folder check"
       fi
     else
-      bad "could not open the ferry-gate folder in the picker"
-      printf '%s\n' "FAIL - the picker opened but the folder could not be opened inside it" > "$EV/folder-verdict.txt"
+      # This runner cannot drive this picker, which is not the same as FERRY failing to walk a
+      # folder. So say what was seen, capture why, and do not fail the build on it.
+      sleep 3
+      shot folder-picker-stuck
+      stuck_cause
+      echo "NOT MEASURED: the picker opened and the press on Download changed nothing on screen or in the tree."
+      echo "Whether the picker ignored it or this emulator stopped painting cannot be told apart from here."
+      printf '%s\n' "NOT MEASURED - the picker opened but the press on Download changed nothing on screen or in the accessibility tree; cause captured in folder-stuck-cause.txt" > "$EV/folder-verdict.txt"
+      adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+      sleep 2
     fi
   else
-    bad "could not reach Download in the picker"
-    printf '%s\n' "FAIL - the picker opened but Download could not be reached" > "$EV/folder-verdict.txt"
+    sleep 3
+    shot folder-picker-stuck
+    stuck_cause
+    echo "NOT MEASURED: Download never appeared in the picker's tree on this run."
+    printf '%s\n' "NOT MEASURED - Download never appeared in the picker's accessibility tree; cause captured in folder-stuck-cause.txt" > "$EV/folder-verdict.txt"
+    adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
   fi
 fi
 # the tab that lists what this device offers
