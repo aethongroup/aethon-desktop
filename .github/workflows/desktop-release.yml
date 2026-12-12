@@ -791,6 +791,12 @@ jobs:
       contents: write
       actions: write   # to dispatch the download feed rebuild once the release is public
     steps:
+      # The feed-rebuild step below runs a script from the repo, and this job had no checkout, so the script
+      # was never there: 'bash: tools/release/ask-feed-rebuild.sh: No such file or directory', exit 127, on
+      # the first run that got that far (Nur 0.1.1). The release had already been made public by then.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -810,12 +816,6 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
-      # The feed-rebuild step below runs a script from the repo, and this job had no checkout, so the script
-      # was never there: 'bash: tools/release/ask-feed-rebuild.sh: No such file or directory', exit 127, on
-      # the first run that got that far (Nur 0.1.1). The release had already been made public by then.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -957,6 +957,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The version this release publishes under
         shell: bash
         run: |
@@ -973,9 +976,6 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The release says which platforms are on it
         env:
           GH_TOKEN: ${{ github.token }}
