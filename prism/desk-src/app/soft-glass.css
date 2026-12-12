@@ -1,151 +1,166 @@
-/* PRISM "Soft glass": neumorph surfaces in the chrome (look 10), glass over the canvas (look 18).
-   Pure CSS overlay on the existing ids. No markup, script or behaviour changes. */
+/* PRISM - look 18 "Glass", on its own.
+   Pure CSS overlay on the existing ids. No markup, no script, no behaviour change.
+   Every surface is a translucent pane: the chrome, the timeline, the transport and the panels are
+   frosted glass over the canvas, the colour is the magenta-to-coral glow read through that glass,
+   and the coral appears only on the live control. */
+
 html{
   --sg-r:14px;
-  --sg-blur:saturate(1.25) blur(22px);
+  --sg-blur:saturate(1.35) blur(24px);
 }
 html[data-theme=dark]{
-  --bg:#1d1925;--panel:#1d1925;--panel2:#1d1925;--line:rgba(255,255,255,.07);
-  --txt:#f1edf8;--dim:#aaa3bd;--acc1:#ff3d86;--acc2:#ff8a3d;
-  --sg-lo:rgba(7,4,12,.72);--sg-hi:rgba(255,255,255,.058);
-  --sg-glass:rgba(38,31,52,.58);--sg-glass-b:rgba(255,255,255,.17);--sg-glass-sh:rgba(0,0,0,.5);
-  --sg-on:#ffb4cf;--sg-well:#17131e;
+  --bg:#120f18;--panel:#120f18;--panel2:#120f18;--line:rgba(255,255,255,.08);
+  --txt:#f3eff9;--dim:#a9a2bd;--acc1:#ff3d86;--acc2:#ff8a3d;
+  --sg-glass:rgba(34,27,46,.55);--sg-glass-2:rgba(44,35,58,.62);
+  --sg-glass-b:rgba(255,255,255,.14);--sg-glass-hi:rgba(255,255,255,.10);
+  --sg-glass-sh:rgba(4,2,10,.55);
+  --sg-well:rgba(10,7,16,.42);--sg-well-b:rgba(255,255,255,.07);
+  --sg-on:#ffb4cf;
 }
 html[data-theme=light]{
-  --bg:#e8e5ef;--panel:#e8e5ef;--panel2:#e8e5ef;--line:rgba(120,110,160,.18);
-  --txt:#2b2639;--dim:#5e5773;--acc1:#d6177a;--acc2:#c4540a;
-  --sg-lo:rgba(132,122,172,.5);--sg-hi:rgba(255,255,255,.95);
-  --sg-glass:rgba(255,255,255,.64);--sg-glass-b:rgba(255,255,255,.75);--sg-glass-sh:rgba(90,78,140,.28);
-  --sg-on:#b0115f;--sg-well:#dedaea;
+  --bg:#eeeaf3;--panel:#eeeaf3;--panel2:#eeeaf3;--line:rgba(120,110,160,.18);
+  --txt:#2b2639;--dim:#5b5470;--acc1:#c2156b;--acc2:#b84a08;
+  --sg-glass:rgba(255,255,255,.52);--sg-glass-2:rgba(255,255,255,.66);
+  --sg-glass-b:rgba(255,255,255,.85);--sg-glass-hi:rgba(255,255,255,.9);
+  --sg-glass-sh:rgba(90,78,140,.22);
+  --sg-well:rgba(255,255,255,.42);--sg-well-b:rgba(120,110,160,.16);
+  --sg-on:#a3115a;
 }
 html,body,#app{background:var(--bg)!important;color:var(--txt)}
 body{font-feature-settings:"tnum"}
-/* ---------- chrome: raised slabs, no hard borders ---------- */
-#topbar,#transport,#panel,#timeline,#tlHead,#tabs,#tabBody,#ruler{background:var(--bg)!important;backdrop-filter:none!important;border-color:transparent!important}
-#topbar{box-shadow:0 8px 18px -8px var(--sg-lo),0 -1px 0 var(--sg-hi) inset;position:relative;z-index:6}
-#panel{box-shadow:0 -8px 18px -8px var(--sg-lo);position:relative;z-index:3}
-#timeline{box-shadow:0 -8px 18px -8px var(--sg-lo);position:relative;z-index:4;border:0!important}
-#tabs{padding:10px 12px 6px!important;gap:8px!important;box-shadow:none}
-/* controls: extruded, soft */
+
+/* ---------- the field: magenta to coral, behind everything ---------- */
+#app{position:relative;isolation:isolate}
+#app::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(60vw 45vw at 12% -8%,color-mix(in srgb,var(--acc1) 26%,transparent),transparent 70%),
+    radial-gradient(55vw 40vw at 96% 104%,color-mix(in srgb,var(--acc2) 22%,transparent),transparent 70%);
+}
+
+
+/* ---------- chrome: glass slabs, hairline edges ---------- */
+#topbar,#transport,#panel,#timeline,#tlHead,#tabs,#tabBody,#ruler{
+  background:var(--sg-glass)!important;border-color:transparent!important;
+  -webkit-backdrop-filter:var(--sg-blur);backdrop-filter:var(--sg-blur);
+}
+#topbar{border-bottom:1px solid var(--sg-glass-b)!important;box-shadow:0 10px 30px -14px var(--sg-glass-sh);z-index:6}
+#panel{border-top:1px solid var(--sg-glass-b)!important;border-radius:var(--sg-r) var(--sg-r) 0 0;box-shadow:0 -10px 30px -16px var(--sg-glass-sh);z-index:3}
+#timeline{border-top:1px solid var(--sg-glass-b)!important;box-shadow:0 -10px 30px -16px var(--sg-glass-sh);z-index:4}
+#tabs{background:transparent!important;backdrop-filter:none;-webkit-backdrop-filter:none;padding:10px 12px 6px!important;gap:8px!important}
+
+/* ---------- controls: panes, not extrusions ---------- */
 #topbar button,#transport button,#tlHead button,#tabs button,#tabBody button,#xbox button,#pmbox button,#about button,#morePop button,#tlOverPop button,#musicBox button,#sfxBox button,#permDlg button,#recm button{
-  background:var(--bg)!important;color:var(--txt)!important;border:0!important;border-radius:12px!important;
-  box-shadow:5px 5px 11px var(--sg-lo),-5px -5px 11px var(--sg-hi)!important;
-  transition:box-shadow .16s ease,transform .16s ease;text-shadow:none!important}
-#topbar button:hover,#transport button:hover,#tlHead button:hover,#tabs button:hover,#tabBody button:hover{box-shadow:7px 7px 14px var(--sg-lo),-7px -7px 14px var(--sg-hi)!important}
-#topbar button:active,#transport button:active,#tlHead button:active,#tabs button:active,#tabBody button:active,#tabBody button.on,#tabs button.on,.chips button.on{
-  box-shadow:inset 4px 4px 9px var(--sg-lo),inset -4px -4px 9px var(--sg-hi)!important}
-/* selected state never relies on colour alone: pressed-in AND an accent ring AND bold */
-#tabs button.on,.chips button.on,#tabBody button.on{color:var(--sg-on)!important;font-weight:800!important;
-  box-shadow:inset 4px 4px 9px var(--sg-lo),inset -4px -4px 9px var(--sg-hi),inset 0 0 0 1.5px var(--acc1)!important;border-bottom:0!important}
+  background:var(--sg-glass-2)!important;color:var(--txt)!important;
+  border:1px solid var(--sg-glass-b)!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 var(--sg-glass-hi),0 6px 16px -10px var(--sg-glass-sh)!important;
+  -webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);
+  transition:background .16s ease,box-shadow .16s ease,transform .12s ease;text-shadow:none!important;
+}
+#topbar button:hover,#transport button:hover,#tlHead button:hover,#tabs button:hover,#tabBody button:hover{
+  background:color-mix(in srgb,var(--sg-glass-2) 78%,#fff 22%)!important;
+}
+#topbar button:active,#transport button:active,#tlHead button:active,#tabs button:active,#tabBody button:active{transform:translateY(1px)}
+/* selected never relies on colour alone: brighter pane, accent ring, bold */
+#tabs button.on,.chips button.on,#tabBody button.on,.pill.on{
+  color:var(--sg-on)!important;font-weight:800!important;
+  background:color-mix(in srgb,var(--sg-glass-2) 84%,#fff 16%)!important;
+  border-color:color-mix(in srgb,var(--acc1) 38%,var(--sg-glass-b))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 22%,transparent),0 6px 18px -14px var(--acc1)!important;
+}
 #tabs button{min-height:34px}
 button:focus-visible,input:focus-visible,select:focus-visible,.clip:focus-visible{outline:2px solid var(--acc1)!important;outline-offset:2px}
-/* the one primary action keeps PRISM's magenta to orange */
-#btnExport,button.accent{background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;font-weight:800!important;
-  box-shadow:6px 6px 14px rgba(214,23,122,.32),-4px -4px 10px var(--sg-hi)!important}
-html[data-theme=dark] #btnExport,html[data-theme=dark] button.accent{box-shadow:6px 6px 14px rgba(0,0,0,.55),-3px -3px 9px var(--sg-hi)!important;color:#1a0410!important}
+
+/* ---------- the one primary action, and the live control ---------- */
+#btnExport,button.accent{
+  background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;font-weight:800!important;
+  border:1px solid color-mix(in srgb,#fff 30%,transparent)!important;
+  box-shadow:0 10px 26px -12px color-mix(in srgb,var(--acc1) 65%,transparent)!important;
+}
+#btnTheme,#btnAbout,#btnUndo,#btnRedo,#btnPlay{border-radius:50%!important}
+#btnPlay{
+  width:44px;height:44px;color:#fff!important;
+  background:linear-gradient(135deg,var(--acc2),var(--acc1))!important;
+  border:1px solid color-mix(in srgb,#fff 34%,transparent)!important;
+  box-shadow:0 10px 28px -10px color-mix(in srgb,var(--acc1) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45)!important;
+}
 #btnDel,#btnXCancel{color:#e0245e!important}
 html[data-theme=dark] #btnDel{color:#ff7aa0!important}
-#btnTheme,#btnAbout,#btnUndo,#btnRedo,#btnPlay{border-radius:50%!important}
-#btnPlay{width:44px;height:44px;color:var(--sg-on)!important}
-/* wells: inset, the opposite of a button */
+
+/* ---------- wells: darker panes, so a field reads as a place to type ---------- */
 input[type=text],input[type=search],input[type=number],textarea,select,#topbar select,#tabBody input,#tabBody select,#tabBody textarea,#pmSearch,#capIn{
-  background:var(--sg-well)!important;color:var(--txt)!important;border:0!important;border-radius:11px!important;
-  box-shadow:inset 3px 3px 8px var(--sg-lo),inset -3px -3px 8px var(--sg-hi)!important}
-input::placeholder,textarea::placeholder{color:var(--dim);opacity:.8}
-input[type=color]{border:0!important;border-radius:10px!important;background:var(--sg-well)!important;box-shadow:inset 3px 3px 7px var(--sg-lo),inset -3px -3px 7px var(--sg-hi)!important;padding:3px!important}
+  background:var(--sg-well)!important;color:var(--txt)!important;
+  border:1px solid var(--sg-well-b)!important;border-radius:11px!important;
+  box-shadow:inset 0 1px 0 var(--sg-glass-hi)!important;
+}
+input::placeholder,textarea::placeholder{color:var(--dim);opacity:.85}
+input[type=color]{border:1px solid var(--sg-well-b)!important;border-radius:10px!important;background:var(--sg-well)!important;padding:3px!important}
 input[type=range]{accent-color:var(--acc1)}
 label,.row label{color:var(--dim)!important;letter-spacing:.06em}
 .muted{color:var(--dim)!important}
-/* brand */
 #topbar .logo{color:var(--txt)!important;-webkit-text-fill-color:var(--txt)!important}
 #topbar .sub{color:var(--acc2)!important}
 html[data-theme=light] #topbar .sub{color:#a8480a!important}
-/* ---------- stage: the canvas sits in an inset well ---------- */
+
+/* ---------- the canvas sits in a well, the frame floats on it ---------- */
 #stage{position:relative;background:var(--sg-well)!important;margin:10px 12px 0;border-radius:20px;
-  box-shadow:inset 6px 6px 16px var(--sg-lo),inset -6px -6px 16px var(--sg-hi)}
-#preview{border-radius:12px;box-shadow:10px 14px 30px var(--sg-glass-sh)}
-/* ---------- GLASS: everything that floats over the canvas ---------- */
+  border:1px solid var(--sg-well-b);box-shadow:inset 0 1px 0 var(--sg-glass-hi)}
+#preview{border-radius:12px;box-shadow:0 18px 44px -18px var(--sg-glass-sh)}
+
+/* ---------- everything that floats over the canvas is glass ---------- */
+#stageHint,#morePop,#tlOverPop,#photom,#csm,#bcm,#recm,#tplm,#dlOv,#permOv,#pmbox,#xbox,#about,#musicBox,#sfxBox{
+  background:var(--sg-glass-2)!important;
+  -webkit-backdrop-filter:var(--sg-blur);backdrop-filter:var(--sg-blur);
+  border:1px solid var(--sg-glass-b)!important;border-radius:var(--sg-r)!important;
+  box-shadow:0 24px 60px -20px var(--sg-glass-sh),inset 0 1px 0 var(--sg-glass-hi)!important;color:var(--txt)!important;
+}
 #stageHint{position:absolute!important;left:50%;top:10px;bottom:auto!important;right:auto!important;transform:translateX(-50%);
-  background:rgba(22,16,32,.5)!important;backdrop-filter:var(--sg-blur);-webkit-backdrop-filter:var(--sg-blur);
-  border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 14px!important;color:#fff!important;
-  font-size:11px!important;white-space:nowrap;box-shadow:0 8px 24px var(--sg-glass-sh);pointer-events:none;z-index:4}
-/* transport is chrome: a raised pill with an inset timecode well */
-#transport{background:transparent!important;box-shadow:none!important;z-index:5;position:relative;padding:8px 12px!important}
-#transportBtns{background:var(--bg);border-radius:999px;padding:6px 10px;box-shadow:6px 6px 14px var(--sg-lo),-6px -6px 14px var(--sg-hi)}
-#transportBtns button{background:transparent!important;box-shadow:none!important;border-radius:999px!important}
-#transportBtns button:hover{box-shadow:inset 2px 2px 6px var(--sg-lo),inset -2px -2px 6px var(--sg-hi)!important}
-#transportBtns button:active{box-shadow:inset 4px 4px 9px var(--sg-lo),inset -4px -4px 9px var(--sg-hi)!important}
-#btnPlay{background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;box-shadow:4px 4px 10px var(--sg-lo)!important}
-html[data-theme=dark] #btnPlay{color:#1a0410!important}
-#timeLabel{background:var(--sg-well);border-radius:999px;padding:8px 14px;color:var(--txt)!important;font-variant-numeric:tabular-nums;
-  box-shadow:inset 3px 3px 8px var(--sg-lo),inset -3px -3px 8px var(--sg-hi)}
-/* dialogs and popovers are glass over a blurred, dimmed app */
-#about .box,#pmbox,#xbox,#morePop,#tlOverPop,#musicBox,#sfxBox,#permDlg>*,#recm>div{
-  background:var(--sg-glass)!important;backdrop-filter:var(--sg-blur);-webkit-backdrop-filter:var(--sg-blur);
-  border:1px solid var(--sg-glass-b)!important;border-radius:22px!important;box-shadow:0 24px 70px var(--sg-glass-sh)!important;color:var(--txt)}
-#about,#pmod,#xmodal,#musicOv,#sfxOv,#permDlg,#recm{background:rgba(20,14,30,.35)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-/* ---------- timeline: inset track bed, raised clips ---------- */
-#tlHead{padding:8px 12px!important}
-#tlScroll{background:var(--sg-well)!important;margin:0 12px 12px;border-radius:16px;
-  box-shadow:inset 5px 5px 13px var(--sg-lo),inset -5px -5px 13px var(--sg-hi)}
-#ruler{background:transparent!important;color:var(--dim);border-bottom:1px solid var(--line)!important}
-.trow{border-color:var(--line)!important;background:transparent!important}
-.tlabel{color:var(--dim)!important;background:transparent!important}
-.tlabel button{box-shadow:none!important;background:transparent!important;border-radius:6px!important}
-.clip{border:0!important;border-radius:11px!important;color:#2a1020!important;
-  background:linear-gradient(135deg,#ffc2d8,#ffd9bd)!important;box-shadow:4px 4px 9px var(--sg-lo),-3px -3px 8px var(--sg-hi)!important}
-html[data-theme=dark] .clip{background:linear-gradient(135deg,#5a2a44,#5a3a2e)!important;color:#ffe6ef!important}
-.clip.sel{box-shadow:4px 4px 9px var(--sg-lo),-3px -3px 8px var(--sg-hi),0 0 0 2px var(--acc1)!important;font-weight:800}
-.clip .hdl{background:var(--acc1)!important;border-radius:4px}
-#playhead{background:var(--acc1)!important;box-shadow:0 0 10px var(--acc1)!important;width:2px}
-/* ---------- the mode rail / sibling studios use the same slab language ---------- */
-#psModes,.psTab{background:var(--bg)!important}
-::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--sg-lo);border-radius:8px;border:2px solid var(--bg)}
-/* right-to-left: logical properties only; the floating pieces centre, nothing is pinned to a physical side */
-[dir=rtl] #stageHint{left:50%;transform:translateX(-50%)}
+  border-radius:999px!important;padding:5px 14px!important;color:var(--txt)!important}
+[dir=rtl] #stageHint{left:auto;right:50%;transform:translateX(50%)}
+#dlOv,#permOv{background:rgba(8,5,14,.55)!important}
 
-/* fixes after first render */
-#topbar #btnExport,#tabBody button.accent,#topbar button.accent{background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;font-weight:800!important;
-  box-shadow:6px 6px 14px rgba(214,23,122,.32),-4px -4px 10px var(--sg-hi)!important}
-html[data-theme=dark] #topbar #btnExport,html[data-theme=dark] #tabBody button.accent{color:#1a0410!important;box-shadow:6px 6px 14px rgba(0,0,0,.55),-3px -3px 9px var(--sg-hi)!important}
-#topbar,#modeBar,#panel,#timeline,#transport,#tlHead{border:0!important;border-image:none!important}
-#topbar::after,#topbar::before,#modeBar::before,#modeBar::after{display:none!important}
-#modeBar{background:var(--bg)!important;box-shadow:8px 0 18px -8px var(--sg-lo);gap:10px!important;border:0!important}
-#modeBar button{background:var(--bg)!important;color:var(--dim)!important;border:0!important;border-radius:14px!important;
-  box-shadow:5px 5px 11px var(--sg-lo),-5px -5px 11px var(--sg-hi)!important;letter-spacing:.1em}
-#modeBar button.on{color:var(--sg-on)!important;font-weight:800;box-shadow:inset 4px 4px 9px var(--sg-lo),inset -4px -4px 9px var(--sg-hi),inset 0 0 0 1.5px var(--acc1)!important}
-#modeBar button.on .mi{color:var(--acc1)}
-#transportBtns #btnPlay{background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;box-shadow:4px 4px 10px var(--sg-lo)!important}
-html[data-theme=dark] #transportBtns #btnPlay{color:#1a0410!important}
-/* project list rows: inset wells with an accent ring when current, no hard outline */
-#pmlist .pi{border:0!important;border-radius:14px!important;background:var(--sg-well)!important;box-shadow:inset 3px 3px 8px var(--sg-lo),inset -3px -3px 8px var(--sg-hi)!important}
-#pmlist .pi.on,#pmlist .pi.cur,#pmlist .pi.sel{box-shadow:inset 3px 3px 8px var(--sg-lo),inset -3px -3px 8px var(--sg-hi),inset 0 0 0 1.5px var(--acc1)!important}
-#pmbox a,#about a{color:var(--acc1)!important}
-/* transport keeps the app's single scrolling row on phones */
-#transportBtns{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:5px 8px!important;gap:4px!important}
-#transport{flex-wrap:nowrap!important}
-#transportBtns #btnPlay{width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;font-size:14px!important;flex:0 0 auto}
-#transportBtns button{flex:0 0 auto}
-#timeLabel{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
-#modeBar button::before,#modeBar button::after{display:none!important}
-#modeBar button{overflow:hidden}
+/* ---------- timeline: glass bed, clips as glass panes, coral only on the playhead ---------- */
+#tlScroll,#tlHead{background:transparent!important}
+#ruler{background:var(--sg-well)!important;border-bottom:1px solid var(--sg-well-b)!important}
+.trow{background:transparent!important}
+.clip{
+  background:var(--sg-glass-2)!important;
+  border:1px solid var(--sg-glass-b)!important;border-radius:10px!important;
+  box-shadow:inset 0 1px 0 var(--sg-glass-hi),0 8px 18px -12px var(--sg-glass-sh)!important;
+}
+.clip.sel,.clip.on,.clip.active{
+  outline:1px solid color-mix(in srgb,var(--acc1) 40%,transparent)!important;outline-offset:1px;
+  border-color:color-mix(in srgb,var(--acc1) 32%,var(--sg-glass-b))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 16%,transparent),0 10px 24px -16px var(--acc1)!important;
+}
+#playhead{background:var(--acc1)!important;box-shadow:0 0 0 1px color-mix(in srgb,#fff 30%,transparent),0 0 18px color-mix(in srgb,var(--acc1) 70%,transparent)!important}
+.tlabel{color:var(--dim)!important}
 
-#transportBtns #btnPlay,#topbar #btnTheme,#topbar #btnAbout,#topbar #btnUndo,#topbar #btnRedo{border-radius:50%!important}
-#topbar #btnTheme,#topbar #btnAbout,#topbar #btnUndo,#topbar #btnRedo{width:40px;padding:0!important}
-/* sibling studios (Photo, Creator, Broadcast, Record, Templates, Download, Permissions) take the same
-   slab and well language, so the look does not stop at the editor door */
-#photom,#csm,#bcm,#recm,#tplm,#dlOv,#permOv{background:var(--bg)!important;color:var(--txt)}
-#photom button,#csm button,#bcm button,#recm button,#tplm button,#dlOv button,#permOv button{
-  background:var(--bg)!important;color:var(--txt)!important;border:0!important;border-radius:12px!important;
-  box-shadow:5px 5px 11px var(--sg-lo),-5px -5px 11px var(--sg-hi)!important}
-#photom button:active,#csm button:active,#bcm button:active,#recm button:active,#tplm button:active{box-shadow:inset 4px 4px 9px var(--sg-lo),inset -4px -4px 9px var(--sg-hi)!important}
-#photom button.accent,#csm button.accent,#bcm button.accent,#photom #psPick,#csm #btnCreator{
-  background:linear-gradient(135deg,var(--acc1),var(--acc2))!important;color:#fff!important;font-weight:800!important}
-html[data-theme=dark] #photom button.accent,html[data-theme=dark] #csm button.accent,html[data-theme=dark] #bcm button.accent{color:#1a0410!important}
-#photom input,#photom select,#csm input,#csm select,#bcm input,#bcm select,#recm input,#tplm input,#dlOv input{
-  background:var(--sg-well)!important;color:var(--txt)!important;border:0!important;border-radius:11px!important;
-  box-shadow:inset 3px 3px 8px var(--sg-lo),inset -3px -3px 8px var(--sg-hi)!important}
-#psStage{background:var(--sg-well)!important;border-radius:18px;box-shadow:inset 6px 6px 16px var(--sg-lo),inset -6px -6px 16px var(--sg-hi)}
-#psLayers,#psCtrl,#bcScenes,#bcSrcs,#bcCtrl,#csTabs{background:transparent!important}
-#csBody>*{background:var(--bg)!important;border:0!important;border-radius:16px!important;box-shadow:6px 6px 14px var(--sg-lo),-6px -6px 14px var(--sg-hi)!important}
-#photom .psName,#csm .psName,#bcm .psName{color:var(--acc1)!important}
+/* ---------- the sibling studios take the same glass ---------- */
+#modeBar button.on{
+  background:var(--sg-glass-2)!important;background-image:none!important;
+  color:var(--sg-on)!important;font-weight:800!important;
+  border-color:transparent!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 22%,transparent)!important;
+}
+#modeBar button.on::before{background:var(--acc1)!important;background-image:none!important}
+@media (min-width:900px){#modeBar{border-inline-end:1px solid color-mix(in srgb,var(--acc1) 40%,var(--line))!important}}
+#pmlist .pi{background:var(--sg-well)!important;border:1px solid var(--sg-well-b)!important;border-radius:14px!important}
+#pmlist .pi.on,#pmlist .pi.cur,#pmlist .pi.sel{
+  border-color:color-mix(in srgb,var(--acc1) 55%,var(--sg-well-b))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 40%,transparent)!important;
+}
+
+/* ---------- light: the glow thins out, the hairlines do the work ---------- */
+html[data-theme=light] #app::before{opacity:.85}
+html[data-theme=light] .clip{background:rgba(255,255,255,.66)!important}
+html[data-theme=light] .clip.sel,html[data-theme=light] .clip.on,html[data-theme=light] .clip.active{border-color:color-mix(in srgb,var(--acc1) 30%,#c9c3dd)!important}
+html[data-theme=light] #tabs button.on,html[data-theme=light] #modeBar button.on{border-color:color-mix(in srgb,var(--acc1) 34%,#c9c3dd)!important}
+html[data-theme=light] #topbar,html[data-theme=light] #panel,html[data-theme=light] #timeline{box-shadow:0 10px 30px -18px var(--sg-glass-sh)}
+
+/* ---------- phones: one scrolling transport row, glass kept ---------- */
+@media (max-width:560px){
+  #transportBtns{overflow-x:auto;scrollbar-width:none}
+  #transportBtns::-webkit-scrollbar{display:none}
+  #stage{margin:8px 8px 0;border-radius:16px}
+}
