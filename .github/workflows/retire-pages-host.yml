@@ -1,0 +1,98 @@
+name: Retire a Pages host, by redirecting it rather than deleting it
+
+# A retired host must still land somewhere real: a link someone saved, or a link in a published post,
+# has to arrive at the product rather than at a 404 or a dead project. So retiring is a deployment of
+# one rule, not a deletion - the project keeps answering, and everything it used to serve answers 301
+# to the target.
+#
+# The tree this deploys is two files and no content: a _redirects carrying the rule, and an index.html
+# that says where the address went for anything that does not follow a redirect. Nothing from the old
+# project is reused, because the old project's source is not in this repository.
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: 'Comma-separated Pages project names to retire'
+        required: true
+        default: 'aethon-look5,aethon-look6,aethon-look9,aethon-look12'
+      target:
+        description: 'Where they redirect to, without a trailing slash'
+        required: true
+        default: 'https://datumhq.pages.dev'
+      confirm:
+        description: 'Type RETIRE to deploy. Anything else prints the plan and stops.'
+        required: true
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Print the plan
+        env:
+          PROJECTS: ${{ inputs.projects }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          echo "retiring: $PROJECTS"
+          echo "target:   $TARGET"
+          for p in ${PROJECTS//,/ }; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$p.pages.dev/" || echo 000)
+            echo "  $p.pages.dev currently answers $code"
+          done
+
+      - name: Deploy the redirect to each project
+        if: ${{ inputs.confirm == 'RETIRE' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          PROJECTS: ${{ inputs.projects }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -uo pipefail
+          bad=0
+          for p in ${PROJECTS//,/ }; do
+            dir="/tmp/retire/$p"
+            mkdir -p "$dir"
+            printf '/* %s/:splat 301\n' "$TARGET" > "$dir/_redirects"
+            cat > "$dir/index.html" <<HTML
+          <!doctype html><html lang="en"><head><meta charset="utf-8"><title>DATUM</title>
+          <meta name="robots" content="noindex"><link rel="canonical" href="$TARGET/"></head>
+          <body><p>This address has moved to <a href="$TARGET/">$TARGET</a>.</p></body></html>
+          HTML
+            echo "== $p"
+            if npx --yes wrangler@3 pages deploy "$dir" --project-name "$p" --branch main --commit-dirty=true 2>&1 | tail -4; then
+              echo "deployed $p"
+            else
+              echo "FAIL: $p could not be deployed - it is still serving whatever it served before"
+              bad=1
+            fi
+          done
+          exit $bad
+
+      - name: Prove each one answers 301, or say which did not
+        if: ${{ inputs.confirm == 'RETIRE' }}
+        env:
+          PROJECTS: ${{ inputs.projects }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -uo pipefail
+          bad=0
+          for p in ${PROJECTS//,/ }; do
+            for attempt in 1 2 3 4 5; do
+              line=$(curl -sSI --max-time 20 "https://$p.pages.dev/" | tr -d '\r' | grep -iE '^(HTTP|location)' | tr '\n' ' ')
+              case "$line" in
+                301*"$TARGET"*) echo "ok   $p.pages.dev -> $line"; break ;;
+                *) if [ "$attempt" = 5 ]; then echo "FAIL: $p.pages.dev -> $line (wanted 301 to $TARGET)"; bad=1; else sleep 10; fi ;;
+              esac
+            done
+          done
+          exit $bad
