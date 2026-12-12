@@ -605,6 +605,13 @@ jobs:
           # does not need Play services passes target: default, because an app that needs none cannot be killed by
           # them. This changes the image the app is measured on, nothing a person sees.
           target: default
+          # An experiment, and it is one gate's, not the fleet's: swiftshader_indirect is the renderer every
+          # Android gate in this tree is measured on, so moving it for everyone at once would move every
+          # baseline with it. ORION is where the comparison is readable - its tile-memory count is 24, and its
+          # rows now run far enough that an improvement can be told from a quieter gate. auto is the emulator's
+          # own choice, ANGLE over Vulkan on SwiftShader, which the action records as usable. If the count does
+          # not move, this line comes out and the renderer stops being chased.
+          gpu: auto
           # One line, not a block: reactivecircus runs each line of a script: block as its own sh -c,
           # so a block here would lose rc, and the exit-info would never be written at all because the
           # first line failing ends the step. This action's own comments record that trap twice.
