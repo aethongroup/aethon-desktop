@@ -38,10 +38,42 @@ const api = async (path) => {
   return res.json();
 };
 
-const run = await api(`/actions/runs/${RUN}`);
-if (!run || run.message || !run.conclusion) {
-  console.log(`FAIL: run ${RUN} could not be read (${run?.message || 'no conclusion'}), so what published is unknown`);
-  process.exit(1);
+/* A run that has not concluded is a question that could not be answered yet, not a publisher that
+   failed. On 2026-12-12 this line said "FAIL: run 48951544849 could not be read (no conclusion)" while
+   the run was still queued behind a deep queue - a red that sends the next person to the publisher when
+   the truth is "nobody has looked yet". So an unread run waits a bounded while for a conclusion and then
+   says COULD-NOT-RUN with exit 3, and only a run that concluded badly is a failure. */
+const UNFINISHED = new Set(['queued', 'in_progress', 'waiting', 'pending', 'requested']);
+const WAIT_MS = Number(process.env.VERDICT_WAIT_SECONDS || 360) * 1000;
+const POLL_MS = 15000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let run = await api(`/actions/runs/${RUN}`);
+if (run && run.message) {
+  console.log(`COULD-NOT-RUN: run ${RUN} could not be read (${run.message}), so what published is unknown. This is not the publisher failing; nothing was measured.`);
+  process.exit(3);
+}
+if (run && !run.conclusion && UNFINISHED.has(String(run.status || ''))) {
+  const deadline = Date.now() + WAIT_MS;
+  let status = run.status;
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    run = await api(`/actions/runs/${RUN}`);
+    if (run && run.message) {
+      console.log(`COULD-NOT-RUN: run ${RUN} could not be read on a later poll (${run.message}), so what published is unknown.`);
+      process.exit(3);
+    }
+    status = run && run.status;
+    if (run && run.conclusion) break;
+  }
+  if (!run || !run.conclusion) {
+    console.log(`COULD-NOT-RUN: run ${RUN} was still ${status} after ${Math.round(WAIT_MS / 60000)} minute(s) of waiting, so it has not published or failed yet. The queue is the reason to wait longer, not to call it a failure.`);
+    process.exit(3);
+  }
+}
+if (!run || !run.conclusion) {
+  console.log(`COULD-NOT-RUN: run ${RUN} answered without a conclusion and without a status this file knows, so nothing was measured.`);
+  process.exit(3);
 }
 if (run.conclusion === 'success') {
   console.log(`run ${RUN} succeeded: ${run.head_sha}`);

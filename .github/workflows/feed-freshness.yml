@@ -162,7 +162,15 @@ jobs:
             # is whether a newer generation published, and the edge answers it.
             echo "the publisher run did not end green; asking whether a newer generation replaced it in the deploy queue"
             gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -20 || true
-            SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || exit 1
+            rc=0
+            # A verdict of 3 is COULD-NOT-RUN - the run could not be read, or was still in a queue when
+            # the wait ran out. That is not the publisher failing, and it must not borrow a failure's
+            # words: it leaves the job with 3 so the next person reads "nobody has looked yet" rather
+            # than hunting a red in the publisher. Measured 2026-12-12: a queued run was reported as
+            # "FAIL: run ... could not be read (no conclusion)".
+            SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || rc=$?
+            if [ "$rc" = 3 ]; then exit 3; fi
+            if [ "$rc" != 0 ]; then exit 1; fi
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 
