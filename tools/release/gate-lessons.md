@@ -1347,3 +1347,13 @@ made locally had been replaced by one made from a remote that did not carry the 
 The rule that follows, and it is the mirror image of the one about a deploy not being finished until its
 commit is on a remote: when a check contradicts itself within seconds, ask which deployment answered,
 not which check lied. The alias names whatever the last deploy from the remote produced.
+## A preview URL isolates a deployment only while the project is healthy
+
+A Pages deployment's own address answers from that deployment, so it looks like the way to ask "what did
+this deploy publish" without the production alias in the way. It is - until the project itself breaks.
+Measured 2026-12-12 on cortex-datum: the deployment that answered /api/health 200 application/json at
+14:26Z answered 404 text/html at 22:53Z, the same answer as the deployment that failed at 20:42Z and the
+same as the one before it. "The 14:26 deploy never had Functions" is wrong, and "the failing deploy was
+built without them" is the same error pointing the other way. The rule: a preview URL isolates a
+deployment only while the project is healthy. When every address gives the same answer, the thing that
+changed is not the deployment - and a reader who has one address to look at will not see that.

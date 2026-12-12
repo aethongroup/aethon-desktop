@@ -76,7 +76,40 @@ node "$(dirname "$0")/refuse-backwards-deploy.mjs" "$OUT" --live "$BASE/build.js
   || fail "the deploy guard refused this build - its own sentence is above, and nothing was deployed"
 
 echo "== 3/8 deploy the static build with its Functions"
-( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
+# Keep every line wrangler prints, not the last three. On 2026-12-12 a deployment went out with no API
+# and this step reported success: its only evidence was wrangler's exit code and tail -3, and those three
+# lines ("Uploading _routes.json", "Deploying...", "Deployment complete!") are identical whether Functions
+# were uploaded or not - a green run and a red run on that day printed exactly the same three. The
+# deployment's own address is printed in the lines the tail threw away, and it is the only place the
+# deployment can be asked what it carries before anything is trusted about it.
+if ! DEPLOY_OUT=$( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ); then
+  printf '%s\n' "$DEPLOY_OUT" | tail -20
+  fail "wrangler exited non-zero, so nothing is known about what this deploy published"
+fi
+printf '%s\n' "$DEPLOY_OUT" | tail -3
+DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
+[ -n "$DEPLOYED_AT" ] || fail "wrangler printed no deployment address, so the deployment cannot be asked what it carries - and every later step here grades the alias, not this deploy"
+
+echo "== 3b/8 what the deployment answers at /api/health"
+# The deployment's own address, not the production alias: no propagation window, and no previous
+# deployment to be mistaken for this one. This prints the address, the status, the content-type and
+# whether wrangler's Functions upload line appeared, and lets a reader decide - it does not say what
+# the answer means, because on 2026-12-12 every deployment on the account answered 404 here, including
+# ones that had served /api/health as data an hour earlier, and "this deployment carries no Functions"
+# would have been the wrong sentence for all of them.
+# Steps 7 and 8 already grade this shape against the alias, so this is not a hole being closed: it fires
+# one step after the deploy instead of sixty seconds later, and it names the deployment that answered.
+PROBE_BODY=$(mktemp)
+PROBE=$(curl -s -o "$PROBE_BODY" -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/api/health" 2>/dev/null || true)
+PROBE_CODE=${PROBE%% *}
+PROBE_TYPE=${PROBE#* }
+[ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
+UPLOAD_LINE=$(printf '%s\n' "$DEPLOY_OUT" | grep -c 'Uploading Functions bundle' || true)
+echo "   $DEPLOYED_AT/api/health -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x$UPLOAD_LINE in this deploy's output"
+rm -f "$PROBE_BODY"
+if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
+  fail "the deployment at $DEPLOYED_AT answered /api/health with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared $UPLOAD_LINE time(s) in this deploy's output. Those are the measurements, not a diagnosis - the address, the answer, and whether the upload line was printed at all. Steps 7 and 8 grade the same shape against the alias further down; this one fires here and names the deployment."
+fi
 
 echo "== 4/8 the host serves these exact app.css bytes"
 WANT=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
