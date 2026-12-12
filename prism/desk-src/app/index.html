@@ -2302,6 +2302,15 @@ function applyI18n(){
    was, because a pack is keyed by the English string: changing the value here would orphan that key in
    every one of the 96 packs and the served-i18n gate would (rightly) refuse the release. */
 document.title="PRISM by DATUM";
+  /* The account button is a shared component loaded from datumhq, so its two words are handed to it here
+     from PRISM's own dictionary, in the language the interface is in. It reads this global at paint time,
+     so a language switch reaches it on the next pass and a fresh load is right from the first one.
+     The two are passed as dictionary identifiers, not as the English words: an identifier resolves in
+     Arabic from the page's own table and in every other language through the pack, which is keyed by the
+     English string the identifier carries ("DATUM account", "Sign in"). A raw English literal would come
+     back as English in Arabic, because the Arabic table is keyed by identifier.
+     Unset, the component falls back to its own English - which is what PRISM showed before this. */
+  try{window.DATUM_ACCOUNT_STRINGS={account:T("authAcct"),signIn:T("authSign")};}catch(e){}
   buildLsel();
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T(el.dataset.i);if(typeof v==="string")el.textContent=v;});
   glyphNames();
