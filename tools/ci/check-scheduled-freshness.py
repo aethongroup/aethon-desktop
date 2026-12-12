@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""A scheduled workflow that has not run, or has run red, and nobody notices.
+
+Why this exists. Twelve of the 22 scheduled workflows in this tree are named by no reader at all, and three
+of those twelve are alarms by name - datum-dl-check, update-pointer-check, platform-freshness. An alarm
+nobody reads is worse than no alarm, because it is the reason people believe they are covered. A line in a
+coverage report that counts runs does not fix that either: what notices a failure is something that asks, on
+a cadence, "has this run lately, and did it pass", and goes red when the answer is no.
+
+So the declaration is the naming. Each watched workflow is named here with the reason it is watched, and the
+cadence is NOT declared: it is read from the workflow's own cron, so a schedule that changes cannot leave a
+stale interval behind, and a declaration cannot outlive the cron it was written for.
+
+Three endings, the same three as everywhere in this tree:
+  0  every watched workflow ran, recently enough for its own cadence, and its newest run passed
+  1  a finding about a workflow: it has not run within its cadence, or its newest run failed
+  3  could not measure: the run list could not be read, or the tree cannot be read - never a pass
+
+Usage:
+  python3 tools/ci/check-scheduled-freshness.py                 # check every watched workflow
+  python3 tools/ci/check-scheduled-freshness.py --only x.yml    # one of them
+  python3 tools/ci/check-scheduled-freshness.py --self-test     # prove the rule still catches a planted case
+Exit: 0 clean, 1 findings, 3 could not run.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+DECLARATION = os.path.join(HERE, 'scheduled-workflows.json')
+WF_DIR = os.path.join(ROOT, '.github', 'workflows')
+
+
+def cron_field(spec, lo, hi):
+    """The set of values a single cron field allows, or None for `*`."""
+    if spec == '*':
+        return None
+    out = set()
+    for part in spec.split(','):
+        step = 1
+        if '/' in part:
+            part, s = part.split('/', 1)
+            step = int(s)
+        if part == '*':
+            a, b = lo, hi
+        elif '-' in part:
+            a, b = (int(x) for x in part.split('-', 1))
+        else:
+            a = b = int(part)
+        out.update(range(a, b + 1, step))
+    return out
+
+
+def fires(expr, start, days=14):
+    """Every minute the cron fires in the window, as datetimes."""
+    minute, hour, dom, month, dow = expr.split()
+    mi = cron_field(minute, 0, 59)
+    ho = cron_field(hour, 0, 23)
+    dm = cron_field(dom, 1, 31)
+    mo = cron_field(month, 1, 12)
+    dw = cron_field(dow, 0, 6)
+    out = []
+    t = start.replace(second=0, microsecond=0)
+    end = t + dt.timedelta(days=days)
+    while t < end:
+        if mi is not None and t.minute not in mi:
+            t += dt.timedelta(minutes=1)
+            continue
+        if ho is not None and t.hour not in ho:
+            t += dt.timedelta(minutes=1)
+            continue
+        if mo is not None and t.month not in mo:
+            t += dt.timedelta(days=1)
+            continue
+        # standard cron: a restricted day-of-month ORs with a restricted day-of-week
+        day_ok = True
+        if dm is not None and dw is not None:
+            day_ok = (t.day in dm) or (t.isoweekday() % 7 in dw)
+        elif dm is not None:
+            day_ok = t.day in dm
+        elif dw is not None:
+            day_ok = t.isoweekday() % 7 in dw
+        if day_ok:
+            out.append(t)
+        t += dt.timedelta(minutes=1)
+    return out
+
+
+def cadence_hours(expr):
+    """The longest gap between two fires of this cron, in hours, or None when it cannot be read."""
+    try:
+        fs = fires(expr, dt.datetime(2026, 1, 1, 0, 0))
+    except (ValueError, TypeError):
+        return None
+    if len(fs) < 2:
+        return None
+    gaps = [(b - a).total_seconds() / 3600.0 for a, b in zip(fs, fs[1:])]
+    return max(gaps)
+
+
+CRON = re.compile(r'^\s*-\s*cron:\s*[\'"]?([^\'"\n]+)', re.M)
+
+
+def scheduled_workflows():
+    """{filename: cron} for every workflow in the tree that carries a cron."""
+    out = {}
+    try:
+        names = sorted(os.listdir(WF_DIR))
+    except OSError as e:
+        raise SystemExit(f"COULD-NOT-RUN: {WF_DIR} could not be read ({e})")
+    for n in names:
+        if not n.endswith(('.yml', '.yaml')):
+            continue
+        with open(os.path.join(WF_DIR, n), encoding='utf8', errors='replace') as fh:
+            text = fh.read()
+        m = CRON.search(text)
+        if m:
+            out[n] = m.group(1).strip()
+    return out
+
+
+def parse_time(s):
+    if not s:
+        return None
+    s = s.strip().replace('Z', '+00:00')
+    try:
+        t = dt.datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt.timezone.utc)
+    return t
+
+
+def verdict(workflow, cron, runs, now, owner=''):
+    """(code, message). The only place the rule lives, so the self-test drives the same path the run does.
+
+    `runs` is the list of run objects gh returns, newest first: createdAt, conclusion, status, url."""
+    who = f" (owner: {owner})" if owner else ""
+    interval = cadence_hours(cron)
+    if interval is None:
+        return 3, (f"COULD-NOT-RUN: the cron {cron!r} on {workflow} could not be turned into a cadence, so "
+                   f"whether it has run lately was not measured")
+    slack = max(interval * 0.5, 0.5)
+    allowed = interval + slack
+    done = [r for r in runs if (r.get('conclusion') or '') not in ('', None)]
+    if not done:
+        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h by its own cron ({cron}) and has no "
+                   f"completed run at all in the {len(runs)} run(s) GitHub returns, so the thing it is "
+                   f"supposed to notice has never been noticed")
+    newest = done[0]
+    at = parse_time(newest.get('createdAt'))
+    if at is None:
+        return 3, (f"COULD-NOT-RUN: the newest run of {workflow} carries createdAt {newest.get('createdAt')!r}, "
+                   f"which is not a time, so its age was not measured")
+    age = (now - at).total_seconds() / 3600.0
+    if age > allowed:
+        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and its newest completed run is "
+                   f"{age:.1f}h old ({newest.get('createdAt')}), past the {allowed:g}h this allows. A scheduled "
+                   f"workflow that stops running is silent unless something asks - that is this check")
+    if newest.get('conclusion') != 'success':
+        return 1, (f"FAIL: the newest completed run of {workflow}{who} concluded {newest.get('conclusion')!r} "
+                   f"{age:.1f}h ago ({newest.get('url') or newest.get('databaseId') or 'no url'}), and the "
+                   f"schedule gives it {interval:g}h between runs. A red scheduled workflow is the alarm this "
+                   f"declaration exists to make somebody look at")
+    return 0, (f"PASS: {workflow} ran {age:.1f}h ago, inside its {interval:g}h cadence, and concluded success")
+
+
+def gh_runs(workflow, limit=12):
+    """The recent runs of one workflow, or (None, reason)."""
+    cmd = ['gh', 'run', 'list', '--workflow', workflow, '--limit', str(limit),
+           '--json', 'databaseId,createdAt,conclusion,status,url']
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    except FileNotFoundError:
+        return None, 'gh is not installed here'
+    if p.returncode != 0:
+        return None, (p.stderr or p.stdout or '').strip().splitlines()[-1:] and \
+            (p.stderr or p.stdout).strip().splitlines()[-1] or f'gh exited {p.returncode}'
+    try:
+        return json.loads(p.stdout or '[]'), ''
+    except ValueError as e:
+        return None, f'gh printed something that is not JSON ({e})'
+
+
+def load_declaration():
+    try:
+        with open(DECLARATION, encoding='utf8') as fh:
+            return json.load(fh)
+    except OSError as e:
+        raise SystemExit(f"COULD-NOT-RUN: {DECLARATION} could not be read ({e})")
+    except ValueError as e:
+        raise SystemExit(f"COULD-NOT-RUN: {DECLARATION} is not JSON ({e})")
+
+
+def self_test():
+    """Every case drives verdict(), the function the run calls."""
+    now = dt.datetime(2026, 12, 12, 6, 0, tzinfo=dt.timezone.utc)
+    def run(hours_ago, conclusion='success', url='u'):
+        return {'createdAt': (now - dt.timedelta(hours=hours_ago)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'conclusion': conclusion, 'status': 'completed', 'url': url}
+    cases = [
+        # (label, cron, runs, want_code, must_contain)
+        ('a daily alarm that ran this morning', '17 4 * * *', [run(2)], 0, 'PASS'),
+        ('a daily alarm that has not run for four days', '17 4 * * *', [run(96)], 1, '96.0h old'),
+        ('an hourly alarm that last ran two days ago', '23 * * * *', [run(48)], 1, '48.0h old'),
+        ('a two-hourly alarm whose newest run is red', '0 */2 * * *', [run(1, 'failure')], 1, "'failure'"),
+        ('a two-hourly alarm whose newest run was cancelled', '0 */2 * * *', [run(1, 'cancelled')], 1, "'cancelled'"),
+        ('a red run older than a green one', '0 */2 * * *', [run(1), run(1, 'failure')], 0, 'PASS'),
+        ('a scheduled workflow that has never completed', '17 4 * * *', [{'createdAt': None, 'conclusion': None}], 1, 'no completed run'),
+        ('a cron that cannot be read', 'not a cron', [run(1)], 3, 'COULD-NOT-RUN'),
+        ('a run whose createdAt is not a time', '17 4 * * *', [{'createdAt': 'yesterday', 'conclusion': 'success'}], 3, 'COULD-NOT-RUN'),
+        ('an alarm exactly at the edge of its allowance', '17 4 * * *', [run(35)], 0, 'PASS'),
+        ('a finding names the lane that owns the workflow', '17 4 * * *', [run(96)], 1, 'owner the datum lane'),
+    ]
+    bad = 0
+    for label, cron, runs, want, must in cases:
+        code, msg = verdict('x.yml', cron, runs, now, 'the datum lane' if 'owns' in label else '')
+        if code != want:
+            print(f"FAIL: {label} returned {code}, expected {want} ({msg})")
+            bad = 1
+        elif must not in msg:
+            print(f"FAIL: {label} did not say {must!r} ({msg})")
+            bad = 1
+        elif code == 1 and not msg.startswith('FAIL:'):
+            print(f"FAIL: {label} returned 1 without saying FAIL ({msg})")
+            bad = 1
+        elif code == 3 and not msg.startswith('COULD-NOT-RUN:'):
+            print(f"FAIL: {label} returned 3 without saying COULD-NOT-RUN ({msg})")
+            bad = 1
+        else:
+            print(f"PASS {label} -> {code}")
+
+    # the cadence comes from the cron, and the two shapes this tree actually uses must read correctly
+    for expr, want in (('17 4 * * *', 24.0), ('23 * * * *', 1.0), ('0 */2 * * *', 2.0),
+                       ('*/15 * * * *', 0.25), ('17 */6 * * *', 6.0)):
+        got = cadence_hours(expr)
+        if got != want:
+            print(f"FAIL: cron {expr!r} read as {got}h, expected {want}h")
+            bad = 1
+        else:
+            print(f"PASS cron {expr!r} -> {got:g}h")
+
+    # the declaration has to name files that exist and carry a cron, or it is a rule about nothing
+    try:
+        decl = load_declaration()
+        watched = decl.get('watched', {})
+        have = scheduled_workflows()
+        for name, entry in watched.items():
+            why = entry.get('why') if isinstance(entry, dict) else entry
+            owner = entry.get('owner') if isinstance(entry, dict) else None
+            if name not in have:
+                print(f"FAIL: the declaration watches {name}, which is not a workflow file with a cron in this tree")
+                bad = 1
+            elif not str(why).strip():
+                print(f"FAIL: the declaration watches {name} with no reason written down")
+                bad = 1
+            elif not str(owner or '').strip():
+                print(f"FAIL: the declaration watches {name} with no owner, so a finding about it names nobody to ask")
+                bad = 1
+        if not watched:
+            print("FAIL: the declaration watches nothing, so this check would pass on every tree")
+            bad = 1
+        print(f"PASS declaration: {len(watched)} watched workflow(s), every one a file with a cron, a reason and an owner")
+    except SystemExit as e:
+        print(f"FAIL: {e}")
+        bad = 1
+
+    if bad:
+        return 1
+    print("check-scheduled-freshness self-test: a stale run, a red run, a cancelled run and a workflow that "
+          "never completed are all findings naming the cadence and the age; an unreadable cron or time is "
+          "COULD-NOT-RUN; and the declaration only names files that exist and carry a cron")
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--only')
+    ap.add_argument('--now')
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    now = parse_time(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
+    if now is None:
+        print(f"COULD-NOT-RUN: --now {a.now!r} is not a time")
+        return 3
+    decl = load_declaration()
+    watched = decl.get('watched', {})
+    have = scheduled_workflows()
+    names = [a.only] if a.only else sorted(watched)
+    if a.only and a.only not in have:
+        print(f"COULD-NOT-RUN: {a.only} is not a workflow file with a cron in this tree")
+        return 3
+    bad = 0
+    findings = 0
+    unmeasured = 0
+    for name in names:
+        cron = have.get(name)
+        if cron is None:
+            print(f"FAIL: {name} is watched by {os.path.relpath(DECLARATION, ROOT)} but carries no cron, so it "
+                  f"is not scheduled any more - drop the declaration or restore the schedule")
+            bad = 1; findings += 1
+            continue
+        runs, why = gh_runs(name)
+        if runs is None:
+            print(f"COULD-NOT-RUN: the runs of {name} could not be read ({why}), so whether it has run lately "
+                  f"was not measured")
+            unmeasured += 1
+            continue
+        entry = watched.get(name) or {}
+        owner = entry.get('owner', '') if isinstance(entry, dict) else ''
+        code, msg = verdict(name, cron, runs, now, owner)
+        print(msg)
+        if code == 1:
+            bad = 1; findings += 1
+        elif code == 3:
+            unmeasured += 1
+    print(f"scheduled-freshness: {len(names)} watched workflow(s), {findings} finding(s), {unmeasured} not measured")
+    if bad:
+        return 1
+    if unmeasured:
+        return 3
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

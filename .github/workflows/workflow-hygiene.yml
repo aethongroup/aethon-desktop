@@ -1653,6 +1653,38 @@ jobs:
       - name: Every reader names a workflow that exists, and names its family or has a recorded reason not to
         run: python3 tools/ci/lint-workflow-readers.py
 
+  scheduled-freshness:
+    name: Every scheduled alarm nobody reads has run lately, and passed
+    # Twelve of the 22 workflows on a cron in this tree are named by no reader at all, and three of the
+    # twelve are alarms by name. An alarm nobody reads is worse than no alarm, because it is the reason
+    # people believe they are covered. tools/ci/scheduled-workflows.json names each of the twelve with its
+    # owner and the reason it is watched, and this job asks the only question that notices a dead alarm:
+    # has it run lately, and did it pass. The cadence is read from each workflow's own cron, never
+    # declared here, so a changed schedule cannot leave a stale interval behind.
+    #
+    # It lands red on the seven that are failing today (2026-12-12): datum-dl-check, door-reconcile,
+    # gate-scripts-org, main-push-audit, nur-apk-behind, platform-freshness, sentrix-console-verify. That
+    # is the point - the finding is about those workflows, not about this check, and it comes back green
+    # when the alarm is fixed rather than when the check is taught to ignore it.
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The rule still catches a planted case
+        if: always()
+        run: python3 tools/ci/check-scheduled-freshness.py --self-test
+      - name: Every watched scheduled workflow has run within its own cadence, and passed
+        # A run list this job cannot read is exit 3, never a pass: the tool says COULD-NOT-RUN and names it.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/ci/check-scheduled-freshness.py
+
   windows-image:
     name: A Windows leg names the Windows it runs on
     # 11 Dec 2026: LUCID's Windows leg ran on windows-latest and its installer died with 0xC0000005 two
@@ -1698,7 +1730,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, windows-image, worker-host, pipefail-pipes, workflow-parse]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, windows-image, worker-host, pipefail-pipes, workflow-parse]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1717,7 +1749,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, windows-image, worker-host, pipefail-pipes, workflow-parse]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, windows-image, worker-host, pipefail-pipes, workflow-parse]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

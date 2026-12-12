@@ -1,0 +1,53 @@
+{
+  "why": "The scheduled workflows nothing else reads. Twelve of the 22 workflows on a cron in this tree are named by no reader at all, and three of the twelve are alarms by name: an alarm nobody reads is worse than no alarm, because it is the reason people believe they are covered. Declaring one here is what makes it read: check-scheduled-freshness.py reads the cadence from the workflow's own cron (never from this file), and fails when the newest completed run is older than that cadence allows or concluded anything but success. A workflow that is declared here and has stopped being scheduled is a finding too, so a declaration cannot outlive the cron it was written for. Each entry also names the lane it belongs to, because a red sweep should read as a list of people to ask rather than a list of mysteries: the lane here is the one the workflow serves, taken from its own title and from the last substantive commit on the file, and a lane that disagrees should correct its line rather than let a finding point at the wrong desk.",
+  "watched": {
+    "almahdy-site-deploy.yml": {
+      "owner": "AlMahdy lane",
+      "why": "The Mahdy site is deployed from here on a six-hour cron. If it stops, the site quietly stops updating and every other gate keeps passing on the old build."
+    },
+    "cortex-site-behind.yml": {
+      "owner": "CORTEX lane",
+      "why": "CORTEX's site is compared with its own tree every two hours. Silence here is the same reading as a clean site, which is exactly the confusion this check exists to end."
+    },
+    "datum-dl-check.yml": {
+      "owner": "DATUM lane",
+      "why": "The datum-dl route alarm. An alarm by name, daily, and nothing read it: a failing alarm looked like a quiet week."
+    },
+    "door-reconcile.yml": {
+      "owner": "the downloads/router lane",
+      "why": "The door hands out what the router says is newest, hourly. A stale reconcile leaves people downloading an older build with no error anywhere."
+    },
+    "eon-checks.yml": {
+      "owner": "EON lane",
+      "why": "EON's only checks. They run here because that repo's own Actions never get a runner, so nothing else will ever notice EON falling behind."
+    },
+    "gate-scripts-org.yml": {
+      "owner": "Abdelrhman Kotb",
+      "why": "The daily read of the organisation's gate scripts. It compares copies across repos, and a copy that drifts is only visible from here."
+    },
+    "installer-sweep.yml": {
+      "owner": "the installer/release lane",
+      "why": "Every published Windows installer, swept daily. If the sweep stops, an installer that no longer installs goes unnoticed until someone tries it."
+    },
+    "main-push-audit.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "The audit of what landed on main, every two hours. This is the record that answers what changed and when, and a gap in it is invisible."
+    },
+    "nur-apk-behind.yml": {
+      "owner": "Nur lane",
+      "why": "The Nur APK against the site it packages, every two hours. A package behind its site is the failure that reaches a phone."
+    },
+    "platform-freshness.yml": {
+      "owner": "LUCID lane",
+      "why": "Every platform is still publishing, daily. The whole point is the platform that stopped, which by definition produces no failure of its own."
+    },
+    "sentrix-console-verify.yml": {
+      "owner": "Sentrix lane",
+      "why": "The Sentrix console deploy check, daily. A console deploy that half-landed leaves a page nobody has opened since."
+    },
+    "update-pointer-check.yml": {
+      "owner": "the updater lane",
+      "why": "The update pointer names a published build, hourly. A pointer at a build that is not published is a broken update for every installed app, and nothing in that flow fails."
+    }
+  }
+}
