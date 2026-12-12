@@ -1,0 +1,178 @@
+{
+ "why": "Cells rebuilt around a name token: the English source carries a token where the name was, the token must survive both directions, and only then is the name substituted. The name cannot be inflected because it is not there while the sentence is built.",
+ "measured": "2026-12-12",
+ "write": false,
+ "counts": {
+  "held": 14
+ },
+ "cells": [
+  {
+   "product": "PRISM",
+   "locale": "am",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "ይህ ገጽ እዚህ መዳረሻ መጠየቅ አይችልም። PRISMን ከhttps ሊንክ ወይም ከተጫነው መተግበሪያ ይክፈቱ።",
+   "state": "held",
+   "why": "hand-written-language"
+  },
+  {
+   "product": "PRISM",
+   "locale": "cs",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Povolit PRISMu instalovat aktualizace",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "et",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Tere tulemast PRISMi",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "et",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Luba PRISMil värskendusi installida",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Ongi etorri PRISMera",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMek berak sortzen dituen fitxategietarako sarbidea soilik eskatzen du. Ezin du zure Drivearen gainerakoa ikusi.",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "eu",
+   "key": "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Androidek baimena behar du PRISMek bere eguneraketak instalatu ahal izateko. Aktibatu «Baimendu iturri honetatik» eta itzuli.",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "fi",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Tervetuloa PRISMiin",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "fi",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Salli PRISMin asentaa päivitykset",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "gu",
+   "key": "PRISM was updated",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMને અપડેટ કરવામાં આવ્યું",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ja",
+   "key": "PRISM was updated",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMが更新されました。",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM에 오신 것을 환영합니다",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "이 페이지는 여기에서 액세스를 요청할 수 없습니다. https 링크 또는 설치된 앱에서 PRISM을 엽니다.",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Open your browser or device settings, allow it for PRISM, then come back here.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "브라우저 또는 장치 설정을 열고 PRISM을 허용한 다음 여기로 돌아오세요.",
+   "state": "held",
+   "why": "no-candidate"
+  }
+ ]
+}
