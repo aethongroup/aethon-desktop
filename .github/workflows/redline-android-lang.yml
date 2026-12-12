@@ -67,8 +67,9 @@ jobs:
     env:
       # Which APK the language frames are of: the one named, or the debug build this run makes.
       REDLINE_APK: ${{ inputs.apk_url == '' && 'redline/android/app/build/outputs/apk/debug/app-debug.apk' || 'shipped.apk' }}
-      # The shell trace, so a run that stops with no message names the command it stopped on.
-      LANG_SHOTS_TRACE: '1'
+      # The shell trace stays off now that it has done its job: it named the line, the line is fixed, and a
+      # trace of every adb call buries the frames. Set to 1 for a run that stops with no message.
+      LANG_SHOTS_TRACE: '0'
     steps:
       - name: This repository, for the emulator action and the gate script
         uses: actions/checkout@v4

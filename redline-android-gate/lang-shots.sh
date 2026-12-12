@@ -77,8 +77,12 @@ for m in re.finditer(r'<node\b[^>]*>', s):
 print('notfound', len(re.findall(r'<node\b', s)))
 PY
 )
+  # The wanted text is kept before set -- overwrites the positional parameters. The first version read
+  # "$2" and "$3" after that, so it printed the node count as if it were the label and then died on an
+  # unbound "$3" under set -u - which is why two runs stopped with no message at exactly this line.
+  local want="$2"
   set -- $c
-  if [ "${1:-}" = "notfound" ]; then say "  no node on this screen reads \"$2\" ($3 node(s) searched)"; return 1; fi
+  if [ "${1:-}" = "notfound" ]; then say "  no node on this screen reads \"$want\" (${2:-0} node(s) searched)"; return 1; fi
   if [ "${1:-}" = "nodump" ]; then say "  the dump did not land, so nothing could be tapped"; return 1; fi
   adb shell input tap "$1" "$2" >/dev/null 2>&1
   return 0
@@ -116,7 +120,7 @@ land() {
 find_control() {
   local label="$1"
   dump "$label" || { say "NOT MEASURED: no dump of the app's screen landed, so the language control could not be looked for"; return 1; }
-  for t in "English" "الإنجليزية"; do
+  for t in "English" "EN" "En" "الإنجليزية" "العربية" "عربي"; do
     if tap_text "$OUT/ui-$label.xml" "$t" >/dev/null 2>&1; then say "  tapped the language control (\"$t\")"; return 0; fi
   done
   say "  the screen carries no node reading English, so the language control is not on it"
