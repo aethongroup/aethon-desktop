@@ -8,6 +8,26 @@ name: Build id invariant
 # flag flips it is enforced.
 on:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
+    paths:
+      - 'tools/release/build-id.py'
+      - 'tools/release/lucid-stamp.mjs'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/products.json'
+      - 'tools/release/stamp-id.mjs'
+      - 'tests/build-id-*.mjs'
+      - 'lucid-web/**'
+      - 'prism/desk-src/app/**'
+      - 'cortex/site-src/public/**'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
     paths:
       - 'tools/release/build-id.py'
       - 'tools/release/lucid-stamp.mjs'

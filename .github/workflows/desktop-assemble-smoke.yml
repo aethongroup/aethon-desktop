@@ -18,12 +18,27 @@ name: Desktop assemble smoke
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - 'tools/desktop/**'
       - '.github/workflows/desktop-release.yml'
       - '.github/workflows/desktop-assemble-smoke.yml'
       # A product's own caller can reintroduce the same faults - a caller's grant block, or the shape in
       # which it passes an empty flag - so every desktop caller counts as a change to this check.
+      - '.github/workflows/*-desktop.yml'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
+    paths:
+      - 'tools/desktop/**'
+      - '.github/workflows/desktop-release.yml'
+      - '.github/workflows/desktop-assemble-smoke.yml'
       - '.github/workflows/*-desktop.yml'
 
 permissions:

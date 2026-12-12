@@ -19,6 +19,12 @@ on:
   # So: a push that touches this workflow proves the trigger, a dispatch deploys now, and the schedule
   # picks up a site change within six hours without anyone remembering to.
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
     paths:
       - '.github/workflows/almahdy-site-deploy.yml'
   schedule:

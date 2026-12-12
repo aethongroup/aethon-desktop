@@ -11,6 +11,21 @@ name: Android harness smoke
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
+    paths:
+      - '.github/actions/android-emu/**'
+      - '.github/workflows/android-harness-smoke.yml'
+      - 'tools/release/gate/**'
+      - 'tools/ci/lint-probe-guards.py'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
     paths:
       - '.github/actions/android-emu/**'
       - '.github/workflows/android-harness-smoke.yml'
@@ -29,6 +44,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   harness:
+    # Not on a pull request from a fork: this boots an emulator and runs the PR's own code with KVM, and
+    # a fork's code is the one thing in this repository nobody here wrote. A same-repo branch PR still
+    # runs it, which is where the lane's own work is. GitHub already holds a first-time contributor's run
+    # for approval; that is a person's attention spent on the wrong question, so the guard answers it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

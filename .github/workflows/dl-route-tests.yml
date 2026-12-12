@@ -4,6 +4,24 @@ name: Download route family tests
 on:
   workflow_dispatch:
   push:
+    # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
+    # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
+    # and a version bump on one of them re-ran the whole fleet's checks - the Mahdy site preview, the
+    # router deploy, the CSP hash gate. Branch feedback belongs on the pull request, not on every push
+    # to every branch.
+    branches: [main]
+    paths:
+      - 'tools/release/datum-dl-worker/**'
+      - 'tests/dl-route-families.mjs'
+      - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
+      - 'tests/dl-rebuild-suffix.mjs'
+      - 'tests/dl-version-from-document.mjs'
+      - '.github/workflows/dl-route-tests.yml'
+  pull_request:
+    # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
+    # on the pull request rather than on every push to every branch. Read-only: nothing here
+    # publishes, deploys or dispatches, and its permissions block is contents: read.
     paths:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
