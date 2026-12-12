@@ -90,6 +90,19 @@ judge_focus() {
   esac
   return 0
 }
+# wait_focus <seconds> - give the app up to that long to be the window in front, then report the truth.
+# `am start` answering "its current task has been brought to the front" is not the same as the window
+# having focus: run 48918287120 printed Status: ok and the focus three seconds later was still
+# com.android.launcher3. So the wait is bounded and named, and an app that never comes back still fails.
+wait_focus() {
+  local deadline=$(( $(date +%s) + $1 ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    focused_app && return 0
+    sleep 1
+  done
+  focused_app && return 0
+  return 1
+}
 focused_app() { # 0 when this app's activity is the focused window
   local f
   f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
@@ -255,7 +268,12 @@ grep -m1 "notification suppressed" ev/launch.logcat.txt | sed 's/^/    /' || tru
 
 echo "--- returned: the same process, still the same page"
 adb shell am start -W -n "$ACT" > ev/return.txt 2>&1 || fail "the app could not be brought back"
-sleep 3
+# The launcher kept focus for at least three seconds after `am start` said the task was brought to the
+# front on run 48918287120. Waited for, with a deadline, rather than slept through and hoped.
+if ! wait_focus 10; then
+  fail "returned: the app did not come back to the front within 10 s of being started again (focus: $FOCUS_NOW)"
+fi
+echo "    focused window after the return: $FOCUS_NOW"
 PID1=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 if [ -z "$PID1" ]; then fail "the app is not running after being brought back"
 elif [ -n "$PID0" ] && [ "$PID1" != "$PID0" ]; then fail "the app came back as a new process ($PID0 -> $PID1), so it restarted rather than returned"
