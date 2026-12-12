@@ -112,9 +112,15 @@ jobs:
           # What needs a deploy: anything under lucid-web except the label, the three tools the site is
           # built and verified with, and this workflow file itself (a trigger edit is exercised here).
           NEED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | grep -v -E '^lucid-web/version\.json$' || true)
+          # The build id hashes the desk package's version (build-id.py definition 3), so a bump there moves
+          # the site's id while changing no served byte. The scope used to ignore it, so the deploy skipped,
+          # the site stayed on the old id, and every leg refused the payload with "the site must report the
+          # build this app carries". 1.10.21 and 1.10.22 both stalled here, and both times it was cleared by
+          # hand. A payload's automated bump now brings its own deploy.
+          IDPKG=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-desk-src/package\.json$' || true)
           TOOLS=$(printf '%s\n' "$CHANGED" | grep -E '^(tools/release/(site-zip|verify-site|lucid-build-line)\.mjs|\.github/workflows/lucid-web-deploy\.yml)$' || true)
-          if [ -n "$NEED$TOOLS" ]; then
-            yes "the push changes what the site serves: $(printf '%s %s' "$NEED" "$TOOLS" | tr '\n' ' ' | cut -c1-300)"
+          if [ -n "$NEED$TOOLS$IDPKG" ]; then
+            yes "the push changes what the site serves: $(printf '%s %s %s' "$NEED" "$TOOLS" "$IDPKG" | tr '\n' ' ' | cut -c1-300)"
           else
             # Two different "nothing to do"s, and the message says which: a label that must wait for its
             # release, and a push that never touched the site at all.
