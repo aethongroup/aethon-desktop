@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdict } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -99,12 +99,18 @@ for (const c of CELLS) {
     else if (badScript) { row.refused_why = 'wrong script for ' + c.locale; }
     else if (cand.out === c.key) { row.refused_why = 'identical to the English'; }
     else {
-      const bk = await post('/translate', { source: lang, target: 'en', strings: [cand.out] });
-      const br = bk && (bk.results || [])[0];
-      row.back = br && br.out ? String(br.out) : null;
-      const v = verdict(c.key, c.locale, { out: cand.out }, br ? { out: br.out, rejected: br.rejected, message: br.message } : null);
+      const bk = await post('/translate-instruct', { source: lang, target: 'en', strings: [cand.out], model: 'llama', max_tokens: 512 });
+      const bm = await post('/translate', { source: lang, target: 'en', strings: [cand.out] });
+      const bir = bk && (bk.results || [])[0];
+      const bmr = bm && (bm.results || [])[0];
+      row.back = bir && bir.out ? String(bir.out) : null;
+      row.back_m2m = bmr && bmr.out ? String(bmr.out) : null;
+      const v = verdictTwo(c.key, c.locale, { out: cand.out }, { instruct: bir || null, m2m: bmr || null });
       row.verdict = v.state + (v.why ? ':' + v.why : '');
       if (v.state === 'proven') proven = cand.out;
+      /* Only two readers losing the sense condemns the cell. Anything the readers could not settle leaves
+         the value exactly as it is: unproven goes to the queue, wrong goes to English. */
+      if (v.state === 'unproven' || v.state === 'skipped') { row.kind = 'held'; row.wrote = c.value; report.push(row); console.log('held     ' + c.locale.padEnd(7) + row.verdict.padEnd(26) + JSON.stringify(c.value).slice(0, 48)); continue; }
     }
   }
   row.wrote = proven || c.key;
@@ -126,5 +132,5 @@ for (const c of CELLS) {
 }
 
 const n = (k) => report.filter(r => r.kind === k).length;
-console.log('\nproven ' + n('proven') + '  english ' + n('english') + '  of ' + report.length + (WRITE ? '  (written)' : '  (dry run)'));
+console.log('\nproven ' + n('proven') + '  english ' + n('english') + '  held ' + n('held') + '  of ' + report.length + (WRITE ? '  (written)' : '  (dry run)'));
 if (OUT) { fs.writeFileSync(OUT, JSON.stringify(report, null, 1)); console.log('wrote ' + OUT); }
