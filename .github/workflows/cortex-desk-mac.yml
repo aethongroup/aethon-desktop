@@ -43,6 +43,15 @@ on:
 # artifact while the release page kept showing 5.85.0.
 permissions:
   contents: write
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # false, not true: this job cuts a GitHub release (gh release create at the end), and a cancelled run that
+  # never re-runs leaves a half-made release behind. Builds cancel; publishes never do.
+  cancel-in-progress: false
 jobs:
   mac:
     # Intel host on purpose: it can produce and run both architectures' dmgs, and the rule for this

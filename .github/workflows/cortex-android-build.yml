@@ -67,6 +67,13 @@ permissions:
   actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 
+concurrency:
+  # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
+  # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
+  # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
+  # deploy that never re-runs leaves the tree ahead of the site.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   android:
     # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
