@@ -60,6 +60,11 @@ jobs:
           set -e
           TREE=$(python3 -c "import json;print(json.load(open('forge-desk-src/package.json'))['version'])")
           echo "tree version: $TREE"
+          # The build step writes this into work/package.json as the packaged version, and it used to read a
+          # VER typed at the top of this file. Removing that constant removed the value that step consumed:
+          # run 48934918129 died in electron-builder with "Please specify 'version' in the package.json"
+          # because process.env.VER was empty and JSON.stringify dropped the key. Derived here, handed on.
+          echo "VER=$TREE" >> "$GITHUB_ENV"
           SITE_JSON=$(curl -fsS --max-time 30 "$SITE/version.json" 2>&1) || {
             echo "cannot compare: $SITE/version.json could not be read, so whether the site serves $TREE is unknown"
             echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
