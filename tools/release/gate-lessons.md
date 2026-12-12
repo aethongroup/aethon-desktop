@@ -1330,3 +1330,8 @@ seven workflows used to print advice ("install it once with tools/ci/install-pre
 cannot take effect for a lane working here. They now say that plainly and name which kind of clone a
 person is in. `tools/ci/install-pre-push-hook.sh` already detects the case and refuses by name rather
 than installing a hook that would never fire.
+
+The same lesson, one hop over: a hop's opinion is not the fact. A 405 on HEAD says nothing about whether
+the file exists, so the freshness check retries a refused HEAD as a one-byte ranged GET before it calls
+an edge stale - and a hook that exists in `.git/hooks` says nothing about whether git will run it. Both
+mistakes are the same shape: reading a proxy for the fact and reporting it as the fact.

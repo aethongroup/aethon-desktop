@@ -86,33 +86,19 @@ jobs:
 
       - name: Is the live feed behind the release feed?
         id: behind
+        env:
+          SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
-          # `generated` is a timestamp, not content. Comparing it would say "different" on every run
-          # and turn this into an unconditional deploy every quarter hour.
-          #
-          # checkedAt and checkedSha256 are the record of one link check, not part of the build list:
-          # this probe cannot write them without paying for --check-links, so comparing them would say
-          # "different" on every run and dispatch the publisher every quarter hour. They are used for
-          # the opposite question, below.
-          strip() { jq -S 'walk(if type == "object" then del(.generated, .checkedAt, .checkedSha256) else . end)'; }
-          live=$(curl -sS --max-time 20 "$SITE/versions.json" || echo '{}')
-          want=$(strip < downloads/versions.json)
-          got=$(printf '%s' "$live" | strip 2>/dev/null || echo '{}')
-          # A row that states a sha256 and carries no checkedAt is a row whose link check was lost, not
-          # a row that was never checked: on 2026-12-10 every one of the 63 rows had both, then none
-          # did. The publisher's decide step refuses to skip while this is true, so ask it to run.
-          unchecked=$(printf '%s' "$live" | jq '[.. | objects | select(has("sha256")) | select(has("checkedAt") | not)] | length' 2>/dev/null || echo 0)
-          if [ "${unchecked:-0}" != "0" ]; then
-            echo "behind=true" >> "$GITHUB_OUTPUT"
-            echo "the live feed has $unchecked row(s) that state a sha256 and carry no checkedAt: their link check is missing"
-          elif [ "$want" = "$got" ]; then
-            echo "behind=false" >> "$GITHUB_OUTPUT"
-            echo "the live feed already names every published build"
-          else
-            echo "behind=true" >> "$GITHUB_OUTPUT"
-            echo "the live feed does not match the release feed"
-          fi
+          # The verdict lives in tools/release/feed-behind.mjs so a fixture can drive it in both
+          # directions with no network. It used to be inline bash here, and it was the one step in this
+          # job that 24 consecutive runs had never seen go red: a step nobody has seen fail is a step
+          # nobody knows works. The same job spent an hour producing eight reds that all meant "correct
+          # build", which is that failure from the other side.
+          node tools/release/feed-behind.mjs --self-test
+          curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json \
+            || echo "the live feed could not be fetched, so the verdict below asks for a publish rather than claiming either answer"
+          node tools/release/feed-behind.mjs --live /tmp/live-versions.json --want downloads/versions.json --github-output "$GITHUB_OUTPUT"
 
       - name: Ask the download page to regenerate and deploy
         if: steps.behind.outputs.behind == 'true'
