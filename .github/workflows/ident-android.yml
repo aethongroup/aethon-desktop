@@ -340,15 +340,23 @@ jobs:
           # that compares a declaration to the feed can agree with itself while the artifact says something
           # else. The APK is the thing. If it says 2.2.24 and the feed says 2.2.24 that is a fact; if they
           # differ, that is the bug this exists for.
+          # Read the same way ident-verify.sh already reads it, from the same file: the SDK's aapt2, which
+          # build.sh and ident-verify.sh both locate at build-tools/34.0.0 rather than on PATH.
           APK="$APK_FULL"
           [ -f "$APK" ] || { echo "FAIL: $APK_FULL is not on disk, so the version the APK carries cannot be read and the feed was not compared to it"; exit 1; }
+          SDK=${SDK:-${ANDROID_HOME:-$HOME/sdk}}
+          BT=$SDK/build-tools/34.0.0
           VN=""
-          if command -v aapt >/dev/null 2>&1; then
-            VN=$(aapt dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          if [ -x "$BT/aapt2" ]; then
+            VN=$("$BT/aapt2" dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v aapt2 >/dev/null 2>&1; then
+            VN=$(aapt2 dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v aapt >/dev/null 2>&1; then
+            VN=$(aapt dump badging "$APK" 2>/dev/null | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
           elif command -v apkanalyzer >/dev/null 2>&1; then
             VN=$(apkanalyzer manifest version-name "$APK" 2>/dev/null | head -1)
           fi
-          [ -n "$VN" ] || { echo "COULD-NOT-RUN: neither aapt nor apkanalyzer is on this runner, so the version inside the APK was not read and the feed was not compared to it"; exit 3; }
+          [ -n "$VN" ] || { echo "COULD-NOT-RUN: no manifest reader ($BT/aapt2, aapt2, aapt, apkanalyzer) could read the versionName inside $APK, so the feed was not compared to the APK"; exit 3; }
           echo "the APK carries versionName $VN"
           node tools/release/feed-readback.mjs --product ident --os android --version "$VN" --wait 300
 
