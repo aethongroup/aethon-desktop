@@ -246,6 +246,13 @@ fi
 printf '%s\n' "$RECITER" > "${AUDIO_LIST}.reciter"
 BUNDLED=$(wc -l < "$AUDIO_LIST")
 echo "  bundled $BUNDLED recitations from the payload, each verified against its manifest row"
+# Which route supplied the audio, in one line, with both counts. There is no host route left in this
+# script - the crawl was removed when the payload became the source - so the second number is a standing
+# zero, printed so that a fallback cannot come back without showing itself here on the build that used it.
+ON_DISK=$(find "$DEST/audio" -name '*.mp3' 2>/dev/null | wc -l | tr -d ' ')
+FROM_HOST=0
+if [ "$ON_DISK" -gt "$BUNDLED" ]; then FROM_HOST=$((ON_DISK - BUNDLED)); fi
+echo "  route: payload - ${BUNDLED} file(s) from release ${AUDIO_RELEASE:-unknown}, ${FROM_HOST} from everyayah.com"
 
 test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }
 echo "bundle: $(find "$DEST" -type f | wc -l) files ($EXPECTED from the manifest, $BUNDLED recitations), $(du -sh "$DEST" | cut -f1)"
