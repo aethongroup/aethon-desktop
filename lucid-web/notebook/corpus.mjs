@@ -53,7 +53,13 @@ export function tokens(norm) {
 export function chunk(text, opts) {
   const target = (opts && opts.target) || 700;
   const minLen = (opts && opts.min) || 120;
-  const src = String(text == null ? '' : text);
+  const src0 = String(text == null ? '' : text);
+  /* HTML comments and script blocks are not the person's words, and a document exported from a web page
+   * or a wiki carries its own header in one. They are replaced by spaces of the same length rather than
+   * removed, so every offset below still points at the original text - and they are replaced before
+   * anything is chunked, so a citation can never point at a licence line. The screenshot of the notes view
+   * is what caught this: the first citation quoted "Source: https://en.wikipedia.org/wiki/Photosynthesis". */
+  const src = src0.replace(/<!--[\s\S]*?-->/g, (m) => ' '.repeat(m.length)).replace(/<script[\s\S]*?<\/script>/gi, (m) => ' '.repeat(m.length));
   const paras = [];
   const re = /[^\n]+(?:\n[^\n]+)*/g;
   let m;
@@ -99,7 +105,14 @@ export function chunk(text, opts) {
     }
   }
   if (cur) out.push(cur);
-  return out.filter((p) => p.text.trim().length > 0);
+  /* A passage has to carry prose. A line of dashes, a page number or a table rule is not something an
+   * answer can be grounded in, and a citation pointing at one looks like a source without being one. */
+  return out.filter((p) => {
+    const t = p.text.trim();
+    if (!t) return false;
+    const letters = (t.match(/\p{L}/gu) || []).length;
+    return letters >= 20 && letters / t.length >= 0.4;
+  });
 }
 
 /* One document in, one corpus entry out. `id` must be stable across a session: it is half of every
