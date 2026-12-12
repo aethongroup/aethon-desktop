@@ -1420,23 +1420,32 @@ done
 # page "did not find window.ORION_HOST.perfJson as a function" from an empty grep, which is a claim about
 # the app made by an instrument that had not waited for the answer. Wait for the page's own line on its own
 # clock, and when it does not arrive, say so as a could-not-measure rather than as a verdict.
-PERF_PAGE_WAIT=0
-while [ "$PERF_PAGE_WAIT" -lt 15 ]; do
-  if adb logcat -d 2>/dev/null | grep -q '\[perf\] host='; then break; fi
-  sleep 1
-  PERF_PAGE_WAIT=$((PERF_PAGE_WAIT + 1))
-done
-# no-fail: the page line it feeds is refused by name a few lines below when this log printed nothing
+# The page's own panel state, not a string a probe invents. The "[perf] host=" line in logcat comes from the
+# wrapper's own gate probe - MainActivity.java:660, injected at 5000 ms when aethon_perf_probe is set - so a row
+# that judged that line was judging the wrapper's interface lifecycle and reporting the answer as the page's.
+# What the panel depends on is the page's own read: the shell keeps PERF{data,loaded,why,waiting} and fills it
+# through hostCall('perfJson') on its own clock, retrying in a fast window and then every four seconds up to a
+# minute (v536). Ask the page, wait as long as the page itself waits, and judge what the panel says.
 PERF_LOG=$(adb logcat -d 2>/dev/null || true)
 WRAP=$(printf '%s\n' "$PERF_LOG" | grep -o 'perf {.*}' | tail -1 || true)
-PAGE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
 echo "  wrapper line: $(printf '%s' "${WRAP:-none}" | cut -c1-140)"
-echo "  page line: ${PAGE:-none}"
 [ -n "$WRAP" ] || verdict_fail "the wrapper printed no 'perf {json}' line 15 s after launch with aethon_perf_probe set, so the Performance panel has no host on this device"
-# An empty read is not a verdict. The page's absence from the log means this row measured nothing about the
-# page reaching the bridge - not that the bridge is missing - so it cannot say pass or fail either way.
-# no-fail: this line is the refusal for PAGE itself
-[ -n "$PAGE" ] || verdict_could_not_run "the wrapper read the processor, but the page printed no '[perf] host=' line within ${PERF_PAGE_WAIT}s of it, so nothing was measured about the page reaching the bridge. The page was running - it logged $(printf '%s\n' "$PERF_LOG" | grep -c 'console ' || true) console lines, including its [insets] readings - so this is a timing question for the probe, not evidence about the app"
+PAGE=""
+PERF_PAGE_WAIT=0
+while [ "$PERF_PAGE_WAIT" -lt 75 ]; do
+  PAGE=$(python3 "$G/bridges.py" perf-panel 2>/dev/null || true)
+  case "$PAGE" in
+    *'"loaded":true'*) break ;;
+    *'"err"'*) break ;;
+  esac
+  sleep 3
+  PERF_PAGE_WAIT=$((PERF_PAGE_WAIT + 3))
+done
+# The wrapper's probe line is evidence, quoted as what it is: the wrapper asking its own bridge from inside the
+# page, on the wrapper's timer. It is not the subject, and a row cannot fail for it.
+PROBE_LINE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
+echo "  the wrapper's own probe (MainActivity.java:660, the wrapper's timer, not the page's): ${PROBE_LINE:-none}"
+echo "  the page's panel after ${PERF_PAGE_WAIT}s: $(printf '%s' "${PAGE:-no answer}" | cut -c1-320)"
 printf '%s\n' "$WRAP" > ev/perf-wrapper.txt
 printf '%s\n' "$PAGE" > ev/perf-page.txt
 python3 - "$WRAP" "$PAGE" <<'PYPERF'
@@ -1498,19 +1507,21 @@ print("  policies: %d %s" % (len(cf["policies"]),
       ", ".join("%s gov=%s max=%s" % (p["name"], p["governor"], p["cpuinfo_max_khz"]) for p in cf["policies"][:4]) or "none"))
 print("  turbo: %r (%s)  thermal zones: %d" % (cf["turbo"], cf["turbo_why"] or "read", len(th)))
 if not page:
-    print("COULD-NOT-RUN: the page printed no [perf] line, so this row measured nothing"); sys.exit(3)
-if "host=function" not in page:
-    die("the page printed a [perf] line and window.ORION_HOST.perfJson was not a function in it: %r" % page[:200])
-m = page.split(" cpu=", 1)
-if len(m) < 2:
-    die("the page called the bridge but got no cpu reading back: %r" % page[:200])
+    print("COULD-NOT-RUN: the page's panel probe did not answer, so what the Performance panel says was not measured"); sys.exit(3)
 try:
-    pc = json.loads(m[1].strip())
+    pg = json.loads(page)
 except Exception as e:
-    die("the page's cpu reading is not JSON (%s): %r" % (e, m[1][:200]))
+    print("COULD-NOT-RUN: the page's panel probe answered something that is not JSON (%s): %r" % (e, page[:200])); sys.exit(3)
+if pg.get("err"):
+    print("COULD-NOT-RUN: the page's panel probe could not read the panel state (%s), so nothing was measured about the panel" % pg["err"]); sys.exit(3)
+if not pg.get("loaded"):
+    die("the page's Performance panel never got a reading: after 75 s it is still %r (waiting=%r). The panel is the page's own state, filled through hostCall('perfJson'), so the page asked the bridge and was not answered - that is the wrapper's interface lifecycle, not the panel's drawing"
+        % (pg.get("why") or "waiting", pg.get("waiting")))
+pc = (pg.get("data") or {}).get("cpu") or {}
 if not isinstance(pc.get("logical_total"), int) or pc["logical_total"] < 1:
-    die("the page's cpu.logical_total is %r" % (pc.get("logical_total"),))
-print("  the page reached the bridge and read the same object (logical_total=%d)" % pc["logical_total"])
+    die("the page's panel has a reading but its cpu.logical_total is %r" % (pc.get("logical_total"),))
+print("  the page's own panel reached the bridge and read the same object (logical_total=%d, %d cpufreq policies, %d thermal zones)"
+      % (pc["logical_total"], (pg.get("data") or {}).get("policies") or 0, (pg.get("data") or {}).get("thermal") or 0))
 PYPERF
 echo "  PASS: every row the Performance panel draws has a real source on this device, or a stated reason it does not"
 

@@ -380,6 +380,21 @@ JS = {
     'restore-pins': ("(function(){try{if(S.settings&&S.settings.mx){delete S.settings.mx.pins;"
                      "try{save(true)}catch(e){}try{buildHomeGrid()}catch(e){}}"
                      "return 'pins restored to the app defaults';}catch(e){return 'err '+e}})()"),
+    # The Performance panel's own state, read from the page rather than from a line a probe invents. The shell
+    # keeps PERF{data,loaded,why,waiting,since} and fills it through hostCall('perfJson'), retrying on its own
+    # clock; that state is what a person sees in the panel, so it is the row's subject. The "[perf] host=" line
+    # in logcat comes from the wrapper's own gate probe (MainActivity.java:660), which is a different subject:
+    # judging it judges the wrapper's interface lifecycle and calls the answer the page's.
+    'perf-panel': ("(function(){try{"
+                   "if(typeof perfLoad==='function'){try{perfLoad(0)}catch(e){}}"
+                   "var P=(typeof PERF!=='undefined')?PERF:null;"
+                   "if(!P)return JSON.stringify({err:'the page keeps no PERF state'});"
+                   "var d=P.data||null;"
+                   "return JSON.stringify({loaded:!!P.loaded,waiting:!!P.waiting,why:P.why||'',"
+                   "data:d?{cpu:d.cpu||null,policies:(d.cpufreq&&d.cpufreq.policies)?d.cpufreq.policies.length:0,"
+                   "turbo:(d.cpufreq&&typeof d.cpufreq.turbo!=='undefined')?d.cpufreq.turbo:null,"
+                   "thermal:(d.thermal||[]).length}:null});"
+                   "}catch(e){return JSON.stringify({err:''+e})}})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 
