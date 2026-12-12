@@ -31,6 +31,17 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+# alhayat-web-2.7.4, and the evidence behind these three numbers, because a pin without it is just a
+# number someone typed:
+#   The five server contracts passed on this cut against the live alias, recorded at
+#   bench-alhayat contracts/2026-12-12-alhayat-web-2.7.4.md, with the page hashed either side of the
+#   run and identical both times - so the version tested is the version served.
+#   Re-measured here: https://alhayat-789.pages.dev/ answered 200, 889,694 bytes,
+#   sha256 5ec26d6a0a2c4670873c7b8116dc407a2f748915bd911d6a9d86806b70cf1913, and the page's own stamp
+#   reads alhayat-web-2.7.4 - the three values below, all three of them.
+# The previous pin was alhayat-web-2.6.13 (911,174 bytes, f1d44e3f...). It was correct for its cut;
+# the page has moved four cuts since, and a build against the old pin would have packaged a page
+# nobody had tested, which is the guard working.
 PINNED_SHA256 = '5ec26d6a0a2c4670873c7b8116dc407a2f748915bd911d6a9d86806b70cf1913'
 PINNED_BYTES = 889694
 PINNED_STAMP = 'alhayat-web-2.7.4'
