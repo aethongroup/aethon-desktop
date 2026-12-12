@@ -222,3 +222,9 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
 
 execFileSync(process.execPath, [new URL('./tools/guard-overture.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 execFileSync(process.execPath, [new URL('./tools/guard-build-stamp.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+/* Last, after every write to the page: the CSP has to name the inline scripts that are actually in the
+   file this build publishes. The build derives the CSP from the page in one pass, so today they agree by
+   construction - which is a fact about the order of operations, and the order is what a later edit
+   changes. On 2026-12-11 one line added to the pre-paint script made its hash stop matching and the
+   browser refused to run it: the page loaded, only the language and theme pre-paint were gone. */
+execFileSync(process.execPath, [new URL('./tools/check-csp-hashes.mjs', import.meta.url).pathname], { stdio: 'inherit' });
