@@ -188,6 +188,10 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 adb shell pm grant app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb shell dumpsys package app.ferry | grep -a "READ_EXTERNAL_STORAGE" > "$EV/storage-after.txt" 2>&1 || true
+# the picker opened behind the dialog (the answer came back and the picker ran), so close it
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+shot after-pick
 
 say "the app's own access screen"
 adb shell am force-stop app.ferry
@@ -288,7 +292,10 @@ fi
 # ---------------------------------------------------------------- 6. what is left behind
 adb logcat -d -s FERRY:* > "$EV/logcat-ferry.txt" || true
 adb logcat -d -b crash > "$EV/logcat-crash.txt" || true
-adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > "$EV/logcat-fatal.txt" || true
+# "AndroidRuntime" is logged by every `input` and `uiautomator` start, so the first version of this
+# line matched the gate's own tooling and reported a crash that never happened. Only a real throw
+# counts, and an empty crash buffer is its own check below.
+adb logcat -d | grep -aE "FATAL EXCEPTION" > "$EV/logcat-fatal.txt" || true
 adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > "$EV/resumed.txt" || true
 [ -s "$EV/logcat-fatal.txt" ] && bad "the app threw"
 shot final

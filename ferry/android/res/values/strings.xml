@@ -3,4 +3,6 @@
   <string name="app_name">FERRY</string>
   <string name="offered">%1$s is offered to the browser</string>
   <string name="offer_failed">That file could not be read</string>
+  <string name="folder_reading">Reading the folder</string>
+  <string name="folder_offered">%1$d files offered to the browser</string>
 </resources>

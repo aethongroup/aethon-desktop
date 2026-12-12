@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.ferry"
-    android:versionCode="261211"
-    android:versionName="d3bd4b7">
+    android:versionCode="1000"
+    android:versionName="80f20f0">
 
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
 

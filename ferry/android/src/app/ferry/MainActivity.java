@@ -40,6 +40,7 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
 
     private static final int PICK_SHARE = 41;
+    private static final int PICK_TREE = 42;
     private WebView web;
     private FerryEngine localEngine;
     private FrameLayout root;
@@ -319,15 +320,56 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && intent.getData() != null) offer(intent.getData());
+        if (intent != null && intent.getData() != null) offer(intent.getData(), "");
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_SHARE || data == null || data.getData() == null) return;
-        offer(data.getData());
-        if (web != null) web.reload();
+        if (data == null) return;
+        if (requestCode == PICK_SHARE) {
+            // a multiple selection arrives as a clip, not as getData(): the first version offered
+            // one file and silently dropped the rest
+            int n = 0;
+            if (data.getClipData() != null) {
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                    Uri u = data.getClipData().getItemAt(i).getUri();
+                    if (u != null && offer(u, "")) n++;
+                }
+            } else if (data.getData() != null) {
+                if (offer(data.getData(), "")) n++;
+            }
+            if (n == 0) Toast.makeText(this, getString(R.string.offer_failed), Toast.LENGTH_SHORT).show();
+            if (web != null) web.reload();
+            return;
+        }
+        if (requestCode == PICK_TREE) {
+            final Uri tree = data.getData();
+            if (tree == null) return;
+            Toast.makeText(this, getString(R.string.folder_reading), Toast.LENGTH_SHORT).show();
+            new Thread(new Runnable() {
+                public void run() {
+                    final int n = offerTree(tree);
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            Toast.makeText(MainActivity.this, getString(R.string.folder_offered, n), Toast.LENGTH_LONG).show();
+                            if (web != null) web.reload();
+                        }
+                    });
+                }
+            }).start();
+        }
+    }
+
+    /** The phone's own folder picker. Every file inside it is offered, keeping its own path. */
+    private void openFolderPicker() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            startActivityForResult(i, PICK_TREE);
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "could not open the folder picker: " + t, t);
+            openPicker();
+        }
     }
 
     /** The phone's own picker. Nothing in FERRY reads the device without it. */
@@ -343,23 +385,71 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void offer(Uri uri) {
+    private boolean offer(Uri uri, String rel) {
         String name = FerryService.nameOf(this, uri);
-        File dir = new File(FerryService.dataDir(this), "share");
+        File dir = new File(new File(FerryService.dataDir(this), "share"), rel == null ? "" : rel);
         dir.mkdirs();
         File dest = new File(dir, name);
+        InputStream in = null;
+        FileOutputStream out = null;
         try {
-            InputStream in = getContentResolver().openInputStream(uri);
-            FileOutputStream out = new FileOutputStream(dest);
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) throw new java.io.IOException("no stream for " + uri);
+            out = new FileOutputStream(dest);
             byte[] buf = new byte[65536];
             int r;
             while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
             in.close();
             out.close();
+            android.util.Log.i("FERRY", "offering " + (rel == null || rel.length() == 0 ? name : rel + "/" + name));
             Toast.makeText(this, getString(R.string.offered, name), Toast.LENGTH_SHORT).show();
+            return true;
         } catch (Exception e) {
+            android.util.Log.e("FERRY", "could not offer " + uri + ": " + e, e);
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            try { if (out != null) out.close(); } catch (Exception ignored) {}
             Toast.makeText(this, getString(R.string.offer_failed), Toast.LENGTH_SHORT).show();
+            return false;
         }
+    }
+
+    /* A folder is a tree the system granted us, so it is walked by document id rather than by
+     * path. Every file inside keeps its place under the folder's own name, and the cap is there so
+     * that a folder somebody picked by accident cannot fill the phone. */
+    private int offerTree(Uri tree) {
+        String root = FerryService.nameOf(this, tree);
+        if (root == null || root.length() == 0 || "file".equals(root)) root = "folder";
+        return offerTreeDir(tree, root, 0, new int[]{0});
+    }
+
+    private int offerTreeDir(Uri tree, String rel, int depth, int[] count) {
+        if (depth > 8 || count[0] >= 500) return count[0];
+        Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+                android.provider.DocumentsContract.getTreeDocumentId(tree));
+        android.database.Cursor cur = null;
+        try {
+            cur = getContentResolver().query(children, new String[]{
+                    android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+            while (cur != null && cur.moveToNext()) {
+                if (count[0] >= 500) break;
+                String id = cur.getString(0);
+                String name = cur.getString(1);
+                String mime = cur.getString(2);
+                Uri doc = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    offerTreeDir(tree, rel + "/" + FerryEngine.safeName(name), depth + 1, count);
+                } else {
+                    if (offer(doc, rel)) count[0]++;
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.e("FERRY", "folder walk stopped at " + rel + ": " + t, t);
+        } finally {
+            try { if (cur != null) cur.close(); } catch (Exception ignored) {}
+        }
+        return count[0];
     }
 
     @Override
@@ -381,6 +471,22 @@ public class MainActivity extends Activity {
 
     /** The one thing the page cannot do itself: open the phone's picker. */
     private class Bridge {
+        @JavascriptInterface
+        public void pickFolder() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (Build.VERSION.SDK_INT <= 32
+                            && checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            && !getPreferences(MODE_PRIVATE).getBoolean("filesAsked", false)) {
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("filesAsked", true).apply();
+                        requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 8);
+                        return;
+                    }
+                    openFolderPicker();
+                }
+            });
+        }
+
         @JavascriptInterface
         public void pickShare() {
             runOnUiThread(new Runnable() {

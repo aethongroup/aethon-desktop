@@ -932,8 +932,23 @@
     on($('tab-send'), 'click', function () { showPane('send'); });
     on($('tab-from'), 'click', function () { showPane('from'); });
     on($('tab-in'), 'click', function () { showPane('in'); });
-    on($('btnFiles'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('inFiles').click(); });
-    on($('btnFolder'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('inFolder').click(); });
+    /* In the app there is no file input to open: a WebView with no chooser handler swallows the
+     * click and nothing happens at all - which is exactly what a person reads as "the permissions
+     * are not there", because nothing is asked and nothing opens. On the phone the picker is the
+     * app's own, through the bridge; in a browser it is the input, as before. */
+    function nativePick(which) {
+      try {
+        if (window.FerryNative && window.FerryNative.pickShare) {
+          if (which === 'folder' && window.FerryNative.pickFolder) window.FerryNative.pickFolder();
+          else window.FerryNative.pickShare();
+          return true;
+        }
+      } catch (err) {}
+      return false;
+    }
+
+    on($('btnFiles'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (nativePick('files')) return; $('inFiles').click(); });
+    on($('btnFolder'), 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (nativePick('folder')) return; $('inFolder').click(); });
     on($('inFiles'), 'change', function () { addFiles(this.files); this.value = ''; });
     on($('inFolder'), 'change', function () { addFiles(this.files); this.value = ''; });
     on($('btnShareRefresh'), 'click', loadShare);
@@ -942,11 +957,12 @@
     var drop = $('drop');
     on(drop, 'click', function (e) {
       if (e && (e.target === $('btnFiles') || e.target === $('btnFolder'))) return;
+      if (nativePick('files')) return;
       $('inFiles').click();
     });
     on(drop, 'keydown', function (e) {
       var k = e.key || e.keyCode;
-      if (k === 'Enter' || k === ' ' || k === 13 || k === 32) { $('inFiles').click(); }
+      if (k === 'Enter' || k === ' ' || k === 13 || k === 32) { if (nativePick('files')) return; $('inFiles').click(); }
     });
     on(drop, 'dragenter', function (e) { e.preventDefault(); drop.className = 'drop is-over'; });
     on(drop, 'dragover', function (e) { e.preventDefault(); drop.className = 'drop is-over'; });
