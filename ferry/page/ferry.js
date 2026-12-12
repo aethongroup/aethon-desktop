@@ -41,6 +41,10 @@
     copyFailed: 'Could not copy. Select the address and copy it.',
     qrTitle: 'Scan to open',
     langTitle: 'Language',
+    setTitle: 'Settings',
+    setLang: 'Language',
+    setLook: 'Appearance',
+    setVersion: 'Version',
     searchLang: 'Search languages',
     waiting: 'Waiting',
     sending: 'Sending',
@@ -323,6 +327,45 @@
     on(search, 'input', function () { draw(search.value); });
     openSheet();
     try { search.focus(); } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ settings */
+
+  /* One surface for the things a person sets once. A row that cannot do anything is not drawn:
+   * a settings row that opens nothing is worse than no row at all. */
+  function settingsRow(label, value, act) {
+    var r = el('button', 'set-row');
+    r.type = 'button';
+    r.appendChild(el('span', 'set-label', label));
+    r.appendChild(el('span', 'set-value', value || ''));
+    if (act) on(r, 'click', act); else r.disabled = true;
+    return r;
+  }
+
+  function langName() {
+    var list = state.langs || [], i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].code === state.lang) return list[i].native || list[i].english || list[i].code;
+    }
+    return state.lang;
+  }
+
+  function modeName() {
+    var m = currentMode();
+    return T(m === 'dark' ? 'themeDark' : m === 'light' ? 'themeLight' : 'themeSystem');
+  }
+
+  function openSettingsSheet() {
+    $('sheetTitle').textContent = T('setTitle');
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var wrap = el('div', 'set');
+    wrap.appendChild(settingsRow(T('setLang'), langName(), function () { openLangSheet(); }));
+    // the theme changes under the sheet, so redraw it to show the value it landed on
+    wrap.appendChild(settingsRow(T('setLook'), modeName(), function () { cycleMode(); openSettingsSheet(); }));
+    wrap.appendChild(settingsRow(T('setVersion'), 'FERRY ' + ((state.info && state.info.version) || '—'), null));
+    body.appendChild(wrap);
+    openSheet();
   }
 
   function openSheet() { $('sheet').hidden = false; }
@@ -927,6 +970,7 @@
     on($('btnTheme'), 'click', cycleMode);
     on($('btnLang'), 'click', openLangSheet);
     on($('btnPerm'), 'click', openPermSheet);
+  on($('btnSettings'), 'click', openSettingsSheet);
     on($('sheetClose'), 'click', closeSheet);
     on($('sheetBg'), 'click', closeSheet);
     on($('btnQr'), 'click', showQRSheet);
