@@ -15,6 +15,46 @@ permissions:
   contents: write
 
 on:
+  # The cut is the default path: every LUCID version that ships desktop also ships Android, and a payload
+  # tag typed by a person is exactly how lucid-android-v1.10.12 became the newest Android build while the
+  # desktop reached 1.10.18 (run 48798138869 was dispatched with lucide-payload-v789 and correctly refused).
+  # So the caller passes the payload and the version it already carries. The manual dispatch stays, for
+  # rebuilding one platform without cutting the other.
+  workflow_call:
+    inputs:
+      payload_tag:
+        description: Payload release tag the caller is cutting from
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the APK to
+        required: true
+        type: string
+      version:
+        description: versionName the APK must carry
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode the APK must carry. Empty means derive it from the version (20000 + patch), which is the convention every published LUCID APK follows.'
+        required: false
+        default: ''
+        type: string
+      publish:
+        description: Attach the signed APK to the release. Default false - the device gate comes first.
+        required: false
+        default: 'false'
+        type: string
+    secrets:
+      LUCID_KEYSTORE_BASE64:
+        required: false
+      LUCID_KEYSTORE_PASSWORD:
+        required: false
+      LUCID_KEY_ALIAS:
+        required: false
+      LUCID_KEY_PASSWORD:
+        required: false
+      RELEASE_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       expect_sha:
@@ -34,8 +74,9 @@ on:
         required: true
         type: string
       version_code:
-        description: versionCode the APK must carry (a whole number, higher than the last published)
-        required: true
+        description: 'versionCode the APK must carry (a whole number, higher than the last published). Leave blank to derive it from the version: 20000 + patch.'
+        required: false
+        default: ''
         type: string
       publish:
         description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
@@ -55,6 +96,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: The versionCode, derived from the version when the caller did not name one
+        # Every published LUCID APK follows 20000 + patch (1.10.12 carried 20012), so the cut does not have
+        # to know the convention and cannot get it wrong by typing it. A code the caller does name is used
+        # as given, and the check below still refuses one that is not above the published code.
+        shell: bash
+        env:
+          VERSION_IN: ${{ inputs.version }}
+          CODE_IN: ${{ inputs.version_code }}
+        run: |
+          set -e
+          if [ -n "$CODE_IN" ]; then
+            echo "versionCode $CODE_IN comes from the caller"
+            echo "VCODE=$CODE_IN" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          PATCH=$(printf '%s' "$VERSION_IN" | awk -F. '{print $3}')
+          case "$PATCH" in
+            ''|*[!0-9]*) echo "FAIL: the version '$VERSION_IN' has no numeric patch, so no versionCode can be derived from it"; exit 1;;
+          esac
+          CODE=$((20000 + PATCH))
+          echo "versionCode $CODE derived from $VERSION_IN (20000 + patch)"
+          echo "VCODE=$CODE" >> "$GITHUB_ENV"
+
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -223,7 +287,7 @@ jobs:
           # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
           # and six hours later that APK was trusted as a known-good control on the strength of its name.
           # This file is the artifact saying what it was built from, and the release step reads it back.
-          python3 - "${{ github.sha }}" "${{ inputs.version }}" "${{ inputs.version_code }}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
+          python3 - "${{ github.sha }}" "${{ inputs.version }}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
           import json, sys, datetime
           commit, version, code, payload, run = sys.argv[1:6]
           ident = {
@@ -254,9 +318,9 @@ jobs:
           set -e
           MIN=$(grep -oE 'AUTH_SCHEME_MIN_BUILD = [0-9]+' lucid-android-src/www/native.js | grep -oE '[0-9]+$')
           test -n "$MIN" || { echo "FAIL: could not read AUTH_SCHEME_MIN_BUILD out of the bridge"; exit 1; }
-          echo "the bridge asks for the new return scheme from build $MIN; this run asks for ${{ inputs.version_code }}"
-          if [ "${{ inputs.version_code }}" -lt "$MIN" ]; then
-            echo "FAIL: versionCode ${{ inputs.version_code }} is below $MIN, so this APK would keep asking for lucid://, which the provider refuses"; exit 1
+          echo "the bridge asks for the new return scheme from build $MIN; this run asks for ${VCODE}"
+          if [ "${VCODE}" -lt "$MIN" ]; then
+            echo "FAIL: versionCode ${VCODE} is below $MIN, so this APK would keep asking for lucid://, which the provider refuses"; exit 1
           fi
 
       # The certificate is the app's identity: Android installs an update only when the key
@@ -285,16 +349,16 @@ jobs:
           # published yet, passes and says there was no floor to clear - it used to fail.
           bash tools/release/versioncode-floor.sh \
             --prefix lucid-android-v \
-            --version-code "${{ inputs.version_code }}"
+            --version-code "${VCODE}"
       - name: Stamp the version the release must carry
         shell: bash
         run: |
           set -e
           G=lucid-android-src/android/app/build.gradle
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/" "$G"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${VCODE}/" "$G"
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"${{ inputs.version }}\"/" "$G"
-          grep -E "versionCode ${{ inputs.version_code }}|versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
-          echo "stamped versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }}"
+          grep -E "versionCode ${VCODE}|versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
+          echo "stamped versionName ${{ inputs.version }} versionCode ${VCODE}"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
@@ -384,7 +448,7 @@ jobs:
           echo "aapt2: $AAPT"
           "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -5
           grep -q "versionName='${{ inputs.version }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName ${{ inputs.version }}"; exit 1; }
-          grep -q "versionCode='${{ inputs.version_code }}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${{ inputs.version_code }}"; exit 1; }
+          grep -q "versionCode='${VCODE}'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode ${VCODE}"; exit 1; }
           grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.lucid"; exit 1; }
           unzip -p "$APK" assets/public/sw.js | grep -qE 'const C = "' || { echo "FAIL: the APK carries no bundled web build id"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q DATUM || { echo "FAIL: the APK's bundled web does not say DATUM"; exit 1; }
@@ -396,7 +460,7 @@ jobs:
           import json, sys
           want, path = sys.argv[1], sys.argv[2]
           d = json.load(open(path))
-          bad = [k for k, v in (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${{ inputs.version_code }}"))) if d.get(k) != v]
+          bad = [k for k, v in (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${VCODE}"))) if d.get(k) != v]
           if bad:
               print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
               sys.exit(1)
@@ -552,7 +616,7 @@ jobs:
             --tag "${{ inputs.tag }}" \
             --asset "$APK" \
             --want "$GITHUB_WORKSPACE/$APK.sha256" \
-            --version-code "${{ inputs.version_code }}"
+            --version-code "${VCODE}"
       - name: A release whose bytes are not this run's build goes back to draft
         if: failure() && steps.published.outcome == 'failure'
         run: |

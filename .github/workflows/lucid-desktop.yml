@@ -45,6 +45,7 @@ on:
           - windows
           - linux
           - mac
+          - android
           - guard
 
 permissions:
@@ -155,6 +156,24 @@ jobs:
           python3 lucid-android-src/gate/fetch-live-test.py
 
   # Named for what it does: it dispatches one workflow run per leg, which is a write.
+  android:
+    # Every LUCID version that ships desktop also ships Android, and a payload tag typed by a person is how
+    # Android came to sit at 1.10.12 while desktop reached 1.10.18: run 48798138869 was dispatched with
+    # lucide-payload-v789 and its own guard refused it. So the cut builds Android itself, from the payload
+    # and version it already carries. The manual dispatch on that workflow stays, for rebuilding one
+    # platform without cutting the other; this is the default path.
+    needs: [guard]
+    if: inputs.platforms == 'all' || inputs.platforms == 'android'
+    uses: ./.github/workflows/lucid-build-android.yml
+    with:
+      payload_tag: ${{ inputs.payload_tag }}
+      tag: lucid-android-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      # Never true from the cut: an APK nobody has installed is not what a phone downloads. The device gate
+      # comes first, and publishing is its own deliberate dispatch.
+      publish: 'false'
+    secrets: inherit
+
   dispatch-legs:
     needs: guard
     if: inputs.platforms != 'guard'
