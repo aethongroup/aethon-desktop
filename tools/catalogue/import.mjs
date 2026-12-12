@@ -23,6 +23,7 @@
 //        import.mjs --from spec --url URL --id ID [--name NAME]
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i === -1 ? d : process.argv[i + 1]; };
@@ -210,6 +211,34 @@ function graphqlOperations(schema, appId, endpoint, cap) {
   return ops;
 }
 
+
+/* The cases, run through the same functions the import uses. Two of these are the ones that would have let a
+   bad entry in: a spec whose server is on the reader's own machine, and two long paths that truncate to one
+   slug - the second is what the build refused on the first real import, which is how the collision was found. */
+function selfTest() {
+  const cases = [
+    ['a public https base is allowed', publicBase('https://api.stripe.com') === true],
+    ['a *.local host is refused', publicBase('http://1password.local/activity') === false],
+    ['a loopback is refused', publicBase('http://127.0.0.1:8080/x') === false],
+    ['a 10.x private address is refused', publicBase('http://10.1.2.3/x') === false],
+    ['a 192.168 address is refused', publicBase('http://192.168.1.5/x') === false],
+  ];
+  const long = 'x'.repeat(90);
+  const spec = { paths: { [`/a/${long}1`]: { get: { summary: 'one' } }, [`/a/${long}2`]: { get: { summary: 'two' } } } };
+  const ops = operationsOf(spec, 'app', 'https://a.example');
+  cases.push(['two long paths that truncate to one slug both survive, with unique ids',
+    ops.length === 2 && new Set(ops.map((o) => o.id)).size === 2]);
+  const unknown = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--from', 'nonsense'], { encoding: 'utf8' });
+  cases.push(['an unknown source is refused', unknown.status === 1 && /FAIL/.test(unknown.stdout || '')]);
+  let passed = 0;
+  for (const [label, ok] of cases) {
+    if (ok) passed++;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`);
+  }
+  console.log(`catalogue import self-test: ${passed}/${cases.length}`);
+  return passed === cases.length ? 0 : 1;
+}
+
 async function main() {
   const from = arg('--from', '');
   const src = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
@@ -334,5 +363,7 @@ async function main() {
   console.log(`added ${added}; skipped ${skippedKnown} already listed, ${skippedNoOps} with no operations, ${failed} that could not be read`);
   console.log(`now: apps ${src.apps.length}, operations ${operations}, licences declared ${declared}, none ${src.apps.length - declared}`);
 }
+
+if (process.argv.includes('--self-test')) process.exit(selfTest());
 
 main().catch((e) => { console.log('NOT MEASURED: the import could not run: ' + e.message); process.exit(3); });

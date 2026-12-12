@@ -41,8 +41,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node tools/catalogue/build.mjs
+          # Every check in this folder runs its own cases here, because a test nobody runs is a comment with
+          # a file extension - the console's CSP check spent two days red on a correct page for exactly that.
+          node tools/catalogue/build.mjs --self-test
+          node tools/catalogue/import.mjs --self-test
           node tools/catalogue/check.mjs --self-test
+          node tools/catalogue/build.mjs
           # The same comparison on real data, so the gate is not only proven on fixtures: a copy of the built
           # document with one app removed must fail, and must name the app.
           python3 - <<'PY'

@@ -24,6 +24,14 @@
    "cases": 2,
    "refusals": 4
   },
+  "tools/catalogue/check.mjs": {
+   "cases": 1,
+   "refusals": 3
+  },
+  "tools/catalogue/import.mjs": {
+   "cases": 1,
+   "refusals": 4
+  },
   "tools/check-versioncode.py": {
    "cases": 7,
    "refusals": 4
@@ -39,6 +47,18 @@
   "tools/ci/assert-tree-sha.sh": {
    "cases": 0,
    "refusals": 6
+  },
+  "tools/ci/check-push-landed.mjs": {
+   "cases": 4,
+   "refusals": 8
+  },
+  "tools/ci/check-reporter-needs.mjs": {
+   "cases": 4,
+   "refusals": 9
+  },
+  "tools/ci/check-scheduled-freshness.py": {
+   "cases": 4,
+   "refusals": 14
   },
   "tools/ci/findings.mjs": {
    "cases": 5,
@@ -64,6 +84,10 @@
    "cases": 0,
    "refusals": 3
   },
+  "tools/ci/install-apk.sh": {
+   "cases": 5,
+   "refusals": 7
+  },
   "tools/ci/install-pre-push-hook.sh": {
    "cases": 0,
    "refusals": 7
@@ -85,8 +109,8 @@
    "refusals": 4
   },
   "tools/ci/lint-continuation-comments.py": {
-   "cases": 4,
-   "refusals": 4
+   "cases": 6,
+   "refusals": 6
   },
   "tools/ci/lint-defaulted-inputs.py": {
    "cases": 5,
@@ -108,6 +132,14 @@
    "cases": 2,
    "refusals": 7
   },
+  "tools/ci/lint-jq-program.py": {
+   "cases": 4,
+   "refusals": 6
+  },
+  "tools/ci/lint-keystore-environment.py": {
+   "cases": 9,
+   "refusals": 10
+  },
   "tools/ci/lint-kit-downloads.mjs": {
    "cases": 3,
    "refusals": 4
@@ -125,6 +157,10 @@
    "refusals": 7
   },
   "tools/ci/lint-pipe-status.py": {
+   "cases": 3,
+   "refusals": 5
+  },
+  "tools/ci/lint-pipefail-pipes.py": {
    "cases": 3,
    "refusals": 5
   },
@@ -176,13 +212,21 @@
    "cases": 0,
    "refusals": 3
   },
+  "tools/ci/lint-workflow-parse.mjs": {
+   "cases": 1,
+   "refusals": 9
+  },
   "tools/ci/lint-workflow-readers.py": {
-   "cases": 4,
-   "refusals": 6
+   "cases": 7,
+   "refusals": 8
   },
   "tools/ci/lint-workflow-shape.py": {
-   "cases": 12,
+   "cases": 17,
    "refusals": 3
+  },
+  "tools/ci/main-push-audit.sh": {
+   "cases": 7,
+   "refusals": 11
   },
   "tools/ci/org-gate-scripts.py": {
    "cases": 3,
@@ -205,8 +249,8 @@
    "refusals": 10
   },
   "tools/desktop/assemble.mjs": {
-   "cases": 0,
-   "refusals": 6
+   "cases": 6,
+   "refusals": 9
   },
   "tools/desktop/splash-frames.mjs": {
    "cases": 4,
@@ -225,7 +269,7 @@
    "refusals": 3
   },
   "tools/device/eon_1127_gate_run.sh": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 8
   },
   "tools/device/locale_frames.py": {
@@ -261,19 +305,19 @@
    "refusals": 9
   },
   "tools/device/sentrix_227_run.sh": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 9
   },
   "tools/device/sentrix_228_run.sh": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 9
   },
   "tools/device/sentrix_229_run.sh": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 10
   },
   "tools/device/sentrix_src_gate_run.sh": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 18
   },
   "tools/device/update_check.py": {
@@ -321,12 +365,16 @@
    "refusals": 4
   },
   "tools/packs/packs.mjs": {
-   "cases": 0,
+   "cases": 2,
    "refusals": 3
   },
   "tools/release/ai-account-spend.mjs": {
    "cases": 0,
    "refusals": 5
+  },
+  "tools/release/alhayat-open-proof.sh": {
+   "cases": 8,
+   "refusals": 17
   },
   "tools/release/android-dispatch-guard.sh": {
    "cases": 7,
@@ -345,15 +393,15 @@
    "refusals": 4
   },
   "tools/release/apk-install-proof.sh": {
-   "cases": 5,
-   "refusals": 4
+   "cases": 7,
+   "refusals": 7
   },
   "tools/release/apk-page-digest.sh": {
    "cases": 0,
    "refusals": 3
   },
   "tools/release/ask-feed-rebuild.sh": {
-   "cases": 0,
+   "cases": 2,
    "refusals": 7
   },
   "tools/release/assert-published.mjs": {
@@ -401,16 +449,20 @@
    "refusals": 3
   },
   "tools/release/check-deploy.mjs": {
-   "cases": 1,
+   "cases": 2,
    "refusals": 5
   },
   "tools/release/check-inline-csp.mjs": {
-   "cases": 0,
+   "cases": 2,
    "refusals": 4
   },
   "tools/release/check-package-matches-deployment.py": {
    "cases": 0,
    "refusals": 3
+  },
+  "tools/release/check-signer.sh": {
+   "cases": 5,
+   "refusals": 8
   },
   "tools/release/check-update-pointer.py": {
    "cases": 0,
@@ -428,9 +480,13 @@
    "cases": 6,
    "refusals": 7
   },
+  "tools/release/cortex-open-proof.sh": {
+   "cases": 23,
+   "refusals": 24
+  },
   "tools/release/datum-dl-theme.mjs": {
-   "cases": 0,
-   "refusals": 4
+   "cases": 2,
+   "refusals": 7
   },
   "tools/release/datum-oauth-single-source.mjs": {
    "cases": 0,
@@ -449,8 +505,8 @@
    "refusals": 6
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 5,
-   "refusals": 21
+   "cases": 64,
+   "refusals": 24
   },
   "tools/release/dl-worker-drift.mjs": {
    "cases": 0,
@@ -477,7 +533,7 @@
    "refusals": 4
   },
   "tools/release/forge-desk-source-gate.mjs": {
-   "cases": 0,
+   "cases": 1,
    "refusals": 5
   },
   "tools/release/gate/build-refapp.sh": {
@@ -565,7 +621,7 @@
    "refusals": 6
   },
   "tools/release/i18n-served-gate.mjs": {
-   "cases": 2,
+   "cases": 7,
    "refusals": 6
   },
   "tools/release/i18n_drop_keys.mjs": {
@@ -608,12 +664,16 @@
    "cases": 0,
    "refusals": 6
   },
+  "tools/release/id-def-ratchet.mjs": {
+   "cases": 1,
+   "refusals": 10
+  },
   "tools/release/installer-sweep.sh": {
    "cases": 0,
    "refusals": 10
   },
   "tools/release/launch_phases.py": {
-   "cases": 0,
+   "cases": 4,
    "refusals": 3
   },
   "tools/release/layout-widths.mjs": {
@@ -625,7 +685,7 @@
    "refusals": 5
   },
   "tools/release/lucid-control-selftest.mjs": {
-   "cases": 0,
+   "cases": 9,
    "refusals": 5
   },
   "tools/release/lucid-stamp.mjs": {
@@ -645,7 +705,7 @@
    "refusals": 5
   },
   "tools/release/mirror-version-redirects.mjs": {
-   "cases": 1,
+   "cases": 2,
    "refusals": 3
   },
   "tools/release/nur-manifest-from-deploy.sh": {
@@ -725,7 +785,7 @@
    "refusals": 13
   },
   "tools/release/publish-release-asset.sh": {
-   "cases": 17,
+   "cases": 19,
    "refusals": 34
   },
   "tools/release/publish-wait.sh": {
@@ -745,7 +805,7 @@
    "refusals": 4
   },
   "tools/release/release-exists.sh": {
-   "cases": 8,
+   "cases": 14,
    "refusals": 8
   },
   "tools/release/returning-user.mjs": {
@@ -765,8 +825,8 @@
    "refusals": 6
   },
   "tools/release/stamp-build.mjs": {
-   "cases": 0,
-   "refusals": 14
+   "cases": 1,
+   "refusals": 16
   },
   "tools/release/stamp-id.mjs": {
    "cases": 0,
@@ -793,7 +853,7 @@
    "refusals": 11
   },
   "tools/release/vendored-live-gate.sh": {
-   "cases": 4,
+   "cases": 7,
    "refusals": 5
   },
   "tools/release/verify-published.mjs": {
@@ -804,17 +864,25 @@
    "cases": 1,
    "refusals": 19
   },
-  "tools/release/version-has-release.sh": {
+  "tools/release/verify-site.mjs": {
    "cases": 2,
-   "refusals": 33
+   "refusals": 12
+  },
+  "tools/release/version-has-release.sh": {
+   "cases": 4,
+   "refusals": 34
   },
   "tools/release/version-parity.mjs": {
-   "cases": 2,
+   "cases": 20,
    "refusals": 3
   },
   "tools/release/versioncode-floor.sh": {
    "cases": 6,
    "refusals": 7
+  },
+  "tools/release/web-tree-stamp.mjs": {
+   "cases": 1,
+   "refusals": 6
   },
   "tools/release/window-dots.mjs": {
    "cases": 0,

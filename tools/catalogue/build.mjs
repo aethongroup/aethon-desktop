@@ -13,6 +13,7 @@
 // usage: build.mjs [--source FILE] [--out FILE]
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const arg = (name, dflt) => {
@@ -29,6 +30,10 @@ if (!fs.existsSync(SOURCE)) cannot(`${SOURCE} does not exist, so there is no lis
 let src;
 try { src = JSON.parse(fs.readFileSync(SOURCE, 'utf8')); } catch (e) { cannot(`${SOURCE} is not JSON: ${e.message}`); }
 
+/* The rules, as a function, so --self-test drives the same validation the build runs. A fixture that
+   reimplements the rules proves nothing about the build; a fixture that calls validateSource() proves the
+   refusal the build would raise. */
+export function validateSource(src) {
 const apps = Array.isArray(src.apps) ? src.apps : fail('the source carries no apps array');
 const core = Array.isArray(src.core) ? src.core : fail('the source carries no core array');
 
@@ -72,6 +77,48 @@ for (const c of core) {
 }
 
 const declared = apps.filter((a) => a.licence.declared).length;
+return { apps, core, operations, declared };
+}
+
+const selfTest = () => {
+  const app = (over = {}) => ({ id: 'a', name: 'A', licence: { declared: false },
+    operations: [{ id: 'a.one', name: 'one', request: { method: 'GET', url: 'https://a.example/x' } }], ...over });
+  const cases = [
+    ['a rest operation with a method and a url', { apps: [app()], core: [] }, 0],
+    ['a graphql operation with an endpoint, a query and variables',
+      { apps: [app({ operations: [{ id: 'a.q', name: 'q', kind: 'graphql',
+        graphql: { endpoint: 'https://a.example/graphql', query: 'query { x }', variables: [] } }] })], core: [] }, 0],
+    ['a native operation naming a node the engine implements',
+      { apps: [app({ operations: [{ id: 'a.n', name: 'n', kind: 'native', node: 'a.n' }] })], core: [] }, 0],
+    ['an operation with none of the three shapes',
+      { apps: [app({ operations: [{ id: 'a.x', name: 'x' }] })], core: [] }, 1],
+    ['two apps sharing an id', { apps: [app(), app()], core: [] }, 1],
+    ['an app with no operations', { apps: [app({ operations: [] })], core: [] }, 1],
+    ['an app with no licence block', { apps: [app({ licence: undefined })], core: [] }, 1],
+    ['a core node reusing an operation id',
+      { apps: [app()], core: [{ id: 'a.one', name: 'clash' }] }, 1],
+    ['a source with no apps array', { core: [] }, 1],
+  ];
+  let passed = 0;
+  for (const [label, src, wantFail] of cases) {
+    // The rules call fail() which exits the process, so each case runs in its own child with a fixture file.
+    const dir = fs.mkdtempSync('/tmp/cat-build-');
+    const f = path.join(dir, 'source.json');
+    fs.writeFileSync(f, JSON.stringify(src));
+    const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--source', f, '--out', path.join(dir, 'out.json')], { encoding: 'utf8' });
+    const failed = r.status !== 0;
+    const good = failed === (wantFail === 1);
+    if (good) passed++;
+    console.log(`${good ? 'PASS' : 'FAIL'} ${label} (exit ${r.status})`);
+    if (!good) console.log((r.stdout || '').split('\n').slice(0, 3).join('\n'));
+  }
+  console.log(`catalogue build self-test: ${passed}/${cases.length}`);
+  return passed === cases.length ? 0 : 1;
+};
+
+if (process.argv.includes('--self-test')) process.exit(selfTest());
+
+const { apps, core, operations, declared } = validateSource(src);
 const doc = {
   version: src.version || 1,
   generated_from: path.relative(process.cwd(), SOURCE),
