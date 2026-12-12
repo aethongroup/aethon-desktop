@@ -52,6 +52,9 @@ concurrency:
 
 jobs:
   guard:
+    # Reads VERSION-ORDER and fetches the committed page; nothing here writes.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

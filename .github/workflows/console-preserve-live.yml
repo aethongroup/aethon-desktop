@@ -31,6 +31,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preserve:
+    # It commits and pushes to main: the preserved page is a commit, not an artifact. Named with a word the
+    # rule knows (publish) rather than widening the rule to accept "commit" - that is a rule decision, not a
+    # rename.
+    name: Publish the preserved page as a commit on main
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -18,9 +18,6 @@ cortex-desk-publish.yml:gate
 dl-worker-push-deploy.yml:tests
 eon-android-offline-test.yml:test
 eon-apk-160.yml:test
-forge-apk-103.yml:test
-forge-apk-107.yml:gate
-forge-apk-108.yml:gate
 installer-audit.yml:audit
 lucid-flow-gate.yml:test
 lucid-offline-test.yml:test

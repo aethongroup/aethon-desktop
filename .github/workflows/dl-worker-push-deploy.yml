@@ -73,6 +73,9 @@ env:
 
 jobs:
   pin:
+    # This job only reads git and hands the sha on; the dispatch that needs actions: write is another job.
+    permissions:
+      contents: read
     # Main takes a push every 28 seconds - median over the last 40 commits, p90 72s - and this deploy
     # takes minutes, so a run that deploys the commit it was created for is superseded before it can
     # finish and nothing lands. Four lanes spent an afternoon on changes that were live nowhere for

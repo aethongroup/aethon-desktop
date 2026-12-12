@@ -239,6 +239,8 @@ jobs:
           retention-days: 7
 
   finalize:
+    # It creates and edits the release: two gh release steps below.
+    name: Publish the release and its digest
     # The one job that creates the release, and it runs only after the build leg has uploaded.
     # Nothing is created here until the bytes are in hand and hash to the digest the build leg made.
     needs: android

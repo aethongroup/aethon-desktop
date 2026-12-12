@@ -1031,6 +1031,8 @@ jobs:
           done
 
   platforms-note:
+    # It edits the release: annotate-platforms.sh writes which platforms the release carries.
+    name: Publish which platforms the release carries
     needs: [finalize]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
