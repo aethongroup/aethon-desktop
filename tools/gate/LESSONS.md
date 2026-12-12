@@ -84,3 +84,28 @@ cannot see those three shapes is worth less than no count. Add a class before yo
 
 Most of the remaining rows sit outside this lane's tree (cortex, eon, forge, prism, orion, almahdy,
 appgallery). Report them; do not edit another lane's workflow to change its outcome.
+
+## A shell exit code is not a verdict (2026-12-12)
+
+The rule was already written here when I broke it: a check that cannot measure must not borrow the words
+of a fact it never established. The LUCID device gate gained a guard that samples the pixels under the
+point it is about to tap, to prove the recorded send-button rect is still the send button. It called
+python with PIL. The runner has no PIL. The python died, the shell saw a non-zero exit, and the guard
+reported "the send button is not under the recorded point" - a fact about the app, produced by a
+measurement that never ran.
+
+Two lessons, and the second is the one that outlives the bug:
+
+1. A guard has three endings, not two: passed, refused, and could not look. They are different words and
+   different exits. `if [ $? -ne 0 ]` collapses all three into one, and the one it picks is always the
+   loudest.
+2. The rule was in this file and still got broken within a commit, by the person who had just quoted it.
+   A rule that lives in a document is a rule for whoever remembers it. A rule that lives in the tool - a
+   helper that returns 3 for could-not-measure and refuses to be read as 1 - is a rule for everyone. Put
+   the distinction in the code that runs, not in the note beside it.
+
+The same night produced the threshold version: the guard's 0.30 accent share passed both the send button
+and the voice button, because the composer carries a violet focus ring and the voice button sits inside
+it. A threshold that passes both points is not a threshold. The real values, measured on the frame the
+gate had just taken: 0.92 for the send control, 0.68 for the voice button. Pick the number from two
+measured points, and write both beside it.
