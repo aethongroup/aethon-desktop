@@ -711,6 +711,31 @@ jobs:
             echo "      One of the two is not what it claims, so the tag cannot prove what this release carries. Nothing was uploaded."
             exit 1
           fi
+          # A draft release does not create its tag until it is published, so an earlier attempt's tag-exact.sh made
+          # a ref at THAT attempt's commit. This run's tag-exact.sh then finds a ref it will not move - correctly, a
+          # tag that moves is a tag nobody can trust - and exits 3 with "could not be created", which reads as a token
+          # problem and is not one. Runs 48940745496 and 48941769442 both stopped exactly there. So the ref is dealt
+          # with here, where every path reaches it, and only when all three of these hold: it is this build's own
+          # version, the release is still a draft, and it was never published. Together those mean no person and no
+          # app can have the bytes the ref names, so removing it takes nothing from anyone.
+          TC1=no; [ "$TAG" = "lucid-android-v${{ inputs.version }}" ] && TC1=yes
+          TMETA=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq '.isDraft|tostring' 2>/dev/null || true)
+          TPUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
+          TC2=no; [ "$TMETA" = "true" ] && TC2=yes
+          TC3=no; [ "$TPUB" = "null" ] && TC3=yes
+          OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+          if [ -n "$OLDREF" ] && [ "$OLDREF" != "$APKCOMMIT" ]; then
+            if [ "$TC1" = yes ] && [ "$TC2" = yes ] && [ "$TC3" = yes ]; then
+              echo "the tag names $OLDREF and this build is $APKCOMMIT; tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3, so the ref is removed and this run's tag-exact.sh names its own commit"
+              gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
+                || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $APKCOMMIT. Nothing was uploaded."; exit 1; }
+            else
+              echo "FAIL: the tag names $OLDREF and this build is $APKCOMMIT, and this run may not move it: tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3"
+              exit 1
+            fi
+          elif [ -n "$OLDREF" ]; then
+            echo "the tag already names this build's commit ($OLDREF); leaving it"
+          fi
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$APKCOMMIT" --create
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
