@@ -164,11 +164,24 @@ final class Updater {
                         return;
                     }
                     MainActivity.js("window.__upd&&window.__upd('verifying','')");
-                    install(act, tmp, name);
+                    if (signedByAnotherKey(act, tmp)) {
+                        tmp.delete();
+                        MainActivity.js("window.__upd&&window.__upd('keychange','')");
+                        running = false;
+                        return;
+                    }
+                    try {
+                        install(act, tmp, name);
+                    } catch (Throwable e) {
+                        tmp.delete();
+                        String m = e.getMessage() == null ? "" : e.getMessage();
+                        String code = (m.contains("ENOSPC") || m.contains("space")) ? "storage" : "session";
+                        MainActivity.js("window.__upd&&window.__upd('failed','install','" + code + "')");
+                        running = false;
+                    }
                 } catch (Throwable e) {
                     tmp.delete();
-                    String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                    MainActivity.js("window.__upd&&window.__upd('failed','" + esc(m) + "')");
+                    failDownload(e);
                     running = false;
                 }
             }
@@ -177,6 +190,50 @@ final class Updater {
 
     private static String esc(String s) {
         return s.replace("\\", " ").replace("'", " ").replace("\n", " ");
+    }
+
+    /* Android will not replace an installed app with one signed by a different key. That refusal
+       reaches the person as a bare install failure, which reads exactly like a full disk or a
+       blocked install, so it is answered before the installer is asked: the package on disk is read
+       and its signer compared with the installed app's. A mismatch is a one-time uninstall, not a
+       retry, and saying so is the difference between a person giving up and a person fixing it. */
+    static boolean signedByAnotherKey(Activity act, File apk) {
+        if (Build.VERSION.SDK_INT < 28) return false;
+        try {
+            android.content.pm.PackageManager pm = act.getPackageManager();
+            android.content.pm.PackageInfo mine = pm.getPackageInfo(act.getPackageName(),
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            android.content.pm.PackageInfo theirs = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            if (mine == null || theirs == null || mine.signingInfo == null || theirs.signingInfo == null) return false;
+            android.content.pm.Signature[] a = mine.signingInfo.getApkContentsSigners();
+            android.content.pm.Signature[] b = theirs.signingInfo.getApkContentsSigners();
+            if (a == null || b == null || a.length == 0 || b.length == 0) return false;
+            return !a[0].equals(b[0]);
+        } catch (Throwable e) {
+            return false;   /* cannot tell: let the installer decide and report its own status */
+        }
+    }
+
+    /* Why a download stopped, as the step plus a short code. The raw exception text is deliberately
+       not sent to the page: it names Java classes and provider hosts, and a person reading it learns
+       nothing about what to do next. */
+    private static void failDownload(Throwable e) {
+        String code = "unknown";
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
+                || e instanceof java.net.SocketTimeoutException || e instanceof java.net.SocketException) {
+            code = "net";
+        } else if (e instanceof java.io.FileNotFoundException) {
+            code = "disk";
+        } else if (e instanceof java.io.IOException) {
+            code = "net";
+        } else {
+            String m = e.getMessage() == null ? "" : e.getMessage();
+            java.util.regex.Matcher h = java.util.regex.Pattern.compile("HTTP\\s+(\\d{3})").matcher(m);
+            if (h.find()) code = "http" + h.group(1);
+            else if (m.contains("ENOSPC") || m.contains("space")) code = "disk";
+        }
+        MainActivity.js("window.__upd&&window.__upd('failed','download','" + code + "')");
     }
 
     private static void progress(int pct, long got, long total) {

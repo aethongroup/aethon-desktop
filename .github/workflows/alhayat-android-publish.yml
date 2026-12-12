@@ -201,6 +201,16 @@ jobs:
           else
             echo "NOT MEASURED: no aapt2 on this runner, so the APK's versionCode was not read out of its manifest"
           fi
+          # A signing key is not a build detail. Android will not replace an installed app with one
+          # signed by another key, so a wrong-key package builds, publishes, downloads, hashes - and
+          # then dies on the person's phone at the install step, which reads as "the update failed"
+          # with nothing wrong on their side. The certificate this product ships under is pinned in
+          # alhayat-android-src/publish/accepted-signer.txt, and this is the one place it is enforced:
+          # before the digest is made, so a refused package has nothing to publish.
+          if ! bash tools/android/check-signer.sh "$ASSET"; then
+            echo "FAIL: this package is not signed by the pinned certificate; nothing was hashed or published"
+            exit 1
+          fi
           sha256sum "$ASSET" | cut -d' ' -f1 > "$ASSET.sha256"
           echo "digest beside the asset: $ASSET.sha256 = $(cat "$ASSET.sha256")"
           echo "sha=$(cat "$ASSET.sha256")" >> "$GITHUB_OUTPUT"

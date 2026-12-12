@@ -10,13 +10,16 @@
 #
 # The guard that matters: Android only installs an update over itself with the same signing key, so
 # a build signed with any other key is an uninstall on the user's phone. This script reads the
-# certificate out of the keystore it is given and refuses unless it is the key already installed on
-# his phone, whose fingerprint is recorded below from the published APK itself.
+# certificate out of the keystore it is given and refuses unless it is the one certificate this
+# product ships under, read from alhayat-android-src/publish/accepted-signer.txt - the same file the
+# publish workflow reads, so the two publish paths cannot disagree about which key is Al-Hayat's.
 #
 # The password is read from an environment variable, never from the command line and never printed.
 set -euo pipefail
 
-EXPECTED_FP="1B:D0:EC:C5:01:87:14:E5:BE:4D:E4:C0:65:5D:4C:A6:B8:73:07:1B:C1:1A:D1:32:BE:A0:B9:87:FB:69:D6:97"
+PIN_FILE="$(cd "$(dirname "$0")/.." && pwd)/alhayat-android-src/publish/accepted-signer.txt"
+EXPECTED_FP=$(grep -v '^[[:space:]]*#' "$PIN_FILE" 2>/dev/null | grep -oE '([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}' | head -1 || true)
+[ -n "$EXPECTED_FP" ] || { echo "FAIL: no pinned certificate in $PIN_FILE, so there is nothing to compare against"; exit 3; }
 REPO="aethongroup/aethon-desktop"
 KEYSTORE=""; VERSION=""; VCODE=""; PAGE_SHA=""; ALIAS="alhayat"; PW_ENV="AH_KEYSTORE_PASSWORD"; DRY=0
 while [ $# -gt 0 ]; do
@@ -55,8 +58,8 @@ FP=$(sed -n 's/.*SHA256: *//p' "$KT_OUT" | head -1)
 echo "keystore: $KEYSTORE, alias $ALIAS"
 echo "certificate: $FP"
 if [ "$FP" != "$EXPECTED_FP" ]; then
-  echo "REFUSED: that is not the key that signed the published 2.5.0."
-  echo "  published APK's certificate: $EXPECTED_FP"
+  echo "REFUSED: that is not the certificate this product is pinned to."
+  echo "  pinned certificate: $EXPECTED_FP"
   echo "  this keystore's certificate: $FP"
   echo "  A build signed with a different key cannot install over the one on a phone, so it would be"
   echo "  an uninstall for every user. Nothing was set and nothing was dispatched."

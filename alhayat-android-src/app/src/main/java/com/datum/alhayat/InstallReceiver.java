@@ -26,8 +26,22 @@ public class InstallReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_SUCCESS) {
             MainActivity.js("window.__upd&&window.__upd('installed','')");
         } else {
-            String m = msg == null ? ("status " + status) : msg;
-            MainActivity.js("window.__upd&&window.__upd('failed','" + m.replace("'", " ").replace("\n", " ") + "')");
+            MainActivity.js("window.__upd&&window.__upd('failed','install','" + codeFor(status, msg) + "')");
         }
+    }
+
+    /* The installer's own words, reduced to the few things a person can act on. A cancelled install
+       is not a failure and used to be reported as one, which is how a person who closed the system
+       screen got told their update was broken. */
+    private static String codeFor(int status, String msg) {
+        String m = msg == null ? "" : msg;
+        if (m.contains("UPDATE_INCOMPATIBLE") || status == PackageInstaller.STATUS_FAILURE_CONFLICT) return "conflict";
+        if (m.contains("INSUFFICIENT_STORAGE") || status == PackageInstaller.STATUS_FAILURE_STORAGE) return "storage";
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED) return "cancelled";
+        if (status == PackageInstaller.STATUS_FAILURE_BLOCKED) return "blocked";
+        if (status == PackageInstaller.STATUS_FAILURE_INVALID || m.contains("INVALID_APK")) return "invalid";
+        if (m.contains("USER_RESTRICTED") || m.contains("VERIFICATION_FAILURE")) return "blocked";
+        if (status == PackageInstaller.STATUS_FAILURE_TIMEOUT) return "net";
+        return "status" + status;
     }
 }
