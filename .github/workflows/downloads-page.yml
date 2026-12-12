@@ -65,6 +65,16 @@ on:
         required: false
         default: ''
         type: string
+      restore_from_run:
+        # Restore mode, and only restore mode. Empty means every job in this workflow behaves exactly as
+        # it did before this input existed: the page job generates, the deploy job takes the artifact
+        # from this run, and nothing below is reachable. Naming a run publishes THAT run's edge-tree -
+        # which is how the Functions bundle comes back when the releases API will not let a generation
+        # run, and the feeds catch up on the next healthy one.
+        description: 'restore mode: deploy the edge-tree artifact from this run id instead of generating one (empty is a normal run)'
+        required: false
+        default: ''
+        type: string
       link_fault:
         # Test-only, so the retry path can be seen firing in a real run rather than described. The
         # generated-link check treats a failed fetch and a row that names a missing file as different
@@ -285,7 +295,7 @@ jobs:
 
   page:
     needs: decide
-    if: needs.decide.outputs.run == 'true'
+    if: needs.decide.outputs.run == 'true' && inputs.restore_from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -817,7 +827,8 @@ jobs:
   # the deploy order follows arrival order and the last deploy of a burst is the newest generation.
   deploy:
     needs: [decide, page]
-    if: needs.page.result == 'success' && needs.page.outputs.deployed == 'yes' && inputs.skip_deploy != 'true'
+    # The second disjunct is the restore path and is false on every run that does not name one.
+    if: (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes' || inputs.restore_from_run != '') && inputs.skip_deploy != 'true'
     concurrency:
       group: edge-deploy
       cancel-in-progress: false
@@ -841,14 +852,33 @@ jobs:
           echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
       - uses: actions/download-artifact@v4
+        if: inputs.restore_from_run == ''
         with:
           name: edge-tree
           path: downloads
+
+      - name: Restore mode - the tree comes from the run named on the dispatch
+        # A restore publishes a tree that already exists. The thing being restored is the Functions
+        # bundle; the page and the feeds are a separate product that catches up on the next healthy
+        # generation. Reached only by naming a run, so a normal run has no such step.
+        if: inputs.restore_from_run != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf downloads && mkdir -p downloads
+          gh run download "${{ inputs.restore_from_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir downloads
+          test -f downloads/_worker.js || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no _worker.js, and the Functions bundle is the thing being restored"; exit 1; }
+          test -f downloads/build.json || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no build.json, so which generation it is cannot be said"; exit 1; }
+          echo "RESTORE: deploying the tree from run ${{ inputs.restore_from_run }}, build $(python3 -c "import json;print(json.load(open('downloads/build.json'))['commit'])")"
+          live=$(curl -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          echo "RESTORE: the edge serves ${live:-unreadable} now, and this replaces it on purpose: the live deployment answers no /dl and no /gh path at all."
 
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          RESTORE_FROM: ${{ inputs.restore_from_run }}
         run: |
           set -euo pipefail
           # Refuse to publish a build older than the one already live. On 2026-12-12 the site served a
@@ -856,7 +886,11 @@ jobs:
           # build.json reading commit "unknown" - because a deploy published the repository's committed
           # downloads/ snapshot instead of a fresh generation. A warning would not have stopped it, so
           # this exits non-zero and the step is the same one that deploys.
-          node tools/release/refuse-backwards-deploy.mjs downloads
+          if [ -n "${RESTORE_FROM:-}" ]; then
+            echo "RESTORE: not refusing a backwards deploy. This run was asked to publish the tree from run $RESTORE_FROM, because the live deployment has no Functions bundle and every download link on the site is dead. The guard exists to stop an older generation overwriting a newer one; this is the case it was not written for, and it is named here so nobody reads this as a normal deploy."
+          else
+            node tools/release/refuse-backwards-deploy.mjs downloads
+          fi
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
 
@@ -1295,7 +1329,8 @@ jobs:
       contents: read
       actions: read
     needs: [decide, page, deploy, site]
-    if: always() && inputs.skip_deploy != 'true'
+    # Unchanged on a normal run: the second clause is only ever false when a restore skipped the page job.
+    if: always() && inputs.skip_deploy != 'true' && (inputs.restore_from_run == '' || needs.page.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
