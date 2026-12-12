@@ -48,8 +48,13 @@ jobs:
   gate-rules:
     name: The gate rules live in one file, and a lane that keeps its own copy says so
     concurrency:
+      # Cancelled when superseded, but only on a push. Seven lanes committed to main inside twenty
+      # minutes on 2026-12-12 and each one started a full run of this job: the seventh covers the other
+      # six, because main is linear and the newest tree contains every earlier commit. A pull request is
+      # the case the no-cancel rule was written for - a cancelled check there means a merge was never
+      # checked - so the expression keeps that: never cancel a PR, always supersede a push.
       group: gate-rules-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -229,8 +234,10 @@ jobs:
       contents: read
       statuses: write
     concurrency:
+      # Same rule as gate-rules above, for the same reason: a superseded push run is a run whose answer
+      # the next commit already carries. A pull request run is never cancelled.
       group: hygiene-coverage-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
