@@ -35,6 +35,9 @@ jobs:
           node-version: '20'
 
       - name: Build the installer on the machine that will install it
+        # pwsh, said on the step as well as in the job defaults: this body is PowerShell
+        # from its first line, and the shell-declarations lint read its `$(...)` as bash.
+        shell: pwsh
         working-directory: ferry/desktop
         run: |
           $ErrorActionPreference = 'Stop'
@@ -53,6 +56,9 @@ jobs:
           if ($exe.Length -lt 20MB) { throw "installer is $($exe.Length) bytes, far too small to carry the app" }
 
       - name: Silent install on a machine that never had FERRY
+        # pwsh, said on the step as well as in the job defaults: this body is PowerShell
+        # from its first line, and the shell-declarations lint read its `$(...)` as bash.
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
@@ -113,6 +119,9 @@ jobs:
           "PASS: silent install put ferry.exe and the $wantVer page in $app"
 
       - name: Launch it and ask its own engine what it is
+        # pwsh, said on the step as well as in the job defaults: this body is PowerShell
+        # from its first line, and the shell-declarations lint read its `$(...)` as bash.
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $app = $env:FERRY_APP
@@ -144,6 +153,9 @@ jobs:
           "PASS: the app launched, stayed up, and its engine answered $($info.version) on port $port"
 
       - name: The /D form table - a space in the path, quoted and unquoted
+        # pwsh, said on the step as well as in the job defaults: this body is PowerShell
+        # from its first line, and the shell-declarations lint read its `$(...)` as bash.
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
@@ -194,6 +206,9 @@ jobs:
           "PASS: the quoted form installs where it is told, with a space and without; the unquoted form is shown truncating at the space"
 
       - name: Uninstall, so a later run starts from nothing
+        # pwsh, said on the step as well as in the job defaults: this body is PowerShell
+        # from its first line, and the shell-declarations lint read its `$(...)` as bash.
+        shell: pwsh
         if: always()
         run: |
           $roots = @("$env:LOCALAPPDATA\Programs", $env:TEMP)
