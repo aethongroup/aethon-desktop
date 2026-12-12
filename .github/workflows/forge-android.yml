@@ -150,14 +150,20 @@ jobs:
           import re, sys
           s = open(sys.argv[1]).read()
           got = sorted(re.findall(r'android:name="android\.permission\.([A-Z_]+)"', s))
+          # POST_NOTIFICATIONS was in this list and is not in the manifest any more: the owner's rule,
+          # given on 12 December, is that no program of ours keeps running in the background or appears in
+          # the notification shade, and 725ff4e9 took the permission out of every product that posts
+          # nothing. The list below is the manifest's list, not an older one: a gate that expects a
+          # permission the product deliberately dropped blocks every android cut, which is what it did on
+          # run 48923108998 before this line was fixed.
           want = sorted(['INTERNET','CAMERA','RECORD_AUDIO','ACCESS_FINE_LOCATION',
-                         'ACCESS_COARSE_LOCATION','POST_NOTIFICATIONS','WRITE_EXTERNAL_STORAGE'])
+                         'ACCESS_COARSE_LOCATION','WRITE_EXTERNAL_STORAGE'])
           print('declared:', ', '.join(got))
           missing = [p for p in want if p not in got]
           extra = [p for p in got if p not in want]
           if missing: print('FAIL: missing', ', '.join(missing)); sys.exit(1)
           if extra: print('FAIL: still declared with nothing using it:', ', '.join(extra)); sys.exit(1)
-          print('manifest: the six the web app asks for, plus INTERNET')
+          print('manifest: the five the web app asks for, plus INTERNET')
           PY
           # The wrapper must not answer for a capability the manifest no longer
           # declares: a device-access row that can never be granted is a lie on
