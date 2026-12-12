@@ -278,6 +278,13 @@ jobs:
           p = 'lucid-web/version.json'
           d = json.load(open(p))
           d['commit'] = os.environ['GITHUB_SHA']
+          # When this build was generated. The commit alone cannot be ordered against what is live, so a
+          # deploy that can only compare commits cannot tell a newer tree from an older one; the guard
+          # below compares this stamp with the live site's. One added field, no version bump, nothing the
+          # app reads. Written in the same step as the commit so the two can never disagree.
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d['generated'] = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
           # The id definition is part of the id's identity: two ids derived under different definitions are
           # not a disagreement about the tree, they are an unanswerable question. Recorded here so the live
           # side can be compared at all - tree-drift refuses to call a definition-3 derivation "drift" against
@@ -286,6 +293,18 @@ jobs:
           open(p, 'w').write(json.dumps(d, indent=2) + '\n')
           print('version.json now names commit', d['commit'])
           PY
+
+      # Before the upload: is this build older than what the site is already serving? The guard reads a
+      # build.json in a directory and compares its generated stamp and commit with the live one. LUCID serves
+      # version.json rather than build.json, so the stamped version.json is staged under that name - the two
+      # carry the same fields, and staging it means the guard compares exactly the bytes about to be uploaded
+      # rather than a copy kept somewhere else.
+      - name: Refuse to publish a build older than the one the site serves
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/lucid-incoming
+          cp lucid-web/version.json /tmp/lucid-incoming/build.json
+          node tools/release/refuse-backwards-deploy.mjs /tmp/lucid-incoming --live https://lucid-aethon.pages.dev/version.json
 
       - name: What this deploy is supposed to change
         env:

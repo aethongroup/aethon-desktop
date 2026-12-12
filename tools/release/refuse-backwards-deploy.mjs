@@ -85,7 +85,17 @@ if (live === null) {
 
 const liveWhen = parse(live.generated);
 if (liveWhen === null) {
-  console.error(`REFUSING TO DEPLOY: the live build.json carries no readable "generated" stamp (${JSON.stringify(live.generated)}), so the incoming build cannot be shown to be newer.`);
+  /* A live build that predates this guard carries a commit and no generated stamp. That happens exactly once
+     per project: the deploy that adds the stamp is the first one there is anything to compare. Allowed with a
+     line that says so, and only while the live side can still name its commit - a live build with neither
+     field has nothing to order by and is still refused. Without this, adopting the guard on a site that is
+     already live refuses every deploy until someone hand-publishes one, which is the outage this is meant to
+     prevent. */
+  if (live.commit && live.commit !== 'unknown') {
+    console.log(`deploy guard: BOOTSTRAP - the live build at ${LIVE} carries no generated stamp (it predates this guard) but names commit ${live.commit}, so this deploy establishes the stamp and the next one is compared properly.`);
+    process.exit(0);
+  }
+  console.error(`REFUSING TO DEPLOY: the live build.json carries neither a readable "generated" stamp (${JSON.stringify(live.generated)}) nor a commit, so the incoming build cannot be shown to be newer and there is nothing to order by.`);
   process.exit(1);
 }
 
