@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
-  "bytes": 1297460,
-  "fetched_at": "2026-12-12T18:00:10Z",
-  "fetched_by": "read from the Cloudflare API after run 49006971755 rolled back; the rollback re-deploys the previous script through wrangler, which re-bundles it, so the served bytes after a rollback are not byte-identical to the copy that was live before the deploy",
+  "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+  "bytes": 1372505,
+  "fetched_at": "2026-12-12T22:36:22Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49035220405; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -130,6 +130,12 @@
    "bytes": 1297460,
    "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
    "note": "production after the 17:58 rollback. Measured three times tonight: 1290901 / e3e59e37 before, 1374008 / 85c33b47 uploaded by run 49006971755, 1297460 / d3082643 after the rollback re-bundled the previous script."
+  },
+  {
+   "at": "2026-12-12T22:36:22Z",
+   "bytes": 1372505,
+   "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
+   "note": "recorded at upload time by deploy run 49035220405"
   }
  ]
 }
