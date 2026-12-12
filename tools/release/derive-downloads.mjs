@@ -19,6 +19,24 @@
 //   versions.json                   every product at once
 //
 //
+//
+// THREE RULES THIS FILE IS HELD TO, written here because each one has already been re-derived the hard way:
+//
+//   Parity is reported and never blocks. A product that legitimately carries fewer versions on one platform
+//   is not a broken page - eight of thirteen products were in that shape on 2026-12-12 - and a feed that
+//   refuses to publish until every product is perfectly aligned is a feed that never publishes. The block
+//   belongs to a row whose own asset disagrees with its row, which is what quarantine enforces.
+//
+//   Every guard that counts something prints its own failure. Under `set -e` with `pipefail`, a grep that
+//   matches nothing kills the step before it can say what it found - so a count that can legitimately be
+//   zero carries `|| true` and a test with its own message. Three times on 2026-12-12 a check reported
+//   success or silence for a reason that had nothing to do with what it was checking: a host grep, a focus
+//   read, and a release that had not concluded. All three were "the instrument could not see" dressed as
+//   "the thing is fine".
+//
+//   A run that cannot name the commit it generated from does not write a stamp. Provenance that reads
+//   "unknown" cannot be checked, and an uncheckable stamp is how a day-old build sat in public unnoticed.
+//
 // DO NOT RUN THIS BY HAND AGAINST THE SHARED API QUOTA. Every run reads the releases API, and that
 // quota is one bucket for the whole account: on 2026-12-12 a spent bucket made every queued generation
 // die, three deploys failed with no FAIL line of their own, and the page served a day-old build for an
@@ -449,6 +467,24 @@ if (process.argv.includes('--self-test')) {
     const agree = parityFromRows({ forge: { windows: { version: '1.0.27' }, mac: { version: '1.0.27' }, android: { version: '1.0.27' } } });
     if (agree.count !== 0) failures.push('a product that agrees on one version was reported as drift: ' + JSON.stringify(agree.problems));
   }
+  // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
+  // rather than writing "unknown". An uncheckable stamp is how a day-old build sat in public unnoticed.
+  const stampCases = [
+    [{ fromArg: 'abc123', fromEnv: '', fromGit: '' }, 'abc123', 'the argument wins'],
+    [{ fromArg: '', fromEnv: 'def456', fromGit: 'fff999' }, 'def456', 'the workflow sha wins over git'],
+    [{ fromArg: '', fromEnv: '', fromGit: 'fff999' }, 'fff999', 'git is the last resort'],
+    [{ fromArg: '', fromEnv: '', fromGit: '' }, null, 'nothing anywhere is refused'],
+    [{ fromArg: 'unknown', fromEnv: '', fromGit: '' }, null, '"unknown" is refused, not stamped'],
+  ];
+  for (const [args, want, why] of stampCases) {
+    const got = stampCommit(args);
+    if (got !== want) failures.push(`stampCommit(${JSON.stringify(args)}) returned ${JSON.stringify(got)}, wanted ${JSON.stringify(want)} (${why})`);
+  }
+  // A stamp of spaces is not a stamp: it would be written as a commit and could never be checked.
+  if (stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' }) !== null) {
+    failures.push('a whitespace-only commit was stamped instead of refused: ' + JSON.stringify(stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' })));
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -1406,8 +1442,16 @@ function gitHead() {
     return '';
   }
 }
-const COMMIT = String(arg('commit', process.env.GITHUB_SHA || gitHead())).slice(0, 40);
-if (!COMMIT || COMMIT === 'unknown') {
+/* The commit this generation is stamped with, asked in three places and refused if none answers.
+   Pure so the self-test can drive every ending, including the one that must not pass. */
+function stampCommit({ fromArg, fromEnv, fromGit }) {
+  const v = String(fromArg || fromEnv || fromGit || '').trim().slice(0, 40);
+  if (!v || v === 'unknown') return null;
+  return v;
+}
+
+const COMMIT = stampCommit({ fromArg: arg('commit', ''), fromEnv: process.env.GITHUB_SHA || '', fromGit: gitHead() });
+if (!COMMIT) {
   console.error('FAIL: this run cannot name the commit it generated from (no --commit, no GITHUB_SHA, and git could not be read here), so /build.json would say "unknown" and no assertion could check what is live. Refusing to write a build stamp nobody can verify.');
   process.exit(1);
 }
