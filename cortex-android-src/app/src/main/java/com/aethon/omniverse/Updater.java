@@ -14,7 +14,6 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 
-import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
 
@@ -36,7 +35,7 @@ import java.net.URL;
  *
  * The reference for the mechanics is Nur's Updater: ask the router for one row for this product and
  * platform, compare it with the installed version, download with DownloadManager, hand the APK to the
- * system installer through a FileProvider, and keep the yes if the person has to leave to allow
+ * system installer through the download provider's own content URI, and keep the yes if the person has to leave to allow
  * installs. Three outcomes and no fourth: it found a newer release, it found none, or it could not
  * measure - and "could not measure" is said as itself rather than as "up to date", because an updater
  * that reports current because its read failed is worse than one that says nothing.
@@ -58,6 +57,9 @@ final class Updater {
     // The download the person already said yes to, waiting for something outside the app: the
     // "install unknown apps" switch, or the app being in front again.
     private static File pendingApk = null;
+    // The content URI DownloadManager hands out for the file it wrote. It is the installer's route to
+    // the APK: no FileProvider, no androidx dependency, and no file:// path that Android 7+ refuses.
+    private static Uri pendingUri = null;
 
     private Updater() {
     }
@@ -74,10 +76,12 @@ final class Updater {
     static void resumePending(final Activity act) {
         if (pendingApk == null || act == null || act.isFinishing()) return;
         File apk = pendingApk;
-        if (apk.exists() && apk.length() > 0 && canInstall(act)) {
+        Uri uri = pendingUri;
+        if (apk.exists() && apk.length() > 0 && uri != null && canInstall(act)) {
             pendingApk = null;
+            pendingUri = null;
             Log.i(TAG, "update resuming: handing " + apk.getName() + " to the installer");
-            install(act, apk);
+            install(act, uri, apk);
         }
     }
 
@@ -197,6 +201,7 @@ final class Updater {
             return;
         }
         downloading = true;
+        final DownloadManager manager = dm;
         final Handler ui = new Handler(Looper.getMainLooper());
         BroadcastReceiver done = new BroadcastReceiver() {
             @Override
@@ -214,16 +219,28 @@ final class Updater {
                     sink.send("{\"ok\":false,\"reason\":\"empty\"}");
                     return;
                 }
+                // The download provider owns the file; its content URI is what the installer can read.
+                Uri uri = null;
+                try {
+                    uri = manager.getUriForDownloadedFile(id);
+                } catch (Throwable t) {
+                    Log.i(TAG, "no content uri for the download: " + t);
+                }
+                if (uri == null) {
+                    sink.send("{\"ok\":false,\"reason\":\"uri\"}");
+                    return;
+                }
                 // Android 10+ will not start the installer from an app that is not in front, and the
                 // installer is an activity: started from the background it simply never appears. Keep
                 // the file and finish on the next resume.
                 if (!inFront) {
                     Log.i(TAG, "update downloaded while the app is behind: installer waits for resume");
                     pendingApk = apk;
+                    pendingUri = uri;
                     sink.send("{\"ok\":true}");
                     return;
                 }
-                install(act, apk);
+                install(act, uri, apk);
                 sink.send("{\"ok\":true}");
             }
         };
@@ -243,9 +260,10 @@ final class Updater {
                 || act.getPackageManager().canRequestPackageInstalls();
     }
 
-    private static void install(Activity act, File apk) {
+    private static void install(Activity act, Uri uri, File apk) {
         if (!canInstall(act)) {
             pendingApk = apk;
+            pendingUri = uri;
             Log.i(TAG, "update blocked: install-unknown-apps is off, kept " + apk.getName());
             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + act.getPackageName()));
@@ -253,7 +271,6 @@ final class Updater {
             act.startActivity(settings);
             return;
         }
-        Uri uri = FileProvider.getUriForFile(act, act.getPackageName() + ".fileprovider", apk);
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(uri, "application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);

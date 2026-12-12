@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The only directory the updater shares: the app's own external files Download directory, where
-     DownloadManager writes the APK it fetched. Nothing else is exposed, and nothing here is public. -->
-<paths>
-    <external-files-path name="downloads" path="Download/" />
-</paths>
