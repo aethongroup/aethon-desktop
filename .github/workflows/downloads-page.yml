@@ -640,6 +640,7 @@ jobs:
           set -euo pipefail
           WORKER=${{ vars.DL_WORKER_HOST }}
           mkdir -p downloads/kit
+          unmeasured=""
           for spec in \
             "setup-kit-v2/kit.tgz" \
             "setup-kit-v4/kit-v4.tgz" \
@@ -654,16 +655,33 @@ jobs:
             # hash, which is the guarantee the mirror exists for. A 404, an HTML error page or a
             # truncated file still stops the step, named by its final code.
             code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$WORKER/gh/aethongroup/aethon-desktop/$spec") || code=000
-            if [ "$code" != "200" ]; then
-              echo "FAIL: $spec ended at HTTP $code after following the worker's redirect, so it was not mirrored"
-              head -c 300 /tmp/kit.bin || true
-              exit 1
-            fi
+            # A throttle is not a verdict about the file. On 2026-12-12 the account's Workers daily
+            # quota was spent and the router answered 429; this step read that as "it was not mirrored",
+            # a sentence about the file when the truth was a sentence about the account. The two answers
+            # are kept apart: a 4xx that names the file is a FAIL, and a throttle or an edge error is
+            # COULD-NOT-RUN, which exits 3 and claims nothing about the file.
+            case "$code" in
+              200) ;;
+              408|425|429|500|502|503|504|520|521|522|523|524|000)
+                echo "COULD-NOT-RUN: $spec ended at HTTP $code after following the worker's redirect. That names the router or the account, not the file, so this run does not claim the file is wrong or missing."
+                head -c 200 /tmp/kit.bin || true
+                unmeasured="$unmeasured $spec($code)"
+                continue ;;
+              *)
+                echo "FAIL: $spec ended at HTTP $code after following the worker's redirect, so it was not mirrored"
+                head -c 300 /tmp/kit.bin || true
+                exit 1 ;;
+            esac
             sha=$(sha256sum /tmp/kit.bin | cut -d' ' -f1)
             mkdir -p "downloads/kit/$sha"
             cp /tmp/kit.bin "downloads/kit/$sha/$name"
             echo "kit: $name $(stat -c%s /tmp/kit.bin) bytes sha256 $sha -> https://datum-dl.pages.dev/kit/$sha/$name"
           done
+          if [ -n "$unmeasured" ]; then
+            echo "COULD-NOT-RUN: these kit files were not measured and not mirrored:$unmeasured"
+            echo "This is a run that could not look, not a run that found them wrong. Nothing downstream may read it as a pass."
+            exit 3
+          fi
 
       - name: No page in the downloads tree is an empty file, before any of it is uploaded
         if: ${{ inputs.skip_deploy != 'true' }}
