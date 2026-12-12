@@ -35,13 +35,6 @@
      "reason": "CORTEX runs on its own site. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex/web",
      "route_error": "not_available"
-    },
-    "android": {
-     "status": "not_published",
-     "code": "withdrawn",
-     "kind": "product_decision",
-     "reason": "Withdrawn on 2026-12-12: the Android builds 5.16.21 and 5.16.22 were taken down because their splash sat flat for eight seconds after the page said it had painted. The row returns when a build that exists carries it; until then there is no CORTEX Android download rather than a button that answers 404.",
-     "reason_source": "withdrawn by the owner; the releases were deleted and the git tags left behind"
     }
    }
   },
