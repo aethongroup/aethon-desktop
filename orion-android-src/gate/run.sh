@@ -1441,14 +1441,20 @@ while [ "$PERF_PAGE_WAIT" -lt 75 ]; do
   sleep 3
   PERF_PAGE_WAIT=$((PERF_PAGE_WAIT + 3))
 done
+# bridges.py prints how long the app took to appear before its reading, and on 48957909132 that chatter was taken
+# for the reading: the row refused its own probe as "not JSON" and measured nothing. The object is the last line.
+PAGE=$(printf '%s\n' "$PAGE" | grep -m1 '^{.*}$' || true)
 # The wrapper's probe line is evidence, quoted as what it is: the wrapper asking its own bridge from inside the
-# page, on the wrapper's timer. It is not the subject, and a row cannot fail for it.
+# page, on the wrapper's timer. It is not the subject, and a row cannot fail for it. Read after the panel watch,
+# because the wrapper asks at 5000 ms and the wrapper's own reading lands at 3000 ms.
+PERF_LOG=$(adb logcat -d 2>/dev/null || true)
 PROBE_LINE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
 echo "  the wrapper's own probe (MainActivity.java:660, the wrapper's timer, not the page's): ${PROBE_LINE:-none}"
 echo "  the page's panel after ${PERF_PAGE_WAIT}s: $(printf '%s' "${PAGE:-no answer}" | cut -c1-320)"
 printf '%s\n' "$WRAP" > ev/perf-wrapper.txt
 printf '%s\n' "$PAGE" > ev/perf-page.txt
-python3 - "$WRAP" "$PAGE" <<'PYPERF'
+PERF_RC=0
+PERF_OUT=$(python3 - "$WRAP" "$PAGE" <<'PYPERF'
 import json, sys
 wrap = sys.argv[1]
 page = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -1523,7 +1529,19 @@ if not isinstance(pc.get("logical_total"), int) or pc["logical_total"] < 1:
 print("  the page's own panel reached the bridge and read the same object (logical_total=%d, %d cpufreq policies, %d thermal zones)"
       % (pc["logical_total"], (pg.get("data") or {}).get("policies") or 0, (pg.get("data") or {}).get("thermal") or 0))
 PYPERF
-echo "  PASS: every row the Performance panel draws has a real source on this device, or a stated reason it does not"
+) || PERF_RC=$?
+printf '%s\n' "$PERF_OUT"
+# The row's status is read here, not acted on by the shell: on 48957909132 this heredoc exited 3 and `set -e`
+# ended the run on it, so the bars row and the full-launcher row behind it never ran. A could-not-run is a row's
+# answer and the gate carries on to the rows that can still be measured.
+if [ "$PERF_RC" -eq 3 ]; then
+  echo "  NOT MEASURED: the performance row could not be measured (the COULD-NOT-RUN line above says why)"
+  NM=1
+elif [ "$PERF_RC" -ne 0 ]; then
+  verdict_fail "the performance row failed on the app; its own sentence is the line above"
+else
+  echo "  PASS: every row the Performance panel draws has a real source on this device, or a stated reason it does not"
+fi
 
 # --- the app updates itself, proven before this build publishes -----------------
 # His requirement, 2026-12-07: every update lands inside the app and he never
