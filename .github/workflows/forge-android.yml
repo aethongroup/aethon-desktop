@@ -488,8 +488,11 @@ jobs:
           # download route, and on 12 Dec a dead route made this check say "failed opening zip: Invalid
           # file" about a file that was never an APK - a sentence about a broken product when the pipe was
           # broken. The two facts are different, and the route has its own step after the publish.
-          PREV_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 \
-            --json tagName,publishedAt --jq '[.[] | select(.tagName | startswith("forge-android-v"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
+          # Through the API, paged. gh release list --limit 40 is the newest forty releases in a repository
+          # that carries hundreds, so forge-android-v1.0.38 was not among them and this check said "no
+          # published forge-android release was found" with one sitting there - run 48993980886.
+          PREV_TAG=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | jq -r '[.[][] | select(.tag_name | startswith("forge-android-v")) | select(.draft == false)] | sort_by(.published_at) | reverse | .[0].tag_name // ""')
           test -n "$PREV_TAG" || { echo "FAIL: no published forge-android release was found, so there is no installed app to compare against"; exit 1; }
           echo "baseline release: $PREV_TAG"
           gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base" --clobber \
