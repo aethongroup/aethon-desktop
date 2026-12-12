@@ -397,7 +397,7 @@ jobs:
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
           cat mac/*.dmg.sha256
-          gh release create "$TAG" --repo ${{ github.repository }} --target main --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
+          gh release create "$TAG" --repo ${{ github.repository }} --target main --title "IDENT macOS $WANT" --notes "IDENT for macOS $WANT, Apple silicon and Intel. Built from the tree at this version by .github/workflows/ident-mac-release.yml, the lane that replaces the per-version mac workflow files. It was built and opened on a CI macOS runner, and it has never been run on a real Mac. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own. It is not signed or notarized, so macOS will warn you: right-click the app and choose Open the first time." mac/*.dmg mac/*.dmg.sha256
           echo "--- the release must carry both dmgs and both sha256 files, by name"
           ASSETS=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets -q '.assets[].name')
           echo "$ASSETS"

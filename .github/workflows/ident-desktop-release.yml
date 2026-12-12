@@ -414,7 +414,7 @@ jobs:
             Write-Host "$($c.n): dir=$($c.d) exit=$($p.ExitCode) exe=$exe entry-names-the-folder=$named entries=$where"
             # What Add/Remove Programs will actually show a person, read from the registration rather
             # than from the script that wrote it.
-            foreach ($x in $e) { Write-Host "    Add/Remove: DisplayName='$($x.DisplayName)' DisplayVersion='$($x.DisplayVersion)' Publisher='$($x.Publisher)'"
+            foreach ($x in $e) { Write-Host "    Add/Remove: DisplayName='$($x.DisplayName)' DisplayVersion='$($x.DisplayVersion)' Publisher='$($x.Publisher)'" }
             if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 6 | ForEach-Object { Write-Host "    $_" } }
             if (-not $exe -or -not $named) { $bad++ }
             $un = Join-Path $c.d "Uninstall ${{ matrix.p }}.exe"
@@ -1756,5 +1756,5 @@ jobs:
           # test an install over the last Sentrix build, and a re-run of this workflow needs it to exist.
           for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine."
+          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
 
