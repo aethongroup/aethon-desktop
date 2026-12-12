@@ -539,7 +539,7 @@ jobs:
               "" \
               "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the other CORTEX packages carry; the opening mark is the app's own." \
               "" \
-              "Not device-tested in this run." \
+              "Device-tested before this release was made: the APK was installed on an Android 33 emulator, opened, and asserted - the page signalled its own first painted frame, the opening was removed and the app's own index.html committed, the captured frame had content in it, nothing of the app's appeared in the notification shade while it was backgrounded, no service of its own was registered, and it came back in the same process after leaving and returning. The build cannot publish without that gate passing." \
               > /tmp/notes.md
           else
           printf '%s\n' \
@@ -551,7 +551,7 @@ jobs:
             "" \
             "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the installed app carries; every permission the previous package declares is still declared; the opening mark is the app's own." \
             "" \
-            "Not device-tested in this run. The launch, permission and composer checks run in the device gate, separately from this build." \
+            "Device-tested before this release was made: installed on an Android 33 emulator, opened, and asserted - the page's own first-paint signal, the opening removed, the app's own index.html committed, a frame with content in it, nothing of the app's in the shade while backgrounded, no service of its own, and the same process after leaving and returning. The build cannot publish without that gate passing." \
             > /tmp/notes.md
           fi
           # versionCode derived from the version name and floored per package: a phone compares codes,
