@@ -364,12 +364,19 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
    start and the end, so in Arabic attach and the web toggle sit at the right edge and the slot at the
    left, and the field keeps the language's direction on its own line below. Nothing is pinned. */
 @media (max-width:480px){
-  .composer #attachBtn{order:1}
-  .composer #webChip{order:2}
-  .composer #input{order:3}
-  .composer .send-group{order:4}
   .send-group #micBtn{order:1}
   .send-group #sendBtn{order:2}
   html[dir="rtl"] .composer #input{direction:rtl;text-align:right}
   html[dir="ltr"] .composer #input{direction:ltr;text-align:left}
 }
+
+/* The row's order, at every width and not only on the phone: attach, the web toggle, the field, the slot.
+   Those four values used to live inside the 480px query, so the desktop row kept the document's order -
+   the globe outside the pen - and the same two controls sat in two different orders at two widths of the
+   same app. Button placement is a standing rule across every program now, and a control in two places on
+   two widths is the first thing that rule is about. The values name the start and the end of the row, so
+   they mirror with the document in Arabic without a pin. */
+.composer #attachBtn{order:1}
+.composer #webChip{order:2}
+.composer #input{order:3}
+.composer .send-group{order:4}
