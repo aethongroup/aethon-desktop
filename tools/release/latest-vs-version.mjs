@@ -27,7 +27,11 @@ const arg = (n, d) => {
  * a check reports disagreement everywhere, which is the same failure in the other direction. */
 export function tagFromUrl(url) {
   if (!url) return '';
-  const path = String(url).split('?')[0].split('#')[0];
+  /* The pathname, not the raw string: split on '/' an absolute URL yields the scheme and the host as
+     its first two segments, so a check written against the raw string never sees 'latest' first and
+     reads the product name as a tag. Found by the fixture below, which is why the fixture exists. */
+  let path;
+  try { path = new URL(String(url)).pathname; } catch (e) { path = String(url).split('?')[0].split('#')[0]; }
   const parts = path.split('/').filter(Boolean);
   if (parts.length < 2) return '';
   /* A route that answered without hopping carries no tag, and its second-to-last segment is a product
@@ -40,13 +44,20 @@ export function tagFromUrl(url) {
 /* Rows in, verdicts out, as a function so the self-test drives the same code the live run does. */
 export function compare(rows) {
   return rows.map((r) => {
-    const want = r.tag || '';
+    const live = r.liveTag || r.tag || '';
+    const doc = r.docTag || '';
     const got = r.latest || '';
     let verdict;
-    if (!want) verdict = 'NOT-JUDGED';
+    if (!live) verdict = 'NOT-JUDGED';
     else if (!got) verdict = 'NOT-MEASURED';
-    else verdict = want === got ? 'AGREE' : 'DISAGREE';
-    return { ...r, verdict };
+    else verdict = live === got ? 'AGREE' : 'DISAGREE';
+    /* The document is the thing an installed app compares itself against, so a document row older
+       than the router's own answer is not a stale page: it tells every install of that product that it
+       is current while a newer build is published, and it says so silently. Measured 2026-12-12:
+       versions.json generated 12:29:33 still named orion 0.5.3 at 14:45 while the router answered 0.5.4. */
+    let docVerdict = 'DOC-AGREE';
+    if (live && doc && doc !== live) docVerdict = 'DOC-BEHIND';
+    return { ...r, verdict, docVerdict };
   });
 }
 
@@ -73,6 +84,11 @@ function selfTest() {
   ok(r[0].verdict === 'NOT-JUDGED', 'a row that names no tag is not judged, rather than counted as agreement');
   r = compare([{ product: 'eon', os: 'mac', tag: 't1', latest: '' }]);
   ok(r[0].verdict === 'NOT-MEASURED', 'a route that could not be read is not measured, rather than a disagreement');
+  r = compare([{ product: 'orion', os: 'windows', docTag: 'orion-desktop-v0.5.3', liveTag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.3' }]);
+  ok(r[0].docVerdict === 'DOC-BEHIND', 'a document row older than the router is reported as behind, on its own line');
+  ok(r[0].verdict === 'DISAGREE', 'and the /latest verdict is still judged against the router, not the document');
+  r = compare([{ product: 'orion', os: 'windows', docTag: 'orion-desktop-v0.5.4', liveTag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.4' }]);
+  ok(r[0].docVerdict === 'DOC-AGREE', 'a document row equal to the router agrees');
 
   console.log(`\nself-test: ${n} checks passed, and every verdict this report can print is reachable from a fixture`);
 }
@@ -120,7 +136,7 @@ for (const row of rows) {
   const version = await getJson(`${BASE}/version/${row.product}/${row.os}`);
   const want = version.error ? '' : String(version.tag || '');
   const loc = await headLocation(`${BASE}/latest/${row.product}/${row.os}`);
-  out.push({ product: row.product, os: row.os, tag: want || row.tag, latest: tagFromUrl(loc), location: loc });
+  out.push({ product: row.product, os: row.os, docTag: row.tag, liveTag: want, latest: tagFromUrl(loc), location: loc });
 }
 
 const verdicts = compare(out);
@@ -131,9 +147,13 @@ for (const v of verdicts) {
   if (v.verdict !== 'NOT-MEASURED') measured++;
   if (v.verdict === 'DISAGREE') disagree++;
   const tail = v.verdict === 'DISAGREE' ? `  /latest -> ${v.location}` : '';
-  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} version=${v.tag || '-'} latest=${v.latest || '-'}${tail}`);
+  const doc = v.docVerdict === 'DOC-BEHIND' ? `  document=${v.docTag}` : '';
+  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} router=${v.liveTag || '-'} latest=${v.latest || '-'}${doc}${tail}`);
 }
+const docBehind = verdicts.filter((v) => v.docVerdict === 'DOC-BEHIND');
 console.log(`\n${verdicts.length - disagree - verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} agree, ${disagree} disagree, ${verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} not measured`);
+console.log(`document rows behind the router: ${docBehind.length}${docBehind.length ? ' - ' + docBehind.map((v) => `${v.product}/${v.os} document=${v.docTag} router=${v.liveTag}`).join(', ') : ''}`);
+console.log(`generation age: the document was generated ${doc.generated || 'unknown'} and says staleAfter ${doc.staleAfter || 'unknown'}`);
 
 if (measured === 0) {
   console.error('COULD-NOT-RUN: not one row could be measured, so this report says nothing about the routes.');
