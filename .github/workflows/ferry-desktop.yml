@@ -1,0 +1,96 @@
+name: FERRY desktop
+
+# FERRY's desktop caller. The work is in desktop-release.yml; this names the product's facts.
+#
+# Unlike EON, Nur and Al-Hayat, FERRY does not wrap a live site: it runs a server on the phone and
+# serves its own page to whatever device joins. So the package carries the page, copied from the
+# committed tree by ferry/tools/release/fetch-page.py, and the copy is proved byte for byte before
+# anything is built. There is no site argument to get wrong and no live shell that can move under a
+# build.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version the desktop app carries. Empty reads ferry/VERSION-ORDER.'
+        required: false
+        default: ''
+        type: string
+      publish:
+        description: 'Publish when every platform has published its assets'
+        required: false
+        default: 'true'
+        type: string
+      platforms:
+        description: 'Build all legs, finish one missing leg, or use none to finalize without building'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - mac
+          - none
+      allow_missing:
+        description: 'The one platform that may be absent, or empty. Only mac.'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'What the release note says about macOS.'
+        required: false
+        default: 'The macOS build is unsigned and has not been verified on Apple hardware.'
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version, and the page this package will carry
+        run: |
+          set -e
+          test -f ferry/VERSION-ORDER || { echo "FAIL: no ferry/VERSION-ORDER, so this release has no ordered version"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product ferry --family ferry --file ferry/VERSION-ORDER)
+          echo "$OUT"
+          FILE_VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          if [ -n "${{ inputs.version }}" ] && [ "${{ inputs.version }}" != "$FILE_VERSION" ]; then
+            echo "FAIL: this dispatch says ${{ inputs.version }} but ferry/VERSION-ORDER says $FILE_VERSION. The file is the order."
+            exit 1
+          fi
+          test -f ferry/page/index.html || { echo "FAIL: ferry/page/index.html is missing, so the package would carry no page"; exit 1; }
+          python3 ferry/tools/release/fetch-page.py "" "$RUNNER_TEMP/page-check"
+          echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
+
+  release:
+    needs: guard
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit
+    with:
+      product: FERRY
+      slug: ferry
+      app_id: com.datum.ferry
+      # FERRY fetches nothing: its page is in this tree. The empty site is deliberate and the
+      # fetcher ignores it; the shared workflow only probes a site when a fetch fails.
+      site: ''
+      tag: ferry-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      version_order_file: ferry/VERSION-ORDER
+      version_order_family: ferry
+      icon: ferry/desktop/build/icon.png
+      fetcher: ferry/tools/release/fetch-page.py
+      background: '#071018'
+      publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}
+      allow_missing: ${{ inputs.allow_missing }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      others_phrase: Android and Linux
