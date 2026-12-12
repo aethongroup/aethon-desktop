@@ -309,5 +309,6 @@ window.LUCIDTR["ht-HT"] = {
  "The preview did not open.": "Aperçu a pa t louvri.",
  "Mini games": "Mini jwèt",
  "Small offline games that run inside the app.": "Ti jwèt offline ki kouri andedan app a.",
- "The preview did not open. Try again.": "Aperçu a pa t louvri. Eseye ankò."
+ "The preview did not open. Try again.": "Aperçu a pa t louvri. Eseye ankò.",
+ "Could not check for updates.": "Pa ka tcheke pou mete ajou."
 };

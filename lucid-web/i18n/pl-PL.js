@@ -311,5 +311,6 @@ window.LUCIDTR["pl-PL"] = {
  "The preview did not open.": "Podgląd się nie otworzył.",
  "Mini games": "Minigry",
  "Small offline games that run inside the app.": "Małe gry offline działające w aplikacji.",
- "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie."
+ "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie.",
+ "Could not check for updates.": "Nie mogę sprawdzić aktualizacji."
 };

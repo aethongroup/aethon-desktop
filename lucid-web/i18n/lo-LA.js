@@ -309,5 +309,6 @@ window.LUCIDTR["lo-LA"] = {
  "The preview did not open.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ.",
  "Mini games": "ເກມຂະໜາດນ້ອຍ",
  "Small offline games that run inside the app.": "ເກມອອບໄລນ໌ຂະໜາດນ້ອຍທີ່ແລ່ນພາຍໃນແອັບ.",
- "The preview did not open. Try again.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ. ລອງອີກຄັ້ງ."
+ "The preview did not open. Try again.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ. ລອງອີກຄັ້ງ.",
+ "Could not check for updates.": "ບໍ່ສາມາດຊອກຫາການປັບປຸງ."
 };

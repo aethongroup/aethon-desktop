@@ -308,5 +308,6 @@ window.LUCIDTR["pt-BR"] = {
  "The preview did not open.": "A pré-visualização não abriu.",
  "Mini games": "Minijogos",
  "Small offline games that run inside the app.": "Pequenos jogos offline que rodam dentro do aplicativo.",
- "The preview did not open. Try again.": "A visualização não abriu. Tente novamente."
+ "The preview did not open. Try again.": "A visualização não abriu. Tente novamente.",
+ "Could not check for updates.": "Não consegui verificar as atualizações."
 };

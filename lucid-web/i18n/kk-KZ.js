@@ -331,5 +331,6 @@ window.LUCIDTR["kk-KZ"] = {
  "Restored — reloading": "Қалпына келтірілді — қайта жүктелуде",
  "Save audio": "Аудионы сақтау",
  "Saved to codes": "Кодтарға сақталды",
- "code": "код"
+ "code": "код",
+ "Could not check for updates.": "Ауызша қарым-қатынас дағдысы"
 };

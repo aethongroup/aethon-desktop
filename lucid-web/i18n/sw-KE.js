@@ -306,5 +306,6 @@ window.LUCIDTR["sw-KE"] = {
  "The preview did not open.": "Onyesho la kuchungulia halikufunguliwa.",
  "Mini games": "Michezo ndogo",
  "Small offline games that run inside the app.": "Michezo midogo ya nje ya mtandao inayoendeshwa ndani ya programu.",
- "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena."
+ "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena.",
+ "Could not check for updates.": "Sikuweza kuangalia kwa ajili ya updates."
 };

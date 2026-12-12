@@ -330,5 +330,6 @@ window.LUCIDTR["af-ZA"] = {
  "Restored — reloading": "Herstel — besig om te laai",
  "Save audio": "Stoor klank",
  "Saved to codes": "Gestoor na kodes",
- "code": "kode"
+ "code": "kode",
+ "Could not check for updates.": "Ek kon nie vir updates kyk nie."
 };

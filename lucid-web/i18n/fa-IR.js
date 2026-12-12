@@ -333,5 +333,6 @@ window.LUCIDTR["fa-IR"] = {
  "Restored — reloading": "بازیابی شد — در حال بارگیری مجدد",
  "Save audio": "ذخیره صدا",
  "Saved to codes": "ذخیره‌شده در کدها",
- "code": "code"
+ "code": "code",
+ "Could not check for updates.": "نمی توانم به دنبال روز رسانی باشم."
 };

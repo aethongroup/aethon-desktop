@@ -309,5 +309,6 @@ window.LUCIDTR["ml-IN"] = {
  "The preview did not open.": "പ്രിവ്യൂ തുറന്നില്ല.",
  "Mini games": "മിനി ഗെയിമുകൾ",
  "Small offline games that run inside the app.": "ആപ്പിനുള്ളിൽ പ്രവർത്തിക്കുന്ന ചെറിയ ഓഫ്‌ലൈൻ ഗെയിമുകൾ.",
- "The preview did not open. Try again.": "പ്രിവ്യൂ തുറന്നില്ല. വീണ്ടും ശ്രമിക്കുക."
+ "The preview did not open. Try again.": "പ്രിവ്യൂ തുറന്നില്ല. വീണ്ടും ശ്രമിക്കുക.",
+ "Could not check for updates.": "update പരിശോധിക്കാന് കഴിയില്ല."
 };

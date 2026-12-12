@@ -309,5 +309,6 @@ window.LUCIDTR["mk-MK"] = {
  "The preview did not open.": "Прегледот не се отвори.",
  "Mini games": "Мини игри",
  "Small offline games that run inside the app.": "Мали офлајн игри што работат во апликацијата.",
- "The preview did not open. Try again.": "Прегледот не се отвори. Обидете се повторно."
+ "The preview did not open. Try again.": "Прегледот не се отвори. Обидете се повторно.",
+ "Could not check for updates.": "Не можев да проверам за ажурирања."
 };

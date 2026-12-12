@@ -306,5 +306,6 @@ window.LUCIDTR["so-SO"] = {
  "The preview did not open.": "Aragtidu ma furmin",
  "Mini games": "Ciyaaraha yaryar",
  "Small offline games that run inside the app.": "Ciyaaraha qadla'aanta yar ee ka dhex shaqeeya abka",
- "The preview did not open. Try again.": "Aragtidu ma furmin Isku day mar kale"
+ "The preview did not open. Try again.": "Aragtidu ma furmin Isku day mar kale",
+ "Could not check for updates.": "Ma waxaad ka heli kartaa updates."
 };

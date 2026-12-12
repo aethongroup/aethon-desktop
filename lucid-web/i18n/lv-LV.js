@@ -309,5 +309,6 @@ window.LUCIDTR["lv-LV"] = {
  "The preview did not open.": "Priekšskatījums netika atvērts.",
  "Mini games": "Mini spēles",
  "Small offline games that run inside the app.": "Mazas bezsaistes spēles, kas darbojas lietotnē.",
- "The preview did not open. Try again.": "Priekšskatījums netika atvērts. Mēģiniet vēlreiz."
+ "The preview did not open. Try again.": "Priekšskatījums netika atvērts. Mēģiniet vēlreiz.",
+ "Could not check for updates.": "Es nevarēju pārbaudīt atjauninājumus."
 };

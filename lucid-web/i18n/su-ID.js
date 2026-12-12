@@ -306,5 +306,6 @@ window.LUCIDTR["su-ID"] = {
  "The preview did not open.": "Sawangan teu dibuka.",
  "Mini games": "Mini kaulinan",
  "Small offline games that run inside the app.": "Kaulinan offline leutik anu ngajalankeun di jero aplikasi.",
- "The preview did not open. Try again.": "Sawangan teu dibuka. Cobian deui."
+ "The preview did not open. Try again.": "Sawangan teu dibuka. Cobian deui.",
+ "Could not check for updates.": "Anjeun teu bisa nempo updates."
 };

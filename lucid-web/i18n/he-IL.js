@@ -330,5 +330,6 @@ window.LUCIDTR["he-IL"] = {
  "Restored — reloading": "שוחזר — טוען מחדש",
  "Save audio": "שמור אודיו",
  "Saved to codes": "נשמר בקודים",
- "code": "קוד"
+ "code": "קוד",
+ "Could not check for updates.": "לא יכולתי לבדוק את העדכונים."
 };

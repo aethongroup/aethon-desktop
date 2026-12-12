@@ -309,5 +309,6 @@ window.LUCIDTR["lb-LU"] = {
  "The preview did not open.": "D'Virschau ass net opgemaach.",
  "Mini games": "Mini Spiller",
  "Small offline games that run inside the app.": "Kleng offline Spiller déi an der App lafen.",
- "The preview did not open. Try again.": "D'Virschau ass net opgemaach. Probéiert nach eng Kéier."
+ "The preview did not open. Try again.": "D'Virschau ass net opgemaach. Probéiert nach eng Kéier.",
+ "Could not check for updates.": "Mir konnten net fir Updates kontrolléieren."
 };

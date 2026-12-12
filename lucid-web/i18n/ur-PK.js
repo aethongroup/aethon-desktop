@@ -307,5 +307,6 @@ window.LUCIDTR['ur-PK'] = {
  "The preview did not open.": "پیش نظارہ نہیں کھلا۔",
  "Mini games": "چھوٹے کھیل",
  "Small offline games that run inside the app.": "چھوٹے آف لائن گیمز جو ایپ کے اندر چلتے ہیں۔",
- "The preview did not open. Try again.": "پیش نظارہ نہیں کھلا۔ دوبارہ کوشش کریں۔"
+ "The preview did not open. Try again.": "پیش نظارہ نہیں کھلا۔ دوبارہ کوشش کریں۔",
+ "Could not check for updates.": "اپ ڈیٹس کے لئے چیک نہیں کیا جا سکتا."
 };

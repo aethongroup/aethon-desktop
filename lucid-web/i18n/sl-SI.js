@@ -306,5 +306,6 @@ window.LUCIDTR["sl-SI"] = {
  "The preview did not open.": "Predogled se ni odprl.",
  "Mini games": "Mini igre",
  "Small offline games that run inside the app.": "Majhne igre brez povezave, ki se izvajajo v aplikaciji.",
- "The preview did not open. Try again.": "Predogled se ni odprl. poskusi ponovno"
+ "The preview did not open. Try again.": "Predogled se ni odprl. poskusi ponovno",
+ "Could not check for updates.": "Ne morem preveriti za posodobitve."
 };

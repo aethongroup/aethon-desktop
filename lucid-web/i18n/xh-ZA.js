@@ -306,5 +306,6 @@ window.LUCIDTR["xh-ZA"] = {
  "The preview did not open.": "Umboniso awuvulekanga.",
  "Mini games": "Imidlalo encinci",
  "Small offline games that run inside the app.": "Imidlalo emincinci engaxhunyiwe kwi-intanethi eqhuba ngaphakathi kwi-app.",
- "The preview did not open. Try again.": "Umboniso awuvulekanga. Zama kwakhona."
+ "The preview did not open. Try again.": "Umboniso awuvulekanga. Zama kwakhona.",
+ "Could not check for updates.": "Ngaba awukwazi ukuyifaka ukuhlaziywa."
 };

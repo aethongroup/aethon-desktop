@@ -330,5 +330,6 @@ window.LUCIDTR["es-ES"] = {
  "Save audio": "Guardar audio",
  "Saved to codes": "Guardado en códigos",
  "code": "código",
- "{n} chats": "{n} chats"
+ "{n} chats": "{n} chats",
+ "Could not check for updates.": "No puedo comprobar las actualizaciones."
 };

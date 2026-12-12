@@ -331,5 +331,6 @@ window.LUCIDTR["et-EE"] = {
  "Restored — reloading": "Taastatud — laaditakse uuesti",
  "Save audio": "Salvesta heli",
  "Saved to codes": "Salvestatud koodidesse",
- "code": "code"
+ "code": "code",
+ "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida."
 };

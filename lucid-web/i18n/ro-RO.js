@@ -309,5 +309,6 @@ window.LUCIDTR["ro-RO"] = {
  "The preview did not open.": "Previzualizarea nu s-a deschis.",
  "Mini games": "Mini-jocuri",
  "Small offline games that run inside the app.": "Jocuri mici offline care rulează în interiorul aplicației.",
- "The preview did not open. Try again.": "Previzualizarea nu s-a deschis. Încearcă din nou."
+ "The preview did not open. Try again.": "Previzualizarea nu s-a deschis. Încearcă din nou.",
+ "Could not check for updates.": "Nu am putut verifica pentru actualizări."
 };

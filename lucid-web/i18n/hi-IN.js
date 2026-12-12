@@ -333,5 +333,6 @@ window.LUCIDTR["hi-IN"] = {
  "Restored — reloading": "पुनर्स्थापित किया गया — पुनः लोड हो रहा है",
  "Save audio": "ऑडियो बचाएं",
  "Saved to codes": "कोड में सहेजा गया",
- "code": "कोड"
+ "code": "कोड",
+ "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।"
 };

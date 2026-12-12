@@ -331,5 +331,6 @@ window.LUCIDTR["ha-NG"] = {
  "Restored — reloading": "An dawo da shi — ana sake lodawa",
  "Save audio": "Ajiye sauti",
  "Saved to codes": "An ajiye a lambobi",
- "code": "lamba"
+ "code": "lamba",
+ "Could not check for updates.": "Za ka iya duba update."
 };

@@ -140,6 +140,10 @@ for (const f of files) {
   const code = f.slice(0, -(EXT.length + 1));
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
+  /* Arabic is hand-written, never machine. A fill that walks a locale list will include ar, ar-EG and
+     ar-SA unless it is stopped, and on 2026-12-12 one did: a machine sentence replaced the register the
+     Arabic is written in. The refusal is here rather than in a list a caller maintains. */
+  if (/^ar(-|$)/i.test(code)) { console.log('skip   ' + code + ': Arabic is hand-written, never machine'); continue; }
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
   if (!p) { console.log('skip   ' + code + ': no locale table in this file'); continue; }
   /* --repair-names looks at what is already written: a key whose value lost a name has to be

@@ -328,5 +328,6 @@ window.LUCIDTR["bn-BD"] = {
  "Restored — reloading": "পুনরুদ্ধার করা হয়েছে — পুনরায় লোড হচ্ছে",
  "Save audio": "অডিও সংরক্ষণ করুন",
  "Saved to codes": "কোডে সংরক্ষিত",
- "code": "কোড"
+ "code": "কোড",
+ "Could not check for updates.": "আপডেট খুঁজে পাওয়া যায়নি।"
 };

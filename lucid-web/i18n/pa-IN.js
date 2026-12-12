@@ -306,5 +306,6 @@ window.LUCIDTR["pa-IN"] = {
  "The preview did not open.": "ਝਲਕ ਨਹੀਂ ਖੁੱਲ੍ਹੀ।",
  "Mini games": "ਮਿੰਨੀ ਗੇਮਾਂ",
  "Small offline games that run inside the app.": "ਛੋਟੀਆਂ ਔਫਲਾਈਨ ਗੇਮਾਂ ਜੋ ਐਪ ਦੇ ਅੰਦਰ ਚਲਦੀਆਂ ਹਨ।",
- "The preview did not open. Try again.": "ਝਲਕ ਨਹੀਂ ਖੁੱਲ੍ਹੀ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ."
+ "The preview did not open. Try again.": "ਝਲਕ ਨਹੀਂ ਖੁੱਲ੍ਹੀ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ.",
+ "Could not check for updates.": "ਅੱਪਡੇਟ ਲਈ ਚੈੱਕ ਨਹੀਂ ਕਰ ਸਕਦੇ."
 };

@@ -331,5 +331,6 @@ window.LUCIDTR["ka-GE"] = {
  "Restored — reloading": "აღდგენილია — იტვირთება",
  "Save audio": "აუდიოს შენახვა",
  "Saved to codes": "შენახულია კოდებში",
- "code": "კოდი"
+ "code": "კოდი",
+ "Could not check for updates.": "ვერ შეამოწმეთ განახლებები."
 };

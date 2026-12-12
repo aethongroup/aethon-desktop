@@ -306,5 +306,6 @@ window.LUCIDTR["ta-IN"] = {
  "The preview did not open.": "முன்னோட்டம் திறக்கப்படவில்லை.",
  "Mini games": "மினி கேம்கள்",
  "Small offline games that run inside the app.": "பயன்பாட்டின் உள்ளே இயங்கும் சிறிய ஆஃப்லைன் கேம்கள்.",
- "The preview did not open. Try again.": "முன்னோட்டம் திறக்கப்படவில்லை. மீண்டும் முயற்சிக்கவும்."
+ "The preview did not open. Try again.": "முன்னோட்டம் திறக்கப்படவில்லை. மீண்டும் முயற்சிக்கவும்.",
+ "Could not check for updates.": "Update பார்க்க முடியவில்லை."
 };

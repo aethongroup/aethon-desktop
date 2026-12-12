@@ -314,5 +314,6 @@ window.LUCIDTR["sv-SE"] = {
  "The preview did not open.": "Förhandsgranskningen öppnades inte.",
  "Mini games": "Minispel",
  "Small offline games that run inside the app.": "Små offlinespel som körs inuti appen.",
- "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen."
+ "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen.",
+ "Could not check for updates.": "Kunde inte kolla uppdateringar."
 };

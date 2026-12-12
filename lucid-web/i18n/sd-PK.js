@@ -307,5 +307,6 @@ window.LUCIDTR['sd-PK'] = {
  "The preview did not open.": "ڏيکاءُ نه کوليو.",
  "Mini games": "ننڍيون رانديون",
  "Small offline games that run inside the app.": "ننڍيون آف لائن رانديون جيڪي ايپ اندر هلن ٿيون.",
- "The preview did not open. Try again.": "ڏيکاءُ نه کوليو. ٻيهر ڪوشش ڪريو."
+ "The preview did not open. Try again.": "ڏيکاءُ نه کوليو. ٻيهر ڪوشش ڪريو.",
+ "Could not check for updates.": "توهان کي update حاصل ڪرڻ جي ضرورت نه آهي."
 };

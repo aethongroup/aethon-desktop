@@ -307,5 +307,6 @@ window.LUCIDTR['uz-UZ'] = {
  "The preview did not open.": "Oldindan ko'rish ochilmadi.",
  "Mini games": "Mini o'yinlar",
  "Small offline games that run inside the app.": "Ilova ichida ishlaydigan kichik oflayn o'yinlar.",
- "The preview did not open. Try again.": "Oldindan ko'rish ochilmadi. Qayta urinib ko'ring."
+ "The preview did not open. Try again.": "Oldindan ko'rish ochilmadi. Qayta urinib ko'ring.",
+ "Could not check for updates.": "O‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z."
 };

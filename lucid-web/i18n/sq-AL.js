@@ -309,5 +309,6 @@ window.LUCIDTR["sq-AL"] = {
  "The preview did not open.": "Pamja paraprake nuk u hap.",
  "Mini games": "Mini lojëra",
  "Small offline games that run inside the app.": "Lojëra të vogla jashtë linje që funksionojnë brenda aplikacionit.",
- "The preview did not open. Try again.": "Pamja paraprake nuk u hap. Provo sërish."
+ "The preview did not open. Try again.": "Pamja paraprake nuk u hap. Provo sërish.",
+ "Could not check for updates.": "Nuk mund të kontrolloni për përditësime."
 };

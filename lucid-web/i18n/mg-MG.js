@@ -309,5 +309,6 @@ window.LUCIDTR["mg-MG"] = {
  "The preview did not open.": "Tsy nisokatra ny tohiny.",
  "Mini games": "Lalao Mini",
  "Small offline games that run inside the app.": "Lalao kely an-tserasera izay mandeha ao anatin'ny fampiharana.",
- "The preview did not open. Try again.": "Tsy nisokatra ny tohiny. Andramo indray mandeha."
+ "The preview did not open. Try again.": "Tsy nisokatra ny tohiny. Andramo indray mandeha.",
+ "Could not check for updates.": "Tsy afaka manamarika ny fanavaozana."
 };

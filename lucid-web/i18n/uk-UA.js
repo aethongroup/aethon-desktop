@@ -311,5 +311,6 @@ window.LUCIDTR["uk-UA"] = {
  "The preview did not open.": "Попередній перегляд не відкрився.",
  "Mini games": "Міні ігри",
  "Small offline games that run inside the app.": "Невеликі офлайн-ігри, які запускаються всередині програми.",
- "The preview did not open. Try again.": "Попередній перегляд не відкрився. Спробуйте знову."
+ "The preview did not open. Try again.": "Попередній перегляд не відкрився. Спробуйте знову.",
+ "Could not check for updates.": "Неможливо перевірити оновлення."
 };

@@ -330,5 +330,6 @@ window.LUCIDTR["az-AZ"] = {
  "Restored — reloading": "Bərpa olundu — yenidən yüklənir",
  "Save audio": "Audionu yadda saxla",
  "Saved to codes": "Kodlara yadda saxlanıldı",
- "code": "kod"
+ "code": "kod",
+ "Could not check for updates.": "Güncellemələrə baxmaq mümkün deyil."
 };

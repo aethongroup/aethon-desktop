@@ -309,5 +309,6 @@ window.LUCIDTR["cy-GB"] = {
  "The preview did not open.": "Ni agorodd y rhagolwg.",
  "Mini games": "Gemau mini",
  "Small offline games that run inside the app.": "Gemau all-lein bach sy'n rhedeg y tu mewn i'r app.",
- "The preview did not open. Try again.": "Ni agorodd y rhagolwg. Ceisiwch eto."
+ "The preview did not open. Try again.": "Ni agorodd y rhagolwg. Ceisiwch eto.",
+ "Could not check for updates.": "Gellir ei gwirio ar gyfer updates."
 };

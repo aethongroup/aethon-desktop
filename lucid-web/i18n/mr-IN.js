@@ -309,5 +309,6 @@ window.LUCIDTR["mr-IN"] = {
  "The preview did not open.": "पूर्वावलोकन उघडले नाही.",
  "Mini games": "मिनी गेम्स",
  "Small offline games that run inside the app.": "ॲपमध्ये चालणारे छोटे ऑफलाइन गेम.",
- "The preview did not open. Try again.": "पूर्वावलोकन उघडले नाही. पुन्हा प्रयत्न करा."
+ "The preview did not open. Try again.": "पूर्वावलोकन उघडले नाही. पुन्हा प्रयत्न करा.",
+ "Could not check for updates.": "update बघू शकत नाही."
 };

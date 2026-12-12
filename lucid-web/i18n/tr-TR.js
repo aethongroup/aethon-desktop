@@ -311,5 +311,6 @@ window.LUCIDTR["tr-TR"] = {
  "The preview did not open.": "Önizleme açılmadı.",
  "Mini games": "Mini oyunlar",
  "Small offline games that run inside the app.": "Uygulamanın içinde çalışan küçük çevrimdışı oyunlar.",
- "The preview did not open. Try again.": "Önizleme açılmadı. Tekrar deneyin."
+ "The preview did not open. Try again.": "Önizleme açılmadı. Tekrar deneyin.",
+ "Could not check for updates.": "Güncellemeleri kontrol edemiyordum."
 };

@@ -306,5 +306,6 @@ window.LUCIDTR["yo-NG"] = {
  "The preview did not open.": "Awotẹlẹ naa ko ṣii.",
  "Mini games": "Awọn ere kekere",
  "Small offline games that run inside the app.": "Awọn ere aisinipo kekere ti o ṣiṣẹ inu ohun elo naa.",
- "The preview did not open. Try again.": "Awotẹlẹ naa ko ṣii. Gbiyanju lẹẹkansi."
+ "The preview did not open. Try again.": "Awotẹlẹ naa ko ṣii. Gbiyanju lẹẹkansi.",
+ "Could not check for updates.": "Ti ko le tẹsiwaju fun awọn imudojuiwọn."
 };

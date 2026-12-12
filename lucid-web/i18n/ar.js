@@ -332,5 +332,6 @@ window.LUCIDTR["ar"] = {
  "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
  "New folder": "مجلد جديد",
  "Folder name": "اسم المجلد",
- "Delete folder": "حذف المجلد"
+ "Delete folder": "حذف المجلد",
+ "Could not check for updates.": "تعذّر التحقق من التحديث."
 };

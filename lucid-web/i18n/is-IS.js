@@ -331,5 +331,6 @@ window.LUCIDTR["is-IS"] = {
  "Restored — reloading": "Endurheimt — endurhleður",
  "Save audio": "Vista hljóð",
  "Saved to codes": "Vistað í kóða",
- "code": "kóði"
+ "code": "kóði",
+ "Could not check for updates.": "Getur ekki athugað uppfærslur."
 };

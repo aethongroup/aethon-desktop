@@ -306,5 +306,6 @@ window.LUCIDTR["am-ET"] = {
  "The preview did not open.": "ቅድመ እይታው አልተከፈተም።",
  "Mini games": "አነስተኛ ጨዋታዎች",
  "Small offline games that run inside the app.": "በመተግበሪያው ውስጥ የሚሰሩ ትናንሽ የመስመር ውጪ ጨዋታዎች።",
- "The preview did not open. Try again.": "ቅድመ እይታው አልተከፈተም። እንደገና ይሞክሩ።"
+ "The preview did not open. Try again.": "ቅድመ እይታው አልተከፈተም። እንደገና ይሞክሩ።",
+ "Could not check for updates.": "update ለማረጋገጥ አይችልም."
 };

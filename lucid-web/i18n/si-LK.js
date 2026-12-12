@@ -306,5 +306,6 @@ window.LUCIDTR["si-LK"] = {
  "The preview did not open.": "පෙරදසුන විවෘත නොවීය.",
  "Mini games": "කුඩා ක්රීඩා",
  "Small offline games that run inside the app.": "යෙදුම තුළ ධාවනය වන කුඩා නොබැඳි ක්‍රීඩා.",
- "The preview did not open. Try again.": "පෙරදසුන විවෘත නොවීය. නැවත උත්සාහ කරන්න."
+ "The preview did not open. Try again.": "පෙරදසුන විවෘත නොවීය. නැවත උත්සාහ කරන්න.",
+ "Could not check for updates.": "යාවත්කාලීන කිරීම් පරීක්ෂා කළ නොහැක."
 };

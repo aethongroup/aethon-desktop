@@ -330,5 +330,6 @@ window.LUCIDTR["de-DE"] = {
  "Save audio": "Audio speichern",
  "Saved to codes": "Unter Codes gespeichert",
  "code": "Code",
- "No saved code yet. In any reply with code, tap “Save code”.": "Noch kein gespeicherter Code. Tippen Sie bei jeder Antwort mit Code auf „Code speichern“."
+ "No saved code yet. In any reply with code, tap “Save code”.": "Noch kein gespeicherter Code. Tippen Sie bei jeder Antwort mit Code auf „Code speichern“.",
+ "Could not check for updates.": "Ich konnte keine Updates überprüfen."
 };

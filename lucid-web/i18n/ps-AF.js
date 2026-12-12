@@ -307,5 +307,6 @@ window.LUCIDTR['ps-AF'] = {
  "The preview did not open.": "مخکتنه خلاص نه شوه.",
  "Mini games": "مینی لوبې",
  "Small offline games that run inside the app.": "کوچني آفلاین لوبې چې د اپلیکیشن دننه چلیږي.",
- "The preview did not open. Try again.": "مخکتنه خلاص نه شوه. بیا هڅه وکړئ."
+ "The preview did not open. Try again.": "مخکتنه خلاص نه شوه. بیا هڅه وکړئ.",
+ "Could not check for updates.": "د اپلوزونو په اړه چمتو نه شي."
 };

@@ -309,5 +309,6 @@ window.LUCIDTR["lt-LT"] = {
  "The preview did not open.": "Peržiūra neatsidarė.",
  "Mini games": "Mini žaidimai",
  "Small offline games that run inside the app.": "Maži žaidimai neprisijungus, veikiantys programoje.",
- "The preview did not open. Try again.": "Peržiūra neatsidarė. Bandykite dar kartą."
+ "The preview did not open. Try again.": "Peržiūra neatsidarė. Bandykite dar kartą.",
+ "Could not check for updates.": "Nepavyko patikrinti atnaujinimų."
 };

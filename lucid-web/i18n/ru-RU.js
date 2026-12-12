@@ -308,5 +308,6 @@ window.LUCIDTR["ru-RU"] = {
  "The preview did not open.": "Предпросмотр не открылся.",
  "Mini games": "Мини игры",
  "Small offline games that run inside the app.": "Небольшие офлайн-игры, которые запускаются внутри приложения.",
- "The preview did not open. Try again.": "Предварительный просмотр не открылся. Попробуйте еще раз."
+ "The preview did not open. Try again.": "Предварительный просмотр не открылся. Попробуйте еще раз.",
+ "Could not check for updates.": "Не смогла проверить обновления."
 };

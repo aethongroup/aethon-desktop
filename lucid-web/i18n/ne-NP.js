@@ -306,5 +306,6 @@ window.LUCIDTR["ne-NP"] = {
  "The preview did not open.": "पूर्वावलोकन खोलिएको छैन।",
  "Mini games": "मिनी खेलहरू",
  "Small offline games that run inside the app.": "एप भित्र चल्ने साना अफलाइन खेलहरू।",
- "The preview did not open. Try again.": "पूर्वावलोकन खोलिएको छैन। पुन: प्रयास गर्नुहोस्।"
+ "The preview did not open. Try again.": "पूर्वावलोकन खोलिएको छैन। पुन: प्रयास गर्नुहोस्।",
+ "Could not check for updates.": "तर अहिले त्यो घर पूरै खाली छ ।"
 };

@@ -309,5 +309,6 @@ window.LUCIDTR["ig-NG"] = {
  "The preview did not open.": "Nhụchalụ emegheghị.",
  "Mini games": "Obere egwuregwu",
  "Small offline games that run inside the app.": "Obere egwuregwu anọghị n'ịntanetị na-agba n'ime ngwa.",
- "The preview did not open. Try again.": "Nhụchalụ emegheghị. Nwaa ọzọ."
+ "The preview did not open. Try again.": "Nhụchalụ emegheghị. Nwaa ọzọ.",
+ "Could not check for updates.": "Ọ dịghị ike ịzụta maka updates."
 };

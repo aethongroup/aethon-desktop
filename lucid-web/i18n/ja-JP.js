@@ -333,5 +333,6 @@ window.LUCIDTR["ja-JP"] = {
  "Save audio": "声を保存",
  "Saved to codes": "コードに保存されました",
  "code": "コード",
- "No saved code yet. In any reply with code, tap “Save code”.": "保存されたコードはまだありません。コードを含む返信では、「コードを保存」をタップしてください。"
+ "No saved code yet. In any reply with code, tap “Save code”.": "保存されたコードはまだありません。コードを含む返信では、「コードを保存」をタップしてください。",
+ "Could not check for updates.": "更新をチェックできませんでした。"
 };

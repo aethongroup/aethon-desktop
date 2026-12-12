@@ -308,5 +308,6 @@ window.LUCIDTR["th-TH"] = {
  "The preview did not open.": "เปิดตัวอย่างไม่ได้",
  "Mini games": "มินิเกม",
  "Small offline games that run inside the app.": "เกมออฟไลน์ขนาดเล็กที่ทำงานภายในแอป",
- "The preview did not open. Try again.": "เปิดตัวอย่างไม่ได้ ลองอีกครั้ง"
+ "The preview did not open. Try again.": "เปิดตัวอย่างไม่ได้ ลองอีกครั้ง",
+ "Could not check for updates.": "ไม่สามารถตรวจสอบการปรับปรุงได้"
 };

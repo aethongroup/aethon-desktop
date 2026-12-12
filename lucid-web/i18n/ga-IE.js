@@ -331,5 +331,6 @@ window.LUCIDTR["ga-IE"] = {
  "Save audio": "Sábháil fuaim",
  "Saved to codes": "Sábháilte chuig cóid",
  "code": "cód",
- "{n} chats": "{n} chats"
+ "{n} chats": "{n} chats",
+ "Could not check for updates.": "13) Cumann Uaimheadóireachta na hÉireann"
 };

@@ -330,5 +330,6 @@ window.LUCIDTR["be-BY"] = {
  "Restored — reloading": "Адноўлена — перазагрузка",
  "Save audio": "Захаваць аўдыя",
  "Saved to codes": "Захавана ў коды",
- "code": "код"
+ "code": "код",
+ "Could not check for updates.": "Не магу паглядзець на апублікаванне."
 };

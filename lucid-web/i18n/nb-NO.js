@@ -309,5 +309,6 @@ window.LUCIDTR["nb-NO"] = {
  "The preview did not open.": "Forhåndsvisningen åpnet ikke.",
  "Mini games": "Minispill",
  "Small offline games that run inside the app.": "Små offline spill som kjører inne i appen.",
- "The preview did not open. Try again.": "Forhåndsvisningen åpnet ikke. Prøv igjen."
+ "The preview did not open. Try again.": "Forhåndsvisningen åpnet ikke. Prøv igjen.",
+ "Could not check for updates.": "Kan ikke sjekke oppdateringer."
 };

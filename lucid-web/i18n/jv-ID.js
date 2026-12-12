@@ -331,5 +331,6 @@ window.LUCIDTR["jv-ID"] = {
  "Restored — reloading": "Dibalekake — ngemot ulang",
  "Save audio": "Simpen audio",
  "Saved to codes": "Disimpen menyang kode",
- "code": "kode"
+ "code": "kode",
+ "Could not check for updates.": "Aku ora bisa nindakake update."
 };

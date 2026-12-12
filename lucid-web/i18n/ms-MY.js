@@ -309,5 +309,6 @@ window.LUCIDTR["ms-MY"] = {
  "The preview did not open.": "Pratonton tidak dibuka.",
  "Mini games": "Permainan mini",
  "Small offline games that run inside the app.": "Permainan luar talian kecil yang berjalan di dalam apl.",
- "The preview did not open. Try again.": "Pratonton tidak dibuka. Cuba lagi."
+ "The preview did not open. Try again.": "Pratonton tidak dibuka. Cuba lagi.",
+ "Could not check for updates.": "Tidak boleh semak untuk kemas kini."
 };

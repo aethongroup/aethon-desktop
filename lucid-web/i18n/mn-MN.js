@@ -309,5 +309,6 @@ window.LUCIDTR["mn-MN"] = {
  "The preview did not open.": "Урьдчилан үзэх хэсэг нээгдээгүй.",
  "Mini games": "Мини тоглоомууд",
  "Small offline games that run inside the app.": "Апп дотор ажилладаг жижиг офлайн тоглоомууд.",
- "The preview did not open. Try again.": "Урьдчилан үзэх хэсэг нээгдээгүй. Дахин оролдоно уу."
+ "The preview did not open. Try again.": "Урьдчилан үзэх хэсэг нээгдээгүй. Дахин оролдоно уу.",
+ "Could not check for updates.": "шинэчлэлт хайж чадахгүй байна."
 };

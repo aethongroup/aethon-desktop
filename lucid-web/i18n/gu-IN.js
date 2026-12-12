@@ -331,5 +331,6 @@ window.LUCIDTR["gu-IN"] = {
  "Save audio": "ઓડિયો સેવ કરો",
  "Saved to codes": "કોડ્સમાં સેવ કર્યું",
  "code": "કોડ",
- "{n} chats": "{n} chats"
+ "{n} chats": "{n} chats",
+ "Could not check for updates.": "કાયદાકીય સુવિધાઓ માટે કાયદાકીય સુવિધાઓ"
 };
