@@ -101,6 +101,22 @@ jobs:
             cp "$GITHUB_WORKSPACE/prism/desk-src/$f" "work/$f"
           done
           cd work
+          # The Windows path's claim, applied here because this path had none: fetch the live page once and
+          # record which site build the package wraps - the page's own build stamp and the sha256 of the
+          # exact bytes - in app/BUILD-STAMP.json. On 2026-12-12 the FORGE mac path shipped a 1.0.39 dmg
+          # carrying the 1.0.38 page and nothing in the run said so; a version number cannot catch that,
+          # and two printed values can. The payload is a snapshot taken when someone made it and nothing in
+          # this repo regenerates it, so the payload alone cannot be trusted to be current.
+          SITE=https://prism-axd.pages.dev
+          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o app/index.html
+          STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' app/index.html | head -1)
+          test -n "$STAMP" || { echo "FAIL: the fetched page carries no <meta name=\"build\"> stamp, so the package cannot say which site build it holds"; exit 1; }
+          PAGE_SHA=$(shasum -a 256 app/index.html | cut -d' ' -f1)
+          PAGE_BYTES=$(wc -c < app/index.html | tr -d ' ')
+          echo "fetch: $SITE -> $PAGE_BYTES byte index.html, shell stamp $STAMP, sha256 $PAGE_SHA"
+          printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$STAMP" "$PAGE_SHA" "$PAGE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > app/BUILD-STAMP.json
+          echo "PRISM_SITE_STAMP=$STAMP" >> "$GITHUB_ENV"
+          echo "PRISM_PAGE_SHA=$PAGE_SHA" >> "$GITHUB_ENV"
           npm install --no-audit --no-fund --loglevel=error
           npm pkg set version="$VERSION"
           # electron-builder 26 crashes in its own publish cleanup ("Cannot read properties of null
@@ -261,6 +277,16 @@ jobs:
           ARM=$(ls *arm64*.dmg | head -1 || true); echo "attaching $ARM"; hdiutil attach "$ARM" -nobrowse -readonly -mountpoint mnt
           APP=$(ls -d mnt/*.app | head -1 || true)
           npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
+          # The claim this workflow now makes: the published app says which site build it wraps, and it says
+          # the same thing the build fetched. A stamp that is absent, or that differs from the one printed
+          # during the build, means the dmg carries a page nobody measured.
+          test -f ext/app/BUILD-STAMP.json || { echo "FAIL: the published app carries no app/BUILD-STAMP.json, so it cannot say which site build it holds"; exit 1; }
+          PKG_STAMP=$(python3 -c "import json;print(json.load(open('ext/app/BUILD-STAMP.json')).get('stamp',''))")
+          PKG_SHA=$(python3 -c "import json;print(json.load(open('ext/app/BUILD-STAMP.json')).get('index_sha256',''))")
+          echo "published app says: site build $PKG_STAMP, index sha256 $PKG_SHA"
+          test "$PKG_STAMP" = "$PRISM_SITE_STAMP" || { echo "FAIL: the published app records site build '$PKG_STAMP' and this run fetched '$PRISM_SITE_STAMP'"; exit 1; }
+          test "$PKG_SHA" = "$PRISM_PAGE_SHA" || { echo "FAIL: the published app records index sha256 '$PKG_SHA' and this run fetched '$PRISM_PAGE_SHA'"; exit 1; }
+          echo "PASS: the published dmg names the site build it wraps, and it is the one this run fetched"
           python3 - <<'PY'
           import hashlib, json, os, sys
           man = json.load(open(os.path.join(os.environ['GITHUB_WORKSPACE'], 'dl', 'prism-payload-manifest.json')))
