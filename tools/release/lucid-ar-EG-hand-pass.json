@@ -1,0 +1,107 @@
+{
+ "why": "The ar-EG cells whose back-translation lost a negation, prepared for a hand pass. Machine Arabic landed in a hand-written pack; these are the twenty values, the English source beside each, and the value I would write. Nothing here is written to a pack: Arabic is hand-written, and a machine sentence that both readers prove is still a machine sentence.",
+ "pack": "ar-EG",
+ "count": 20,
+ "rows": [
+  {
+   "key": "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.",
+   "now": "Lucid بيشتغل لوحده من غير أي إعداد. ده اختياري ومتقدّم: لو عندك مفتاح مزوّد، ضيفه هنا كخطة بديلة. بيفضل على جهازك بس.",
+   "proposed": "LUCID بيشتغل لوحده من غير أي إعداد. ده اختياري ومتقدّم: لو عندك مفتاح مزوّد، ضيفه هنا كخطة بديلة. بيفضل على جهازك بس."
+  },
+  {
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "now": "الخطط: عرض وحدود محلية بس. مفيش مدفوعات متوصّلة.",
+   "proposed": null
+  },
+  {
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "now": "المدفوعات مش متوصّلة. الخطط دي بتحدد حدود استخدام على الجهاز بس. مفيش أي مبلغ بيتخصم.",
+   "proposed": null
+  },
+  {
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "now": "Lucid بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس.",
+   "proposed": "LUCID بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس."
+  },
+  {
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "now": "المزوّد المجاني بيشتغل من غير مفتاح. لو ضفت مفتاح، التوجيه التلقائي بيستخدمه الأول.",
+   "proposed": null
+  },
+  {
+   "key": "No keys. Lucid is running on the free provider.",
+   "now": "مفيش مفاتيح. Lucid شغّال على المزوّد المجاني.",
+   "proposed": "مفيش مفاتيح. LUCID شغّال على المزوّد المجاني."
+  },
+  {
+   "key": "No chat yet",
+   "now": "لسه مفيش محادثة",
+   "proposed": null
+  },
+  {
+   "key": "No browser storage space left",
+   "now": "مفيش مساحة تخزين في المتصفح",
+   "proposed": "مفيش مساحة تخزين فاضلة في المتصفح"
+  },
+  {
+   "key": "Could not save the file",
+   "now": "مقدرتش أحفظ الملف",
+   "proposed": null
+  },
+  {
+   "key": "Could not speak the reply, read the text",
+   "now": "مقدرتش أنطق الرد، اقرا النص",
+   "proposed": null
+  },
+  {
+   "key": "Could not install the update.",
+   "now": "مقدرتش أثبّت التحديث.",
+   "proposed": null
+  },
+  {
+   "key": "Could not check for updates.",
+   "now": "مقدرتش أتأكد من التحديث.",
+   "proposed": null
+  },
+  {
+   "key": "Could not save the audio right now",
+   "now": "مقدرتش أحفظ الصوت دلوقتي",
+   "proposed": null
+  },
+  {
+   "key": "No project",
+   "now": "مفيش مشروع",
+   "proposed": null
+  },
+  {
+   "key": "No provider connected",
+   "now": "مفيش مزوّد متصل",
+   "proposed": null
+  },
+  {
+   "key": "Could not read the project.",
+   "now": "تعذّرت قراءة المشروع.",
+   "proposed": "مقدرتش أقرا المشروع."
+  },
+  {
+   "key": "Could not get the edit: {error}",
+   "now": "تعذّر جلب التعديل: {error}",
+   "proposed": "مقدرتش أجيب التعديل: {error}"
+  },
+  {
+   "key": "Could not save: {error}",
+   "now": "تعذّر الحفظ: {error}",
+   "proposed": "مقدرتش أحفظ: {error}"
+  },
+  {
+   "key": "Could not make the link",
+   "now": "مقدرتش أعمل الرابط",
+   "proposed": null
+  },
+  {
+   "key": "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})",
+   "now": "معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تبعت تاني بعد ثانيتين.\n\nلو المشكلة متكررة: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: {error})",
+   "proposed": "معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تاني بعد ثانيتين.\n\nلو المشكلة بتتكرر: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدّم.\n\n(تفاصيل تقنية: {error})"
+  }
+ ]
+}
