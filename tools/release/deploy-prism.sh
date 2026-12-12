@@ -249,21 +249,10 @@ else
     exit 1
   fi
   echo "== 3b/6 what the deployment answers at /api/health"
-  # Measurements only: the address, its answer, the content-type, and whether wrangler's Functions upload
-  # line appeared in this deploy's own output. It does not say what the answer means - on 2026-12-12 every
-  # deployment on the account answered 404 at this path, including ones that had served it as data an hour
-  # earlier, so "this deployment carries no Functions" would have been the wrong sentence for all of them.
-  PROBE=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$DEPLOYED_AT/api/health" 2>/dev/null || true)
-  PROBE_CODE=${PROBE%% *}
-  PROBE_TYPE=${PROBE#* }
-  [ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
-  UPLOAD_LINE=$(printf '%s\n' "$DEPLOY_OUT" | grep -c 'Uploading Functions bundle' || true)
-  echo "   $DEPLOYED_AT/api/health -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output"
-  if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
-    echo "FAIL: the deployment at $DEPLOYED_AT answered /api/health with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared ${UPLOAD_LINE} time(s) in this deploy's output."
-    echo "      Those are the measurements, not a diagnosis - the address, the answer, and whether the upload line was printed at all."
-    exit 1
-  fi
+  # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
+  # deploy-readback.sh so the four deploy paths cannot drift apart.
+  printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health
 fi
 
 echo "== 4/6 wait for the alias to serve these bytes"

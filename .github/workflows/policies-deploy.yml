@@ -291,13 +291,11 @@ jobs:
           # printed anyway, so a future deploy that starts carrying one says so.
           DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
           test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be read back and every later check here grades the alias instead."; exit 1; }
-          UPLOAD_LINE=$(grep -c 'Uploading Functions bundle' /tmp/deploy.txt || true)
-          echo "   deployment $DEPLOYED_AT; 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output (this tree carries no functions/, so x0 is its normal shape)"
-          for path in / /prism/ /lucid/ /eon/; do
-            code=$(curl -sS -o /tmp/d.html -w '%{http_code}' -H 'Cache-Control: no-cache' --max-time 25 "$DEPLOYED_AT$path" 2>/dev/null || true)
-            echo "   $DEPLOYED_AT$path -> ${code:-no answer}, $(stat -c%s /tmp/d.html 2>/dev/null || echo 0) bytes"
-            test "$code" = "200" || { echo "FAIL: the deployment at $DEPLOYED_AT answered $path with ${code:-no answer}. That is the deployment this run made, not the alias - the alias is graded further down."; exit 1; }
-          done
+          # This project has no functions tree and no _worker.js - datum-policies reports uses_functions
+          # false - so there is no API to ask and its own pages are the thing that must answer. The
+          # verdict lives in deploy-readback.sh so the four deploy paths cannot drift apart.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no \
+            --probe / --probe /prism/ --probe /lucid/ --probe /eon/
 
       - name: Read all four URLs back
         if: ${{ inputs.dry_run != 'true' }}

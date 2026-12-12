@@ -1008,17 +1008,11 @@ jobs:
           # without, which the static probes below cannot.
           DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
           test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be asked what it carries and every later probe here grades the alias instead."; exit 1; }
-          PROBE=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$DEPLOYED_AT/versions/" 2>/dev/null || true)
-          PROBE_CODE=${PROBE%% *}
-          PROBE_TYPE=${PROBE#* }
-          [ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
-          UPLOAD_LINE=$(grep -c 'Uploading Functions bundle' /tmp/deploy.txt || true)
-          echo "   $DEPLOYED_AT/versions/ -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output"
-          if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
-            echo "FAIL: the deployment at $DEPLOYED_AT answered /versions/ with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared ${UPLOAD_LINE} time(s) in this deploy's output."
-            echo "      Those are the measurements, not a diagnosis: the address, its answer, and whether the upload line was printed at all. /versions/ is answered only by _worker.js, so a 404 page there means this deployment has no handler at that path."
-            exit 1
-          fi
+          # /versions/ is answered only by _worker.js - the generated _redirects carries a rule for
+          # /versions and none for the trailing slash - so a 200 there means a Function answered, which
+          # the static probes below cannot tell. The verdict, and the reason it is not folded into one
+          # red, lives in deploy-readback.sh so four deploy paths cannot drift apart.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --probe /versions/
 
       - name: The deployed site answers its API as data, not as the shell page
         # Gated on the deploy having happened, not only on the request to deploy. A run that was
