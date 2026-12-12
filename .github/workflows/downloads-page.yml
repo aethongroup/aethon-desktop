@@ -84,16 +84,20 @@ permissions:
 # no _redirects, and every download route answered 200 with the page). Serialising is enough; none of
 # them needs to cancel another, because each one deploys what the releases say at its own start.
 concurrency:
-  # Per run, on purpose: a shared group does not serialise this workflow, it loses runs. GitHub keeps one
-  # in-progress and one pending run per group, and an arrival cancels the pending one - measured on
-  # 2026-12-10, four runs completed `cancelled` with no job ever assigned, and two back-to-back dispatches
-  # ten seconds apart lost one of the two (48563874460 cancelled, 48563904839 success) with
-  # cancel-in-progress already false. A run must never be recorded as cancelled when nothing cancelled it,
-  # so the queue no longer has the power to stop anything. The ordering that serialising was supposed to
-  # give is stated in the deploy step instead: the newest generation deploys, an older one says so and
-  # exits cleanly.
-  group: datum-dl-feed-${{ github.run_id }}
-  cancel-in-progress: false
+  # Supersede, do not queue. This workflow only reads the release list and writes a page: run N-1 is
+  # obsolete the moment run N is created, because the feed only grows. On 2026-12-12 a release wave
+  # stacked three runs of it and a route the EON lane needed waited behind two that were already
+  # superseded - the newest generation was the only one worth deploying.
+  #
+  # The measurement that made this per-run was a group WITHOUT cancel-in-progress: GitHub keeps one
+  # pending run per group and a third arrival cancels that pending one, which is how four runs were
+  # recorded `cancelled` with no job ever assigned (2026-12-10). Cancelling the in-progress run is a
+  # different mechanism and the intended one here: the arrival supersedes, the newest deploys.
+  #
+  # This workflow publishes no release asset - it only reads the release list - so a cancel cannot cut a
+  # publish in half. A workflow that does publish must not copy this.
+  group: datum-dl-feed
+  cancel-in-progress: true
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
