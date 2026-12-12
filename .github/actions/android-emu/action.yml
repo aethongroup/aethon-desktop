@@ -309,6 +309,7 @@ runs:
           # with "Syntax error: end of file unexpected". That is how this warning cost two harness smoke
           # runs (48323642724, 48323524520) and the script-lines lint on 301f2cbb and 8c9a1222.
           if [ "${{ inputs['api-level'] }}" = "34" ]; then echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)."; fi
+          bash tools/release/gate/webview-renderer-flags.sh
           bash tools/release/gate/device-setup.sh
           # The gate window's own logcat, started here and left running: every line this guest logs
           # between now and the emulator being torn down is in the file the next step reads. It is
@@ -386,5 +387,6 @@ runs:
         emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ env.RETRY_MEMORY }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
         script: |
           echo "=== retry: the first guest could not draw (tile memory limits exceeded); this one has ${{ env.RETRY_MEMORY }} MB instead of ${{ inputs.memory }}"
+          bash tools/release/gate/webview-renderer-flags.sh
           bash tools/release/gate/device-setup.sh
           ${{ inputs.script }}
