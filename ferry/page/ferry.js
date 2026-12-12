@@ -56,6 +56,16 @@
     setBackupFailed: 'Could not write the file',
     setBackupRestored: 'Restored. Reloading.',
     setBackupBad: 'That is not a FERRY settings file.',
+    setUpd: 'Update',
+    setUpdChecking: 'Checking',
+    setUpdNone: 'Up to date',
+    setUpdNew: 'New version available',
+    setUpdAsk: 'Tap to install',
+    setUpdNoFeed: 'No update published yet',
+    setUpdTransfer: 'Finish the transfer first',
+    setUpdError: 'Could not check',
+    setUpdInstalling: 'Installing',
+    setUpdFailed: 'Install did not finish',
     searchLang: 'Search languages',
     waiting: 'Waiting',
     sending: 'Sending',
@@ -437,6 +447,69 @@
     openSheet();
   }
 
+  /* The update row reads the family's own router, the same answer every other product reads, so
+   * there is one place that knows what the newest build is. The page owns the decision; the native
+   * side does the fetching, because a fetch from this page would be cross origin. */
+  var FEED_URL = 'https://aethon-dl.aethongroup.workers.dev/version/ferry/android';
+  var upd = { state: 'idle', info: null };
+
+  function updLabel() {
+    if (upd.state === 'new') return T('setUpdNew');
+    if (upd.state === 'none') return T('setUpdNone');
+    if (upd.state === 'nofeed') return T('setUpdNoFeed');
+    if (upd.state === 'transfer' || upd.state === 'busy') return T('setUpdTransfer');
+    if (upd.state === 'error') return T('setUpdError');
+    if (upd.state === 'installing') return T('setUpdInstalling');
+    if (upd.state === 'failed') return T('setUpdFailed');
+    return T('setUpdChecking');
+  }
+
+  function checkUpdate() {
+    upd.state = 'checking';
+    try {
+      if (!(window.FerryNative && window.FerryNative.checkUpdate)) { upd.state = 'nofeed'; return; }
+      window.FerryNative.checkUpdate(FEED_URL);
+    } catch (e) { upd.state = 'error'; }
+  }
+
+  /* what the native side reports back, one word at a time */
+  window.__upd = function (kind, a, b, c) {
+    if (kind === 'feed') {
+      var f = null;
+      try { f = JSON.parse(a); } catch (e) { f = null; }
+      upd.info = f;
+      var mine = (state.info && state.info.version) || '';
+      if (f && f.version && String(f.version) !== String(mine).replace(/^v/, '')) upd.state = 'new';
+      else upd.state = 'none';
+    } else if (kind === 'nofeed') {
+      upd.state = 'nofeed';
+    } else if (kind === 'needsource' || kind === 'noperm') {
+      upd.state = 'error';
+    } else if (kind === 'transfer' || kind === 'busy') {
+      upd.state = 'transfer';
+    } else if (kind === 'installing' || kind === 'confirm' || kind === 'verifying') {
+      upd.state = 'installing';
+    } else if (kind === 'installed') {
+      upd.state = 'none';
+    } else if (kind === 'failed' || kind === 'badhash') {
+      upd.state = 'failed';
+    }
+    if (state.settingsOpen) openSettingsSheet();
+  };
+
+  function openUpdate() {
+    if (upd.state === 'new' && upd.info && upd.info.url) {
+      try {
+        if (window.FerryNative && window.FerryNative.installUpdate) {
+          window.FerryNative.installUpdate(upd.info.url, upd.info.sha256 || '', 0, upd.info.file || '');
+        }
+      } catch (e) {}
+      return;
+    }
+    checkUpdate();
+    openSettingsSheet();
+  }
+
   function openSettingsSheet() {
     $('sheetTitle').textContent = T('setTitle');
     var body = $('sheetBody');
@@ -455,13 +528,15 @@
       openSettingsSheet();
     }));
     wrap.appendChild(settingsRow(T('setBackup'), '', function () { openBackupSheet(); }));
+    wrap.appendChild(settingsRow(T('setUpd'), updLabel(), function () { openUpdate(); }));
     wrap.appendChild(settingsRow(T('setVersion'), 'FERRY ' + ((state.info && state.info.version) || '—'), null));
     body.appendChild(wrap);
+    state.settingsOpen = true;
     openSheet();
   }
 
   function openSheet() { $('sheet').hidden = false; }
-  function closeSheet() { $('sheet').hidden = true; state.permOpen = false; }
+  function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
 
   /* ------------------------------------------------------------------ access
    *
@@ -1185,6 +1260,8 @@
           showPane('send');
           state.ready = true;
           ready();
+          // it checks on its own, quietly, so the row already knows the answer when he opens it
+          setTimeout(function () { if (upd.state === 'idle') checkUpdate(); }, 4000);
         });
       });
     });

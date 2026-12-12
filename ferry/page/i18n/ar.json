@@ -106,5 +106,15 @@
   "setBackupSaved": "تم الحفظ في {where}",
   "setBackupFailed": "تعذر كتابة الملف",
   "setBackupRestored": "تمت الاستعادة. إعادة التحميل.",
-  "setBackupBad": "هذا ليس ملف إعدادات FERRY."
+  "setBackupBad": "هذا ليس ملف إعدادات FERRY.",
+  "setUpd": "التحديث",
+  "setUpdChecking": "جارٍ التحقق",
+  "setUpdNone": "لا يوجد تحديث",
+  "setUpdNew": "في تحديث جديد",
+  "setUpdAsk": "اضغط للتثبيت",
+  "setUpdNoFeed": "لا يوجد تحديث منشور بعد",
+  "setUpdTransfer": "أنهِ النقل أولاً",
+  "setUpdError": "تعذر التحقق",
+  "setUpdInstalling": "جارٍ التثبيت",
+  "setUpdFailed": "لم يكتمل التثبيت"
 }

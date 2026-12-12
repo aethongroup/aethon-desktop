@@ -48,6 +48,13 @@ public class FerryService extends Service {
     private static volatile int port = 0;
     private static FerryEngine engine;
     private static volatile FerryService instance;
+
+    /* the update row asks before it offers anything: an installer screen never replaces a transfer
+       that is still moving */
+    static int inFlightNow() {
+        FerryEngine e = engine;
+        return e == null ? 0 : e.inFlight();
+    }
     private FileObserver inboxWatch;
     /* Android 12 and later refuse startForeground from the background. The first refusal is
      * remembered: from then on the service stays foreground for the life of the process, so the

@@ -42,6 +42,9 @@ public class MainActivity extends Activity {
     private static final int PICK_SHARE = 41;
     private static final int PICK_TREE = 42;
     private WebView web;
+    /* the updater answers from a worker thread, so every message to the page goes through the
+       activity that owns the WebView */
+    private static MainActivity live;
     private FerryEngine localEngine;
     private FrameLayout root;
     private TextView splash;
@@ -50,6 +53,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        live = this;
         android.util.Log.i("FERRY", "activity onCreate");
         try {
             buildUi();
@@ -318,6 +322,8 @@ public class MainActivity extends Activity {
         // being needed, and the moment before it is needed again
         FerryService.setOnScreen(true);
         pushPermState();
+        // back from the "install unknown apps" switch: continue the install already asked for
+        Update.resume(this);
     }
 
     @Override
@@ -479,6 +485,18 @@ public class MainActivity extends Activity {
     }
 
     /** The one thing the page cannot do itself: open the phone's picker. */
+    /* the updater talks to the page from a worker thread, so every message goes through the UI
+       thread before it touches the WebView */
+    static void js(final String code) {
+        final MainActivity a = live;
+        if (a == null || a.web == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try { a.web.evaluateJavascript(code, null); } catch (Throwable e) {}
+            }
+        });
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void pickFolder() {
@@ -651,6 +669,34 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return FerryService.version(MainActivity.this); }
+
+        /* The update row asks these three things in order: may this app install at all, what does
+           the router say, and then - only if the person asked - install it. */
+        @JavascriptInterface
+        public String updateState() {
+            return Update.needsUnknownSources(MainActivity.this) ? "needsource" : "ready";
+        }
+
+        @JavascriptInterface
+        public void openUpdateSettings() {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() { Update.openUnknownSources(MainActivity.this); }
+            });
+        }
+
+        @JavascriptInterface
+        public void checkUpdate(final String feedUrl) {
+            new Thread(new Runnable() {
+                @Override public void run() { Update.check(MainActivity.this, feedUrl); }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(final String url, final String sha, final long size, final String name) {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override public void run() { Update.request(MainActivity.this, url, sha, size, name); }
+            });
+        }
 
         /* the arrival notification is the one setting a person can switch off; serving keeps its
          * own notification whatever they choose */
