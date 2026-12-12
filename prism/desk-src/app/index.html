@@ -2126,6 +2126,10 @@ const T=k=>{
   if(XT){
     if(typeof en==="string"){const v=XT[en];if(typeof v==="string"&&v)return bidiNum(v);}
     if(en&&typeof en==="object"){const o={};for(const kk in en)o[kk]=bidiNum(XT[en[kk]]||en[kk]);return o;}
+    /* A raw English string, not a dictionary identifier: L() used to hand these to a second path that only
+       knew Arabic, so a string could be in the packs and never reach them. The pack is keyed by the English
+       string, so the key itself is a valid lookup. */
+    if(en===undefined){const v=XT[k];if(typeof v==="string"&&v)return bidiNum(v);}
   }
   return bidiNum((I18N[LANG]&&I18N[LANG][k])||en||k);
 };
@@ -6068,7 +6072,12 @@ sync();
 (function(){
 const $=i=>document.getElementById(i);
 const ar=()=>{try{return LANG==="ar";}catch(e){return false;}};
-const L=(en,arn)=>bidiNum(ar()?arn:(typeof window.__PTR==="function"?window.__PTR(en):en));
+/* One translator, one place a string is declared.
+   L() used to answer Arabic from a literal passed at the call site and everything else from an English one,
+   so eight strings lived in the packs, in the product, and in no key list - invisible to both i18n gates.
+   It now asks T() like every other string does. The Arabic literal stays only as the last resort, for a
+   language whose pack has nothing for the key, which is the case the second argument was added for. */
+const L=(en,arn)=>{const v=T(en);return bidiNum((v===en&&ar()&&arn)?arn:v);};
 const N=(typeof window.AndroidPerm!=="undefined"&&window.AndroidPerm)?window.AndroidPerm:null;
 const isApp=!!N;
 const NAMES={cam:"bcCam",mic:"rcMic",scr:"permScr",loc:"permLoc",contacts:"permContacts",allfiles:"permFiles",overlay:"permOverlay",battery:"permBattery",usage:"permUsage",notifa:"permNotifAccess",store:"permStorage",notif:"permNotifList"};
