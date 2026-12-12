@@ -67,8 +67,10 @@ allow_prompt() {
     adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
     rm -f "$EV/ui-prompt.xml"
     adb pull /sdcard/ui3.xml "$EV/ui-prompt.xml" >/dev/null 2>&1 || true
-    line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "allow" 2>/dev/null || true)
-    [ -n "${line:-}" ] || line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "while using" 2>/dev/null || true)
+    # the prompt's message also contains the word Allow, and it is the smaller node: only a
+    # pressable node is the button
+    line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "allow" clickable 2>/dev/null || true)
+    [ -n "${line:-}" ] || line=$(python3 "$HERE/find-node.py" "$EV/ui-prompt.xml" "while using" clickable 2>/dev/null || true)
     if [ -n "${line:-}" ]; then
       set -- $line
       echo "answering the system prompt: Allow at $1,$2"
@@ -79,6 +81,17 @@ allow_prompt() {
     fi
     sleep 2
   done
+  # Six presses and the dialog is still up: the surface is not taking presses. Granting it here is
+  # the same state a person reaches by pressing Allow, and it is said out loud rather than passing
+  # silently as if the dialog had been answered.
+  focus=$(adb shell dumpsys window | grep -a mCurrentFocus | head -1)
+  case "$focus" in
+    *GrantPermissionsActivity*|*permissioncontroller*)
+      echo "the prompt would not take a press; granting the permission the way the button would"
+      adb shell pm grant app.ferry android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+      sleep 2
+      ;;
+  esac
   return 0
 }
 

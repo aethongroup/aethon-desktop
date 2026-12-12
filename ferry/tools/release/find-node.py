@@ -2,6 +2,13 @@
 """The centre of the first on-screen node whose text or description contains a string.
 
     python3 ferry/tools/release/find-node.py ev/ui.xml "use this folder"   ->  "540 812"
+    python3 ferry/tools/release/find-node.py ev/ui.xml "allow" clickable   ->  "360 694"
+
+The optional third word restricts the search to nodes that are actually pressable. Android 13's
+notification prompt has a message that reads "Allow FERRY to send you notifications?" and a button
+that reads "Allow": the message is the smaller of the two, so the smallest-match rule picked the
+text, the tap landed on a sentence, and the prompt stayed up through six attempts while every
+later check saw "FERRY is not in front".
 
 Used by the gate to press the system file picker's own buttons: WebView content is not in the
 accessibility tree, but the picker is a normal app and is. Prints nothing and exits 1 when the
@@ -16,6 +23,7 @@ def main():
         print("usage: find-node.py <ui.xml> <text>", file=sys.stderr)
         return 2
     path, want = sys.argv[1], sys.argv[2].lower()
+    only_clickable = len(sys.argv) > 3 and sys.argv[3].lower() == "clickable"
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             xml = handle.read()
@@ -33,6 +41,8 @@ def main():
         desc = re.search(r'content-desc="([^"]*)"', tag)
         label = ((text.group(1) if text else "") + " " + (desc.group(1) if desc else "")).strip().lower()
         if want not in label:
+            continue
+        if only_clickable and 'clickable="true"' not in tag:
             continue
         bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
         if not bounds:
