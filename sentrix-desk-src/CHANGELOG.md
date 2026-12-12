@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.32 - 2026-12-12
+- A run that a crash interrupted now waits for you to press Resume when it had already sent, posted or called something, and a run that only did logic, data or trigger steps still starts again by itself. // التشغيل اللي اتقطع بسبب كراش بقى يستنى لما تدوس استكمال لو كان بعت أو نشر أو نادى حاجة برة التطبيق، والتشغيل اللي عمل خطوات منطق أو بيانات أو تشغيل بس لسه بيكمل لوحده.
+- The installer refuses and says so when it cannot install into the folder it was given, instead of reporting success and leaving the machine without the app. // المثبّت بقى يرفض ويقول لو مش قدر يثبّت في المجلد اللي اتحدد له، بدل ما يقول إنه نجح ويسيب الجهاز من غير التطبيق.
+
 ## 2.2.24 - 2026-12-09
 - No visible change in the app itself; the installer in this build is the one that moves an existing Sentrix install to IDENT, keeps your data and leaves one entry in Add or remove programs. // لا تغيير ظاهر في التطبيق نفسه؛ المثبّت في البناء ده هو اللي بينقل نسخة Sentrix المثبتة لـIDENT، وبيحفظ بياناتك، ويسيب مدخل واحد في إضافة أو إزالة البرامج.
 
