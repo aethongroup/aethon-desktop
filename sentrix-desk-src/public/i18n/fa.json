@@ -194,7 +194,7 @@
     "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.": "این کد را با برنامه احراز هویت خود اسکن کنید، یا کلید را با دست اضافه کنید (\"کلید راه اندازی را وارد کنید\" را انتخاب کنید). سپس کدی را که نشان می دهد تایپ کنید.",
     "Search nodes": "جستجو گره ها",
     "Search workflow name, error or run id": "نام گردش کار، خطا یا شناسه اجرا را جستجو کنید",
-    "Search workflows (name, tag or node type)": "گردش کار جستجو (نام، برچسب یا نوع گره)",
+    "Search workflows": "دوّر في الأتمتة",
     "Secrets": "اسرار",
     "Select a node or a connection. ": "یک گره یا یک اتصال را انتخاب کنید.",
     "Send test": "ارسال تست",

@@ -234,7 +234,7 @@ async function api(req, res, url, seg) {
       await tenants.remove(w.id); tenants.get('main').engine.audit('workspace.deleted', w.id, { name: w.name }, p.actor);
       return send(res, 200, { ok: true });
     }
-    if (m === 'GET') return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)) });
+    if (m === 'GET') return send(res, 200, { workspaces: tenants.list().filter((w) => p.admin || roleIn(p, w.id)), current: p.ws || null });
     if (m === 'POST') {
       if (!(p.admin || SELF_SERVE)) return send(res, 403, { error: 'only a platform admin can create workspaces' });
       if (p.id && !p.admin && accounts.ownedCount(p.id) >= MAX_OWNED) return send(res, 403, { error: `you can own up to ${MAX_OWNED} workspaces` });

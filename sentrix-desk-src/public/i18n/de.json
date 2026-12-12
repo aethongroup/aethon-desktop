@@ -194,7 +194,7 @@
     "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.": "Scannen Sie diesen Code mit Ihrer Authentifizierungs-App oder fügen Sie den Schlüssel manuell hinzu (wählen Sie „Einen Setup-Schlüssel eingeben“). Geben Sie dann den angezeigten Code ein.",
     "Search nodes": "Suchknoten",
     "Search workflow name, error or run id": "Suchen Sie nach Workflow-Namen, Fehler oder Ausführungs-ID",
-    "Search workflows (name, tag or node type)": "Suchworkflows (Name, Tag oder Knotentyp)",
+    "Search workflows": "Search workflows",
     "Secrets": "Geheimnisse",
     "Select a node or a connection. ": "Wählen Sie einen Knoten oder eine Verbindung aus.",
     "Send test": "Test senden",

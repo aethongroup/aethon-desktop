@@ -194,7 +194,7 @@
     "Scan this code with your authenticator app, or add the key by hand (choose \"enter a setup key\"). Then type the code it shows.": "دەلىللىگۈچى ئەپىڭىز بىلەن بۇ كودنى سايىلەڭ ياكى ئاچقۇچنى قولدا قوشۇڭ («تەڭشەش كۇنۇپكىسىنى كىرگۈزۈڭ» نى تاللاڭ). ئاندىن ئۇ كۆرسەتكەن كودنى كىرگۈزۈڭ.",
     "Search nodes": "ئىزدەش تۈگۈنى",
     "Search workflow name, error or run id": "خىزمەت ئېقىمىنىڭ ئىسمى ، خاتالىق ياكى ID نى ئىزدەش",
-    "Search workflows (name, tag or node type)": "خىزمەت ئېقىمىنى ئىزدەڭ (ئىسىم ، بەلگە ياكى تۈگۈن تىپى)",
+    "Search workflows": "دوّر في الأتمتة",
     "Secrets": "مەخپىيەتلىك",
     "Select a node or a connection. ": "تۈگۈن ياكى ئۇلىنىشنى تاللاڭ.",
     "Send test": "سىناق ئەۋەتىڭ",
