@@ -54,9 +54,13 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
   # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
   # different problems with different fixes, and a message that says "did not finish within N" about a run
   # that concluded in two minutes sends the reader to the wrong one. It happened on 1.12.20 at 11:20:59Z.
+  # The jq expression is single-backslash interpolation on purpose: a double backslash makes jq print the
+  # expression itself, so $state was always the literal text "\(.status)/..." and every failure took the
+  # "was still ... after 1500s" branch - including run 48963041511, which had already finished red. The
+  # message sent the reader to a timeout when the truth was a failed rebuild.
   # The read keeps its stderr: a run that cannot be read is a third state, and "unknown/unknown" with no
   # reason reads like a status the API gave us rather than like a read that failed.
-  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\\(.status)/\\(.conclusion // \"none\")"' 2>"$RUNNER_TEMP/run-view.err"); then
+  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>"$RUNNER_TEMP/run-view.err"); then
     :
   else
     echo "  (the run could not be read: $(head -1 "$RUNNER_TEMP/run-view.err" 2>/dev/null || echo 'no stderr'))"
