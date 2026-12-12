@@ -315,5 +315,6 @@ window.LUCIDTR["id-ID"] = {
  "Could not check for updates.": "Saya tidak bisa memeriksa update.",
  "New folder": "Folder baru",
  "Folder name": "Nama Folder",
- "Delete folder": "Hapus folder"
+ "Delete folder": "Hapus folder",
+ "Use the device setting": "Gunakan pengaturan perangkat"
 };

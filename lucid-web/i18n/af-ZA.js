@@ -334,5 +334,6 @@ window.LUCIDTR["af-ZA"] = {
  "Could not check for updates.": "Ek kon nie vir updates kyk nie.",
  "New folder": "Nuwe map",
  "Folder name": "Mapnaam",
- "Delete folder": "Verwyder map"
+ "Delete folder": "Verwyder map",
+ "Use the device setting": "Gebruik die toestel instelling"
 };

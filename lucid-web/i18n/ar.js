@@ -333,6 +333,5 @@ window.LUCIDTR["ar"] = {
  "New folder": "مجلد جديد",
  "Folder name": "اسم المجلد",
  "Delete folder": "حذف المجلد",
- "Could not check for updates.": "تعذّر التحقق من التحديث." ,
- "Follow the phone": "تابِع الهاتف"
+ "Could not check for updates.": "تعذّر التحقق من التحديث."
 };

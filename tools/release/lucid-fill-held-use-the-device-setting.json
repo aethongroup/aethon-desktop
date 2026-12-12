@@ -1,0 +1,650 @@
+{
+ "why": "Held cells for the rewritten source \"Use the device setting\" on 2026-12-12. Nothing here was written.",
+ "key": "Use the device setting",
+ "cells": [
+  {
+   "locale": "am-ET",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "መሣሪያው መፍጠር",
+   "back": null
+  },
+  {
+   "locale": "az-AZ",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Aparatın yaradılması üçün",
+   "back": null
+  },
+  {
+   "locale": "be-BY",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Выкарыстанне устаноўкі",
+   "back": null
+  },
+  {
+   "locale": "bg-BG",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Използвайте устройството за настройка",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "bs-BA",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Koristite uređaj za podešavanje",
+   "back": "Use adjustment device"
+  },
+  {
+   "locale": "ca-ES",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Utilitza el dispositiu de configuració",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "ceb-PH",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "cy-GB",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Defnyddiwch eich dyfais",
+   "back": null
+  },
+  {
+   "locale": "da-DK",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "Brug af enhedens indstilling",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "de-DE",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Verwenden Sie das Gerät Setup",
+   "back": null
+  },
+  {
+   "locale": "el-GR",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "Χρησιμοποιήστε τη ρύθμιση συσκευής",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "en",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "eo",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "es-ES",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Utilice el dispositivo de configuración",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "et-EE",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "Kasutage seadme seadistamist",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "eu-ES",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "fa-IR",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "استفاده از دستگاه تنظیمات",
+   "back": "Using Device Settings"
+  },
+  {
+   "locale": "fi-FI",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "Käytä laitteen asetusta",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "fil-PH",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "fr-FR",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Utilisez le dispositif de configuration",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "fy-NL",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Gebrûk fan de apparaat setup",
+   "back": null
+  },
+  {
+   "locale": "ga-IE",
+   "state": "refused",
+   "why": "no-back-translation",
+   "offered": "Tá tús á chur amárach le hobair",
+   "back": null
+  },
+  {
+   "locale": "gl-ES",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Use a configuración do dispositivo",
+   "back": "Use device configuration"
+  },
+  {
+   "locale": "gu-IN",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "haw-US",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "he-IL",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "השתמש במכשיר הגדרת",
+   "back": null
+  },
+  {
+   "locale": "hi-IN",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "डिवाइस सेटिंग का उपयोग करें",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "hr-HR",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Koristite uređaj za postavljanje",
+   "back": "Use setup device"
+  },
+  {
+   "locale": "ht-HT",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Sèvi ak aparèy la",
+   "back": "Use the device"
+  },
+  {
+   "locale": "hu-HU",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Használja a készülék beállítását",
+   "back": null
+  },
+  {
+   "locale": "hy-AM",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Օգտագործեք սարքավորումներ Setup",
+   "back": null
+  },
+  {
+   "locale": "ig-NG",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Ịmepụta Ngwaọrụ",
+   "back": null
+  },
+  {
+   "locale": "is-IS",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Notaðu tækið Setup",
+   "back": null
+  },
+  {
+   "locale": "it-IT",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Utilizzare il dispositivo di configurazione",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "ja-JP",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "デバイス設定を使用する",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "jv-ID",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Nggunakake fitur Setup",
+   "back": null
+  },
+  {
+   "locale": "ka-GE",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "გამოიყენეთ მოწყობილობა setup",
+   "back": null
+  },
+  {
+   "locale": "kk-KZ",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Ауызша қарым-қатынас дағдысы",
+   "back": null
+  },
+  {
+   "locale": "km-KH",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "kn-IN",
+   "state": "refused",
+   "why": "no-back-translation",
+   "offered": "ಅಪ್ಲಿಕೇಶನ್ ಅಪ್ಲಿಕೇಶನ್",
+   "back": null
+  },
+  {
+   "locale": "ko-KR",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "장치를 사용하여 설정",
+   "back": null
+  },
+  {
+   "locale": "ku-TR",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "ky-KG",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "la",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "lb-LU",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Gebraucht de Setup",
+   "back": null
+  },
+  {
+   "locale": "lo-LA",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "lt-LT",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Naudokite prietaiso nustatymą",
+   "back": null
+  },
+  {
+   "locale": "mg-MG",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Ampiasao ny fitaovana fametrahana",
+   "back": null
+  },
+  {
+   "locale": "mk-MK",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Користете го уредот",
+   "back": null
+  },
+  {
+   "locale": "ml-IN",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "mn-MN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Тавтай морилно уу",
+   "back": null
+  },
+  {
+   "locale": "mr-IN",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "डिझाईनचा वापर करा",
+   "back": "Use design"
+  },
+  {
+   "locale": "ms-MY",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Gunakan peranti seting",
+   "back": null
+  },
+  {
+   "locale": "mt-MT",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "my-MM",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "nb-NO",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "ne-NP",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "उपकरणको प्रयोग",
+   "back": "Use of Tools"
+  },
+  {
+   "locale": "nl-NL",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Gebruik het apparaat instellen",
+   "back": "Set up device"
+  },
+  {
+   "locale": "ny-MW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "pa-IN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "ਸਾਜ਼ੋ-ਸਾਮਾਨ ਦੀ ਵਰਤੋਂ ਕਰੋ",
+   "back": null
+  },
+  {
+   "locale": "pl-PL",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Użyj urządzenia Setup",
+   "back": null
+  },
+  {
+   "locale": "ps-AF",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "د وسایلو تنظیماتو کارول",
+   "back": "Configure Tools"
+  },
+  {
+   "locale": "pt-BR",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Use o dispositivo de configuração",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "pt-PT",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Use o dispositivo de configuração",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "ru-RU",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Используйте устройство для настройки",
+   "back": "Use setup device"
+  },
+  {
+   "locale": "rw-RW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "sd-PK",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "جهاز کي استعمال ڪرڻ",
+   "back": null
+  },
+  {
+   "locale": "si-LK",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "උපකරණ සකස් කිරීම",
+   "back": null
+  },
+  {
+   "locale": "sk-SK",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Použite nastavenie zariadenia",
+   "back": null
+  },
+  {
+   "locale": "sl-SI",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Uporabite nastavitev naprave",
+   "back": null
+  },
+  {
+   "locale": "sm-WS",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "sn-ZW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "so-SO",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Waayo, waxaa loo isticmaali karaa",
+   "back": null
+  },
+  {
+   "locale": "sq-AL",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Përdorni pajisjen Setup",
+   "back": null
+  },
+  {
+   "locale": "sr-RS",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Користите уређај за постављање",
+   "back": null
+  },
+  {
+   "locale": "su-ID",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Ngeunaan alat pikeun ngatur",
+   "back": null
+  },
+  {
+   "locale": "sv-SE",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Använd enhetens inställning",
+   "back": null
+  },
+  {
+   "locale": "sw-KE",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Tumia kifaa cha kuweka",
+   "back": null
+  },
+  {
+   "locale": "ta-IN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "அணுகுமுறையை பயன்படுத்தி",
+   "back": null
+  },
+  {
+   "locale": "te-IN",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "tg-TJ",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "th-TH",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "ใช้อุปกรณ์ตั้งค่า",
+   "back": null
+  },
+  {
+   "locale": "tk-TM",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "tr-TR",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Cihazın ayarını kullanın",
+   "back": null
+  },
+  {
+   "locale": "ug-CN",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "uk-UA",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Використовуйте пристрій Setup",
+   "back": null
+  },
+  {
+   "locale": "ur-PK",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "آلات کا استعمال کریں",
+   "back": null
+  },
+  {
+   "locale": "uz-UZ",
+   "state": "refused",
+   "why": "ipa",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "vi-VN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Sử dụng thiết bị Setup",
+   "back": null
+  },
+  {
+   "locale": "yi",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "לייענען די מכשיר Setup",
+   "back": null
+  },
+  {
+   "locale": "zh-CN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "使用设备设置",
+   "back": null
+  },
+  {
+   "locale": "zu-ZA",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "Usebenzisa isixhobo Setup",
+   "back": null
+  }
+ ]
+}

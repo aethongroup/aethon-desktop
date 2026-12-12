@@ -331,5 +331,6 @@ window.LUCIDTR["bn-BD"] = {
  "code": "কোড",
  "Could not check for updates.": "আপডেট খুঁজে পাওয়া যায়নি।",
  "New folder": "নতুন ফোল্ডার",
- "Delete folder": "ফোল্ডার মুছে ফেলুন"
+ "Delete folder": "ফোল্ডার মুছে ফেলুন",
+ "Use the device setting": "ডিভাইস সেটিং ব্যবহার করুন"
 };

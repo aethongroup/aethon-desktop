@@ -310,5 +310,6 @@ window.LUCIDTR["lv-LV"] = {
  "Mini games": "Mini spēles",
  "Small offline games that run inside the app.": "Mazas bezsaistes spēles, kas darbojas lietotnē.",
  "The preview did not open. Try again.": "Priekšskatījums netika atvērts. Mēģiniet vēlreiz.",
- "Could not check for updates.": "Es nevarēju pārbaudīt atjauninājumus."
+ "Could not check for updates.": "Es nevarēju pārbaudīt atjauninājumus.",
+ "Use the device setting": "Izmantojiet ierīces iestatījumu"
 };

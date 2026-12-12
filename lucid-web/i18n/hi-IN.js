@@ -337,6 +337,5 @@ window.LUCIDTR["hi-IN"] = {
  "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।",
  "New folder": "नया फ़ोल्डर",
  "Folder name": "फ़ोल्डर",
- "Delete folder": "फ़ोल्डर हटाएं",
- "Follow the phone": "फोन का पालन करें"
+ "Delete folder": "फ़ोल्डर हटाएं"
 };

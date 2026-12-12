@@ -1655,7 +1655,7 @@ function fillLangSelect() {
     /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
        A stored choice is the person overriding the device and it wins until they say otherwise; this
        row is how they say otherwise. */
-    const autoOpt = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>';
+    const autoOpt = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'استخدم إعداد الجهاز' : 'Use the device setting') + '</option>';
   sl.innerHTML = autoOpt + html;
   /* The same list, in the sidebar footer. Built here so the two controls cannot drift: one list, one
      set of packs, one promise. */

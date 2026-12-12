@@ -335,5 +335,6 @@ window.LUCIDTR["cs-CZ"] = {
  "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace.",
  "New folder": "Nový adresář",
  "Folder name": "Složka",
- "Delete folder": "Smazat složku"
+ "Delete folder": "Smazat složku",
+ "Use the device setting": "Použijte nastavení zařízení"
 };

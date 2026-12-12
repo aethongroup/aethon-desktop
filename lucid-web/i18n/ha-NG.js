@@ -332,5 +332,6 @@ window.LUCIDTR["ha-NG"] = {
  "Save audio": "Ajiye sauti",
  "Saved to codes": "An ajiye a lambobi",
  "code": "lamba",
- "Could not check for updates.": "Za ka iya duba update."
+ "Could not check for updates.": "Za ka iya duba update.",
+ "Use the device setting": "amfani da na'urorin setting"
 };
