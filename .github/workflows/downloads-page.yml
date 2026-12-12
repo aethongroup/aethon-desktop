@@ -991,6 +991,34 @@ jobs:
           fi
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+          # The deployment's own address, asked before anything else is believed about it.
+          #
+          # This step already kept wrangler's whole output in /tmp/deploy.txt, and the one line that
+          # carries the deployment's address was in it unread: the grep above only asks whether the
+          # word success appears somewhere. So a deploy that published the static tree with no
+          # Functions bundle passed this step, and the next step's probes all point at the alias
+          # ($SITE), where an earlier deployment's answer can be mistaken for this one's - and during
+          # an account-wide outage the alias says nothing about what this deploy carried either.
+          #
+          # What follows prints measurements and nothing else: the deployment's address, what
+          # /versions/ answered there, its content-type, and how many times wrangler's Functions
+          # upload line appeared in this deploy's own output. /versions/ is used because it is
+          # answered only by _worker.js - the generated _redirects carries a rule for /versions and
+          # none for the trailing slash - so it distinguishes a deployment with a bundle from one
+          # without, which the static probes below cannot.
+          DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
+          test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be asked what it carries and every later probe here grades the alias instead."; exit 1; }
+          PROBE=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$DEPLOYED_AT/versions/" 2>/dev/null || true)
+          PROBE_CODE=${PROBE%% *}
+          PROBE_TYPE=${PROBE#* }
+          [ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
+          UPLOAD_LINE=$(grep -c 'Uploading Functions bundle' /tmp/deploy.txt || true)
+          echo "   $DEPLOYED_AT/versions/ -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output"
+          if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
+            echo "FAIL: the deployment at $DEPLOYED_AT answered /versions/ with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared ${UPLOAD_LINE} time(s) in this deploy's output."
+            echo "      Those are the measurements, not a diagnosis: the address, its answer, and whether the upload line was printed at all. /versions/ is answered only by _worker.js, so a 404 page there means this deployment has no handler at that path."
+            exit 1
+          fi
 
       - name: The deployed site answers its API as data, not as the shell page
         # Gated on the deploy having happened, not only on the request to deploy. A run that was
