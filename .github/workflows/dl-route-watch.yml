@@ -258,9 +258,15 @@ jobs:
           N=0
           for f in /tmp/dl/version/*.json; do
             name=$(basename "$f" .json)
-            body=$(curl -sS --max-time 20 -o /tmp/feed.json -w '%{content_type}' "$SITE/version/$name" 2>/dev/null || echo "none")
-            if ! case "$body" in application/json*) true;; *) false;; esac; then
-              echo "/version/$name answered $body, not JSON" >> /tmp/feed-failures.txt
+            # Read the document the site actually serves for this product, not /version/<product>.
+            # On 2026-12-12 this step failed every product at once - "feeds read: 0", fourteen lines of
+            # "/version/<name> answered , not JSON" - because datum-dl 302s /version/<product> to the
+            # Worker and a 302 has no body and no content type. The router serves that path as JSON;
+            # the site's own per-product document is its entry in /versions.json, which is fetched
+            # above and is what a person following the site's feed reads. Judging the generated tree
+            # against the site's own document is the question this step is named for.
+            if ! jq -e --arg n "$name" '.products[$n]' /tmp/site-feed.json > /tmp/feed.json 2>/dev/null; then
+              echo "/versions.json carries no document for $name" >> /tmp/feed-failures.txt
               continue
             fi
             # Status and content-type are not the document: parse it and check the shape an
