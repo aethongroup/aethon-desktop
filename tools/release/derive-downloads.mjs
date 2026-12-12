@@ -520,6 +520,12 @@ if (process.argv.includes('--self-test')) {
     // a different pair on the same row is a new disagreement, not the old one continuing
     const other = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.20', feed_tag: 'forge-android-v1.0.30', first_seen: 'x', seen_count: 4 }, bytes);
     if (other.serve !== true || other.seen_count !== 1) failures.push('withhold: a different pair must start its own count, got ' + JSON.stringify(other));
+    // 5b. a declaration beats a resolved row, in all three directions. This is how a withdrawn build
+    // leaves the feed: the release is gone, the previous feed still carries the row, and the reason has to
+    // win or the store keeps offering a download that answers 404.
+    if (declarationBeatsResolved({ reason: 'withdrawn' }, { ok: true, tag: 'cortex-android-v5.16.22' }) !== true) failures.push('declaration: a declared reason must beat a resolved row');
+    if (declarationBeatsResolved(null, { ok: true }) !== false) failures.push('declaration: no declaration must leave a resolved row alone');
+    if (declarationBeatsResolved({ reason: 'withdrawn' }, { ok: false }) !== false) failures.push('declaration: a declaration with nothing resolved must not be the thing that withholds it');
     // 6. fail open: no previous generation is not a reason to withhold everything
     if (priorDisagreement(null, 'forge', 'android') !== null) failures.push('withhold: a feed that could not be read must yield no prior disagreement');
     if ((await disagreementOutcome(g2.disagreements[0], row, priorDisagreement(null, 'forge', 'android'), bytes)).serve !== true) failures.push('withhold: an unreadable previous generation must serve the row (fail open)');
@@ -609,7 +615,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404');
   process.exit(0);
 }
 
@@ -694,6 +700,15 @@ const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'an
    button for a reason-only entry. The table is data, not code: a new product or a platform that was
    never built is a line here, and the gate below refuses a feed where any cell has neither answer or
    both. */
+/* A declared reason wins over a resolved row. A cell cannot carry a download and a reason at once - the
+   feed refuses that shape - and this is the only way a build leaves the feed on purpose: withdraw the
+   release, declare the reason, and the row is withheld instead of published with a 404 behind it. Pure so
+   the self-test can drive all three directions: declared beats resolved, no declaration leaves the row
+   alone, and a declaration with nothing resolved changes nothing (the normal withheld path covers it). */
+function declarationBeatsResolved(declared, r) {
+  return Boolean(declared && r && r.ok);
+}
+
 const AVAILABILITY = (() => {
   const doc = JSON.parse(readFileSync(new URL('./availability-reasons.json', import.meta.url), 'utf8'));
   const table = {};
@@ -1045,6 +1060,20 @@ async function loadPrevious() {
 
 const previousFeed = await loadPrevious();
 const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
+/* A declared reason wins over a resolved row, and it has to happen here: everything downstream reads
+   `resolved` - the link check, the page, the checksum table and the _redirects rules - so marking a
+   withdrawn cell "no build" once, before any of them, is the only way all of them agree. That is what
+   taking a build out of the feed means: no download, no /dl, no /latest, and no button that answers 404.
+   The reason itself is written by the availability loop below, out of the declaration. */
+for (const [product, reasons] of Object.entries(AVAILABILITY)) {
+  for (const os of Object.keys(reasons)) {
+    const r = resolved[product] && resolved[product][os];
+    if (declarationBeatsResolved(reasons[os], r)) {
+      console.log(`${product}/${os}: withheld by declaration, and a build was resolved (${r.tag}) - the declaration wins, so this cell is no build`);
+      resolved[product][os] = { ok: false, why: 'withheld by declaration', detail: (reasons[os] || {}).reason || '' };
+    }
+  }
+}
 if (orderReport && orderReport.kept) {
   for (const product of Object.keys(resolved)) {
     for (const os of Object.keys(resolved[product])) {
