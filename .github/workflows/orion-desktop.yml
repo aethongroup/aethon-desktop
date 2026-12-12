@@ -40,7 +40,11 @@ jobs:
       # The multi-size .ico, not the single 1024 png: Windows asks for 16 to 256 and a lone large entry is
       # downscaled into every one of them. Both files are the same mark, and both are derived from the 1152px
       # resource inside the published ORION APK - see orion-mark/README.md for where that came from.
-      icon: orion-mark/orion-mark.ico
+      # The 1024 PNG, because the shared assembly takes a PNG at 512 or larger and refuses anything
+      # else (tools/release/icon-png-check.py). It used to be the multi-size .ico, which was a
+      # reasonable thing to hand electron-builder before that check existed; the .ico is still in
+      # the repo and is still the same mark, it is simply not what this input accepts now.
+      icon: orion-mark/orion-mark-1024.png
       fetcher: orion-android-src/gate/fetch-web.py
       background: '#04050A'
       # No expected-stamp input here: desktop-release.yml reads the stamp out of the page it fetches and
