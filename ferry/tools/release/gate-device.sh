@@ -307,6 +307,15 @@ tap_named() {
 # Arabic sits somewhere in a 97-language list, so it is pressed only once the page says it is on
 # screen; until then the list is scrolled. Pressing a row that is scrolled out is pressing nothing.
 pick_arabic() {
+  # The search box takes focus when the language sheet opens, the keyboard comes up over the list and
+  # every row moves. Pressing a position read while the keyboard was rising is pressing whatever moved
+  # under it - on 2026-12-12 that was Spanish, and the step still said Arabic. Close the keyboard first,
+  # let the page report the settled layout, then press.
+  if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then
+    echo "the keyboard is up over the language list; closing it so the rows stop moving"
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  fi
   i=0
   while [ "$i" -lt 8 ]; do
     i=$((i + 1))

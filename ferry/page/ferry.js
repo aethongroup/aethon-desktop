@@ -603,6 +603,13 @@
   }
 
   function openSheet() { $('sheet').hidden = false; reportRects(); }
+
+  /* The viewport changes size when the keyboard opens or closes, and every control below it moves
+   * with it. Reporting on a timer missed that on 2026-12-12: the gate pressed the row it had been
+   * told was Arabic and the app came up in Spanish, because the positions were from before the
+   * keyboard was there. A resize is the event that says the layout moved, so that is when the page
+   * says where things are now. */
+  try { window.addEventListener('resize', function () { setTimeout(reportRects, 150); }); } catch (e) {}
   function closeSheet() { $('sheet').hidden = true; state.permOpen = false; state.settingsOpen = false; }
 
   /* ------------------------------------------------------------------ access
