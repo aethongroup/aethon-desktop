@@ -497,7 +497,16 @@ jobs:
           # The publisher's own exit code is read through the pipeline, and the log is read too, because a
           # FAIL line is a refusal whatever the code says.
           _pub_rc=${PIPESTATUS[0]}
-          bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || exit 1
+          # The gate has three endings - 0 the log and the code agree, 1 they do not, 3 nothing could be
+          # read - and `|| exit 1` collapsed the third into the second, so a log that was never written
+          # arrived as "the publish failed". Carried through instead.
+          _gate_rc=0
+          bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || _gate_rc=$?
+          case "$_gate_rc" in
+            0) echo "the publisher's log and exit code agree that nothing failed" ;;
+            3) echo "COULD NOT MEASURE: the publish log gate could not read the log or the exit code, so whether this deploy published is unknown. Nothing after this step runs."; exit 3 ;;
+            *) echo "FAIL: the publish log gate ended $_gate_rc - the publisher printed a FAIL line or exited non-zero. Nothing is treated as published."; exit 1 ;;
+          esac
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
           # queued behind each other. The router one is asked only when this publish actually uploaded a zip.
@@ -546,7 +555,17 @@ jobs:
           # the feed was asked before the router had answered.
           if [ "${NEW_BUILD:-0}" = 1 ]; then
             echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
-            bash tools/release/ask-router-deploy.sh || echo "note: the router deploy was not asked for; the feed is dispatched regardless"
+            # The same rule as the log gate above: the script's own code reaches the step. A dispatch that
+            # was refused used to be a note, which turned a real refusal into a success - the one ending a
+            # reader must never be given by accident. 0 goes on, 3 is could-not-measure, anything else is a
+            # failure and this step says so.
+            _router_rc=0
+            bash tools/release/ask-router-deploy.sh || _router_rc=$?
+            case "$_router_rc" in
+              0) echo "the router deploy was asked for, or one for this commit is already in flight" ;;
+              3) echo "COULD NOT MEASURE: the router deploy could not be asked for and could not be read, so whether /latest moves for this build is unknown."; exit 3 ;;
+              *) echo "FAIL: asking for the router deploy ended $_router_rc - the dispatch itself was refused, so /latest may still name the previous build. The feed is not asked for on a router that was never asked."; exit 1 ;;
+            esac
             # Bounded, and honest either way: a router that has not caught up is evidence about a queue
             # and not about this deploy, so the feed is dispatched regardless - the page job will then
             # refuse loudly and name the layer that is behind, which is a red somebody can read.
