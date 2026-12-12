@@ -605,6 +605,11 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Only a publish run creates a tag, so only a publish run can be asked whether the tag names what it
+        # built. On publish=false this check compared a tag the run was never going to make against its own
+        # commit and went red - 48946795799 ended that way after uploading a perfectly good proof APK, and a
+        # red that teaches people the proof is broken will hide the next real one.
+        if: ${{ inputs.publish == 'true' }}
         run: |
           set -e
           if [ "$EDITION" = "full" ]; then TAG="cortex-full-android-v$VERSION"; else TAG="cortex-android-v$VERSION"; fi
