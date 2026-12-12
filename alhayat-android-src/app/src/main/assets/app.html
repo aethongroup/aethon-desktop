@@ -6141,6 +6141,25 @@ function updStart() {
   }
 }
 
+/* Back in front after being sent to Android's settings for the install permission. If that is what
+   this page was waiting for and the permission is now granted, the install continues on its own -
+   the person allowed it, so making them find the row and press it again would be asking them to
+   remember where they were. Anything else about the update is left exactly as it was: this only
+   continues the one step that was blocked on a permission the person has just granted. */
+window.__updResumed = function () {
+  const u = state.upd || {};
+  if (u.phase !== 'needsource') return;
+  const n = nativeUpd();
+  if (!n || typeof n.installUpdate !== 'function') return;
+  let ready = 'ready';
+  try { ready = n.updateState ? String(n.updateState()) : 'ready'; } catch (e) { return; }
+  if (ready === 'ready') updStart();
+};
+/* A browser tab has no onWindowFocusChanged to lean on; the same moment is a visibility change. */
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && typeof window.__updResumed === 'function') window.__updResumed();
+});
+
 /* the phone's report, one function for every step of the update */
 window.__upd = function (kind, a, b, c) {
   const u = state.upd || (state.upd = { phase: 'idle' });

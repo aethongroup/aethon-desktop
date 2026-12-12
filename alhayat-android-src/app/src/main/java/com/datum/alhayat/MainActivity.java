@@ -212,7 +212,18 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) goImmersive();
+        if (hasFocus) {
+            goImmersive();
+            // Back in front, so the page gets to look again at whatever it was waiting for. The one that
+            // matters is the update: the person tapped "Download and install", Android sent them to the
+            // unknown-sources screen, they allowed it, and they came back. Without this they land on the
+            // app exactly as they left it and have to find the row and press it a second time, which is
+            // the moment people decide the update did not work. The page decides - it is the only side
+            // that knows the feed - and this only tells it that the window is the person's again.
+            if (web != null) {
+                try { web.evaluateJavascript("window.__updResumed&&window.__updResumed()", null); } catch (Throwable ignored) {}
+            }
+        }
     }
 
     private void pushInsets(int t, int r, int b, int l) {
