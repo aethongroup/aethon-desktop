@@ -894,33 +894,55 @@ jobs:
           done
           grep -q "generated ($STAMP)" <<< "$BODY" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
 
-          # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-11 the mirror
-          # answers these paths with a redirect to the Worker, so the proof has two parts: the mirror's
-          # own answer must be that redirect, and the body it lands on must be JSON. Reading hop one and
-          # calling it the feed is how a check passes while the thing it describes has moved - the same
-          # mistake the EON lane's page check made an hour before this one.
-          HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/version/cortex")
-          echo "/version/cortex -> $HOP"
-          case "$HOP" in 302\ ${{ vars.DL_WORKER_HOST }}/version/cortex) ;; *) echo "FAIL: /version/cortex answered '$HOP', not a redirect to the Worker - the mirror is answering from its own files again, which is the second surface this redirect exists to remove"; exit 1;; esac
-          CT=$(curl -sSL -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
-          echo "content-type after following the redirect: $CT"
-          case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
-          python3 -c "import json;d=json.load(open('/tmp/live-cortex.json'));print('cortex feed:', d.get('version'), 'platforms:', ','.join(sorted(d.get('platforms') or {})))"
+          # The feed has to come back as JSON, not as the page with a 200. Since 2026-12-12 the mirror
+          # answers these paths itself: it fetches the Worker's response and returns its body with a 200,
+          # so a person's address bar keeps the branded host instead of hopping to workers.dev. That makes
+          # the status code useless as proof - a stale copy from the mirror's own files and a live proxied
+          # answer are both 200 - so this asserts the fact instead of the mechanism: the body must equal
+          # the Worker's own answer for the same path, and the headers that make the answer usable (a
+          # 60-second lifetime, no stale-while-revalidate, a CORS allowance) must be on it.
+          #
+          # Written 2026-12-12, after this step failed three generations in a row on "/version/cortex
+          # answered '200 ', not a redirect to the Worker": the check was still asserting the redirect
+          # that had just been removed on purpose. A check pinned to a mechanism goes red on a correct
+          # change, and a red that means "we improved this" trains everyone to ignore the colour.
+          WORKER_HOST="${DL_WORKER_HOST:-https://aethon-dl.aethongroup.workers.dev}"
+          WORKER_BODY=$(curl -sS --max-time 20 "$WORKER_HOST/version/cortex")
+          test -n "$WORKER_BODY" || { echo "FAIL: the Worker answered nothing for /version/cortex, so there is no fact to compare the mirror against"; exit 1; }
+          LIVE_CODE=""
+          for i in $(seq 1 12); do
+            LIVE_CODE=$(curl -sS -o /tmp/live-cortex.json -w '%{http_code}' --max-time 20 "$SITE/version/cortex")
+            [ "$LIVE_CODE" = 200 ] && break
+            echo "/version/cortex answered $LIVE_CODE, waiting for the edge to serve this deployment ($i)"; sleep 5
+          done
+          [ "$LIVE_CODE" = 200 ] || { echo "FAIL: /version/cortex answered $LIVE_CODE, not a 200"; head -c 200 /tmp/live-cortex.json; exit 1; }
+          CT=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^content-type:' || true)
+          case "$CT" in *application/json*) ;; *) echo "FAIL: /version/cortex answered '$CT', not JSON - a shell page wearing a 200 is the defect this route exists to remove"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
+          WORKER_BODY="$WORKER_BODY" python3 - <<'PYVER'
+          import json, os, sys
+          want = json.loads(os.environ["WORKER_BODY"])
+          got = json.load(open("/tmp/live-cortex.json"))
+          print("cortex feed:", got.get("version"), "platforms:", ",".join(sorted(got.get("platforms") or {})))
+          if want != got:
+              differs = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+              print("FAIL: the mirror's /version/cortex is not the Worker's answer for the same path; it differs in", differs[:6])
+              print("worker:", json.dumps(want)[:400])
+              print("mirror:", json.dumps(got)[:400])
+              sys.exit(1)
+          print("the mirror's /version/cortex body equals the Worker's answer")
+          PYVER
 
-          # The cache lifetime is read back from the live response, not from the file we deployed:
-          # a header that never reached the edge is a request every installed app pays for. What this
-          # reads is the mirror's own 302 header, because that is what the mirror now answers with; the
-          # lifetime of the row itself belongs to the Worker, and dl-worker-deploy proves that one.
-          # The edge takes a few seconds to serve the deployment that was just uploaded, and the
-          # first read after a deploy is the previous deployment's header. Retry rather than judge
-          # the new one by the old one's answer.
+          # The cache lifetime is read back from the live response, not from the file we deployed: a
+          # header that never reached the edge is a request every installed app pays for. The edge takes
+          # a few seconds to serve the deployment just uploaded, so retry rather than judge the new one
+          # by the old one's answer.
           CC=""
           for i in $(seq 1 12); do
             CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
             case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
           done
           echo "live cache-control: $CC"
-          grep -qi 'max-age=[1-9]' <<< "$CC" || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
+          grep -qi 'max-age=60' <<< "$CC" || { echo "FAIL: /version/cortex carries '$CC', not a 60-second lifetime - the Worker answers these in 60 seconds and the mirror's answer must not outlive it"; exit 1; }
           # And the negative, which is the half that matters on an update row: a version answer may be
           # cached for a minute and must not be served stale. stale-while-revalidate here lets a client
           # answer "no update" from a day-old document while it refreshes behind the user's back, and a
@@ -929,21 +951,33 @@ jobs:
             echo "FAIL: /version/cortex is served with $CC - a version row may not be served stale, because a stale answer here is a phone being told there is no update"
             exit 1
           fi
-          grep -qi 'max-age=60' <<< "$CC" || echo "NOTE: /version/cortex carries '$CC', not max-age=60 - the Worker answers these in 60 seconds, and the two must not disagree about how old an answer may be"
-          # A browser checks CORS on the hop itself, not on the answer behind it, so a 302 with no
-          # allowance fails the fetch before any JSON is read. curl follows the hop and reads the
-          # Worker's own header, which is exactly why the missing one here survived a deploy on
-          # 2026-12-12 and was found from a browser on another origin instead. Read the 302's headers.
-          # The first read after a deploy is the previous deployment's headers, so this waits for the
-          # new one rather than judging it by the old one's answer - the same reason the loop above exists.
+          # A browser on any other origin reads this route or it does not exist, so the allowance is part
+          # of the answer. The first read after a deploy is the previous deployment's headers, so wait for
+          # the new one rather than judging it by the old one's answer.
           ACAO=""
           for i in $(seq 1 12); do
             ACAO=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^access-control-allow-origin:' || true)
             grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" && break
             echo "access-control-allow-origin not yet the new one ($i): $ACAO"; sleep 5
           done
-          grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" || { echo "FAIL: the mirror's /version redirect carries no access-control-allow-origin ('$ACAO'), so a browser on any other origin cannot read this route at all"; exit 1; }
-          echo "/version redirect carries the CORS allowance: $ACAO"
+          grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" || { echo "FAIL: the mirror's /version/cortex carries no access-control-allow-origin ('$ACAO'), so a browser on any other origin cannot read this route at all"; exit 1; }
+          echo "/version/cortex carries the CORS allowance: $ACAO"
+
+          # /sha256 answers as data too, and the same rule applies: compare the content, not the hop.
+          WORKER_SHA=$(curl -sS --max-time 20 "$WORKER_HOST/sha256/eon/windows" | tr -d '\r\n')
+          LIVE_SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\r\n')
+          echo "sha256/eon/windows: live '${LIVE_SHA:0:16}...' worker '${WORKER_SHA:0:16}...'"
+          test -n "$WORKER_SHA" || { echo "FAIL: the Worker answered nothing for /sha256/eon/windows, so there is no fact to compare the mirror against"; exit 1; }
+          [ "$LIVE_SHA" = "$WORKER_SHA" ] || { echo "FAIL: the mirror's /sha256/eon/windows is not the Worker's answer for the same path (live '$LIVE_SHA', worker '$WORKER_SHA')"; exit 1; }
+          echo "the mirror's /sha256/eon/windows body equals the Worker's answer"
+
+          # /latest still redirects, and that is correct: the target is the release asset, which lives on
+          # this same host. What must hold is that the hop never leaves datum-dl - a redirect to
+          # workers.dev puts a company name in a person's address bar, which is the thing this route
+          # exists to stop. Asserted on the target's host, not on the mechanism that produced it.
+          LATEST_HOP=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/latest/eon/windows")
+          echo "/latest/eon/windows -> $LATEST_HOP"
+          case "$LATEST_HOP" in 302\ "$SITE"/*) ;; *) echo "FAIL: /latest/eon/windows answered '$LATEST_HOP' - it must be a 302 whose target stays on $SITE"; exit 1;; esac
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an
