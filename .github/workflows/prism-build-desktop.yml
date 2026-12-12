@@ -634,7 +634,17 @@ jobs:
             # flipped at 05:05:29Z, driven by a workflow_run chain that only fires once the release job has
             # ended. A wait for something that cannot happen until you finish is a timeout with extra steps,
             # so the dispatch goes inside the wait.
-            bash tools/release/ask-router-deploy.sh || echo "WARN: could not dispatch dl-worker-deploy; the pointer will move only on the release-event chain, ~10 min"
+            # The exit code is carried, not printed away. ask-router-deploy.sh exits 3 for could-not-measure,
+            # and "|| echo" turned that into a success with a line of text: a step that established nothing
+            # reported as if it had dispatched. 0 goes on, 3 stops as could-not-measure, anything else fails.
+            ask_code=0
+            ask_out=$(bash tools/release/ask-router-deploy.sh 2>&1) || ask_code=$?
+            if [ -n "$ask_out" ]; then printf '%s\n' "$ask_out"; fi
+            case "$ask_code" in
+              0) ;;
+              3) echo "FAIL: could not measure the router dispatch - ask-router-deploy.sh exited 3, so nothing here proves dl-worker-deploy was asked; the pointer will move only on the release-event chain, ~10 min"; exit 3 ;;
+              *) echo "FAIL: the router dispatch failed - ask-router-deploy.sh exited $ask_code"; exit 1 ;;
+            esac
             # A release asset is readable a moment before it settles, so the read is retried rather than
             # called wrong on the first look. The 10 minutes below is a bound on a worker deploy that
             # normally takes 2-4 minutes, not a guarantee about propagation: if the router is slower than

@@ -200,8 +200,17 @@ jobs:
           # 2026-12-10 on build v1685484: published 04:55:34Z, feed deployed by 04:56:31Z, pointer flipped
           # only at 05:05 - after this job ended and feed-on-release.yml dispatched the router. That loop
           # cannot be waited out, because the router is only asked once this job finishes. So ask here.
-          bash tools/release/ask-router-deploy.sh \
-            || echo "note: the router deploy refused the dispatch; feed-on-release.yml asks for it again when this run completes"
+          # The exit code is carried, not printed away. ask-router-deploy.sh exits 3 for could-not-measure, and
+          # "|| echo" turned that into a success with a line of text: a step that established nothing reported
+          # as if it had dispatched. 0 goes on, 3 stops as could-not-measure, anything else fails.
+          ask_code=0
+          ask_out=$(bash tools/release/ask-router-deploy.sh 2>&1) || ask_code=$?
+          if [ -n "$ask_out" ]; then printf '%s\n' "$ask_out"; fi
+          case "$ask_code" in
+            0) ;;
+            3) echo "FAIL: could not measure the router dispatch - ask-router-deploy.sh exited 3, so nothing here proves the router was asked; feed-on-release.yml asks again when this run completes, but that is not a measurement"; exit 3 ;;
+            *) echo "FAIL: the router dispatch failed - ask-router-deploy.sh exited $ask_code"; exit 1 ;;
+          esac
           # 20 minutes, not the 8 it used to be: the measured window is about ten (see the note at the top of
           # this file), and a job that gives up before the route can flip turns a healthy publish into a red
           # release. The ceiling is a backstop, not the fix - the dispatch above is what makes the flip
