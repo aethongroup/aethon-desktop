@@ -53,6 +53,23 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      - name: The picture tools this gate reads the screen with
+        shell: bash
+        # Two steps here sample pixels: the splash check, and the send-point check that refuses to tap a
+        # recorded coordinate when the control it means is not under it. Without ImageMagick both can only
+        # say "I could not look", which is honest and useless. Installed once, named, and the run fails here
+        # rather than quietly losing the ability to measure.
+        run: |
+          set -e
+          if command -v magick >/dev/null || command -v convert >/dev/null; then
+            echo "ImageMagick is already on this runner: $(command -v magick || command -v convert)"
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          command -v magick >/dev/null || command -v convert >/dev/null
+          echo "installed: $(command -v magick || command -v convert)"
+
       - name: Take the published asset, and refuse anything that is not it
         shell: bash
         # The build leaves the release a DRAFT on purpose and this gate is what runs before it is
