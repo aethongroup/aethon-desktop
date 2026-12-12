@@ -116,60 +116,6 @@
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
-   "file": ".github/workflows/forge-desk-1012.yml",
-   "line": 56,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1013.yml",
-   "line": 71,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1014.yml",
-   "line": 129,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 97,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 468,
-   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
-   "why": "the pipeline reads head's status, not {'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 627,
-   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
-   "why": "the pipeline reads head's status, not {'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 98,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 469,
-   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
-   "why": "the pipeline reads head's status, not {'s"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 649,
-   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
-   "why": "the pipeline reads head's status, not {'s"
-  },
-  {
    "file": ".github/workflows/forge-desktop2.yml",
    "line": 130,
    "text": "test -f \"$PAGE\" || { echo \"FAIL: the package carries no app/index.html at $PAGE\"; find \"$RES\" -name index.html | head -5; exit 1; }",
