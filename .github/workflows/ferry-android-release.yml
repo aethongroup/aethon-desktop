@@ -222,9 +222,25 @@ jobs:
             gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber
           else
             SRC_SHA=$(cat "$GITHUB_WORKSPACE/source-sha.txt")
-            git -C ferry-src tag "$TAG" "$SRC_SHA" >/dev/null 2>&1 || true
-            git -C ferry-src push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
-              || echo "note: the tag push said no - it may already exist, which is the case this is for"
+            # The tag is made through the API, not by `git push refs/tags/...`, and this is why.
+            # This job checks the source out by commit SHA, so ferry-src is a detached HEAD from a
+            # depth-1 fetch of one object with checkout's own credential configured as an
+            # http.<url>.extraheader. A tag pushed from there authenticates with a second, hand-built
+            # credential in the URL, competing with the extraheader the checkout already set - and
+            # because its output went to /dev/null the refusal arrived as the word "no", which the
+            # next line then reported as "may already exist". On 0.1.2 that is exactly what happened:
+            # the build and the audit passed, the push was refused, gh refused --verify-tag against a
+            # tag that was never created, and the release had to be made by hand afterwards. A
+            # detached checkout is the wrong place to stand when you need to write to a ref. The API
+            # creates the ref from the SHA directly and says what it objected to when it objects.
+            if gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "$TAG already exists as a ref; the release will use it"
+            else
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                -f "ref=refs/tags/$TAG" -f "sha=$SRC_SHA" \
+                || { echo "FAIL: could not create the tag $TAG on $SRC_SHA, so there is no tag to publish under"; exit 1; }
+              echo "created $TAG on $SRC_SHA"
+            fi
             gh release create "$TAG" "$APK" "$APK.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "FERRY $VERSION" \
