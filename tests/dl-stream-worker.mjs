@@ -4,6 +4,13 @@
  *
  * It stubs fetch, so it proves the worker's decisions and headers, not the network. The live proof is
  * the curl in downloads-page.yml after the deploy, which is the half a person experiences.
+ *
+ * The CORS assertions below are written against the response object, because that is the only place
+ * the header can be read. `access-control-allow-origin` is not a CORS-exposed response header, so a
+ * page that fetches this route cannot read it back with headers.get and will see null even when the
+ * allowance is present. The only browser-visible signal is whether the fetch resolves at all. Anyone
+ * who writes a browser-side check by reading that header will conclude it is missing and "fix" a
+ * route that is already correct - measured 2026-12-12, from a page on another origin.
  */
 const calls = [];
 let rowReply = null, assetReply = null, assetsCalled = 0;

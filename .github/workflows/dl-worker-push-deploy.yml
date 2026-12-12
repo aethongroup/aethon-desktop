@@ -148,6 +148,12 @@ jobs:
           # --no-check-links because this generation publishes no feed: /tmp/feed is thrown away and the
           # worker only takes the static /latest rules out of it. The check is the generator's default now,
           # so skipping it is said out loud and paired with the throwaway declaration above.
+          # What this layer cannot do, and the question it will raise later: a rule generated here is
+          # answered by the edge BEFORE the Worker's code runs, so it can carry no header of any kind - no
+          # access-control-allow-origin, no cache-control, no reason. That is why /latest answers a 302
+          # with a bare location while /version, which this file answers itself, carries both. Measured
+          # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
+          # cache-control, which is not the response the /latest branch in worker.js builds.
           node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
