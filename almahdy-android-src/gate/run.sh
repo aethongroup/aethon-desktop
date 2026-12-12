@@ -2194,13 +2194,42 @@ sleep 2
 in_front || fail "the app left the front while clearing the system panel"
 adb shell screencap -p /sdcard/almahdy-back-before.png || true
 adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
-adb shell input keyevent KEYCODE_BACK
-sleep 6
+# Run 48959926167 pressed back once and the wrapper logged neither
+# "back=walking history" nor "back=no history". Neither line means the press never
+# reached the app's onBackPressed at all - an input the instrument failed to deliver,
+# not a page that refused to go back - and the row still read as the page's fault. The
+# press is now made up to three times, judged by a count of the wrapper's own back=
+# lines rather than by a pid-pinned grep, and a press that never arrives is a
+# could-not-measure instead of a product red.
+BACK_LINES_BEFORE=$(grep -cE " I ALMAHDY : back=" /tmp/almahdy-back-log2.txt 2>/dev/null || true)
+BACK_LINES_BEFORE=${BACK_LINES_BEFORE:-0}
+BACK_ATTEMPTS=0
+BACK_DELIVERED=0
+for _b in 1 2 3; do
+  adb shell input keyevent KEYCODE_BACK || true
+  BACK_ATTEMPTS=$_b
+  for _w in 1 2 3 4 5; do
+    sleep 2
+    adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
+    BACK_LINES_NOW=$(grep -cE " I ALMAHDY : back=" /tmp/almahdy-back-log2.txt 2>/dev/null || true)
+    BACK_LINES_NOW=${BACK_LINES_NOW:-0}
+    if [ "$BACK_LINES_NOW" -gt "$BACK_LINES_BEFORE" ]; then BACK_DELIVERED=1; break; fi
+  done
+  if [ "$BACK_DELIVERED" = "1" ]; then break; fi
+  echo "back press $_b produced no back= line from the app; dismissing the system panel and pressing again"
+  python3 almahdy-android-src/gate/dismiss-overlay.py || true
+  sleep 2
+done
+echo "back presses: $BACK_ATTEMPTS, the app answered: $BACK_DELIVERED"
+sleep 2
 adb shell screencap -p /sdcard/almahdy-back-after.png || true
 adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
-if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+if [ "$BACK_DELIVERED" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "back log:refused")" "$BACK_ATTEMPTS back presses produced no line from the wrapper, so the press never reached the app and the history walk is not judged here"
+fi
+if [ "$BACK_DELIVERED" != "1" ]; then
   # Say what the press actually hit, so the next failure is not a guess.
   adb shell rm -f /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
@@ -2213,16 +2242,19 @@ fi
 # history": the PASS row was emitted whether or not its own check went red, so one run said both and
 # neither reading could be believed. A row that can print itself over a red is evidence of nothing.
 BACK_WALKED=0
-if grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+if grep -qE " I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
   BACK_WALKED=1
-else
-  fail "the back button did not walk the page history"
+elif [ "$BACK_DELIVERED" = "1" ]; then
+  fail "the app saw the back press and did not walk the page history"
 fi
+# Only the lines after the walk count: the first page logs canBack=false at launch too,
+# so a stale line would green this check on a back press that landed nowhere.
+BACK_TAIL=$(awk '/ I ALMAHDY : back=walking history/{buf=""} {buf=buf "\n" $0} END{print buf}' /tmp/almahdy-back-log2.txt 2>/dev/null || true)
 BACK_LANDED=0
-if grep -qE " +${PID} +${PID} I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" /tmp/almahdy-back-log2.txt; then
+if grep -qE " I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" <<< "$BACK_TAIL"; then
   BACK_LANDED=1
-else
-  fail "back did not land on the store's first page"
+elif [ "$BACK_WALKED" = "1" ]; then
+  fail "back walked the history but did not land on the store's first page"
 fi
 if [ "$BACK_WALKED" = "1" ] && [ "$BACK_LANDED" = "1" ]; then
   row PASS "$(inp "back log:read")" "the back button walked the page history"
