@@ -408,7 +408,23 @@ jobs:
           # index.html is read at "/" because the host answers 500 for /index.html?query - and a proof
           # that cannot fetch the page is not a proof. Every other file is fetched by name.
           curl -fsSL -H 'Cache-Control: no-cache' "$SITE/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
-          if cmp -s /tmp/live-index.html lucid-web/index.html; then echo "identical: index.html"; else echo "MISMATCH: index.html"; fail=1; fi
+          # The deploy stamps the build into index.html itself (the lucid-build/build meta and ?v= on five
+          # links), so a byte comparison against the unstamped tree fails on every deploy that succeeded.
+          # Both sides are normalised to one placeholder first; everything else still has to match.
+          norm_index() { sed -E 's/content="v[0-9a-f]{7,}"/content="vSTAMP"/g; s/\?v=[0-9a-f]{7,}/?v=STAMP/g' "$1"; }
+          if cmp -s <(norm_index /tmp/live-index.html) <(norm_index lucid-web/index.html); then
+            echo "identical: index.html (build stamp normalised on both sides)"
+          else
+            echo "MISMATCH: index.html"; fail=1
+          fi
+          # And prove the comparison can still see a real difference: a green from a comparison that has
+          # stopped comparing is the defect this whole step exists to stop.
+          { cat lucid-web/index.html; echo '<!-- planted -->'; } > /tmp/planted-index.html
+          if cmp -s <(norm_index /tmp/live-index.html) <(norm_index /tmp/planted-index.html); then
+            echo "RED: the comparison cannot see a planted difference"; fail=1
+          else
+            echo "planted difference caught"
+          fi
           # This list names files the tree ships, so it is a second place to edit whenever one is
           # added or deleted: a file that is deleted here but left in the list asks the live site for
           # something the tree no longer has and reports MISMATCH on a deploy that was correct. That is

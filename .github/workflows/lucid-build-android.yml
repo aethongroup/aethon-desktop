@@ -669,7 +669,12 @@ jobs:
                   # APK and a tag naming a commit nobody has. The ref names an unpublished draft's earlier
                   # attempt, so removing it takes nothing from anyone: no app downloaded those bytes and
                   # the release was never public.
-                  OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+                  OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.sha // empty' 2>/dev/null || true)
+                  # gh api prints the 404 body on stdout, so a non-empty OLDREF is not a ref: on 1.10.20 it
+                  # was {"message":"Not Found"...}, which was then "deleted" and answered 422, and a good
+                  # build died with "the tag names {...} and could not be removed". Only a 40-hex sha counts.
+                  case "$OLDREF" in *[!0-9a-f]*) OLDREF="";; esac
+                  [ "${#OLDREF}" -eq 40 ] || OLDREF=""
                   if [ -n "$OLDREF" ] && [ "$OLDREF" != "$GITHUB_SHA" ]; then
                     echo "the tag names $OLDREF from the earlier attempt and this build is $GITHUB_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
                     gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
@@ -737,7 +742,10 @@ jobs:
           TPUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
           TC2=no; [ "$TMETA" = "true" ] && TC2=yes
           TC3=no; [ "$TPUB" = "null" ] && TC3=yes
-          OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+          OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq '.object.sha // empty' 2>/dev/null || true)
+          # Same rule as above, on the path 1.10.20 actually took: an error body is not a ref.
+          case "$OLDREF" in *[!0-9a-f]*) OLDREF="";; esac
+          [ "${#OLDREF}" -eq 40 ] || OLDREF=""
           if [ -n "$OLDREF" ] && [ "$OLDREF" != "$APKCOMMIT" ]; then
             if [ "$TC1" = yes ] && [ "$TC2" = yes ] && [ "$TC3" = yes ]; then
               echo "the tag names $OLDREF and this build is $APKCOMMIT; tag-is-this-version=$TC1 still-a-draft=$TC2 never-published=$TC3, so the ref is removed and this run's tag-exact.sh names its own commit"
