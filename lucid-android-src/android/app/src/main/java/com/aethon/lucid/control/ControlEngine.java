@@ -118,7 +118,8 @@ public final class ControlEngine {
 
     public State lastFinished() { return lastFinished; }
 
-    /** What the last look at the screen saw. Shown on the panel when a task fails, and in the log. */
+    /** What the last look at the screen saw. Shown on the panel at every ending - success too - and in
+     *  the log, so the person sees the same evidence we do rather than only the failures. */
     public String lastSearch() { return lastSearch; }
 
     public boolean isRunning() { return worker != null && worker.isAlive(); }

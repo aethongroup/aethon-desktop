@@ -469,9 +469,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         ControlEngine.State last = ControlEngine.get(this).lastFinished();
         outcome.setText(last == null ? "" : last.text);
         outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
-        /* A task that could not read the screen is not a failed task, but the person still deserves
-           the reason, so the diagnostic line shows for both - it just is not the red failure path. */
-        boolean showDiag = last != null && ("failed".equals(last.outcome) || "unreadable".equals(last.outcome));
+        /* Every ending shows what the last look at the screen found - not only the failures. A task that
+           reports done is also a claim about the screen ("I opened Settings, I found the Wi-Fi switch, I
+           pressed it"), and the person is entitled to the same evidence we log: which window was read,
+           what was in it, what was pressed. Showing it only on failure meant the app told us things it
+           never told him, and a task that quietly did the wrong thing looked like one that worked.
+           Not while a task is running: then `last` is the previous task's finding and the live step list
+           is what the panel is for. */
+        boolean showDiag = last != null && !s.running;
         diag.setText(showDiag ? ControlEngine.get(this).lastSearch() : "");
         diag.setVisibility(showDiag ? View.VISIBLE : View.GONE);
     }
