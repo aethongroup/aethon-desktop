@@ -141,5 +141,11 @@ phone with no computer:
   builds is worth trusting.
 - The `.txt` rename is a transport detail, not a provenance one. It stays exactly as it is.
 
+**A handover of an APK for delivery carries its release tag and its sha256, and a handover without them is
+refused rather than sent.** The lane that built the file is the last place the check can happen mechanically:
+by the time the file reaches whoever writes the message, the message is already being composed and a filename
+with a hash fragment in it looks exactly like provenance. So the handover is the gate - a file offered for
+delivery with no tag and no digest goes back to the lane, not into a chat.
+
 The point is not ceremony. Every gate we own assumes the release is the only door to his phone; two packages
 this week came through a different one, and one of them is now unidentifiable.
