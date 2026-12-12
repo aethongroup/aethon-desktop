@@ -140,7 +140,12 @@ def parse_time(s):
 def verdict(workflow, cron, runs, now, owner=''):
     """(code, message). The only place the rule lives, so the self-test drives the same path the run does.
 
-    `runs` is the list of run objects gh returns, newest first: createdAt, conclusion, status, url."""
+    `runs` is the list of run objects gh returns, newest first: createdAt, conclusion, status, url.
+
+    A cancelled run is a verdict nobody got, so it is not a finding on its own - but it is not coverage
+    either, and a cancelled run sitting on top of a red is a verdict nobody got twice. So the finding is
+    decided by the newest run that actually concluded something, and a cancelled run above it is said out
+    loud in the same message rather than counted or ignored."""
     who = f" (owner: {owner})" if owner else ""
     interval = cadence_hours(cron)
     if interval is None:
@@ -148,27 +153,45 @@ def verdict(workflow, cron, runs, now, owner=''):
                    f"whether it has run lately was not measured")
     slack = max(interval * 0.5, 0.5)
     allowed = interval + slack
-    done = [r for r in runs if (r.get('conclusion') or '') not in ('', None)]
-    if not done:
-        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h by its own cron ({cron}) and has no "
-                   f"completed run at all in the {len(runs)} run(s) GitHub returns, so the thing it is "
-                   f"supposed to notice has never been noticed")
-    newest = done[0]
+    no_verdict = ('cancelled', 'skipped', '', None)
+    verdicts = [r for r in runs if (r.get('conclusion') or '') not in no_verdict]
+    cancelled_above = []
+    for r in runs:
+        if (r.get('conclusion') or '') in ('cancelled', 'skipped'):
+            if not verdicts or parse_time(r.get('createdAt')) and parse_time(verdicts[0].get('createdAt')) \
+                    and parse_time(r.get('createdAt')) > parse_time(verdicts[0].get('createdAt')):
+                cancelled_above.append(r)
+    note = ''
+    if cancelled_above:
+        c = cancelled_above[0]
+        note = (f" The run above it ({c.get('createdAt')}, {c.get('url') or 'no url'}) was "
+                f"{c.get('conclusion')}: a verdict nobody got, and it is why the newest verdict is not the "
+                f"newest run.")
+    if not runs:
+        # Zero runs is different from zero verdicts: a scheduled alarm that has never fired is the alarm that
+        # is not there, and that is a finding about the workflow rather than a measurement nobody could take.
+        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and GitHub returns no run "
+                   f"of it at all, so the thing it is supposed to notice has never been noticed")
+    if not verdicts:
+        return 3, (f"COULD-NOT-RUN: every run of {workflow}{who} in the window was cancelled or skipped, so no "
+                   f"verdict about it was read - a cancelled alarm has not been measured, not passed")
+    newest = verdicts[0]
     at = parse_time(newest.get('createdAt'))
     if at is None:
-        return 3, (f"COULD-NOT-RUN: the newest run of {workflow} carries createdAt {newest.get('createdAt')!r}, "
-                   f"which is not a time, so its age was not measured")
+        return 3, (f"COULD-NOT-RUN: the newest verdict on {workflow} carries createdAt "
+                   f"{newest.get('createdAt')!r}, which is not a time, so its age was not measured")
     age = (now - at).total_seconds() / 3600.0
     if age > allowed:
-        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and its newest completed run is "
+        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and its newest verdict is "
                    f"{age:.1f}h old ({newest.get('createdAt')}), past the {allowed:g}h this allows. A scheduled "
-                   f"workflow that stops running is silent unless something asks - that is this check")
+                   f"workflow that stops running is silent unless something asks - that is this check.{note}")
     if newest.get('conclusion') != 'success':
-        return 1, (f"FAIL: the newest completed run of {workflow}{who} concluded {newest.get('conclusion')!r} "
-                   f"{age:.1f}h ago ({newest.get('url') or newest.get('databaseId') or 'no url'}), and the "
-                   f"schedule gives it {interval:g}h between runs. A red scheduled workflow is the alarm this "
-                   f"declaration exists to make somebody look at")
-    return 0, (f"PASS: {workflow} ran {age:.1f}h ago, inside its {interval:g}h cadence, and concluded success")
+        return 1, (f"FAIL: the newest verdict on {workflow}{who} is {newest.get('conclusion')!r} {age:.1f}h ago "
+                   f"({newest.get('url') or newest.get('databaseId') or 'no url'}), and the schedule gives it "
+                   f"{interval:g}h between runs. A red scheduled workflow is the alarm this declaration exists "
+                   f"to make somebody look at.{note}")
+    return 0, (f"PASS: {workflow} ran {age:.1f}h ago, inside its {interval:g}h cadence, and concluded "
+               f"success{'.' + note if note else ''}")
 
 
 def gh_runs(workflow, limit=12):
@@ -210,9 +233,13 @@ def self_test():
         ('a daily alarm that has not run for four days', '17 4 * * *', [run(96)], 1, '96.0h old'),
         ('an hourly alarm that last ran two days ago', '23 * * * *', [run(48)], 1, '48.0h old'),
         ('a two-hourly alarm whose newest run is red', '0 */2 * * *', [run(1, 'failure')], 1, "'failure'"),
-        ('a two-hourly alarm whose newest run was cancelled', '0 */2 * * *', [run(1, 'cancelled')], 1, "'cancelled'"),
+        ('a cancelled run on its own is not a finding', '0 */2 * * *', [run(1, 'cancelled'), run(2)], 0, 'PASS'),
+        ('a cancelled run on top of a red is the red', '0 */2 * * *', [run(1, 'cancelled'), run(2, 'failure')], 1, "'failure'"),
+        ('a cancelled run above a green is a note, not a finding', '0 */2 * * *', [run(1, 'cancelled'), run(2)], 0, 'verdict nobody got'),
+        ('every run cancelled means no verdict was read', '0 */2 * * *', [run(1, 'cancelled'), run(2, 'cancelled')], 3, 'COULD-NOT-RUN'),
         ('a red run older than a green one', '0 */2 * * *', [run(1), run(1, 'failure')], 0, 'PASS'),
-        ('a scheduled workflow that has never completed', '17 4 * * *', [{'createdAt': None, 'conclusion': None}], 1, 'no completed run'),
+        ('a scheduled workflow that has never run at all', '17 4 * * *', [], 1, 'no run of it at all'),
+        ('a scheduled workflow whose runs never completed', '17 4 * * *', [{'createdAt': None, 'conclusion': None}], 3, 'COULD-NOT-RUN'),
         ('a cron that cannot be read', 'not a cron', [run(1)], 3, 'COULD-NOT-RUN'),
         ('a run whose createdAt is not a time', '17 4 * * *', [{'createdAt': 'yesterday', 'conclusion': 'success'}], 3, 'COULD-NOT-RUN'),
         ('an alarm exactly at the edge of its allowance', '17 4 * * *', [run(35)], 0, 'PASS'),
