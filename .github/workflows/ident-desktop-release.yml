@@ -323,8 +323,15 @@ jobs:
           # time, needs no token, and does not spend the installation's hourly quota, which is what made
           # this step and 50 others fail together on 11 December. With an unauthenticated fetch the sha
           # pin is the whole guarantee, so it is checked and the step fails closed before tar.
-          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v6/kit-v6.tgz"
-          KIT_SHA="e055f93cf3c3528c6ff7e3c475bb0212bb71c8b2cf1b341398d2216a5e5a62f1"
+          # kit-v9, not v6: v6 builds the payload's /D argument as "/S /D=\"<dir>\"" for every payload, and a
+          # 26.18.0 payload parses /D itself and keeps the quote marks, so the folder it is given cannot be
+          # created and the install is refused with 3 - which is what every odd-path attempt measured on run
+          # 48960445413. v9 reads the payload's own aethon-dform= key and passes the form that payload parses.
+          # v9 is also the host inside the published 2.2.24 (sentrix-desk-2216.yml pins asset 863448804), so this
+          # lane now embeds the host that is known to install. A lane on an older kit than the one already
+          # shipped silently changes what a person downloads; the sha below is what makes it visible.
+          KIT_URL="${{ vars.DL_WORKER_HOST }}/gh/aethongroup/aethon-desktop/setup-kit-v9/kit-v9.tgz"
+          KIT_SHA="6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be"
           code=$(curl -sS -o kit.tgz -w '%{http_code}' "$KIT_URL") || code="000"
           echo "kit: HTTP $code from $KIT_URL, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
           if [ "$code" != "200" ]; then echo "FAIL: the kit fetch answered HTTP $code, not 200"; head -c 400 kit.tgz || true; exit 1; fi
@@ -1830,5 +1837,5 @@ jobs:
           # test an install over the last Sentrix build, and a re-run of this workflow needs it to exist.
           for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
+          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "IDENT desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all say IDENT. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Tested on a CI runner (installer three times with a different style each time, an install over the last Sentrix build with the data it had created, app flows offline and online, in-app updater); not tested on a physical machine. Built with setup host kit-v9 (sha256 6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be), the same host that is inside 2.2.24. A run interrupted by a crash now waits for Resume when it had already sent, written or called something, and a run that only did logic, data or trigger steps still resumes on its own."
 
