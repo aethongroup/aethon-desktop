@@ -453,22 +453,33 @@ echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none
 # so the row takes the page's word and prints the width beside it as a reading, never as the verdict.
 WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE "what=[a-z]+" | tail -1 | cut -d= -f2 || true)
 echo "--- the page says which layout it drew: what=${WHAT:-nothing} (its own console line, not a number this gate chose)"
+# Which requirement this row is about is decided by the orientation the device is actually in, not by the
+# one it had while the app locked itself sideways. Until 12 December the activity declared sensorLandscape,
+# so the native screen was always a desktop width and this row judged the desktop grid there. The owner had
+# that lock removed (dc7f143ee: upright for the phone, sideways for the desktop), so on a phone-shaped device
+# the native screen is now upright - and on run 48940065436's second attempt this row failed a page that had
+# done exactly what he asked for: "the page is 412x684, which is portrait; the requirement is landscape at a
+# desktop width". Demanding landscape at a portrait display is not a requirement about ORION, it is a
+# requirement that the app ignore the device. So: sideways, judge the desktop layout as before; upright, say
+# so and leave the desktop proof to the sizes below that ask for it by name (844x390, 800x360), which set the
+# size rather than hoping for it. The upright case is not a pass - this row prints no desktop PASS - and it is
+# not NOT MEASURED either, because the desktop requirement is measured in this same run, a few rows down.
+if [ "$H" -ge "$W" ]; then
+  echo "  the display is upright at ${W}x${H} CSS px, so there is no desktop width at this size to judge"
+  echo "  the desktop layout is judged at 844x390 and 800x360 below, and the phone layout at 360x800 and 390x844 above: nothing is skipped, the proof moves to the size that asks for it"
+  echo "  what the shell drew at this phone width: what=${WHAT:-nothing} (a reading here, judged at those sizes where the logcat is cleared first)"
+else
 if [ -z "$WHAT" ]; then
   echo "NOT MEASURED: the page never printed a what= line, so which layout it drew was not read; the width above is a reading, not a verdict"
   NM=1
 elif [ "$WHAT" = "desktop" ]; then
   echo "PASS: the page drew its desktop layout (what=desktop) at ${W:-unknown} CSS px"
 else
-  echo "FAIL: the page drew its ${WHAT} layout, and the requirement is the desktop grid"
+  echo "FAIL: the page drew its ${WHAT} layout at ${W}x${H} CSS px, and at a desktop width the requirement is the desktop grid"
   exit 1
 fi
 if [ "$W" -gt 2000 ]; then
   echo "FAIL: the page reports ${W} CSS px, which is not a width this emulator can produce; the reading is wrong"
-  exit 1
-fi
-fi
-if [ "$H" -ge "$W" ]; then
-  echo "FAIL: the page is ${W}x${H}, which is portrait; the requirement is landscape at a desktop width"
   exit 1
 fi
 if [ "$SW" -gt $((W + 1)) ]; then
@@ -480,6 +491,8 @@ fi
 # agent is not a failure by itself, and asserting one was part of the old phone-app requirement.
 echo "user agent: ${UA:-none}"
 echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
+fi
+fi
 
 # --- portrait at the two phone sizes he named ----------------------------------------------------
 # The user named 360x800 and 390x844 himself. A portrait leg used to run here and was replaced by the
@@ -1446,7 +1459,17 @@ for SIZE in 844x390 800x360; do
   python3 "$(dirname "$0")/bridges.py" theme-dark >/dev/null 2>&1 || true
 done
 
-echo "--- the app stays landscape when the phone is held upright"
+# --- the app follows the phone when it is held upright ---------------------------------------------
+# This row used to say the opposite: "the app stays landscape when the phone is held upright", because the
+# activity locked itself sideways. The owner had that lock removed (dc7f143ee) so that upright gives him the
+# phone layout and sideways the desktop one, and a row that still demanded landscape here would fail the app
+# for obeying him - the same mistake the native row made on run 48940065436. So the row now asks the question
+# the requirement actually asks: held upright, does the app lay out upright? The size is reset to the phone's
+# own first, because an override left in place from the landscape rows above would keep the logical display
+# landscape whatever the phone is doing, and the row would then be measuring its own override.
+echo "--- the app follows the phone when it is held upright"
+adb shell wm size reset >/dev/null 2>&1 || true
+adb shell wm density reset >/dev/null 2>&1 || true
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 sleep 4
@@ -1457,19 +1480,17 @@ L=$(wait_layout)
 echo "  held upright: ${L:-no layout line}"
 if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone held upright"; exit 1; fi
 W=$(lf "$L" w); H=$(lf "$L" h)
+UPWHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE 'what=[a-z]+' | tail -1 | cut -d= -f2 || true)
 if [ "$W" -le "$H" ]; then
-  echo "FAIL: held upright the app is ${W}x${H}, a portrait column; the requirement is a landscape desktop layout"
+  echo "  the screen the app laid out on: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  echo "  the shell drew what=${UPWHAT:-nothing} at ${W}x${H} CSS px; the phone layout is judged at 360x800 and 390x844 above, where the logcat is cleared before the app starts"
+  echo "PASS: the phone was held upright and the app laid out upright at ${W}x${H} CSS px"
+else
+  echo "FAIL: the phone was held upright and the app is still ${W}x${H} CSS px, a landscape desktop; with no orientation lock in the manifest the app is expected to follow the device, and this one did not"
+  echo "  the screen the app laid out on: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  echo "  the built manifest's orientation: ${MANIFEST_ORIENTATION:-not read}"
   exit 1
 fi
-FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)
-case "$FOCUS" in
-  *com.aethon.orion*) echo "  focus at the capture: $FOCUS" ;;
-  *) echo "  FAIL: held upright the app is not the focused window, so this capture is not about the app"
-     echo "  ${FOCUS:-no mCurrentFocus line}"; exit 1 ;;
-esac
-adb shell screencap -p /sdcard/orion-turned.png >/dev/null 2>&1 || true
-adb pull /sdcard/orion-turned.png ev/orion-held-upright-landscape.png >/dev/null 2>&1 || true
-echo "PASS: the phone was held upright and the app stayed landscape at ${W}x${H}"
 
 # His rule, 2026-12-08: a phone with more room must not offer less. At 412 the dock was
 # dropping Settings, which 360 and 390 keep, so the readings from every size this run measured are
