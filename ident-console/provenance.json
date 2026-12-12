@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "ac9f5a22cb4f548ff755e5d1fd0917e151bbb2bc265a5150c9da3c540c6aada4",
-  "bytes": 1213903,
-  "fetched_at": "2026-12-12T12:36:03Z",
-  "fetched_by": "read from the Cloudflare API with the same reader the gates use; every version Cloudflare holds for this script from 2026-12-10T10:35:16Z to 2026-12-11T15:16:36Z carries these bytes (30 deployments, identical content), including deploy run 48801342248 at 14:22:28. The previous value here, 1284109 / 2ce891e6, is sentrix-engine/deployed/worker.mjs at HEAD - the source join, not the served bundle - so it described a file, not production",
+  "sha256": "acf7b87211fb6388a905f5a9a46a2759a9ae9aee6e58b0b2a3a994b311ae8e20",
+  "bytes": 1284478,
+  "fetched_at": "2026-12-12T12:39:16Z",
+  "fetched_by": "read from the Cloudflare API by console-provenance-record.yml after deploy run 48974957409; this is the script production serves, not the build output, which is a different artifact",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -106,6 +106,12 @@
    "bytes": 1213903,
    "sha256": "ac9f5a22cb4f548ff755e5d1fd0917e151bbb2bc265a5150c9da3c540c6aada4",
    "note": "corrected from the provider, not from a run: Cloudflare holds 30 versions of this script from 2026-12-10T10:35:16Z to 2026-12-11T15:16:36Z and every one of them is these bytes, with the same six bindings. The value replaced here (1284109 / 2ce891e6) is the repo join at HEAD, so the record had been describing a file that production never served. Deploy run 48801342248 re-uploaded these same bytes at 14:22:28, and the 15:16:36 wrangler deploy carried identical content and identical bindings, so nothing unidentified has ever been running."
+  },
+  {
+   "at": "2026-12-12T12:39:16Z",
+   "bytes": 1284478,
+   "sha256": "acf7b87211fb6388a905f5a9a46a2759a9ae9aee6e58b0b2a3a994b311ae8e20",
+   "note": "recorded from the live script after deploy run 48974957409"
   }
  ]
 }
