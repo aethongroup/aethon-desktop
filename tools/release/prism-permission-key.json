@@ -1,0 +1,427 @@
+{
+ "why": "The PRISM install-permission sentence: values that lost the name or looped were re-translated from the source entry and proven by both readers, or deleted so the pack falls back to English. A deleted value is a visible gap, not a silent guess.",
+ "key": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+ "source": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+ "measured": "2026-12-12",
+ "write": true,
+ "counts": {
+  "kept": 93,
+  "deleted": 3
+ },
+ "packs": [
+  {
+   "code": "af",
+   "state": "kept"
+  },
+  {
+   "code": "am",
+   "state": "kept"
+  },
+  {
+   "code": "az",
+   "state": "kept"
+  },
+  {
+   "code": "be",
+   "state": "kept"
+  },
+  {
+   "code": "bg",
+   "state": "kept"
+  },
+  {
+   "code": "bn",
+   "state": "kept"
+  },
+  {
+   "code": "bs",
+   "state": "kept"
+  },
+  {
+   "code": "ca",
+   "state": "kept"
+  },
+  {
+   "code": "ceb",
+   "state": "kept"
+  },
+  {
+   "code": "cs",
+   "state": "kept"
+  },
+  {
+   "code": "cy",
+   "state": "kept"
+  },
+  {
+   "code": "da",
+   "state": "kept"
+  },
+  {
+   "code": "de",
+   "state": "kept"
+  },
+  {
+   "code": "el",
+   "state": "kept"
+  },
+  {
+   "code": "eo",
+   "state": "kept"
+  },
+  {
+   "code": "es",
+   "state": "kept"
+  },
+  {
+   "code": "et",
+   "state": "kept"
+  },
+  {
+   "code": "eu",
+   "state": "kept"
+  },
+  {
+   "code": "fa",
+   "state": "kept"
+  },
+  {
+   "code": "fi",
+   "state": "kept"
+  },
+  {
+   "code": "fr",
+   "state": "kept"
+  },
+  {
+   "code": "fy",
+   "state": "kept"
+  },
+  {
+   "code": "ga",
+   "state": "kept"
+  },
+  {
+   "code": "gl",
+   "state": "kept"
+  },
+  {
+   "code": "gu",
+   "state": "kept"
+  },
+  {
+   "code": "ha",
+   "state": "kept"
+  },
+  {
+   "code": "haw",
+   "state": "kept"
+  },
+  {
+   "code": "he",
+   "state": "kept"
+  },
+  {
+   "code": "hi",
+   "state": "kept"
+  },
+  {
+   "code": "hr",
+   "state": "kept"
+  },
+  {
+   "code": "ht",
+   "state": "kept"
+  },
+  {
+   "code": "hu",
+   "state": "kept"
+  },
+  {
+   "code": "hy",
+   "state": "kept"
+  },
+  {
+   "code": "id",
+   "state": "kept"
+  },
+  {
+   "code": "ig",
+   "state": "kept"
+  },
+  {
+   "code": "is",
+   "state": "kept"
+  },
+  {
+   "code": "it",
+   "state": "kept"
+  },
+  {
+   "code": "ja",
+   "state": "kept"
+  },
+  {
+   "code": "ka",
+   "state": "kept"
+  },
+  {
+   "code": "kk",
+   "state": "deleted",
+   "why": "unproven:readers-disagree",
+   "reasons": [
+    "lost-the-name:PRISM"
+   ],
+   "was": "Бұл нүктеден абцисса осіне параллельді болатын тура сызық калибрлік қисықпен қиылысқанша жүргізіледі.",
+   "candidate": "PRISM жүйеге бір функцияға қатысты рұқсат сұрайды. Төмендегі статус құрылғының осы уақытта хабарлаған мәліметі. Орнатылу рұқсаты бір нәрсе үшін қолданылады: бұл қосымшаның өзінің жаңартпаларын орнатылуы.",
+   "candidateFrom": "instruct"
+  },
+  {
+   "code": "km",
+   "state": "kept"
+  },
+  {
+   "code": "kn",
+   "state": "kept"
+  },
+  {
+   "code": "ko",
+   "state": "kept"
+  },
+  {
+   "code": "ku",
+   "state": "kept"
+  },
+  {
+   "code": "ky",
+   "state": "kept"
+  },
+  {
+   "code": "la",
+   "state": "kept"
+  },
+  {
+   "code": "lb",
+   "state": "kept"
+  },
+  {
+   "code": "lo",
+   "state": "kept"
+  },
+  {
+   "code": "lt",
+   "state": "kept"
+  },
+  {
+   "code": "lv",
+   "state": "kept"
+  },
+  {
+   "code": "mg",
+   "state": "kept"
+  },
+  {
+   "code": "mk",
+   "state": "kept"
+  },
+  {
+   "code": "ml",
+   "state": "kept"
+  },
+  {
+   "code": "mn",
+   "state": "kept"
+  },
+  {
+   "code": "mr",
+   "state": "kept"
+  },
+  {
+   "code": "ms",
+   "state": "kept"
+  },
+  {
+   "code": "mt",
+   "state": "kept"
+  },
+  {
+   "code": "my",
+   "state": "kept"
+  },
+  {
+   "code": "ne",
+   "state": "kept"
+  },
+  {
+   "code": "nl",
+   "state": "kept"
+  },
+  {
+   "code": "no",
+   "state": "kept"
+  },
+  {
+   "code": "ny",
+   "state": "kept"
+  },
+  {
+   "code": "pa",
+   "state": "kept"
+  },
+  {
+   "code": "pl",
+   "state": "kept"
+  },
+  {
+   "code": "ps",
+   "state": "kept"
+  },
+  {
+   "code": "pt",
+   "state": "kept"
+  },
+  {
+   "code": "ro",
+   "state": "kept"
+  },
+  {
+   "code": "ru",
+   "state": "kept"
+  },
+  {
+   "code": "rw",
+   "state": "kept"
+  },
+  {
+   "code": "sd",
+   "state": "kept"
+  },
+  {
+   "code": "si",
+   "state": "kept"
+  },
+  {
+   "code": "sk",
+   "state": "kept"
+  },
+  {
+   "code": "sl",
+   "state": "kept"
+  },
+  {
+   "code": "sm",
+   "state": "kept"
+  },
+  {
+   "code": "sn",
+   "state": "kept"
+  },
+  {
+   "code": "so",
+   "state": "kept"
+  },
+  {
+   "code": "sq",
+   "state": "kept"
+  },
+  {
+   "code": "sr",
+   "state": "deleted",
+   "why": "refused:no-back-translation",
+   "reasons": [
+    "lost-the-name:PRISM"
+   ],
+   "was": "Присм пита систем када функција треба приступ. Статус испод је оно што уређај тренутно пријављује. Дозвола за инсталацију се користи за једну ствар: инсталирање сопствених ажурирања ове апликације.",
+   "candidate": {
+    "in": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+    "out": null,
+    "raw": "PRISM pita sistem kada neka funkcija treba pristup. Status ispod je ono što uređaj trenutno prijavljuje. Dozvoljenje instalacije se koristi za jednu stvar: instaliranje sopstvenih ažuriranja ove aplikacije.",
+    "back": null,
+    "repaired": false,
+    "cached": true,
+    "rejected": "wrong_script"
+   },
+   "candidateFrom": "instruct"
+  },
+  {
+   "code": "sv",
+   "state": "kept"
+  },
+  {
+   "code": "sw",
+   "state": "kept"
+  },
+  {
+   "code": "ta",
+   "state": "kept"
+  },
+  {
+   "code": "te",
+   "state": "kept"
+  },
+  {
+   "code": "tg",
+   "state": "kept"
+  },
+  {
+   "code": "th",
+   "state": "kept"
+  },
+  {
+   "code": "tl",
+   "state": "kept"
+  },
+  {
+   "code": "tr",
+   "state": "kept"
+  },
+  {
+   "code": "uk",
+   "state": "kept"
+  },
+  {
+   "code": "ur",
+   "state": "kept"
+  },
+  {
+   "code": "uz",
+   "state": "deleted",
+   "why": "unproven:readers-disagree",
+   "reasons": [
+    "lost-the-name:PRISM",
+    "repeats-itself:o‘z"
+   ],
+   "was": "Prizm sistemini o‘z qilmadi, o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z.",
+   "candidate": "PRISM tizimdan ma'lumot so'raydi, agar funksiya kirish huquqi talab qilsa. Quydagi holat hozirgi vaqt uchun qurilma tomonidan xabar qilingan ma'lumotdir. O'rnatish ruxsatnomasi faqat bitta narsa uchun ishlatiladi: ushbu ilovaning o'z yangilashlarini o'rnatish.",
+   "candidateFrom": "instruct"
+  },
+  {
+   "code": "vi",
+   "state": "kept"
+  },
+  {
+   "code": "xh",
+   "state": "kept"
+  },
+  {
+   "code": "yi",
+   "state": "kept"
+  },
+  {
+   "code": "yo",
+   "state": "kept"
+  },
+  {
+   "code": "zh-CN",
+   "state": "kept"
+  },
+  {
+   "code": "zh-TW",
+   "state": "kept"
+  },
+  {
+   "code": "zu",
+   "state": "kept"
+  }
+ ]
+}

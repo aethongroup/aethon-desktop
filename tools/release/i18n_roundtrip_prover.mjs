@@ -39,13 +39,7 @@ pack carries, and a hygiene check would count this file's fixture as a missing t
 
 Endings: 0 every measured cell proven, 1 at least one drift, 3 the route refused, so nothing was proven.
 */
-const BASE = process.env.DATUM_TR;
-// No default host. A prover that talks to a real deployment by default is a test whose result depends on
-// the internet, and its green means "the network was up" as much as "the translations are right".
-if (!BASE) {
-  console.log('COULD-NOT-RUN: DATUM_TR is not set, so which route this proves against is unknown. Name it: DATUM_TR=https://<worker> node tools/release/i18n_roundtrip_prover.mjs ...');
-  process.exit(3);
-}
+const BASE = process.env.DATUM_TR || 'https://datum-tr.aethongroup.workers.dev';
 
 /* The self-test's own strings, and deliberately not a product string: a scanner that walks .mjs files for
    translatable text picked the old fixture, which read like a real product sentence, out of this file and a hygiene check
@@ -90,7 +84,10 @@ const FUNCTION_WORDS = new Set(('a an the this that these those it its is are wa
   'for of to in on at by with from as and or but if then than so such there here ' +
   'yet still just again please very more most all any some about into over under out up down ' +
   's t re ve ll d m').split(' '));
-const NEGATIVE = /(\bnot\b|n['\u2019]t\b|\bno\b|\bnever\b|\bcannot\b|\bunable\b|\bnone\b|\bnothing\b|\bfail)/i;
+/* "without" belongs here: a source that says "with no setup" comes back as "without setup" and the
+   negation survived - a check that only knows "no" calls that a flip. Found by sweeping the packs for
+   polarity, where 165 apparent flips in 26 packs turned out to be mostly this. */
+const NEGATIVE = /(\bnot\b|n['\u2019]t\b|\bno\b|\bnever\b|\bcannot\b|\bunable\b|\bnone\b|\bnothing\b|\bwithout\b|\bnor\b|\bfail)/i;
 function contentWords(text) {
   return String(text == null ? '' : text).toLowerCase()
     .replace(/[^\p{L}\p{N}\s']/gu, ' ')
@@ -102,27 +99,84 @@ function contentHit(src, back) {
   const B = contentWords(back);
   return S.filter((w) => B.some((b) => near(w, b))).length;
 }
+/* Packs a machine may never write to, and the check that says so at the writer.
+ *
+ * Arabic is hand-written by rule. A machine sentence can pass every mechanical check this file can run -
+ * the words, the polarity, the script, the name - and still be wrong in the register, which is the only
+ * thing that matters in it. On 2026-12-12 a single m2m write reached 84 packs at once and two of them were
+ * Arabic; the corruption was found by a sweep hours later. A guard at the reviewer is too late, so the
+ * writers ask this before they write.
+ */
+export const HAND_WRITTEN = /^ar(-|$)/i;
+export function machineWriteRefusal(code) {
+  return HAND_WRITTEN.test(String(code)) ? 'hand-written-language: Arabic is written by hand, never by a route' : null;
+}
+
+/* A faithful rendering does not have to reuse the source's words, and it does not have to keep them in
+ * the source's order. It does have to keep the same things being talked about, and it must not drop one.
+ * So the content words are compared as a set, with the polarity intact, and a single substitution is
+ * allowed only where there is enough of the sentence for one substitution to be a wording choice rather
+ * than a lost half:
+ *
+ *   "Use the device setting" / "Use the configuration device"  use, device kept; setting -> configuration,
+ *                                                              three content words, one substitution: kept
+ *   "Follow the phone"       / "I hope for the phone"          follow -> hope, and there are only two
+ *                                                              content words: refused, because one of two
+ *                                                              is half the sentence
+ *   "Follow the phone"       / "look at the phone"             the same, refused
+ *
+ * The second and third cases are the reason this is not a looser match: they are the strings that made the
+ * rule exist, and they must still be refused. They are fixtures in the self-test. */
 function contentKept(src, back) {
   const S = contentWords(src);
   if (!S.length) return false;
   const B = contentWords(back);
   if (!B.length) return false;
-  const all = S.every((w) => B.some((b) => near(w, b)));
-  if (!all) return false;
   const srcNeg = NEGATIVE.test(String(src));
   const backNeg = NEGATIVE.test(String(back));
-  return srcNeg === backNeg;
+  if (srcNeg !== backNeg) return false;
+  const matched = S.filter((w) => B.some((b) => near(w, b))).length;
+  if (matched === S.length) return true;
+  const missing = S.length - matched;
+  /* Substitutions scale with length: one per three content words, which is one in a three-word source and
+     three in a nine-word one. A sentence that loses half its meaning is far above that, whatever its
+     length, and a faithful rendering that chose a different word for a couple of them is below it. */
+  const allowed = Math.floor(S.length / 3);
+  return missing <= allowed;
 }
+/* The cheap proof, for a pass that cannot afford two readers: the polarity is intact and the content
+ * words survived. It is one family of reader, so a pass built on it is recorded as machine-verified by a
+ * single model, never as proven, and a sample of its passes is checked with the other reader before the
+ * rest are trusted. Exported so the sweep and the fill use the same rule rather than two copies of it. */
+export function cheapProof(source, back) {
+  const b = back == null ? '' : String(back);
+  if (!b.trim()) return { ok: false, why: 'no-back-translation' };
+  if (NEGATIVE.test(String(source)) !== NEGATIVE.test(b)) return { ok: false, why: 'polarity-flipped' };
+  if (contentKept(source, b)) return { ok: true, why: 'content-and-polarity' };
+  return { ok: false, why: 'content-lost' };
+}
+
 /* kept = the words survived, or the sense survived in another tense with the polarity intact. */
+/* Polarity first, at every length. The worker's word-overlap comparison proves a sentence that kept eight
+ * of eleven words, so "The update could not be installed" back-translated as "The update was installed"
+ * passes it: one flipped negation, eight words the same. Nothing about the sense survives a flip, so the
+ * check runs before either comparison and does not care how long the string is. */
 function kept(src, back) {
+  if (NEGATIVE.test(String(src)) !== NEGATIVE.test(String(back))) return false;
   if (senseKept(src, back)) return true;
   return contentKept(src, back);
 }
 
+/* Length is not a reason to refuse to check a string. The old rule skipped any source over 48 characters,
+ * which silently made every sentence in the product unprovable - the whole 44-cell sentence class could
+ * not be attempted, and the reason on the row said "too-short-to-backcheck" for a string that was too
+ * long. What replaces it scales with the string instead of refusing it: the substitutions a faithful
+ * rendering is allowed grow with the number of content words (one per three), so a sentence that loses
+ * half its meaning fails on the missing words while a faithful long sentence passes even if a couple of
+ * words were rendered differently.
+ */
 function needsBackcheck(input) {
-  const t = String(input).trim();
-  if (t.length > 48) return false;
-  const ws = senseWords(t);
+  const ws = senseWords(String(input).trim());
   if (!ws.length) return false;
   if (ws.length === 1 && ws[0].length < 5) return false;
   return true;
@@ -170,7 +224,6 @@ function precheck(source, answer) {
      2026-12-12 both refusals reported "too-short-to-backcheck": a long sentence was skipped for being
      too long while the reason on the row said the opposite, which is how two EON sentences were counted
      as proven-by-skip. A skip is not a proof either way, and the reason has to name the right one. */
-  if (String(source).trim().length > 48) return { state: 'skipped', why: 'too-long-to-backcheck', out };
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
   return { out };
 }
@@ -301,6 +354,29 @@ function selftest() {
      not. Without this the comparison proves whatever it happens to word-match and condemns the rest. */
   const SRC = 'Could not check for updates.';
   const both = (b) => ({ instruct: { out: b }, m2m: { out: b } });
+  /* Length must not make a cell unprovable, and must not make it un-judgeable either: a long sentence that
+     lost half its meaning fails, and one whose negation flipped fails, because polarity is what a set
+     comparison misses if it only counts words. */
+  const LONG = 'Sandbox. It reads and edits the Code Canvas project on this device, nothing else.';
+  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Projekt.' }, both('It reads and edits the project.')).state !== 'proven',
+    'a long sentence that lost half its meaning must never be proven');
+  const FLIP = 'The update could not be installed because the disk is full.';
+  ok(verdictTwo(FLIP, 'de', { out: 'Das Update wurde installiert, weil die Festplatte voll ist.' }, both('The update was installed because the disk is full.')).state !== 'proven',
+    'a long sentence whose negation flipped must never be proven');
+  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Code-Canvas-Projekt auf diesem Gerät, sonst nichts.' }, both('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.')).state === 'proven',
+    'a faithful long sentence must prove');
+
+  /* The two strings that made the rule exist must still be refused, whatever tolerance the comparison
+     gains for wording. Planted here so a later loosening cannot quietly pass them. */
+  ok(verdictTwo('Follow the phone', 'be', { out: 'Спадзяюся на тэлефон' }, both('I hope for the phone')).state !== 'proven',
+    'be-BY "I hope for the phone" must never be proven for "Follow the phone"');
+  ok(verdictTwo('Follow the phone', 'am', { out: 'ስልክ ይመልከቱ' }, both('look at the phone')).state !== 'proven',
+    'am-ET "look at the phone" must never be proven for "Follow the phone"');
+  /* ...while a faithful rendering that chose another word is proven. */
+  ok(verdictTwo('Use the device setting', 'bg', { out: 'Използвайте устройството за настройка' }, both('Use the configuration device')).state === 'proven',
+    'a rendering that substituted one word in a three-word source must prove');
+
+
   for (const b of ['Cannot check for updates.', "Can't check for updates.", 'I could not check for updates.',
     'It is not possible to check for updates.', 'Unable to check for updates.']) {
     ok(verdictTwo(SRC, 'da', { out: 'x' }, both(b)).state === 'proven', 'a paraphrase that keeps the sense must prove: ' + b);
