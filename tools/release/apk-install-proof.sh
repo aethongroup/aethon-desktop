@@ -73,14 +73,23 @@ proof() {
 
   local started
   started=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r')
-  echo "$started" | tail -4
+  # The whole answer, not its last four lines: "Status: ok" is the line above Activity/TotalTime/WaitTime and a
+  # tail drops it, which is exactly the line that says whether the start was accepted at all.
+  echo "$started"
   echo "$started" | grep -qiE "Error|Exception" && fail "$pkg installed but did not start: $(echo "$started" | grep -iE 'Error|Exception' | head -1)"
   echo "$started" | grep -q "Status: ok" || fail "$pkg start did not report Status: ok"
 
-  sleep "$SETTLE"
-  local focus
-  focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
-  echo "foreground: $focus"
+  # Wait for the window to change, rather than sleeping a fixed time and reading whatever is there. A start that
+  # was accepted shows the launcher for a moment while the activity resumes; reading at that moment is not a
+  # measurement of the app, and it is not a product failure either. Bounded, so a real failure still fails.
+  local focus waited=0
+  while :; do
+    focus=$($ADB shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | tr -d '\r' | head -2)
+    echo "$focus" | grep -q "$pkg" && break
+    [ "$waited" -ge "$((SETTLE * 3))" ] && break
+    sleep 1; waited=$((waited + 1))
+  done
+  echo "foreground after ${waited}s (settle floor ${SETTLE}s): $focus"
   echo "$focus" | grep -q "$pkg" || fail "$pkg started but is not the window on screen - the app is not what the person sees"
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
