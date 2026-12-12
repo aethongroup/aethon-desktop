@@ -1,0 +1,112 @@
+name: Install-over check - a new build over an existing copy under another key
+# A first install onto a clean device can never meet the failure a person meets when a product's signing
+# key changes under them: the installer refuses with INSTALL_FAILED_UPDATE_INCOMPATIBLE and the phone shows
+# a bare "app not installed" dialog. That refusal is invisible to any proof that removes the package first.
+#
+# This runs the other case on one emulator: install the older build, prove it is the window on screen, then
+# attempt the new build over it with nothing removed, and assert the refusal names the code, that the old
+# copy is still installed, and that it still opens and is still in front. An install-over that SUCCEEDS
+# fails this job, because it would mean the two builds share a key and there is no conflict to prove.
+on:
+  workflow_dispatch:
+    inputs:
+      new_apk_url:
+        description: 'URL of the new build (the one that must be refused over the older copy)'
+        required: true
+        type: string
+      new_apk_sha256:
+        description: 'sha256 the new build must have (a prefix is enough); empty measures whatever the URL serves and says so'
+        required: false
+        default: ''
+        type: string
+      older_apk_path:
+        description: 'Path in this repo of the older build, signed with the other key'
+        required: true
+        default: 'tools/android/self-update/alhayat/AlHayat-2.5.0-vc16.apk'
+        type: string
+      older_package:
+        description: 'Package name the older build must carry; the job fails if it does not, so the case cannot silently test another app'
+        required: true
+        default: 'com.datum.alhayat'
+        type: string
+      expect_visible:
+        description: 'Sentence the screen must carry afterwards (empty measures nothing about the screen and says so)'
+        required: false
+        default: ''
+        type: string
+      settle_seconds:
+        description: 'Seconds the proof waits for a window to come forward - required, because a default here would be a number nobody chose'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  over:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Fetch the new build and hold it to its sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sSL -o new.apk -w '%{http_code}' "${{ inputs.new_apk_url }}" || true)
+          echo "new build: HTTP $CODE from ${{ inputs.new_apk_url }}"
+          [ "$CODE" = "200" ] || { echo "FAIL: the new build URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum new.apk | cut -d' ' -f1)
+          echo "new build: $(stat -c%s new.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.new_apk_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in "$WANT"*) echo "PASS: the new build is the one asked for" ;;
+              *) echo "FAIL: the new build is $GOT, not $WANT"; exit 1 ;; esac
+          else
+            echo "COULD-NOT-RUN: no sha256 was passed, so the new build's bytes are reported and held to nothing"
+          fi
+
+      - name: The older build is the package and the key this case is about
+        shell: bash
+        run: |
+          set -euo pipefail
+          OLDER="${{ inputs.older_apk_path }}"
+          [ -f "$OLDER" ] || { echo "FAIL: $OLDER is not in this tree, so there is no existing copy to install over"; exit 1; }
+          PKG=$(python3 tools/release/apk-manifest.py "$OLDER" | awk '$1=="package"{print $2}')
+          echo "older build: $OLDER package $PKG"
+          [ "$PKG" = "${{ inputs.older_package }}" ] || { echo "FAIL: the older build is $PKG, not ${{ inputs.older_package }}"; exit 1; }
+          echo "older build sha256 $(sha256sum "$OLDER" | cut -d' ' -f1)"
+          NEWPKG=$(python3 tools/release/apk-manifest.py new.apk | awk '$1=="package"{print $2}')
+          echo "new build package $NEWPKG"
+          [ "$NEWPKG" = "$PKG" ] || { echo "FAIL: the two builds carry different package names ($PKG and $NEWPKG), so one can never be installed over the other and this case would prove nothing"; exit 1; }
+
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the older build, then attempt the new one over it
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OLDER: ${{ inputs.older_apk_path }}
+          EXPECT_VISIBLE: ${{ inputs.expect_visible }}
+          SETTLE: ${{ inputs.settle_seconds }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: |
+            set -o pipefail
+            if [ -n "$EXPECT_VISIBLE" ]; then
+              bash tools/release/apk-install-proof.sh --apk new.apk --over-existing "$OLDER" --settle "$SETTLE" --expect-visible "$EXPECT_VISIBLE" 2>&1 | tee proof.log
+            else
+              bash tools/release/apk-install-proof.sh --apk new.apk --over-existing "$OLDER" --settle "$SETTLE" 2>&1 | tee proof.log
+            fi
+            rc=${PIPESTATUS[0]}
+            echo "proof exit: $rc"
+            exit $rc
