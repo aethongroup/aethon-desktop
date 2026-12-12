@@ -1215,6 +1215,29 @@ jobs:
           DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
         run: sh tools/deploy.sh
 
+      - name: Say in the run log why the site stopped
+        # Four of 2026-12-12's failures took downloading an artifact to explain: tools/deploy.sh writes
+        # its reason into $DEPLOY_LOG_DIR, and the run log only said where the file had gone. The reasons
+        # were real - "STOP: install/versions.json differs from HEAD" three times and once more on a
+        # schedule run - but a gate that stops a deploy and says nothing in the run is a gate somebody
+        # disables at 2am. The log is already on the runner, so this costs nothing and needs no rerun.
+        if: failure()
+        run: |
+          set -uo pipefail
+          log=$(ls -t "${RUNNER_TEMP}"/deploy-logs/*.log 2>/dev/null | head -1 || true)
+          if [ -z "${log:-}" ]; then
+            echo "::error::the site deploy failed and left no log in ${RUNNER_TEMP}/deploy-logs, so the reason is not on this runner either - the failing step's own output above is the evidence"
+            exit 0
+          fi
+          echo "the site deploy failed; the last lines of $(basename "$log"):"
+          tail -25 "$log" | sed 's/^/  /'
+          first=$(grep -m1 -E '^(STOP|FAIL|ERROR|error)' "$log" || true)
+          if [ -n "${first:-}" ]; then
+            echo "::error::site deploy: $first"
+          else
+            echo "::error::site deploy failed and its log names no STOP or FAIL line; the tail above is the evidence"
+          fi
+
       - name: Keep the deploy log
         if: always()
         uses: actions/upload-artifact@v4
