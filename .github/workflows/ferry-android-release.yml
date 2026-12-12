@@ -232,12 +232,16 @@ jobs:
             || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
           echo "published $TAG, which carries $(basename "$APK")"
 
-      - name: Keep the audit output
+      - name: Keep the audited artefact and its hash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ferry-release-audit
+          # These paths were Gradle-shaped on a product that has no Gradle, so this step uploaded
+          # nothing and said so only as a warning: the audited file was thrown away with the runner.
+          # FERRY's build script writes the APK into ferry/android, and the hash beside it.
           path: |
-            ferry/${GRADLE_DIR}/app/build/outputs/apk/release/*.apk.sha256
+            ferry-src/ferry/android/FERRY-*.apk
+            ferry-src/ferry/android/FERRY-*.apk.sha256
           if-no-files-found: warn
           retention-days: 14
