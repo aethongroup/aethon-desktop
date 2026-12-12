@@ -257,16 +257,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override
-    protected void onNewIntent(android.content.Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        // singleTask: a second share arrives here rather than in a new activity
-        if (ingestShare(intent) > 0 && web != null) {
-            try { web.reload(); } catch (Throwable t) {}
-        }
-    }
-
     /* Files handed to FERRY by another app's share sheet. They go where a received file goes - the
      * engine's share folder, which the page lists as "from this device" - so the person shares a photo
      * and finds it in FERRY, ready to hand to the other device. The bytes are copied, not referenced:
@@ -462,7 +452,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && intent.getData() != null) offer(intent.getData(), "");
+        setIntent(intent);
+        if (intent == null) return;
+        if (intent.getData() != null) offer(intent.getData(), "");
+        // singleTask: a second share from another app arrives here rather than in a new activity.
+        // The reload is what makes it visible: the page lists the share folder when it loads.
+        if (ingestShare(intent) > 0 && web != null) {
+            try { web.reload(); } catch (Throwable t) {}
+        }
     }
 
     @Override
