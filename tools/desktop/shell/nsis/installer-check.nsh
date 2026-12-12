@@ -30,7 +30,11 @@
 # own error dialog, and a writability test on a folder the user is still choosing would be noise.
 !include "FileFunc.nsh"
 
-!macro customInit
+; The body is its own macro so a product that already defines customInit can call it from there. IDENT does:
+; its customInit retires a build from before the rename, and two macros with one name is a compile error
+; ("!macro: macro named customInit already exists"), which is what run 48955210953 hit the first time this
+; include was compiled alongside that hook. Every other product gets the plain definition below.
+!macro datumInstallerCheck
   ; A marker, so a run can prove this include is in the installer instead of inferring it from an exit
   ; code. No marker means absent; marker plus 0 means present and not refusing; marker plus a non-zero
   ; code means present and working.
@@ -75,6 +79,14 @@
     DetailPrint "installing into $INSTDIR"
   ${EndIf}
 !macroend
+
+# A product with its own customInit inserts datumInstallerCheck from inside it; one without gets the hook
+# electron-builder calls. Both end up running the same body once.
+!ifmacronotdef customInit
+  !macro customInit
+    !insertmacro datumInstallerCheck
+  !macroend
+!endif
 
 # The preflight proves the folder was writable at the start; this proves the app arrived in it. A disk that
 # fills up mid-extract, or an antivirus that eats the executable, would otherwise still exit 0 through

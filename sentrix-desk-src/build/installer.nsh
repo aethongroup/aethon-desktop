@@ -35,7 +35,12 @@
 ; The work is done by a script written to %TEMP% and run once, rather than by NSIS instructions
 ; in this hook: the installer's own registers and stack belong to electron-builder's template.
 
+; The silent-install preflight from installer-check.nsh runs first: it refuses with 3, 4 or 5 before this hook
+; touches anything, so a run that named a folder it cannot write, or one the installer will not use, stops
+; before the migration below moves a single file. It is inserted here rather than defined here because that
+; file's body is shared with four other products and the name customInit can only be defined once.
 !macro customInit
+  !insertmacro datumInstallerCheck
   Push $0
   Push $1
   Push $8
