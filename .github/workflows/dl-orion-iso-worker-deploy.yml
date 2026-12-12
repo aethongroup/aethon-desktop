@@ -1,0 +1,149 @@
+name: Download mirror deploys one reviewed worker, and proves the ORION parts
+# The mirror's own pipeline (downloads-page.yml) regenerates the feed before it deploys, and on
+# 2026-12-12 it could not: the generator resolved cortex 5.16.22, that release does not exist any
+# more, and the generation was refused for naming a 404 asset and for dropping the disagreement note
+# the live feed carries about it. Every run since 03:24Z went red on that row. The mirror was still
+# serving its last good generation - the APKs answered 200 and 206 - so nothing was broken for a
+# person, but nothing could be published either, and the ORION ISO's two addresses live in
+# downloads/_worker.js.
+#
+# So this workflow publishes one file. It starts from the tree the edge is already serving - the
+# edge-tree artifact of the newest successful downloads-page run, which it proves is the live
+# generation by comparing build.json to the edge's own - replaces downloads/_worker.js with the
+# reviewed one on main, and deploys. Nothing else in that tree changes, because nothing else in it
+# was regenerated.
+#
+# It refuses three things, and each refusal is a state that would otherwise publish something nobody
+# measured:
+#   1. An artifact that is not what the edge serves. Deploying an older tree over a newer one is the
+#      8 December shape; if the edge has moved on since that run, this stops and says so.
+#   2. A worker whose own test fails. The test is the same one downloads-page.yml runs, 41 checks.
+#   3. A deploy whose two new routes do not answer. The readback asks for the status, the length and
+#      a range, and compares the length to the release asset's own size, because a 200 that is the
+#      page, or a part that streams the wrong number of bytes, is the failure this exists to catch.
+#
+# It is a stopgap with an end: once the feed pipeline can deploy again, the worker goes out with the
+# tree it belongs to and this file has nothing left to do.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  # The same group the other two deployers of this project use. One project, one deploy at a time.
+  group: edge-deploy
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-dl
+  SITE: https://datum-dl.pages.dev
+  PART1_LEN: '1408237568'
+  PART2_LEN: '1279705242'
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: The live generation, and the run that produced it
+        id: live
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          live=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))")
+          test -n "$live" || { echo "FAIL: the edge's build.json names no commit, so what it serves is unknown and there is no tree to start from"; exit 1; }
+          # The newest successful generation of the feed pipeline. Its artifact is the tree the edge
+          # should be serving; the next step proves that it is.
+          read -r run sha < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
+            --jq '[.workflow_runs[] | select(.head_branch=="main")] | .[0] | "\(.id) \(.head_sha)"')
+          test -n "${run:-}" || { echo "FAIL: no successful downloads-page run was found, so there is no approved tree to deploy the worker onto"; exit 1; }
+          echo "live generation: $live"
+          echo "newest successful generation: $sha (run $run)"
+          test "$live" = "$sha" || { echo "FAIL: the edge serves $live and the newest successful generation is $sha. This workflow deploys the live tree plus one worker file, and it will not put an older tree over a newer one."; exit 1; }
+          echo "commit=$live" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: The tree the edge is serving
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/tree && mkdir -p /tmp/tree
+          gh run download "${{ steps.live.outputs.run }}" --repo "$GITHUB_REPOSITORY" -n edge-tree -D /tmp/tree
+          # The artifact is copied over the checkout, not into an empty directory: the checkout already
+          # holds the reviewed downloads/_worker.js on main, and that one file is the point of this run.
+          # Everything else in downloads/ is replaced by the live generation, which is what keeps the
+          # static side of the site exactly as it is now.
+          rsync -a --delete --exclude '_worker.js' /tmp/tree/ downloads/
+          test -f downloads/_worker.js || { echo "FAIL: downloads/_worker.js is missing after the merge"; exit 1; }
+          got=$(python3 -c "import json;print(json.load(open('downloads/build.json')).get('commit',''))")
+          echo "the tree carries generation ${got}"
+          test "$got" = "${{ steps.live.outputs.commit }}" || { echo "FAIL: the artifact's build.json says $got and the edge serves ${{ steps.live.outputs.commit }}, so this artifact is not the live tree"; exit 1; }
+
+      - name: The worker's own test, before anything is uploaded
+        run: |
+          set -euo pipefail
+          node tests/dl-stream-worker.mjs | tail -3
+          grep -q "orion-iso/part-1" downloads/_worker.js || { echo "FAIL: the deployed worker has no ORION part route, so this run would publish nothing"; exit 1; }
+
+      - name: Deploy the live tree with the reviewed worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+
+      - name: The two ORION parts answer, with their lengths and their ranges
+        # The whole point of the deploy, asked the way a phone and a resuming download manager ask it.
+        # A status code alone would pass on an HTML page, so each check reads a header and a byte count.
+        run: |
+          set -euo pipefail
+          code=000
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -I "$SITE/dl/orion-iso/part-1" || true)
+            [ "$code" = "200" ] && break
+            echo "part-1 answered $code; waiting for the edge to serve this deploy (attempt $i)"
+            sleep 6
+          done
+          test "$code" = "200" || { echo "FAIL: part-1 answered $code after the deploy, so the route is not live"; exit 1; }
+          for spec in "part-1 $PART1_LEN" "part-2 $PART2_LEN"; do
+            set -- $spec
+            part=$1; want=$2
+            hdr=$(curl -sI "$SITE/dl/orion-iso/$part")
+            code=$(printf '%s' "$hdr" | head -1 | awk '{print $2}')
+            len=$(printf '%s' "$hdr" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
+            disp=$(printf '%s' "$hdr" | tr -d '\r' | grep -i '^content-disposition:' || true)
+            echo "$part: status $code, content-length ${len:-none}, ${disp:-no disposition}"
+            test "$code" = "200" || { echo "FAIL: $part answered $code"; exit 1; }
+            test "$len" = "$want" || { echo "FAIL: $part reports ${len:-no length} and the release asset is $want bytes"; exit 1; }
+            printf '%s' "$hdr" | tr -d '\r' | grep -qi 'content-disposition: attachment' || { echo "FAIL: $part does not save as a file"; exit 1; }
+            # A range, answered 206, with the total the client needs to know where it is. Asked at the
+            # last megabyte as well as the first: the end of a 1.4 GB body is the part a truncating
+            # proxy never reaches.
+            last=$((want - 1)); from=$((want - 1048576))
+            for r in "0-1048575" "$from-$last"; do
+              out=$(curl -s -D /tmp/rh -o /tmp/rb -r "$r" "$SITE/dl/orion-iso/$part" -w '%{http_code}')
+              got=$(stat -c%s /tmp/rb)
+              cr=$(tr -d '\r' < /tmp/rh | grep -i '^content-range:' | head -1 || true)
+              echo "$part range $r: $out, $got bytes, ${cr:-no content-range}"
+              test "$out" = "206" || { echo "FAIL: $part range $r answered $out, not 206"; exit 1; }
+              test "$got" -eq 1048576 || { echo "FAIL: $part range $r delivered $got bytes, not 1048576"; exit 1; }
+              printf '%s' "$cr" | grep -q "/$want" || { echo "FAIL: $part range $r does not name the asset total $want"; exit 1; }
+            done
+          done
+          echo "both parts answer 200 with their release length, and both ends of each answer 206"
+
+      - name: The static site is still the generation it was
+        run: |
+          set -euo pipefail
+          live=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))")
+          echo "the edge now serves generation ${live}"
+          test "$live" = "${{ steps.live.outputs.commit }}" || { echo "FAIL: the deploy changed the generation from ${{ steps.live.outputs.commit }} to $live, so the tree that went out was not the live one"; exit 1; }
+          bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json
+          bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
