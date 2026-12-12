@@ -270,6 +270,29 @@ jobs:
               echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}"; exit 1 ;;
           esac
 
+      - name: Restore the last route walk
+        uses: actions/cache@v4
+        with:
+          path: .audit-state
+          key: route-audit-${{ github.run_id }}
+          restore-keys: route-audit-
+      - name: Decide whether the router must be walked this run
+        id: audit_gate
+        run: |
+          want=$(node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))")
+          have=$(cat .audit-state/digest 2>/dev/null || echo none)
+          walked=$(cat .audit-state/walked_at 2>/dev/null || echo 0)
+          age=$(( $(date -u +%s) - walked ))
+          if [ "$want" != "$have" ]; then
+            echo "walk=yes" >> "$GITHUB_OUTPUT"
+            echo "the feed changed since the last walk ($have -> $want), so every route will be walked"
+          elif [ "$age" -gt 7200 ]; then
+            echo "walk=yes" >> "$GITHUB_OUTPUT"
+            echo "the feed has not changed, but the last walk was $((age/60)) minutes ago, so the router is walked again: a router that breaks under a standing feed is what this audit is for"
+          else
+            echo "walk=no" >> "$GITHUB_OUTPUT"
+            echo "SKIPPED: the feed is unchanged and was walked $((age/60)) minutes ago, so no route was walked this run. A skip is not a pass and says nothing about the router."
+          fi
       - name: What do the two hosts actually answer on /latest? (read-only, reports only)
         # Two hosts answer /latest/<product>/<os> and they are not the same object: the Worker
         # (the Worker host, DL_WORKER_HOST) resolves live against the release list, and datum-dl.pages.dev
@@ -286,11 +309,24 @@ jobs:
         # published release on all 94 routes, and the Pages snapshot named prism-web-vcd4b96c on
         # /latest/prism/web while the Worker named prism-web-v9f2e37f - a person clicking a download on the
         # Pages host getting an older build than the router names.
-        if: always()
+        # Gated 2026-12-12: this walk is 94 routes through the router and 94 through the Pages door,
+        # 188 requests every quarter hour, and it spent the account's Workers quota along with the rest
+        # of the fleet (Error 1027 on both Worker hosts that afternoon, while static documents answered
+        # in 0.19s). It now walks when the feed it audits has changed, or when the last walk is more
+        # than two hours old. The staleness bound is the part that matters: a router that breaks while
+        # the feed stands still is exactly the state this audit exists to see, so "nothing changed" is
+        # never a reason to skip it for good. A skip prints its own sentence and is not a pass.
+        if: always() && steps.audit_gate.outputs.walk == 'yes'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/release/edge-route-audit.mjs --feed downloads
+      - name: Record that this feed has been walked
+        if: always() && steps.audit_gate.outputs.walk == 'yes'
+        run: |
+          mkdir -p .audit-state
+          node -e "const j=require('./downloads/versions.json');process.stdout.write((j.generated||'')+'|'+(j.generator||''))" > .audit-state/digest
+          date -u +%s > .audit-state/walked_at
       - name: The live feed is not behind when this job ends
         # The dispatch step above can end green without publishing anything: when a regeneration is
         # already queued or running it prints "skip" and exits 0. That skip is right about content - the
