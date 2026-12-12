@@ -465,6 +465,17 @@ jobs:
             $env:AETHON_SETUP_AUTOCLOSE = "1"
             $env:AETHON_SETUP_AUTO = "ar"
             $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+            # What the host actually passed the payload. On run 48959158803 the payload recorded the folder it
+            # was given as [D\a\_temp\odd path\inst] - the drive colon gone - while the same payload driven
+            # directly installed into the same kind of folder and exited 0. A refusal nobody can trace to an
+            # argument is a guess, so the argument is read off the running process instead of inferred.
+            $cl = $null
+            for ($i = 0; $i -lt 120 -and -not $cl; $i++) {
+              Start-Sleep -Milliseconds 100
+              $cl = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction SilentlyContinue).CommandLine
+              if (-not $cl) { $cl = (Get-CimInstance Win32_Process -Filter "Name='${{ matrix.p }}-Payload.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1).CommandLine }
+            }
+            if ($cl) { Write-Host "    host command line: $cl" } else { Write-Host "    host command line: not captured, the payload had already exited or never started" }
             if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "$($c.n): TIMED OUT"; $bad++; continue }
             $exe = Test-Path (Join-Path $c.d "${{ matrix.p }}.exe")
             $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
