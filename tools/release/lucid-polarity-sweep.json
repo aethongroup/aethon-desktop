@@ -1,10 +1,10 @@
 {
  "why": "Every cell whose English source carries a negation, back-translated, to find a shipped value whose negation flipped. The worker s own word-overlap rule proves a sentence that keeps most of its words, so a flipped negation could pass it; the prover now checks polarity first, but nothing had looked at what is already in the packs. A back-translation that lacks the negation is a suspect, not a defect: the back-translation can lose a negation the value had (am-ET \"አልተጠየቀም\" for NOT ASKED came back as Unknown), so every suspect needs a read before it is called wrong.",
  "measured": "2026-12-12, packs 0-40 of 104 of lucid-web/i18n, source of each value back-translated to English through m2m100",
- "packs_measured": 40,
+ "packs_measured": 104,
  "packs_total": 104,
- "cells_with_a_negated_source": 2151,
- "back_translations_without_the_negation": 168,
+ "cells_with_a_negated_source": 5143,
+ "back_translations_without_the_negation": 364,
  "by_locale": {
   "am-ET": 4,
   "ar": 18,
@@ -40,7 +40,47 @@
   "hy-AM": 4,
   "id-ID": 3,
   "ig-NG": 3,
-  "is-IS": 1
+  "is-IS": 1,
+  "it-IT": 6,
+  "ja-JP": 4,
+  "jv-ID": 16,
+  "ka-GE": 2,
+  "kk-KZ": 24,
+  "km-KH": 4,
+  "kn-IN": 13,
+  "ko-KR": 3,
+  "lb-LU": 15,
+  "lo-LA": 4,
+  "lt-LT": 3,
+  "lv-LV": 2,
+  "mg-MG": 3,
+  "mn-MN": 6,
+  "mr-IN": 1,
+  "my-MM": 4,
+  "ne-NP": 6,
+  "pa-IN": 1,
+  "pl-PL": 2,
+  "ro-RO": 1,
+  "ru-RU": 3,
+  "sd-PK": 7,
+  "sk-SK": 2,
+  "so-SO": 10,
+  "sq-AL": 2,
+  "sr-RS": 2,
+  "su-ID": 7,
+  "sw-KE": 1,
+  "ta-IN": 2,
+  "th-TH": 2,
+  "tr-TR": 3,
+  "uk-UA": 2,
+  "uz-UZ": 13,
+  "vi-VN": 2,
+  "xh-ZA": 6,
+  "yi": 4,
+  "yo-NG": 2,
+  "zh-CN": 1,
+  "zh-TW": 1,
+  "zu-ZA": 4
  },
  "suspects": [
   {
@@ -1050,6 +1090,1189 @@
    "key": "Lucid picks the best fit for each question and switches if a provider fails",
    "value": "Lucid velur það hentugasta fyrir hverja spurningu og skiptir ef þjónustuaðili bregst",
    "back": "Lucid selects the most suitable for each question and changes if the service provider responds"
+  },
+  {
+   "code": "it-IT",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Nessuna chiave. LUCID è in esecuzione sul provider gratuito.",
+   "back": "LUCID is running on the free provider."
+  },
+  {
+   "code": "it-IT",
+   "key": "Not a valid backup file",
+   "value": "File di backup non valido",
+   "back": "Invalid backup files"
+  },
+  {
+   "code": "it-IT",
+   "key": "No browser storage space left",
+   "value": "Spazio di archiviazione del browser esaurito",
+   "back": "Exhausted browser storage space"
+  },
+  {
+   "code": "it-IT",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Voce: una chiamata in diretta. Il tuo microfono invia l'audio al nostro servizio di sintesi vocale gratuito e la risposta viene letta ad alta voce. Non è una telefonata.",
+   "back": "Voice: a live call. Your microphone sends the audio to our free voice synthesis service and the answer is read out loud."
+  },
+  {
+   "code": "it-IT",
+   "key": "Could not install the update.",
+   "value": "Impossibile installare l'aggiornamento.",
+   "back": "Impossible to install the update."
+  },
+  {
+   "code": "it-IT",
+   "key": "Could not read the project.",
+   "value": "Impossibile leggere il progetto.",
+   "back": "Impossible to read the project."
+  },
+  {
+   "code": "ja-JP",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "音声: 端末の音声エンジンを使います (聞き取りと読み上げ)。リアルタイムのプロバイダー通話ではありません。",
+   "back": "Voice: Use the voice engine on the device (listening and reading)."
+  },
+  {
+   "code": "ja-JP",
+   "key": "No browser storage space left",
+   "value": "ブラウザーの保存領域が不足しています",
+   "back": "The browser’s storage space is lacking."
+  },
+  {
+   "code": "ja-JP",
+   "key": "NOT ASKED",
+   "value": "未確認",
+   "back": "Unconfirmed"
+  },
+  {
+   "code": "ja-JP",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "音声: ライブ通話です。マイクは無料の音声サービスに送られ、返信が読み上げられます。電話ではありません。",
+   "back": "Voice: A live call. The microphone is sent to a free voice service and the response is read up."
+  },
+  {
+   "code": "jv-ID",
+   "key": "No chats yet. Start one.",
+   "value": "Durung ana obrolan. Miwiti siji.",
+   "back": "Open the chat. Start one."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Swara: nggunakake mesin wicara telpon (ngrungokake lan wangsulan swara), dudu telpon wektu nyata karo panyedhiya.",
+   "back": "Swara: using a telephone speaker (processing and voice translation), both real-time telephone with the provider."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Akun: lokal ing piranti iki, dudu ing maya.",
+   "back": "Accounts: local on two devices, virtual on two."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Not a valid backup file",
+   "value": "Dudu berkas cadangan sing bener",
+   "back": "Dudu Recommendation File"
+  },
+  {
+   "code": "jv-ID",
+   "key": "No chat yet",
+   "value": "Durung ana obrolan",
+   "back": "Tagged chatting"
+  },
+  {
+   "code": "jv-ID",
+   "key": "No browser storage space left",
+   "value": "Ora ana papan ing browser",
+   "back": "Installed on the browser"
+  },
+  {
+   "code": "jv-ID",
+   "key": "NOT ASKED",
+   "value": "ORA DITAKONI",
+   "back": "HORAS DOWNLOAD"
+  },
+  {
+   "code": "jv-ID",
+   "key": "Could not save the file",
+   "value": "Ora bisa nyimpen berkas",
+   "back": "Now you can save files."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Swara: telpon langsung. Mikropon sampeyan menyang layanan wicara gratis kita, lan wangsulan diwaca kanthi swara. Iki dudu telpon telpon.",
+   "back": "Answer: Direct phone. Your microphone calls to our free voice service, and the calls are heard by voice. These are both phone phones."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Could not install the update.",
+   "value": "Ora bisa nyetel anyaran.",
+   "back": "Now you can make an indication."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Could not save the audio right now",
+   "value": "Ora bisa nyimpen audio saiki",
+   "back": "Now you can save the current audio"
+  },
+  {
+   "code": "jv-ID",
+   "key": "No project",
+   "value": "Ora ana proyek",
+   "back": "Announced Project"
+  },
+  {
+   "code": "jv-ID",
+   "key": "No provider connected",
+   "value": "Panyedhiya durung disambungake",
+   "back": "Unknown Unknown"
+  },
+  {
+   "code": "jv-ID",
+   "key": "Cancelled. Nothing ran.",
+   "value": "Ora bisa dilakokake. Ora ana sing mlaku.",
+   "back": "Now I can sing, now I can sing."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Could not read the project.",
+   "value": "Ora bisa maca proyek.",
+   "back": "Now you can read the project."
+  },
+  {
+   "code": "jv-ID",
+   "key": "Nothing to undo.",
+   "value": "Ora ana sing kudu dibalekake.",
+   "back": "Anna Singh is out."
+  },
+  {
+   "code": "ka-GE",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "ხმა: იყენებს ტელეფონის მეტყველების ძრავას (მოსმენა და ხმოვანი პასუხი), და არა რეალურ დროში ზარი პროვაიდერთან.",
+   "back": "Sound: Uses a phone calling engine (echo and voice response), rather than a real-time call provider."
+  },
+  {
+   "code": "ka-GE",
+   "key": "Could not speak the reply, read the text",
+   "value": "პასუხის ხმამაღლა წაკითხვა ვერ მოხერხდა, წაიკითხე ტექსტი",
+   "back": "Reply  Reply  Reply  Reply"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "No chats yet. Start one.",
+   "value": "Әзірге әңгіме жоқ. Біреуін бастаңыз.",
+   "back": "Anishinabe aking ate awaso kikinawadjichigan."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.",
+   "value": "Барлығы құрылғыңызда (браузерде) сақталады. Бұлттық аккаунт әзірге жоқ, сондықтан әңгімелер құрылғылар арасында синхрондалмайды.",
+   "back": "Cucumbers  Zucchini  Summer Squash  Carrots  Kale  Radishes  Broccoli  Rosemary  Basil  Pole Beans  Peas  Arugula  Bibb Lettuce  Cutting Lettuces  Potatoes"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Дауыс: телефонның сөйлеу қозғалтқышын пайдаланады (тыңдау және дауысты жауап), провайдерге нақты уақыттағы қоңырау емес.",
+   "back": "Cucumbers  Zucchini  Summer Squash  Carrots  Kale  Radishes  Broccoli  Rosemary  Basil  Pole Beans  Peas  Arugula  Bibb Lettuce  Cutting Lettuces  Potatoes"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Аккаунттар: осы құрылғыда жергілікті, бұлтта емес.",
+   "back": "Rathotsavams held at Srisailam, Srikalahasti."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "Төлемдер қосылмаған. Бұл жоспарлар тек осы құрылғыда пайдалану шектеулерін белгілейді. Ешқашан ештеңе алынбайды.",
+   "back": "Jhfxyjfhjhjhkhhdtdtfnhjhjb hvydhbn hey nah gun hvybj hvybj hvybj him bun jvyctsghnh tcj her n f n him g j t j him ubufybknknugyfybj hvybj much hbi b mhvhgvhtdj gf."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "Құпия сөзді DATUM-ның қауіпсіз бетінде енгізесіз, ешқашан осы қолданбаның ішінде емес.",
+   "back": "I assumed the answer was to hfr gur frira avar naq svsgrra onyyf ba gur yuf naq chg gur bar onyy vafvqr gur mreb va guvegl."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid кілтсіз тегін провайдерде жұмыс істейді. Басқа провайдердің кілті болса, оны осында қосыңыз. Ол тек құрылғыңызда қалады.",
+   "back": "Lucid works on free providers. If your other provider is crazy, plug it in. It will only be installed on your device."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid әр сұраққа ең қолайлысын таңдайды және провайдер сәтсіз болса, ауысады",
+   "back": "Jan  Feb  Mar  Apr  May  Jun  Jul  August  Oct  Dec"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Тегін провайдер кілтсіз жұмыс істейді. Кілт қоссаңыз, автоматты маршруттау оны бірінші пайдаланады.",
+   "back": "Free provider works smoothly. Add a code, automatic routing will use it first."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Not a valid backup file",
+   "value": "Жарамды сақтық көшірме файлы емес",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "No chat yet",
+   "value": "Әзірге әңгіме жоқ",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "No browser storage space left",
+   "value": "Браузерде сақтау орны қалмады",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "NOT ASKED",
+   "value": "СҰРАЛМАДЫ",
+   "back": "Nondumiso Tembe"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Could not save the file",
+   "value": "Файлды сақтау мүмкін болмады",
+   "back": "Filed under  Filed under"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "No folder",
+   "value": "Қалтасыз",
+   "back": "Thiruvaiyaru"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Could not speak the reply, read the text",
+   "value": "Жауапты дауыстап оқу мүмкін болмады, мәтінді оқыңыз",
+   "back": "Rathotsavams held at Srisailam, Srikalahasti"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Could not install the update.",
+   "value": "Жаңартуды орнату мүмкін болмады.",
+   "back": "Atsur yelled at Fells."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Could not save the audio right now",
+   "value": "Аудионы қазір сақтау мүмкін болмады",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "No provider connected",
+   "value": "Провайдер қосылмаған",
+   "back": "Rathotsavams held at Srisailam"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Run this project in a sandbox? It cannot read your files or reach the network.",
+   "value": "Бұл жобаны құмжәшікте іске қосу керек пе? Ол файлдарыңызды оқи алмайды және желіге шыға алмайды.",
+   "back": "Cucumbers  Zucchini  Summer Squash  Carrots  Kale  Radishes  Broccoli  Rosemary  Basil  Pole Beans  Peas  Arugula  Bibb Lettuce  Cutting Lettuces  Potatoes"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Cancelled. Nothing ran.",
+   "value": "Болдырылмады. Ештеңе іске қосылған жоқ.",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Could not read the project.",
+   "value": "Жобаны оқу мүмкін болмады.",
+   "back": "Atsur yelled at Fells."
+  },
+  {
+   "code": "kk-KZ",
+   "key": "The reply did not contain a whole file, so nothing was applied.",
+   "value": "Жауапта толық файл болмады, сондықтан ештеңе қолданылмады.",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "kk-KZ",
+   "key": "Nothing to undo.",
+   "value": "Қайтаратын ештеңе жоқ.",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "km-KH",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "ពាក្យសម្ងាត់ត្រូវបានបញ្ចូលនៅទំព័រសុវត្ថិភាពរបស់ DATUM មិនដែលនៅក្នុងកម្មវិធីនេះទេ។",
+   "back": "The password is included on the DATUM security page rather than in the application."
+  },
+  {
+   "code": "km-KH",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ជ្រើសរើសអ្វីដែលសមស្របបំផុតសម្រាប់សំណួរនីមួយៗ ហើយប្តូរប្រសិនបើអ្នកផ្តល់សេវាបរាជ័យ",
+   "back": "Lucid chooses what is most suitable for a particular question and changes if you are a service provider"
+  },
+  {
+   "code": "km-KH",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "គ្មានកូនសោ។ Lucid កំពុងដំណើរការលើអ្នកផ្តល់សេវាឥតគិតថ្លៃ។",
+   "back": "Lucid is working on a free service provider."
+  },
+  {
+   "code": "km-KH",
+   "key": "No provider connected",
+   "value": "អ្នកផ្តល់សេវាមិនបានភ្ជាប់",
+   "back": "Unconnected Service Provider"
+  },
+  {
+   "code": "kn-IN",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "ಖಾತೆಗಳು: ಈ ಸಾಧನದಲ್ಲಿ ಸ್ಥಳೀಯ, ಕ್ಲೌಡ್‌ನಲ್ಲಿ ಅಲ್ಲ.",
+   "back": "And then, it’s done, it’s done, it’s done."
+  },
+  {
+   "code": "kn-IN",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "ಯೋಜನೆಗಳು: ಪ್ರದರ್ಶನ ಮತ್ತು ಸ್ಥಳೀಯ ಮಿತಿಗಳು ಮಾತ್ರ. ಪಾವತಿ ಸಂಪರ್ಕಿಸಿಲ್ಲ.",
+   "back": "Projects: Exhibition and local venues only. Payment contact."
+  },
+  {
+   "code": "kn-IN",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "ಪಾಸ್‌ವರ್ಡ್ DATUM ನ ಸುರಕ್ಷಿತ ಪುಟದಲ್ಲಿ ನಮೂದಿಸಲಾಗುತ್ತದೆ, ಈ ಅಪ್ಲಿಕೇಶನ್ ಒಳಗೆ ಎಂದಿಗೂ ಅಲ್ಲ.",
+   "back": "The date is the same as the date of the day, and the date of the day is the same."
+  },
+  {
+   "code": "kn-IN",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid ಕೀ ಇಲ್ಲದೆ ಉಚಿತ ಪ್ರೊವೈಡರ್‌ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ಬೇರೆ ಪ್ರೊವೈಡರ್ ಕೀ ಇದ್ದರೆ ಅದನ್ನು ಇಲ್ಲಿ ಸೇರಿಸಿ. ಅದು ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಉಳಿಯುತ್ತದೆ.",
+   "back": "Lucid Key works on a free server. Add it here if you are a different provider. It will unlock your device."
+  },
+  {
+   "code": "kn-IN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ಪ್ರತಿ ಪ್ರಶ್ನೆಗೆ ಹೆಚ್ಚು ಸೂಕ್ತವಾದದ್ದನ್ನು ಆಯ್ಕೆ ಮಾಡುತ್ತದೆ ಮತ್ತು ಪ್ರೊವೈಡರ್ ವಿಫಲವಾದರೆ ಬದಲಾಯಿಸುತ್ತದೆ",
+   "back": "Forget about Forget about Forget about Forget about Forget about Forget about Forget about Forget"
+  },
+  {
+   "code": "kn-IN",
+   "key": "NOT ASKED",
+   "value": "ಕೇಳಿಲ್ಲ",
+   "back": "Tagged with"
+  },
+  {
+   "code": "kn-IN",
+   "key": "Could not save the file",
+   "value": "ಫೈಲ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+   "back": "What is it?"
+  },
+  {
+   "code": "kn-IN",
+   "key": "No folder",
+   "value": "ಫೋಲ್ಡರ್ ಇಲ್ಲದೆ",
+   "back": "Tagged with:"
+  },
+  {
+   "code": "kn-IN",
+   "key": "Could not install the update.",
+   "value": "ರಿಫ್ರೆಶ್ ಹೊಂದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+   "back": "Everything else is."
+  },
+  {
+   "code": "kn-IN",
+   "key": "Could not save the audio right now",
+   "value": "ಆಡಿಯೋವನ್ನು ಈಗ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+   "back": "What is it?"
+  },
+  {
+   "code": "kn-IN",
+   "key": "No provider connected",
+   "value": "ಪ್ರೊವೈಡರ್ ಸಂಪರ್ಕಿಸಿಲ್ಲ",
+   "back": "Contact Us"
+  },
+  {
+   "code": "kn-IN",
+   "key": "Run this project in a sandbox? It cannot read your files or reach the network.",
+   "value": "ಈ ಪ್ರಾಜೆಕ್ಟ್ ಅನ್ನು ಮರಳುಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ರನ್ ಮಾಡಬೇಕೇ? ಅದು ನಿಮ್ಮ ಫೈಲ್‌ಗಳನ್ನು ಓದಲಾರದು ಮತ್ತು ನೆಟ್‌ವರ್ಕ್‌ಗೆ ಹೋಗಲಾರದು.",
+   "back": "Do you want to be able to do so? do you want to be able to do so? do you want to be able to do so? do you want to be able to do so? do you want to be able to do so."
+  },
+  {
+   "code": "kn-IN",
+   "key": "The reply did not contain a whole file, so nothing was applied.",
+   "value": "ಉತ್ತರದಲ್ಲಿ ಪೂರ್ಣ ಫೈಲ್ ಇರಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಏನೂ ಅನ್ವಯವಾಗಲಿಲ್ಲ.",
+   "back": "I think it’s all about it, and I think it’s all about it."
+  },
+  {
+   "code": "ko-KR",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "키가 없습니다. Lucid는 무료 공급자로 작동 중입니다.",
+   "back": "Lucid is working as a free provider."
+  },
+  {
+   "code": "ko-KR",
+   "key": "No browser storage space left",
+   "value": "브라우저 저장 공간이 부족합니다",
+   "back": "Lack of browser space."
+  },
+  {
+   "code": "ko-KR",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "음성: 실시간 통화입니다. 마이크가 무료 음성 서비스로 전송되고 답변이 읽힙니다. 전화 통화가 아닙니다.",
+   "back": "Voice: A real-time call. The microphone is sent to a free voice service and the answer is read."
+  },
+  {
+   "code": "lb-LU",
+   "key": "No chats yet. Start one.",
+   "value": "Nach kee Chat. Fänk een un.",
+   "back": "A cat, a cat."
+  },
+  {
+   "code": "lb-LU",
+   "key": "(no payment)",
+   "value": "(ouni Bezuelen)",
+   "back": "(Payment of the fee)"
+  },
+  {
+   "code": "lb-LU",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid wielt dat passendst fir all Fro a wiesselt, wann de Provider feelt",
+   "back": "Lucid chooses the most suitable for all questions and changes when the provider is missing"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Kee Schlëssel. Lucid schafft op engem gratis Provider.",
+   "back": "Kee key. Lucid works on a free provider."
+  },
+  {
+   "code": "lb-LU",
+   "key": "Not a valid backup file",
+   "value": "Kee gültege Sécherungsfichier",
+   "back": "Kee Valet Fiber"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No chat yet",
+   "value": "Nach kee Chat",
+   "back": "by ghee chat"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No browser storage space left",
+   "value": "Kee Platz am Browser",
+   "back": "Places in the browser"
+  },
+  {
+   "code": "lb-LU",
+   "key": "NOT ASKED",
+   "value": "NET GEFROT",
+   "back": "The freezing"
+  },
+  {
+   "code": "lb-LU",
+   "key": "Could not save the file",
+   "value": "Datei konnt net gespäichert ginn",
+   "back": "Date can just be spoofed gins"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No folder",
+   "value": "Ouni Dossier",
+   "back": "The Dossier"
+  },
+  {
+   "code": "lb-LU",
+   "key": "Could not speak the reply, read the text",
+   "value": "D'Äntwert konnt net mat Stëmm gelies ginn, lies den Text",
+   "back": "Listen to the text, read the text."
+  },
+  {
+   "code": "lb-LU",
+   "key": "Could not install the update.",
+   "value": "Aktualisatioun konnt net ageriicht ginn.",
+   "back": "Updated by Ginsberg."
+  },
+  {
+   "code": "lb-LU",
+   "key": "Could not save the audio right now",
+   "value": "Audio konnt elo net gespäichert ginn",
+   "back": "Audio can only be saved"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No project",
+   "value": "Kee Projet",
+   "back": "The Kee Project"
+  },
+  {
+   "code": "lb-LU",
+   "key": "No provider connected",
+   "value": "Provider net verbonnen",
+   "back": "Providers are connected"
+  },
+  {
+   "code": "lo-LA",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid ເຮັດວຽກໄດ້ໂດຍບໍ່ມີກະແຈ ໃນຜູ້ໃຫ້ບໍລິການຟຣີ. ຖ້າເຈົ້າມີກະແຈຂອງຜູ້ໃຫ້ບໍລິການອື່ນ, ເພີ່ມຢູ່ນີ້. ມັນເກັບຢູ່ໃນອຸປະກອນຂອງເຈົ້າເທົ່ານັ້ນ.",
+   "back": "Lucid works free of charge on a free provider. If you have another provider’s license, add this license. It is stored on the proprietary device only."
+  },
+  {
+   "code": "lo-LA",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ເລືອກອັນທີ່ເໝາະທີ່ສຸດສຳລັບແຕ່ລະຄຳຖາມ ແລະ ປ່ຽນຖ້າຜູ້ໃຫ້ບໍລິການລົ້ມເຫຼວ",
+   "back": "Lucid Choose the most suitable for each question and change when the supplier"
+  },
+  {
+   "code": "lo-LA",
+   "key": "No browser storage space left",
+   "value": "ພື້ນທີ່ເກັບຂໍ້ມູນຂອງບຣາວເຊີໝົດແລ້ວ",
+   "back": "The data storage area of Brisbane already exists"
+  },
+  {
+   "code": "lo-LA",
+   "key": "No provider connected",
+   "value": "ບໍ່ໄດ້ເຊື່ອມຕໍ່ຜູ້ໃຫ້ບໍລິການ",
+   "back": "Unconnected service provider"
+  },
+  {
+   "code": "lt-LT",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Balsas: naudoja telefono kalbos variklį (klausymas ir balsinis atsakymas), o ne realaus laiko skambutį teikėjui.",
+   "back": "Voice: uses the phone’s speech engine (listening and voice response) instead of a real-time call to the provider."
+  },
+  {
+   "code": "lt-LT",
+   "key": "Not a valid backup file",
+   "value": "Netinkamas atsarginės kopijos failas",
+   "back": "Inappropriate backup file"
+  },
+  {
+   "code": "lt-LT",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Balsas: tiesioginis skambutis. Jūsų mikrofonas siunčiamas į mūsų nemokamą kalbos paslaugą, o atsakymas perskaitomas. Tai ne telefono skambutis.",
+   "back": "Voice: Direct call. Your microphone is sent to our free language service and the answer is read."
+  },
+  {
+   "code": "lv-LV",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Balss: izmanto tālruņa runas dzinēju (klausīšanās un balss atbilde), nevis reāllaika zvanu pakalpojuma sniedzējam.",
+   "back": "Voice: uses the phone’s voice engine (listening and voice response) instead of a real-time call provider."
+  },
+  {
+   "code": "lv-LV",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Balss: dzīvs zvans. Tavs mikrofons dodas uz mūsu bezmaksas runas pakalpojumu un atbilde tiek nolasīta skaļi. Tas nav telefona zvans.",
+   "back": "Voice: Live call. Your microphone goes to our free voice service and the answer is read out loud."
+  },
+  {
+   "code": "mg-MG",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Feo: mampiasa ny milina feo ao amin'ny telefaonao (mihaino sy mamaly am-bava), fa tsy antso amin'ny mpamatsy amin'ny fotoana tena izy.",
+   "back": "Voice: It uses the audio machine on your phone (listening and answering by mouth), rather than calling a provider in real time."
+  },
+  {
+   "code": "mg-MG",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Mandeha tsy misy lakile i Lucid amin'ny mpamatsy maimaim-poana. Raha manana lakile ho an'ny mpamatsy hafa ianao, ampio eto. Mijanona ao amin'ny fitaovanao ihany izy.",
+   "back": "Lucid goes free with a free provider. If you have a license for another provider, add it here. It just stays on your device."
+  },
+  {
+   "code": "mg-MG",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Tsy misy lakile. Mampiasa ny mpamatsy maimaim-poana i Lucid.",
+   "back": "Lucid uses a free provider."
+  },
+  {
+   "code": "mn-MN",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid үнэгүй үйлчилгээ үзүүлэгч дээр түлхүүргүй ажилладаг. Өөр үйлчилгээ үзүүлэгчийн түлхүүр байвал энд нэмээрэй. Энэ нь зөвхөн таны төхөөрөмжид үлдэнэ.",
+   "back": "Lucid works seamlessly on a free provider. Add it here if you have another provider key. It will only stay on your device."
+  },
+  {
+   "code": "mn-MN",
+   "key": "(no payment)",
+   "value": "(төлбөргүй)",
+   "back": "(free of charge)"
+  },
+  {
+   "code": "mn-MN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid асуулт бүрд хамгийн тохиромжтойг сонгож, үйлчилгээ үзүүлэгч бүтэлгүйтвэл сольдог",
+   "back": "Lucid question forms choose the most suitable and service provider solves the problem"
+  },
+  {
+   "code": "mn-MN",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Үнэгүй үйлчилгээ үзүүлэгч түлхүүргүй ажилладаг. Түлхүүр нэмбэл автомат чиглүүлэлт эхлээд түүнийг ашиглана.",
+   "back": "The free service provider works smoothly. The key add-on uses it from the start of automatic routing."
+  },
+  {
+   "code": "mn-MN",
+   "key": "No browser storage space left",
+   "value": "Хөтчийн хадгалах зай дууссан",
+   "back": "Battery storage is completed"
+  },
+  {
+   "code": "mn-MN",
+   "key": "NOT ASKED",
+   "value": "АСУУГААГҮЙ",
+   "back": "RELATED"
+  },
+  {
+   "code": "mr-IN",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid विनामूल्य प्रदात्यावर कीशिवाय चालते. दुसऱ्या प्रदात्यासाठी की असल्यास, इथे जोडा. ती फक्त तुमच्या डिव्हाइसवर राहते.",
+   "back": "Lucid runs on the free provider. If for another provider, add here. It only lives on your device."
+  },
+  {
+   "code": "my-MM",
+   "key": "(no payment)",
+   "value": "(ငွေမပေးချေပါ)",
+   "back": "(I want to pay)"
+  },
+  {
+   "code": "my-MM",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "သော့မရှိ။ Lucid သည် အခမဲ့ဝန်ဆောင်မှုပေးသူပေါ်တွင် လုပ်ဆောင်နေပါသည်။",
+   "back": "Lucid works on a free service provider."
+  },
+  {
+   "code": "my-MM",
+   "key": "No browser storage space left",
+   "value": "ဘရောက်ဆာ သိုလှောင်ရန် နေရာ မကျန်တော့ပါ။",
+   "back": "Tagged with: browsing"
+  },
+  {
+   "code": "my-MM",
+   "key": "NOT ASKED",
+   "value": "မမေးခဲ့ပါ။",
+   "back": "I ask you."
+  },
+  {
+   "code": "ne-NP",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "आवाज: तपाईंको फोन स्पीच इन्जिन प्रयोग गर्दछ (सुन्नुहोस् र बोलिएको जवाफ), वास्तविक समय प्रदायक कल होइन।",
+   "back": "Voice: Your phone uses the speaker engine (learn and voice response), a real-time speaker."
+  },
+  {
+   "code": "ne-NP",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "खाताहरू: यस उपकरणमा स्थानीय, क्लाउड होइन।",
+   "back": "Accounts: This tool is local, cloud domain."
+  },
+  {
+   "code": "ne-NP",
+   "key": "(no payment)",
+   "value": "(भुक्तानी छैन)",
+   "back": "(God is the Lord)"
+  },
+  {
+   "code": "ne-NP",
+   "key": "Not a valid backup file",
+   "value": "मान्य ब्याकअप फाइल होइन",
+   "back": "Valid Backup File"
+  },
+  {
+   "code": "ne-NP",
+   "key": "No chat yet",
+   "value": "अझै च्याट छैन",
+   "back": "Nondumiso Tembe as Na'omi"
+  },
+  {
+   "code": "ne-NP",
+   "key": "No browser storage space left",
+   "value": "कुनै ब्राउजर भण्डारण ठाउँ बाँकी छैन",
+   "back": "Nondumiso Tembe as Na'omi Ajimuda"
+  },
+  {
+   "code": "pa-IN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ਹਰੇਕ ਪ੍ਰਸ਼ਨ ਲਈ ਸਭ ਤੋਂ ਵਧੀਆ ਫਿੱਟ ਚੁਣਦਾ ਹੈ ਅਤੇ ਜੇਕਰ ਕੋਈ ਪ੍ਰਦਾਤਾ ਅਸਫਲ ਹੁੰਦਾ ਹੈ ਤਾਂ ਬਦਲਦਾ ਹੈ",
+   "back": "Lucid chooses the best fit for each press and changes if any provider is unsuccessful"
+  },
+  {
+   "code": "pl-PL",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Głos: używa silnika mowy telefonu (słuchanie i odpowiedź głosowa), a nie połączenia z dostawcą w czasie rzeczywistym.",
+   "back": "Voice: uses the phone’s voice engine (listening and voice response) rather than real-time calls to your provider."
+  },
+  {
+   "code": "pl-PL",
+   "key": "No browser storage space left",
+   "value": "Brak miejsca w pamięci przeglądarki",
+   "back": "Lack of space in memory"
+  },
+  {
+   "code": "ro-RO",
+   "key": "NOT ASKED",
+   "value": "NEÎNTREBAT",
+   "back": "Unquestioned"
+  },
+  {
+   "code": "ru-RU",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Голос: использует речевой движок вашего телефона (прослушивание и голосовой ответ), а не вызов провайдера в реальном времени.",
+   "back": "Voice: Uses your phone’s voice engine (listening and voice response) rather than real-time provider calls."
+  },
+  {
+   "code": "ru-RU",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Нет ключей. LUCID работает на бесплатном провайдере.",
+   "back": "LUCID works on a free provider."
+  },
+  {
+   "code": "ru-RU",
+   "key": "Not a valid backup file",
+   "value": "Неверный файл резервной копии",
+   "back": "Wrong backup file"
+  },
+  {
+   "code": "sd-PK",
+   "key": "No chats yet. Start one.",
+   "value": "اڃان تائين ڪابه چيٽ. ھڪڙو شروع ڪريو.",
+   "back": "So go ahead and get started."
+  },
+  {
+   "code": "sd-PK",
+   "key": "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.",
+   "value": "Lucid بغير ڪنهن سيٽ اپ سان پنهنجو ڪم ڪري ٿو. هي اختياري ۽ ترقي يافته آهي: جيڪڏهن توهان وٽ مهيا ڪندڙ ڪيجي آهي، ان کي هتي شامل ڪريو بيڪ اپ طور. اهو صرف توهان جي ڊوائيس تي رهي ٿو.",
+   "back": "Lucid does its job with any setup unless it does. It is optional and improved: If you have a setup, add it here as a backup. It only remains at your disposal."
+  },
+  {
+   "code": "sd-PK",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "منصوبا: ڊسپلي ۽ مقامي حدون صرف. ڪابه ادائگي سان ڳنڍيل ناهي.",
+   "back": "Proposal: Except for the prescription and residential boundaries."
+  },
+  {
+   "code": "sd-PK",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "لوسڊ هر سوال لاءِ بهترين فٽ چونڊيندو آهي ۽ سوئچ ڪندو آهي جيڪڏهن ڪو فراهم ڪندڙ ناڪام ٿئي ٿو",
+   "back": "Everyone asks for the best, and every one asks for the best, and every one asks for the best, and every one asks for the best."
+  },
+  {
+   "code": "sd-PK",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "ڪابه چاٻي. Lucid مفت فراهم ڪندڙ تي هلندڙ آهي.",
+   "back": "It is clear, it is clear, it is clear."
+  },
+  {
+   "code": "sd-PK",
+   "key": "Not a valid backup file",
+   "value": "صحيح بيڪ اپ فائل ناهي",
+   "back": "Right to file."
+  },
+  {
+   "code": "sd-PK",
+   "key": "No chat yet",
+   "value": "اڃان تائين ڪا ڳالهه ٻولهه ناهي",
+   "back": "Until the end of the day,"
+  },
+  {
+   "code": "sk-SK",
+   "key": "No browser storage space left",
+   "value": "V prehliadači došlo miesto",
+   "back": "There was a place in the search."
+  },
+  {
+   "code": "sk-SK",
+   "key": "NOT ASKED",
+   "value": "NEPÝTANÉ",
+   "back": "Unquestioned"
+  },
+  {
+   "code": "so-SO",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Codka: wuxuu isticmaalaa makiinadda hadalka taleefankaaga (jawaab dhegeysi iyo hadal ah), ma aha wicitaan bixiyaha waqtiga dhabta ah.",
+   "back": "He is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the other."
+  },
+  {
+   "code": "so-SO",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Xisaabaadka: maxalli ah qalabkan, maaha daruur.",
+   "back": "Tagged with: dirt, dirt, dirt, dirt"
+  },
+  {
+   "code": "so-SO",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "Qorshayaasha: soo bandhigida iyo xadka maxaliga ah oo kaliya. Wax lacag bixin ah kuma xidhna",
+   "back": "In this case, you will be able to make the most of your money."
+  },
+  {
+   "code": "so-SO",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "Waxaad gelisaa eraygaaga sirta ah bogga DATUM ee sugan, waligaa abkan dhexdiisa.",
+   "back": "“You shall send your tongues to the Day of Judgment, and let them be in your midst."
+  },
+  {
+   "code": "so-SO",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid waxa uu ku shaqeeyaa bilaa furayaal bixiye bilaash ah. Haddii aad fure u leedahay bixiye kale, ku dar halkan. Waxay ku sii jirtaa aaladdaada oo keliya.",
+   "back": "Clearly this works free of charge. If you have another provider, click here. It will reveal your situation."
+  },
+  {
+   "code": "so-SO",
+   "key": "(no payment)",
+   "value": "(lacag la'aan)",
+   "back": "(from the latter)"
+  },
+  {
+   "code": "so-SO",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ayaa dooranaysa su'aal kasta sida ugu habboon oo beddeleysa haddii bixiyaha uu ku guuldareysto",
+   "back": "He is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the other."
+  },
+  {
+   "code": "so-SO",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Furayaal malaha Lucid wuxuu ku shaqeeyaa bixiyaha bilaashka ah.",
+   "back": "He is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the one who is the other."
+  },
+  {
+   "code": "so-SO",
+   "key": "No browser storage space left",
+   "value": "Meel kaydinta browserka ah kama hadhin",
+   "back": "How to Save Your Browser Now"
+  },
+  {
+   "code": "so-SO",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "value": "Soodejintu waxay aadaysaa Soodejin/LUCID. Looma baahna ogolaanshaha kaydinta",
+   "back": "You can download the LUCID/LUDID. See your registration requirement"
+  },
+  {
+   "code": "sq-AL",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid punon pa çelësa me një ofrues falas. Nëse ke çelës për një ofrues tjetër, shtoje këtu. Mbetet vetëm në pajisjen tënde.",
+   "back": "Lucid works keyless with a free provider. If you have the key for another provider, add it here. It only remains on your device."
+  },
+  {
+   "code": "sq-AL",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Nuk ka çelësa. Lucid punon me ofruesin falas.",
+   "back": "Lucid works with the free provider."
+  },
+  {
+   "code": "sr-RS",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Глас: користи говорни мотор телефона (слушање и говорни одговор), а не позив провајдеру у реалном времену.",
+   "back": "Voice: uses the phone’s voice engine (listening and voice response), rather than calling the provider in real time."
+  },
+  {
+   "code": "sr-RS",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid бира најбољег за свако питање и пребацује се ако провајдер закаже",
+   "back": "Lucid chooses the best for each question and switches if the provider schedules"
+  },
+  {
+   "code": "su-ID",
+   "key": "No chats yet. Start one.",
+   "value": "Euweuh obrolan acan. Mimitian hiji.",
+   "back": "You have an acan chat. Start one."
+  },
+  {
+   "code": "su-ID",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Sora: nganggo mesin ucapan telepon anjeun (ngadangukeun sareng balesan anu diucapkeun), sanés telepon panyadia waktos nyata.",
+   "back": "Sora: Using your phone speech machine (required with spoken bales), other real-time telephone providers."
+  },
+  {
+   "code": "su-ID",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Akun: lokal dina alat ieu, sanés awan.",
+   "back": "Account: local on this device, other clouds."
+  },
+  {
+   "code": "su-ID",
+   "key": "(no payment)",
+   "value": "(teu mayar)",
+   "back": "(or to pay)"
+  },
+  {
+   "code": "su-ID",
+   "key": "Not a valid backup file",
+   "value": "Teu file cadangan valid",
+   "back": "A valid backup file"
+  },
+  {
+   "code": "su-ID",
+   "key": "No chat yet",
+   "value": "Teu acan chat",
+   "back": "Tagged with chat"
+  },
+  {
+   "code": "su-ID",
+   "key": "NOT ASKED",
+   "value": "TEU DITANYA",
+   "back": "Tagged with"
+  },
+  {
+   "code": "sw-KE",
+   "key": "NOT ASKED",
+   "value": "HAIJAOMBWA",
+   "back": "Unknown"
+  },
+  {
+   "code": "ta-IN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid ஒவ்வொரு கேள்விக்கும் சிறந்த பொருத்தத்தைத் தேர்ந்தெடுத்து, வழங்குநர் தோல்வியுற்றால் மாற்றுவார்",
+   "back": "Lucid chooses the best item for each question, and the supplier changes if the skin is sourced."
+  },
+  {
+   "code": "ta-IN",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "சாவிகள் இல்லை. Lucid இலவச வழங்குநரில் இயங்குகிறது.",
+   "back": "Lucid is running in the free provider."
+  },
+  {
+   "code": "th-TH",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "LUCID เลือกตัวเลือกที่เหมาะสมที่สุดสำหรับแต่ละคำถามและสลับหากผู้ให้บริการขัดข้อง",
+   "back": "LUCID selects the most suitable option for each query and switches if the provider interferes."
+  },
+  {
+   "code": "th-TH",
+   "key": "No browser storage space left",
+   "value": "พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม",
+   "back": "Full browser storage"
+  },
+  {
+   "code": "tr-TR",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "Planlar: yalnızca görüntü ve yerel sınırlar. Ödeme bağlı değil.",
+   "back": "Plans: Only image and local boundaries."
+  },
+  {
+   "code": "tr-TR",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid ücretsiz bir sağlayıcıda anahtarsız çalışır. Başka bir sağlayıcı için anahtarın varsa buraya ekle. Yalnızca cihazında kalır.",
+   "back": "Lucid works keyless on a free provider. Add it here if you have the key for another provider. It only stays on your device."
+  },
+  {
+   "code": "tr-TR",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Anahtar yok. Lucid ücretsiz sağlayıcıda çalışıyor.",
+   "back": "Lucid works on a free provider."
+  },
+  {
+   "code": "uk-UA",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Голос: використовує мовний рушій телефона (слухання й голосова відповідь), а не виклик провайдера в реальному часі.",
+   "back": "Voice: uses the phone’s voice drive (listening and voice response) rather than a real-time call from the provider."
+  },
+  {
+   "code": "uk-UA",
+   "key": "No browser storage space left",
+   "value": "У браузері закінчилося місце",
+   "back": "The browser is over."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "No chats yet. Start one.",
+   "value": "Hozircha chatlar yo‘q. Birini boshlang.",
+   "back": "I’m going to hurt someone."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Ovoz: real vaqtda provayder qo‘ng‘irog‘idan emas, telefoningiz nutq mexanizmidan (tinglash va og‘zaki javob) foydalanadi.",
+   "back": "He said: “The truth is that he is the one who calls to him, and he is the one who calls to him.”"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Hisoblar: bu qurilmada mahalliy, bulutda emas.",
+   "back": "In the clouds is gold, in the clouds gold."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "Rejalar: faqat ekran va mahalliy chegaralar. Hech qanday toʻlov ulanmagan.",
+   "back": "Re: Screenshots: Screenshots: Screenshots: Screenshots: Screenshots: Screenshots: Screenshots"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "To'lovlar ulanmagan. Ushbu rejalar faqat ushbu qurilmada foydalanish cheklovlarini o'rnatadi. Hech qachon hech narsa undirilmaydi.",
+   "back": "Those who are in the midst of the earth are in the midst of the earth, and those who are in the midst of the earth are in the midst of the earth, and those who are in the midst of the earth are in the midst of the earth."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "(no payment)",
+   "value": "(to'lov yo'q)",
+   "back": "(I love you)"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid har bir savol uchun eng mosini tanlaydi va agar provayder muvaffaqiyatsiz bo'lsa, o'zgaradi",
+   "back": "He will bear witness to the truth, and will bear witness to the truth, and will bear witness to the truth."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Bepul provayder kalitsiz ishlaydi. Agar siz kalit qo'shsangiz, avval avtomatik marshrutlash undan foydalanadi.",
+   "back": "You are the one who has the power to do so; you are the one who has the power to do so; you are the one who has the power to do so."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Kalitlar yo'q. Lucid bepul provayderda ishlaydi.",
+   "back": "The light of the light is in the light of the light of the light."
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Not a valid backup file",
+   "value": "Yaroqli zaxira fayli emas",
+   "back": "Tagged gold gold gold"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "No browser storage space left",
+   "value": "Brauzer xotirasida joy qolmadi",
+   "back": "Tagged joyful joy"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "NOT ASKED",
+   "value": "SO'RAMAGAN",
+   "back": "by Ramadan"
+  },
+  {
+   "code": "uz-UZ",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "value": "Yuklashlar Yuklashlar/LUCID-ga o'tadi. Saqlash uchun ruxsat kerak emas.",
+   "back": "Those who are in the midst of the wicked are in the midst of the wicked, and they are in the midst of the wicked."
+  },
+  {
+   "code": "vi-VN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid chọn nhà cung cấp phù hợp nhất cho mỗi câu hỏi và chuyển sang nhà khác nếu một nhà bị lỗi",
+   "back": "Lucid chooses the most suitable provider for each question and moves to another home if one home is faulty"
+  },
+  {
+   "code": "vi-VN",
+   "key": "No browser storage space left",
+   "value": "Hết dung lượng lưu trữ của trình duyệt",
+   "back": "End of the archive."
+  },
+  {
+   "code": "xh-ZA",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "Ufaka igama lokugqitha lakho kwiphepha elikhuselekileyo le-DATUM, ungaze ungene kule app.",
+   "back": "Enter your translator name on the secure DATUM page, you can go to this app."
+  },
+  {
+   "code": "xh-ZA",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "ULucid usebenza ngaphandle kwezitshixo kumnikezeli wasimahla. Ukuba unesitshixo somnye umnikezeli, songeze apha. Ihlala kwisixhobo sakho kuphela.",
+   "back": "ULucid works free of charge with a free provider. If you are in contact with one of the providers, contact us here. It remains on your device only."
+  },
+  {
+   "code": "xh-ZA",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "U-Lucid ukhetha okona kufanelekileyo kumbuzo ngamnye kwaye utshintshe ukuba umboneleli uyasilela",
+   "back": "Lucid chooses what is most suitable for each question and changes it if the supplier gives it"
+  },
+  {
+   "code": "xh-ZA",
+   "key": "Not a valid backup file",
+   "value": "Ayiyofayile yogcino olusebenzayo",
+   "back": "Toughened Laminated Safety"
+  },
+  {
+   "code": "xh-ZA",
+   "key": "No chat yet",
+   "value": "Akukho ncoko okwangoku",
+   "back": "Issue:"
+  },
+  {
+   "code": "xh-ZA",
+   "key": "NOT ASKED",
+   "value": "AYIBUZWA",
+   "back": "RELATED"
+  },
+  {
+   "code": "yi",
+   "key": "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.",
+   "value": "און מיך [חלילה, נישט מיך - איך מיין די רעכטע] אויך נישט!",
+   "back": "Thou shalt thou thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt thou shalt"
+  },
+  {
+   "code": "yi",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן אַוועקלייגן.",
+   "back": "Tagged with: insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance insurance"
+  },
+  {
+   "code": "yi",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "שטים: ניצלט דיין טעלעפאן שפראך מאטאר (הערן און גערעדט ענטפער), נישט א ריאלטיים פראוויידער אנרוף.",
+   "back": "TIME: Rescue from Téléphone that you are pleased with Mattar (Hair and Closed Answer), a real-life fisherman Anroph."
+  },
+  {
+   "code": "yi",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "קאנטעס: לאקאל אויף דעם גערעט, נישט וואלקן.",
+   "back": "Kante: Kane has a rope, he has a rope, Kane has a rope."
+  },
+  {
+   "code": "yo-NG",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Ohùn: nlo ẹrọ ọrọ foonu rẹ (tẹtisi ati idahun sisọ), kii ṣe ipe olupese akoko gidi.",
+   "back": "He said, “They are the people of the world, and the people of the world are the people of the world.”"
+  },
+  {
+   "code": "yo-NG",
+   "key": "Not a valid backup file",
+   "value": "Kii ṣe faili afẹyinti to wulo",
+   "back": "Make a file extension available"
+  },
+  {
+   "code": "zh-CN",
+   "key": "No browser storage space left",
+   "value": "浏览器存储空间已满",
+   "back": "The browser storage space is full."
+  },
+  {
+   "code": "zh-TW",
+   "key": "No browser storage space left",
+   "value": "瀏覽器儲存空間已滿",
+   "back": "The browser storage space is full."
+  },
+  {
+   "code": "zu-ZA",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "Ufaka iphasiwedi yakho ekhasini elivikelekile le-DATUM, ungalokothi ungene kulolu hlelo lokusebenza.",
+   "back": "Enter your password to the appropriate DATUM site, you can go to this application page."
+  },
+  {
+   "code": "zu-ZA",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "U-Lucid ukhetha okulingana kahle kakhulu kumbuzo ngamunye futhi uyashintsha uma umhlinzeki ehluleka",
+   "back": "Lucid chooses a very similar choice for each question and changes it when the provider is out of service"
+  },
+  {
+   "code": "zu-ZA",
+   "key": "Not a valid backup file",
+   "value": "Akulona ifayela eliyisipele elivumelekile",
+   "back": "Search for a validated storage file"
+  },
+  {
+   "code": "zu-ZA",
+   "key": "NOT ASKED",
+   "value": "AKUBUZWE",
+   "back": "RELATED"
   }
- ]
+ ],
+ "arabic_cluster": {
+  "finding": "The suspects cluster in the Arabic packs: 46 of the 168 across ar (18), ar-EG (20) and ar-SA (8) - the largest group by far, and the place a machine value was written into a pack that is hand-written by rule.",
+  "when_they_arrived": "c741ae427 on 2026-12-12 02:11 wrote the update string into 84 packs through the m2m route, and that is when machine Arabic entered ar-EG and ar-SA; 81f6a235f and the fills after it touched the same packs. None of those cells may be repaired by machine - the escalation refuses Arabic outright - so they are a hand-written repair, and the next sweep should look there first.",
+  "action": "recorded here rather than fixed: writing Arabic is not this lane s job tonight, and a machine sentence that both readers prove is still a machine sentence."
+ },
+ "cost": "5,143 cells x 0.5 neurons = about 2,571 neurons for the whole sweep of one product, measured: 26.9 neurons per pack, one hour and a half of the 2,000/hour ceiling. A four-product sweep is about 5.6 hours of the allocation, which is why it is paced a product a day.",
+ "next": "364 suspects, of which the first 168 were worked: 48 passed a single-family read and 18 survived escalation to two readers, 30 are held. The remaining 196 need the same escalation, about 41 neurons each - roughly 8,000 neurons, four hours of allocation - because the sample already showed a single-family read is not a proof."
 }
