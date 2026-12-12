@@ -131,6 +131,7 @@ tap_report() {  # <label> <pattern> [wait-seconds]
     4) echo "  tap: $label - PRESSED AND THE SCREEN DID NOT ANSWER: $(printf '%s\n' "$out" | grep -m1 'still on screen' || echo 'the match survived the wait')" ;;
     *) echo "  tap: $label - COULD NOT RUN (exit $rc): $(printf '%s\n' "$out" | head -1)" ;;
   esac
+  return "$rc"
 }
 
 # verdict_fail() so the row that stops the run is the row that names the ANR.
@@ -1864,11 +1865,21 @@ for i in $(seq 1 8); do
   sleep 3
 done
 adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
+MIC_TAP=0
 if [ "$MASKED" = yes ]; then
   for i in $(seq 1 6); do
-    tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10
+    tap_report 'the camera permission dialog' 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' 10 || MIC_TAP=$?
+    [ "$MIC_TAP" = 0 ] && break
     sleep 3
   done
+fi
+# A dialog still on screen here means this harness never answered Android, so the microphone bridge was
+# not measured. It must not come out the other side looking green: the row says so and the run ends as
+# could-not-measure, which is neither a pass nor a verdict on the app. Before tap.py could say whether a
+# press landed, this row printed a NOTE and the run stayed green over a bridge nobody had measured.
+if [ "$MASKED" = yes ] && adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
+  echo "  NOT MEASURED: Android's permission dialog was still on screen when the microphone was asked for, so the microphone bridge was not measured. The app asked; what failed is this harness answering the system dialog (tap said: exit $MIC_TAP)"
+  NM=1
 fi
 MIC=$(python3 "$(dirname "$0")/bridges.py" read-av)
 echo "  page's answer: $MIC"
