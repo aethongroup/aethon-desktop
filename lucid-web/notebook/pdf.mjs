@@ -78,6 +78,7 @@ function objects(raw, bytes) {
     let dictEnd = hasStream ? sIdx : (endobj < 0 ? raw.length : endobj);
     const dict = raw.slice(bodyStart, dictEnd);
     let stream = null, next = endobj < 0 ? raw.length : endobj + 6;
+    let streamStart = 0;
     if (hasStream) {
       let p = sIdx + 6;
       if (raw[p] === '\r') p++;
@@ -90,10 +91,26 @@ function objects(raw, bytes) {
         end = e < 0 ? bytes.length : e;
       }
       stream = bytes.subarray(p, end);
+      streamStart = p;
       next = Math.max(next, end);
     }
-    out.push({ num, dict, stream });
+    out.push({ num, dict, stream, at: { start: streamStart } });
     re.lastIndex = next;
+  }
+  /* A stream's /Length is often an indirect reference to another object (`/Length 9 0 R`). Reading only a
+   * plain number meant those streams ended at the first `endstream` found in the bytes, which can sit
+   * inside the compressed data. The referenced number is resolved here and the stream re-cut from it. */
+  const byNum = new Map(out.map((o) => [o.num, o]));
+  for (const o of out) {
+    if (!o.stream) continue;
+    const m2 = /\/Length\s+(\d+)\s+\d+\s+R/.exec(o.dict);
+    if (!m2) continue;
+    const lenObj = byNum.get(m2[1]);
+    if (!lenObj || lenObj.stream) continue;
+    const n = parseInt((lenObj.dict.match(/\d+/) || [])[0], 10);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const p = o.at.start;
+    if (p + n <= bytes.length) o.stream = bytes.subarray(p, p + n);
   }
   return out;
 }

@@ -225,6 +225,19 @@ check(pdfPages.every((n, i) => i === 0 || n >= pdfPages[i - 1]),
 check(corpus.pageOf(CP, CP.passages[0]) === 1, 'the first passage is on the first page', `got ${corpus.pageOf(CP, CP.passages[0])}`);
 check(corpus.pageOf(C, C.passages[0]) === null, 'a text file has no pages, and none is invented for it');
 
+// 11c. A real word-processor export whose Arabic font carries no text map is refused, not half-read.
+//
+// This is the case that matters most, because it is what a real file looks like when it goes wrong: the
+// same Arabic article exported by LibreOffice instead of printed by a browser. LibreOffice embedded the
+// Arabic font with no ToUnicode map and no glyph names, so the bytes in the stream are glyph ids that
+// nothing can map back. Poppler's own pdftotext on this file returns the title and then fragments and
+// detached marks - it does not recover the words either. A reader that showed those fragments as passages
+// would be handing a person citations of nothing.
+const noMap = await pdf.pdfToText(readFileSync(join(FIX, 'ar-no-text-map.pdf')));
+check(noMap.verdict === 'unreadable' && noMap.text === '',
+  'a real Arabic export with no text map in its font is refused, not half-read',
+  `verdict=${noMap.verdict} unknown=${noMap.unknownCodes}/${noMap.codes} codes`);
+
 // 12. A page with no text is said to have no text, and a file that is not a PDF is said not to be one.
 const scan = await pdf.pdfToText(readFileSync(join(FIX, 'scan-only.pdf')));
 check(scan.verdict === 'no-text', 'a page that draws only a shape is no-text, not an empty corpus', `verdict=${scan.verdict}`);
