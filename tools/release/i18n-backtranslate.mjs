@@ -14,7 +14,10 @@ import fs from 'node:fs';
 /* The host is required, never defaulted: a default here was a name I mistyped once (datum-tr-aethongroup, no
    dot), and the run then reported "fetch failed" as if the worker were down when the request never left for a
    host that exists. A caller has to say which host it means. */
-const WORKER = process.env.PRISM_TRANSLATE_URL;
+const RAW = process.env.PRISM_TRANSLATE_URL;
+/* Accepts a base host or a full endpoint, the same normalisation prism-fill-keys.mjs does: one variable name must
+   not mean two things depending on which file reads it. */
+const WORKER = RAW ? (String(RAW).replace(/\/+$/, '').endsWith('/translate') ? String(RAW).replace(/\/+$/, '') : String(RAW).replace(/\/+$/, '') + '/translate') : RAW;
 if (!WORKER) { console.error('FAIL: PRISM_TRANSLATE_URL is not set - name the translation worker host, this tool will not guess one'); process.exit(3); }
 const dir = 'prism/desk-src/app/i18n';
 const cells = {
@@ -40,10 +43,15 @@ for (const [code, keys] of Object.entries(cells)) {
   for (const k of keys) {
     const rec = prov[code][k];
     if (!rec) continue;
-    rec.back_translation = out[pack[k]] || null;
+    /* A retry that fails must not erase a value an earlier run got: the record would lose the only evidence it
+       had because the route was busy the second time. The value stays and the note says the retry answered
+       nothing; null is written only when there has never been a value. */
+    const answered = out[pack[k]] || null;
+    if (answered) rec.back_translation = answered;
+    else if (!rec.back_translation) rec.back_translation = null;
     /* A note from an earlier attempt is cleared the moment a value arrives: a record that says both "here is
        the back-translation" and "this could not be measured" is read as whichever line the reader wants. */
-    if (rec.back_translation) delete rec.back_translation_note;
+    if (answered) delete rec.back_translation_note;
     rec.back_translation_model = model;
     rec.back_translation_at = new Date().toISOString().slice(0,10);
     if (!rec.back_translation) rec.back_translation_note = 'back-translation attempted ' + new Date().toISOString().slice(0,10) + ' and not made: the translation worker did not answer (' + (err || 'empty') + ')';
