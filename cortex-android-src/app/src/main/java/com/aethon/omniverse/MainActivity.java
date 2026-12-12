@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
             + "updateApply:function(){return new Promise(function(res){window.__updApplyRes=res;"
             + "try{window.AethonUpdater.apply();}catch(e){res({ok:false,reason:'bridge'});}});},"
             + "onUpdateProgress:function(cb){window.__updProgressCb=cb;}"
-            + "};})();"
+            + "};})();";
 
     static final String NOTIFY_HOOK = "(function(){if(window.__omniNotify)return;window.__omniNotify=1;"
             + "function has(){try{return OmniNative.permState('notifications')!=='denied'}catch(e){return true}}"
