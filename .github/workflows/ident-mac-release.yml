@@ -98,10 +98,18 @@ jobs:
           esac
           echo "TAG_RESOLVED=$t" >> "$GITHUB_ENV"
       - name: Build unsigned dmg (x64 + arm64)
+        env:
+          WANT: ${{ inputs.version }}
         run: |
           set -e
           rm -rf work && cp -r sentrix-desk-src work
           cd work
+          # The pages the app serves carry a build stamp written from the version this run was dispatched for:
+          # no source file carries it, and check-stamp.js below refuses a page without one. The desktop lane
+          # stamped and this one did not, so the stamp check could not pass on a mac build (run 48951493116:
+          # "FAIL public/index.html: no build stamp"). Stamping happens here, after the copy and before
+          # electron-builder reads the tree, so the stamp is in the bytes the dmg contains.
+          node scripts/stamp-build.js "$WANT"
           npm install
           # Nothing here decides the version: the tree already carries it and the step above refused a
           # mismatch. This only fills the two metadata fields electron-builder wants and the source

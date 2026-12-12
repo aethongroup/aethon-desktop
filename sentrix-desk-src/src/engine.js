@@ -19,12 +19,34 @@ function isSideEffecting(type) {
   return !SAFE_PREFIXES.some((p) => t.startsWith(p));
 }
 
+/**
+ * The graph a run was executing.
+ *
+ * A workflow record in the store is { id, name, active, version, versions: [{ v, graph, createdAt }] } - the graph
+ * lives in the version list and is not a field on the record. Reading `workflow.graph` therefore found nothing on
+ * every run after a restart, which would have made the guard below answer "the workflow is gone" for every
+ * interrupted run and resume none of them: a rule that does nothing is worse than no rule, because it looks like
+ * one. The run names the version it was running, so that version is the one to classify.
+ */
+function graphFor(workflow, version) {
+  if (!workflow) return null;
+  const vs = Array.isArray(workflow.versions) ? workflow.versions : [];
+  if (!vs.length) return workflow.graph || null;
+  const exact = version != null ? vs.find((x) => Number(x.v) === Number(version)) : null;
+  if (exact) return exact.graph || null;
+  if (version != null) return null;
+  const last = vs[vs.length - 1];
+  return (last && last.graph) || null;
+}
+
 /** Whether a run left behind by a crash may resume on its own, and why not when it may not. */
 function autoResumeDecision(run, workflow) {
   if (!run || run.status !== 'interrupted') return { resume: false, why: 'not an interrupted run' };
   if (run.resumedBy) return { resume: false, why: 'already resumed' };
-  if (!workflow || !workflow.graph) return { resume: false, why: 'the workflow is gone, so there is nothing to resume' };
-  const types = new Map((workflow.graph.nodes || []).map((n) => [n.id, n.type]));
+  if (!workflow) return { resume: false, why: 'the workflow is gone, so there is nothing to resume' };
+  const graph = graphFor(workflow, run.version);
+  if (!graph) return { resume: false, why: 'the version this run was running is gone, so there is nothing to resume' };
+  const types = new Map((graph.nodes || []).map((n) => [n.id, n.type]));
   const risky = (run.steps || [])
     .filter((st) => st.status === 'ok' && isSideEffecting(types.get(st.nodeId)))
     .map((st) => types.get(st.nodeId));
@@ -357,4 +379,4 @@ class Engine {
 }
 
 function httpError(status, message, details) { const e = new Error(message); e.status = status; e.details = details; return e; }
-module.exports = { Engine, httpError, autoResumeDecision, isSideEffecting };
+module.exports = { Engine, httpError, autoResumeDecision, isSideEffecting, graphFor };
