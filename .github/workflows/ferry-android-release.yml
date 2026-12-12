@@ -73,6 +73,20 @@ jobs:
           token: ${{ inputs.repository == github.repository && secrets.GITHUB_TOKEN || secrets[inputs.token_secret] }}
           path: ferry
 
+      - name: Say which tree this is, before anything else
+        shell: bash
+        env:
+          WANT_REF: ${{ inputs.ref }}
+          WANT_REPO: ${{ inputs.repository }}
+        run: |
+          set -e
+          # First line of output, so a wrong ref is a sentence rather than a mystery. Exit 127 from a build script
+          # that is not there reads like a toolchain problem and sends the next reader to the Android SDK.
+          echo "tree: $WANT_REPO at ref $WANT_REF, checked out under $GITHUB_WORKSPACE/ferry"
+          test -d ferry || { echo "FAIL: nothing was checked out at $GITHUB_WORKSPACE/ferry for $WANT_REPO@$WANT_REF"; exit 1; }
+          test -f ferry/android/build.sh || { echo "FAIL: $WANT_REPO@$WANT_REF has no ferry/android/build.sh - the tree lives on the ferry branch, not on main"; exit 1; }
+          echo "build script: $(wc -l < ferry/android/build.sh) line(s)"
+
       - name: Prove the source arrived, and name the commit it is
         shell: bash
         run: |
