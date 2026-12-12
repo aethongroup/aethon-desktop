@@ -537,6 +537,12 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
    page's own language; it stays hidden until it carries a link, because an empty row is a promise with
    nothing behind it. */
 #morePop .mlegal{padding:7px 2px 0;border-top:1px solid var(--line);font-size:12px;text-align:center}
+/* The legal row in the project panel. Same 12px dim type as the rows above it, aligned to the start edge so it
+   follows the document direction: margin-inline-start and text-align:start are what make it sit on the right
+   in Arabic without a second rule. It is a row, not a bar: it scrolls with the panel. */
+.legalrow{margin:14px 0 2px;font-size:12px;color:var(--dim);justify-content:flex-start;text-align:start}
+.legalrow span{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
+html[dir=rtl] .legalrow{justify-content:flex-start}
 #morePop .mlegal a{color:var(--acc1);text-decoration:none;padding:2px 5px;display:inline-block}
 #morePop .mlegal a:hover,#morePop .mlegal a:focus-visible{text-decoration:underline}
 /* [hidden] is a browser default, not a guarantee: any class rule that sets display outranks it, so an
@@ -3713,6 +3719,18 @@ function tabMedia(body){
   const tp=document.createElement("button");tp.textContent=T("templates");
   tp.onclick=showTemplates;
   br.appendChild(imp);br.appendChild(smp);br.appendChild(sld);br.appendChild(tp);body.appendChild(br);
+  /* Privacy and Terms on the surface itself. The projects panel's slot lives inside a dialog that is closed
+     at rest and the About dialog's lives inside About, so both measured 0x0 on the page a person opens. This
+     is the same [data-datum-legal] slot - the shared account script fills it with the links in the page's own
+     language - at the end of the panel that is on screen when the app opens. Hidden until it has a link, so an
+     unreachable script leaves no empty rule behind, and it is a row rather than a fixed bar, so it moves with
+     the panel's scroll instead of taking height from the editor. */
+  const lgRow=document.createElement("div");lgRow.className="row legalrow";
+  const lgSlot=document.createElement("span");lgSlot.setAttribute("data-datum-legal","prism");
+  lgRow.appendChild(lgSlot);body.appendChild(lgRow);
+  const lgSeen=()=>{lgRow.hidden=!lgSlot.querySelector("a");};lgSeen();
+  try{new MutationObserver(lgSeen).observe(lgSlot,{childList:true,subtree:true,characterData:true});}catch(e){}
+  setTimeout(lgSeen,1800);setTimeout(lgSeen,4500);
   const stRow=document.createElement("div");stRow.className="row";
   stRow.innerHTML="<label></label>";stRow.querySelector("label").textContent=T("stickers");
   const stg=document.createElement("div");stg.className="chips";stg.style.maxHeight="132px";stg.style.overflowY="auto";
