@@ -394,6 +394,25 @@ function fallback(target, why) {
   });
 }
 
+/* The dotted version a release states about itself, or "" when it states none. Only a dotted number
+   counts: a content id and a server id are not versions, and a reader that treats them as one compares
+   two different kinds of thing. */
+function statedVersion(body) {
+  var m = /\bversion[:\s]+v?(\d+(?:\.\d+)+)/i.exec(String(body || ""));
+  return m ? m[1] : "";
+}
+
+/* The version this row states. The tag answers it for every platform whose tag ends in a number; for a
+   web build the tag carries a content id, and the release's own stated version answers it instead. When
+   neither does, the tag's remainder is returned unchanged - the content id is the honest answer, and the
+   site's reader refuses a row whose route states no dotted version rather than trusting a label. */
+function versionOf(rel, prefix) {
+  var fromTag = String(rel.tag || "").slice(String(prefix || "").length);
+  if (/\d+\.\d+/.test(fromTag)) return fromTag;
+  if (rel.v && /\d+\.\d+/.test(rel.v)) return rel.v;
+  return fromTag;
+}
+
 function releases(env, repo, refresh) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/" + repo + "/releases";
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
@@ -428,6 +447,15 @@ function releases(env, repo, refresh) {
           });
           return {
             tag: r.tag_name,
+            /* A web build's tag is a content id and a server id - lucid-web-vd13408c-s8d9f8da - so the
+               tag states no version for any reader to find. The release itself does state one, in its own
+               body ("lucid web build vd13408c, server v8d9f8da, version 1.10.19"), so the version is read
+               there when the list is built and kept as one short field. Keeping the parsed version rather
+               than the body is deliberate: this list is cached at the edge and carries up to a thousand
+               releases, and a body each would multiply it. Empty when the body states no dotted version,
+               and then the answer stays the content id - a release that never had a version does not get
+               one invented for it. */
+            v: statedVersion(r.body),
             url: r.html_url,
             assets: (r.assets || []).map(function (a) { return a.name; }),
             digests: digs,
@@ -858,7 +886,7 @@ function rowFor(origin, repo, prod, pl, c) {
   // row says so instead of publishing a link that names a file and no release.
   if (!url) return { error: "unbound_asset", tag: r.rel.tag || null, file: r.asset || null, message: "the release this file was chosen in has no tag, so there is no link to publish" };
   return {
-    version: r.rel.tag.slice(r.prefix.length),
+    version: versionOf(r.rel, r.prefix),
     tag: r.rel.tag,
     file: r.asset,
     url: url
@@ -950,7 +978,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
     return jsonOut({
       product: product,
       os: os,
-      version: r.rel.tag.slice(r.prefix.length),
+      version: versionOf(r.rel, r.prefix),
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
