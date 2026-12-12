@@ -286,7 +286,14 @@ capture() {  # $1 = label ; empty capture is a failure
 # proof reported the app he asked for and never looked at the one he might not have. Uninstalling and
 # reinstalling here makes the label true.
 echo "--- fresh install: the door on the first launch, and into the document through it"
-adb uninstall "$PKG" >/dev/null 2>&1
+# The uninstall's own answer is kept and required: `install -r` over an app that was never removed also
+# prints Success, so a discarded uninstall turns "fresh install" back into a second launch and the case
+# measures nothing. The package must be gone before the install runs.
+adb uninstall "$PKG" > ev/uninstall.txt 2>&1 || { cat ev/uninstall.txt; fail "the app could not be uninstalled, so this case would not be a fresh install"; }
+grep -q "Success" ev/uninstall.txt || { cat ev/uninstall.txt; fail "the uninstall did not report Success, so the install after it would keep the old data"; }
+if [ -n "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+  fail "the package is still installed after uninstall, so the launch after this would not be a first launch"
+fi
 adb install -r "$APK" > ev/reinstall.txt 2>&1 || { cat ev/reinstall.txt; fail "the APK would not reinstall for the fresh-install case"; }
 grep -q "Success" ev/reinstall.txt || { cat ev/reinstall.txt; fail "the reinstall did not report Success"; }
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1
