@@ -197,6 +197,20 @@ html[data-theme="light"] .composer{
    group is the container; inside it the call button wears the fill and send is quiet until there is text,
    at which point they swap. Both are always present, both 40px, 3px apart inside one rim. */
 .send-group{display:flex;align-items:center;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10)}
+/* One slot, two controls.
+ *
+ * He asked for the call control to sit where send sits and for send to appear in that same place the moment
+ * there is text («عايز زر المكالمة مكان زر الارسال بيظهر قبل الكتابة وبعد الكتابة يظهر الارسال»). So the group
+ * is one button wide and both controls are stacked in its single cell: the one that does not apply is made
+ * invisible rather than removed, which keeps the width, the position and the focus order still, and makes the
+ * swap move nothing on the screen. visibility:hidden also takes the hidden control out of the tab order and
+ * out of the accessibility tree, so there is never a second button a person can reach. */
+.send-group{display:grid}
+.send-group > *{grid-area:1/1}
+.composer:not(.has-text) .send-btn,
+.composer.has-text .call-btn{visibility:hidden;pointer-events:none}
+/* A live call is in progress: the control stays, whatever the field says. */
+.composer .call-btn.live{visibility:visible !important;pointer-events:auto !important}
 .composer .call-btn{width:40px;height:40px;border-radius:50%;border:0 !important;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .composer.has-text .call-btn{background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
 /* Recording is still red: the fill above is !important, so the live state needs the same weight or the
