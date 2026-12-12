@@ -74,9 +74,38 @@ async function serveIsoPart(request, part) {
    /version answered 200 with `access-control-allow-origin: *`. curl followed the hop, read the final
    header and called the route healthy, which is how this survived the deploy that added the redirect. */
 const REDIRECT_HEADERS = { 'cache-control': 'public, max-age=60', 'access-control-allow-origin': '*' };
-const passThrough = (path, url) => new Response(null, {
-  status: 302, headers: { ...REDIRECT_HEADERS, location: WORKER + path + url.search },
-});
+/* Answer the metadata routes here instead of sending the browser to the router.
+ *
+ * These were 302s to aethon-dl.aethongroup.workers.dev, and a redirect is not a neutral hop: the address
+ * bar ends on the old company name, and every desktop app reads its version from this route. EON's release
+ * gate requires a 200 here and three platform jobs died at that proof step on 2026-12-12 - the gate was
+ * only the first reader to say it out loud.
+ *
+ * So the router's answer is fetched and returned as this host's own 200: body, status and content type
+ * kept, cache headers ours. A redirect is still answered as a redirect for the caller that follows it -
+ * /latest is a 302 by design - but the Location is rewritten to this host, so following it stays on the
+ * DATUM name.
+ */
+const HOP = new Set([301, 302, 303, 307, 308]);
+async function proxyMetadata(path, url, request) {
+  const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+  const res = await fetch(WORKER + path + url.search, { method, redirect: 'manual', headers: { 'user-agent': 'datum-dl-mirror' } });
+  const h = new Headers(REDIRECT_HEADERS);
+  const loc = res.headers.get('location');
+  const type = res.headers.get('content-type');
+  if (type) h.set('content-type', type);
+  if (HOP.has(res.status) && loc) {
+    /* Keep the hop, move its address onto this host. A relative /gh path is already ours once resolved
+       here, so only an absolute router address needs rewriting. */
+    const target = loc.startsWith(WORKER) ? loc.slice(WORKER.length) : loc;
+    h.set('location', target.startsWith('http') ? target : new URL(target, url.origin).toString());
+    return new Response(method === 'HEAD' ? null : res.body, { status: res.status, headers: h });
+  }
+  if (!res.ok) {
+    return new Response(method === 'HEAD' ? null : res.body, { status: res.status, headers: h });
+  }
+  return new Response(method === 'HEAD' ? null : res.body, { status: 200, headers: h });
+}
 
 async function rowFor(product, os) {
   const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': 'datum-dl-download' } });
@@ -197,8 +226,8 @@ export default {
     const rollup = path.match(ROLLUP);
     if (rollup) return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: `${WORKER}/version/${rollup[1]}` } });
 
-    if (/^\/dl\/(version|sha256)\//.test(path)) return passThrough(path.replace(/^\/dl\//, '/'), url);
-    if (METADATA.test(path)) return passThrough(path, url);
+    if (/^\/dl\/(version|sha256)\//.test(path)) return proxyMetadata(path.replace(/^\/dl\//, '/'), url, request);
+    if (METADATA.test(path)) return proxyMetadata(path, url, request);
 
     return env.ASSETS.fetch(request);
   },
