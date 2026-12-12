@@ -211,7 +211,9 @@ capture() { # <label>
   echo "    $label: focus=$FOCUS_NOW | resumed=$RESUMED_NOW"
   adb exec-out screencap -p > "$f" 2>/dev/null
   if [ ! -s "$f" ]; then fail "$label: the frame could not be captured"; return 1; fi
-  frame_has_content "$f"; local rc=$?
+  # Not `local`: this loop is at the top level, and `local` outside a function is a fatal error under
+  # set -u. Run 48922310820 died on exactly that, before a single sample was judged.
+  frame_has_content "$f"; rc=$?
   case $rc in
     0) echo "PASS: $label frame saved, $(stat -c%s "$f") bytes, and it has content in it" ;;
     1) fail "$label: the frame is flat - one colour across the screen, so the app is blank whatever the log says" ;;
@@ -256,33 +258,36 @@ grep -E "pagepaint|page signalled|page shown|loaded=" ev/launch.logcat.txt | sed
 # So: sample the glass every 400 ms from the page's own paint signal, keep every sample, and require content
 # within 2 s. Run 48910239075 captured a uniform grey (luma 26 everywhere) 1.2 s after the page said it had
 # painted, and content only later, which is exactly the shape this loop now measures instead of missing.
-BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
-for i in $(seq 1 15); do
-  f="ev/cortex-first-$i.png"
-  if ! focused_app; then
-    fail "first: sample $i was not taken - the app is not the focused window (focus: $FOCUS_NOW), so a screenshot here would photograph something else"
-    break
+first_frame() { # the glass, sampled from the page's paint signal until it has content in it
+  BLANK_FRAMES=0; GOT=no; T0=$(date +%s%N)
+  for i in $(seq 1 15); do
+    f="ev/cortex-first-$i.png"
+    if ! focused_app; then
+      fail "first: sample $i was not taken - the app is not the focused window (focus: $FOCUS_NOW), so a screenshot here would photograph something else"
+      break
+    fi
+    adb exec-out screencap -p > "$f" 2>/dev/null
+    if [ ! -s "$f" ]; then fail "first: sample $i could not be captured"; break; fi
+    frame_has_content "$f"; local rc=$?
+    if [ "$rc" -eq 0 ]; then
+      GOT=yes
+      MS=$(( ($(date +%s%N) - T0) / 1000000 ))
+      echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
+      echo "    $f ($(stat -c%s "$f") bytes)"
+      break
+    elif [ "$rc" -eq 1 ]; then
+      BLANK_FRAMES=$((BLANK_FRAMES+1))
+    else
+      fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
+      break
+    fi
+    sleep 0.4
+  done
+  if [ "$GOT" = no ]; then
+    fail "first: the glass was still one flat colour after 6 s of samples, so the app is blank whatever the log says - the samples are in ev/cortex-first-*.png"
   fi
-  adb exec-out screencap -p > "$f" 2>/dev/null
-  if [ ! -s "$f" ]; then fail "first: sample $i could not be captured"; break; fi
-  frame_has_content "$f"; local rc=$?
-  if [ "$rc" -eq 0 ]; then
-    GOT=yes
-    MS=$(( ($(date +%s%N) - T0) / 1000000 ))
-    echo "PASS: the glass shows content ${MS} ms after the page's paint signal, after ${BLANK_FRAMES} flat sample(s)"
-    echo "    $f ($(stat -c%s "$f") bytes)"
-    break
-  elif [ "$rc" -eq 1 ]; then
-    BLANK_FRAMES=$((BLANK_FRAMES+1))
-  else
-    fail "first: sample $i could not be measured, so whether the glass has content in it is unknown"
-    break
-  fi
-  sleep 0.4
-done
-if [ "$GOT" = no ]; then
-  fail "first: the glass was still one flat colour after 6 s of samples, so the app is blank whatever the log says - the samples are in ev/cortex-first-*.png"
-fi
+}
+first_frame
 if [ "$BLANK_FRAMES" -gt 0 ] && [ "$GOT" = yes ] && [ "${MS:-0}" -gt 2000 ]; then
   fail "first: the app was blank for ${MS} ms after its page signalled a painted frame - a splash that hands over to a flat screen is a flash, and ${BLANK_FRAMES} sample(s) caught it"
 fi
