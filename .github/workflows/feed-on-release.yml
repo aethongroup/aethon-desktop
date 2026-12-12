@@ -37,6 +37,14 @@ name: Refresh the feeds when a release is published
 # "did this run publish" field, so that ratio cannot be cut at the trigger - it is what the feed-hash
 # guard in the job below is for, and the two changes are measured separately for that reason.
 #
+# The guard's first version hashed the whole body and could not skip. Measured over the 24 hours to
+# 2026-12-12T07:40Z: 237 firings, 211 of them reached the guard, and the feed had moved on all 211, so
+# it skipped none and the dispatches were cut by the queue rule in that step instead. The cause is in
+# the bytes - every regeneration rewrites `generated`, `staleAfter` and each platform's `checkedAt`
+# inside the body, so a hash of the whole body changes on every rewrite whether or not a release
+# landed. It now hashes the content with those clock fields removed, and the rule is proved both ways
+# on a fixture in the job before it is used.
+#
 # Not a path filter and not a schedule: a release is the event, and there is exactly one of
 # them per publish. The feed workflow has its own concurrency group, so a release and the
 # cron landing together still produce one deploy.
@@ -90,6 +98,35 @@ jobs:
       # firing dispatched dl-worker-deploy, which deployed the router 89 times in eight hours - one
       # deploy for every build that finished, whether or not it published anything. The quota was the
       # symptom; a deploy that has nothing to do with the router is a chance to break every link.
+      # The guard compares two hashes of versions.json, so the hash has to answer "did the content
+      # move", not "was the file rewritten". The three fields removed below are the clock: every
+      # regeneration writes them, and none of them says anything about a release. Everything else stays
+      # in the hash, including every version, tag, url, size, published time and checkedSha256 - those
+      # are what a release moves, and dropping one of them would make the guard skip a real publish.
+      #
+      # The rule goes into a file the later steps read, and it is proved here on a fixture, both ways,
+      # on every run. A normaliser that quietly stopped stripping would bring back a guard that never
+      # skips; one that stripped content would skip a release. Either fails this step by name.
+      - name: The hash rule, written and proved on a fixture before the feed is read
+        run: |
+          set -euo pipefail
+          cat > /tmp/feed-hash.sh <<'RULE'
+          content_hash() {
+            jq -cS 'walk(if type=="object" then del(.generated,.staleAfter,.checkedAt) else . end)' \
+              | sha256sum | cut -d' ' -f1
+          }
+          RULE
+          . /tmp/feed-hash.sh
+          base=$(jq -nc '{generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",generator:"abc",products:{x:{product:"x",generated:"2026-12-12T08:00:00.000Z",staleAfter:"2026-12-12T09:30:00.000Z",platforms:{windows:{version:"1.0.0",tag:"x-v1.0.0",checkedAt:"2026-12-12T08:00:01.000Z",checkedSha256:"aa"}}}}}')
+          clock=$(printf '%s' "$base" | jq -c '.generated="2026-12-12T08:15:00.000Z" | .staleAfter="2026-12-12T09:45:00.000Z" | .products.x.generated="2026-12-12T08:15:00.000Z" | .products.x.staleAfter="2026-12-12T09:45:00.000Z" | .products.x.platforms.windows.checkedAt="2026-12-12T08:15:02.000Z"')
+          release=$(printf '%s' "$base" | jq -c '.products.x.platforms.windows.version="1.0.1" | .products.x.platforms.windows.tag="x-v1.0.1"')
+          a=$(printf '%s' "$base" | content_hash)
+          b=$(printf '%s' "$clock" | content_hash)
+          c=$(printf '%s' "$release" | content_hash)
+          [ "$a" = "$b" ] || { echo "FAIL: two bodies that differ only in their clock hashed differently ($a vs $b), so the guard would dispatch on every regeneration and never skip"; exit 1; }
+          [ "$a" != "$c" ] || { echo "FAIL: a body with a new version hashed the same ($a), so the guard would skip a release"; exit 1; }
+          echo "the hash rule answers both ways: clock-only $a, new version $c"
+
       - name: Read the feed before this run can move it
         id: before
         run: |
@@ -111,9 +148,24 @@ jobs:
             echo "feed before: unreadable, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          hash=$(printf '%s' "$body" | sha256sum | cut -d' ' -f1)
+          # The content hash, not a hash of the bytes: the fixture step above carries the reason and the
+          # proof that the rule answers both ways. A missing rule file or a body that cannot be
+          # normalised leaves the hash empty, and the router step then dispatches - the same fail-open
+          # shape as an unreadable feed, because a comparison that cannot be made is not "nothing moved".
+          if [ ! -f /tmp/feed-hash.sh ]; then
+            echo "hash=" >> "$GITHUB_OUTPUT"
+            echo "feed before: the hash rule file is missing, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          . /tmp/feed-hash.sh
+          hash=$(printf '%s' "$body" | content_hash 2>/dev/null || true)
+          if [ -z "${hash:-}" ]; then
+            echo "hash=" >> "$GITHUB_OUTPUT"
+            echo "feed before: the body could not be normalised, so whether it moves cannot be compared - the router deploy will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
-          echo "feed before: sha256 $hash, $(printf '%s' "$body" | wc -c) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "feed before: content sha256 $hash, $(printf '%s' "$body" | wc -c) bytes on the wire" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Ask the feed workflow to run now
         id: feed
@@ -177,12 +229,19 @@ jobs:
           set -uo pipefail
           # The guard: the router deploy is asked only when the feed it would regenerate has actually
           # moved. The rule is "dispatch unless the feed provably did not move" - an unreadable feed, a
-          # refresh that never ran, a comparison that cannot be made, all dispatch. Only two hashes that
-          # are both readable and equal skip, because that is the one state where a deploy has provably
-          # nothing to do.
+          # refresh that never ran, a comparison that cannot be made, all dispatch. Only two content
+          # hashes that are both readable and equal skip, because that is the one state where a deploy
+          # has provably nothing to do. Both hashes come from /tmp/feed-hash.sh, which strips the clock
+          # fields first; the fixture step at the top of this job proves that rule both ways.
           url="https://datum-dl.pages.dev/versions.json?t=$(date +%s)"
-          after=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" | sha256sum | cut -d' ' -f1 || true)
-          echo "feed before: ${BEFORE:-unreadable} / after: ${after:-unreadable} / refresh: ${FEED:-unknown}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Same rule as the before-read, from the same file, so the two hashes answer the same question.
+          # No rule file, no after-hash, and the comparison below cannot be made - which dispatches.
+          after=""
+          if [ -f /tmp/feed-hash.sh ]; then
+            . /tmp/feed-hash.sh
+            after=$(curl -fsS --max-time 20 -H 'cache-control: no-cache' "$url" | content_hash 2>/dev/null || true)
+          fi
+          echo "feed content before: ${BEFORE:-unreadable} / after: ${after:-unreadable} / refresh: ${FEED:-unknown} (the clock fields are removed before hashing)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "${FEED:-unknown}" = "done" ] && [ -n "${BEFORE:-}" ] && [ -n "${after:-}" ] && [ "$BEFORE" = "$after" ]; then
             echo "the feed did not move: the router deploy is not asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
