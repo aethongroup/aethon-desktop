@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# What this machine gives the renderer, and whether it will take flags at all.
+#
+# The gate has been failing with chromium's "tile memory limits exceeded" - renderer tile memory, not heap -
+# and every attempt so far raised the guest's RAM, which is a different budget. Before another retry asks for
+# more memory, this measures the two things that actually decide the tile budget:
+#
+#   1. the screen: tile area scales with resolution and density, so the guest's own wm size/density is the
+#      first number that matters, and the AVD profile is where it comes from;
+#   2. whether the image honours /data/local/tmp/webview-command-line. Chromium reads that file for the
+#      WebView process on userdebug builds, and the proof it was honoured is the "Command line:" line in
+#      logcat. Writing the file and assuming it took is exactly the kind of unmeasured claim this repo keeps
+#      paying for, so this reports HONOURED, IGNORED or NOT MEASURED by looking for that line.
+#
+# usage: webview-tile-probe.sh [--pkg com.aethon.nur] [--flags "--disable-gpu-rasterization ..."]
+# Exit 0 measured, 3 could not measure. It never fails a product: it is an instrument reading.
+set -uo pipefail
+PKG=""; FLAGS="--disable-gpu-rasterization --disable-accelerated-2d-canvas --num-raster-threads=1"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pkg) PKG="$2"; shift 2 ;;
+    --flags) FLAGS="$2"; shift 2 ;;
+    *) echo "unknown argument: $1"; exit 3 ;;
+  esac
+done
+cannot() { echo "NOT MEASURED: $*"; exit 3; }
+
+command -v adb >/dev/null 2>&1 || cannot "no adb on this machine"
+adb wait-for-device >/dev/null 2>&1 || cannot "the device never came up"
+
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1)
+DENSITY=$(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)
+echo "screen: ${SIZE:-unread}"
+echo "density: ${DENSITY:-unread}"
+MEM=$(adb shell cat /proc/meminfo 2>/dev/null | tr -d '\r' | awk '/MemTotal/{printf "%.0f", $2/1024}')
+echo "guest MemTotal: ${MEM:-unread} MB"
+# The renderer's own view of the device memory class, which is what Chromium sizes its budget from.
+LMK=$(adb shell getprop ro.config.low_ram 2>/dev/null | tr -d '\r')
+echo "ro.config.low_ram: ${LMK:-unset}"
+echo "webview provider: $(adb shell dumpsys webviewupdate 2>/dev/null | tr -d '\r' | grep -m1 -i 'Current WebView package' || echo unread)"
+
+echo "--- writing the WebView command line: $FLAGS"
+adb shell "echo '_ $FLAGS' > /data/local/tmp/webview-command-line" 2>/dev/null || cannot "the command-line file could not be written, so whether this image takes flags was not measured"
+adb shell cat /data/local/tmp/webview-command-line 2>/dev/null | tr -d '\r' | sed 's/^/  file: /'
+
+adb logcat -c >/dev/null 2>&1 || true
+if [ -n "$PKG" ]; then
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+else
+  echo "  no --pkg given, so no app was started to read the flag back from"
+fi
+FOUND=""
+for i in $(seq 1 10); do
+  FOUND=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -m1 -i 'Command line:' || true)
+  [ -n "$FOUND" ] && break
+  sleep 2
+done
+if [ -n "$FOUND" ]; then
+  echo "HONOURED: the renderer read the command line - ${FOUND}"
+  case "$FOUND" in
+    *disable-gpu-rasterization*) echo "  and it carries the flag this probe asked for" ;;
+    *) echo "  but the line does not carry --disable-gpu-rasterization, so the file was read from somewhere else" ;;
+  esac
+  exit 0
+fi
+echo "IGNORED or NOT MEASURED: no 'Command line:' line appeared in logcat after the app was started."
+echo "  That is the reading that matters: on this image the file may simply not be read, in which case no flag"
+echo "  set here can change the renderer's budget and the only lever left is the guest's screen size."
+exit 3

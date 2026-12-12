@@ -18,6 +18,18 @@ inputs:
       silently runs auto, so a run that asks for it measures auto while its log says otherwise.
     required: false
     default: swiftshader_indirect
+  panel:
+    description: >
+      Override the guest's panel as WIDTHxHEIGHT@DPI, applied with wm size and wm density after boot and
+      printed beside the renderer lines. This exists for one reason: chromium's "tile memory limits
+      exceeded" is the compositor running out of tile budget, and tile count scales with the number of
+      pixels the guest must draw. The AVD profile is pixel_2 at 1080x1920/420dpi, which is 411dp wide; a
+      720x1280 panel at 280dpi is the same 411dp, so every layout row measures the same layout while the
+      renderer draws 2.25 times fewer pixels. Empty means the profile's own panel, unchanged.
+      Do not change the dpi without changing the size to match: a different dpi is a different dp width and
+      it moves every layout row with it.
+    required: false
+    default: ''
   audio:
     description: Give the emulator an audio device, so microphone capture can be proven. Off by default.
     required: false
@@ -310,6 +322,10 @@ runs:
           # runs (48323642724, 48323524520) and the script-lines lint on 301f2cbb and 8c9a1222.
           if [ "${{ inputs['api-level'] }}" = "34" ]; then echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)."; fi
           bash tools/release/gate/webview-renderer-flags.sh
+          # The panel, when a caller asked for one: same dp, fewer pixels, so the renderer draws less and
+          # the layout rows measure the same layout. Printed with the reading so no log claims a panel it
+          # did not get.
+          PANEL="${{ inputs.panel }}"; if [ -n "$PANEL" ]; then SIZE_PART="${PANEL%@*}"; DPI_PART="${PANEL#*@}"; adb shell wm size "$SIZE_PART" >/dev/null 2>&1; adb shell wm density "$DPI_PART" >/dev/null 2>&1; echo "=== panel asked for: $PANEL"; echo "=== panel now: $(adb shell wm size 2>/dev/null | tr -d '\r' | tail -1) / $(adb shell wm density 2>/dev/null | tr -d '\r' | tail -1)"; else echo "=== panel: the profile's own (pixel_2, 1080x1920/420dpi)"; fi
           bash tools/release/gate/device-setup.sh
           # The gate window's own logcat, started here and left running: every line this guest logs
           # between now and the emulator being torn down is in the file the next step reads. It is
