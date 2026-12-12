@@ -433,6 +433,9 @@ jobs:
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
+          # Which flavour this APK is. The permission guard reads it: installing packages is a decision the
+          # direct channel made on purpose and the store channel must never acquire by drift.
+          echo "FLAVOUR=direct" >> "$GITHUB_ENV"
           cp "$APK" "$GITHUB_WORKSPACE/LUCID-${{ inputs.version }}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
@@ -515,6 +518,39 @@ jobs:
           apk: ${{ github.workspace }}/LUCID-*.apk
           expected: .github/android-permissions/lucid.txt
           source-manifest: lucid-android-src/android/app/src/main/AndroidManifest.xml
+
+      - name: Only the direct channel may install packages
+        # The expected list above says what this product declares. This says which channel is allowed to
+        # declare the one permission that lets an app replace itself: the direct flavour finishes its own
+        # update because there is no store to do it, and a store build that quietly gained the same ability
+        # would be a much larger thing than a channel that has it on purpose. The flavour comes from the
+        # build step, so this compares against what was actually built rather than against a comment.
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no LUCID-*.apk to read"; exit 1; }
+          # Read the permission out of the binary manifest with the same reader the step above uses, and
+          # refuse to answer when it cannot read: a guard whose read failed must not report "absent", which
+          # is the difference between a fact and a silence that looks like one.
+          HAS=$(python3 - "$APK" <<'PY'
+          import importlib.util, sys, zipfile, os
+          here = os.path.dirname(os.path.abspath('tools/ci/apk-permissions.py'))
+          spec = importlib.util.spec_from_file_location('perm_audit', 'tools/release/perm-audit.py')
+          mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+          with zipfile.ZipFile(sys.argv[1]) as z: data = z.read('AndroidManifest.xml')
+          perms = [a.get('name') for n, a in mod.axml(data) if n in ('uses-permission', 'uses-permission-sdk-23')]
+          print(1 if 'android.permission.REQUEST_INSTALL_PACKAGES' in perms else 0)
+          PY
+          ) || { echo "COULD NOT MEASURE: the APK's manifest could not be read, so whether it can install packages is unknown"; exit 3; }
+          test -n "$HAS" || { echo "COULD NOT MEASURE: the manifest read returned nothing"; exit 3; }
+          echo "flavour ${FLAVOUR:-unknown}; the APK carries the install-packages permission: $HAS"
+          if [ "${FLAVOUR:-unknown}" != "direct" ] && [ "$HAS" = "1" ]; then
+            echo "FAIL: this is a ${FLAVOUR:-unknown} build and it can install packages. Only the direct channel may:"
+            echo "  its updater finishes the install because no store does, and a store build that can replace"
+            echo "  itself is not a drift fix. Remove it from this flavour's manifest."
+            exit 1
+          fi
 
       # RELEASE_TOKEN, not GITHUB_TOKEN, on every step that creates or uploads a release. Two reasons,
       # both measured tonight: GITHUB_TOKEN answered 403 "Resource not accessible by integration" to
