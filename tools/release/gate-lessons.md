@@ -1251,3 +1251,25 @@ Two rules:
 - Do not raise the phone sheet's opacity later on the theory that it will help. It is already opaque, and the
   measurement above is what that claim rests on. The phone inset (`inset: 44px 0 42px`) is the safe area, not a
   floating-panel choice, so it must not be full-bled.
+
+## A check that finds its subject by searching will eventually test something else (12 Dec 2026)
+
+LUCID's Android workflow validated its APK signer by searching the workspace for any `*.apk` newer than three
+hours. On a fresh checkout every file is newer than three hours, so the search was free to return a committed
+Al-Hayat test APK, and the step checked that file's signer. Every LUCID Android build since that line was written
+has been validating the wrong file. It surfaced only because the signer it happened to find was finally rejected;
+had the fixture carried the expected certificate, it would have passed for ever.
+
+The repository commits 15 APKs under `gate-input/` and `tools/android/self-update/alhayat/`, so this is not a
+theoretical race. A committed fixture in the checkout makes the wrong answer the likely one, and the failure looks
+exactly like a pass.
+
+Two rules:
+- The artifact a step reads is named at the path the build itself writes, explicitly. No glob, no `find`, no
+  "newest file" - and the step refuses when that path is absent instead of looking around for a substitute.
+- Any check that reads an artifact runs after the step that writes it. A check that runs first measures whatever
+  was already there.
+
+The same rule covers the artifact's journey, not only its discovery: an APK that moves between jobs by
+`upload-artifact` and `download-artifact` is read from the directory that download wrote, by the name the upload
+carried - not from the checkout, which holds files that were never built by this run.
