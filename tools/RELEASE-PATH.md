@@ -1,0 +1,49 @@
+# Release paths: four failures that do not look like what they are
+
+Each of these cost a lane an hour or more, and none of them looks like its cause from the log line it prints.
+They belong beside the site-gate rules because they are the same family: a check that reports a red for
+something other than the thing it names sends the next person to the wrong file.
+
+## 403 "Resource not accessible by integration" on POST /releases
+
+Never a build defect. The token's permission is a property of the moment, not of the workflow file, so the same
+step can publish at 08:05 and fail at 08:20 with an identical file. The way to tell: diff the workflow file at
+the failing run's commit against the last success.
+
+    git diff <last-success-sha> <failing-sha> -- .github/workflows/<workflow>.yml
+
+If they are identical, stop debugging the product. The cause is above the repository - an organization policy or
+a GitHub-side change - and the org endpoint that would show it (`/orgs/<org>/actions/permissions/workflow`)
+answers 404 to a CI token. EON, 12 December: three failures, workflow file byte-identical to the success four
+hours earlier, repository default `default_workflow_permissions: write` throughout.
+
+## "The build id is not this tree" after a stamp was added
+
+A build id derived from the tree's bytes cannot be stamped by adding a file to that tree: the file changes the id
+the page must carry, and the deploy refuses it, correctly. Write the stamp after the derivation, in the
+publisher, immediately before the upload.
+
+CORTEX, 12 December: run 48963761256, "the page says vaf4d888, the bytes derive v44c7840", from a build.json
+written one workflow step too early. The fix is in `tools/release/deploy-cortex.sh`, after
+`assert-cortex-stamp.sh` and before the wrangler upload.
+
+## A deploy that refuses over a version, when the real problem is a draft release
+
+A failed build leaves behind an unpublished draft release for the version it was building. A later deploy of that
+version refuses, because the guard will not advertise a version with no published release behind it - and its
+message reads like a site/tree version mismatch, not like "a draft is in the way". So the next person debugs the
+version numbers, which are fine.
+
+Look for the draft before touching the numbers. Deleting an unpublished draft is safe precisely because it never
+published and every asset in it came from a payload that will be rebuilt. LUCID, 12 December: most of a morning.
+
+## A row that judges focus, a dialog or a chooser from one read at a fixed instant
+
+The app's own log wins and the instrument is wrong. Al-Mahdi's camera rows said "no camera app opened" for weeks
+while the app logged `filechooser capture=true`, `camera=launch` and `camera=result ok` twenty-two seconds later;
+the row had read `dumpsys window` once, about eight seconds after the tap.
+
+Poll the app's own log for the event with a deadline, use the UI read to confirm it, and print a disagreement
+between the two as a disagreement rather than as the verdict. When neither arrives by the deadline, the row says
+it could not see. That is the same rule as the exit codes: the instrument must be able to say it could not see,
+rather than reporting what it saw once.

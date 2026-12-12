@@ -144,3 +144,10 @@ for a site that has no sign-in page.
 Copy the invocation above, fill in that project's row, and run it against the host once before you put
 it in a workflow. If a check goes red for something that is not a defect, the check is wrong for that
 project - say so in its row rather than loosening the script.
+
+## When the red is not about the site
+
+Four failures that print like a product or version defect and are neither - a 403 from the workflow token, a
+build id that moved because a file was added to the tree, a draft release blocking a version, and a row that
+read a transient screen state once. They are written up, with the runs that produced them, in
+[RELEASE-PATH.md](RELEASE-PATH.md). Read that before debugging a version number.
