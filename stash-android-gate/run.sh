@@ -605,6 +605,23 @@ else
   else
     unmeasured "a file could not be put in the app's download folder before the over-install, so whether the upgrade keeps an existing file was not measured: $(tail -2 ev/upgrade-push.txt | tr '\n' ' ')"
   fi
+  # A preference value is XML with JSON inside it: the queue's URL is stored as
+  # https:\/\/test-videos.co.uk\/... (the JSON escapes its slashes) and the JSON's own quotes are
+  # &quot;. So a plain grep for the URL never matches the queue that holds it - which is exactly what
+  # run 49032057558 reported: the prefs named the queue key, the queue value carried the item, and the
+  # row said "none of them the item" and then scanned the whole private directory looking for a file
+  # that was never the store. Unescape first, then look.
+  prefs_text() { # <file> -> the same text with \/ turned back into / and the XML entities resolved
+    python3 - "$1" <<'PY' 2>/dev/null || cat "$1" 2>/dev/null
+import html, sys
+try:
+    s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    sys.exit(1)
+sys.stdout.write(html.unescape(s).replace('\\/', '/'))
+PY
+  }
+
   # ---- the queue the published build itself fills ---------------------------------------------
   # The seeded file above tests the update path. It does not test the app's own bookkeeping, and the
   # bookkeeping is what a person actually has: a queue of things they asked for. So the published
@@ -705,7 +722,7 @@ else
         sleep 5
         V4_PREFS_MODE=$(prefsread "v4-$i")
         [ "$V4_PREFS_MODE" = root ] || break
-        grep -qF "$V4_URL" "ev/prefs-v4-$i.txt" 2>/dev/null && break
+        prefs_text "ev/prefs-v4-$i.txt" | grep -qF "$V4_URL" && break
       done
       if [ "$V4_PREFS_MODE" != root ]; then
         unmeasured "the app's stored preferences could not be read (root is not available on this emulator, adb shell id did not report uid=0), so the queue the published build wrote was not read and its survival was not measured"
@@ -714,8 +731,13 @@ else
         # after the over-install must not be gated on the queue being filled, because gate #32 measured
         # that version 4 keeps no queue at all - so a gate on the queue made its own row unreachable.
         cp "$(ls -1 ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
-        if grep -lqF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null; then
-          cp "$(grep -lF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
+        V4_HIT=""
+        for f in ev/prefs-v4-*.txt; do
+          [ -s "$f" ] || continue
+          if prefs_text "$f" | grep -qF "$V4_URL"; then V4_HIT=$f; fi
+        done
+        if [ -n "$V4_HIT" ]; then
+          cp "$V4_HIT" ev/prefs-v4-before.txt 2>/dev/null || true
           V4_QUEUE_BEFORE=yes
           note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
         else
@@ -743,9 +765,9 @@ else
           while read -r f; do
             [ -n "$f" ] || continue
             if [ "$V4_SCAN_ROUTE" = root ]; then
-              if adb shell "cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+              if adb shell "cat '$f'" 2>/dev/null | tr -d '\r' | python3 -c 'import html,sys;sys.stdout.write(html.unescape(sys.stdin.read()).replace("\\/","/"))' 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
             else
-              if adb shell "run-as $PKG cat '$f'" 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
+              if adb shell "run-as $PKG cat '$f'" 2>/dev/null | tr -d '\r' | python3 -c 'import html,sys;sys.stdout.write(html.unescape(sys.stdin.read()).replace("\\/","/"))' 2>/dev/null | grep -qF "$V4_URL"; then V4_SCAN_HITS="$V4_SCAN_HITS $f"; fi
             fi
           done < ev/v4-private-files.txt
           note "the published build's private directory holds $V4_FILE_COUNT file(s) outside lib/ and cache/, read by $V4_SCAN_ROUTE, ($(tr '\n' ' ' < ev/v4-private-files.txt | cut -c1-180)); the ones naming the item are: ${V4_SCAN_HITS:-none}"
