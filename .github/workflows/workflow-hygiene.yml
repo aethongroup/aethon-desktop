@@ -1713,6 +1713,36 @@ jobs:
         if: always()
         run: bash tools/release/ask-router-deploy.sh --self-test
 
+  step-token:
+    name: A writing step uses a token the job may write with
+    # The other three permission checks answer "is it declared", "does a look-only job hold a write"
+    # and "is every dispatch covered". None of them looks at which token a step hands to git or gh,
+    # which is what decided the CORTEX 403 of 11 December: contents: write declared in both places and
+    # a token that could not write. A step whose token cannot be read out of the YAML is reported as
+    # unmeasured, never as a pass.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The rule still flags a default-token write in a read job, and still lets a PAT through
+        run: python3 tools/ci/lint-step-token.py --self-test
+      - name: Every writing step's token is one its job may write with, or it is named as unmeasured
+        run: python3 tools/ci/lint-step-token.py
+
   workflow-permissions:
     name: Every workflow declares the token permissions it needs
     # The repository default was `write` until 2026-12-12, so every workflow ran with a token that could

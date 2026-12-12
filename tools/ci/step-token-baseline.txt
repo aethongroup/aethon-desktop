@@ -1,0 +1,5 @@
+# Known offenders for lint-step-token.py, one per line: file::job::step   # why it is accepted
+# A new offender is never absorbed here without a reason on the same line.
+prism-desk-1040.yml::build::Publish evidence branch   # a per-version one-off from the 1018-1048 era, kept as it shipped; the live PRISM pipelines declare contents: write
+prism-desk-1042.yml::build::Publish evidence branch   # same
+prism-desk-1043.yml::build::Publish evidence branch   # same
