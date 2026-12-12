@@ -1087,3 +1087,25 @@ production has to re-read production after a rollback instead of assuming the pr
 written at upload time has to be corrected on the way out or it becomes the next stale number. The console
 lane now re-reads and re-records in its rollback branch. The drift gate was right to go red the moment the
 bytes changed, which is how the difference was found.
+
+## A version bump cannot ship: two guards, one invariant, enforced at both ends
+
+2026-12-12. LUCID's 1.10.25 could not be cut, and the cause is structural rather than a defect in any
+one guard. A wrapper-only change (the Capacitor hostname) touched no web content and still could not
+reach an APK:
+
+1. the site may not deploy a label ahead of a published release (`version-has-release.sh`);
+2. a payload must pack what the site serves, file for file;
+3. an APK's payload must be the build the site serves, by identity (`stamp-fresh.mjs`);
+4. an APK's payload must be the tree it is cut from (ancestry + web build id);
+5. a version bump moves the build id, because definition 3 in `build-id.py` hashes the version in - added
+   on 2026-12-11 because one id was serving two versions.
+
+So a bump forces a site deploy, the site deploy is refused before a release exists, and a release needs
+the APK. That is true for every product and every version bump with a wrapper-only change, not just for
+LUCID on this night.
+
+Both guards enforce the same invariant - a label a site advertises always has a published, installable
+build behind it - and the deploy guard enforces it at the one moment when it is guaranteed to be false.
+The design for enforcing it once, at the end, with the label rollback inside the same run, is in
+`tools/release/label-release-invariant.md`. Read it before changing either guard.
