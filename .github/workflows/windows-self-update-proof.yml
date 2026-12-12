@@ -75,8 +75,14 @@ jobs:
       - name: Read the installed version, before
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter *.exe -Recurse -ErrorAction SilentlyContinue |
-                 Where-Object { $_.Name -notlike 'Uninstall*' -and $_.Name -ne 'elevate.exe' } | Select-Object -First 1
+          # Where the installer puts the program is the installer's choice, not ours: per-user under
+          # %LOCALAPPDATA%\Programs for most, per-machine under Program Files for some. REDLINE's run
+          # looked only at the first and found nothing, which reads as a failed install when it is a
+          # failed search.
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ -and (Test-Path $_) }
+          $exe = Get-ChildItem $roots -Filter *.exe -Recurse -ErrorAction SilentlyContinue |
+                 Where-Object { $_.Name -notlike 'Uninstall*' -and $_.Name -ne 'elevate.exe' } |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $exe) { throw "no installed program was found under Programs after the install - could-not-measure" }
           Write-Host ("installed: " + $exe.FullName)
           # The exe is the primary read, because FileVersion is present in every Windows build whatever the
@@ -187,14 +193,30 @@ jobs:
           else { $found = $expected; $how = "could not tell: new directories [$($fresh -join ', ')] - using the expected '$expected'" }
           Write-Host ("label: found '{0}' ({1})" -f $found, $how)
           $log = Join-Path $env:APPDATA "$found\update.log"
+          $script:logPath = $log
           "LABELFOUND=$found" | Out-File -FilePath $env:GITHUB_ENV -Append
           "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
 
           function Wait-Log($pattern, $seconds) {
             $end = (Get-Date).AddSeconds($seconds)
             while ((Get-Date) -lt $end) {
-              if (Test-Path $log) {
-                if (Select-String -Path $log -Pattern $pattern -Quiet) { return $true }
+              # Find the log by looking for it, not by predicting its directory. LUCID's run assumed
+              # %APPDATA%\LUCID and no such directory existed, so a log the app was writing went unread
+              # and the run said the app never offered an update. Any update.log written in the last ten
+              # minutes under %APPDATA% is this session's, and its directory is the product's real name.
+              if (-not $script:logPath -or -not (Test-Path $script:logPath)) {
+                $found = Get-ChildItem $env:APPDATA -Filter 'update.log' -Recurse -File -ErrorAction SilentlyContinue |
+                         Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } |
+                         Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($found) {
+                  $script:logPath = $found.FullName
+                  Write-Host ("log: found at {0} (directory name '{1}')" -f $found.FullName, $found.Directory.Name)
+                  "UPDATELOG=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+                  "LABELFOUND=$($found.Directory.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append
+                }
+              }
+              if ($script:logPath -and (Test-Path $script:logPath)) {
+                if (Select-String -Path $script:logPath -Pattern $pattern -Quiet) { return $true }
               }
               Start-Sleep -Seconds 3
             }
@@ -203,7 +225,9 @@ jobs:
 
           if (-not (Wait-Log 'offering ' 150)) {
             Write-Host "the app's log never says it offered the update:"
-            if (Test-Path $log) { Get-Content $log | ForEach-Object { Write-Host ("  " + $_) } } else { Write-Host "  (no log at all)" }
+            $p2 = if ($script:logPath) { $script:logPath } else { $log }
+            if (Test-Path $p2) { Get-Content $p2 | ForEach-Object { Write-Host ("  " + $_) } }
+            else { Write-Host ("  (no log at all; looked for the expected " + $log + " and for any update.log under %APPDATA% written in the last ten minutes)") }
             throw "no notice was offered within 150 s - this is not a pass"
           }
           Write-Host "the app says it offered the update; pressing the default button"
