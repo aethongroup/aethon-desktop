@@ -124,7 +124,11 @@ apksigner verify --print-certs "$APK" 2>/dev/null | sed -n '1,6p'
 CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1)
 echo "signer sha256: ${CERT:-unreadable}"
 if [ -n "$WANT_CERT" ]; then
-  if [ "${CERT:-}" = "$WANT_CERT" ]; then
+  if [ -z "${CERT:-}" ]; then
+    echo "COULD-NOT-RUN: the signer certificate could not be read, so whether it is the published one was not measured"
+    exit 3
+  fi
+  if [ "$CERT" = "$WANT_CERT" ]; then
     echo "PASS: the certificate is the one published builds carry, so this installs over them"
   else
     echo "FAIL: this certificate is not the published one, so an install over an existing build would be refused: the file carries ${CERT:-unreadable}, published builds carry $WANT_CERT"

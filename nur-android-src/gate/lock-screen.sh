@@ -93,10 +93,15 @@ lock_screen_playback() {  # <label>
     sleep 3
     w1=$(wakefulness)
   fi
+  if [ -z "$w1" ]; then
+    nm "the screen's wakefulness could not be read after two attempts to sleep it, so whether the screen went off - and whether the sound survives a dark screen - was not measured. Nothing here is a verdict about the app."
+    adb shell input keyevent 224 >/dev/null 2>&1 || true
+    return
+  fi
   case "$w1" in
     Asleep|Dozing|Dreaming) ;;
     *)
-      nm "the screen did not go off (mWakefulness=${w1:-unreadable} after two attempts), so whether the sound survives a dark screen was not measured. Nothing here is a verdict about the app."
+      nm "the screen did not go off (mWakefulness=$w1 after two attempts), so whether the sound survives a dark screen was not measured. Nothing here is a verdict about the app."
       adb shell input keyevent 224 >/dev/null 2>&1 || true
       return ;;
   esac
@@ -113,7 +118,11 @@ lock_screen_playback() {  # <label>
   pkg_sess=$(printf '%s\n' "$sess" | grep -A12 "$PKG" | grep -m1 -oE 'state=PlaybackState \{state=[0-9]+' | grep -oE '[0-9]+$' || true)
   svc_fg=$(printf '%s' "$svc" | grep -m1 'PlaybackService' || true)
   t1=$(player_t "$b1"); t2=$(player_t "$b2")
-  echo "    lock-screen row: with the screen off the page's player read ${t1:-could not be asked}, then ${t2:-could not be asked} three seconds later; media_session state for $PKG: ${pkg_sess:-none}; PlaybackService: $([ -n "$svc_fg" ] && echo present || echo absent)"
+  # The media-session state is a read, and a read that produced nothing is not state "none": none is a
+  # real PlaybackState (0). So the sentence carries which of the two it is, rather than a default that
+  # reads like an answer.
+  if [ -n "$pkg_sess" ]; then sess_phrase="state $pkg_sess"; else sess_phrase="not read"; fi
+  echo "    lock-screen row: with the screen off the page's player read ${t1:-could not be asked}, then ${t2:-could not be asked} three seconds later; media_session state for $PKG: $sess_phrase; PlaybackService: $([ -n "$svc_fg" ] && echo present || echo absent)"
   adb shell input keyevent 224 >/dev/null 2>&1 || true
   adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
   sleep 2
@@ -123,7 +132,7 @@ lock_screen_playback() {  # <label>
       return ;;
   esac
   if [ -z "$t1" ] || [ -z "$t2" ]; then
-    nm "the page could not be asked with the screen off, so whether the sound kept playing was not read. The phone's own readings were session ${pkg_sess:-none} and PlaybackService $([ -n "$svc_fg" ] && echo present || echo absent). Nothing here is a verdict about the app."
+    nm "the page could not be asked with the screen off, so whether the sound kept playing was not read. The phone's own readings were session $sess_phrase and PlaybackService $([ -n "$svc_fg" ] && echo present || echo absent). Nothing here is a verdict about the app."
     return
   fi
   moved=$(python3 - "$t0" "$t1" "$t2" <<'PYM'
@@ -145,7 +154,7 @@ PYM
       if [ "${pkg_sess:-}" = "3" ]; then
         echo "    PASS: the sound kept playing with the screen off - the page's clock went ${t0}s -> ${t2}s across the lock, and the phone still held this package's media session in PLAYING"
       elif [ -n "$svc_fg" ]; then
-        nm "the sound kept playing with the screen off (${t0}s -> ${t2}s) and PlaybackService is up, but the phone reported no PLAYING media session for this package (state ${pkg_sess:-none}), so the notification a person expects was not measured. The playing half is green; the session half is not."
+        nm "the sound kept playing with the screen off (${t0}s -> ${t2}s) and PlaybackService is up, but the phone reported no PLAYING media session for this package (state $sess_phrase), so the notification a person expects was not measured. The playing half is green; the session half is not."
         return
       else
         nm "the sound kept playing with the screen off (${t0}s -> ${t2}s) but neither a PLAYING media session nor a PlaybackService record is on the device, so the shade a person expects was not measured. The playing half is green; the session half is not."

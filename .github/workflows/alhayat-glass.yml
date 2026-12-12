@@ -129,7 +129,10 @@ jobs:
         run: |
           {
             echo "image: API ${{ inputs.api_level }}, target ${{ inputs.target }} (an emulator, not his phone)"
-            case "${GLASS_EXIT:-missing}" in
+            # No default: 'missing' used to be a plausible state that decided an arm, so a run whose exit
+            # code was never read printed "DID NOT RUN" as though it had answered. Now an unread exit code
+            # says exactly that and nothing else.
+            case "${GLASS_EXIT:-}" in
               0) echo "GLASS: PASS on this image, BOTH DIRECTIONS of the update offer: the current build installs, opens straight into the shared document with no credential, says Connected, shows the class starter, leaves the notification shade empty while backgrounded, comes back into the same document, offers nothing when it is current - and the older build was offered it." ;;
               1) echo "GLASS: FAILED - an assertion did not hold; the log above names which direction and which assertion." ;;
               3) if [ -n "${{ inputs.older_asset }}" ]; then
@@ -137,7 +140,8 @@ jobs:
                  else
                    echo "GLASS: ONE DIRECTION ONLY - the current build was checked and no older build was supplied, so 'an older install is offered the update' was NOT MEASURED. This run is not evidence for both directions."
                  fi ;;
-              *) echo "GLASS: DID NOT RUN (exit ${GLASS_EXIT:-missing})." ;;
+              "") echo "GLASS: COULD-NOT-RUN - the run's own exit code was not read, so nothing can be said about this image." ;;
+              *) echo "GLASS: DID NOT RUN (exit $GLASS_EXIT)." ;;
             esac
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

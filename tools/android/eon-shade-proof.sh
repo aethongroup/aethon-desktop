@@ -14,8 +14,12 @@
 #
 # Exit: 0 PASS, 1 FAIL, 3 COULD-NOT-RUN - the same three endings as every other gate in this tree.
 set -u
-PKG=${PKG:-com.aethon.eon}
-ACTIVITY=${ACTIVITY:-com.aethon.eon/.MainActivity}
+PKG=${PKG:-}
+ACTIVITY=${ACTIVITY:-}
+if [ -z "$PKG" ] || [ -z "$ACTIVITY" ]; then
+  echo "COULD-NOT-RUN: PKG and ACTIVITY have to be given, so what to look for in the shade and what to launch were not chosen"
+  exit 3
+fi
 INSTALL_APK=${INSTALL_APK:?INSTALL_APK is required}
 EV=${EV:-ev}
 mkdir -p "$EV"

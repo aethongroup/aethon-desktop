@@ -19,7 +19,13 @@ PKG=com.datum.alhayat
 ACT=$PKG/.MainActivity
 APK="${1:-AlHayat-2.7.4.apk}"
 # the pointer the app itself reads, so the panel assertion compares the same two numbers the app does
-POINTER_URL="${POINTER_URL:-https://alhayat-789.pages.dev/version.json}"
+POINTER_URL="${POINTER_URL:-}"
+if [ -z "$POINTER_URL" ]; then
+  # No default: the pointer is the address the app itself reads, and a default here would compare the
+  # panel against a host this run chose rather than the one the app was built to ask.
+  echo "COULD-NOT-RUN: POINTER_URL is not set, so which pointer to compare the panel against was not chosen"
+  exit 3
+fi
 EV="${EV:-ev}"
 mkdir -p "$EV"
 fails=0; notmeasured=0
@@ -44,7 +50,10 @@ adb exec-out screencap -p > "$EV"/open-from-icon.png
 # be checked here without one is that the app is up and the shade is empty.
 if adb shell dumpsys activity activities 2>/dev/null | grep -q "$PKG"; then pass launch "the app is running after an icon launch"; else fail launch "the app is not running"; fi
 notes=$(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "$PKG" || true)
-if [ "${notes:-0}" -eq 0 ]; then pass shade "nothing from $PKG in the notification shade"; else fail shade "$notes notification record(s) from $PKG"; fi
+case "$notes" in
+  ''|*[!0-9]*) echo "COULD-NOT-RUN: the notification dump could not be read, so whether the shade is empty was not measured"; exit 3 ;;
+esac
+if [ "$notes" -eq 0 ]; then pass shade "nothing from $PKG in the notification shade"; else fail shade "$notes notification record(s) from $PKG"; fi
 
 echo "--- now the page itself, through the gated devtools socket"
 adb shell am force-stop $PKG >/dev/null 2>&1
@@ -111,7 +120,10 @@ echo "--- background and back"
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
 sleep 8
 notes=$(adb shell dumpsys notification --noredact 2>/dev/null | grep -c "$PKG" || true)
-if [ "${notes:-0}" -eq 0 ]; then pass background "nothing appeared in the shade while it was in the background"; else fail background "$notes notification record(s) while backgrounded"; fi
+case "$notes" in
+  ''|*[!0-9]*) echo "COULD-NOT-RUN: the notification dump could not be read, so whether anything appeared in the shade while backgrounded was not measured"; exit 3 ;;
+esac
+if [ "$notes" -eq 0 ]; then pass background "nothing appeared in the shade while it was in the background"; else fail background "$notes notification record(s) while backgrounded"; fi
 adb shell am start -n $ACT --ez webdebug true >/dev/null 2>&1
 sleep 18
 back=$(js '!document.getElementById("screen-room").classList.contains("hidden")')

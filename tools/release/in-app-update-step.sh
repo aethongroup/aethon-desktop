@@ -9,13 +9,18 @@ set -uo pipefail
 # driven, which is a tap that missed or a row that was never there, and is not a red against the app).
 prove_verdict() {  # <before> <after> <newer>
   local before="$1" after="$2" newer="$3"
+  if [ -z "$after" ]; then
+    # A read that produced nothing is not a version that did not move: the second is a fact about the
+    # updater and the first is a fact about this harness. They end differently.
+    echo "COULD-NOT-RUN: the installed version could not be read after the run, so the outcome was not measured"; return 3
+  fi
   if [ -z "$newer" ]; then
     echo "COULD-NOT-RUN: no newer_version was given, so nothing was asserted about the outcome"; return 3
   fi
-  if [ "${after:-}" = "$newer" ]; then
+  if [ "$after" = "$newer" ]; then
     echo "PASS: the package went from ${before:-unknown} to $newer from inside the app"; return 0
   fi
-  if [ -n "$before" ] && [ "${after:-}" = "$before" ]; then
+  if [ -n "$before" ] && [ "$after" = "$before" ]; then
     echo "COULD-NOT-RUN: the package still reads ${after} - the version never moved, so no stage of the updater ran."
     echo "  Read the frames in ev/: a tap that missed looks the same as a row that was never there."
     return 3
@@ -44,7 +49,10 @@ self_test() {
 
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
 
-MODE=${MODE:-discover}
+MODE=${MODE:-}
+if [ -z "$MODE" ]; then
+  echo "COULD-NOT-RUN: MODE is not set, so which half of the proof to run was not chosen"; exit 3
+fi
 TAPS=${TAPS:-}
 SETTLE=${SETTLE:-6}
 NEWER=${NEWER:-}
