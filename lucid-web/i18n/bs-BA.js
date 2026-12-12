@@ -126,7 +126,7 @@ window.LUCIDTR["bs-BA"] = {
  "Choose": "Odaberi",
  "Switched to": "Prebačeno na",
  "(no payment)": "(bez plaćanja)",
- "Lucid picks the best fit for each question and switches if a provider fails": "LUCID bira najbolju opciju za svako pitanje i mijenja je ako provajder otkaže",
+ "Lucid picks the best fit for each question and switches if a provider fails": "Lucid bira najbolje odgovarajuće za svako pitanje i prebacuje ako pružatelj ne uspije",
  "Needs a key from Settings": "Potreban je ključ iz Postavki",
  "The free provider works with no key. If you add a key, auto routing uses it first.": "Besplatni provajder radi bez ključa. Ako dodate ključ, automatsko usmjeravanje će ga prvo koristiti.",
  "No keys. Lucid is running on the free provider.": "Nema ključeva. LUCID radi preko besplatnog provajdera.",

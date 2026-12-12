@@ -76,6 +76,25 @@ function writeValue(file, text, key, value, ext) {
   return text.replace(re, (_m, pre) => pre + JSON.stringify(value));
 }
 
+
+/* A value that dropped an invariant name is not a translation of that string: it renamed the product on
+   that person's screen. The fill tool has had this check since 205 cells in 71 packs came back without
+   their name; these two did not, and one of them wrote "Web 1.0, boud út de nûmer." for a string about
+   DATUM. The sweep caught it, which is the gate working, but the writer should never have produced it. */
+const INVARIANT_NAMES = (() => {
+  try {
+    const d = JSON.parse(fs.readFileSync('tools/release/i18n-invariant-tokens.json', 'utf8'));
+    return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
+  } catch (e) { return []; }
+})();
+function lostName(src, out) {
+  for (const n of INVARIANT_NAMES) {
+    const re = new RegExp('(?<![\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u');
+    if (re.test(src) && !String(out).includes(n)) return n;
+  }
+  return null;
+}
+
 const debt = JSON.parse(fs.readFileSync(DEBT, 'utf8'));
 const wanted = Object.entries(debt.cells || {})
   .filter(([id, v]) => v.reason === 'untranslated' && id.toLowerCase().startsWith(PRODUCT + '/'))
@@ -101,6 +120,8 @@ for (const [locale, keys] of byLocale) {
     if (fr && fr.rejected === 'unsupported_language') { unsupported.push(locale); gaps.push({ locale, key, reason: 'unsupported_language' }); continue; }
     const cand = fr && fr.out ? String(fr.out).trim() : '';
     if (!cand) { held++; continue; }
+    const lost = lostName(key, cand);
+    if (lost) { held++; console.log(`  held ${locale.padEnd(7)} dropped the name ${JSON.stringify(lost)}`); continue; }
     const bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [cand], model: 'llama', max_tokens: 512 });
     const bm = await post('/translate', { source: lang, target: 'en', strings: [cand] });
     const bir = bi && (bi.results || [])[0];

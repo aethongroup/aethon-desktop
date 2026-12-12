@@ -145,7 +145,7 @@ window.LUCIDTR["cs-CZ"] = {
  "No chat yet": "Zatím žádný chat",
  "Voice replies muted": "Mluvené odpovědi ztlumeny",
  "Voice replies on": "Mluvené odpovědi zapnuty",
- "No browser storage space left": "V prohlížeči došlo místo",
+ "No browser storage space left": "Žádný úložný prostor v prohlížeči",
  "Copy": "Kopírovat",
  "Options": "Možnosti",
  "Chat": "Chat",

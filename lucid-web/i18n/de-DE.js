@@ -129,7 +129,7 @@ window.LUCIDTR["de-DE"] = {
  "Lucid picks the best fit for each question and switches if a provider fails": "LUCID wählt für jede Frage die beste Option und wechselt bei Ausfall des Anbieters",
  "Needs a key from Settings": "Benötigt einen Schlüssel aus den Einstellungen",
  "The free provider works with no key. If you add a key, auto routing uses it first.": "Der kostenlose Anbieter funktioniert ohne Schlüssel. Wenn Sie einen Schlüssel hinzufügen, wird dieser beim automatischen Routing zuerst verwendet.",
- "No keys. Lucid is running on the free provider.": "Keine Schlüssel. LUCID läuft über den kostenlosen Anbieter.",
+ "No keys. Lucid is running on the free provider.": "Keine Schlüssel. Lucid läuft auf dem kostenlosen Anbieter.",
  "Connected:": "Verbunden:",
  "Key saved. Type a new one to change it": "Schlüssel gespeichert. Zum Ändern einen neuen eingeben",
  "Paste key here": "Schlüssel hier einfügen",

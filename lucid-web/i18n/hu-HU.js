@@ -127,7 +127,7 @@ window.LUCIDTR["hu-HU"] = {
  "Choose": "Kiválasztás",
  "Switched to": "Átváltva erre:",
  "(no payment)": "(nincs fizetés)",
- "Lucid picks the best fit for each question and switches if a provider fails": "A Lucid minden kérdéshez a legjobban illőt választja, és vált, ha egy szolgáltató hibázik",
+ "Lucid picks the best fit for each question and switches if a provider fails": "A Lucid kiválasztja az egyes kérdésekhez legmegfelelőbbet, és átkapcsolja, ha a szolgáltató sikertelen",
  "Needs a key from Settings": "Kulcs kell a Beállításokban",
  "The free provider works with no key. If you add a key, auto routing uses it first.": "Az ingyenes szolgáltató kulcs nélkül működik. Ha kulcsot adsz hozzá, az automatikus útválasztás először azt használja.",
  "No keys. Lucid is running on the free provider.": "Nincsenek kulcsok. A Lucid az ingyenes szolgáltatón fut.",

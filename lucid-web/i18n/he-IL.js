@@ -198,7 +198,7 @@ window.LUCIDTR["he-IL"] = {
  "File comparison": "השוואת קבצים",
  "Compare": "השווה",
  "Added": "נוסף",
- "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": "קול: שיחה חיה. המיקרופון שלך עובר לשירות הדיבור החינמי שלנו והתשובה מוקראת. זו לא שיחת טלפון.",
+ "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": "קול: שיחה חיה.מיקרופון שלך הולך לשירות הדיבור החינמי שלנו והתשובה נאמרה בחזרה.לא שיחה טלפונית.",
  "Update": "עדכון",
  "Could not install the update.": "לא ניתן היה להתקין את העדכון.",
  "Games": "משחקים",

@@ -1,0 +1,271 @@
+{
+ "from": 0,
+ "to": 24,
+ "cells": [
+  {
+   "code": "am-ET",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid ያለ ቁልፎች በነጻ አቅራቢ ይሰራል። ለሌላ አቅራቢ ቁልፍ ካለዎት፣ እዚህ ይጨምሩት። በመሳሪያዎ ላይ ብቻ ይቀራል።",
+   "back": "The Lucid works with no accounts on the free provider. If you have an account from another provider, it includes here. It will only be saved on your device.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "የ Lucid ነፃ አቅራቢ ላይ ምንም መለያዎች ጋር ይሰራል. አንተ ሌላ አቅራቢ አንድ መለያ አላቸው ከሆነ, እዚህ ያካትታል. ይህ ብቻ በእርስዎ መሣሪያ ላይ ይጠበቃል.",
+   "escalation": "passed",
+   "instruct_back": "Lucid works with no flags on the free compiler. If you have another compiler with one flag, it is noted here. This is only preserved for your own tool.",
+   "m2m_back": "The Lucid works with no accounts on the free provider. If you have an account from another provider, it includes here. It will only be saved on your device."
+  },
+  {
+   "code": "ar",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "المدفوعات مش متوصّلة. الخطط دي بتحدد حدود استخدام على الجهاز بس. مفيش أي مبلغ بيتخصم.",
+   "back": "Payment is not connected. This plan only specifies usage limits on this device. nothing is customized.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يتم اتصال الدفع. هذه الخطة تحدد حدود الاستخدام فقط على هذا الجهاز. لا يتم تخصيص أي شيء.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس.",
+   "back": "Lucid works without a key on a free product.If you have a key for any other product, add it here.It only remains on your device.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "يعمل Lucid بدون المفتاح على منتج مجاني.إذا كان لديك مفتاح لأي منتج آخر، أضف إليه هنا.يتبقى على جهازك فقط.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "المزوّد المجاني بيشتغل من غير مفتاح. لو ضفت مفتاح، التوجيه التلقائي بيستخدمه الأول.",
+   "back": "The free provider works without a key.If you add a key, it uses self-release first.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "يعمل المورد المجاني بدون مفتاح.إذا أضيف مفتاحًا، يستخدم الترحيل الذاتي أولًا.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "مفيش مفاتيح. Lucid شغّال على المزوّد المجاني.",
+   "back": "No keys. Lucid works on a free provider.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا المفاتيح. Lucid يعمل على المورد المجاني.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "No browser storage space left",
+   "value": "مفيش مساحة تخزين في المتصفح",
+   "back": "There is no storage space in the browser.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يوجد مساحة تخزين في المتصفح",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "Could not save the file",
+   "value": "مقدرتش أحفظ الملف",
+   "back": "You cannot save the file.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك حفظ الملف",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "Could not install the update.",
+   "value": "مقدرتش أثبّت التحديث.",
+   "back": "Unable to install the update.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لم يتمكن من تثبيت التحديث",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "Could not save the audio right now",
+   "value": "مقدرتش أحفظ الصوت دلوقتي",
+   "back": "You can’t save your voice right now.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك حفظ الصوت في الوقت الحالي",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "No project",
+   "value": "مفيش مشروع",
+   "back": "not the project.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا المشروع",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar",
+   "key": "Could not read the project.",
+   "value": "تعذّرت قراءة المشروع.",
+   "back": "I could not read the project.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لم أتمكن من قراءة المشروع",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "المدفوعات مش متوصّلة. الخطط دي بتحدد حدود استخدام على الجهاز بس. مفيش أي مبلغ بيتخصم.",
+   "back": "Payment is not connected. This plan only specifies usage limits on this device. nothing is customized.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يتم اتصال الدفع. هذه الخطة تحدد حدود الاستخدام فقط على هذا الجهاز. لا يتم تخصيص أي شيء.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس.",
+   "back": "Lucid works without a key on a free product.If you have a key for any other product, add it here.It only remains on your device.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "يعمل Lucid بدون المفتاح على منتج مجاني.إذا كان لديك مفتاح لأي منتج آخر، أضف إليه هنا.يتبقى على جهازك فقط.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "المزوّد المجاني بيشتغل من غير مفتاح. لو ضفت مفتاح، التوجيه التلقائي بيستخدمه الأول.",
+   "back": "The free provider works without a key.If you add a key, it uses self-release first.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "يعمل المورد المجاني بدون مفتاح.إذا أضيف مفتاحًا، يستخدم الترحيل الذاتي أولًا.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "مفيش مفاتيح. Lucid شغّال على المزوّد المجاني.",
+   "back": "No keys. Lucid works on a free provider.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا المفاتيح. Lucid يعمل على المورد المجاني.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "No browser storage space left",
+   "value": "مفيش مساحة تخزين في المتصفح",
+   "back": "There is no storage space in the browser.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يوجد مساحة تخزين في المتصفح",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not save the file",
+   "value": "مقدرتش أحفظ الملف",
+   "back": "You cannot save the file.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك حفظ الملف",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not install the update.",
+   "value": "مقدرتش أثبّت التحديث.",
+   "back": "Unable to install the update.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لم يتمكن من تثبيت التحديث",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not check for updates.",
+   "value": "مقدرتش أتأكد من التحديث.",
+   "back": "You can’t check for updates.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك التحقق من التحديثات.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not save the audio right now",
+   "value": "مقدرتش أحفظ الصوت دلوقتي",
+   "back": "You can’t save your voice right now.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك حفظ الصوت في الوقت الحالي",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "No project",
+   "value": "مفيش مشروع",
+   "back": "not the project.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا المشروع",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not read the project.",
+   "value": "تعذّرت قراءة المشروع.",
+   "back": "I could not read the project.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لم أتمكن من قراءة المشروع",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "الصوت: مكالمة مباشرة. يذهب صوت الميكروفون إلى خدمة النطق المجانية، ويُسمع الرد. وليست مكالمة هاتفية.",
+   "back": "Voice: Live call. Microsoft goes to our free voice service and the response is returned. No phone call.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "صوت: مكالمة حية. مايكروسوفت يذهب إلى خدمة الكلام المجاني لدينا ويتم إجابة العودة. لا مكالمة هاتفية.",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not save the audio right now",
+   "value": "تعذّر حفظ الصوت الآن",
+   "back": "You can’t save your voice right now.",
+   "state": "repaired",
+   "proof": "content-and-polarity",
+   "offered": "لا يمكنك حفظ الصوت في الوقت الحالي",
+   "escalation": "held",
+   "why": "arabic-is-hand-written"
+  }
+ ]
+}
