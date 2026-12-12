@@ -94,10 +94,14 @@ mode = 'partial';
 // Drop the cached release feed so it is read again (this time without the android tag), and keep the
 // last-known-good entry scenario 1 wrote: the failure under test is the tag lookup, not a stale feed.
 for (const k of [...store.keys()]) if (k.includes('/releases')) store.delete(k);
+/* Changed 2026-12-12 by decision: /version is an update check, so a cached older row is a lie rather
+   than a degradation - a machine does not read stale:true, and an older version tells the app it is
+   current. The cached answer is now refused on this route. The byte routes keep last-good, which
+   tests/dl-asset-binding.mjs still holds on /latest. */
 r = await call('https://dl.example.invalid/version/cortex');
-ok(r.status === 200, 'with a last complete answer cached, a failed lookup still answers 200 (got ' + r.status + ')');
-ok(r.body && r.body.stale === true, 'that answer is marked stale (got ' + (r.body && r.body.stale) + ')');
-ok(r.body && r.body.platforms && r.body.platforms.android && r.body.platforms.android.version === '5.85.0', 'the stale answer still carries the platform that could not be read just now');
+ok(r.status === 503, 'with a last complete answer cached, a failed lookup still refuses rather than answering an older row (got ' + r.status + ')');
+ok(r.body && r.body.error === 'incomplete', 'and says the set is incomplete rather than answering an older one (got ' + (r.body && r.body.error) + ')');
+ok(r.body && r.body.platforms && !r.body.platforms.android.version, 'and carries no version for the platform it could not read');
 
 // 3. With nothing cached there is nothing true to serve, so it must say so.
 store.clear();

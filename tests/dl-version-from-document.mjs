@@ -117,8 +117,25 @@ TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 // 6. The document being down is not a dead route: the walk answers as it always did.
 docDown = true;
 const down = await ask('/version/cortex/mac');
-ok(down.status === 502 || down.status === 404 || down.status === 200, 'an unreadable document does not crash the route (got ' + down.status + ')');
+ok(down.status === 200 || down.status >= 500, 'an unreadable document does not crash the route (got ' + down.status + ')');
 ok(down.calls.length > 1, 'and the walk was tried (made ' + down.calls.length + ' calls)');
+docDown = false;
+
+// 7. An update check may not be answered from an older cached row. With the document behind and the
+//    walk failing, the route says it could not check - never a stale row that reads as "you are
+//    current". Last-good stays for the routes that hand a person bytes.
+TAGS = ['cortex-desktop-v5.87.2'];
+docDown = true;
+globalThis.fetch = async (input) => {
+  const u = new URL(typeof input === 'string' ? input : input.url);
+  calls.push(u.href);
+  if (u.href === DOC) return docDown ? json({ message: 'the document is having a moment' }, 500) : json(DOCUMENT);
+  return json({ message: 'upstream is having a moment' }, 500);
+};
+const cannot = await ask('/version/cortex/mac');
+ok(cannot.status === 503, 'a document behind with a failing feed answers 503, not a row (got ' + cannot.status + ')');
+ok(cannot.json && cannot.json.error === 'could_not_check', 'and says it could not check (got ' + (cannot.json && cannot.json.error) + ')');
+ok(cannot.json && cannot.json.version === undefined, 'and carries no version at all (got ' + (cannot.json && cannot.json.version) + ')');
 docDown = false;
 
 console.log(failures ? '\n' + failures + ' FAILED' : '\n/version reads the document: one subrequest, the document\'s own row');

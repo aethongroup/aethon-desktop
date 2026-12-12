@@ -148,19 +148,25 @@ FEED_DOWN = true;
 CACHED = {
   '/lastgood/os/stash': { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash.apk' },
 };
-const cachedUnbound = await ask('/version/stash/android');
-ok(cachedUnbound.status === 409, 'a cached answer naming a file without its release answers 409', cachedUnbound.status + ' ' + cachedUnbound.body.slice(0, 200));
-ok(cachedUnbound.json && cachedUnbound.json.error === 'ambiguous_asset_name', 'and says the name is ambiguous', cachedUnbound.body.slice(0, 200));
-ok(!cachedUnbound.stale, 'and is not served as a stale answer', cachedUnbound.stale);
-ok(!cachedUnbound.location, 'and redirects nowhere', cachedUnbound.location);
+/* Asked of the function every byte route calls, not through a route. Two reasons, and the second is the
+   one that matters: /version stopped serving a cached answer on 2026-12-12 by decision (its caller is an
+   update check, and an older row reads to a machine as "you are current"), and the harness cannot drive
+   the remaining byte routes into their stale path deterministically - they resolve from the cached feed
+   even with the upstream failing, so a route-level assertion here would be testing the harness.
+   staleJson is the guard itself, and it is what /latest and /dl hand a cached answer to. */
+const unboundBody = { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash.apk' };
+const cachedUnbound = mod.staleJson(unboundBody, 'the feed could not be read just now');
+const unboundText = await cachedUnbound.text();
+ok(cachedUnbound.status === 409, 'a cached answer naming a file without its release answers 409', cachedUnbound.status + ' ' + unboundText.slice(0, 200));
+ok(unboundText.includes('ambiguous_asset_name'), 'and says the name is ambiguous', unboundText.slice(0, 200));
+ok(!cachedUnbound.headers.get('x-dl-stale'), 'and is not served as a stale answer');
+ok(!cachedUnbound.headers.get('location'), 'and redirects nowhere');
 
 // The control: the same cache, with the tag in the URL, is still served - so the guard refuses the
 // unbound answer and not every answer.
-CACHED = {
-  '/lastgood/os/stash': { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk' },
-};
-const cachedBound = await ask('/version/stash/android');
-ok(cachedBound.status === 200 && cachedBound.stale === '1', 'a bound cached answer is still served stale, so the guard is not refusing everything', cachedBound.status + ' stale=' + cachedBound.stale);
+const boundBody = { product: 'stash', os: 'android', tag: 'stash-android-v1.0.13', file: 'stash.apk', url: ORIGIN + '/gh/' + REPO + '/stash-android-v1.0.13/stash.apk' };
+const cachedBound = mod.staleJson(boundBody, 'the feed could not be read just now');
+ok(cachedBound.status === 200 && cachedBound.headers.get('x-dl-stale') === '1', 'a bound cached answer is still served stale, so the guard is not refusing everything', cachedBound.status + ' stale=' + cachedBound.headers.get('x-dl-stale'));
 FEED_DOWN = false;
 CACHED = {};
 

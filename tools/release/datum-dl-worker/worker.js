@@ -1297,15 +1297,19 @@ async function handle(request, env) {
           if (out[pl] && out[pl].error === "lookup_failed") unread.push(pl);
         });
         if (unread.length) {
-          var aggLast = await readLastGood("product", product);
-          if (aggLast) return staleJson(aggLast, "the release feed could not be read for " + unread.join(", ") + ", so this is the last complete answer for " + product);
+          /* No last-good here, and that is a decision rather than an omission: this route's caller is an
+             update check, and a machine does not read stale:true. An older row tells it the install is
+             current when a newer build may be published - the same silent lie the document guard exists
+             to prevent, arriving through the fallback instead. "Could not check" is honest and the app
+             retries; "you are current" is wrong and the app does not. Last-good still serves the routes
+             that hand a person bytes. */
           return jsonOut({
             error: "incomplete",
             product: product,
             repo: repoFor(product),
             failed: unread,
             platforms: out,
-            message: "the release feed could not be read for " + unread.join(", ") + ", and no earlier complete answer is cached. This is not an answer about what " + product + " has on those platforms."
+            message: "the release feed could not be read for " + unread.join(", ") + ", so this is not an answer about what " + product + " has on those platforms. An update check that guesses here would tell an app it is current when it may not be, so it refuses instead; retry."
           }, 503);
         }
         await writeLastGood(env, "product", product, { product: product, repo: repoFor(product), platforms: out });
@@ -1315,9 +1319,16 @@ async function handle(request, env) {
       var oneJson = null;
       try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
       if (oneJson && oneJson.error === "lookup_failed") {
-        var oneLast = await readLastGood("os", product + "/" + os);
-        if (oneLast) return staleJson(oneLast, "the release feed could not be read just now, so this is the last complete answer for " + product + " " + os);
-        return one;
+        /* Same rule as the aggregate route above: this answer is read by an update check, so an older
+           cached row is a lie rather than a degradation. The byte routes keep their last-good. */
+        return jsonOut({
+          error: "could_not_check",
+          product: product,
+          os: os,
+          repo: repoFor(product),
+          message: "the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry.",
+          detail: oneJson
+        }, 503);
       }
       if (one.ok && oneJson && oneJson.version) await writeLastGood(env, "os", product + "/" + os, oneJson);
       return one;
@@ -1704,4 +1715,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson };
