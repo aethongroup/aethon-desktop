@@ -21,6 +21,14 @@ classification here has four outcomes, and --self-test proves that a rejection c
   refused   the route declined (quota, model error); nothing was measured
   skipped   the cell is too short for a back-check to mean anything (the worker's own rule)
 
+What a proof does not say. This file proves sense, not style: a source that comes back in the other
+person or another tense ("Could not check for updates" answered as "Can't check for updates") is drift
+here, because the comparison reads person and tense as part of the sense. So a rejection rate from this
+file is not a damage estimate. On 2026-12-12 it rejected 64 of 84 values carrying one key; read one by
+one, 13 were actually wrong and the other 51 differed only in tense or kept "updates" as a loanword.
+Read the rejections before counting them as defects, and never quote a raw rejection rate as the number
+of broken strings.
+
 Usage
   node tools/release/i18n_roundtrip_prover.mjs --cells cells.json --target ja [--batch 20] [--json out.json]
   node tools/release/i18n_roundtrip_prover.mjs --selftest
@@ -104,6 +112,11 @@ export function verdict(source, target, answer, back) {
     return { state: 'drift', why: 'placeholder', out, placeholders: { source: placeholders(source), answer: placeholders(out) } };
   }
   if (shortLabel(source, out)) return { state: 'skipped', why: 'short-label', out };
+  /* Two different skips, said apart. needsBackcheck refuses a source over 48 characters, and until
+     2026-12-12 both refusals reported "too-short-to-backcheck": a long sentence was skipped for being
+     too long while the reason on the row said the opposite, which is how two EON sentences were counted
+     as proven-by-skip. A skip is not a proof either way, and the reason has to name the right one. */
+  if (String(source).trim().length > 48) return { state: 'skipped', why: 'too-long-to-backcheck', out };
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
   const b = back && back.out != null ? String(back.out) : '';
   if (!b) return { state: 'refused', why: 'no-back-translation', message: (back && back.message) || '', out };
