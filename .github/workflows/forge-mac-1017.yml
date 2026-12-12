@@ -212,7 +212,23 @@ jobs:
           # our own token never fires, which is why tools/release/ask-feed-rebuild.sh exists. The mac
           # lane published 1.0.18 on 9 Dec and then asked the live host for it without ever asking for
           # the rebuild, so the check failed on a feed that was simply one version behind.
-          bash tools/release/ask-feed-rebuild.sh
+          # The ask can fail for a reason that is not a wrong build: a token that may not dispatch another
+          # workflow. Run 48981691832 died here with "could not create workflow dispatch event: HTTP 403:
+          # Resource not accessible by integration" and reported it as a FAIL, which reads like the release
+          # is wrong when the truth is that the feed was never asked. A permission is could-not-measure, so
+          # it leaves as exit 3 and says so; anything else the script refuses keeps its own exit code.
+          set +e
+          ASK_OUT=$(bash tools/release/ask-feed-rebuild.sh 2>&1); ASK_RC=$?
+          set -e
+          printf '%s\n' "$ASK_OUT"
+          if [ "$ASK_RC" -ne 0 ]; then
+            case "$ASK_OUT" in
+              *"Resource not accessible"*|*"HTTP 403"*)
+                echo "cannot measure: this run may not dispatch the feed rebuild, so the feed was never asked and its state is unknown - a permission, not a wrong build"
+                exit 3 ;;
+              *) exit "$ASK_RC" ;;
+            esac
+          fi
           sleep 5
           RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
           echo "feed rebuild run: ${RUN:-none}"
