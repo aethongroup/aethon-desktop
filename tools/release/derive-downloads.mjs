@@ -653,6 +653,13 @@ const REPO_DEFAULT = 'aethongroup/aethon-desktop';
 // today, R2 next). Until 2026-12-09 this script built raw github.com URLs, which meant every link we
 // handed out lived or died with the repo's visibility: 186 of them are in the user's chat history.
 const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+/* The address a person sees. PUBLIC_BASE is where the router answers and stays the host this script
+   reads routes from, because a generation that measured its own mirror would be asking the thing it
+   is about to deploy. PUBLIC_DOOR is the same bytes on the DATUM name: the mirror streams the router's
+   /gh path through, so a link he is sent says datum-dl.pages.dev and nothing he clicks names the old
+   company. He noticed the old name on a download link today (2026-12-12, «دا لسة رابط aethon»), which
+   is the one place it must not survive: a link already in someone's hands. */
+const PUBLIC_DOOR = 'https://datum-dl.pages.dev';
 // The link check reads the bytes from github.com rather than through our own /gh proxy. The bytes and
 // the row are identical; what differs is whose quota pays for the request, and on 2026-12-10 this loop
 // was 3,700 of the account's requests in a day. The first row of every run still goes through the
@@ -985,7 +992,7 @@ const doorFromUrl = (u) => {
   if (known) return known;
   const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''));
   if (!m) return u || '';
-  return PUBLIC_BASE + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
+  return PUBLIC_DOOR + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
 };
 const doorHref = (row) => (row ? doorFromUrl(row.url) : '');
 
@@ -1503,7 +1510,7 @@ ${visible.map(productSection).join('\n')}
 (function(){
   var down=function(){document.documentElement.className+=' router-down';};
   try{
-    fetch('${PUBLIC_BASE}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
+    fetch('${PUBLIC_DOOR}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
       return r.json();
     }).then(function(j){
