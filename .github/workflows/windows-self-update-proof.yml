@@ -2,14 +2,27 @@ name: Windows self-update - a person presses Update now and the app comes back n
 
 # What this proves, on a real machine with the bytes a person downloads: install the older published
 # build, let it notice the newer one, press the button the notice offers, and read the version out of
-# the installed app.asar afterwards. The version is read from the installed archive, never from the
-# window or the registry - a window that says 1.12.20 can be a 1.12.19 payload, and that is the class
-# of lie this file exists for.
+# the installed program afterwards. The version is read from the installed exe's own FileVersion, with
+# the packaged app (asar or unpacked) as a cross-check that must agree - never from the window or the
+# registry, because a window that says 1.12.20 can be a 1.12.19 payload, and that is the class of lie
+# this file exists for.
 #
 # The app writes what it did to update.log in its own data directory (which feed it asked and what the
 # feed listed, which version it offered, the sha256 it computed against the one the row named, and the
 # handoff to the installer). This run prints that file whether it passes or fails: a machine that did
 # not update can then say which step it stopped at, instead of the run only saying "no".
+#
+# THE RULE FOR ANYONE ADDING A STEP: never predict where the install put something - ask the install.
+#
+# Written 2026-12-12 after a batch of eight products in which not one failed and every failure was this
+# file assuming a shape. IDENT, CORTEX, FORGE and REDLINE ship resources\app with no app.asar and the
+# proof demanded an archive; REDLINE installs per-machine and the proof searched only the per-user
+# directory; LUCID writes update.log and the proof watched a directory it had inferred from the label
+# rather than found, so a log the app was writing went unread and the run said the app never offered an
+# update. Each one reads exactly like a product that cannot update. So: the version comes from the exe's
+# own FileVersion, the program is found under every root an installer may use, and the log is found by
+# searching for a log rather than by naming its directory. A path this file chooses is a guess about
+# someone else's packaging, and a guess that is wrong is indistinguishable from a broken product.
 on:
   workflow_dispatch:
     inputs:
