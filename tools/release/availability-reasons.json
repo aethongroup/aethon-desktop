@@ -287,6 +287,58 @@
      "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
     }
    }
+  },
+  "ferry": {
+   "unavailable": {
+    "windows": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    },
+    "linux": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    },
+    "linux-deb": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    },
+    "mac": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    },
+    "mac-intel": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    },
+    "web": {
+     "status": "not_available",
+     "code": "not_published",
+     "kind": "product_decision",
+     "reason": "FERRY has no published build yet: it ships with no route, by a decision and not by history.",
+     "reason_source": "tools/release/datum-dl-worker/worker.js",
+     "route_error": "no_release"
+    }
+   }
   }
  },
  "_withdrawn": {
