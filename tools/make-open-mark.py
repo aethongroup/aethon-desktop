@@ -36,8 +36,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The encoder is recorded per app: it is part of what the shipped bytes were made with, and swapping
 # it rewrites the blob for an app whose mark did not change. lucid is Pillow because ImageMagick
 # writes that source lossless (397KB against 12KB).
+#
+# A sixth element is the list of copies that must carry the same bytes. EON had two, kept in step by
+# hand until one drifted: a generated file cannot be a source of truth, so the generator writes every
+# copy in one run and --check fails if any of them disagrees.
 APPS = {
-    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'magick'),
+    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'magick', ('eon-web/eon-open.js',)),
     'lucid': ('lucid-web/lucid-open.js', 'lucid-web/lucid-ball.webp', 'THUMB', 320, 82, 'pil'),
     'cortex': ('cortex/desk-src/app/aethon-splash.js', 'cortex/desk-src/app/icon-512.png', 'INLINE_MARK', 96, 80, 'magick'),
 }
@@ -77,7 +81,9 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == '--only' and i + 1 < len(sys.argv):
             only = sys.argv[i + 1]
-    for app, (overlay, src, const, size, quality, encoder) in APPS.items():
+    for app, spec in APPS.items():
+        overlay, src, const, size, quality, encoder = spec[:6]
+        mirrors = spec[6] if len(spec) > 6 else ()
         if only and app != only:
             continue
         src_path = os.path.join(ROOT, src)
@@ -110,6 +116,20 @@ def main():
         with open(overlay_path, 'w') as fh:
             fh.write(text)
         print('%s: regenerated from %s' % (app, src))
+        for mirror in mirrors:
+            mirror_path = os.path.join(ROOT, mirror)
+            if not os.path.exists(mirror_path):
+                print('FAIL: %s: the copy %s is missing' % (app, mirror))
+                return 1
+            with open(mirror_path) as fh:
+                mtext = fh.read()
+            mm = pattern.search(mtext)
+            if not mm:
+                print('FAIL: %s: %s carries no embedded %s constant' % (app, mirror, const))
+                return 1
+            with open(mirror_path, 'w') as fh:
+                fh.write(mtext[:mm.start(2)] + uri + mtext[mm.end(2):])
+            print('%s: wrote the same bytes to %s' % (app, mirror))
 
     if check and not hash_only:
         if stale:
