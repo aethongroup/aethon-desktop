@@ -929,7 +929,9 @@ case "$CTRL" in
     exit 1 ;;
 esac
 CTRL_VERDICT=$(printf '%s' "$CTRL" | python3 "$G/fit.py" 2>&1 || true)
-printf '%s\n' "$CTRL_VERDICT" | sed 's/^/  /'
+# Prefixed with the word control, so this expected red can never be read as the run's verdict. It was a bare
+# FAIL on 48951652978 and 48953437717, and the shell lane and I both spent time on a working control.
+printf '%s\n' "$CTRL_VERDICT" | sed "s/^/  the control's judge said: /"
 python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
 python3 "$G/bridges.py" clear-overflow >/dev/null 2>&1 || true
 # Back to the phone screen, and restart the app on it: changing wm size under a running
@@ -970,9 +972,9 @@ fi
 printf '%s\n' "$L_RESTART" | sed 's/^/  layout after the restart: /'
 case "$CTRL_VERDICT" in
   *"the chevron is hidden"*)
-    echo "PASS: the fit judge goes red on a chevron that is really hidden, on a grid the control made scrollable by cloning its own tiles at $CTRL_SIZE" ;;
+    echo "control PASS: the fit judge goes red on a chevron that is really hidden, on a grid the control made scrollable by cloning its own tiles at $CTRL_SIZE" ;;
   *)
-    echo "FAIL: with the chevron hidden on a grid the probe measured as scrollable, the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
+    echo "GATE BROKEN: the chevron control did not fire - with the chevron hidden on a grid the probe measured as scrollable, the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
     exit 1 ;;
 esac
 

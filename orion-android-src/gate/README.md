@@ -53,6 +53,15 @@ the command exits 3, before `$?` is read, so the check dies in exactly the case 
 Three more constructs in this script are correct in an ordinary shell and fatal here, and each one has cost a
 run. They are rules, not stories:
 
+* **Never read a status through a pipe.** A pipeline's status is the last command's, or with `pipefail` the first
+  failure's, and `set -e` acts on it before the next line runs - so `judge.py ... | sed` both loses the judge's own
+  sentence and ends the script on the status the row meant to read. Assign it, print it, then judge it:
+  `RC=0; OUT=$(cmd 2>&1) || RC=$?; printf '%s\n' "$OUT"; [ "$RC" -eq 0 ] || ...`. This is the same shape as the
+  SIGPIPE below and as an `|| exit 1` that turns a 3 into a 1.
+* **A planted control never prints a bare FAIL.** Its expected red was a `FAIL:` line like any other on
+  48951652978 and 48953437717, and both the shell lane and I read a working control as a product failure. It says
+  `control PASS:` when the judge went red as it should, `GATE BROKEN:` when it did not, and the judge's own line
+  is prefixed `the control's judge said:`.
 * **A verdict is captured, never run bare.** `PV_OUT=$(row-verdict.py ...)` ended run 48937229160 nine seconds
   after the portrait override with exit 3 and no line of its own. `PV_RC=0; PV_OUT=$(cmd) || PV_RC=$?` is the
   shape. Two more instances of the same thing were found on 48953437717, both in a pipeline rather than a bare
