@@ -60,6 +60,11 @@ on:
         required: false
         default: ''
         type: string
+      record_contrast:
+        description: "Record the contrast baseline from this run instead of judging against it. Off by default: a baseline the row writes for itself cannot catch a regression, which is what run 48950563762 showed. The file leaves as ev/contrast-baseline.json in the run artifact and a person commits it."
+        required: false
+        default: false
+        type: boolean
 
 env:
   DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
@@ -609,6 +614,10 @@ jobs:
           # so a block here would lose rc, and the exit-info would never be written at all because the
           # first line failing ends the step. This action's own comments record that trap twice.
           script: bash orion-android-src/gate/run.sh; rc=$?; mkdir -p ev; adb shell dumpsys activity exit-info com.aethon.orion > ev/exit-info.txt 2>&1 || true; adb shell pidof com.aethon.orion > ev/alive-at-end.txt 2>&1 || true; exit $rc
+        env:
+          # A dispatch input, not an ambient variable: recording a baseline is a deliberate act, and
+          # the gate reads "false" as off so a present-but-false env var cannot record anything.
+          RECORD_CONTRAST: ${{ inputs.record_contrast }}
 
       - name: If the app was not running, say so instead of leaving layout rows to be read as findings
         if: failure()

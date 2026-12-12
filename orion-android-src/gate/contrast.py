@@ -255,13 +255,20 @@ def main():
 
     if a.record:
         if a.baseline:
+            keys = []
             for r in rows:
-                baseline['%s|%s' % (key_prefix, r['label'])] = round(r['p05'], 3)
+                k = '%s|%s' % (key_prefix, r['label'])
+                baseline[k] = round(r['p05'], 3)
+                keys.append('%s %.2f' % (k, r['p05']))
                 if r.get('flat') is not None:
                     baseline['%s|flat|%s' % (key_prefix, r['label'])] = round(r['flat'], 3)
                 baseline['%s|rect|%s' % (key_prefix, r['label'])] = r['rect']
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
-            print('recorded %d ratio(s) into %s' % (len(rows), a.baseline))
+            # Which keys, not just how many: the file this writes is meant to be read, checked and
+            # committed by a person, and a count alone does not say what they are committing.
+            print('recorded %d label(s) into %s, under %s:' % (len(rows), a.baseline, key_prefix))
+            for k in keys:
+                print('  %s' % k)
         else:
             print('nothing recorded: no --baseline file was given')
         return 0

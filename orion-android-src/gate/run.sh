@@ -325,16 +325,16 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   done
   python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
   RC=""
-  if [ -n "${RECORD_CONTRAST:-}" ]; then RC="--record"; fi
-  # Recording is a deliberate act by a person creating a baseline, never a default: a row whose
-  # baseline is the capture in front of it cannot go red for a regression.
+  # Off unless a person asks for it, and "false" from a dispatch input is off, not on: an env var that
+  # is merely present is not an instruction, which is how this row recorded its own baseline before.
+  case "${RECORD_CONTRAST:-}" in ''|0|false|False|FALSE) ;; *) RC="--record" ;; esac
   RM=""
-  if [ -n "${RECORD_MISSING:-}" ]; then RM="--record-missing"; fi
+  case "${RECORD_MISSING:-}" in ''|0|false|False|FALSE) ;; *) RM="--record-missing" ;; esac
   python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "${BARES[@]}" \
     --flat "${FLATS[@]}" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" $RM | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
-  if [ -n "${RECORD_CONTRAST:-}${RECORD_MISSING:-}" ]; then
+  if [ -n "$RC$RM" ]; then
     cp "$G/contrast-baseline.json" "ev/contrast-baseline.json" 2>/dev/null || true
     echo "  this run recorded baselines: ev/contrast-baseline.json in the artifact is the file to commit"
   fi
