@@ -96,16 +96,35 @@ function contentHit(src, back) {
   const B = contentWords(back);
   return S.filter((w) => B.some((b) => near(w, b))).length;
 }
+/* A faithful rendering does not have to reuse the source's words, and it does not have to keep them in
+ * the source's order. It does have to keep the same things being talked about, and it must not drop one.
+ * So the content words are compared as a set, with the polarity intact, and a single substitution is
+ * allowed only where there is enough of the sentence for one substitution to be a wording choice rather
+ * than a lost half:
+ *
+ *   "Use the device setting" / "Use the configuration device"  use, device kept; setting -> configuration,
+ *                                                              three content words, one substitution: kept
+ *   "Follow the phone"       / "I hope for the phone"          follow -> hope, and there are only two
+ *                                                              content words: refused, because one of two
+ *                                                              is half the sentence
+ *   "Follow the phone"       / "look at the phone"             the same, refused
+ *
+ * The second and third cases are the reason this is not a looser match: they are the strings that made the
+ * rule exist, and they must still be refused. They are fixtures in the self-test. */
 function contentKept(src, back) {
   const S = contentWords(src);
   if (!S.length) return false;
   const B = contentWords(back);
   if (!B.length) return false;
-  const all = S.every((w) => B.some((b) => near(w, b)));
-  if (!all) return false;
   const srcNeg = NEGATIVE.test(String(src));
   const backNeg = NEGATIVE.test(String(back));
-  return srcNeg === backNeg;
+  if (srcNeg !== backNeg) return false;
+  const matched = S.filter((w) => B.some((b) => near(w, b))).length;
+  if (matched === S.length) return true;
+  const missing = S.length - matched;
+  /* One substitution, and only in a sentence long enough that a wording choice is plausible. Nothing may
+     be dropped: the back-translation must carry at least as many content words as the source. */
+  return missing === 1 && S.length >= 3 && B.length >= S.length;
 }
 /* kept = the words survived, or the sense survived in another tense with the polarity intact. */
 function kept(src, back) {
@@ -295,6 +314,17 @@ function selftest() {
      not. Without this the comparison proves whatever it happens to word-match and condemns the rest. */
   const SRC = 'Could not check for updates.';
   const both = (b) => ({ instruct: { out: b }, m2m: { out: b } });
+  /* The two strings that made the rule exist must still be refused, whatever tolerance the comparison
+     gains for wording. Planted here so a later loosening cannot quietly pass them. */
+  ok(verdictTwo('Follow the phone', 'be', { out: 'Спадзяюся на тэлефон' }, both('I hope for the phone')).state !== 'proven',
+    'be-BY "I hope for the phone" must never be proven for "Follow the phone"');
+  ok(verdictTwo('Follow the phone', 'am', { out: 'ስልክ ይመልከቱ' }, both('look at the phone')).state !== 'proven',
+    'am-ET "look at the phone" must never be proven for "Follow the phone"');
+  /* ...while a faithful rendering that chose another word is proven. */
+  ok(verdictTwo('Use the device setting', 'bg', { out: 'Използвайте устройството за настройка' }, both('Use the configuration device')).state === 'proven',
+    'a rendering that substituted one word in a three-word source must prove');
+
+
   for (const b of ['Cannot check for updates.', "Can't check for updates.", 'I could not check for updates.',
     'It is not possible to check for updates.', 'Unable to check for updates.']) {
     ok(verdictTwo(SRC, 'da', { out: 'x' }, both(b)).state === 'proven', 'a paraphrase that keeps the sense must prove: ' + b);

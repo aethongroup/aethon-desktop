@@ -1,0 +1,97 @@
+{
+ "why": "Cells the set-and-substitution comparison would prove, judged on the back-translation recorded when the fill ran. They are NOT written: a live re-run of these eighteen asked the route again, got answers for nine and proved none, so the route is not answering consistently enough to confirm them. This is the list to re-run when it is.",
+ "key": "Use the device setting",
+ "count": 18,
+ "cells": [
+  {
+   "locale": "bg-BG",
+   "offered": "Използвайте устройството за настройка",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "bs-BA",
+   "offered": "Koristite uređaj za podešavanje",
+   "back": "Use adjustment device"
+  },
+  {
+   "locale": "ca-ES",
+   "offered": "Utilitza el dispositiu de configuració",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "da-DK",
+   "offered": "Brug af enhedens indstilling",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "el-GR",
+   "offered": "Χρησιμοποιήστε τη ρύθμιση συσκευής",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "es-ES",
+   "offered": "Utilice el dispositivo de configuración",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "et-EE",
+   "offered": "Kasutage seadme seadistamist",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "fa-IR",
+   "offered": "استفاده از دستگاه تنظیمات",
+   "back": "Using Device Settings"
+  },
+  {
+   "locale": "fi-FI",
+   "offered": "Käytä laitteen asetusta",
+   "back": "Use device setting"
+  },
+  {
+   "locale": "fr-FR",
+   "offered": "Utilisez le dispositif de configuration",
+   "back": "Use the setup device"
+  },
+  {
+   "locale": "gl-ES",
+   "offered": "Use a configuración do dispositivo",
+   "back": "Use device configuration"
+  },
+  {
+   "locale": "hi-IN",
+   "offered": "डिवाइस सेटिंग का उपयोग करें",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "hr-HR",
+   "offered": "Koristite uređaj za postavljanje",
+   "back": "Use setup device"
+  },
+  {
+   "locale": "it-IT",
+   "offered": "Utilizzare il dispositivo di configurazione",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "ja-JP",
+   "offered": "デバイス設定を使用する",
+   "back": "Use device settings"
+  },
+  {
+   "locale": "pt-BR",
+   "offered": "Use o dispositivo de configuração",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "pt-PT",
+   "offered": "Use o dispositivo de configuração",
+   "back": "Use the configuration device"
+  },
+  {
+   "locale": "ru-RU",
+   "offered": "Используйте устройство для настройки",
+   "back": "Use setup device"
+  }
+ ]
+}
