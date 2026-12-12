@@ -2650,7 +2650,19 @@ if (ASSETS_OUT) {
        raw github.com URL - while the store page's own door had been routing through /gh for a while.
        One extra request per download is the price, and it is the price the rule asks for. A client that
        wants the asset address without the hop still has /version, which names the GitHub asset on
-       purpose and is judged by a different rule in datum-dl-check.py. */
+       purpose and is judged by a different rule in datum-dl-check.py.
+
+       Measured before this went in, because a Worker proxying a desktop installer is a different shape
+       of request from Pages serving a file: FORGE-Setup.exe came through /gh whole at 102,031,086 bytes
+       in 1.29s, and a 206 range at both ends of it carried the right content-range; PRISM's 129,266,554
+       byte AppImage - the largest row in the feed - came through whole in 2.92s with a correct tail
+       range. So /gh carries what this table points at.
+
+       What it does not carry, and must not be made to: ORION's ISO parts, at 1.4 GB and 1.28 GB. They
+       are not feed rows, so no /latest rule has ever pointed at them, and they are served by the Pages
+       host with ranges, which is proven and which a Worker proxy would not be. A later tidy-up that
+       routes every download through /gh would put two gigabytes through the Worker on the path that
+       runs with nobody awake. They stay where they are. */
   ].concat(latestInFeed.map(doorLine));
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
