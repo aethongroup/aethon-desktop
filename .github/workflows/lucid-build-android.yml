@@ -491,11 +491,15 @@ jobs:
           # Without this, a tag could name any commit and nothing would go red for it.
           unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null || { echo "FAIL: the APK carries no build identity, so nothing can prove which commit it came from"; exit 1; }
           cat /tmp/ident.json
-          python3 - "${{ github.sha }}" /tmp/ident.json <<'PY'
+          # The heredoc is quoted, so nothing inside it is expanded by bash: the version and the code are
+          # passed as arguments. They used to be interpolated inside the python source, which handed python
+          # the literal '${VCODE}' and failed the step with ValueError on run 48906799766 - after the APK had
+          # already built correctly.
+          python3 - "${{ github.sha }}" /tmp/ident.json "${{ inputs.version }}" "${VCODE}" <<'PY'
           import json, sys
-          want, path = sys.argv[1], sys.argv[2]
+          want, path, ver, code = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
           d = json.load(open(path))
-          bad = [k for k, v in (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${VCODE}"))) if d.get(k) != v]
+          bad = [k for k, v in (("commit", want), ("versionName", ver), ("versionCode", code)) if d.get(k) != v]
           if bad:
               print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
               sys.exit(1)
