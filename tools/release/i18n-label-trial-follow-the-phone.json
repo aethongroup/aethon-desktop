@@ -1,0 +1,157 @@
+{
+ "why": "Ten locales, three English sources, one question: is the ambiguity in the reading or in the source? The route has no field for context - its label prompt says only that the string is a toggle, a button, a menu item or a field name - so context cannot be supplied to it at all. What can be tested is the other half of the question: a source that cannot be misread.",
+ "measured": "2026-12-12, deployed worker, instruct route with label_prompt, back-translation through m2m",
+ "sources": {
+  "Follow the phone": "ambiguous: nothing in it says the app follows the device it is on",
+  "Follow this device": "clearer, still a verb with no object of reference",
+  "Use the device setting": "says what the control does and cannot be read as walking after a telephone"
+ },
+ "results": {
+  "de-DE": {
+   "Follow the phone": {
+    "val": "Folgen Sie dem Telefon",
+    "back": "Follow the phone."
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Use the device setting": {
+    "val": "Geräteeinstellung verwenden",
+    "back": "Use of equipment"
+   }
+  },
+  "fr-FR": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Use the device setting": {
+    "val": "Utiliser les paramètres de l’appareil",
+    "back": "Use the device parameters"
+   }
+  },
+  "es-ES": {
+   "Follow the phone": {
+    "val": "Seguir teléfono",
+    "back": "Follow the phone"
+   },
+   "Follow this device": {
+    "val": "Seguir dispositivo",
+    "back": "Follow the device"
+   },
+   "Use the device setting": {
+    "val": "Usar configuración del dispositivo",
+    "back": "Configuration of the device"
+   }
+  },
+  "pl-PL": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Use the device setting": {
+    "val": "Użyj ustawień urządzenia",
+    "back": "Use the device settings"
+   }
+  },
+  "tr-TR": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Use the device setting": {
+    "val": "Cihaz ayarını kullan",
+    "back": "Use the device setting."
+   }
+  },
+  "ja-JP": {
+   "Follow the phone": {
+    "val": "フォローフォン",
+    "back": "Followed by"
+   },
+   "Follow this device": {
+    "val": "デバイスをフォローする",
+    "back": "Follow the device."
+   },
+   "Use the device setting": {
+    "val": "デバイス設定を使用",
+    "back": "Use the device setup."
+   }
+  },
+  "ko-KR": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Follow this device": {
+    "val": "디바이스 따라가기",
+    "back": "Followed by DAVID."
+   },
+   "Use the device setting": {
+    "val": "기기 설정 사용",
+    "back": "Use of setup."
+   }
+  },
+  "hi-IN": {
+   "Follow the phone": {
+    "val": "फ़ोन का पालन करें",
+    "back": "Follow the phone."
+   },
+   "Follow this device": {
+    "val": "डिवाइस का पालन करें",
+    "back": "Follow the Device."
+   },
+   "Use the device setting": {
+    "val": "डिवाइस सेटिंग का उपयोग करें",
+    "back": "Use the Device Setup."
+   }
+  },
+  "km-KH": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "back_translation_drift"
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "back_translation_drift"
+   },
+   "Use the device setting": {
+    "val": "ប្រើ​ការ​កំណត់​ឧបករណ៍",
+    "back": "Using the Device"
+   }
+  },
+  "am-ET": {
+   "Follow the phone": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Follow this device": {
+    "val": null,
+    "rejected": "short_label_drift"
+   },
+   "Use the device setting": {
+    "val": null,
+    "rejected": "back_translation_drift"
+   }
+  }
+ },
+ "tally": {
+  "Follow the phone": "4 of 10 produced a value, 6 refused; of the four, three repeat the ambiguity and one (ja) is nonsense (フォローフォン, back-translated as Followed by). None of the ten can be said to carry the sense.",
+  "Follow this device": "4 of 10 produced a value, 6 refused; the four read as follow-the-device, which is the right sense",
+  "Use the device setting": "9 of 10 produced a value, 1 refused; all nine read as use-the-device-setting, which is the right sense"
+ },
+ "also_observed": "The deployed worker refuses a short label whose back-translation drifts (rejected: short_label_drift). That is the change committed at a0b8d88a9, so the site lane has deployed it; the label hole is closed on the route as well as in the caller."
+}
