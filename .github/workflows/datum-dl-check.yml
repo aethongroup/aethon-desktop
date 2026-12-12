@@ -49,6 +49,11 @@ jobs:
           echo "release list readable: HTTP 200, $(python3 -c 'import json;print(len(json.load(open("/tmp/releases.json"))))') releases"
       - name: Probe every download route
         env:
+          # The script refuses to guess the host it probes, and this workflow never told it: run
+          # 48930245927 read the release list fine and then died with "neither DATUM_DL_BASE nor
+          # DL_WORKER_HOST is set - refusing to guess the Worker host". Same variable the route watch
+          # uses, so there is one place that names the router.
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
           GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
           DATUM_DL_ROTATION: ${{ github.run_number }}
         run: python3 .github/scripts/datum-dl-check.py
