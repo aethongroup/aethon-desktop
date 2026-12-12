@@ -430,11 +430,21 @@ function statedVersion(body) {
    web build the tag carries a content id, and the release's own stated version answers it instead. When
    neither does, the tag's remainder is returned unchanged - the content id is the honest answer, and the
    site's reader refuses a row whose route states no dotted version rather than trusting a label. */
+/* A rebuild suffix says which build of a version, not a different version: cortex-desktop-v5.87.1-r35 is
+   5.87.1 built again. Returning "5.87.1-r35" as the version hands every caller a string that will never
+   equal the 5.87.1 it is already running, and the site's reader compares these. */
 function versionOf(rel, prefix) {
   var fromTag = String(rel.tag || "").slice(String(prefix || "").length);
-  if (/\d+\.\d+/.test(fromTag)) return fromTag;
+  var plain = fromTag.replace(/-r\d+$/, "");
+  if (/\d+\.\d+/.test(plain)) return plain;
   if (rel.v && /\d+\.\d+/.test(rel.v)) return rel.v;
   return fromTag;
+}
+
+/* Which build of that version, for ordering only. Absent is 0, so the plain build sorts below a rebuild. */
+function rebuildOf(tag) {
+  var m = /-r(\d+)$/.exec(String(tag || ""));
+  return m ? Number(m[1]) : 0;
 }
 
 function releases(env, repo, refresh) {
@@ -512,7 +522,9 @@ function cmpTagsDesc(a, b, prefix) {
       var p1 = x[i] || 0, q1 = y[i] || 0;
       if (p1 !== q1) return q1 - p1;
     }
-    return 0;
+    /* Same version: the rebuild is that version built again, so it is the newer of the two. Without this
+       the two tags compared equal and the winner was whichever the release list happened to list first. */
+    return rebuildOf(b) - rebuildOf(a);
   }
   return a < b ? 1 : a > b ? -1 : 0;
 }

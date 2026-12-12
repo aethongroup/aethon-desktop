@@ -9,6 +9,7 @@ on:
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
       - 'tests/dl-asset-preference.mjs'
+      - 'tests/dl-rebuild-suffix.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
@@ -62,3 +63,7 @@ jobs:
       # can sit on one release and a coin toss is not an answer.
       - name: A versioned name wins a tie, whatever order the assets arrive in
         run: node tests/dl-asset-preference.mjs
+      # A rebuild is the same version built again: cortex-desktop-v5.87.1-r35 states 5.87.1 and sorts
+      # after the plain build, instead of handing callers a version string that is not a version.
+      - name: A rebuild suffix is a build of the version, not part of it
+        run: node tests/dl-rebuild-suffix.mjs

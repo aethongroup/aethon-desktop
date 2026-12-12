@@ -986,7 +986,11 @@ for (const repo of repos) feeds[repo] = await feed(repo);
 }
 
 function versionOf(tag, prefix) {
-  return String(tag).slice(prefix.length).replace(/^[-v]+/, '');
+  const rest = String(tag).slice(prefix.length).replace(/^[-v]+/, '');
+  /* The router's own reader strips the rebuild suffix the same way: a feed row saying "5.87.1-r35" and a
+     route saying "5.87.1" are two answers to one question, and the feed is what an app compares. */
+  const plain = rest.replace(/-r\d+$/, '');
+  return /\d+\.\d+/.test(plain) ? plain : rest;
 }
 
 // What the release says about itself, short enough to sit in a feed an app parses on every check.
