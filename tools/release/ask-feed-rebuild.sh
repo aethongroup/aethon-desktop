@@ -50,7 +50,9 @@ if [ "${FEED_REBUILD_WAIT:-1}" = "0" ]; then
   exit 0
 fi
 echo "waiting for the feed rebuild to finish: $run_url"
-if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+if timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+  echo "the feed rebuild finished green: $run_url"
+else
   # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
   # different problems with different fixes, and a message that says "did not finish within N" about a run
   # that concluded in two minutes sends the reader to the wrong one. It happened on 1.12.20 at 11:20:59Z.
@@ -61,10 +63,10 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
   # to run 48963041511, which had already finished red: the message sent its reader to a timeout.
   # The read keeps its stderr: a run that cannot be read is a third state, and "unknown/unknown" with no
   # reason reads like a status the API gave us rather than like a read that failed.
-  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>"$RUNNER_TEMP/run-view.err"); then
+  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>"${RUNNER_TEMP:-/tmp}/run-view.err"); then
     :
   else
-    echo "  (the run could not be read: $(head -1 "$RUNNER_TEMP/run-view.err" 2>/dev/null || echo 'no stderr'))"
+    echo "  (the run could not be read: $(head -1 "${RUNNER_TEMP:-/tmp}/run-view.err" 2>/dev/null || echo 'no stderr'))"
     state="unknown/unknown"
   fi
   case "$state" in
@@ -77,9 +79,25 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
       echo "      still answer the last deploy. This release is public and the feed does not carry it."
       ;;
   esac
-  exit 1
+  # A rebuild that was superseded is not a failure of this release. The workflow's own group cancels an
+  # older generation the moment a newer one is dispatched, and the newer one carries everything this one
+  # would have written - so holding one run id and calling its cancellation a release failure asks a
+  # question that can never be answered. Measured 2026-12-12: ORION 0.5.4's publish went red on a rebuild
+  # that had been cancelled 25 minutes earlier while the feed was catching up behind it.
+  #
+  # So when the caller names what it published, the verdict is the route's, below, and this step says
+  # where to look rather than failing on the run's own state. When it names nothing, the run's state is
+  # all there is and it still fails - loudly, and with the reason above.
+  if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
+    newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=1" \
+      --jq '.workflow_runs[0] | "\(.databaseId) \(.status)/\(.conclusion // "none")"' 2>/dev/null || true)
+    echo "      This release names $FEED_PRODUCT/$FEED_OS $FEED_VERSION, so the route check below decides instead."
+    echo "      Newest rebuild on the workflow right now: ${newer:-could not be read}. A superseded rebuild is not this release's failure;"
+    echo "      a feed that answers this release is the outcome, and a feed that never does still fails below."
+  else
+    exit 1
+  fi
 fi
-echo "the feed rebuild finished green: $run_url"
 
 # Dispatching is not the same as the feed agreeing. The rebuild publishes two layers - the JSON feed on
 # Pages and the Worker's own redirect table - and derive-downloads withholds a row when the Worker still
