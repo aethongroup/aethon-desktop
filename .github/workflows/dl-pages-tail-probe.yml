@@ -1,0 +1,66 @@
+name: Pages Functions probe - read the exception the Function is throwing
+# Every deployment of datum-dl records uses_functions=true, the bundle compiles and uploads, and the path
+# the Function owns answers the static 404 - because the project has fail_open: true, which serves the
+# asset instead of an error when a Function throws. So the fault is an exception nobody can see, and this
+# streams the Function's own log while one request is made, so the exception is printed instead of hidden.
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: 'path to request while the tail is open'
+        required: false
+        default: '/versions/'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dl-pages-tail-probe
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-l
+  SITE: https://datum-dl.pages.dev
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The production deployment to tail, and the exception behind one request
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+          PROJECT: datum-dl
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?env=production&per_page=1" -o /tmp/deps.json
+          dep=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print(r[0]['id'] if r else '')")
+          if [ -z "$dep" ]; then echo "COULD-NOT-RUN: the API named no production deployment, so there is nothing to tail"; cat /tmp/deps.json | head -20; exit 3; fi
+          echo "tailing deployment $dep"
+          : > /tmp/tail.txt
+          npx --yes wrangler@4 pages deployment tail "$dep" --project-name "$PROJECT" --format pretty > /tmp/tail.txt 2>&1 &
+          tailpid=$!
+          sleep 12
+          echo "requesting $SITE${{ inputs.path }}"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$SITE${{ inputs.path }}" || true)
+          echo "  -> $code"
+          sleep 12
+          kill "$tailpid" 2>/dev/null || true
+          sleep 2
+          echo "== the Function's own log"
+          head -120 /tmp/tail.txt
+          if [ ! -s /tmp/tail.txt ]; then echo "COULD-NOT-RUN: the tail produced nothing, so the exception was not captured - the tail itself may not have connected"; exit 3; fi
+          if grep -qiE 'error|exception|threw|uncaught' /tmp/tail.txt; then
+            echo "FOUND: the Function logged an error for this request; the lines above are the exception."
+            exit 0
+          fi
+          echo "NO-ERROR-IN-TAIL: the tail carried no error line for this request, so either the Function did not run for it at all or it failed before it could log. The next question is whether the tail shows the request arriving."
+          exit 1
