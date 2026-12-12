@@ -60,6 +60,10 @@ concurrency:
   # upload leaves the previous deployment serving - and main is linear, so the newest run carries every
   # earlier commit. A group named after the repository would cancel work that has nothing to do with this
   # target, and a cancel with no replacement behind it is worse than no cancel at all.
+  #
+  # The group is named for the Pages project this deploys, not for the workflow: the two are the same
+  # word here only by coincidence, and a group named for the repository would cancel a deploy of a
+  # different site that happens to be pushed at the same moment.
   group: deploy-lucid-aethon
   cancel-in-progress: true
 jobs:
