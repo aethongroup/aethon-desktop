@@ -1,0 +1,1532 @@
+﻿2026-12-12T14:10:15.1668421Z Current runner version: '2.338.2'
+2026-12-12T14:10:15.1687276Z ##[group]Runner Image Provisioner
+2026-12-12T14:10:15.1688168Z Hosted Compute Agent
+2026-12-12T14:10:15.1688681Z Version: 20261111.635
+2026-12-12T14:10:15.1689246Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-12T14:10:15.1689933Z Build Date: 2026-11-11T01:49:01Z
+2026-12-12T14:10:15.1690528Z Worker ID: {a93b04e2-03e7-4dc6-b4ef-6a49d4875b56}
+2026-12-12T14:10:15.1691182Z Region: centralus
+2026-12-12T14:10:15.1691655Z Cloud: Azure
+2026-12-12T14:10:15.1692158Z ##[endgroup]
+2026-12-12T14:10:15.1693265Z ##[group]Operating System
+2026-12-12T14:10:15.1694032Z Ubuntu
+2026-12-12T14:10:15.1694511Z 26.04.1
+2026-12-12T14:10:15.1695001Z LTS
+2026-12-12T14:10:15.1695510Z ##[endgroup]
+2026-12-12T14:10:15.1696101Z ##[group]Runner Image
+2026-12-12T14:10:15.1696685Z Image: ubuntu-26.04
+2026-12-12T14:10:15.1697175Z Version: 20261129.15.1
+2026-12-12T14:10:15.1698263Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-12T14:10:15.1699606Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-12T14:10:15.1700436Z ##[endgroup]
+2026-12-12T14:10:15.1701440Z ##[group]GITHUB_TOKEN Permissions
+2026-12-12T14:10:15.1703372Z Contents: write
+2026-12-12T14:10:15.1704107Z Metadata: read
+2026-12-12T14:10:15.1704817Z ##[endgroup]
+2026-12-12T14:10:15.1706512Z Secret source: Actions
+2026-12-12T14:10:15.1707409Z Cache mode: write
+2026-12-12T14:10:15.1708255Z Prepare workflow directory
+2026-12-12T14:10:15.2102674Z Prepare all required actions
+2026-12-12T14:10:15.2145492Z Getting action download info
+2026-12-12T14:10:15.5268242Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-12T14:10:15.5899195Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+2026-12-12T14:10:16.0660666Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-12T14:10:16.2728908Z Complete job name: android
+2026-12-12T14:10:16.3418377Z ##[group]Run actions/checkout@v4
+2026-12-12T14:10:16.3419344Z with:
+2026-12-12T14:10:16.3419845Z   fetch-depth: 0
+2026-12-12T14:10:16.3420452Z   repository: aethongroup/aethon-desktop
+2026-12-12T14:10:16.3424622Z   token: ***
+2026-12-12T14:10:16.3425231Z   ssh-strict: true
+2026-12-12T14:10:16.3425746Z   ssh-user: git
+2026-12-12T14:10:16.3426256Z   persist-credentials: true
+2026-12-12T14:10:16.3426894Z   clean: true
+2026-12-12T14:10:16.3427421Z   sparse-checkout-cone-mode: true
+2026-12-12T14:10:16.3428076Z   fetch-tags: false
+2026-12-12T14:10:16.3428598Z   show-progress: true
+2026-12-12T14:10:16.3429130Z   lfs: false
+2026-12-12T14:10:16.3429679Z   submodules: false
+2026-12-12T14:10:16.3430205Z   set-safe-directory: true
+2026-12-12T14:10:16.3430812Z   allow-unsafe-pr-checkout: false
+2026-12-12T14:10:16.3431612Z env:
+2026-12-12T14:10:16.3432170Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:16.3432894Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:16.3433724Z ##[endgroup]
+2026-12-12T14:10:16.5951531Z Syncing repository: aethongroup/aethon-desktop
+2026-12-12T14:10:16.5953533Z ##[group]Getting Git version info
+2026-12-12T14:10:16.5954919Z Working directory is '/home/runner/work/aethon-desktop/aethon-desktop'
+2026-12-12T14:10:16.5957214Z [command]/usr/bin/git version
+2026-12-12T14:10:16.5975552Z git version 2.56.1
+2026-12-12T14:10:16.5992254Z ##[endgroup]
+2026-12-12T14:10:16.6005861Z Temporarily overriding HOME='/home/runner/work/_temp/ba65ba32-5185-4975-b49b-66d781df300a' before making global git config changes
+2026-12-12T14:10:16.6008669Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-12T14:10:16.6011877Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T14:10:16.6069250Z Deleting the contents of '/home/runner/work/aethon-desktop/aethon-desktop'
+2026-12-12T14:10:16.6074512Z ##[group]Initializing the repository
+2026-12-12T14:10:16.6078445Z [command]/usr/bin/git init /home/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T14:10:16.6157822Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-12T14:10:16.6159915Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-12T14:10:16.6161447Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-12T14:10:16.6162998Z hint: call:
+2026-12-12T14:10:16.6164086Z hint:
+2026-12-12T14:10:16.6165070Z hint: 	git config --global init.defaultBranch <name>
+2026-12-12T14:10:16.6166405Z hint:
+2026-12-12T14:10:16.6167317Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-12T14:10:16.6169548Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-12T14:10:16.6171386Z hint:
+2026-12-12T14:10:16.6172085Z hint: 	git branch -m <name>
+2026-12-12T14:10:16.6173142Z hint:
+2026-12-12T14:10:16.6174636Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-12T14:10:16.6177375Z Initialized empty Git repository in /home/runner/work/aethon-desktop/aethon-desktop/.git/
+2026-12-12T14:10:16.6195729Z [command]/usr/bin/git remote add origin https://github.com/aethongroup/aethon-desktop
+2026-12-12T14:10:16.6291198Z ##[endgroup]
+2026-12-12T14:10:16.6292958Z ##[group]Disabling automatic garbage collection
+2026-12-12T14:10:16.6294887Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-12T14:10:16.6319403Z ##[endgroup]
+2026-12-12T14:10:16.6320806Z ##[group]Setting up auth
+2026-12-12T14:10:16.6326239Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-12T14:10:16.6351495Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-12T14:10:16.6745817Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-12T14:10:16.6780154Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-12T14:10:16.6971229Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-12T14:10:16.6998362Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-12T14:10:16.7180510Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-12T14:10:16.7210926Z ##[endgroup]
+2026-12-12T14:10:16.7212593Z ##[group]Fetching the repository
+2026-12-12T14:10:16.7220469Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-12-12T14:10:27.5082275Z From https://github.com/aethongroup/aethon-desktop
+2026-12-12T14:10:27.5084702Z  * [new branch]          ***-android-publish     -> origin/***-android-publish
+2026-12-12T14:10:27.5085743Z  * [new branch]          cam-instruments             -> origin/cam-instruments
+2026-12-12T14:10:27.5086683Z  * [new branch]          contrast-pixels             -> origin/contrast-pixels
+2026-12-12T14:10:27.5087897Z  * [new branch]          cortex-apk-5.16.14-inputs   -> origin/cortex-apk-5.16.14-inputs
+2026-12-12T14:10:27.5089055Z  * [new branch]          cortex511-evidence-CORTEX   -> origin/cortex511-evidence-CORTEX
+2026-12-12T14:10:27.5090148Z  * [new branch]          cortex512-evidence-CORTEX   -> origin/cortex512-evidence-CORTEX
+2026-12-12T14:10:27.5091117Z  * [new branch]          cortex584-evidence-CORTEX   -> origin/cortex584-evidence-CORTEX
+2026-12-12T14:10:27.5092165Z  * [new branch]          datum-pres-variants         -> origin/datum-pres-variants
+2026-12-12T14:10:27.5093166Z  * [new branch]          diag/a11y-tool-1.9.94       -> origin/diag/a11y-tool-1.9.94
+2026-12-12T14:10:27.5094716Z  * [new branch]          diag/nouia-1.9.82           -> origin/diag/nouia-1.9.82
+2026-12-12T14:10:27.5095713Z  * [new branch]          diag/stop-panel             -> origin/diag/stop-panel
+2026-12-12T14:10:27.5096774Z  * [new branch]          diagnostic/frame-strip-parity -> origin/diagnostic/frame-strip-parity
+2026-12-12T14:10:27.5097868Z  * [new branch]          drafts-created-in-finalize  -> origin/drafts-created-in-finalize
+2026-12-12T14:10:27.5098905Z  * [new branch]          eon-android-1125-evidence   -> origin/eon-android-1125-evidence
+2026-12-12T14:10:27.5099955Z  * [new branch]          feat/panel-arabic           -> origin/feat/panel-arabic
+2026-12-12T14:10:27.5100855Z  * [new branch]          feat/wifi-panel-1.9.95      -> origin/feat/wifi-panel-1.9.95
+2026-12-12T14:10:27.5101695Z  * [new branch]          ferry                       -> origin/ferry
+2026-12-12T14:10:27.5102519Z  * [new branch]          fix/cortex-linux-582        -> origin/fix/cortex-linux-582
+2026-12-12T14:10:27.5103454Z  * [new branch]          fix/four-gates              -> origin/fix/four-gates
+2026-12-12T14:10:27.5104641Z  * [new branch]          fix/stamp-build-per-product-spec -> origin/fix/stamp-build-per-product-spec
+2026-12-12T14:10:27.5105528Z  * [new branch]          floor-nopaint               -> origin/floor-nopaint
+2026-12-12T14:10:27.5106452Z  * [new branch]          gate-android-icons-1        -> origin/gate-android-icons-1
+2026-12-12T14:10:27.5107271Z  * [new branch]          gate-cortex-511             -> origin/gate-cortex-511
+2026-12-12T14:10:27.5107990Z  * [new branch]          gate-cortex-512             -> origin/gate-cortex-512
+2026-12-12T14:10:27.5108728Z  * [new branch]          gate-cortex-5121-style      -> origin/gate-cortex-5121-style
+2026-12-12T14:10:27.5109439Z  * [new branch]          gate-cortex-5150-style      -> origin/gate-cortex-5150-style
+2026-12-12T14:10:27.5110023Z  * [new branch]          gate-cortex-android-5151    -> origin/gate-cortex-android-5151
+2026-12-12T14:10:27.5110963Z  * [new branch]          gate-cortex-android-516     -> origin/gate-cortex-android-516
+2026-12-12T14:10:27.5111773Z  * [new branch]          gate-cortex-android-5161    -> origin/gate-cortex-android-5161
+2026-12-12T14:10:27.5112522Z  * [new branch]          gate-cortex-android-5162    -> origin/gate-cortex-android-5162
+2026-12-12T14:10:27.5113205Z  * [new branch]          gate-cortex-desk-511        -> origin/gate-cortex-desk-511
+2026-12-12T14:10:27.5114039Z  * [new branch]          gate-cortex-desk-512        -> origin/gate-cortex-desk-512
+2026-12-12T14:10:27.5114853Z  * [new branch]          gate-cortex-desk-579        -> origin/gate-cortex-desk-579
+2026-12-12T14:10:27.5116265Z  * [new branch]          gate-eon-1100               -> origin/gate-eon-1100
+2026-12-12T14:10:27.5117028Z  * [new branch]          gate-eon-1110               -> origin/gate-eon-1110
+2026-12-12T14:10:27.5117719Z  * [new branch]          gate-eon-1111               -> origin/gate-eon-1111
+2026-12-12T14:10:27.5118728Z  * [new branch]          gate-eon-160                -> origin/gate-eon-160
+2026-12-12T14:10:27.5119500Z  * [new branch]          gate-eon-170                -> origin/gate-eon-170
+2026-12-12T14:10:27.5120342Z  * [new branch]          gate-eon-190                -> origin/gate-eon-190
+2026-12-12T14:10:27.5120998Z  * [new branch]          gate-eon-191                -> origin/gate-eon-191
+2026-12-12T14:10:27.5121729Z  * [new branch]          gate-eon-and-170            -> origin/gate-eon-and-170
+2026-12-12T14:10:27.5122439Z  * [new branch]          gate-eon-and-190            -> origin/gate-eon-and-190
+2026-12-12T14:10:27.5123158Z  * [new branch]          gate-eon-android-1100       -> origin/gate-eon-android-1100
+2026-12-12T14:10:27.5124183Z  * [new branch]          gate-eon-android-1110       -> origin/gate-eon-android-1110
+2026-12-12T14:10:27.5124990Z  * [new branch]          gate-eon-android-1120       -> origin/gate-eon-android-1120
+2026-12-12T14:10:27.5126017Z  * [new branch]          gate-eon-android-1121       -> origin/gate-eon-android-1121
+2026-12-12T14:10:27.5126782Z  * [new branch]          gate-eon-android-1122       -> origin/gate-eon-android-1122
+2026-12-12T14:10:27.5127327Z  * [new branch]          gate-eon-android-1123       -> origin/gate-eon-android-1123
+2026-12-12T14:10:27.5127897Z  * [new branch]          gate-eon-android-1123b      -> origin/gate-eon-android-1123b
+2026-12-12T14:10:27.5128470Z  * [new branch]          gate-eon-android-1125       -> origin/gate-eon-android-1125
+2026-12-12T14:10:27.5129047Z  * [new branch]          gate-eon-android-1127       -> origin/gate-eon-android-1127
+2026-12-12T14:10:27.5129583Z  * [new branch]          gate-eon-android-124        -> origin/gate-eon-android-124
+2026-12-12T14:10:27.5130165Z  * [new branch]          gate-eon-mac-190            -> origin/gate-eon-mac-190
+2026-12-12T14:10:27.5130714Z  * [new branch]          gate-forge-103              -> origin/gate-forge-103
+2026-12-12T14:10:27.5131468Z  * [new branch]          gate-forge-104              -> origin/gate-forge-104
+2026-12-12T14:10:27.5132309Z  * [new branch]          gate-forge-105              -> origin/gate-forge-105
+2026-12-12T14:10:27.5133144Z  * [new branch]          gate-forge-android-107      -> origin/gate-forge-android-107
+2026-12-12T14:10:27.5134118Z  * [new branch]          gate-forge-android-108      -> origin/gate-forge-android-108
+2026-12-12T14:10:27.5134968Z  * [new branch]          gate-forge-desk-1011        -> origin/gate-forge-desk-1011
+2026-12-12T14:10:27.5135875Z  * [new branch]          gate-forge-desk-103         -> origin/gate-forge-desk-103
+2026-12-12T14:10:27.5136942Z  * [new branch]          gate-forge-desk-105         -> origin/gate-forge-desk-105
+2026-12-12T14:10:27.5137851Z  * [new branch]          gate-forge-desk-106         -> origin/gate-forge-desk-106
+2026-12-12T14:10:27.5139044Z  * [new branch]          gate-forge-desk-107         -> origin/gate-forge-desk-107
+2026-12-12T14:10:27.5140235Z  * [new branch]          gate-forge-desk-110         -> origin/gate-forge-desk-110
+2026-12-12T14:10:27.5141797Z  * [new branch]          gate-lucid-150              -> origin/gate-lucid-150
+2026-12-12T14:10:27.5142729Z  * [new branch]          gate-lucid-151              -> origin/gate-lucid-151
+2026-12-12T14:10:27.5143664Z  * [new branch]          gate-lucid-160              -> origin/gate-lucid-160
+2026-12-12T14:10:27.5144653Z  * [new branch]          gate-lucid-android-170      -> origin/gate-lucid-android-170
+2026-12-12T14:10:27.5145417Z  * [new branch]          gate-lucid-android-180      -> origin/gate-lucid-android-180
+2026-12-12T14:10:27.5146158Z  * [new branch]          gate-lucid-android-190      -> origin/gate-lucid-android-190
+2026-12-12T14:10:27.5146725Z  * [new branch]          gate-lucid-android-191      -> origin/gate-lucid-android-191
+2026-12-12T14:10:27.5147343Z  * [new branch]          gate-lucid-android-192      -> origin/gate-lucid-android-192
+2026-12-12T14:10:27.5147885Z  * [new branch]          gate-lucid-android-193      -> origin/gate-lucid-android-193
+2026-12-12T14:10:27.5148500Z  * [new branch]          gate-lucid-desk-153         -> origin/gate-lucid-desk-153
+2026-12-12T14:10:27.5149074Z  * [new branch]          gate-lucid-desk-160         -> origin/gate-lucid-desk-160
+2026-12-12T14:10:27.5149627Z  * [new branch]          gate-lucid-desk-161         -> origin/gate-lucid-desk-161
+2026-12-12T14:10:27.5150304Z  * [new branch]          gate-lucid-desk-164         -> origin/gate-lucid-desk-164
+2026-12-12T14:10:27.5151047Z  * [new branch]          gate-lucid-desk-165         -> origin/gate-lucid-desk-165
+2026-12-12T14:10:27.5151896Z  * [new branch]          gate-lucid-desk-170         -> origin/gate-lucid-desk-170
+2026-12-12T14:10:27.5152694Z  * [new branch]          gate-lucid-desk-180         -> origin/gate-lucid-desk-180
+2026-12-12T14:10:27.5153478Z  * [new branch]          gate-lucid-mac-160          -> origin/gate-lucid-mac-160
+2026-12-12T14:10:27.5154453Z  * [new branch]          gate-lucid-v49              -> origin/gate-lucid-v49
+2026-12-12T14:10:27.5155486Z  * [new branch]          gate-lucid-v50              -> origin/gate-lucid-v50
+2026-12-12T14:10:27.5156295Z  * [new branch]          gate-lucid-v53              -> origin/gate-lucid-v53
+2026-12-12T14:10:27.5157075Z  * [new branch]          gate-lucid-v55              -> origin/gate-lucid-v55
+2026-12-12T14:10:27.5157842Z  * [new branch]          gate-lucid-v56              -> origin/gate-lucid-v56
+2026-12-12T14:10:27.5158579Z  * [new branch]          gate-lucid-v56-desktop      -> origin/gate-lucid-v56-desktop
+2026-12-12T14:10:27.5159892Z  * [new branch]          gate-lucid-v57              -> origin/gate-lucid-v57
+2026-12-12T14:10:27.5160681Z  * [new branch]          gate-lucid-v57-desktop      -> origin/gate-lucid-v57-desktop
+2026-12-12T14:10:27.5161517Z  * [new branch]          gate-lucid-v58              -> origin/gate-lucid-v58
+2026-12-12T14:10:27.5162280Z  * [new branch]          gate-lucid-v58-desktop      -> origin/gate-lucid-v58-desktop
+2026-12-12T14:10:27.5163069Z  * [new branch]          gate-pass-rows              -> origin/gate-pass-rows
+2026-12-12T14:10:27.5164101Z  * [new branch]          gate-prism-1035             -> origin/gate-prism-1035
+2026-12-12T14:10:27.5165139Z  * [new branch]          gate-prism-1040             -> origin/gate-prism-1040
+2026-12-12T14:10:27.5165943Z  * [new branch]          gate-prism-1042             -> origin/gate-prism-1042
+2026-12-12T14:10:27.5166459Z  * [new branch]          gate-prism-1043             -> origin/gate-prism-1043
+2026-12-12T14:10:27.5166988Z  * [new branch]          gate-prism-1044             -> origin/gate-prism-1044
+2026-12-12T14:10:27.5167585Z  * [new branch]          gate-prism-1045             -> origin/gate-prism-1045
+2026-12-12T14:10:27.5168093Z  * [new branch]          gate-prism-1047             -> origin/gate-prism-1047
+2026-12-12T14:10:27.5168670Z  * [new branch]          gate-prism-1048             -> origin/gate-prism-1048
+2026-12-12T14:10:27.5169164Z  * [new branch]          gate-prism-137              -> origin/gate-prism-137
+2026-12-12T14:10:27.5169931Z  * [new branch]          gate-prism-138              -> origin/gate-prism-138
+2026-12-12T14:10:27.5170751Z  * [new branch]          gate-prism-android-1051     -> origin/gate-prism-android-1051
+2026-12-12T14:10:27.5171629Z  * [new branch]          gate-prism-android-1052     -> origin/gate-prism-android-1052
+2026-12-12T14:10:27.5172419Z  * [new branch]          gate-prism-android-149      -> origin/gate-prism-android-149
+2026-12-12T14:10:27.5173131Z  * [new branch]          gate-prism-android-150      -> origin/gate-prism-android-150
+2026-12-12T14:10:27.5173993Z  * [new branch]          gate-prism-desk-1049        -> origin/gate-prism-desk-1049
+2026-12-12T14:10:27.5174584Z  * [new branch]          gate-prism-desk-1049b       -> origin/gate-prism-desk-1049b
+2026-12-12T14:10:27.5175158Z  * [new branch]          gate-prism-desk-1050        -> origin/gate-prism-desk-1050
+2026-12-12T14:10:27.5175758Z  * [new branch]          gate-prism-desk-1051        -> origin/gate-prism-desk-1051
+2026-12-12T14:10:27.5176349Z  * [new branch]          gate-prism-desk-1052        -> origin/gate-prism-desk-1052
+2026-12-12T14:10:27.5176902Z  * [new branch]          gate-prism-desk-1053        -> origin/gate-prism-desk-1053
+2026-12-12T14:10:27.5177556Z  * [new branch]          gate-prism-mac-1043         -> origin/gate-prism-mac-1043
+2026-12-12T14:10:27.5178318Z  * [new branch]          gate-read-at-ref            -> origin/gate-read-at-ref
+2026-12-12T14:10:27.5179128Z  * [new branch]          gate-sentrix-android-220    -> origin/gate-sentrix-android-220
+2026-12-12T14:10:27.5180009Z  * [new branch]          gate-sentrix-android-221    -> origin/gate-sentrix-android-221
+2026-12-12T14:10:27.5180858Z  * [new branch]          gate-sentrix-android-222    -> origin/gate-sentrix-android-222
+2026-12-12T14:10:27.5181973Z  * [new branch]          gate-sentrix-android-223    -> origin/gate-sentrix-android-223
+2026-12-12T14:10:27.5182759Z  * [new branch]          gate-sentrix-android-224    -> origin/gate-sentrix-android-224
+2026-12-12T14:10:27.5184139Z  * [new branch]          gate-sentrix-desk-213       -> origin/gate-sentrix-desk-213
+2026-12-12T14:10:27.5185039Z  * [new branch]          gate-sentrix-desk-214       -> origin/gate-sentrix-desk-214
+2026-12-12T14:10:27.5185886Z  * [new branch]          gate-sentrix-desk-215       -> origin/gate-sentrix-desk-215
+2026-12-12T14:10:27.5186656Z  * [new branch]          gate-sentrix-desk-220       -> origin/gate-sentrix-desk-220
+2026-12-12T14:10:27.5187456Z  * [new branch]          gate-sentrix-desk-221       -> origin/gate-sentrix-desk-221
+2026-12-12T14:10:27.5188266Z  * [new branch]          gate-sentrix-desk-222       -> origin/gate-sentrix-desk-222
+2026-12-12T14:10:27.5189075Z  * [new branch]          gate-sentrix-desk-223       -> origin/gate-sentrix-desk-223
+2026-12-12T14:10:27.5189896Z  * [new branch]          gate-sentrix-desk-224       -> origin/gate-sentrix-desk-224
+2026-12-12T14:10:27.5190677Z  * [new branch]          gate/empty-verdict          -> origin/gate/empty-verdict
+2026-12-12T14:10:27.5191534Z  * [new branch]          gate/lucid-1.9.99-55cf9dc5  -> origin/gate/lucid-1.9.99-55cf9dc5
+2026-12-12T14:10:27.5192649Z  * [new branch]          gate/lucid-1.9.99-814f25ec  -> origin/gate/lucid-1.9.99-814f25ec
+2026-12-12T14:10:27.5193506Z  * [new branch]          gate/lucid-1.9.99-cabe685e  -> origin/gate/lucid-1.9.99-cabe685e
+2026-12-12T14:10:27.5194351Z  * [new branch]          hyg/index-floor             -> origin/hyg/index-floor
+2026-12-12T14:10:27.5194865Z  * [new branch]          hygiene-proof               -> origin/hygiene-proof
+2026-12-12T14:10:27.5195522Z  * [new branch]          island/lucid-verify         -> origin/island/lucid-verify
+2026-12-12T14:10:27.5196106Z  * [new branch]          lang/cortex-parity-gate     -> origin/lang/cortex-parity-gate
+2026-12-12T14:10:27.5196674Z  * [new branch]          lang/gates-and-tokens       -> origin/lang/gates-and-tokens
+2026-12-12T14:10:27.5197255Z  * [new branch]          lang/gates-and-tokens-kotb  -> origin/lang/gates-and-tokens-kotb
+2026-12-12T14:10:27.5198103Z  * [new branch]          lang/lucid-name-cells       -> origin/lang/lucid-name-cells
+2026-12-12T14:10:27.5199029Z  * [new branch]          lang/lucid-name-restore-main -> origin/lang/lucid-name-restore-main
+2026-12-12T14:10:27.5199851Z  * [new branch]          lang/name-apply-guard       -> origin/lang/name-apply-guard
+2026-12-12T14:10:27.5200619Z  * [new branch]          lang/prism-permission-key   -> origin/lang/prism-permission-key
+2026-12-12T14:10:27.5201163Z  * [new branch]          lucid/folders               -> origin/lucid/folders
+2026-12-12T14:10:27.5201635Z  * [new branch]          main                        -> origin/main
+2026-12-12T14:10:27.5202176Z  * [new branch]          nur-web-src                 -> origin/nur-web-src
+2026-12-12T14:10:27.5202663Z  * [new branch]          offline-fix                 -> origin/offline-fix
+2026-12-12T14:10:27.5203226Z  * [new branch]          ops/concurrency-lever       -> origin/ops/concurrency-lever
+2026-12-12T14:10:27.5204048Z  * [new branch]          ops/evidence-line           -> origin/ops/evidence-line
+2026-12-12T14:10:27.5204585Z  * [new branch]          ops/feed-guard-router       -> origin/ops/feed-guard-router
+2026-12-12T14:10:27.5205221Z  * [new branch]          ops/public-repo-hygiene     -> origin/ops/public-repo-hygiene
+2026-12-12T14:10:27.5205738Z  * [new branch]          orion-sim                   -> origin/orion-sim
+2026-12-12T14:10:27.5206322Z  * [new branch]          prism1035-evidence-PRISM    -> origin/prism1035-evidence-PRISM
+2026-12-12T14:10:27.5206888Z  * [new branch]          prism1037-evidence-PRISM    -> origin/prism1037-evidence-PRISM
+2026-12-12T14:10:27.5207510Z  * [new branch]          prism1040-evidence-PRISM    -> origin/prism1040-evidence-PRISM
+2026-12-12T14:10:27.5208062Z  * [new branch]          prism1042-evidence-PRISM    -> origin/prism1042-evidence-PRISM
+2026-12-12T14:10:27.5208598Z  * [new branch]          prism1043-evidence-PRISM    -> origin/prism1043-evidence-PRISM
+2026-12-12T14:10:27.5209317Z  * [new branch]          prism1047-evidence-PRISM    -> origin/prism1047-evidence-PRISM
+2026-12-12T14:10:27.5209887Z  * [new branch]          prism1048-evidence-PRISM    -> origin/prism1048-evidence-PRISM
+2026-12-12T14:10:27.5210489Z  * [new branch]          prism1054-evidence-PRISM    -> origin/prism1054-evidence-PRISM
+2026-12-12T14:10:27.5211031Z  * [new branch]          quota/gate-feed-check       -> origin/quota/gate-feed-check
+2026-12-12T14:10:27.5211575Z  * [new branch]          rebuild-orion-0.5.1         -> origin/rebuild-orion-0.5.1
+2026-12-12T14:10:27.5212148Z  * [new branch]          release-eon-1.12.19         -> origin/release-eon-1.12.19
+2026-12-12T14:10:27.5212684Z  * [new branch]          release-eon-1.12.20         -> origin/release-eon-1.12.20
+2026-12-12T14:10:27.5213298Z  * [new branch]          sentrix-android-src-evidence -> origin/sentrix-android-src-evidence
+2026-12-12T14:10:27.5214103Z  * [new branch]          sentrix-hook-fixes          -> origin/sentrix-hook-fixes
+2026-12-12T14:10:27.5214689Z  * [new branch]          src-eon-desktop-1113        -> origin/src-eon-desktop-1113
+2026-12-12T14:10:27.5215265Z  * [new branch]          src-eon-desktop-1114        -> origin/src-eon-desktop-1114
+2026-12-12T14:10:27.5215795Z  * [new branch]          src-eon-desktop-1116        -> origin/src-eon-desktop-1116
+2026-12-12T14:10:27.5216356Z  * [new branch]          src-eon-desktop-1117        -> origin/src-eon-desktop-1117
+2026-12-12T14:10:27.5216856Z  * [new branch]          src-eon-desktop-1118        -> origin/src-eon-desktop-1118
+2026-12-12T14:10:27.5217491Z  * [new branch]          verify/lucid-desk-agent-windows -> origin/verify/lucid-desk-agent-windows
+2026-12-12T14:10:27.5218085Z  * [new tag]             aethon-hub-v1.8.6-1         -> aethon-hub-v1.8.6-1
+2026-12-12T14:10:27.5218569Z  * [new tag]             aethon-v1.8.6               -> aethon-v1.8.6
+2026-12-12T14:10:27.5219254Z  * [new tag]             ***-android-v2.3.0      -> ***-android-v2.3.0
+2026-12-12T14:10:27.5219887Z  * [new tag]             ***-android-v2.5.0      -> ***-android-v2.5.0
+2026-12-12T14:10:27.5220412Z  * [new tag]             ***-android-v2.6.13     -> ***-android-v2.6.13
+2026-12-12T14:10:27.5220945Z  * [new tag]             ***-android-v2.7.4      -> ***-android-v2.7.4
+2026-12-12T14:10:27.5221451Z  * [new tag]             ***-desktop-v2.3.0      -> ***-desktop-v2.3.0
+2026-12-12T14:10:27.5221961Z  * [new tag]             ***-desktop-v2.5.0      -> ***-desktop-v2.5.0
+2026-12-12T14:10:27.5222483Z  * [new tag]             ***-desktop-v2.6.13     -> ***-desktop-v2.6.13
+2026-12-12T14:10:27.5223028Z  * [new tag]             ***-desktop-v2.6.14     -> ***-desktop-v2.6.14
+2026-12-12T14:10:27.5223570Z  * [new tag]             ***-desktop-v2.6.15     -> ***-desktop-v2.6.15
+2026-12-12T14:10:27.5224336Z  * [new tag]             ***-desktop-v2.6.16     -> ***-desktop-v2.6.16
+2026-12-12T14:10:27.5224880Z  * [new tag]             ***-desktop-v2.6.17     -> ***-desktop-v2.6.17
+2026-12-12T14:10:27.5225396Z  * [new tag]             ***-desktop-v2.6.2      -> ***-desktop-v2.6.2
+2026-12-12T14:10:27.5225957Z  * [new tag]             ***-desktop-v2.6.3      -> ***-desktop-v2.6.3
+2026-12-12T14:10:27.5226444Z  * [new tag]             almahdy-android-v1.0.0      -> almahdy-android-v1.0.0
+2026-12-12T14:10:27.5226963Z  * [new tag]             almahdy-android-v1.0.1      -> almahdy-android-v1.0.1
+2026-12-12T14:10:27.5227502Z  * [new tag]             almahdy-android-v1.0.12     -> almahdy-android-v1.0.12
+2026-12-12T14:10:27.5228033Z  * [new tag]             almahdy-android-v1.0.13     -> almahdy-android-v1.0.13
+2026-12-12T14:10:27.5228542Z  * [new tag]             almahdy-android-v1.0.15     -> almahdy-android-v1.0.15
+2026-12-12T14:10:27.5229039Z  * [new tag]             almahdy-android-v1.0.16     -> almahdy-android-v1.0.16
+2026-12-12T14:10:27.5229563Z  * [new tag]             almahdy-android-v1.0.18     -> almahdy-android-v1.0.18
+2026-12-12T14:10:27.5230131Z  * [new tag]             almahdy-android-v1.0.19     -> almahdy-android-v1.0.19
+2026-12-12T14:10:27.5230686Z  * [new tag]             almahdy-android-v1.0.2      -> almahdy-android-v1.0.2
+2026-12-12T14:10:27.5231232Z  * [new tag]             almahdy-android-v1.0.20     -> almahdy-android-v1.0.20
+2026-12-12T14:10:27.5231721Z  * [new tag]             almahdy-android-v1.0.21     -> almahdy-android-v1.0.21
+2026-12-12T14:10:27.5232252Z  * [new tag]             almahdy-android-v1.0.22     -> almahdy-android-v1.0.22
+2026-12-12T14:10:27.5232780Z  * [new tag]             almahdy-android-v1.0.23     -> almahdy-android-v1.0.23
+2026-12-12T14:10:27.5233278Z  * [new tag]             almahdy-android-v1.0.3      -> almahdy-android-v1.0.3
+2026-12-12T14:10:27.5234069Z  * [new tag]             almahdy-android-v1.0.4      -> almahdy-android-v1.0.4
+2026-12-12T14:10:27.5234582Z  * [new tag]             almahdy-android-v1.0.5      -> almahdy-android-v1.0.5
+2026-12-12T14:10:27.5235126Z  * [new tag]             cortex-android-v5.15.1      -> cortex-android-v5.15.1
+2026-12-12T14:10:27.5235650Z  * [new tag]             cortex-android-v5.16.1      -> cortex-android-v5.16.1
+2026-12-12T14:10:27.5236166Z  * [new tag]             cortex-android-v5.16.11     -> cortex-android-v5.16.11
+2026-12-12T14:10:27.5236689Z  * [new tag]             cortex-android-v5.16.12     -> cortex-android-v5.16.12
+2026-12-12T14:10:27.5237366Z  * [new tag]             cortex-android-v5.16.13     -> cortex-android-v5.16.13
+2026-12-12T14:10:27.5237901Z  * [new tag]             cortex-android-v5.16.14     -> cortex-android-v5.16.14
+2026-12-12T14:10:27.5238373Z  * [new tag]             cortex-android-v5.16.15     -> cortex-android-v5.16.15
+2026-12-12T14:10:27.5238885Z  * [new tag]             cortex-android-v5.16.16     -> cortex-android-v5.16.16
+2026-12-12T14:10:27.5239419Z  * [new tag]             cortex-android-v5.16.17     -> cortex-android-v5.16.17
+2026-12-12T14:10:27.5239911Z  * [new tag]             cortex-android-v5.16.18     -> cortex-android-v5.16.18
+2026-12-12T14:10:27.5240425Z  * [new tag]             cortex-android-v5.16.19     -> cortex-android-v5.16.19
+2026-12-12T14:10:27.5240987Z  * [new tag]             cortex-android-v5.16.2      -> cortex-android-v5.16.2
+2026-12-12T14:10:27.5241485Z  * [new tag]             cortex-android-v5.16.20     -> cortex-android-v5.16.20
+2026-12-12T14:10:27.5242010Z  * [new tag]             cortex-android-v5.16.24     -> cortex-android-v5.16.24
+2026-12-12T14:10:27.5242520Z  * [new tag]             cortex-android-v5.16.3      -> cortex-android-v5.16.3
+2026-12-12T14:10:27.5243037Z  * [new tag]             cortex-android-v5.16.4      -> cortex-android-v5.16.4
+2026-12-12T14:10:27.5243532Z  * [new tag]             cortex-android-v5.16.5      -> cortex-android-v5.16.5
+2026-12-12T14:10:27.5244296Z  * [new tag]             cortex-android-v5.16.6      -> cortex-android-v5.16.6
+2026-12-12T14:10:27.5244821Z  * [new tag]             cortex-apk-5.16.14          -> cortex-apk-5.16.14
+2026-12-12T14:10:27.5245318Z  * [new tag]             cortex-deploy-0e8a4b6       -> cortex-deploy-0e8a4b6
+2026-12-12T14:10:27.5245831Z  * [new tag]             cortex-deploy-50271be       -> cortex-deploy-50271be
+2026-12-12T14:10:27.5246346Z  * [new tag]             cortex-desktop-v5.78.0      -> cortex-desktop-v5.78.0
+2026-12-12T14:10:27.5246849Z  * [new tag]             cortex-desktop-v5.79.0      -> cortex-desktop-v5.79.0
+2026-12-12T14:10:27.5247375Z  * [new tag]             cortex-desktop-v5.80.0      -> cortex-desktop-v5.80.0
+2026-12-12T14:10:27.5247856Z  * [new tag]             cortex-desktop-v5.81.0      -> cortex-desktop-v5.81.0
+2026-12-12T14:10:27.5248370Z  * [new tag]             cortex-desktop-v5.82.0      -> cortex-desktop-v5.82.0
+2026-12-12T14:10:27.5248885Z  * [new tag]             cortex-desktop-v5.83.0      -> cortex-desktop-v5.83.0
+2026-12-12T14:10:27.5249391Z  * [new tag]             cortex-desktop-v5.84.0      -> cortex-desktop-v5.84.0
+2026-12-12T14:10:27.5249922Z  * [new tag]             cortex-desktop-v5.84.0-r14  -> cortex-desktop-v5.84.0-r14
+2026-12-12T14:10:27.5250445Z  * [new tag]             cortex-desktop-v5.84.0-r15  -> cortex-desktop-v5.84.0-r15
+2026-12-12T14:10:27.5251051Z  * [new tag]             cortex-desktop-v5.85.0      -> cortex-desktop-v5.85.0
+2026-12-12T14:10:27.5251580Z  * [new tag]             cortex-desktop-v5.85.0-r20  -> cortex-desktop-v5.85.0-r20
+2026-12-12T14:10:27.5252118Z  * [new tag]             cortex-desktop-v5.85.0-r21  -> cortex-desktop-v5.85.0-r21
+2026-12-12T14:10:27.5252632Z  * [new tag]             cortex-desktop-v5.86.0-r23  -> cortex-desktop-v5.86.0-r23
+2026-12-12T14:10:27.5253127Z  * [new tag]             cortex-desktop-v5.87.0      -> cortex-desktop-v5.87.0
+2026-12-12T14:10:27.5253893Z  * [new tag]             cortex-desktop-v5.87.0-r24  -> cortex-desktop-v5.87.0-r24
+2026-12-12T14:10:27.5254439Z  * [new tag]             cortex-desktop-v5.87.1      -> cortex-desktop-v5.87.1
+2026-12-12T14:10:27.5254979Z  * [new tag]             cortex-desktop-v5.87.1-r29  -> cortex-desktop-v5.87.1-r29
+2026-12-12T14:10:27.5255497Z  * [new tag]             cortex-desktop-v5.87.1-r35  -> cortex-desktop-v5.87.1-r35
+2026-12-12T14:10:27.5256018Z  * [new tag]             cortex-full-android-v5.16.16 -> cortex-full-android-v5.16.16
+2026-12-12T14:10:27.5256642Z  * [new tag]             cortex-full-android-v5.16.5 -> cortex-full-android-v5.16.5
+2026-12-12T14:10:27.5257158Z  * [new tag]             cortex-payload-v21442cd     -> cortex-payload-v21442cd
+2026-12-12T14:10:27.5257694Z  * [new tag]             cortex-payload-v3162aca     -> cortex-payload-v3162aca
+2026-12-12T14:10:27.5258195Z  * [new tag]             cortex-payload-v36eb794     -> cortex-payload-v36eb794
+2026-12-12T14:10:27.5258755Z  * [new tag]             cortex-payload-v49dde92     -> cortex-payload-v49dde92
+2026-12-12T14:10:27.5259242Z  * [new tag]             cortex-payload-v55ffa52     -> cortex-payload-v55ffa52
+2026-12-12T14:10:27.5259737Z  * [new tag]             cortex-payload-vaff0c99     -> cortex-payload-vaff0c99
+2026-12-12T14:10:27.5260279Z  * [new tag]             eon-android-v1.1.0          -> eon-android-v1.1.0
+2026-12-12T14:10:27.5260755Z  * [new tag]             eon-android-v1.10.0         -> eon-android-v1.10.0
+2026-12-12T14:10:27.5261369Z  * [new tag]             eon-android-v1.11.0         -> eon-android-v1.11.0
+2026-12-12T14:10:27.5261840Z  * [new tag]             eon-android-v1.12.0         -> eon-android-v1.12.0
+2026-12-12T14:10:27.5262306Z  * [new tag]             eon-android-v1.12.1         -> eon-android-v1.12.1
+2026-12-12T14:10:27.5263068Z  * [new tag]             eon-android-v1.12.10        -> eon-android-v1.12.10
+2026-12-12T14:10:27.5263661Z  * [new tag]             eon-android-v1.12.11        -> eon-android-v1.12.11
+2026-12-12T14:10:27.5264721Z  * [new tag]             eon-android-v1.12.12        -> eon-android-v1.12.12
+2026-12-12T14:10:27.5265355Z  * [new tag]             eon-android-v1.12.13        -> eon-android-v1.12.13
+2026-12-12T14:10:27.5266047Z  * [new tag]             eon-android-v1.12.14        -> eon-android-v1.12.14
+2026-12-12T14:10:27.5266766Z  * [new tag]             eon-android-v1.12.15        -> eon-android-v1.12.15
+2026-12-12T14:10:27.5267459Z  * [new tag]             eon-android-v1.12.16        -> eon-android-v1.12.16
+2026-12-12T14:10:27.5268164Z  * [new tag]             eon-android-v1.12.17        -> eon-android-v1.12.17
+2026-12-12T14:10:27.5268686Z  * [new tag]             eon-android-v1.12.2         -> eon-android-v1.12.2
+2026-12-12T14:10:27.5269342Z  * [new tag]             eon-android-v1.12.21        -> eon-android-v1.12.21
+2026-12-12T14:10:27.5270055Z  * [new tag]             eon-android-v1.12.4         -> eon-android-v1.12.4
+2026-12-12T14:10:27.5270741Z  * [new tag]             eon-android-v1.12.5         -> eon-android-v1.12.5
+2026-12-12T14:10:27.5271447Z  * [new tag]             eon-android-v1.12.7         -> eon-android-v1.12.7
+2026-12-12T14:10:27.5272100Z  * [new tag]             eon-android-v1.12.8         -> eon-android-v1.12.8
+2026-12-12T14:10:27.5272644Z  * [new tag]             eon-android-v1.12.9         -> eon-android-v1.12.9
+2026-12-12T14:10:27.5273311Z  * [new tag]             eon-android-v1.6.0          -> eon-android-v1.6.0
+2026-12-12T14:10:27.5274232Z  * [new tag]             eon-android-v1.7.0          -> eon-android-v1.7.0
+2026-12-12T14:10:27.5274785Z  * [new tag]             eon-android-v1.9.0          -> eon-android-v1.9.0
+2026-12-12T14:10:27.5275403Z  * [new tag]             eon-desktop-v1.1.0          -> eon-desktop-v1.1.0
+2026-12-12T14:10:27.5276134Z  * [new tag]             eon-desktop-v1.1.1          -> eon-desktop-v1.1.1
+2026-12-12T14:10:27.5276822Z  * [new tag]             eon-desktop-v1.10.0         -> eon-desktop-v1.10.0
+2026-12-12T14:10:27.5277502Z  * [new tag]             eon-desktop-v1.11.0         -> eon-desktop-v1.11.0
+2026-12-12T14:10:27.5278069Z  * [new tag]             eon-desktop-v1.11.1         -> eon-desktop-v1.11.1
+2026-12-12T14:10:27.5278601Z  * [new tag]             eon-desktop-v1.11.3         -> eon-desktop-v1.11.3
+2026-12-12T14:10:27.5279195Z  * [new tag]             eon-desktop-v1.11.4         -> eon-desktop-v1.11.4
+2026-12-12T14:10:27.5279891Z  * [new tag]             eon-desktop-v1.11.6         -> eon-desktop-v1.11.6
+2026-12-12T14:10:27.5280575Z  * [new tag]             eon-desktop-v1.11.8         -> eon-desktop-v1.11.8
+2026-12-12T14:10:27.5281140Z  * [new tag]             eon-desktop-v1.11.9         -> eon-desktop-v1.11.9
+2026-12-12T14:10:27.5282367Z  * [new tag]             eon-desktop-v1.12.10        -> eon-desktop-v1.12.10
+2026-12-12T14:10:27.5283050Z  * [new tag]             eon-desktop-v1.12.11        -> eon-desktop-v1.12.11
+2026-12-12T14:10:27.5283845Z  * [new tag]             eon-desktop-v1.12.12        -> eon-desktop-v1.12.12
+2026-12-12T14:10:27.5284396Z  * [new tag]             eon-desktop-v1.12.13        -> eon-desktop-v1.12.13
+2026-12-12T14:10:27.5285129Z  * [new tag]             eon-desktop-v1.12.14        -> eon-desktop-v1.12.14
+2026-12-12T14:10:27.5285790Z  * [new tag]             eon-desktop-v1.12.16        -> eon-desktop-v1.12.16
+2026-12-12T14:10:27.5286363Z  * [new tag]             eon-desktop-v1.12.17        -> eon-desktop-v1.12.17
+2026-12-12T14:10:27.5286985Z  * [new tag]             eon-desktop-v1.12.18        -> eon-desktop-v1.12.18
+2026-12-12T14:10:27.5287655Z  * [new tag]             eon-desktop-v1.12.19        -> eon-desktop-v1.12.19
+2026-12-12T14:10:27.5288273Z  * [new tag]             eon-desktop-v1.12.20        -> eon-desktop-v1.12.20
+2026-12-12T14:10:27.5288946Z  * [new tag]             eon-desktop-v1.12.21        -> eon-desktop-v1.12.21
+2026-12-12T14:10:27.5289525Z  * [new tag]             eon-desktop-v1.12.7         -> eon-desktop-v1.12.7
+2026-12-12T14:10:27.5290157Z  * [new tag]             eon-desktop-v1.12.8         -> eon-desktop-v1.12.8
+2026-12-12T14:10:27.5290805Z  * [new tag]             eon-desktop-v1.12.9         -> eon-desktop-v1.12.9
+2026-12-12T14:10:27.5291550Z  * [new tag]             eon-desktop-v1.4.0          -> eon-desktop-v1.4.0
+2026-12-12T14:10:27.5292212Z  * [new tag]             eon-desktop-v1.6.0          -> eon-desktop-v1.6.0
+2026-12-12T14:10:27.5292899Z  * [new tag]             eon-desktop-v1.7.0          -> eon-desktop-v1.7.0
+2026-12-12T14:10:27.5293444Z  * [new tag]             eon-desktop-v1.9.0          -> eon-desktop-v1.9.0
+2026-12-12T14:10:27.5294280Z  * [new tag]             eon-desktop-v1.9.1          -> eon-desktop-v1.9.1
+2026-12-12T14:10:27.5294821Z  * [new tag]             eon-desktop-v1.9.2          -> eon-desktop-v1.9.2
+2026-12-12T14:10:27.5295298Z  * [new tag]             eon-desktop-v1.9.3          -> eon-desktop-v1.9.3
+2026-12-12T14:10:27.5296005Z  * [new tag]             eon-mac-v1.10.0             -> eon-mac-v1.10.0
+2026-12-12T14:10:27.5296649Z  * [new tag]             eon-mac-v1.11.0             -> eon-mac-v1.11.0
+2026-12-12T14:10:27.5297331Z  * [new tag]             eon-mac-v1.11.1             -> eon-mac-v1.11.1
+2026-12-12T14:10:27.5297807Z  * [new tag]             eon-mac-v1.11.4             -> eon-mac-v1.11.4
+2026-12-12T14:10:27.5298453Z  * [new tag]             eon-mac-v1.11.6             -> eon-mac-v1.11.6
+2026-12-12T14:10:27.5299076Z  * [new tag]             eon-mac-v1.11.7             -> eon-mac-v1.11.7
+2026-12-12T14:10:27.5299805Z  * [new tag]             eon-mac-v1.11.8             -> eon-mac-v1.11.8
+2026-12-12T14:10:27.5300514Z  * [new tag]             eon-mac-v1.9.0              -> eon-mac-v1.9.0
+2026-12-12T14:10:27.5300986Z  * [new tag]             eon-mac-v1.9.3              -> eon-mac-v1.9.3
+2026-12-12T14:10:27.5301654Z  * [new tag]             eon-v1.0                    -> eon-v1.0
+2026-12-12T14:10:27.5302304Z  * [new tag]             eon-v1.0.0                  -> eon-v1.0.0
+2026-12-12T14:10:27.5302778Z  * [new tag]             eon-web-v1.12.11            -> eon-web-v1.12.11
+2026-12-12T14:10:27.5303278Z  * [new tag]             eon-web-v1.12.20            -> eon-web-v1.12.20
+2026-12-12T14:10:27.5304179Z  * [new tag]             eon-web-v211c60c-s2acb5bf   -> eon-web-v211c60c-s2acb5bf
+2026-12-12T14:10:27.5304733Z  * [new tag]             eon-web-v9136329-s2acb5bf   -> eon-web-v9136329-s2acb5bf
+2026-12-12T14:10:27.5305282Z  * [new tag]             eon-web-vd4f9bf4-s2acb5bf   -> eon-web-vd4f9bf4-s2acb5bf
+2026-12-12T14:10:27.5305877Z  * [new tag]             ferry-v0.1.1                -> ferry-v0.1.1
+2026-12-12T14:10:27.5306365Z  * [new tag]             ferry-v29ed374              -> ferry-v29ed374
+2026-12-12T14:10:27.5306808Z  * [new tag]             ferry-v3ef9d64              -> ferry-v3ef9d64
+2026-12-12T14:10:27.5307286Z  * [new tag]             ferry-v95474c9              -> ferry-v95474c9
+2026-12-12T14:10:27.5307746Z  * [new tag]             ferry-va456465              -> ferry-va456465
+2026-12-12T14:10:27.5308247Z  * [new tag]             forge-android-v1.0.10       -> forge-android-v1.0.10
+2026-12-12T14:10:27.5308765Z  * [new tag]             forge-android-v1.0.11       -> forge-android-v1.0.11
+2026-12-12T14:10:27.5309254Z  * [new tag]             forge-android-v1.0.12       -> forge-android-v1.0.12
+2026-12-12T14:10:27.5309950Z  * [new tag]             forge-android-v1.0.13       -> forge-android-v1.0.13
+2026-12-12T14:10:27.5310471Z  * [new tag]             forge-android-v1.0.27       -> forge-android-v1.0.27
+2026-12-12T14:10:27.5311028Z  * [new tag]             forge-android-v1.0.28       -> forge-android-v1.0.28
+2026-12-12T14:10:27.5311521Z  * [new tag]             forge-android-v1.0.29       -> forge-android-v1.0.29
+2026-12-12T14:10:27.5312044Z  * [new tag]             forge-android-v1.0.30       -> forge-android-v1.0.30
+2026-12-12T14:10:27.5312520Z  * [new tag]             forge-android-v1.0.31       -> forge-android-v1.0.31
+2026-12-12T14:10:27.5313037Z  * [new tag]             forge-android-v1.0.34       -> forge-android-v1.0.34
+2026-12-12T14:10:27.5313515Z  * [new tag]             forge-android-v1.0.35       -> forge-android-v1.0.35
+2026-12-12T14:10:27.5314261Z  * [new tag]             forge-android-v1.0.37       -> forge-android-v1.0.37
+2026-12-12T14:10:27.5314781Z  * [new tag]             forge-android-v1.0.38       -> forge-android-v1.0.38
+2026-12-12T14:10:27.5315262Z  * [new tag]             forge-android-v1.0.9        -> forge-android-v1.0.9
+2026-12-12T14:10:27.5315785Z  * [new tag]             forge-desktop-v1.0.0        -> forge-desktop-v1.0.0
+2026-12-12T14:10:27.5316268Z  * [new tag]             forge-desktop-v1.0.1        -> forge-desktop-v1.0.1
+2026-12-12T14:10:27.5317017Z  * [new tag]             forge-desktop-v1.0.10       -> forge-desktop-v1.0.10
+2026-12-12T14:10:27.5317509Z  * [new tag]             forge-desktop-v1.0.11       -> forge-desktop-v1.0.11
+2026-12-12T14:10:27.5318027Z  * [new tag]             forge-desktop-v1.0.12       -> forge-desktop-v1.0.12
+2026-12-12T14:10:27.5318510Z  * [new tag]             forge-desktop-v1.0.13       -> forge-desktop-v1.0.13
+2026-12-12T14:10:27.5318988Z  * [new tag]             forge-desktop-v1.0.14       -> forge-desktop-v1.0.14
+2026-12-12T14:10:27.5319536Z  * [new tag]             forge-desktop-v1.0.15       -> forge-desktop-v1.0.15
+2026-12-12T14:10:27.5320009Z  * [new tag]             forge-desktop-v1.0.16       -> forge-desktop-v1.0.16
+2026-12-12T14:10:27.5320529Z  * [new tag]             forge-desktop-v1.0.17       -> forge-desktop-v1.0.17
+2026-12-12T14:10:27.5321075Z  * [new tag]             forge-desktop-v1.0.18       -> forge-desktop-v1.0.18
+2026-12-12T14:10:27.5321552Z  * [new tag]             forge-desktop-v1.0.19       -> forge-desktop-v1.0.19
+2026-12-12T14:10:27.5322085Z  * [new tag]             forge-desktop-v1.0.2        -> forge-desktop-v1.0.2
+2026-12-12T14:10:27.5322917Z  * [new tag]             forge-desktop-v1.0.24       -> forge-desktop-v1.0.24
+2026-12-12T14:10:27.5323425Z  * [new tag]             forge-desktop-v1.0.26       -> forge-desktop-v1.0.26
+2026-12-12T14:10:27.5324156Z  * [new tag]             forge-desktop-v1.0.27       -> forge-desktop-v1.0.27
+2026-12-12T14:10:27.5324682Z  * [new tag]             forge-desktop-v1.0.28       -> forge-desktop-v1.0.28
+2026-12-12T14:10:27.5325196Z  * [new tag]             forge-desktop-v1.0.3        -> forge-desktop-v1.0.3
+2026-12-12T14:10:27.5325658Z  * [new tag]             forge-desktop-v1.0.30       -> forge-desktop-v1.0.30
+2026-12-12T14:10:27.5326186Z  * [new tag]             forge-desktop-v1.0.31       -> forge-desktop-v1.0.31
+2026-12-12T14:10:27.5326698Z  * [new tag]             forge-desktop-v1.0.32       -> forge-desktop-v1.0.32
+2026-12-12T14:10:27.5327184Z  * [new tag]             forge-desktop-v1.0.34       -> forge-desktop-v1.0.34
+2026-12-12T14:10:27.5327685Z  * [new tag]             forge-desktop-v1.0.35       -> forge-desktop-v1.0.35
+2026-12-12T14:10:27.5328163Z  * [new tag]             forge-desktop-v1.0.37       -> forge-desktop-v1.0.37
+2026-12-12T14:10:27.5328675Z  * [new tag]             forge-desktop-v1.0.38       -> forge-desktop-v1.0.38
+2026-12-12T14:10:27.5329159Z  * [new tag]             forge-desktop-v1.0.4        -> forge-desktop-v1.0.4
+2026-12-12T14:10:27.5329692Z  * [new tag]             forge-desktop-v1.0.5        -> forge-desktop-v1.0.5
+2026-12-12T14:10:27.5330388Z  * [new tag]             forge-desktop-v1.0.6        -> forge-desktop-v1.0.6
+2026-12-12T14:10:27.5330876Z  * [new tag]             forge-desktop-v1.0.7        -> forge-desktop-v1.0.7
+2026-12-12T14:10:27.5331467Z  * [new tag]             forge-desktop-v1.0.8        -> forge-desktop-v1.0.8
+2026-12-12T14:10:27.5331937Z  * [new tag]             forge-desktop-v1.0.9        -> forge-desktop-v1.0.9
+2026-12-12T14:10:27.5332440Z  * [new tag]             forge-mac-v1.0.10           -> forge-mac-v1.0.10
+2026-12-12T14:10:27.5332882Z  * [new tag]             forge-mac-v1.0.11           -> forge-mac-v1.0.11
+2026-12-12T14:10:27.5333360Z  * [new tag]             forge-mac-v1.0.16           -> forge-mac-v1.0.16
+2026-12-12T14:10:27.5334138Z  * [new tag]             forge-mac-v1.0.17           -> forge-mac-v1.0.17
+2026-12-12T14:10:27.5334640Z  * [new tag]             forge-mac-v1.0.18           -> forge-mac-v1.0.18
+2026-12-12T14:10:27.5335129Z  * [new tag]             forge-mac-v1.0.39           -> forge-mac-v1.0.39
+2026-12-12T14:10:27.5335591Z  * [new tag]             forge-mac-v1.0.4            -> forge-mac-v1.0.4
+2026-12-12T14:10:27.5336084Z  * [new tag]             forge-mac-v1.0.9            -> forge-mac-v1.0.9
+2026-12-12T14:10:27.5336575Z  * [new tag]             forge-payload-v1            -> forge-payload-v1
+2026-12-12T14:10:27.5337076Z  * [new tag]             forge-payload-v1.0.28       -> forge-payload-v1.0.28
+2026-12-12T14:10:27.5337583Z  * [new tag]             forge-payload-v1.0.29       -> forge-payload-v1.0.29
+2026-12-12T14:10:27.5338077Z  * [new tag]             forge-payload-v1.0.30       -> forge-payload-v1.0.30
+2026-12-12T14:10:27.5338573Z  * [new tag]             forge-payload-v1.0.31       -> forge-payload-v1.0.31
+2026-12-12T14:10:27.5339086Z  * [new tag]             forge-payload-v1.0.32       -> forge-payload-v1.0.32
+2026-12-12T14:10:27.5339570Z  * [new tag]             forge-payload-v1.0.33       -> forge-payload-v1.0.33
+2026-12-12T14:10:27.5340061Z  * [new tag]             forge-payload-v1.0.34       -> forge-payload-v1.0.34
+2026-12-12T14:10:27.5340588Z  * [new tag]             forge-payload-v1.0.35       -> forge-payload-v1.0.35
+2026-12-12T14:10:27.5341059Z  * [new tag]             forge-payload-v1.0.36       -> forge-payload-v1.0.36
+2026-12-12T14:10:27.5341719Z  * [new tag]             forge-payload-v1.0.37       -> forge-payload-v1.0.37
+2026-12-12T14:10:27.5342193Z  * [new tag]             forge-payload-v1.0.38       -> forge-payload-v1.0.38
+2026-12-12T14:10:27.5342722Z  * [new tag]             forge-payload-v1.0.39       -> forge-payload-v1.0.39
+2026-12-12T14:10:27.5343220Z  * [new tag]             forge-payload-vab8b440      -> forge-payload-vab8b440
+2026-12-12T14:10:27.5343891Z  * [new tag]             forge-payload-vab8b440-aa674720 -> forge-payload-vab8b440-aa674720
+2026-12-12T14:10:27.5344595Z  * [new tag]             forge-v1.0.0                -> forge-v1.0.0
+2026-12-12T14:10:27.5345043Z  * [new tag]             forge-v1.0.1                -> forge-v1.0.1
+2026-12-12T14:10:27.5345544Z  * [new tag]             forge-v1.0.2                -> forge-v1.0.2
+2026-12-12T14:10:27.5345977Z  * [new tag]             forge-v1.0.3                -> forge-v1.0.3
+2026-12-12T14:10:27.5346447Z  * [new tag]             forge-v1.0.4                -> forge-v1.0.4
+2026-12-12T14:10:27.5346899Z  * [new tag]             forge-v1.0.5                -> forge-v1.0.5
+2026-12-12T14:10:27.5347327Z  * [new tag]             forge-v1.0.6                -> forge-v1.0.6
+2026-12-12T14:10:27.5347827Z  * [new tag]             forge-v1.0.7                -> forge-v1.0.7
+2026-12-12T14:10:27.5348256Z  * [new tag]             forge-v1.0.8                -> forge-v1.0.8
+2026-12-12T14:10:27.5348748Z  * [new tag]             forge-web-v1964d28          -> forge-web-v1964d28
+2026-12-12T14:10:27.5349228Z  * [new tag]             forge-web-v242b36f          -> forge-web-v242b36f
+2026-12-12T14:10:27.5349697Z  * [new tag]             forge-web-vab8b440          -> forge-web-vab8b440
+2026-12-12T14:10:27.5350216Z  * [new tag]             forge-web-vf17b3cd          -> forge-web-vf17b3cd
+2026-12-12T14:10:27.5350717Z  * [new tag]             ident-android-store-v2.2.16 -> ident-android-store-v2.2.16
+2026-12-12T14:10:27.5351290Z  * [new tag]             ident-android-store-v2.2.18 -> ident-android-store-v2.2.18
+2026-12-12T14:10:27.5351897Z  * [new tag]             ident-android-store-v2.2.20 -> ident-android-store-v2.2.20
+2026-12-12T14:10:27.5352417Z  * [new tag]             ident-android-store-v2.2.22 -> ident-android-store-v2.2.22
+2026-12-12T14:10:27.5352970Z  * [new tag]             ident-android-store-v2.2.24 -> ident-android-store-v2.2.24
+2026-12-12T14:10:27.5353472Z  * [new tag]             ident-android-store-v2.2.26 -> ident-android-store-v2.2.26
+2026-12-12T14:10:27.5354133Z  * [new tag]             ident-android-store-v2.2.28 -> ident-android-store-v2.2.28
+2026-12-12T14:10:27.5354687Z  * [new tag]             ident-android-store-v2.2.30 -> ident-android-store-v2.2.30
+2026-12-12T14:10:27.5355216Z  * [new tag]             ident-android-store-v2.2.32 -> ident-android-store-v2.2.32
+2026-12-12T14:10:27.5355746Z  * [new tag]             ident-android-v2.2.13       -> ident-android-v2.2.13
+2026-12-12T14:10:27.5356472Z  * [new tag]             ident-android-v2.2.17       -> ident-android-v2.2.17
+2026-12-12T14:10:27.5357033Z  * [new tag]             ident-android-v2.2.19       -> ident-android-v2.2.19
+2026-12-12T14:10:27.5357499Z  * [new tag]             ident-android-v2.2.21       -> ident-android-v2.2.21
+2026-12-12T14:10:27.5358027Z  * [new tag]             ident-android-v2.2.23       -> ident-android-v2.2.23
+2026-12-12T14:10:27.5358499Z  * [new tag]             ident-android-v2.2.24       -> ident-android-v2.2.24
+2026-12-12T14:10:27.5358989Z  * [new tag]             ident-android-v2.2.25       -> ident-android-v2.2.25
+2026-12-12T14:10:27.5359507Z  * [new tag]             ident-android-v2.2.27       -> ident-android-v2.2.27
+2026-12-12T14:10:27.5359982Z  * [new tag]             ident-android-v2.2.29       -> ident-android-v2.2.29
+2026-12-12T14:10:27.5360491Z  * [new tag]             ident-android-v2.2.31       -> ident-android-v2.2.31
+2026-12-12T14:10:27.5360948Z  * [new tag]             ident-android-v2.2.33       -> ident-android-v2.2.33
+2026-12-12T14:10:27.5361521Z  * [new tag]             ident-mac-v2.2.31           -> ident-mac-v2.2.31
+2026-12-12T14:10:27.5362013Z  * [new tag]             ident-mac-v2.2.32           -> ident-mac-v2.2.32
+2026-12-12T14:10:27.5362480Z  * [new tag]             ident-v2.2.13               -> ident-v2.2.13
+2026-12-12T14:10:27.5362948Z  * [new tag]             ident-v2.2.24               -> ident-v2.2.24
+2026-12-12T14:10:27.5363380Z  * [new tag]             ident-v2.2.32               -> ident-v2.2.32
+2026-12-12T14:10:27.5364179Z  * [new tag]             lucid-android-payload-v63   -> lucid-android-payload-v63
+2026-12-12T14:10:27.5364753Z  * [new tag]             lucid-android-payload-v64   -> lucid-android-payload-v64
+2026-12-12T14:10:27.5365292Z  * [new tag]             lucid-android-payload-v65   -> lucid-android-payload-v65
+2026-12-12T14:10:27.5365832Z  * [new tag]             lucid-android-payload-v67   -> lucid-android-payload-v67
+2026-12-12T14:10:27.5366377Z  * [new tag]             lucid-android-payload-v70   -> lucid-android-payload-v70
+2026-12-12T14:10:27.5366891Z  * [new tag]             lucid-android-payload-v71   -> lucid-android-payload-v71
+2026-12-12T14:10:27.5367426Z  * [new tag]             lucid-android-payload-v72   -> lucid-android-payload-v72
+2026-12-12T14:10:27.5367924Z  * [new tag]             lucid-android-v1.10.0       -> lucid-android-v1.10.0
+2026-12-12T14:10:27.5368418Z  * [new tag]             lucid-android-v1.10.1       -> lucid-android-v1.10.1
+2026-12-12T14:10:27.5368951Z  * [new tag]             lucid-android-v1.10.10      -> lucid-android-v1.10.10
+2026-12-12T14:10:27.5369442Z  * [new tag]             lucid-android-v1.10.12      -> lucid-android-v1.10.12
+2026-12-12T14:10:27.5369976Z  * [new tag]             lucid-android-v1.10.18      -> lucid-android-v1.10.18
+2026-12-12T14:10:27.5370454Z  * [new tag]             lucid-android-v1.10.19      -> lucid-android-v1.10.19
+2026-12-12T14:10:27.5370988Z  * [new tag]             lucid-android-v1.10.2       -> lucid-android-v1.10.2
+2026-12-12T14:10:27.5371480Z  * [new tag]             lucid-android-v1.10.21      -> lucid-android-v1.10.21
+2026-12-12T14:10:27.5372037Z  * [new tag]             lucid-android-v1.10.22      -> lucid-android-v1.10.22
+2026-12-12T14:10:27.5372538Z  * [new tag]             lucid-android-v1.10.3       -> lucid-android-v1.10.3
+2026-12-12T14:10:27.5373011Z  * [new tag]             lucid-android-v1.10.4       -> lucid-android-v1.10.4
+2026-12-12T14:10:27.5373542Z  * [new tag]             lucid-android-v1.10.5       -> lucid-android-v1.10.5
+2026-12-12T14:10:27.5374381Z  * [new tag]             lucid-android-v1.10.6       -> lucid-android-v1.10.6
+2026-12-12T14:10:27.5374922Z  * [new tag]             lucid-android-v1.10.7       -> lucid-android-v1.10.7
+2026-12-12T14:10:27.5375393Z  * [new tag]             lucid-android-v1.10.8       -> lucid-android-v1.10.8
+2026-12-12T14:10:27.5375881Z  * [new tag]             lucid-android-v1.3.0        -> lucid-android-v1.3.0
+2026-12-12T14:10:27.5376418Z  * [new tag]             lucid-android-v1.4.0        -> lucid-android-v1.4.0
+2026-12-12T14:10:27.5376907Z  * [new tag]             lucid-android-v1.4.1        -> lucid-android-v1.4.1
+2026-12-12T14:10:27.5377418Z  * [new tag]             lucid-android-v1.5.0        -> lucid-android-v1.5.0
+2026-12-12T14:10:27.5377905Z  * [new tag]             lucid-android-v1.5.1        -> lucid-android-v1.5.1
+2026-12-12T14:10:27.5378375Z  * [new tag]             lucid-android-v1.6.0        -> lucid-android-v1.6.0
+2026-12-12T14:10:27.5378880Z  * [new tag]             lucid-android-v1.7.0        -> lucid-android-v1.7.0
+2026-12-12T14:10:27.5379327Z  * [new tag]             lucid-android-v1.8.0        -> lucid-android-v1.8.0
+2026-12-12T14:10:27.5379852Z  * [new tag]             lucid-android-v1.9.1        -> lucid-android-v1.9.1
+2026-12-12T14:10:27.5380344Z  * [new tag]             lucid-android-v1.9.10       -> lucid-android-v1.9.10
+2026-12-12T14:10:27.5380869Z  * [new tag]             lucid-android-v1.9.11       -> lucid-android-v1.9.11
+2026-12-12T14:10:27.5381344Z  * [new tag]             lucid-android-v1.9.12       -> lucid-android-v1.9.12
+2026-12-12T14:10:27.5382254Z  * [new tag]             lucid-android-v1.9.2        -> lucid-android-v1.9.2
+2026-12-12T14:10:27.5382802Z  * [new tag]             lucid-android-v1.9.21       -> lucid-android-v1.9.21
+2026-12-12T14:10:27.5383256Z  * [new tag]             lucid-android-v1.9.3        -> lucid-android-v1.9.3
+2026-12-12T14:10:27.5383858Z  * [new tag]             lucid-android-v1.9.33       -> lucid-android-v1.9.33
+2026-12-12T14:10:27.5384358Z  * [new tag]             lucid-android-v1.9.35       -> lucid-android-v1.9.35
+2026-12-12T14:10:27.5384847Z  * [new tag]             lucid-android-v1.9.36       -> lucid-android-v1.9.36
+2026-12-12T14:10:27.5385414Z  * [new tag]             lucid-android-v1.9.37       -> lucid-android-v1.9.37
+2026-12-12T14:10:27.5386113Z  * [new tag]             lucid-android-v1.9.38       -> lucid-android-v1.9.38
+2026-12-12T14:10:27.5386728Z  * [new tag]             lucid-android-v1.9.39       -> lucid-android-v1.9.39
+2026-12-12T14:10:27.5387201Z  * [new tag]             lucid-android-v1.9.4        -> lucid-android-v1.9.4
+2026-12-12T14:10:27.5387722Z  * [new tag]             lucid-android-v1.9.40       -> lucid-android-v1.9.40
+2026-12-12T14:10:27.5388235Z  * [new tag]             lucid-android-v1.9.41       -> lucid-android-v1.9.41
+2026-12-12T14:10:27.5388723Z  * [new tag]             lucid-android-v1.9.42       -> lucid-android-v1.9.42
+2026-12-12T14:10:27.5389214Z  * [new tag]             lucid-android-v1.9.43       -> lucid-android-v1.9.43
+2026-12-12T14:10:27.5389692Z  * [new tag]             lucid-android-v1.9.44       -> lucid-android-v1.9.44
+2026-12-12T14:10:27.5390192Z  * [new tag]             lucid-android-v1.9.45       -> lucid-android-v1.9.45
+2026-12-12T14:10:27.5390685Z  * [new tag]             lucid-android-v1.9.46       -> lucid-android-v1.9.46
+2026-12-12T14:10:27.5391181Z  * [new tag]             lucid-android-v1.9.47       -> lucid-android-v1.9.47
+2026-12-12T14:10:27.5391683Z  * [new tag]             lucid-android-v1.9.48       -> lucid-android-v1.9.48
+2026-12-12T14:10:27.5392264Z  * [new tag]             lucid-android-v1.9.49       -> lucid-android-v1.9.49
+2026-12-12T14:10:27.5392735Z  * [new tag]             lucid-android-v1.9.5        -> lucid-android-v1.9.5
+2026-12-12T14:10:27.5393240Z  * [new tag]             lucid-android-v1.9.52       -> lucid-android-v1.9.52
+2026-12-12T14:10:27.5393724Z  * [new tag]             lucid-android-v1.9.53       -> lucid-android-v1.9.53
+2026-12-12T14:10:27.5394469Z  * [new tag]             lucid-android-v1.9.54       -> lucid-android-v1.9.54
+2026-12-12T14:10:27.5394992Z  * [new tag]             lucid-android-v1.9.55       -> lucid-android-v1.9.55
+2026-12-12T14:10:27.5395496Z  * [new tag]             lucid-android-v1.9.56       -> lucid-android-v1.9.56
+2026-12-12T14:10:27.5395978Z  * [new tag]             lucid-android-v1.9.57       -> lucid-android-v1.9.57
+2026-12-12T14:10:27.5396452Z  * [new tag]             lucid-android-v1.9.58       -> lucid-android-v1.9.58
+2026-12-12T14:10:27.5396979Z  * [new tag]             lucid-android-v1.9.59       -> lucid-android-v1.9.59
+2026-12-12T14:10:27.5397477Z  * [new tag]             lucid-android-v1.9.6        -> lucid-android-v1.9.6
+2026-12-12T14:10:27.5397967Z  * [new tag]             lucid-android-v1.9.60       -> lucid-android-v1.9.60
+2026-12-12T14:10:27.5398466Z  * [new tag]             lucid-android-v1.9.61       -> lucid-android-v1.9.61
+2026-12-12T14:10:27.5398934Z  * [new tag]             lucid-android-v1.9.62       -> lucid-android-v1.9.62
+2026-12-12T14:10:27.5399473Z  * [new tag]             lucid-android-v1.9.63       -> lucid-android-v1.9.63
+2026-12-12T14:10:27.5400176Z  * [new tag]             lucid-android-v1.9.64       -> lucid-android-v1.9.64
+2026-12-12T14:10:27.5400911Z  * [new tag]             lucid-android-v1.9.65       -> lucid-android-v1.9.65
+2026-12-12T14:10:27.5401747Z  * [new tag]             lucid-android-v1.9.66       -> lucid-android-v1.9.66
+2026-12-12T14:10:27.5402495Z  * [new tag]             lucid-android-v1.9.67       -> lucid-android-v1.9.67
+2026-12-12T14:10:27.5403430Z  * [new tag]             lucid-android-v1.9.68       -> lucid-android-v1.9.68
+2026-12-12T14:10:27.5404254Z  * [new tag]             lucid-android-v1.9.69       -> lucid-android-v1.9.69
+2026-12-12T14:10:27.5405031Z  * [new tag]             lucid-android-v1.9.7        -> lucid-android-v1.9.7
+2026-12-12T14:10:27.5405802Z  * [new tag]             lucid-android-v1.9.70       -> lucid-android-v1.9.70
+2026-12-12T14:10:27.5406544Z  * [new tag]             lucid-android-v1.9.72       -> lucid-android-v1.9.72
+2026-12-12T14:10:27.5407319Z  * [new tag]             lucid-android-v1.9.8        -> lucid-android-v1.9.8
+2026-12-12T14:10:27.5408039Z  * [new tag]             lucid-android-v1.9.83       -> lucid-android-v1.9.83
+2026-12-12T14:10:27.5408872Z  * [new tag]             lucid-android-v1.9.86       -> lucid-android-v1.9.86
+2026-12-12T14:10:27.5409618Z  * [new tag]             lucid-android-v1.9.95       -> lucid-android-v1.9.95
+2026-12-12T14:10:27.5410350Z  * [new tag]             lucid-android-v1.9.97       -> lucid-android-v1.9.97
+2026-12-12T14:10:27.5411142Z  * [new tag]             lucid-android-v1.9.98       -> lucid-android-v1.9.98
+2026-12-12T14:10:27.5411831Z  * [new tag]             lucid-android-v1.9.99       -> lucid-android-v1.9.99
+2026-12-12T14:10:27.5412617Z  * [new tag]             lucid-desktop-v1.10.12      -> lucid-desktop-v1.10.12
+2026-12-12T14:10:27.5413354Z  * [new tag]             lucid-desktop-v1.10.13      -> lucid-desktop-v1.10.13
+2026-12-12T14:10:27.5414337Z  * [new tag]             lucid-desktop-v1.10.15      -> lucid-desktop-v1.10.15
+2026-12-12T14:10:27.5415042Z  * [new tag]             lucid-desktop-v1.10.16      -> lucid-desktop-v1.10.16
+2026-12-12T14:10:27.5415807Z  * [new tag]             lucid-desktop-v1.10.17      -> lucid-desktop-v1.10.17
+2026-12-12T14:10:27.5416903Z  * [new tag]             lucid-desktop-v1.10.18      -> lucid-desktop-v1.10.18
+2026-12-12T14:10:27.5417386Z  * [new tag]             lucid-desktop-v1.10.19      -> lucid-desktop-v1.10.19
+2026-12-12T14:10:27.5418132Z  * [new tag]             lucid-desktop-v1.10.20      -> lucid-desktop-v1.10.20
+2026-12-12T14:10:27.5418619Z  * [new tag]             lucid-desktop-v1.10.21      -> lucid-desktop-v1.10.21
+2026-12-12T14:10:27.5419108Z  * [new tag]             lucid-desktop-v1.10.22      -> lucid-desktop-v1.10.22
+2026-12-12T14:10:27.5419645Z  * [new tag]             lucid-desktop-v1.10.5       -> lucid-desktop-v1.10.5
+2026-12-12T14:10:27.5420126Z  * [new tag]             lucid-desktop-v1.4.0        -> lucid-desktop-v1.4.0
+2026-12-12T14:10:27.5420851Z  * [new tag]             lucid-desktop-v1.5.0        -> lucid-desktop-v1.5.0
+2026-12-12T14:10:27.5421513Z  * [new tag]             lucid-desktop-v1.5.1        -> lucid-desktop-v1.5.1
+2026-12-12T14:10:27.5422274Z  * [new tag]             lucid-desktop-v1.5.2        -> lucid-desktop-v1.5.2
+2026-12-12T14:10:27.5423066Z  * [new tag]             lucid-desktop-v1.5.3        -> lucid-desktop-v1.5.3
+2026-12-12T14:10:27.5423567Z  * [new tag]             lucid-desktop-v1.6.0        -> lucid-desktop-v1.6.0
+2026-12-12T14:10:27.5424436Z  * [new tag]             lucid-desktop-v1.6.1        -> lucid-desktop-v1.6.1
+2026-12-12T14:10:27.5424922Z  * [new tag]             lucid-desktop-v1.6.2        -> lucid-desktop-v1.6.2
+2026-12-12T14:10:27.5425426Z  * [new tag]             lucid-desktop-v1.6.3        -> lucid-desktop-v1.6.3
+2026-12-12T14:10:27.5425915Z  * [new tag]             lucid-desktop-v1.6.4        -> lucid-desktop-v1.6.4
+2026-12-12T14:10:27.5426407Z  * [new tag]             lucid-desktop-v1.7.0        -> lucid-desktop-v1.7.0
+2026-12-12T14:10:27.5426905Z  * [new tag]             lucid-desktop-v1.8.0        -> lucid-desktop-v1.8.0
+2026-12-12T14:10:27.5427504Z  * [new tag]             lucid-desktop-v1.9.10       -> lucid-desktop-v1.9.10
+2026-12-12T14:10:27.5428014Z  * [new tag]             lucid-desktop-v1.9.11       -> lucid-desktop-v1.9.11
+2026-12-12T14:10:27.5428494Z  * [new tag]             lucid-desktop-v1.9.12       -> lucid-desktop-v1.9.12
+2026-12-12T14:10:27.5429110Z  * [new tag]             lucid-desktop-v1.9.13       -> lucid-desktop-v1.9.13
+2026-12-12T14:10:27.5429625Z  * [new tag]             lucid-desktop-v1.9.15       -> lucid-desktop-v1.9.15
+2026-12-12T14:10:27.5430117Z  * [new tag]             lucid-desktop-v1.9.19       -> lucid-desktop-v1.9.19
+2026-12-12T14:10:27.5430622Z  * [new tag]             lucid-desktop-v1.9.23       -> lucid-desktop-v1.9.23
+2026-12-12T14:10:27.5431114Z  * [new tag]             lucid-desktop-v1.9.24       -> lucid-desktop-v1.9.24
+2026-12-12T14:10:27.5431582Z  * [new tag]             lucid-desktop-v1.9.25       -> lucid-desktop-v1.9.25
+2026-12-12T14:10:27.5432118Z  * [new tag]             lucid-desktop-v1.9.26       -> lucid-desktop-v1.9.26
+2026-12-12T14:10:27.5432603Z  * [new tag]             lucid-desktop-v1.9.27       -> lucid-desktop-v1.9.27
+2026-12-12T14:10:27.5433094Z  * [new tag]             lucid-desktop-v1.9.28       -> lucid-desktop-v1.9.28
+2026-12-12T14:10:27.5433596Z  * [new tag]             lucid-desktop-v1.9.29       -> lucid-desktop-v1.9.29
+2026-12-12T14:10:27.5434391Z  * [new tag]             lucid-desktop-v1.9.3        -> lucid-desktop-v1.9.3
+2026-12-12T14:10:27.5434923Z  * [new tag]             lucid-desktop-v1.9.30       -> lucid-desktop-v1.9.30
+2026-12-12T14:10:27.5435400Z  * [new tag]             lucid-desktop-v1.9.31       -> lucid-desktop-v1.9.31
+2026-12-12T14:10:27.5436054Z  * [new tag]             lucid-desktop-v1.9.32       -> lucid-desktop-v1.9.32
+2026-12-12T14:10:27.5436553Z  * [new tag]             lucid-desktop-v1.9.33       -> lucid-desktop-v1.9.33
+2026-12-12T14:10:27.5437052Z  * [new tag]             lucid-desktop-v1.9.34       -> lucid-desktop-v1.9.34
+2026-12-12T14:10:27.5437572Z  * [new tag]             lucid-desktop-v1.9.35       -> lucid-desktop-v1.9.35
+2026-12-12T14:10:27.5438042Z  * [new tag]             lucid-desktop-v1.9.36       -> lucid-desktop-v1.9.36
+2026-12-12T14:10:27.5438673Z  * [new tag]             lucid-desktop-v1.9.38       -> lucid-desktop-v1.9.38
+2026-12-12T14:10:27.5439281Z  * [new tag]             lucid-desktop-v1.9.4        -> lucid-desktop-v1.9.4
+2026-12-12T14:10:27.5439880Z  * [new tag]             lucid-desktop-v1.9.40       -> lucid-desktop-v1.9.40
+2026-12-12T14:10:27.5440372Z  * [new tag]             lucid-desktop-v1.9.41       -> lucid-desktop-v1.9.41
+2026-12-12T14:10:27.5440885Z  * [new tag]             lucid-desktop-v1.9.42       -> lucid-desktop-v1.9.42
+2026-12-12T14:10:27.5441601Z  * [new tag]             lucid-desktop-v1.9.43       -> lucid-desktop-v1.9.43
+2026-12-12T14:10:27.5442309Z  * [new tag]             lucid-desktop-v1.9.44       -> lucid-desktop-v1.9.44
+2026-12-12T14:10:27.5443080Z  * [new tag]             lucid-desktop-v1.9.45       -> lucid-desktop-v1.9.45
+2026-12-12T14:10:27.5443906Z  * [new tag]             lucid-desktop-v1.9.46       -> lucid-desktop-v1.9.46
+2026-12-12T14:10:27.5444592Z  * [new tag]             lucid-desktop-v1.9.47       -> lucid-desktop-v1.9.47
+2026-12-12T14:10:27.5445450Z  * [new tag]             lucid-desktop-v1.9.48       -> lucid-desktop-v1.9.48
+2026-12-12T14:10:27.5446253Z  * [new tag]             lucid-desktop-v1.9.6        -> lucid-desktop-v1.9.6
+2026-12-12T14:10:27.5447087Z  * [new tag]             lucid-desktop-v1.9.8        -> lucid-desktop-v1.9.8
+2026-12-12T14:10:27.5447757Z  * [new tag]             lucid-desktop-v1.9.96       -> lucid-desktop-v1.9.96
+2026-12-12T14:10:27.5448449Z  * [new tag]             lucid-desktop-v1.9.97       -> lucid-desktop-v1.9.97
+2026-12-12T14:10:27.5449219Z  * [new tag]             lucid-mac-v1.6.0            -> lucid-mac-v1.6.0
+2026-12-12T14:10:27.5449876Z  * [new tag]             lucid-mac-v1.6.3            -> lucid-mac-v1.6.3
+2026-12-12T14:10:27.5450635Z  * [new tag]             lucid-mac-v1.6.4            -> lucid-mac-v1.6.4
+2026-12-12T14:10:27.5451329Z  * [new tag]             lucid-mac-v1.7.0            -> lucid-mac-v1.7.0
+2026-12-12T14:10:27.5452079Z  * [new tag]             lucid-mac-v1.8.0            -> lucid-mac-v1.8.0
+2026-12-12T14:10:27.5452797Z  * [new tag]             lucid-mac-v1.9.10           -> lucid-mac-v1.9.10
+2026-12-12T14:10:27.5453997Z  * [new tag]             lucid-mac-v1.9.11           -> lucid-mac-v1.9.11
+2026-12-12T14:10:27.5454700Z  * [new tag]             lucid-mac-v1.9.12           -> lucid-mac-v1.9.12
+2026-12-12T14:10:27.5455336Z  * [new tag]             lucid-mac-v1.9.15           -> lucid-mac-v1.9.15
+2026-12-12T14:10:27.5456086Z  * [new tag]             lucid-mac-v1.9.19           -> lucid-mac-v1.9.19
+2026-12-12T14:10:27.5456751Z  * [new tag]             lucid-mac-v1.9.23           -> lucid-mac-v1.9.23
+2026-12-12T14:10:27.5457445Z  * [new tag]             lucid-mac-v1.9.24           -> lucid-mac-v1.9.24
+2026-12-12T14:10:27.5458154Z  * [new tag]             lucid-mac-v1.9.25           -> lucid-mac-v1.9.25
+2026-12-12T14:10:27.5458860Z  * [new tag]             lucid-mac-v1.9.26           -> lucid-mac-v1.9.26
+2026-12-12T14:10:27.5459528Z  * [new tag]             lucid-mac-v1.9.27           -> lucid-mac-v1.9.27
+2026-12-12T14:10:27.5460523Z  * [new tag]             lucid-mac-v1.9.28           -> lucid-mac-v1.9.28
+2026-12-12T14:10:27.5461148Z  * [new tag]             lucid-mac-v1.9.29           -> lucid-mac-v1.9.29
+2026-12-12T14:10:27.5461646Z  * [new tag]             lucid-mac-v1.9.3            -> lucid-mac-v1.9.3
+2026-12-12T14:10:27.5462141Z  * [new tag]             lucid-mac-v1.9.30           -> lucid-mac-v1.9.30
+2026-12-12T14:10:27.5462630Z  * [new tag]             lucid-mac-v1.9.31           -> lucid-mac-v1.9.31
+2026-12-12T14:10:27.5463077Z  * [new tag]             lucid-mac-v1.9.32           -> lucid-mac-v1.9.32
+2026-12-12T14:10:27.5463530Z  * [new tag]             lucid-mac-v1.9.33           -> lucid-mac-v1.9.33
+2026-12-12T14:10:27.5464318Z  * [new tag]             lucid-mac-v1.9.34           -> lucid-mac-v1.9.34
+2026-12-12T14:10:27.5464936Z  * [new tag]             lucid-mac-v1.9.35           -> lucid-mac-v1.9.35
+2026-12-12T14:10:27.5465611Z  * [new tag]             lucid-mac-v1.9.36           -> lucid-mac-v1.9.36
+2026-12-12T14:10:27.5466306Z  * [new tag]             lucid-mac-v1.9.4            -> lucid-mac-v1.9.4
+2026-12-12T14:10:27.5467175Z  * [new tag]             lucid-mac-v1.9.45           -> lucid-mac-v1.9.45
+2026-12-12T14:10:27.5467699Z  * [new tag]             lucid-mac-v1.9.46           -> lucid-mac-v1.9.46
+2026-12-12T14:10:27.5468162Z  * [new tag]             lucid-mac-v1.9.48           -> lucid-mac-v1.9.48
+2026-12-12T14:10:27.5468635Z  * [new tag]             lucid-mac-v1.9.6            -> lucid-mac-v1.9.6
+2026-12-12T14:10:27.5469119Z  * [new tag]             lucid-mac-v1.9.8            -> lucid-mac-v1.9.8
+2026-12-12T14:10:27.5469592Z  * [new tag]             lucid-mac-v1.9.83           -> lucid-mac-v1.9.83
+2026-12-12T14:10:27.5470091Z  * [new tag]             lucid-mac-v1.9.95           -> lucid-mac-v1.9.95
+2026-12-12T14:10:27.5470539Z  * [new tag]             lucid-mac-v1.9.97           -> lucid-mac-v1.9.97
+2026-12-12T14:10:27.5471029Z  * [new tag]             lucid-payload-v62           -> lucid-payload-v62
+2026-12-12T14:10:27.5471496Z  * [new tag]             lucid-payload-v63           -> lucid-payload-v63
+2026-12-12T14:10:27.5471983Z  * [new tag]             lucid-payload-v64           -> lucid-payload-v64
+2026-12-12T14:10:27.5472477Z  * [new tag]             lucid-payload-v65           -> lucid-payload-v65
+2026-12-12T14:10:27.5473064Z  * [new tag]             lucid-payload-v67           -> lucid-payload-v67
+2026-12-12T14:10:27.5473932Z  * [new tag]             lucid-payload-v70           -> lucid-payload-v70
+2026-12-12T14:10:27.5474660Z  * [new tag]             lucid-payload-v71           -> lucid-payload-v71
+2026-12-12T14:10:27.5475303Z  * [new tag]             lucid-payload-v72           -> lucid-payload-v72
+2026-12-12T14:10:27.5476038Z  * [new tag]             lucid-payload-v72b          -> lucid-payload-v72b
+2026-12-12T14:10:27.5476681Z  * [new tag]             lucid-payload-v73           -> lucid-payload-v73
+2026-12-12T14:10:27.5477408Z  * [new tag]             lucid-payload-v73d          -> lucid-payload-v73d
+2026-12-12T14:10:27.5478146Z  * [new tag]             lucid-payload-v73e          -> lucid-payload-v73e
+2026-12-12T14:10:27.5479123Z  * [new tag]             lucid-payload-v73f          -> lucid-payload-v73f
+2026-12-12T14:10:27.5479842Z  * [new tag]             lucid-payload-v73g          -> lucid-payload-v73g
+2026-12-12T14:10:27.5480464Z  * [new tag]             lucid-payload-v73h          -> lucid-payload-v73h
+2026-12-12T14:10:27.5481246Z  * [new tag]             lucid-payload-v73p          -> lucid-payload-v73p
+2026-12-12T14:10:27.5482231Z  * [new tag]             lucid-payload-v774          -> lucid-payload-v774
+2026-12-12T14:10:27.5482941Z  * [new tag]             lucid-payload-v776          -> lucid-payload-v776
+2026-12-12T14:10:27.5483655Z  * [new tag]             lucid-payload-v777          -> lucid-payload-v777
+2026-12-12T14:10:27.5484520Z  * [new tag]             lucid-payload-v779          -> lucid-payload-v779
+2026-12-12T14:10:27.5485299Z  * [new tag]             lucid-payload-v788          -> lucid-payload-v788
+2026-12-12T14:10:27.5486007Z  * [new tag]             lucid-payload-v789          -> lucid-payload-v789
+2026-12-12T14:10:27.5487137Z  * [new tag]             lucid-v1.0                  -> lucid-v1.0
+2026-12-12T14:10:27.5487590Z  * [new tag]             lucid-v1.1                  -> lucid-v1.1
+2026-12-12T14:10:27.5488060Z  * [new tag]             lucid-v1.2                  -> lucid-v1.2
+2026-12-12T14:10:27.5488533Z  * [new tag]             lucid-v1.2.1                -> lucid-v1.2.1
+2026-12-12T14:10:27.5489038Z  * [new tag]             lucid-web-v020d779-s8d9f8da -> lucid-web-v020d779-s8d9f8da
+2026-12-12T14:10:27.5489585Z  * [new tag]             lucid-web-v079c594          -> lucid-web-v079c594
+2026-12-12T14:10:27.5490067Z  * [new tag]             lucid-web-v09100ee-s8d9f8da -> lucid-web-v09100ee-s8d9f8da
+2026-12-12T14:10:27.5490714Z  * [new tag]             lucid-web-v10925db          -> lucid-web-v10925db
+2026-12-12T14:10:27.5491434Z  * [new tag]             lucid-web-v12331d5-s8d9f8da -> lucid-web-v12331d5-s8d9f8da
+2026-12-12T14:10:27.5492146Z  * [new tag]             lucid-web-v1bcdf86          -> lucid-web-v1bcdf86
+2026-12-12T14:10:27.5493202Z  * [new tag]             lucid-web-v1bfc5fa-s72227a6 -> lucid-web-v1bfc5fa-s72227a6
+2026-12-12T14:10:27.5493938Z  * [new tag]             lucid-web-v22296c0-s8d9f8da -> lucid-web-v22296c0-s8d9f8da
+2026-12-12T14:10:27.5494611Z  * [new tag]             lucid-web-v24c1bcb-s8d9f8da -> lucid-web-v24c1bcb-s8d9f8da
+2026-12-12T14:10:27.5495538Z  * [new tag]             lucid-web-v253ae28          -> lucid-web-v253ae28
+2026-12-12T14:10:27.5496059Z  * [new tag]             lucid-web-v279a10c-s8d9f8da -> lucid-web-v279a10c-s8d9f8da
+2026-12-12T14:10:27.5496623Z  * [new tag]             lucid-web-v36ed11c-s4048e9b -> lucid-web-v36ed11c-s4048e9b
+2026-12-12T14:10:27.5497145Z  * [new tag]             lucid-web-v37ecaa4-s8d9f8da -> lucid-web-v37ecaa4-s8d9f8da
+2026-12-12T14:10:27.5497698Z  * [new tag]             lucid-web-v3fffd7b-s72227a6 -> lucid-web-v3fffd7b-s72227a6
+2026-12-12T14:10:27.5498987Z  * [new tag]             lucid-web-v4a13000-s8d9f8da -> lucid-web-v4a13000-s8d9f8da
+2026-12-12T14:10:27.5499531Z  * [new tag]             lucid-web-v4dfc325-s3492edf -> lucid-web-v4dfc325-s3492edf
+2026-12-12T14:10:27.5500081Z  * [new tag]             lucid-web-v5669f6a-s8d9f8da -> lucid-web-v5669f6a-s8d9f8da
+2026-12-12T14:10:27.5500598Z  * [new tag]             lucid-web-v569e413          -> lucid-web-v569e413
+2026-12-12T14:10:27.5501113Z  * [new tag]             lucid-web-v5a04944-s3492edf -> lucid-web-v5a04944-s3492edf
+2026-12-12T14:10:27.5501610Z  * [new tag]             lucid-web-v61               -> lucid-web-v61
+2026-12-12T14:10:27.5502087Z  * [new tag]             lucid-web-v686bb59-s8d9f8da -> lucid-web-v686bb59-s8d9f8da
+2026-12-12T14:10:27.5502658Z  * [new tag]             lucid-web-v6959fb6-s72227a6 -> lucid-web-v6959fb6-s72227a6
+2026-12-12T14:10:27.5503155Z  * [new tag]             lucid-web-v6985474          -> lucid-web-v6985474
+2026-12-12T14:10:27.5503630Z  * [new tag]             lucid-web-v6a2df01          -> lucid-web-v6a2df01
+2026-12-12T14:10:27.5504562Z  * [new tag]             lucid-web-v6a68b9e-s8d9f8da -> lucid-web-v6a68b9e-s8d9f8da
+2026-12-12T14:10:27.5505107Z  * [new tag]             lucid-web-v7999bf4-s8d9f8da -> lucid-web-v7999bf4-s8d9f8da
+2026-12-12T14:10:27.5505661Z  * [new tag]             lucid-web-v7ba5ddb-s26d8be0 -> lucid-web-v7ba5ddb-s26d8be0
+2026-12-12T14:10:27.5506175Z  * [new tag]             lucid-web-v7ba5ddb-s394f0be -> lucid-web-v7ba5ddb-s394f0be
+2026-12-12T14:10:27.5506709Z  * [new tag]             lucid-web-v7ba5ddb-s4048e9b -> lucid-web-v7ba5ddb-s4048e9b
+2026-12-12T14:10:27.5507247Z  * [new tag]             lucid-web-v7ba5ddb-s8d9f8da -> lucid-web-v7ba5ddb-s8d9f8da
+2026-12-12T14:10:27.5507759Z  * [new tag]             lucid-web-v7ba5ddb-seb3f100 -> lucid-web-v7ba5ddb-seb3f100
+2026-12-12T14:10:27.5508280Z  * [new tag]             lucid-web-v806              -> lucid-web-v806
+2026-12-12T14:10:27.5508726Z  * [new tag]             lucid-web-v816              -> lucid-web-v816
+2026-12-12T14:10:27.5509219Z  * [new tag]             lucid-web-v865              -> lucid-web-v865
+2026-12-12T14:10:27.5509689Z  * [new tag]             lucid-web-v866              -> lucid-web-v866
+2026-12-12T14:10:27.5510109Z  * [new tag]             lucid-web-v868              -> lucid-web-v868
+2026-12-12T14:10:27.5510641Z  * [new tag]             lucid-web-v93318fe-s8d9f8da -> lucid-web-v93318fe-s8d9f8da
+2026-12-12T14:10:27.5511154Z  * [new tag]             lucid-web-vae4a8db-s3492edf -> lucid-web-vae4a8db-s3492edf
+2026-12-12T14:10:27.5511724Z  * [new tag]             lucid-web-vb7a31e3-s8d9f8da -> lucid-web-vb7a31e3-s8d9f8da
+2026-12-12T14:10:27.5512230Z  * [new tag]             lucid-web-vb89dd08-s4048e9b -> lucid-web-vb89dd08-s4048e9b
+2026-12-12T14:10:27.5512781Z  * [new tag]             lucid-web-vbdfe81a-s3492edf -> lucid-web-vbdfe81a-s3492edf
+2026-12-12T14:10:27.5513280Z  * [new tag]             lucid-web-vce68182-s72227a6 -> lucid-web-vce68182-s72227a6
+2026-12-12T14:10:27.5514067Z  * [new tag]             lucid-web-vd13408c-s8d9f8da -> lucid-web-vd13408c-s8d9f8da
+2026-12-12T14:10:27.5514769Z  * [new tag]             lucid-web-vd1af17a-s8d9f8da -> lucid-web-vd1af17a-s8d9f8da
+2026-12-12T14:10:27.5515285Z  * [new tag]             lucid-web-vdf6585b-s8d9f8da -> lucid-web-vdf6585b-s8d9f8da
+2026-12-12T14:10:27.5515812Z  * [new tag]             lucid-web-ve1ddae1          -> lucid-web-ve1ddae1
+2026-12-12T14:10:27.5516297Z  * [new tag]             lucid-web-vea2c73e-s3492edf -> lucid-web-vea2c73e-s3492edf
+2026-12-12T14:10:27.5516802Z  * [new tag]             lucid-web-vf1764be          -> lucid-web-vf1764be
+2026-12-12T14:10:27.5517337Z  * [new tag]             lucid-web-vf6c7270-s8d9f8da -> lucid-web-vf6c7270-s8d9f8da
+2026-12-12T14:10:27.5517805Z  * [new tag]             lucid-web-vfb7d905          -> lucid-web-vfb7d905
+2026-12-12T14:10:27.5518345Z  * [new tag]             lucid-web-vfb7d905-s72227a6 -> lucid-web-vfb7d905-s72227a6
+2026-12-12T14:10:27.5518854Z  * [new tag]             lucid-web-vfe06e39-s8d9f8da -> lucid-web-vfe06e39-s8d9f8da
+2026-12-12T14:10:27.5519398Z  * [new tag]             lucide-payload-v73i         -> lucide-payload-v73i
+2026-12-12T14:10:27.5519925Z  * [new tag]             lucide-payload-v73j         -> lucide-payload-v73j
+2026-12-12T14:10:27.5520456Z  * [new tag]             lucide-payload-v73k         -> lucide-payload-v73k
+2026-12-12T14:10:27.5520968Z  * [new tag]             lucide-payload-v73l         -> lucide-payload-v73l
+2026-12-12T14:10:27.5521441Z  * [new tag]             lucide-payload-v73m         -> lucide-payload-v73m
+2026-12-12T14:10:27.5521956Z  * [new tag]             lucide-payload-v73n         -> lucide-payload-v73n
+2026-12-12T14:10:27.5522419Z  * [new tag]             lucide-payload-v73o         -> lucide-payload-v73o
+2026-12-12T14:10:27.5522900Z  * [new tag]             lucide-payload-v73p         -> lucide-payload-v73p
+2026-12-12T14:10:27.5523389Z  * [new tag]             lucide-payload-v73q         -> lucide-payload-v73q
+2026-12-12T14:10:27.5524177Z  * [new tag]             lucide-payload-v73r         -> lucide-payload-v73r
+2026-12-12T14:10:27.5524776Z  * [new tag]             lucide-payload-v73s         -> lucide-payload-v73s
+2026-12-12T14:10:27.5525222Z  * [new tag]             lucide-payload-v73t         -> lucide-payload-v73t
+2026-12-12T14:10:27.5525706Z  * [new tag]             lucide-payload-v73u         -> lucide-payload-v73u
+2026-12-12T14:10:27.5526233Z  * [new tag]             lucide-payload-v73v         -> lucide-payload-v73v
+2026-12-12T14:10:27.5526713Z  * [new tag]             lucide-payload-v73w         -> lucide-payload-v73w
+2026-12-12T14:10:27.5527211Z  * [new tag]             lucide-payload-v73x         -> lucide-payload-v73x
+2026-12-12T14:10:27.5527666Z  * [new tag]             lucide-payload-v73y         -> lucide-payload-v73y
+2026-12-12T14:10:27.5528138Z  * [new tag]             lucide-payload-v73z         -> lucide-payload-v73z
+2026-12-12T14:10:27.5528641Z  * [new tag]             lucide-payload-v74a         -> lucide-payload-v74a
+2026-12-12T14:10:27.5529126Z  * [new tag]             lucide-payload-v74b         -> lucide-payload-v74b
+2026-12-12T14:10:27.5529625Z  * [new tag]             lucide-payload-v74c         -> lucide-payload-v74c
+2026-12-12T14:10:27.5530095Z  * [new tag]             lucide-payload-v74d         -> lucide-payload-v74d
+2026-12-12T14:10:27.5530579Z  * [new tag]             lucide-payload-v74e         -> lucide-payload-v74e
+2026-12-12T14:10:27.5531072Z  * [new tag]             lucide-payload-v74f         -> lucide-payload-v74f
+2026-12-12T14:10:27.5531549Z  * [new tag]             lucide-payload-v74g         -> lucide-payload-v74g
+2026-12-12T14:10:27.5532028Z  * [new tag]             lucide-payload-v74h         -> lucide-payload-v74h
+2026-12-12T14:10:27.5532516Z  * [new tag]             lucide-payload-v74j         -> lucide-payload-v74j
+2026-12-12T14:10:27.5533000Z  * [new tag]             lucide-payload-v74k         -> lucide-payload-v74k
+2026-12-12T14:10:27.5533504Z  * [new tag]             lucide-payload-v74l         -> lucide-payload-v74l
+2026-12-12T14:10:27.5534530Z  * [new tag]             lucide-payload-v784         -> lucide-payload-v784
+2026-12-12T14:10:27.5535044Z  * [new tag]             lucide-payload-v792         -> lucide-payload-v792
+2026-12-12T14:10:27.5535550Z  * [new tag]             lucide-payload-v793         -> lucide-payload-v793
+2026-12-12T14:10:27.5536023Z  * [new tag]             lucide-payload-v797         -> lucide-payload-v797
+2026-12-12T14:10:27.5536530Z  * [new tag]             lucide-payload-v798         -> lucide-payload-v798
+2026-12-12T14:10:27.5536994Z  * [new tag]             lucide-payload-v805         -> lucide-payload-v805
+2026-12-12T14:10:27.5537519Z  * [new tag]             lucide-payload-v806         -> lucide-payload-v806
+2026-12-12T14:10:27.5537982Z  * [new tag]             lucide-payload-v807         -> lucide-payload-v807
+2026-12-12T14:10:27.5538473Z  * [new tag]             lucide-payload-v808         -> lucide-payload-v808
+2026-12-12T14:10:27.5538945Z  * [new tag]             lucide-payload-v810         -> lucide-payload-v810
+2026-12-12T14:10:27.5539414Z  * [new tag]             lucide-payload-v814         -> lucide-payload-v814
+2026-12-12T14:10:27.5539935Z  * [new tag]             lucide-payload-v815         -> lucide-payload-v815
+2026-12-12T14:10:27.5540400Z  * [new tag]             lucide-payload-v816         -> lucide-payload-v816
+2026-12-12T14:10:27.5540903Z  * [new tag]             lucide-payload-v817         -> lucide-payload-v817
+2026-12-12T14:10:27.5541367Z  * [new tag]             lucide-payload-v818         -> lucide-payload-v818
+2026-12-12T14:10:27.5541810Z  * [new tag]             lucide-payload-v822         -> lucide-payload-v822
+2026-12-12T14:10:27.5542359Z  * [new tag]             lucide-payload-v823         -> lucide-payload-v823
+2026-12-12T14:10:27.5542817Z  * [new tag]             lucide-payload-v824         -> lucide-payload-v824
+2026-12-12T14:10:27.5543320Z  * [new tag]             lucide-payload-v830         -> lucide-payload-v830
+2026-12-12T14:10:27.5543942Z  * [new tag]             lucide-payload-v831         -> lucide-payload-v831
+2026-12-12T14:10:27.5544551Z  * [new tag]             lucide-payload-v834         -> lucide-payload-v834
+2026-12-12T14:10:27.5545059Z  * [new tag]             lucide-payload-v838         -> lucide-payload-v838
+2026-12-12T14:10:27.5545511Z  * [new tag]             lucide-payload-v839         -> lucide-payload-v839
+2026-12-12T14:10:27.5546020Z  * [new tag]             lucide-payload-v863         -> lucide-payload-v863
+2026-12-12T14:10:27.5546505Z  * [new tag]             lucide-payload-v864         -> lucide-payload-v864
+2026-12-12T14:10:27.5546976Z  * [new tag]             lucide-payload-v865         -> lucide-payload-v865
+2026-12-12T14:10:27.5547466Z  * [new tag]             lucide-payload-v866         -> lucide-payload-v866
+2026-12-12T14:10:27.5547926Z  * [new tag]             lucide-payload-v867         -> lucide-payload-v867
+2026-12-12T14:10:27.5548425Z  * [new tag]             lucide-payload-v868         -> lucide-payload-v868
+2026-12-12T14:10:27.5548897Z  * [new tag]             lucide-payload-v869         -> lucide-payload-v869
+2026-12-12T14:10:27.5549391Z  * [new tag]             lucide-payload-v871         -> lucide-payload-v871
+2026-12-12T14:10:27.5549887Z  * [new tag]             lucide-payload-v872         -> lucide-payload-v872
+2026-12-12T14:10:27.5550359Z  * [new tag]             lucide-payload-v873         -> lucide-payload-v873
+2026-12-12T14:10:27.5550865Z  * [new tag]             lucide-payload-v874         -> lucide-payload-v874
+2026-12-12T14:10:27.5551331Z  * [new tag]             lucide-payload-v875         -> lucide-payload-v875
+2026-12-12T14:10:27.5551804Z  * [new tag]             lucide-payload-v876         -> lucide-payload-v876
+2026-12-12T14:10:27.5552280Z  * [new tag]             lucide-payload-v879         -> lucide-payload-v879
+2026-12-12T14:10:27.5552764Z  * [new tag]             lucide-payload-v880         -> lucide-payload-v880
+2026-12-12T14:10:27.5553275Z  * [new tag]             lucide-payload-v881         -> lucide-payload-v881
+2026-12-12T14:10:27.5554110Z  * [new tag]             lucide-payload-v882         -> lucide-payload-v882
+2026-12-12T14:10:27.5554775Z  * [new tag]             lucide-payload-v883         -> lucide-payload-v883
+2026-12-12T14:10:27.5555244Z  * [new tag]             lucide-payload-v885         -> lucide-payload-v885
+2026-12-12T14:10:27.5555741Z  * [new tag]             lucide-payload-v886         -> lucide-payload-v886
+2026-12-12T14:10:27.5556223Z  * [new tag]             lucide-payload-v887         -> lucide-payload-v887
+2026-12-12T14:10:27.5556712Z  * [new tag]             lucide-payload-v888         -> lucide-payload-v888
+2026-12-12T14:10:27.5557201Z  * [new tag]             lucide-payload-v889         -> lucide-payload-v889
+2026-12-12T14:10:27.5557675Z  * [new tag]             lucide-payload-v890         -> lucide-payload-v890
+2026-12-12T14:10:27.5558164Z  * [new tag]             lucide-payload-v891         -> lucide-payload-v891
+2026-12-12T14:10:27.5558669Z  * [new tag]             lucide-payload-v892         -> lucide-payload-v892
+2026-12-12T14:10:27.5559152Z  * [new tag]             lucide-payload-v893         -> lucide-payload-v893
+2026-12-12T14:10:27.5559624Z  * [new tag]             lucide-payload-v894         -> lucide-payload-v894
+2026-12-12T14:10:27.5560133Z  * [new tag]             lucide-payload-v895         -> lucide-payload-v895
+2026-12-12T14:10:27.5560589Z  * [new tag]             lucide-payload-v896         -> lucide-payload-v896
+2026-12-12T14:10:27.5561085Z  * [new tag]             msix-test                   -> msix-test
+2026-12-12T14:10:27.5561539Z  * [new tag]             nur-android-v1.0.0          -> nur-android-v1.0.0
+2026-12-12T14:10:27.5562035Z  * [new tag]             nur-android-v1.0.2          -> nur-android-v1.0.2
+2026-12-12T14:10:27.5562533Z  * [new tag]             nur-android-v1.0.3          -> nur-android-v1.0.3
+2026-12-12T14:10:27.5562992Z  * [new tag]             nur-android-v1.0.4          -> nur-android-v1.0.4
+2026-12-12T14:10:27.5563486Z  * [new tag]             nur-android-v1.0.5          -> nur-android-v1.0.5
+2026-12-12T14:10:27.5564296Z  * [new tag]             nur-android-v1.0.6          -> nur-android-v1.0.6
+2026-12-12T14:10:27.5564837Z  * [new tag]             nur-audio-925-v1            -> nur-audio-925-v1
+2026-12-12T14:10:27.5565298Z  * [new tag]             nur-audio-980-v1            -> nur-audio-980-v1
+2026-12-12T14:10:27.5565742Z  * [new tag]             nur-audio-980-v2            -> nur-audio-980-v2
+2026-12-12T14:10:27.5566264Z  * [new tag]             nur-desktop-v0.1.1          -> nur-desktop-v0.1.1
+2026-12-12T14:10:27.5566732Z  * [new tag]             nur-desktop-v0.1.3          -> nur-desktop-v0.1.3
+2026-12-12T14:10:27.5567265Z  * [new tag]             nur-desktop-v0.1.4          -> nur-desktop-v0.1.4
+2026-12-12T14:10:27.5567730Z  * [new tag]             nur-desktop-v0.1.5          -> nur-desktop-v0.1.5
+2026-12-12T14:10:27.5568215Z  * [new tag]             omniverse-desktop-v1.5      -> omniverse-desktop-v1.5
+2026-12-12T14:10:27.5568751Z  * [new tag]             omniverse-desktop-v1.7      -> omniverse-desktop-v1.7
+2026-12-12T14:10:27.5569238Z  * [new tag]             omniverse-desktop-v1.8      -> omniverse-desktop-v1.8
+2026-12-12T14:10:27.5569799Z  * [new tag]             omniverse-desktop-v1.9      -> omniverse-desktop-v1.9
+2026-12-12T14:10:27.5570279Z  * [new tag]             omniverse-desktop-v2.0      -> omniverse-desktop-v2.0
+2026-12-12T14:10:27.5570802Z  * [new tag]             omniverse-desktop-v2.1      -> omniverse-desktop-v2.1
+2026-12-12T14:10:27.5571281Z  * [new tag]             omniverse-desktop-v2.2      -> omniverse-desktop-v2.2
+2026-12-12T14:10:27.5571791Z  * [new tag]             omniverse-desktop-v2.3      -> omniverse-desktop-v2.3
+2026-12-12T14:10:27.5572321Z  * [new tag]             omniverse-desktop-v2.4      -> omniverse-desktop-v2.4
+2026-12-12T14:10:27.5572800Z  * [new tag]             omniverse-desktop-v2.5      -> omniverse-desktop-v2.5
+2026-12-12T14:10:27.5573341Z  * [new tag]             omniverse-desktop-v2.6      -> omniverse-desktop-v2.6
+2026-12-12T14:10:27.5574079Z  * [new tag]             omniverse-desktop-v2.7      -> omniverse-desktop-v2.7
+2026-12-12T14:10:27.5574613Z  * [new tag]             omniverse-desktop-v2.8      -> omniverse-desktop-v2.8
+2026-12-12T14:10:27.5575137Z  * [new tag]             omniverse-desktop-v2.9      -> omniverse-desktop-v2.9
+2026-12-12T14:10:27.5575617Z  * [new tag]             omniverse-desktop-v3.0      -> omniverse-desktop-v3.0
+2026-12-12T14:10:27.5576159Z  * [new tag]             omniverse-desktop-v3.1.1    -> omniverse-desktop-v3.1.1
+2026-12-12T14:10:27.5576676Z  * [new tag]             omniverse-desktop-v3.2.0    -> omniverse-desktop-v3.2.0
+2026-12-12T14:10:27.5577205Z  * [new tag]             omniverse-desktop-v3.3.0    -> omniverse-desktop-v3.3.0
+2026-12-12T14:10:27.5577736Z  * [new tag]             omniverse-desktop-v3.4.0    -> omniverse-desktop-v3.4.0
+2026-12-12T14:10:27.5578239Z  * [new tag]             omniverse-desktop-v3.7.0    -> omniverse-desktop-v3.7.0
+2026-12-12T14:10:27.5578793Z  * [new tag]             omniverse-desktop-v3.8.0    -> omniverse-desktop-v3.8.0
+2026-12-12T14:10:27.5579290Z  * [new tag]             omniverse-desktop-v3.9.0    -> omniverse-desktop-v3.9.0
+2026-12-12T14:10:27.5579801Z  * [new tag]             omniverse-desktop-v3.9.1    -> omniverse-desktop-v3.9.1
+2026-12-12T14:10:27.5580310Z  * [new tag]             omniverse-desktop-v5.2.0    -> omniverse-desktop-v5.2.0
+2026-12-12T14:10:27.5580834Z  * [new tag]             omniverse-desktop-v5.6.0    -> omniverse-desktop-v5.6.0
+2026-12-12T14:10:27.5581361Z  * [new tag]             omniverse-v1.3              -> omniverse-v1.3
+2026-12-12T14:10:27.5582230Z  * [new tag]             omniverse-v1.4              -> omniverse-v1.4
+2026-12-12T14:10:27.5582720Z  * [new tag]             omniverse-v1.5              -> omniverse-v1.5
+2026-12-12T14:10:27.5583163Z  * [new tag]             omniverse-v1.6              -> omniverse-v1.6
+2026-12-12T14:10:27.5583643Z  * [new tag]             omniverse-v1.7              -> omniverse-v1.7
+2026-12-12T14:10:27.5584364Z  * [new tag]             omniverse-v1.8              -> omniverse-v1.8
+2026-12-12T14:10:27.5584921Z  * [new tag]             omniverse-v1.9              -> omniverse-v1.9
+2026-12-12T14:10:27.5585383Z  * [new tag]             omniverse-v2.0              -> omniverse-v2.0
+2026-12-12T14:10:27.5585836Z  * [new tag]             omniverse-v2.1              -> omniverse-v2.1
+2026-12-12T14:10:27.5586307Z  * [new tag]             omniverse-v2.2              -> omniverse-v2.2
+2026-12-12T14:10:27.5586770Z  * [new tag]             omniverse-v2.3              -> omniverse-v2.3
+2026-12-12T14:10:27.5587222Z  * [new tag]             omniverse-v2.4              -> omniverse-v2.4
+2026-12-12T14:10:27.5587676Z  * [new tag]             omniverse-v2.5              -> omniverse-v2.5
+2026-12-12T14:10:27.5588161Z  * [new tag]             omniverse-v2.6              -> omniverse-v2.6
+2026-12-12T14:10:27.5588596Z  * [new tag]             omniverse-v2.7              -> omniverse-v2.7
+2026-12-12T14:10:27.5589077Z  * [new tag]             omniverse-v2.9              -> omniverse-v2.9
+2026-12-12T14:10:27.5589527Z  * [new tag]             omniverse-v3.0              -> omniverse-v3.0
+2026-12-12T14:10:27.5589988Z  * [new tag]             omniverse-v3.1              -> omniverse-v3.1
+2026-12-12T14:10:27.5590468Z  * [new tag]             omniverse-v3.1.1            -> omniverse-v3.1.1
+2026-12-12T14:10:27.5590919Z  * [new tag]             omniverse-v3.2.0            -> omniverse-v3.2.0
+2026-12-12T14:10:27.5591408Z  * [new tag]             omniverse-v3.3.0            -> omniverse-v3.3.0
+2026-12-12T14:10:27.5591858Z  * [new tag]             omniverse-v3.4.0            -> omniverse-v3.4.0
+2026-12-12T14:10:27.5592367Z  * [new tag]             omniverse-v3.7.0            -> omniverse-v3.7.0
+2026-12-12T14:10:27.5592817Z  * [new tag]             omniverse-v3.8.0            -> omniverse-v3.8.0
+2026-12-12T14:10:27.5593247Z  * [new tag]             omniverse-v3.9.0            -> omniverse-v3.9.0
+2026-12-12T14:10:27.5593847Z  * [new tag]             omniverse-v4.6.1            -> omniverse-v4.6.1
+2026-12-12T14:10:27.5594654Z  * [new tag]             orion-android-v0.4.0        -> orion-android-v0.4.0
+2026-12-12T14:10:27.5595203Z  * [new tag]             orion-android-v0.4.1        -> orion-android-v0.4.1
+2026-12-12T14:10:27.5595682Z  * [new tag]             orion-android-v0.4.10       -> orion-android-v0.4.10
+2026-12-12T14:10:27.5596169Z  * [new tag]             orion-android-v0.4.11       -> orion-android-v0.4.11
+2026-12-12T14:10:27.5596686Z  * [new tag]             orion-android-v0.4.12       -> orion-android-v0.4.12
+2026-12-12T14:10:27.5597243Z  * [new tag]             orion-android-v0.4.3        -> orion-android-v0.4.3
+2026-12-12T14:10:27.5597771Z  * [new tag]             orion-android-v0.4.4        -> orion-android-v0.4.4
+2026-12-12T14:10:27.5598241Z  * [new tag]             orion-android-v0.4.5        -> orion-android-v0.4.5
+2026-12-12T14:10:27.5598723Z  * [new tag]             orion-android-v0.4.6        -> orion-android-v0.4.6
+2026-12-12T14:10:27.5599245Z  * [new tag]             orion-android-v0.4.7        -> orion-android-v0.4.7
+2026-12-12T14:10:27.5599718Z  * [new tag]             orion-android-v0.4.8        -> orion-android-v0.4.8
+2026-12-12T14:10:27.5600226Z  * [new tag]             orion-android-v0.4.9        -> orion-android-v0.4.9
+2026-12-12T14:10:27.5600680Z  * [new tag]             orion-android-v0.5.0        -> orion-android-v0.5.0
+2026-12-12T14:10:27.5601197Z  * [new tag]             orion-android-v0.5.1        -> orion-android-v0.5.1
+2026-12-12T14:10:27.5601681Z  * [new tag]             orion-desktop-v0.5.2        -> orion-desktop-v0.5.2
+2026-12-12T14:10:27.5602162Z  * [new tag]             orion-desktop-v0.5.3        -> orion-desktop-v0.5.3
+2026-12-12T14:10:27.5602656Z  * [new tag]             orion-desktop-v0.5.4        -> orion-desktop-v0.5.4
+2026-12-12T14:10:27.5603124Z  * [new tag]             orion-desktop-v0.5.5        -> orion-desktop-v0.5.5
+2026-12-12T14:10:27.5603638Z  * [new tag]             orion-sim-v0.1.0            -> orion-sim-v0.1.0
+2026-12-12T14:10:27.5604425Z  * [new tag]             orion-sim-v0.2.0            -> orion-sim-v0.2.0
+2026-12-12T14:10:27.5604917Z  * [new tag]             orion-sim-v0.2.1            -> orion-sim-v0.2.1
+2026-12-12T14:10:27.5605393Z  * [new tag]             orion-sim-v0.3.0            -> orion-sim-v0.3.0
+2026-12-12T14:10:27.5605848Z  * [new tag]             orion-sim-v0.3.2            -> orion-sim-v0.3.2
+2026-12-12T14:10:27.5606341Z  * [new tag]             orion-sim-v0.3.3            -> orion-sim-v0.3.3
+2026-12-12T14:10:27.5606781Z  * [new tag]             orion-sim-v0.3.4            -> orion-sim-v0.3.4
+2026-12-12T14:10:27.5607247Z  * [new tag]             packs-forge-1.0.15          -> packs-forge-1.0.15
+2026-12-12T14:10:27.5607732Z  * [new tag]             packs-forge-1.0.16          -> packs-forge-1.0.16
+2026-12-12T14:10:27.5608235Z  * [new tag]             packs-forge-1.0.17          -> packs-forge-1.0.17
+2026-12-12T14:10:27.5608728Z  * [new tag]             packs-prism-1.0.60          -> packs-prism-1.0.60
+2026-12-12T14:10:27.5609227Z  * [new tag]             prism-android-v1.0.101      -> prism-android-v1.0.101
+2026-12-12T14:10:27.5609718Z  * [new tag]             prism-android-v1.0.102      -> prism-android-v1.0.102
+2026-12-12T14:10:27.5610234Z  * [new tag]             prism-android-v1.0.103      -> prism-android-v1.0.103
+2026-12-12T14:10:27.5610742Z  * [new tag]             prism-android-v1.0.104      -> prism-android-v1.0.104
+2026-12-12T14:10:27.5611237Z  * [new tag]             prism-android-v1.0.105      -> prism-android-v1.0.105
+2026-12-12T14:10:27.5611739Z  * [new tag]             prism-android-v1.0.106      -> prism-android-v1.0.106
+2026-12-12T14:10:27.5612213Z  * [new tag]             prism-android-v1.0.107      -> prism-android-v1.0.107
+2026-12-12T14:10:27.5612764Z  * [new tag]             prism-android-v1.0.108      -> prism-android-v1.0.108
+2026-12-12T14:10:27.5613283Z  * [new tag]             prism-android-v1.0.109      -> prism-android-v1.0.109
+2026-12-12T14:10:27.5613941Z  * [new tag]             prism-android-v1.0.110      -> prism-android-v1.0.110
+2026-12-12T14:10:27.5614529Z  * [new tag]             prism-android-v1.0.111      -> prism-android-v1.0.111
+2026-12-12T14:10:27.5615010Z  * [new tag]             prism-android-v1.0.112      -> prism-android-v1.0.112
+2026-12-12T14:10:27.5615548Z  * [new tag]             prism-android-v1.0.113      -> prism-android-v1.0.113
+2026-12-12T14:10:27.5616022Z  * [new tag]             prism-android-v1.0.114      -> prism-android-v1.0.114
+2026-12-12T14:10:27.5616547Z  * [new tag]             prism-android-v1.0.115      -> prism-android-v1.0.115
+2026-12-12T14:10:27.5617028Z  * [new tag]             prism-android-v1.0.116      -> prism-android-v1.0.116
+2026-12-12T14:10:27.5617561Z  * [new tag]             prism-android-v1.0.117      -> prism-android-v1.0.117
+2026-12-12T14:10:27.5618052Z  * [new tag]             prism-android-v1.0.118      -> prism-android-v1.0.118
+2026-12-12T14:10:27.5618537Z  * [new tag]             prism-android-v1.0.119      -> prism-android-v1.0.119
+2026-12-12T14:10:27.5619068Z  * [new tag]             prism-android-v1.0.120      -> prism-android-v1.0.120
+2026-12-12T14:10:27.5619543Z  * [new tag]             prism-android-v1.0.122      -> prism-android-v1.0.122
+2026-12-12T14:10:27.5620093Z  * [new tag]             prism-android-v1.0.49       -> prism-android-v1.0.49
+2026-12-12T14:10:27.5620576Z  * [new tag]             prism-android-v1.0.50       -> prism-android-v1.0.50
+2026-12-12T14:10:27.5621039Z  * [new tag]             prism-android-v1.0.51       -> prism-android-v1.0.51
+2026-12-12T14:10:27.5621571Z  * [new tag]             prism-android-v1.0.52       -> prism-android-v1.0.52
+2026-12-12T14:10:27.5622069Z  * [new tag]             prism-android-v1.0.60       -> prism-android-v1.0.60
+2026-12-12T14:10:27.5622585Z  * [new tag]             prism-android-v1.0.61       -> prism-android-v1.0.61
+2026-12-12T14:10:27.5623056Z  * [new tag]             prism-android-v1.0.62       -> prism-android-v1.0.62
+2026-12-12T14:10:27.5623528Z  * [new tag]             prism-android-v1.0.63       -> prism-android-v1.0.63
+2026-12-12T14:10:27.5624264Z  * [new tag]             prism-android-v1.0.64       -> prism-android-v1.0.64
+2026-12-12T14:10:27.5624760Z  * [new tag]             prism-android-v1.0.65       -> prism-android-v1.0.65
+2026-12-12T14:10:27.5625303Z  * [new tag]             prism-android-v1.0.66       -> prism-android-v1.0.66
+2026-12-12T14:10:27.5625774Z  * [new tag]             prism-android-v1.0.67       -> prism-android-v1.0.67
+2026-12-12T14:10:27.5626254Z  * [new tag]             prism-android-v1.0.68       -> prism-android-v1.0.68
+2026-12-12T14:10:27.5626782Z  * [new tag]             prism-android-v1.0.69       -> prism-android-v1.0.69
+2026-12-12T14:10:27.5627250Z  * [new tag]             prism-android-v1.0.70       -> prism-android-v1.0.70
+2026-12-12T14:10:27.5627762Z  * [new tag]             prism-android-v1.0.71       -> prism-android-v1.0.71
+2026-12-12T14:10:27.5628223Z  * [new tag]             prism-android-v1.0.72       -> prism-android-v1.0.72
+2026-12-12T14:10:27.5628758Z  * [new tag]             prism-android-v1.0.73       -> prism-android-v1.0.73
+2026-12-12T14:10:27.5629251Z  * [new tag]             prism-android-v1.0.74       -> prism-android-v1.0.74
+2026-12-12T14:10:27.5629736Z  * [new tag]             prism-android-v1.0.75       -> prism-android-v1.0.75
+2026-12-12T14:10:27.5630238Z  * [new tag]             prism-android-v1.0.76       -> prism-android-v1.0.76
+2026-12-12T14:10:27.5630706Z  * [new tag]             prism-android-v1.0.77       -> prism-android-v1.0.77
+2026-12-12T14:10:27.5631246Z  * [new tag]             prism-android-v1.0.78       -> prism-android-v1.0.78
+2026-12-12T14:10:27.5631703Z  * [new tag]             prism-android-v1.0.79       -> prism-android-v1.0.79
+2026-12-12T14:10:27.5632197Z  * [new tag]             prism-android-v1.0.80       -> prism-android-v1.0.80
+2026-12-12T14:10:27.5632702Z  * [new tag]             prism-android-v1.0.81       -> prism-android-v1.0.81
+2026-12-12T14:10:27.5633192Z  * [new tag]             prism-android-v1.0.82       -> prism-android-v1.0.82
+2026-12-12T14:10:27.5633888Z  * [new tag]             prism-android-v1.0.83       -> prism-android-v1.0.83
+2026-12-12T14:10:27.5634533Z  * [new tag]             prism-android-v1.0.84       -> prism-android-v1.0.84
+2026-12-12T14:10:27.5635019Z  * [new tag]             prism-android-v1.0.85       -> prism-android-v1.0.85
+2026-12-12T14:10:27.5635524Z  * [new tag]             prism-android-v1.0.87       -> prism-android-v1.0.87
+2026-12-12T14:10:27.5636043Z  * [new tag]             prism-android-v1.0.89       -> prism-android-v1.0.89
+2026-12-12T14:10:27.5636549Z  * [new tag]             prism-android-v1.0.90       -> prism-android-v1.0.90
+2026-12-12T14:10:27.5637035Z  * [new tag]             prism-android-v1.0.91       -> prism-android-v1.0.91
+2026-12-12T14:10:27.5637502Z  * [new tag]             prism-android-v1.0.92       -> prism-android-v1.0.92
+2026-12-12T14:10:27.5638008Z  * [new tag]             prism-android-v1.0.93       -> prism-android-v1.0.93
+2026-12-12T14:10:27.5638527Z  * [new tag]             prism-android-v1.0.94       -> prism-android-v1.0.94
+2026-12-12T14:10:27.5639020Z  * [new tag]             prism-android-v1.0.95       -> prism-android-v1.0.95
+2026-12-12T14:10:27.5639522Z  * [new tag]             prism-android-v1.0.97       -> prism-android-v1.0.97
+2026-12-12T14:10:27.5640031Z  * [new tag]             prism-android-v1.0.98       -> prism-android-v1.0.98
+2026-12-12T14:10:27.5640534Z  * [new tag]             prism-android-v1.0.99       -> prism-android-v1.0.99
+2026-12-12T14:10:27.5641017Z  * [new tag]             prism-desktop-v1.0.100      -> prism-desktop-v1.0.100
+2026-12-12T14:10:27.5641538Z  * [new tag]             prism-desktop-v1.0.101      -> prism-desktop-v1.0.101
+2026-12-12T14:10:27.5642027Z  * [new tag]             prism-desktop-v1.0.102      -> prism-desktop-v1.0.102
+2026-12-12T14:10:27.5642529Z  * [new tag]             prism-desktop-v1.0.103      -> prism-desktop-v1.0.103
+2026-12-12T14:10:27.5643056Z  * [new tag]             prism-desktop-v1.0.104      -> prism-desktop-v1.0.104
+2026-12-12T14:10:27.5643606Z  * [new tag]             prism-desktop-v1.0.106      -> prism-desktop-v1.0.106
+2026-12-12T14:10:27.5644381Z  * [new tag]             prism-desktop-v1.0.121      -> prism-desktop-v1.0.121
+2026-12-12T14:10:27.5644872Z  * [new tag]             prism-desktop-v1.0.122      -> prism-desktop-v1.0.122
+2026-12-12T14:10:27.5645413Z  * [new tag]             prism-desktop-v1.0.123      -> prism-desktop-v1.0.123
+2026-12-12T14:10:27.5645905Z  * [new tag]             prism-desktop-v1.0.62       -> prism-desktop-v1.0.62
+2026-12-12T14:10:27.5646768Z  * [new tag]             prism-desktop-v1.0.63       -> prism-desktop-v1.0.63
+2026-12-12T14:10:27.5647288Z  * [new tag]             prism-desktop-v1.0.64       -> prism-desktop-v1.0.64
+2026-12-12T14:10:27.5647758Z  * [new tag]             prism-desktop-v1.0.65       -> prism-desktop-v1.0.65
+2026-12-12T14:10:27.5648302Z  * [new tag]             prism-desktop-v1.0.66       -> prism-desktop-v1.0.66
+2026-12-12T14:10:27.5648788Z  * [new tag]             prism-desktop-v1.0.67       -> prism-desktop-v1.0.67
+2026-12-12T14:10:27.5649253Z  * [new tag]             prism-desktop-v1.0.68       -> prism-desktop-v1.0.68
+2026-12-12T14:10:27.5649782Z  * [new tag]             prism-desktop-v1.0.69       -> prism-desktop-v1.0.69
+2026-12-12T14:10:27.5650282Z  * [new tag]             prism-desktop-v1.0.70       -> prism-desktop-v1.0.70
+2026-12-12T14:10:27.5650796Z  * [new tag]             prism-desktop-v1.0.71       -> prism-desktop-v1.0.71
+2026-12-12T14:10:27.5651265Z  * [new tag]             prism-desktop-v1.0.72       -> prism-desktop-v1.0.72
+2026-12-12T14:10:27.5651781Z  * [new tag]             prism-desktop-v1.0.73       -> prism-desktop-v1.0.73
+2026-12-12T14:10:27.5652260Z  * [new tag]             prism-desktop-v1.0.74       -> prism-desktop-v1.0.74
+2026-12-12T14:10:27.5652749Z  * [new tag]             prism-desktop-v1.0.98       -> prism-desktop-v1.0.98
+2026-12-12T14:10:27.5653282Z  * [new tag]             prism-desktop-v1.0.99       -> prism-desktop-v1.0.99
+2026-12-12T14:10:27.5654078Z  * [new tag]             prism-mac-v1.0.43           -> prism-mac-v1.0.43
+2026-12-12T14:10:27.5654619Z  * [new tag]             prism-mac-v1.0.44           -> prism-mac-v1.0.44
+2026-12-12T14:10:27.5655100Z  * [new tag]             prism-mac-v1.0.45           -> prism-mac-v1.0.45
+2026-12-12T14:10:27.5655548Z  * [new tag]             prism-mac-v1.0.53           -> prism-mac-v1.0.53
+2026-12-12T14:10:27.5656048Z  * [new tag]             prism-mac-v1.0.61           -> prism-mac-v1.0.61
+2026-12-12T14:10:27.5656484Z  * [new tag]             prism-mac-v1.0.65           -> prism-mac-v1.0.65
+2026-12-12T14:10:27.5657012Z  * [new tag]             prism-mac-v1.0.68           -> prism-mac-v1.0.68
+2026-12-12T14:10:27.5657476Z  * [new tag]             prism-payload-v100          -> prism-payload-v100
+2026-12-12T14:10:27.5657954Z  * [new tag]             prism-payload-v101          -> prism-payload-v101
+2026-12-12T14:10:27.5658442Z  * [new tag]             prism-payload-v102          -> prism-payload-v102
+2026-12-12T14:10:27.5658906Z  * [new tag]             prism-payload-v103          -> prism-payload-v103
+2026-12-12T14:10:27.5659431Z  * [new tag]             prism-payload-v104          -> prism-payload-v104
+2026-12-12T14:10:27.5659874Z  * [new tag]             prism-payload-v105          -> prism-payload-v105
+2026-12-12T14:10:27.5660347Z  * [new tag]             prism-payload-v106          -> prism-payload-v106
+2026-12-12T14:10:27.5660911Z  * [new tag]             prism-payload-v107          -> prism-payload-v107
+2026-12-12T14:10:27.5661394Z  * [new tag]             prism-payload-v108          -> prism-payload-v108
+2026-12-12T14:10:27.5661869Z  * [new tag]             prism-payload-v109          -> prism-payload-v109
+2026-12-12T14:10:27.5662345Z  * [new tag]             prism-payload-v110          -> prism-payload-v110
+2026-12-12T14:10:27.5662805Z  * [new tag]             prism-payload-v111          -> prism-payload-v111
+2026-12-12T14:10:27.5663322Z  * [new tag]             prism-payload-v112          -> prism-payload-v112
+2026-12-12T14:10:27.5664099Z  * [new tag]             prism-payload-v113          -> prism-payload-v113
+2026-12-12T14:10:27.5664621Z  * [new tag]             prism-payload-v114          -> prism-payload-v114
+2026-12-12T14:10:27.5665087Z  * [new tag]             prism-payload-v115          -> prism-payload-v115
+2026-12-12T14:10:27.5665566Z  * [new tag]             prism-payload-v116          -> prism-payload-v116
+2026-12-12T14:10:27.5666073Z  * [new tag]             prism-payload-v117          -> prism-payload-v117
+2026-12-12T14:10:27.5666532Z  * [new tag]             prism-payload-v118          -> prism-payload-v118
+2026-12-12T14:10:27.5667032Z  * [new tag]             prism-payload-v119          -> prism-payload-v119
+2026-12-12T14:10:27.5667485Z  * [new tag]             prism-payload-v120          -> prism-payload-v120
+2026-12-12T14:10:27.5667997Z  * [new tag]             prism-payload-v121          -> prism-payload-v121
+2026-12-12T14:10:27.5668456Z  * [new tag]             prism-payload-v122          -> prism-payload-v122
+2026-12-12T14:10:27.5668918Z  * [new tag]             prism-payload-v123          -> prism-payload-v123
+2026-12-12T14:10:27.5669410Z  * [new tag]             prism-payload-v124          -> prism-payload-v124
+2026-12-12T14:10:27.5669864Z  * [new tag]             prism-payload-v125          -> prism-payload-v125
+2026-12-12T14:10:27.5670374Z  * [new tag]             prism-payload-v126          -> prism-payload-v126
+2026-12-12T14:10:27.5670823Z  * [new tag]             prism-payload-v127          -> prism-payload-v127
+2026-12-12T14:10:27.5671265Z  * [new tag]             prism-payload-v128          -> prism-payload-v128
+2026-12-12T14:10:27.5671780Z  * [new tag]             prism-payload-v129          -> prism-payload-v129
+2026-12-12T14:10:27.5672258Z  * [new tag]             prism-payload-v130          -> prism-payload-v130
+2026-12-12T14:10:27.5672753Z  * [new tag]             prism-payload-v131          -> prism-payload-v131
+2026-12-12T14:10:27.5673270Z  * [new tag]             prism-payload-v132          -> prism-payload-v132
+2026-12-12T14:10:27.5673934Z  * [new tag]             prism-payload-v133          -> prism-payload-v133
+2026-12-12T14:10:27.5674594Z  * [new tag]             prism-payload-v134          -> prism-payload-v134
+2026-12-12T14:10:27.5675058Z  * [new tag]             prism-payload-v135          -> prism-payload-v135
+2026-12-12T14:10:27.5675570Z  * [new tag]             prism-payload-v136          -> prism-payload-v136
+2026-12-12T14:10:27.5676027Z  * [new tag]             prism-payload-v137          -> prism-payload-v137
+2026-12-12T14:10:27.5676493Z  * [new tag]             prism-payload-v138          -> prism-payload-v138
+2026-12-12T14:10:27.5677000Z  * [new tag]             prism-payload-v139          -> prism-payload-v139
+2026-12-12T14:10:27.5677456Z  * [new tag]             prism-payload-v140          -> prism-payload-v140
+2026-12-12T14:10:27.5677951Z  * [new tag]             prism-payload-v141          -> prism-payload-v141
+2026-12-12T14:10:27.5678405Z  * [new tag]             prism-payload-v142          -> prism-payload-v142
+2026-12-12T14:10:27.5678913Z  * [new tag]             prism-payload-v143          -> prism-payload-v143
+2026-12-12T14:10:27.5679391Z  * [new tag]             prism-payload-v144          -> prism-payload-v144
+2026-12-12T14:10:27.5679857Z  * [new tag]             prism-payload-v146          -> prism-payload-v146
+2026-12-12T14:10:27.5680343Z  * [new tag]             prism-payload-v147          -> prism-payload-v147
+2026-12-12T14:10:27.5680799Z  * [new tag]             prism-payload-v148          -> prism-payload-v148
+2026-12-12T14:10:27.5681314Z  * [new tag]             prism-payload-v149          -> prism-payload-v149
+2026-12-12T14:10:27.5682124Z  * [new tag]             prism-payload-v150          -> prism-payload-v150
+2026-12-12T14:10:27.5682621Z  * [new tag]             prism-payload-v151          -> prism-payload-v151
+2026-12-12T14:10:27.5683108Z  * [new tag]             prism-payload-v152          -> prism-payload-v152
+2026-12-12T14:10:27.5683652Z  * [new tag]             prism-payload-v153          -> prism-payload-v153
+2026-12-12T14:10:27.5684456Z  * [new tag]             prism-payload-v154          -> prism-payload-v154
+2026-12-12T14:10:27.5684923Z  * [new tag]             prism-payload-v155          -> prism-payload-v155
+2026-12-12T14:10:27.5685386Z  * [new tag]             prism-payload-v156          -> prism-payload-v156
+2026-12-12T14:10:27.5685863Z  * [new tag]             prism-payload-v157          -> prism-payload-v157
+2026-12-12T14:10:27.5686365Z  * [new tag]             prism-payload-v158          -> prism-payload-v158
+2026-12-12T14:10:27.5686847Z  * [new tag]             prism-payload-v159          -> prism-payload-v159
+2026-12-12T14:10:27.5687316Z  * [new tag]             prism-payload-v160          -> prism-payload-v160
+2026-12-12T14:10:27.5687773Z  * [new tag]             prism-payload-v161          -> prism-payload-v161
+2026-12-12T14:10:27.5688261Z  * [new tag]             prism-payload-v162          -> prism-payload-v162
+2026-12-12T14:10:27.5688766Z  * [new tag]             prism-payload-v88           -> prism-payload-v88
+2026-12-12T14:10:27.5689243Z  * [new tag]             prism-payload-v89           -> prism-payload-v89
+2026-12-12T14:10:27.5689719Z  * [new tag]             prism-payload-v93           -> prism-payload-v93
+2026-12-12T14:10:27.5690171Z  * [new tag]             prism-payload-v94           -> prism-payload-v94
+2026-12-12T14:10:27.5690692Z  * [new tag]             prism-payload-v95           -> prism-payload-v95
+2026-12-12T14:10:27.5691145Z  * [new tag]             prism-payload-v96           -> prism-payload-v96
+2026-12-12T14:10:27.5691625Z  * [new tag]             prism-payload-v97           -> prism-payload-v97
+2026-12-12T14:10:27.5692085Z  * [new tag]             prism-payload-v98           -> prism-payload-v98
+2026-12-12T14:10:27.5692539Z  * [new tag]             prism-payload-v99           -> prism-payload-v99
+2026-12-12T14:10:27.5692782Z  * [new tag]             prism-v1.0.0                -> prism-v1.0.0
+2026-12-12T14:10:27.5693070Z  * [new tag]             prism-v1.0.1                -> prism-v1.0.1
+2026-12-12T14:10:27.5693283Z  * [new tag]             prism-v1.0.10               -> prism-v1.0.10
+2026-12-12T14:10:27.5693466Z  * [new tag]             prism-v1.0.11               -> prism-v1.0.11
+2026-12-12T14:10:27.5693662Z  * [new tag]             prism-v1.0.12               -> prism-v1.0.12
+2026-12-12T14:10:27.5694147Z  * [new tag]             prism-v1.0.14               -> prism-v1.0.14
+2026-12-12T14:10:27.5694374Z  * [new tag]             prism-v1.0.15               -> prism-v1.0.15
+2026-12-12T14:10:27.5694553Z  * [new tag]             prism-v1.0.16               -> prism-v1.0.16
+2026-12-12T14:10:27.5694790Z  * [new tag]             prism-v1.0.17               -> prism-v1.0.17
+2026-12-12T14:10:27.5694997Z  * [new tag]             prism-v1.0.18               -> prism-v1.0.18
+2026-12-12T14:10:27.5695190Z  * [new tag]             prism-v1.0.19               -> prism-v1.0.19
+2026-12-12T14:10:27.5695409Z  * [new tag]             prism-v1.0.2                -> prism-v1.0.2
+2026-12-12T14:10:27.5695614Z  * [new tag]             prism-v1.0.29               -> prism-v1.0.29
+2026-12-12T14:10:27.5695809Z  * [new tag]             prism-v1.0.3                -> prism-v1.0.3
+2026-12-12T14:10:27.5695999Z  * [new tag]             prism-v1.0.34               -> prism-v1.0.34
+2026-12-12T14:10:27.5696217Z  * [new tag]             prism-v1.0.35               -> prism-v1.0.35
+2026-12-12T14:10:27.5696426Z  * [new tag]             prism-v1.0.37               -> prism-v1.0.37
+2026-12-12T14:10:27.5696606Z  * [new tag]             prism-v1.0.38               -> prism-v1.0.38
+2026-12-12T14:10:27.5696821Z  * [new tag]             prism-v1.0.4                -> prism-v1.0.4
+2026-12-12T14:10:27.5697050Z  * [new tag]             prism-v1.0.40               -> prism-v1.0.40
+2026-12-12T14:10:27.5697255Z  * [new tag]             prism-v1.0.42               -> prism-v1.0.42
+2026-12-12T14:10:27.5697430Z  * [new tag]             prism-v1.0.43               -> prism-v1.0.43
+2026-12-12T14:10:27.5697701Z  * [new tag]             prism-v1.0.44               -> prism-v1.0.44
+2026-12-12T14:10:27.5697910Z  * [new tag]             prism-v1.0.45               -> prism-v1.0.45
+2026-12-12T14:10:27.5698129Z  * [new tag]             prism-v1.0.46               -> prism-v1.0.46
+2026-12-12T14:10:27.5698305Z  * [new tag]             prism-v1.0.47               -> prism-v1.0.47
+2026-12-12T14:10:27.5698533Z  * [new tag]             prism-v1.0.48               -> prism-v1.0.48
+2026-12-12T14:10:27.5698725Z  * [new tag]             prism-v1.0.5                -> prism-v1.0.5
+2026-12-12T14:10:27.5698913Z  * [new tag]             prism-v1.0.51               -> prism-v1.0.51
+2026-12-12T14:10:27.5699132Z  * [new tag]             prism-v1.0.53               -> prism-v1.0.53
+2026-12-12T14:10:27.5699340Z  * [new tag]             prism-v1.0.54               -> prism-v1.0.54
+2026-12-12T14:10:27.5699548Z  * [new tag]             prism-v1.0.55               -> prism-v1.0.55
+2026-12-12T14:10:27.5699715Z  * [new tag]             prism-v1.0.60               -> prism-v1.0.60
+2026-12-12T14:10:27.5699947Z  * [new tag]             prism-v1.0.61               -> prism-v1.0.61
+2026-12-12T14:10:27.5700153Z  * [new tag]             prism-v1.0.7                -> prism-v1.0.7
+2026-12-12T14:10:27.5700348Z  * [new tag]             prism-v1.0.8                -> prism-v1.0.8
+2026-12-12T14:10:27.5700558Z  * [new tag]             prism-v1.0.9                -> prism-v1.0.9
+2026-12-12T14:10:27.5700784Z  * [new tag]             prism-web-v0ad8733          -> prism-web-v0ad8733
+2026-12-12T14:10:27.5701016Z  * [new tag]             prism-web-v0f12550          -> prism-web-v0f12550
+2026-12-12T14:10:27.5701205Z  * [new tag]             prism-web-v1069200          -> prism-web-v1069200
+2026-12-12T14:10:27.5701423Z  * [new tag]             prism-web-v147e584          -> prism-web-v147e584
+2026-12-12T14:10:27.5701625Z  * [new tag]             prism-web-v1685484          -> prism-web-v1685484
+2026-12-12T14:10:27.5701929Z  * [new tag]             prism-web-v1e49be0          -> prism-web-v1e49be0
+2026-12-12T14:10:27.5702137Z  * [new tag]             prism-web-v1ea339d          -> prism-web-v1ea339d
+2026-12-12T14:10:27.5702354Z  * [new tag]             prism-web-v232eb84          -> prism-web-v232eb84
+2026-12-12T14:10:27.5702567Z  * [new tag]             prism-web-v266              -> prism-web-v266
+2026-12-12T14:10:27.5702739Z  * [new tag]             prism-web-v267              -> prism-web-v267
+2026-12-12T14:10:27.5702973Z  * [new tag]             prism-web-v268              -> prism-web-v268
+2026-12-12T14:10:27.5703181Z  * [new tag]             prism-web-v269              -> prism-web-v269
+2026-12-12T14:10:27.5703399Z  * [new tag]             prism-web-v26fd97e          -> prism-web-v26fd97e
+2026-12-12T14:10:27.5703576Z  * [new tag]             prism-web-v270              -> prism-web-v270
+2026-12-12T14:10:27.5703910Z  * [new tag]             prism-web-v271              -> prism-web-v271
+2026-12-12T14:10:27.5704320Z  * [new tag]             prism-web-v272              -> prism-web-v272
+2026-12-12T14:10:27.5704530Z  * [new tag]             prism-web-v273              -> prism-web-v273
+2026-12-12T14:10:27.5704710Z  * [new tag]             prism-web-v274              -> prism-web-v274
+2026-12-12T14:10:27.5704910Z  * [new tag]             prism-web-v275              -> prism-web-v275
+2026-12-12T14:10:27.5705145Z  * [new tag]             prism-web-v276              -> prism-web-v276
+2026-12-12T14:10:27.5705334Z  * [new tag]             prism-web-v2a7406f          -> prism-web-v2a7406f
+2026-12-12T14:10:27.5705553Z  * [new tag]             prism-web-v2c8e716          -> prism-web-v2c8e716
+2026-12-12T14:10:27.5705773Z  * [new tag]             prism-web-v2f67070          -> prism-web-v2f67070
+2026-12-12T14:10:27.5705990Z  * [new tag]             prism-web-v3c8dfe0          -> prism-web-v3c8dfe0
+2026-12-12T14:10:27.5706207Z  * [new tag]             prism-web-v466f61e          -> prism-web-v466f61e
+2026-12-12T14:10:27.5706478Z  * [new tag]             prism-web-v4961798          -> prism-web-v4961798
+2026-12-12T14:10:27.5706694Z  * [new tag]             prism-web-v52feab0          -> prism-web-v52feab0
+2026-12-12T14:10:27.5706878Z  * [new tag]             prism-web-v54f09a4          -> prism-web-v54f09a4
+2026-12-12T14:10:27.5707099Z  * [new tag]             prism-web-v574bc48          -> prism-web-v574bc48
+2026-12-12T14:10:27.5707322Z  * [new tag]             prism-web-v5958d42          -> prism-web-v5958d42
+2026-12-12T14:10:27.5707539Z  * [new tag]             prism-web-v5ce4819          -> prism-web-v5ce4819
+2026-12-12T14:10:27.5707723Z  * [new tag]             prism-web-v63fdd09          -> prism-web-v63fdd09
+2026-12-12T14:10:27.5707926Z  * [new tag]             prism-web-v695010c          -> prism-web-v695010c
+2026-12-12T14:10:27.5708193Z  * [new tag]             prism-web-v6a28d02          -> prism-web-v6a28d02
+2026-12-12T14:10:27.5708405Z  * [new tag]             prism-web-v79379e8          -> prism-web-v79379e8
+2026-12-12T14:10:27.5708600Z  * [new tag]             prism-web-v8e33f55          -> prism-web-v8e33f55
+2026-12-12T14:10:27.5708816Z  * [new tag]             prism-web-v92be51a          -> prism-web-v92be51a
+2026-12-12T14:10:27.5709045Z  * [new tag]             prism-web-v9f2e37f          -> prism-web-v9f2e37f
+2026-12-12T14:10:27.5709243Z  * [new tag]             prism-web-vaca6221          -> prism-web-vaca6221
+2026-12-12T14:10:27.5709462Z  * [new tag]             prism-web-vc3c9c83          -> prism-web-vc3c9c83
+2026-12-12T14:10:27.5709682Z  * [new tag]             prism-web-vc3ca483          -> prism-web-vc3ca483
+2026-12-12T14:10:27.5709883Z  * [new tag]             prism-web-vc6612e4          -> prism-web-vc6612e4
+2026-12-12T14:10:27.5710109Z  * [new tag]             prism-web-vca04cfb          -> prism-web-vca04cfb
+2026-12-12T14:10:27.5710338Z  * [new tag]             prism-web-vcaa6703          -> prism-web-vcaa6703
+2026-12-12T14:10:27.5710555Z  * [new tag]             prism-web-vcd4b96c          -> prism-web-vcd4b96c
+2026-12-12T14:10:27.5710825Z  * [new tag]             prism-web-vd64491a          -> prism-web-vd64491a
+2026-12-12T14:10:27.5710997Z  * [new tag]             prism-web-ve14b34e          -> prism-web-ve14b34e
+2026-12-12T14:10:27.5711245Z  * [new tag]             prism-web-vf1c1ad9          -> prism-web-vf1c1ad9
+2026-12-12T14:10:27.5711459Z  * [new tag]             prism-web-vf498074          -> prism-web-vf498074
+2026-12-12T14:10:27.5711649Z  * [new tag]             prism-web-vf5d4a97          -> prism-web-vf5d4a97
+2026-12-12T14:10:27.5711891Z  * [new tag]             prism-web-vf62d632          -> prism-web-vf62d632
+2026-12-12T14:10:27.5712108Z  * [new tag]             prism-web-vfae3a03          -> prism-web-vfae3a03
+2026-12-12T14:10:27.5712335Z  * [new tag]             prism-web-vfd2515a          -> prism-web-vfd2515a
+2026-12-12T14:10:27.5712540Z  * [new tag]             sentrix-android-v1.2.0      -> sentrix-android-v1.2.0
+2026-12-12T14:10:27.5712779Z  * [new tag]             sentrix-android-v2.1.0      -> sentrix-android-v2.1.0
+2026-12-12T14:10:27.5713006Z  * [new tag]             sentrix-android-v2.2.0      -> sentrix-android-v2.2.0
+2026-12-12T14:10:27.5713263Z  * [new tag]             sentrix-android-v2.2.1      -> sentrix-android-v2.2.1
+2026-12-12T14:10:27.5713471Z  * [new tag]             sentrix-android-v2.2.10     -> sentrix-android-v2.2.10
+2026-12-12T14:10:27.5713706Z  * [new tag]             sentrix-android-v2.2.11     -> sentrix-android-v2.2.11
+2026-12-12T14:10:27.5714197Z  * [new tag]             sentrix-android-v2.2.12     -> sentrix-android-v2.2.12
+2026-12-12T14:10:27.5714402Z  * [new tag]             sentrix-android-v2.2.13     -> sentrix-android-v2.2.13
+2026-12-12T14:10:27.5714662Z  * [new tag]             sentrix-android-v2.2.15     -> sentrix-android-v2.2.15
+2026-12-12T14:10:27.5714890Z  * [new tag]             sentrix-android-v2.2.2      -> sentrix-android-v2.2.2
+2026-12-12T14:10:27.5715123Z  * [new tag]             sentrix-android-v2.2.4      -> sentrix-android-v2.2.4
+2026-12-12T14:10:27.5715387Z  * [new tag]             sentrix-android-v2.2.5      -> sentrix-android-v2.2.5
+2026-12-12T14:10:27.5715625Z  * [new tag]             sentrix-android-v2.2.6      -> sentrix-android-v2.2.6
+2026-12-12T14:10:27.5715863Z  * [new tag]             sentrix-android-v2.2.7      -> sentrix-android-v2.2.7
+2026-12-12T14:10:27.5716060Z  * [new tag]             sentrix-android-v2.2.8      -> sentrix-android-v2.2.8
+2026-12-12T14:10:27.5716311Z  * [new tag]             sentrix-android-v2.2.9      -> sentrix-android-v2.2.9
+2026-12-12T14:10:27.5716516Z  * [new tag]             sentrix-mac-v2.2.1          -> sentrix-mac-v2.2.1
+2026-12-12T14:10:27.5716770Z  * [new tag]             sentrix-mac-v2.2.10         -> sentrix-mac-v2.2.10
+2026-12-12T14:10:27.5716962Z  * [new tag]             sentrix-mac-v2.2.11         -> sentrix-mac-v2.2.11
+2026-12-12T14:10:27.5717184Z  * [new tag]             sentrix-mac-v2.2.12         -> sentrix-mac-v2.2.12
+2026-12-12T14:10:27.5717401Z  * [new tag]             sentrix-mac-v2.2.13         -> sentrix-mac-v2.2.13
+2026-12-12T14:10:27.5717626Z  * [new tag]             sentrix-mac-v2.2.16         -> sentrix-mac-v2.2.16
+2026-12-12T14:10:27.5717826Z  * [new tag]             sentrix-mac-v2.2.2          -> sentrix-mac-v2.2.2
+2026-12-12T14:10:27.5718071Z  * [new tag]             sentrix-mac-v2.2.3          -> sentrix-mac-v2.2.3
+2026-12-12T14:10:27.5718291Z  * [new tag]             sentrix-mac-v2.2.4          -> sentrix-mac-v2.2.4
+2026-12-12T14:10:27.5718478Z  * [new tag]             sentrix-mac-v2.2.5          -> sentrix-mac-v2.2.5
+2026-12-12T14:10:27.5718696Z  * [new tag]             sentrix-mac-v2.2.6          -> sentrix-mac-v2.2.6
+2026-12-12T14:10:27.5718924Z  * [new tag]             sentrix-mac-v2.2.7          -> sentrix-mac-v2.2.7
+2026-12-12T14:10:27.5719141Z  * [new tag]             sentrix-mac-v2.2.8          -> sentrix-mac-v2.2.8
+2026-12-12T14:10:27.5719323Z  * [new tag]             sentrix-v1.8.6              -> sentrix-v1.8.6
+2026-12-12T14:10:27.5719520Z  * [new tag]             sentrix-v2.1.0              -> sentrix-v2.1.0
+2026-12-12T14:10:27.5719810Z  * [new tag]             sentrix-v2.1.1              -> sentrix-v2.1.1
+2026-12-12T14:10:27.5720037Z  * [new tag]             sentrix-v2.1.2              -> sentrix-v2.1.2
+2026-12-12T14:10:27.5720214Z  * [new tag]             sentrix-v2.1.3              -> sentrix-v2.1.3
+2026-12-12T14:10:27.5720419Z  * [new tag]             sentrix-v2.1.4              -> sentrix-v2.1.4
+2026-12-12T14:10:27.5720624Z  * [new tag]             sentrix-v2.1.5              -> sentrix-v2.1.5
+2026-12-12T14:10:27.5720814Z  * [new tag]             sentrix-v2.2.0              -> sentrix-v2.2.0
+2026-12-12T14:10:27.5721019Z  * [new tag]             sentrix-v2.2.1              -> sentrix-v2.2.1
+2026-12-12T14:10:27.5721236Z  * [new tag]             sentrix-v2.2.10             -> sentrix-v2.2.10
+2026-12-12T14:10:27.5721436Z  * [new tag]             sentrix-v2.2.11             -> sentrix-v2.2.11
+2026-12-12T14:10:27.5721630Z  * [new tag]             sentrix-v2.2.12             -> sentrix-v2.2.12
+2026-12-12T14:10:27.5721877Z  * [new tag]             sentrix-v2.2.13             -> sentrix-v2.2.13
+2026-12-12T14:10:27.5722086Z  * [new tag]             sentrix-v2.2.2              -> sentrix-v2.2.2
+2026-12-12T14:10:27.5722263Z  * [new tag]             sentrix-v2.2.3              -> sentrix-v2.2.3
+2026-12-12T14:10:27.5722457Z  * [new tag]             sentrix-v2.2.4              -> sentrix-v2.2.4
+2026-12-12T14:10:27.5722685Z  * [new tag]             sentrix-v2.2.5              -> sentrix-v2.2.5
+2026-12-12T14:10:27.5722889Z  * [new tag]             sentrix-v2.2.6              -> sentrix-v2.2.6
+2026-12-12T14:10:27.5723068Z  * [new tag]             sentrix-v2.2.8              -> sentrix-v2.2.8
+2026-12-12T14:10:27.5723277Z  * [new tag]             sentrix-v2.2.9              -> sentrix-v2.2.9
+2026-12-12T14:10:27.5723499Z  * [new tag]             setup-kit-bytes-v3          -> setup-kit-bytes-v3
+2026-12-12T14:10:27.5723863Z  * [new tag]             setup-kit-v2                -> setup-kit-v2
+2026-12-12T14:10:27.5724288Z  * [new tag]             setup-kit-v3                -> setup-kit-v3
+2026-12-12T14:10:27.5724495Z  * [new tag]             setup-kit-v4                -> setup-kit-v4
+2026-12-12T14:10:27.5724688Z  * [new tag]             setup-kit-v5                -> setup-kit-v5
+2026-12-12T14:10:27.5724880Z  * [new tag]             setup-kit-v6                -> setup-kit-v6
+2026-12-12T14:10:27.5725097Z  * [new tag]             setup-kit-v7                -> setup-kit-v7
+2026-12-12T14:10:27.5725304Z  * [new tag]             setup-kit-v8                -> setup-kit-v8
+2026-12-12T14:10:27.5725508Z  * [new tag]             setup-kit-v9                -> setup-kit-v9
+2026-12-12T14:10:27.5725698Z  * [new tag]             stash-android-v1.0.12       -> stash-android-v1.0.12
+2026-12-12T14:10:27.5725988Z  * [new tag]             stash-android-v1.0.13       -> stash-android-v1.0.13
+2026-12-12T14:10:27.5726213Z  * [new tag]             stash-android-v1.0.2        -> stash-android-v1.0.2
+2026-12-12T14:10:27.5726404Z  * [new tag]             stash-channel               -> stash-channel
+2026-12-12T14:10:27.5726634Z  * [new tag]             stash-test-x86_64-1.0.2     -> stash-test-x86_64-1.0.2
+2026-12-12T14:10:27.5726862Z  * [new tag]             stash-test-x86_64-1.0.3     -> stash-test-x86_64-1.0.3
+2026-12-12T14:10:27.5727075Z  * [new tag]             v1.0.0                      -> v1.0.0
+2026-12-12T14:10:27.5727245Z  * [new tag]             v1.1.0                      -> v1.1.0
+2026-12-12T14:10:27.5727443Z  * [new tag]             v1.2.0                      -> v1.2.0
+2026-12-12T14:10:27.5727640Z  * [new tag]             v1.3.0                      -> v1.3.0
+2026-12-12T14:10:27.5727859Z  * [new tag]             v1.4.0                      -> v1.4.0
+2026-12-12T14:10:27.5728023Z  * [new tag]             v1.5.0                      -> v1.5.0
+2026-12-12T14:10:27.5728215Z  * [new tag]             v1.6.0                      -> v1.6.0
+2026-12-12T14:10:27.5728409Z  * [new tag]             v1.7.0                      -> v1.7.0
+2026-12-12T14:10:27.5728613Z  * [new tag]             v1.8.0                      -> v1.8.0
+2026-12-12T14:10:27.5728837Z  * [new tag]             v1.8.1                      -> v1.8.1
+2026-12-12T14:10:27.5729027Z  * [new tag]             v1.8.2                      -> v1.8.2
+2026-12-12T14:10:27.5729246Z  * [new tag]             v1.8.3                      -> v1.8.3
+2026-12-12T14:10:27.5729409Z  * [new tag]             v1.8.4                      -> v1.8.4
+2026-12-12T14:10:27.5729601Z  * [new tag]             v1.8.5                      -> v1.8.5
+2026-12-12T14:10:27.5730969Z [command]/usr/bin/git branch --list --remote origin/main
+2026-12-12T14:10:27.5731121Z   origin/main
+2026-12-12T14:10:27.5731810Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+2026-12-12T14:10:27.5731992Z 1762532cddb37925f155bc36d7f591f237d9f230
+2026-12-12T14:10:27.5732895Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3:refs/remotes/origin/main
+2026-12-12T14:10:27.5733140Z From https://github.com/aethongroup/aethon-desktop
+2026-12-12T14:10:27.5733434Z  + 1762532cd...cc3aa8ea2 cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3 -> origin/main  (forced update)
+2026-12-12T14:10:27.5734527Z ##[endgroup]
+2026-12-12T14:10:27.5734917Z ##[group]Determining the checkout info
+2026-12-12T14:10:27.5735286Z ##[endgroup]
+2026-12-12T14:10:27.5735453Z [command]/usr/bin/git sparse-checkout disable
+2026-12-12T14:10:27.5736126Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-12T14:10:27.5736864Z ##[group]Checking out the ref
+2026-12-12T14:10:27.5737149Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-12T14:10:28.3348059Z Switched to a new branch 'main'
+2026-12-12T14:10:28.3351687Z branch 'main' set up to track 'origin/main'.
+2026-12-12T14:10:28.3398038Z ##[endgroup]
+2026-12-12T14:10:28.3440986Z [command]/usr/bin/git log -1 --format=%H
+2026-12-12T14:10:28.3476231Z cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:28.3668648Z ##[group]Run set -e
+2026-12-12T14:10:28.3669084Z [36;1mset -e[0m
+2026-12-12T14:10:28.3669583Z [36;1m# A URL is not a page: the site can change between the moment someone reviews it and the[0m
+2026-12-12T14:10:28.3670141Z [36;1m# moment this job runs. So the page is fetched, hashed, and refused unless it is the one[0m
+2026-12-12T14:10:28.3670555Z [36;1m# this run was asked for.[0m
+2026-12-12T14:10:28.3671006Z [36;1mcurl -fsSL --retry 3 -o /tmp/page.html "$SITE"[0m
+2026-12-12T14:10:28.3671399Z [36;1mGOT=$(sha256sum /tmp/page.html | cut -d' ' -f1)[0m
+2026-12-12T14:10:28.3671864Z [36;1mecho "the site serves $GOT ($(wc -c </tmp/page.html) bytes)"[0m
+2026-12-12T14:10:28.3672320Z [36;1mcase "$GOT" in[0m
+2026-12-12T14:10:28.3673015Z [36;1m  "2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424"*) echo "this run was asked for 2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424" ;;[0m
+2026-12-12T14:10:28.3674380Z [36;1m  *) echo "FAIL: this run was asked to wrap page 2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424 and the site serves $GOT"[0m
+2026-12-12T14:10:28.3675146Z [36;1m     echo "      Nothing was built. A build that wraps a page nobody reviewed is the fault this check removes."[0m
+2026-12-12T14:10:28.3675652Z [36;1m     exit 1 ;;[0m
+2026-12-12T14:10:28.3675930Z [36;1mesac[0m
+2026-12-12T14:10:28.3676596Z [36;1mcp /tmp/page.html ***-android-src/app/src/main/assets/app.html[0m
+2026-12-12T14:10:28.3677089Z [36;1m# The version comes from the page, now that the page is the one this run was asked for.[0m
+2026-12-12T14:10:28.3677554Z [36;1mread -r VCODE VERSION <<VER[0m
+2026-12-12T14:10:28.3677933Z [36;1m$(sh tools/apk-version.sh /tmp/page.html)[0m
+2026-12-12T14:10:28.3678292Z [36;1mVER[0m
+2026-12-12T14:10:28.3678680Z [36;1mecho "derived from the served page: versionName $VERSION versionCode $VCODE"[0m
+2026-12-12T14:10:28.3679082Z [36;1m{[0m
+2026-12-12T14:10:28.3679359Z [36;1m  echo "VERSION=$VERSION"[0m
+2026-12-12T14:10:28.3679693Z [36;1m  echo "VCODE=$VCODE"[0m
+2026-12-12T14:10:28.3680057Z [36;1m  echo "ASSET=AlHayat-$VERSION.apk"[0m
+2026-12-12T14:10:28.3680455Z [36;1m  echo "TAG=***-android-v$VERSION"[0m
+2026-12-12T14:10:28.3680800Z [36;1m  echo "AH_VERSION_NAME=$VERSION"[0m
+2026-12-12T14:10:28.3681262Z [36;1m  echo "AH_VERSION_CODE=$VCODE"[0m
+2026-12-12T14:10:28.3681907Z [36;1m} >> "$GITHUB_ENV"[0m
+2026-12-12T14:10:28.3706494Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-12T14:10:28.3706991Z env:
+2026-12-12T14:10:28.3707394Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:28.3707815Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:28.3708161Z ##[endgroup]
+2026-12-12T14:10:28.6016517Z the site serves 2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424 (896046 bytes)
+2026-12-12T14:10:28.6017146Z this run was asked for 2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424
+2026-12-12T14:10:28.6160870Z derived from the served page: versionName 2.7.5 versionCode 20705
+2026-12-12T14:10:28.6204676Z ##[group]Run set -e
+2026-12-12T14:10:28.6204904Z [36;1mset -e[0m
+2026-12-12T14:10:28.6205118Z [36;1mif [ -z "${AH_KEYSTORE_B64:-}" ]; then[0m
+2026-12-12T14:10:28.6205575Z [36;1m  echo "NOT MEASURED: AH_KEYSTORE_B64 is not readable in this repository, so nothing can be signed with the app's own key."[0m
+2026-12-12T14:10:28.6206167Z [36;1m  echo "      Signing with another key would produce an APK no phone can install over the published one."[0m
+2026-12-12T14:10:28.6206743Z [36;1m  echo "      Add AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS to this repository's secrets, then re-run."[0m
+2026-12-12T14:10:28.6207154Z [36;1m  exit 3[0m
+2026-12-12T14:10:28.6207339Z [36;1mfi[0m
+2026-12-12T14:10:28.6207598Z [36;1mmkdir -p ***-android-src/keystore[0m
+2026-12-12T14:10:28.6207973Z [36;1mprintf '%s' "$AH_KEYSTORE_B64" | base64 -d > ***-android-src/keystore/ah.keystore[0m
+2026-12-12T14:10:28.6208518Z [36;1mtest -s ***-android-src/keystore/ah.keystore || { echo "FAIL: the decoded keystore is empty"; exit 1; }[0m
+2026-12-12T14:10:28.6209360Z [36;1mecho "keystore decoded: $(wc -c <***-android-src/keystore/ah.keystore) bytes, sha256 $(sha256sum ***-android-src/keystore/ah.keystore | cut -d' ' -f1)"[0m
+2026-12-12T14:10:28.6210038Z [36;1mecho "AH_KEYSTORE_PATH=$GITHUB_WORKSPACE/***-android-src/keystore/ah.keystore" >> "$GITHUB_ENV"[0m
+2026-12-12T14:10:28.6210613Z [36;1mif [ -z "${AH_KEYSTORE_PASSWORD:-}" ]; then echo "FAIL: AH_KEYSTORE_PASSWORD is not set, so the key cannot be used"; exit 1; fi[0m
+2026-12-12T14:10:28.6211072Z [36;1mecho "::add-mask::$AH_KEYSTORE_PASSWORD"[0m
+2026-12-12T14:10:28.6230442Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-12T14:10:28.6230732Z env:
+2026-12-12T14:10:28.6230987Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:28.6231286Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:28.6231545Z   VERSION: 2.7.5
+2026-12-12T14:10:28.6231742Z   VCODE: 20705
+2026-12-12T14:10:28.6231942Z   ASSET: AlHayat-2.7.5.apk
+2026-12-12T14:10:28.6232168Z   TAG: ***-android-v2.7.5
+2026-12-12T14:10:28.6232367Z   AH_VERSION_NAME: 2.7.5
+2026-12-12T14:10:28.6232570Z   AH_VERSION_CODE: 20705
+2026-12-12T14:10:28.6244762Z   AH_KEYSTORE_B64: ***
+2026-12-12T14:10:28.6245054Z   AH_KEYSTORE_PASSWORD: ***
+2026-12-12T14:10:28.6245261Z ##[endgroup]
+2026-12-12T14:10:28.6363877Z keystore decoded: 2618 bytes, sha256 bc872f631d07e0810fbba83b725901cfcffc1665185696de38be03ad85a812c5
+2026-12-12T14:10:28.6451955Z ##[group]Run actions/setup-java@v4
+2026-12-12T14:10:28.6452182Z with:
+2026-12-12T14:10:28.6452366Z   distribution: temurin
+2026-12-12T14:10:28.6452572Z   java-version: 17
+2026-12-12T14:10:28.6452765Z   java-package: jdk
+2026-12-12T14:10:28.6452950Z   check-latest: false
+2026-12-12T14:10:28.6453134Z   server-id: github
+2026-12-12T14:10:28.6453324Z   server-username: GITHUB_ACTOR
+2026-12-12T14:10:28.6453544Z   server-password: GITHUB_TOKEN
+2026-12-12T14:10:28.6453988Z   overwrite-settings: true
+2026-12-12T14:10:28.6454328Z   job-status: success
+2026-12-12T14:10:28.6456303Z   token: ***
+2026-12-12T14:10:28.6456468Z env:
+2026-12-12T14:10:28.6456678Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:28.6456934Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:28.6457183Z   VERSION: 2.7.5
+2026-12-12T14:10:28.6457362Z   VCODE: 20705
+2026-12-12T14:10:28.6457542Z   ASSET: AlHayat-2.7.5.apk
+2026-12-12T14:10:28.6457757Z   TAG: ***-android-v2.7.5
+2026-12-12T14:10:28.6457996Z   AH_VERSION_NAME: 2.7.5
+2026-12-12T14:10:28.6458187Z   AH_VERSION_CODE: 20705
+2026-12-12T14:10:28.6458576Z   AH_KEYSTORE_PATH: /home/runner/work/aethon-desktop/aethon-desktop/***-android-src/keystore/ah.keystore
+2026-12-12T14:10:28.6458952Z ##[endgroup]
+2026-12-12T14:10:28.7860908Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+2026-12-12T14:10:28.7866902Z ##[group]Installed distributions
+2026-12-12T14:10:28.7893170Z Resolved Java 17.0.21+2 from tool-cache
+2026-12-12T14:10:28.7893610Z Setting Java 17.0.21+2 as the default
+2026-12-12T14:10:28.7900167Z (node:2220) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-12T14:10:28.7900707Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T14:10:28.7903122Z Creating toolchains.xml for JDK version 17 from temurin
+2026-12-12T14:10:28.7957787Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-12T14:10:28.7958095Z 
+2026-12-12T14:10:28.7958207Z Java configuration:
+2026-12-12T14:10:28.7958494Z   Distribution: temurin
+2026-12-12T14:10:28.7958781Z   Version: 17.0.21+2
+2026-12-12T14:10:28.7959185Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-12T14:10:28.7959522Z 
+2026-12-12T14:10:28.7959910Z ##[endgroup]
+2026-12-12T14:10:28.7977243Z Creating settings.xml with server-id: github
+2026-12-12T14:10:28.8008109Z Writing to /home/runner/.m2/settings.xml
+2026-12-12T14:10:28.8141632Z ##[group]Run set -e
+2026-12-12T14:10:28.8141877Z [36;1mset -e[0m
+2026-12-12T14:10:28.8142135Z [36;1mif [ ! -x /tmp/gradle/gradle-8.7/bin/gradle ]; then[0m
+2026-12-12T14:10:28.8142595Z [36;1m  curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip[0m
+2026-12-12T14:10:28.8143021Z [36;1m  unzip -q /tmp/gradle.zip -d /tmp/gradle[0m
+2026-12-12T14:10:28.8143282Z [36;1mfi[0m
+2026-12-12T14:10:28.8143630Z [36;1mGRADLE=/tmp/gradle/gradle-8.7/bin/gradle bash ***-android-src/build-apk.sh[0m
+2026-12-12T14:10:28.8144328Z [36;1mOUT=***-android-src/app/build/outputs/apk/release/app-release.apk[0m
+2026-12-12T14:10:28.8144788Z [36;1mtest -f "$OUT" || { echo "FAIL: gradle finished but there is no release APK at $OUT"; exit 1; }[0m
+2026-12-12T14:10:28.8145171Z [36;1mcp "$OUT" "$ASSET"[0m
+2026-12-12T14:10:28.8145527Z [36;1m# The APK the device step installs is this file and no other. It is named here, at the path this[0m
+2026-12-12T14:10:28.8146088Z [36;1m# step just wrote, and the device step refuses when the name is empty - it never searches the[0m
+2026-12-12T14:10:28.8146609Z [36;1m# workspace for an APK. Run 48902339992 failed on exactly this wiring: the proof asked for $APK,[0m
+2026-12-12T14:10:28.8147101Z [36;1m# nothing had named it, and it stopped instead of installing whatever it found first.[0m
+2026-12-12T14:10:28.8147563Z [36;1mtest -s "$ASSET" || { echo "FAIL: the release APK was not written to $ASSET"; exit 1; }[0m
+2026-12-12T14:10:28.8147962Z [36;1mecho "APK=$GITHUB_WORKSPACE/$ASSET" >> "$GITHUB_ENV"[0m
+2026-12-12T14:10:28.8148487Z [36;1mecho "the device step will install $GITHUB_WORKSPACE/$ASSET ($(stat -c%s "$ASSET") bytes, sha256 $(sha256sum "$ASSET" | cut -d' ' -f1))"[0m
+2026-12-12T14:10:28.8170135Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-12T14:10:28.8170432Z env:
+2026-12-12T14:10:28.8170721Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:28.8171025Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:28.8171305Z   VERSION: 2.7.5
+2026-12-12T14:10:28.8171490Z   VCODE: 20705
+2026-12-12T14:10:28.8171694Z   ASSET: AlHayat-2.7.5.apk
+2026-12-12T14:10:28.8171925Z   TAG: ***-android-v2.7.5
+2026-12-12T14:10:28.8172140Z   AH_VERSION_NAME: 2.7.5
+2026-12-12T14:10:28.8172341Z   AH_VERSION_CODE: 20705
+2026-12-12T14:10:28.8172744Z   AH_KEYSTORE_PATH: /home/runner/work/aethon-desktop/aethon-desktop/***-android-src/keystore/ah.keystore
+2026-12-12T14:10:28.8173216Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-12T14:10:28.8173612Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-12T14:10:28.8174319Z   AH_KEYSTORE_PASSWORD: ***
+2026-12-12T14:10:28.8174590Z   AH_KEY_PASSWORD: ***
+2026-12-12T14:10:28.8174806Z   AH_KEY_ALIAS: ***
+2026-12-12T14:10:28.8174995Z ##[endgroup]
+2026-12-12T14:10:30.3905238Z build identity: {"builtAt": "2026-12-12T14:10:30Z", "commit": "cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3", "pageStamp": "2.7.5", "payload": "2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424", "payloadBytes": 896046, "product": "***", "runId": "48983384542", "versionCode": 20705, "versionName": "2.7.5", "workflow": "Al-Hayat Android build, publish and provenance"}
+2026-12-12T14:10:30.3907362Z embedded page: 896046 bytes sha256 2576c26fed49617c61831d53c80cb33eb2cf06af1662a3490a2435736a578424
+2026-12-12T14:10:30.4060679Z gradle: -PahVersionCode=20705 -PahVersionName=2.7.5
+2026-12-12T14:10:51.6342948Z Checking the license for package Android SDK Platform 33 in /usr/local/lib/android/sdk/licenses
+2026-12-12T14:10:51.6374876Z License for package Android SDK Platform 33 accepted.
+2026-12-12T14:10:51.6375460Z Preparing "Install Android SDK Platform 33 (revision 3)".
+2026-12-12T14:10:54.8329080Z "Install Android SDK Platform 33 (revision 3)" ready.
+2026-12-12T14:10:54.8330217Z Installing Android SDK Platform 33 in /usr/local/lib/android/sdk/platforms/android-33
+2026-12-12T14:10:54.8331417Z "Install Android SDK Platform 33 (revision 3)" complete.
+2026-12-12T14:10:55.0362322Z "Install Android SDK Platform 33 (revision 3)" finished.
+2026-12-12T14:10:58.1336048Z /home/runner/work/aethon-desktop/aethon-desktop/***-android-src/app/src/main/java/com/datum/***/InstallReceiver.java:44: error: cannot find symbol
+2026-12-12T14:10:58.1357593Z         if (status == PackageInstaller.STATUS_FAILURE_TIMEOUT) return "net";
+2026-12-12T14:10:58.1364836Z                                       ^
+2026-12-12T14:10:58.1365465Z   symbol:   variable STATUS_FAILURE_TIMEOUT
+2026-12-12T14:10:58.1365992Z   location: class PackageInstaller
+2026-12-12T14:10:58.2327531Z Note: Some input files use or override a deprecated API.
+2026-12-12T14:10:58.2328242Z Note: Recompile with -Xlint:deprecation for details.
+2026-12-12T14:10:58.2328791Z 1 error
+2026-12-12T14:10:58.2329045Z 
+2026-12-12T14:10:58.2329599Z FAILURE: Build failed with an exception.
+2026-12-12T14:10:58.2329947Z 
+2026-12-12T14:10:58.2330168Z * What went wrong:
+2026-12-12T14:10:58.2330736Z Execution failed for task ':app:compileReleaseJavaWithJavac'.
+2026-12-12T14:10:58.2331361Z > Compilation failed; see the compiler error output for details.
+2026-12-12T14:10:58.2331586Z 
+2026-12-12T14:10:58.2331666Z * Try:
+2026-12-12T14:10:58.2331873Z > Run with --info option to get more log output.
+2026-12-12T14:10:58.2332141Z > Run with --scan to get full insights.
+2026-12-12T14:10:58.2332300Z 
+2026-12-12T14:10:58.2332382Z BUILD FAILED in 27s
+2026-12-12T14:10:58.6599913Z ##[error]Process completed with exit code 1.
+2026-12-12T14:10:58.6661543Z ##[group]Run actions/upload-artifact@v4
+2026-12-12T14:10:58.6661805Z with:
+2026-12-12T14:10:58.6662047Z   name: ***-open-proof
+2026-12-12T14:10:58.6662246Z   path: ev/
+2026-12-12T14:10:58.6662429Z   if-no-files-found: warn
+2026-12-12T14:10:58.6662638Z   compression-level: 6
+2026-12-12T14:10:58.6662837Z   overwrite: false
+2026-12-12T14:10:58.6663031Z   include-hidden-files: false
+2026-12-12T14:10:58.6663235Z env:
+2026-12-12T14:10:58.6663487Z   SITE: https://***-789.pages.dev/
+2026-12-12T14:10:58.6663923Z   AH_COMMIT: cc3aa8ea2d1fbde9e360d28f5450f3205f4ac3c3
+2026-12-12T14:10:58.6664314Z   VERSION: 2.7.5
+2026-12-12T14:10:58.6664498Z   VCODE: 20705
+2026-12-12T14:10:58.6664681Z   ASSET: AlHayat-2.7.5.apk
+2026-12-12T14:10:58.6664921Z   TAG: ***-android-v2.7.5
+2026-12-12T14:10:58.6665125Z   AH_VERSION_NAME: 2.7.5
+2026-12-12T14:10:58.6665326Z   AH_VERSION_CODE: 20705
+2026-12-12T14:10:58.6665744Z   AH_KEYSTORE_PATH: /home/runner/work/aethon-desktop/aethon-desktop/***-android-src/keystore/ah.keystore
+2026-12-12T14:10:58.6666217Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-12T14:10:58.6666616Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-12T14:10:58.6666929Z ##[endgroup]
+2026-12-12T14:10:58.8065466Z (node:2478) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-12T14:10:58.8066070Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T14:10:58.8126908Z With the provided path, there will be 1 file uploaded
+2026-12-12T14:10:58.8130027Z Artifact name is valid!
+2026-12-12T14:10:58.8130722Z Root directory input is valid!
+2026-12-12T14:10:59.1052012Z Beginning upload of artifact content to blob storage
+2026-12-12T14:10:59.1236903Z (node:2478) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-12T14:10:59.2529853Z Uploaded bytes 146
+2026-12-12T14:10:59.2876698Z Finished uploading artifact content to blob storage!
+2026-12-12T14:10:59.2877463Z SHA256 digest of uploaded artifact zip is 7176dd0a54fa10f3110e777d189f9c8306fded2080166a0d0676b30694366d29
+2026-12-12T14:10:59.2878720Z Finalizing artifact upload
+2026-12-12T14:10:59.6415411Z Artifact ***-open-proof.zip successfully finalized. Artifact ID 16620926132
+2026-12-12T14:10:59.6416352Z Artifact ***-open-proof has been successfully uploaded! Final size is 146 bytes. Artifact ID is 16620926132
+2026-12-12T14:10:59.6420673Z Artifact download URL: https://github.com/aethongroup/aethon-desktop/actions/runs/48983384542/artifacts/16620926132
+2026-12-12T14:10:59.6580441Z Post job cleanup.
+2026-12-12T14:10:59.7698986Z (node:2491) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-12T14:10:59.7700196Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-12T14:10:59.7897215Z Post job cleanup.
+2026-12-12T14:10:59.8735430Z [command]/usr/bin/git version
+2026-12-12T14:10:59.8776367Z git version 2.56.1
+2026-12-12T14:10:59.8815933Z Temporarily overriding HOME='/home/runner/work/_temp/f35204db-8a06-4218-8f65-980e56889652' before making global git config changes
+2026-12-12T14:10:59.8817167Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-12T14:10:59.8821870Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/aethon-desktop/aethon-desktop
+2026-12-12T14:10:59.8861556Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-12T14:10:59.8899762Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-12T14:10:59.9160782Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-12T14:10:59.9178815Z http.https://github.com/.extraheader
+2026-12-12T14:10:59.9188084Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-12T14:10:59.9217221Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-12T14:10:59.9430948Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-12T14:10:59.9466376Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-12T14:10:59.9755191Z Cleaning up orphan processes
+2026-12-12T14:10:59.9997055Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

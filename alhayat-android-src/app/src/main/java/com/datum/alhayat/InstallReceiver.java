@@ -41,7 +41,12 @@ public class InstallReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_FAILURE_BLOCKED) return "blocked";
         if (status == PackageInstaller.STATUS_FAILURE_INVALID || m.contains("INVALID_APK")) return "invalid";
         if (m.contains("USER_RESTRICTED") || m.contains("VERIFICATION_FAILURE")) return "blocked";
-        if (status == PackageInstaller.STATUS_FAILURE_TIMEOUT) return "net";
+        // No STATUS_FAILURE_TIMEOUT here: the compile SDK is platform 33 and that constant is not in it,
+        // so this line failed the 2.7.5 build with "cannot find symbol" after the page and the version
+        // had both been proved. The installer's own message is what this function already classifies
+        // several cases by, so a timeout is read from the message rather than from a constant that may
+        // or may not exist depending on the SDK the runner installs.
+        if (m.contains("TIMEOUT") || m.contains("Timeout")) return "net";
         return "status" + status;
     }
 }
