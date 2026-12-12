@@ -90,6 +90,8 @@ rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --
 rule "publish-release-asset.sh self-test" bash tools/release/publish-release-asset.sh --self-test
 rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
 rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
+# A caller that throws away a script's exit 3 turns could-not-measure into a failure one line later.
+rule "flattened-exit self-test" python3 tools/ci/lint-flattened-exit.py --self-test
 # The scheduled alarms nobody reads: the self-test plants a stale run, a red run and a never-ran workflow.
 # The live check needs GitHub's run list, so it runs in the sweep and not here; without a token it would be
 # exit 3, which is honest but is not a measurement this box can make.

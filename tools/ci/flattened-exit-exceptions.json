@@ -1,0 +1,6 @@
+{
+  "why": "A caller that discards a script's exit code is a finding only when the script can exit 3, because exit 3 is the could-not-measure ending and flattening it makes a run that measured nothing read as a failure. An exception here is a caller whose verdict is read from somewhere else, and the reason is printed on every run so the decision stays visible rather than becoming a silence.",
+  "exceptions": {
+    "web-drift.yml\ttools/release/tree-drift.mjs": "tree-drift keeps its own code (1 when anything is not clean) so nothing that ignores the verdict file changes behaviour; this job reads the verdict file instead and fails when the file is missing, which is the could-not-measure case, so the code is not being thrown away - it is being read from the file. Recorded rather than assumed: the line above it says the same thing."
+  }
+}

@@ -392,7 +392,7 @@ row_a
             good = want in got
         print(('  ok   ' if good else '  FAIL ') + name + ('' if good else ' (got %s)' % sorted(got)))
         ok += good
-    print('%d of %d planted cases behave' % (ok, len(cases)))
+    print('gate-rows self-test: %d of %d planted cases behave' % (ok, len(cases)))
 
     # The frozen list, both directions: an entry that matches is exempt, and an entry that matches
     # nothing is reported. Without these, the only exemption this check has was never exercised.
@@ -427,7 +427,7 @@ row_a
         print('  FAIL a stale frozen entry was not reported, so the list could only ever grow')
     ok += frozen_ok
     total = len(cases) + 2
-    print('%d of %d planted cases behave' % (ok, total))
+    print('gate-rows self-test: %d of %d planted cases behave' % (ok, total))
     return 0 if ok == total else 1
 
 
