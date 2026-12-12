@@ -263,6 +263,11 @@ function precheck(source, answer) {
   }
   /* Before the skips: a two-word cell is exactly what shortLabel waves through, and "PRISMA" for PRISM is a
      two-word cell. A name that is not its own word is drift, whichever reader would have said what. */
+  /* A name that vanished entirely is the case the writers check by hand and this function did not: an
+     Amharic repair came back with CORTEX transliterated as ኮርቴክስ, which keeps no name at all, and it passed
+     because only the glued shape was checked here. */
+  const missing = nameMissing(source, out);
+  if (missing) return { state: 'drift', why: 'name-dropped:' + missing, out };
   const glued = nameGlued(source, out);
   if (glued) return { state: 'drift', why: 'name-not-its-own-word:' + glued, out };
   const inflected = nameInflected(source, out);
@@ -426,8 +431,14 @@ function selftest() {
   const FLIP = 'The update could not be installed because the disk is full.';
   ok(verdictTwo(FLIP, 'de', { out: 'Das Update wurde installiert, weil die Festplatte voll ist.' }, both('The update was installed because the disk is full.')).state !== 'proven',
     'a long sentence whose negation flipped must never be proven');
-  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Code-Canvas-Projekt auf diesem Gerät, sonst nichts.' }, both('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.')).state === 'proven',
+  /* The German sentence that used to be this fixture read "das Code-Canvas-Projekt": a hyphenated compound,
+     which is correct German and is not the name as the company writes it. The fixture now keeps the name
+     whole, and the compound is its own case below - a fixture that encodes an assumption the rule forbids
+     teaches the next reader the wrong thing, which is worse than no fixture. */
+  ok(verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Projekt Code Canvas auf diesem Gerät, sonst nichts.' }, both('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.')).state === 'proven',
     'a faithful long sentence must prove');
+  const compound = verdictTwo(LONG, 'de', { out: 'Sandbox. Liest und bearbeitet das Code-Canvas-Projekt auf diesem Gerät, sonst nichts.' }, both('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.'));
+  ok(compound.state !== 'proven' && /name-/.test(compound.why || ''), 'a hyphenated compound of the name is not the name, and must not prove');
 
   /* The two strings that made the rule exist must still be refused, whatever tolerance the comparison
      gains for wording. Planted here so a later loosening cannot quietly pass them. */

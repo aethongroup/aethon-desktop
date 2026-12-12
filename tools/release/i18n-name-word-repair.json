@@ -3,8 +3,9 @@
  "measured": "2026-12-12",
  "write": true,
  "counts": {
-  "held": 8,
-  "rewritten": 2
+  "held": 23,
+  "rewritten": 4,
+  "reverted": 1
  },
  "cells": [
   {
@@ -135,6 +136,238 @@
    "value": "PRISMને અપડેટ કરવામાં આવ્યું",
    "state": "held",
    "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ja",
+   "key": "PRISM was updated",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISMが更新されました。",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM에 오신 것을 환영합니다",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM에 오신 것을 환영합니다"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "이 페이지는 여기에서 액세스를 요청할 수 없습니다. https 링크 또는 설치된 앱에서 PRISM을 엽니다.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "이 페이지에서는 여기서 접근을 요청할 수 없습니다. 설치된 앱이나 https 링크에서 PRISM을 열어주세요."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Open your browser or device settings, allow it for PRISM, then come back here.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "브라우저 또는 장치 설정을 열고 PRISM을 허용한 다음 여기로 돌아오세요.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "브라우저나 기기 설정을 열어 PRISM에 대해 허용한 후 여기로 돌아오세요."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks when a feature needs access, and your browser remembers your answer.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 언제 기능에 액세스해야 하는지 묻고 브라우저는 사용자의 답변을 기억합니다.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM은 기능에 접근이 필요할 때 요청하며, 브라우저는 귀하의 응답을 기억합니다."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 생성된 파일에 대한 액세스만 요청합니다. 드라이브의 나머지 부분은 볼 수 없습니다.",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM이 업데이트를 설치하도록 허용",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM이 업데이트를 설치하도록 허용합니다"
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Android에서 자체 업데이트를 설치하려면 PRISM에 대한 권한이 필요합니다. 이 소스에서 허용을 켠 다음 다시 돌아오세요.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "Android는 PRISM이 자체 업데이트를 설치하는 데 권한이 필요합니다. 이 소스에서 허용을 활성화한 다음 돌아오세요."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM이 자막 서비스에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요. 캡션이 변경되지 않았습니다.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM이 캡션 서비스에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요. 캡션이 변경되지 않았습니다."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM could not read audio from this file. Try a video or an audio file.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 이 파일에서 오디오를 읽을 수 없습니다. 비디오나 오디오 파일을 사용해 보세요.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM이 이 파일의 오디오를 읽을 수 없습니다. 비디오 또는 오디오 파일을 시도하세요."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ko",
+   "key": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "PRISM은 기능에 액세스해야 할 때 시스템에 요청합니다.아래의 상태는 장치가 현재 보고하는 것입니다.설치 권한은 하나의 목적으로 사용됩니다:이 앱의 자체 업데이트를 설치합니다.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "PRISM이 기능에 접근이 필요한 경우 시스템에 요청합니다. 아래 상태는 현재 기기가 보고하는 내용입니다. 설치 권한은 하나의 용도로 사용됩니다: 이 앱의 자체 업데이트를 설치하는 데 사용됩니다."
+  },
+  {
+   "product": "PRISM",
+   "locale": "ky",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Бул барак бул жерден кирүүнү сурай албайт. PRISMди https шилтемесинен же орнотулган колдонмодон ачыңыз.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "Бул баракта мүмкүн эмес ушул жерде мүмкүнчүлүккө мüräjaat кылуу. PRISMди анын https линкисинен же орнатылган колдонмодон ачыңыз."
+  },
+  {
+   "product": "PRISM",
+   "locale": "mr",
+   "key": "Open your browser or device settings, allow it for PRISM, then come back here.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "आपल्या ब्राउझर किंवा डिवाइस सेटिंग्स उघडणे, PRISMसाठी सक्षम करणे, नंतर येथे परत जा.",
+   "state": "rewritten",
+   "was": "आपल्या ब्राउझर किंवा डिवाइस सेटिंग्स उघडणे, PRISMसाठी सक्षम करणे, नंतर येथे परत जा.",
+   "now": "तुमचा ब्राउझर किंवा डिव्हाइस सेटिंग्ज उघडा, त्यास PRISM साठी परवानगी द्या, नंतर इथे परत या."
+  },
+  {
+   "product": "PRISM",
+   "locale": "sk",
+   "key": "Allow PRISM to install updates",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Povoliť PRISMu inštalovať aktualizácie",
+   "state": "rewritten",
+   "was": "Povoliť PRISMu inštalovať aktualizácie",
+   "now": "Povoliť PRISM inštalovať aktualizácie"
+  },
+  {
+   "product": "PRISM",
+   "locale": "sn",
+   "key": "Welcome to PRISM",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "Titambire kuPRISM",
+   "state": "held",
+   "why": "no-candidate"
+  },
+  {
+   "product": "PRISM",
+   "locale": "te",
+   "key": "This page cannot ask for access here. Open PRISM from its https link or the installed app.",
+   "kind": "glued-name",
+   "glued": [
+    "PRISM"
+   ],
+   "value": "ఈ పేజీ ఇక్కడ యాక్సెస్ కోసం అడగదు. PRISMని దాని https లింక్ లేదా ఇన్‌స్టాల్ చేసిన యాప్ నుండి తెరవండి.",
+   "state": "held",
+   "why": "drift:name-not-its-own-word:PRISM",
+   "candidate": "ఈ పేజీ ఇక్కడ యాక్సెస్ కోసం అడగలేదు. PRISMని దాని https లింక్ లేదా ఇన్స్టాల్ చేసిన యాప్ నుండి తెరిచివేయండి."
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "Allow access to manage all files for CORTEX, then come back.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "የCORTEX ሁሉንም ፋይሎች ለማስተዳደር መዳረሻ ይፍቀዱ፣ ከዚያ ተመልሰው ይምጡ።",
+   "state": "held",
+   "why": "unproven:instruct-silent",
+   "candidate": "CORTEX ለሁሉም ፋይሎችን አስተዳድሮ የፈቃድ እቀል በእንደዚህ መልስ።"
+  },
+  {
+   "product": "CORTEX desk",
+   "locale": "am",
+   "key": "If access is greyed out on Android 13 or newer: open the CORTEX app info, tap the three dots, then Allow restricted settings.",
+   "kind": "glued-name",
+   "glued": [
+    "CORTEX"
+   ],
+   "value": "በአንድሮይድ 13 ወይም ከዚያ በላይ መዳረሻው ግራጫ ከሆነ፡ የCORTEX መተግበሪያ መረጃን ይክፈቱ፣ ሶስቱን ነጥቦች ይንኩ፣ ከዚያ የተገደቡ ቅንብሮችን ፍቀድ።",
+   "state": "reverted",
+   "was": "በአንድሮይድ 13 ወይም ከዚያ በላይ መዳረሻው ግራጫ ከሆነ፡ የCORTEX መተግበሪያ መረጃን ይክፈቱ፣ ሶስቱን ነጥቦች ይንኩ፣ ከዚያ የተገደቡ ቅንብሮችን ፍቀድ።",
+   "now": null,
+   "why": "the value transliterated the product name as ኮርቴክስ and the settings words into Amharic script; the proof read it back as English, which is what a transliteration does. Reverted to the previous value, which kept CORTEX in Latin."
   }
  ]
 }

@@ -18,7 +18,9 @@ import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 /* Arabic is hand-written, never machine. The full refusal lives in i18n_roundtrip_prover.mjs on
    refs/heads/lang/gates-and-tokens-kotb; this branch states the one rule it needs so it cannot go missing. */
-const machineWriteRefusal = (code) => (/^ar(-|$)/.test(code) ? 'arabic-is-hand-written' : null);
+const machineWriteRefusal = (code) => (/^ar(-|$)/.test(code) ? 'arabic-is-hand-written'
+  : /^am(-|$)/.test(code) ? 'amharic-transliterates-english: the route returned "ኮርቴክስ አፕ ኢንፎ" and "ረስትሪክትድ ሴቲንግስ" for CORTEX app info and restricted settings, and the back-translation read it back as English, so a proof here proves nothing'
+  : null);
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -72,7 +74,15 @@ function replaceValue(text, key, value, json) {
 }
 
 const sweep = JSON.parse(fs.readFileSync(SWEEP, 'utf8'));
-const cells = (sweep.findings || []).filter((f) => f.kind === 'glued-name')
+/* A held cell is not a cell to try again on the next run: it was held for a reason, and re-asking the same
+   fourteen cells every hour would spend the budget proving the same thing. Attempted cells are recorded, and
+   the run moves on. */
+const REC = 'tools/release/i18n-name-word-repair.json';
+const seen = new Set();
+if (fs.existsSync(REC)) {
+  for (const c of (JSON.parse(fs.readFileSync(REC, 'utf8')).cells || [])) seen.add(c.product + '|' + c.locale + '|' + c.key);
+}
+const cells = (sweep.findings || []).filter((f) => f.kind === 'glued-name' && !seen.has(f.product + '|' + f.locale + '|' + f.key))
   .sort((a, b) => (HIGH.test(b.key) ? 1 : 0) - (HIGH.test(a.key) ? 1 : 0));
 const todo = cells.slice(0, LIMIT);
 console.log(`repairing ${todo.length} of ${cells.length} glued-name cell(s), visibility first`);
@@ -105,8 +115,9 @@ for (const c of todo) {
 }
 const by = {};
 for (const r of rows) by[r.state] = (by[r.state] || 0) + 1;
-fs.writeFileSync('tools/release/i18n-name-word-repair.json', JSON.stringify({
+const prior = fs.existsSync(REC) ? (JSON.parse(fs.readFileSync(REC, 'utf8')).cells || []) : [];
+fs.writeFileSync(REC, JSON.stringify({
   why: 'Glued-name cells re-asked from the source and proven by both readers, with the name guard refusing any candidate that keeps the name inside a longer word. Unproven cells are left as they are and recorded.',
-  measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, cells: rows,
+  measured: new Date().toISOString().slice(0, 10), write: WRITE, counts: by, cells: prior.concat(rows),
 }, null, 1) + '\n');
 console.log('\n' + JSON.stringify(by) + (WRITE ? '' : ' (dry run)'));
