@@ -806,6 +806,24 @@ jobs:
             echo "PASS: this build was not asked to publish, and it made no tag and no release"
           fi
 
+      - name: The layout proof must have produced frames, or it is not a proof
+        # Run 48930021133 uploaded nothing and this job's upload step reported success: "No files were
+        # found with the provided path: ev/fit-*.png ... No artifacts will be uploaded" is a warning, not
+        # a failure, so a run that measured no layout looked partly green. A gate that produces no frames
+        # has not shown anyone the layout, whatever its rows say - so the absence is the failure here.
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          N=$(ls ev/fit-*.png 2>/dev/null | wc -l || true)
+          echo "fit frames on disk: $N"
+          if [ "$N" -eq 0 ]; then
+            echo "FAIL: the layout proof produced no fit frames, so the rows it reported cannot be looked at."
+            echo "      A step that uploads an empty subject and reports success is a green on nothing."
+            exit 1
+          fi
+          echo "PASS: $N fit frame(s) on disk for the artifact"
+
       - name: Upload the fit frames, so a layout verdict can be looked at and not only read
         # The gate's own artifact excludes every image, so a row that says the grid's last tile cannot
         # be brought into view arrives as text with no picture. On 2026-12-10 the same failure was read
