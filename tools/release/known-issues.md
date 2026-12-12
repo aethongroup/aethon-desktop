@@ -1007,3 +1007,36 @@ instead of to a download.
 `5.87.1-r35`, because the suffix says which build of that version and not a different version. One line
 belongs in the next CORTEX release note: a build already on 5.87.1-r35 is not offered the same build
 again, and its next update is a real version bump.
+
+## A release made with GITHUB_TOKEN is a different release from one made with the PAT
+
+2026-12-12. Two tokens can publish in this repository and they do not behave the same, and nothing in
+the log says which one ran:
+
+- `secrets.GITHUB_TOKEN` is the workflow's installation token. A release it creates is authored by
+  `github-actions[bot]`, and a commit or tag it pushes does **not** trigger other workflows, because
+  GitHub suppresses runs caused by that token. Its write scope comes from the `permissions:` block in
+  the workflow file, not from the repository default.
+- `secrets.RELEASE_TOKEN` is a PAT owned by the `aethongroup` account. A release it creates is authored
+  by that account, and a push it makes **does** trigger the workflows watching that branch.
+
+Both are visible after the fact and neither is visible at the time: read the release's author
+(`gh api repos/<repo>/releases/tags/<tag> --jq .author.login`) - a User means the PAT, `github-actions[bot]`
+means the installation token. On 12 December, `alhayat-android-v2.7.5` was authored by `aethongroup`
+and `orion-android-v0.5.2` by the bot, from two workflows that both looked correct.
+
+Why it bites: `GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}` is a silent downgrade.
+While the secret exists it is the PAT; the day it is missing or rotated the step quietly becomes the
+bot, which for a push means the downstream workflow never runs and for a release means the release is
+authored by a bot - and nothing anywhere says so. `tools/ci/lint-step-token.py` names every step in
+that shape and reports it as UNMEASURED rather than passing it. Prefer the PAT alone, with a guard
+that names the secret and the consequence:
+
+    if [ -z "${GH_TOKEN:-}" ]; then
+      echo "FAIL: RELEASE_TOKEN is not set; this job publishes as github-actions[bot] and will not trigger downstream workflows"
+      exit 1
+    fi
+
+And a safety step that demotes a bad release must never end in `|| true`: a demote that cannot run
+leaves the release published, which is the outcome the step exists to prevent. Say the tag and say it
+is still public, and exit non-zero.
