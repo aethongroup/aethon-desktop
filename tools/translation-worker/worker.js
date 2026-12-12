@@ -321,7 +321,7 @@ function langName(code) { return LANG_NAMES[code] || code; }
    It drifted once: the prompt carried a shorter, older list that had no "Code Canvas", so the fill was
    told to keep names it never named, and 205 values in 71 packs came back with a translated product
    name. A list in a prompt is only a rule if it is the same list the sweep checks. */
-const INVARIANT_NAMES = ["DATUM TECHNOLOGY GROUP", "Al-Hayat", "Al-Mahdi", "DATUM HQ", "LUCID AI", "ORION OS", "REDLINE", "SENTRIX", "CORTEX", "BENCH", "DATUM", "FORGE", "IDENT", "KELMO", "LUCID", "MAVIX", "ORION", "PRISM", "ROOMS", "APK", "EON", "NUR", "AETHON", "OMNIVERSE", "Code Canvas"];
+const INVARIANT_NAMES = ["DATUM TECHNOLOGY GROUP", "Al-Hayat", "Al-Mahdi", "DATUM HQ", "LUCID AI", "ORION OS", "REDLINE", "SENTRIX", "CORTEX", "BENCH", "DATUM", "FERRY", "FORGE", "IDENT", "KELMO", "LUCID", "MAVIX", "ORION", "PRISM", "ROOMS", "APK", "EON", "NUR", "AETHON", "OMNIVERSE", "Code Canvas"];
 /* Platform and tool names that stay as written but are not product names, so the repo's invariant list
    does not carry them. AETHON and OMNIVERSE used to sit here or in the old hardcoded list; both are in
    the repo's file now, because a name the prompt protects and the sweep does not check is a name nobody
