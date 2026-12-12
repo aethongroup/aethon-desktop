@@ -537,12 +537,32 @@ if [ -n "${PORTD:-}" ]; then
   adb shell cmd statusbar expand-notifications > /dev/null 2>&1 || adb shell service call statusbar 1 > /dev/null 2>&1 || true
   sleep 2
   shot drain-shade
-  adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui4.xml "$EV/ui-shade.xml" >/dev/null 2>&1 || true
+  # API 33 opens the shade on the quick-settings tiles, so FERRY's own notification can be below
+  # the fold: the only chevron in the tree then belongs to a system notification, and expanding
+  # that one leaves FERRY collapsed and its stop action invisible. Scroll the shade until FERRY's
+  # notification is in the tree before looking for anything in it.
+  shade_dump() {
+    adb shell rm -f /sdcard/ui4.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
+    rm -f "$1"
+    adb pull /sdcard/ui4.xml "$1" >/dev/null 2>&1 || true
+    [ -s "$1" ]
+  }
+  shade_dump "$EV/ui-shade.xml" || true
+  SCROLLS=0
+  while [ "$SCROLLS" -lt 4 ] && ! grep -qi "ferry" "$EV/ui-shade.xml" 2>/dev/null; do
+    echo "FERRY's notification is not in the shade's tree yet; scrolling the shade"
+    adb shell input swipe 360 1000 360 300 250
+    sleep 1
+    shade_dump "$EV/ui-shade.xml" || true
+    SCROLLS=$((SCROLLS + 1))
+  done
+  grep -qi "ferry" "$EV/ui-shade.xml" 2>/dev/null || echo "FERRY's notification is still not in the tree"
   # The action is behind the notification's chevron: collapsed, the shade shows "FERRY / Serving
   # http://..." and nothing else, which is what the first run photographed and then searched in
-  # vain. Expand it first, the way a person does.
-  EXPAND=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "expand" || true)
+  # vain. Expand FERRY's own chevron, the one nearest its notification, then look for the action.
+  EXPAND=$(python3 "$HERE/find-node-near.py" "$EV/ui-shade.xml" "ferry" "expand" 2>/dev/null || true)
+  if [ -z "${EXPAND:-}" ]; then EXPAND=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "expand" || true); fi
   if [ -n "${EXPAND:-}" ]; then
     set -- $EXPAND
     echo "expanding the notification at $1,$2"
