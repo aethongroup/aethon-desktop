@@ -37,6 +37,17 @@ android {
         buildConfig true
     }
 
+    // Where the updater asks for its release row. Production unless a build says otherwise, and the
+    // override exists for one reason: tools/android/self-update-proof.sh serves a feed on the emulator's
+    // 10.0.2.2 and refuses any APK whose URL is not on that host, so a hardcoded production host makes the
+    // proof unrunnable. A build with -PfeedBase=http://10.0.2.2:8799 is a proof build; every shipped APK
+    // names production, which is the default here and is not something a dispatch input can move.
+    buildConfigField "String", "FEED_BASE",
+            "\"${project.findProperty('feedBase') ?: 'https://aethon-dl.aethongroup.workers.dev'}\""
+    // Said out loud in every build log, including the release's, so which host this APK would ask is a
+    // fact in the record rather than something a reader has to unzip the APK to find.
+    println "cortex updater feed base: ${project.findProperty('feedBase') ?: 'https://aethon-dl.aethongroup.workers.dev'}"
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

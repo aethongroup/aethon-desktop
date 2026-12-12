@@ -516,6 +516,16 @@ jobs:
           APK="${APK:?the build step did not name the APK it wrote}"
           test -s "$APK" || { echo "FAIL: no APK at $APK, so there is nothing to publish"; exit 1; }
           NAME=$(basename "$APK")
+          # A build whose updater asks a proof host must never be published. FEED_BASE is a build field -
+          # production by default, overridable only with -PfeedBase so the self-update proof can serve a
+          # feed on the emulator's 10.0.2.2 - and this is the gate that keeps a proof build out of a
+          # release. It reads the artifact, not the tree: what ships is the APK.
+          if unzip -p "$APK" classes.dex 2>/dev/null | grep -aqE 'http://10\.0\.2\.2|http://127\.0\.0\.1|http://localhost'; then
+            echo "FAIL: this APK's updater points at a local proof host, so it would never find an update on a phone."
+            echo "      Rebuild with the default feed base (no -PfeedBase) and publish that."
+            exit 1
+          fi
+          echo "updater feed base: no local proof host in classes.dex"
           # The full edition is a different package with a different audience: it cannot
           # install from a browser, so it is not "an update over the CORTEX on the phone" and
           # it does not share the plain edition's tag. Publishing it as cortex-android-v<V>

@@ -44,7 +44,9 @@ final class Updater {
 
     private static final String TAG = "CORTEX";
     // One flat row per product and platform: product, os, version, tag, repo, file, url, sha256.
-    private static final String VERSIONS = "https://aethon-dl.aethongroup.workers.dev/version/cortex/android";
+    // The base is a build field, not a literal: production by default, and overridable only at build time
+    // so the self-update proof can serve a feed on the emulator's own host. A shipped APK names production.
+    private static final String VERSIONS = BuildConfig.FEED_BASE + "/version/cortex/android";
     private static final String PRODUCT = "cortex";
 
     /** Where a result goes: the page, through the bridge. Never a dialog - the page owns the look. */
