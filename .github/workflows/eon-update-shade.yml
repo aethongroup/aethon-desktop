@@ -5,6 +5,11 @@ name: EON update - the card installs, and nothing of ours is in the shade
 # progress line is the progress. If the shade shows anything of ours, that is a FAIL and the download moves
 # in-app; a notification is never the tolerated outcome.
 #
+# The shade question is answered from the system's own record - dumpsys notification filtered to the package -
+# and the photograph is evidence beside it rather than the verdict. A photograph of a shade can miss a
+# notification that arrived between the pull and the shot; a system record cannot. That is the same distinction
+# as measuring the bars from the window dump instead of from a picture.
+#
 # This is deliberately not part of the shared self-update proof: that instrument measures the fleet's
 # install path and must not grow a product-specific branch. This one drives one product's own card.
 #
