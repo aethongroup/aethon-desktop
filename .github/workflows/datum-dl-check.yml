@@ -22,6 +22,13 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The router host is set before anything reads it
+        # The idiom the host lint reads, and the one dl-route-watch already uses: an empty variable is a
+        # configuration fault, not a network one, and it stops here naming the variable rather than
+        # building a URL on an empty host and reporting whatever that answers as a route problem.
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can read a route}"'
       - name: The two rules, on fixtures, before either is pointed at the fleet
         env:
           DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}

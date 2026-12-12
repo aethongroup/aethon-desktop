@@ -513,7 +513,11 @@ def main():
 # whose fixtures only exercise the half it was written for is the same rule again.
 def self_test():
     global EXPECTED_HOST
-    expected = "aethon-dl.aethongroup.workers.dev"
+    # A fixture host, and it is not the real one on purpose: the real host is written once, in the
+    # DL_WORKER_HOST variable, and a literal of it here is a second place for it to drift out of step -
+    # the shape this lane spent the night fixing in the routes, arriving in the check that guards them.
+    # A fixture only has to be a host this file can build a URL on.
+    expected = "router.invalid"
     saved, EXPECTED_HOST = EXPECTED_HOST, expected
     ours = "https://%s/gh/aethongroup/aethon-desktop/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe" % expected
     gh_asset = "https://github.com/aethongroup/aethon-desktop/releases/download/lucid-desktop-v1.10.18/LUCID.Setup.1.10.18.exe"
