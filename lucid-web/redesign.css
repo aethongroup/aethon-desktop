@@ -190,6 +190,12 @@ html[data-theme="light"] .composer{
 }
 .composer textarea{font-size:15.5px;padding:9px 8px;min-height:40px;color:var(--doc)}
 .composer textarea::placeholder{color:var(--doc-muted)}
+/* The field's direction belongs to the language, but what is typed into it does not always: he types English
+   inside an Arabic UI constantly, and with a forced rtl paragraph a Latin sentence put its punctuation at the
+   wrong end - "?How do cells divide", with the question mark stranded where the sentence starts. plaintext
+   takes each paragraph's direction from its own first strong character, so Arabic still runs right to left
+   and an English sentence keeps its question mark where it belongs; text-align still does the alignment. */
+.composer #input{unicode-bidi:plaintext}
 .composer .icon-btn{width:38px;height:38px;border-radius:50%;border-color:transparent !important;background:transparent !important;box-shadow:none !important;color:var(--doc-muted)}
 /* 40px, the same as send: it sits in the same row now, and 38 beside 40 is visible as a step. */
 /* One capsule holding both controls, and the call control is the primary one at rest - he opens this app to
