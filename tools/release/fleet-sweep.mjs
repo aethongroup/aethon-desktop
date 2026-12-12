@@ -23,8 +23,11 @@ const TOKEN_FILE = arg('token-file', '');
 let TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 if (!TOKEN && TOKEN_FILE) { try { TOKEN = readFileSync(TOKEN_FILE, 'utf8').trim(); } catch { TOKEN = ''; } }
 
-/* The router's product table, read from the Worker so the families are not a second copy. */
-const src = readFileSync(new URL('./datum-dl-worker/worker.js', import.meta.url), 'utf8');
+/* The router's product table, read from the Worker so the families are not a second copy. --worker
+   exists for --self-test: a refusal nobody has watched fire is a refusal that may not work, and the
+   only way to watch these fire is to point the sweep at a Worker that lacks the table it needs. */
+const WORKER = arg('worker', new URL('./datum-dl-worker/worker.js', import.meta.url).pathname);
+const src = readFileSync(WORKER, 'utf8');
 const block = src.match(/var PRODUCTS = \{([\s\S]*?)\n\};/);
 if (!block) { console.log('COULD-NOT-RUN: the router\'s PRODUCTS table could not be read out of worker.js, so no family is known and nothing was swept.'); process.exit(3); }
 const PRODUCTS = {};
@@ -48,6 +51,52 @@ const familiesFor = (p, os) => {
   return e.desk || null;
 };
 const belongs = (tag, prefix) => String(tag).startsWith(prefix);
+
+/* --self-test: the two refusals this sweep can make before it reads anything, watched firing.
+   Both exist because a sweep that cannot read the router's own tables would otherwise sweep nothing
+   and print a number that looks like the estate. It runs itself against doctored copies of the
+   Worker, which is the only way to see the refusal without breaking the real one. */
+if (process.argv.includes('--self-test')) {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'fleet-sweep-'));
+  const cases = [
+    ['no PRODUCTS table', 'export const nothing = 1;\n', 'PRODUCTS table could not be read'],
+    ['a PRODUCTS table and no scoreAsset', 'var PRODUCTS = {\n  eon: { desk: ["eon-desktop-v"], android: ["eon-android-v"], mac: null, web: null },\n};\n', 'scoreAsset could not be read'],
+  ];
+  const problems = [];
+  for (const [what, body, want] of cases) {
+    const file = path.join(dir, what.replace(/[^a-z]+/gi, '-') + '.js');
+    writeFileSync(file, body);
+    let out = '';
+    let code = 0;
+    try {
+      out = execFileSync(process.execPath, [new URL(import.meta.url).pathname, '--worker', file], { stdio: 'pipe' }).toString();
+    } catch (e) {
+      code = typeof e.status === 'number' ? e.status : -1;
+      out = String((e.stdout || '') + (e.stderr || ''));
+    }
+    if (code !== 3) problems.push(`${what}: exit ${code}, expected 3 (could not run)`);
+    if (!out.includes('COULD-NOT-RUN')) problems.push(`${what}: did not say COULD-NOT-RUN: ${out.slice(0, 120)}`);
+    if (!out.includes(want)) problems.push(`${what}: the sentence did not name what was missing (${want})`);
+  }
+  /* And the table it does read is the router's: a mac row is judged against both the mac and the
+     desk families, which is the one place a second copy of this rule would silently disagree. */
+  const macFams = familiesFor('lucid', 'mac');
+  if (!Array.isArray(macFams) || !macFams.some((f) => f.startsWith('lucid-desktop-'))) {
+    problems.push('a mac row is not judged against the desktop family: ' + JSON.stringify(macFams));
+  }
+  if (familiesFor('not-a-product', 'linux') !== null) problems.push('a product the router does not have was given a family list');
+  if (problems.length) {
+    for (const p of problems) console.error('SELFTEST FAIL: ' + p);
+    process.exit(1);
+  }
+  console.log('selftest: a Worker with no PRODUCTS table and one with no scoreAsset both exit 3 saying COULD-NOT-RUN and naming what was missing; a mac row is judged against the mac and desk families; a product the router does not have gets no family list');
+  process.exit(0);
+}
+
 
 /* The router's own asset scoring, lifted from the Worker rather than rewritten: a second copy of "which
    file fits this platform" would be a second opinion, and the whole point of this sweep is to compare
