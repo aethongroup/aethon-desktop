@@ -991,8 +991,21 @@ jobs:
         run: |
           set -euo pipefail
           echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}"
+          # Skipped is its own answer. The page job runs only when the decide job finds the feed behind, so a
+          # skipped page means nothing the workflow watches changed and nothing about the page or the site was
+          # measured in this run. Counting that as a failure - which this job did until 2026-12-12, three runs
+          # in a row - puts a red on main that nobody can act on, and a red nobody can act on teaches everyone
+          # to skim. It is COULD-NOT-RUN, it says why, and it is neither a pass nor a failure.
+          if [ "${{ needs.decide.result }}" != "success" ]; then
+            echo "FAIL: the decide job ended as '${{ needs.decide.result }}', so nothing downstream could run and this run proves nothing. A decide job that ran and failed is a red."
+            exit 1
+          fi
+          if [ "${{ needs.page.result }}" = "skipped" ]; then
+            echo "COULD-NOT-RUN: nothing the workflow watches changed, so the decide job found the feed up to date and the page job was skipped - deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}. Nothing about the page or the site was measured in this run, and that is not a pass and not a failure."
+            exit 0
+          fi
           if [ "${{ needs.page.result }}" != "success" ]; then
-            echo "FAIL: the page job did not succeed, so this run proves nothing about the page or the site."
+            echo "FAIL: the page job ended as '${{ needs.page.result }}', so this run proves nothing about the page or the site. A page job that ran and failed is a red."
             exit 1
           fi
           # A generation identical to the live one is the correct result of a sweep that found nothing, not a
