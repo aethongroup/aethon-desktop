@@ -841,6 +841,16 @@ jobs:
         run: |
           set -e
           bash nur-android-src/gate/theme-persist-selftest.sh
+      # The lock-screen row answers the one thing a person feels: does the sound keep going when the
+      # phone goes dark. Its three endings are planted here, before the emulator - a playing phone must
+      # come back green, a phone that stopped must come back red, and a screen that will not go off, a
+      # page that cannot be asked and a sample that wavers must all come back NOT MEASURED rather than
+      # as a verdict on the app.
+      - name: The lock-screen row can go green on a playing phone and red on one that stops
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/lock-screen-selftest.sh
       - name: The chooser opens a card, answers a not-responding dialog with Wait, and never taps a way out
         shell: bash
         run: |
