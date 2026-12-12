@@ -20,7 +20,8 @@ ACT=$PKG/.MainActivity
 APK="${1:-AlHayat-2.7.4.apk}"
 # the pointer the app itself reads, so the panel assertion compares the same two numbers the app does
 POINTER_URL="${POINTER_URL:-https://alhayat-789.pages.dev/version.json}"
-mkdir -p ev
+EV="${EV:-ev}"
+mkdir -p "$EV"
 fails=0; notmeasured=0
 pass() { echo "PASS  $1  $2"; }
 fail() { echo "FAIL  $1  $2"; fails=$((fails+1)); }
@@ -32,13 +33,13 @@ adb get-state >/dev/null 2>&1 || { nm setup "no device is attached"; echo "GLASS
 
 echo "--- install"
 adb uninstall $PKG >/dev/null 2>&1 || true
-if adb install -r "$APK" > ev/install.txt 2>&1; then pass install "installed $(basename "$APK")"; else fail install "$(tail -2 ev/install.txt | tr '\n' ' ')"; fi
+if adb install -r "$APK" > "$EV"/install.txt 2>&1; then pass install "installed $(basename "$APK")"; else fail install "$(tail -2 "$EV"/install.txt | tr '\n' ' ')"; fi
 
 echo "--- open it the way a person does"
 adb shell am force-stop $PKG >/dev/null 2>&1
 adb shell am start -n $ACT >/dev/null 2>&1
 sleep 25
-adb exec-out screencap -p > ev/open-from-icon.png
+adb exec-out screencap -p > "$EV"/open-from-icon.png
 # The icon launch carries no extra, so there is no socket to attach to; that is the point. What can
 # be checked here without one is that the app is up and the shade is empty.
 if adb shell dumpsys activity activities 2>/dev/null | grep -q "$PKG"; then pass launch "the app is running after an icon launch"; else fail launch "the app is not running"; fi
@@ -76,7 +77,7 @@ case "$doc" in
   JS\ *) fail document "the first line is not the starter: ${doc#JS }" ;;
   *) fail document "the editor could not be read: $doc" ;;
 esac
-adb exec-out screencap -p > ev/in-document.png
+adb exec-out screencap -p > "$EV"/in-document.png
 
 echo "--- the panel: what the app says it found"
 # The document proves the app works. The panel proves the app is honest about what it did, which is a
@@ -94,7 +95,7 @@ else
   if [ "$installed" -lt "$pointer" ]; then expect_offer=yes; else expect_offer=no; fi
   js 'document.getElementById("btn-menu").click()'
   sleep 1
-  adb exec-out screencap -p > ev/menu.png
+  adb exec-out screencap -p > "$EV"/menu.png
   hasrow=$(js '(function(){return !!document.getElementById("m-update");})()')
   case "$hasrow:$expect_offer" in
     "JS true:yes")  pass panel "installed $installed < pointer $pointer and the menu offers the update" ;;
@@ -122,7 +123,7 @@ for _ in 1 2 3 4 5 6; do
   sleep 5
 done
 case "$reconn" in *Connected*) pass reconnect "it reconnected by itself after being backgrounded" ;; *) fail reconnect "after returning the pill says $reconn" ;; esac
-adb exec-out screencap -p > ev/after-return.png
+adb exec-out screencap -p > "$EV"/after-return.png
 
 echo "--- what this run did not prove"
 echo "      a second device in the same document (needs two devices; the page-level proof for that is"
