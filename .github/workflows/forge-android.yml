@@ -475,6 +475,11 @@ jobs:
           source-manifest: forge-android-src/AndroidManifest.xml
 
       - name: The update must not lose a permission the installed app has
+        env:
+          # The baseline is read from the release with gh, and a gh call without a token is not a check
+          # that fails, it is a step that never ran: run 48993059559 died on "set the GH_TOKEN environment
+          # variable" and reported it as this check failing.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
