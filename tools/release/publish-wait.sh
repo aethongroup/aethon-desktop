@@ -72,11 +72,33 @@ if [ "${1:-}" = "--self-test" ]; then
   t0=$(date -u +%s)
   PATH="$tmpw/bin:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --job-budget-seconds 3 --reserve-seconds 0 > "$tmpw/out.txt" 2>&1; wrc=$?
   elapsed=$(( $(date -u +%s) - t0 ))
-  [ "$wrc" = "1" ] || { echo "self-test FAIL: a wait that never sees the asset exited $wrc, wanted 1"; st=1; }
+  # 3, not 1: a wait that never saw the asset did not measure anything, and this script's own ending says
+  # so - "COULD-NOT-RUN: out of time, not out of checks", with "This is NOT a broken publish" under it. The
+  # exit code has to agree with the sentence, or a caller reading 1 publishes nothing and tells a person
+  # something failed. This case was written before the 0/1/3 rule and asserted 1 until run 48935409274.
+  [ "$wrc" = "3" ] || { echo "self-test FAIL: a wait that never sees the asset exited $wrc, wanted 3 (could-not-measure: nothing failed, the asset is not there yet)"; st=1; }
   grep -q 'out of time, not out of checks' "$tmpw/out.txt" || { echo "self-test FAIL: the bounded wait did not say it ran out of time: $(tail -1 "$tmpw/out.txt")"; st=1; }
   [ "$elapsed" -le 4 ] || { echo "self-test FAIL: a 3s budget with --checks 8 at a 1s interval took ${elapsed}s to stop, so the check count was the bound and not the clock"; st=1; }
+  # The other exit, so the two stay distinguishable. Without a case that asserts 1, moving the out-of-time
+  # ending to 3 could quietly move every ending to 3 and this suite would still be green - the failure mode
+  # that makes an exit code worthless. Same wait, same stub release with no asset, but a sibling leg that
+  # concluded failure: that is a real failure, and the script names it and exits 1.
+  mkdir -p "$tmpw/bin2"
+  cat > "$tmpw/bin2/gh" <<'STUB'
+#!/usr/bin/env bash
+# release: no assets. run: one sibling, concluded failure. Everything else: nothing.
+case "$1" in
+  release) exit 0 ;;
+  run) echo "123 completed failure" ;;
+esac
+exit 0
+STUB
+  chmod +x "$tmpw/bin2/gh"
+  PATH="$tmpw/bin2:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --siblings sibling.yml --job-budget-seconds 2400 --reserve-seconds 0 > "$tmpw/out2.txt" 2>&1; wrc2=$?
+  [ "$wrc2" = "1" ] || { echo "self-test FAIL: a wait whose sibling concluded failure exited $wrc2, wanted 1 (a real failure, not an unknown)"; st=1; }
+  grep -q 'BLOCKED: sibling.yml run 123 concluded failure' "$tmpw/out2.txt" || { echo "self-test FAIL: the sibling's failure was not named: $(tail -1 "$tmpw/out2.txt")"; st=1; }
   rm -rf "$tmpw"
-  [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), an unbounded wait never expires, and a 3s budget stops a loop that could have run 8s"
+  [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), an unbounded wait never expires, a 3s budget stops a loop that could have run 8s and exits 3 because nothing failed, and a sibling that concluded failure exits 1"
   exit "$st"
 fi
 
