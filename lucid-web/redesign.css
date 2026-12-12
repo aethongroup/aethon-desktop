@@ -302,3 +302,23 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   #menuBtn,#settingsBtn,#sideClose{width:34px;height:34px}
   #menuBtn svg,#settingsBtn svg,#sideClose svg{width:18px;height:18px}
 }
+
+/* ---------- phone: room to breathe, and a control that looks like one ----------
+   He said the buttons should look nicer and not be stuck to whatever is next to them. So this is spacing
+   and a surface, not a redesign: the gap between the message box and its controls goes from 4px to 8px,
+   the two controls inside the send group from 2px to 6px, the sidebar tool rows from 6px to 8px, the
+   folder chips get 6px between them and the header actions 10px. The two glyph buttons in the composer
+   (attach, web) were transparent, which is what made them read as marks floating beside the box rather
+   than as controls: they get a hairline and a soft fill of their own, at the same radius. Colours, radii
+   and the shape language are the ones already there. */
+@media (max-width:480px){
+  .composer{padding:7px 9px;gap:8px}
+  .send-group{gap:6px;padding:4px}
+  #toolRow{gap:8px}
+  .folder-chip{margin-inline-end:6px}
+  .topbar .top-actions{gap:10px}
+  .topbar .acct-mount{margin-inline-start:12px}
+  .composer .icon-btn{border:1px solid rgba(20,20,40,.09) !important;background:rgba(255,255,255,.62) !important}
+  .composer .icon-btn:hover{border-color:rgba(20,20,40,.16) !important}
+  html[data-theme="dark"] .composer .icon-btn{border-color:rgba(255,255,255,.13) !important;background:rgba(255,255,255,.07) !important}
+}
