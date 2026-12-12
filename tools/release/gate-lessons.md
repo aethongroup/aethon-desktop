@@ -1292,3 +1292,26 @@ Two rules:
 The same rule covers the artifact's journey, not only its discovery: an APK that moves between jobs by
 `upload-artifact` and `download-artifact` is read from the directory that download wrote, by the name the upload
 carried - not from the checkout, which holds files that were never built by this run.
+
+## A permission leaving the manifest needs a recorded reason (12 Dec 2026)
+
+Two rows in CORTEX's workflow disagreed about one fact. `apk-permissions` said a permission the expected
+list carries and the APK does not is "not a failure - losing a permission does not put a new capability in
+front of the user", and passed. Twenty lines later `manifest-drift` failed the same build for the same lost
+permission, POST_NOTIFICATIONS. Neither row was wrong about the rule; they were wrong about the fact, and
+only one of them knew the permission had been removed on purpose in the no-notification sweep.
+
+The rule, and it applies to every product: a permission is a capability, so losing one is a decision and a
+decision needs a reason written down. The expected-list file is where that reason lives, one line per
+removal, naming the commit so the line is checkable:
+
+    # note: removed android.permission.POST_NOTIFICATIONS 725ff4e9 why it left
+
+Both rows read those lines. `apk-permissions` prints the commit and the reason when the list carries a
+permission the APK does not, and says "NO REASON RECORDED ... a permission that left without a reason is a
+defect, not a note" when it does not. `manifest-drift` names the same record for a loss against the shipped
+baseline and still refuses a loss with no record at all.
+
+Without this, every deliberate removal reads as a regression, and the person it blocks "fixes" it by
+restoring the permission - which is how a product ends up asking for something nobody decided it should
+have.

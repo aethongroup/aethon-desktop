@@ -446,7 +446,11 @@ jobs:
           if [ "$EDITION" = "plain" ]; then
             ALLOW="--allow-removed android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
           fi
+          # The expected list carries the removals record (`# note: removed <perm> <commit> <why>`), so a
+          # permission this build no longer declares is named with the commit that removed it and why,
+          # instead of failing as if it had been lost by accident. A loss with no record still fails.
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
+            --removals ".github/android-permissions/cortex-$EDITION.txt" \
             --label "CORTEX $EDITION $VERSION" $ALLOW
 
       # The certificate is the app's identity: Android installs an update only when the key
