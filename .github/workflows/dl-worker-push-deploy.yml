@@ -75,6 +75,10 @@ jobs:
     #
     # It prints the commit it pinned and how old that push is, so "this deploy is four minutes behind
     # main" is a number in the log rather than something a reader has to work out from two timestamps.
+    #
+    # When the deadline expires it deploys the newest commit anyway and says so. Failing there was right
+    # while the alternative was deploying a tree nobody had pinned; it is wrong when the alternative is
+    # deploying nothing at all, which on a fleet pushing every 30 seconds is every busy day.
     runs-on: ubuntu-latest
     timeout-minutes: 12
     outputs:
@@ -96,19 +100,25 @@ jobs:
           git fetch -q origin main
           pinned=$(git rev-parse origin/main)
           echo "main is ${pinned:0:9} at the start; waiting for ${QUIET}s with no new commit"
+          quiet=no
           while :; do
             sleep "$QUIET"
             git fetch -q origin main
             now=$(git rev-parse origin/main)
-            [ "$now" = "$pinned" ] && break
+            [ "$now" = "$pinned" ] && { quiet=yes; break; }
             pinned=$now
-            if [ "$SECONDS" -gt "$DEADLINE" ]; then
-              echo "FAIL: main kept moving for ${DEADLINE}s, so no quiet moment arrived to deploy from. A deploy that starts in the middle of a wave is killed by the next push, so this refuses rather than starting one it cannot finish."
-              exit 1
-            fi
+            if [ "$SECONDS" -gt "$DEADLINE" ]; then break; fi
             echo "main moved to ${pinned:0:9}; waiting again"
           done
           age=$(( $(date +%s) - $(git log -1 --format=%ct "$pinned") ))
+          # A deploy that lands four minutes behind main is worth incomparably more than a deploy that
+          # never lands: the fleet pushes every ~30 seconds, so on a busy day a quiet window never
+          # arrives, and failing here means nothing deploys for as long as the work continues - which is
+          # exactly when it matters. So the deadline proceeds instead of failing, with the newest commit
+          # and both facts printed, and the trailing run catches whatever moved after this one.
+          if [ "$quiet" = no ]; then
+            echo "quiet did not arrive in ${DEADLINE}s; deploying ${pinned:0:9}, which is the newest and is ${age}s old"
+          fi
           echo "pinned ${pinned}, the newest commit on main, pushed ${age}s ago"
           echo "sha=$pinned" >> "$GITHUB_OUTPUT"
           echo "age=$age" >> "$GITHUB_OUTPUT"
