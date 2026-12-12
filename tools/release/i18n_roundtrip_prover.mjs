@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 /* i18n_roundtrip_prover.mjs - prove a machine translation kept its sense before it is allowed into a pack.
 
 Why this exists: the deployed /translate route has no back-translation gate. It returns {in, out} or
@@ -207,6 +208,33 @@ export function placeholdersKept(source, out) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+
+/* A name is only kept when it appears as its own word. "PRISMu", "DATUMi", "Code Canvasis" and "PRISMን"
+   all contain the letters, so a substring test calls them clean - and 358 cells on main are exactly that,
+   in 94 locales, with Spanish "PRISMA" the worst of them. This is the check the writers call before they
+   write, and it is the same rule the sweep reports: Latin, the company's capitals, its own word. */
+export const INVARIANT_NAMES = (() => {
+  try {
+    const d = JSON.parse(fs.readFileSync(new URL('./i18n-invariant-tokens.json', import.meta.url), 'utf8'));
+    return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
+  } catch (e) { return []; }
+})();
+const nameRe = (n) => new RegExp('(?<![\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u');
+export function nameGlued(source, out) {
+  for (const n of INVARIANT_NAMES) {
+    if (!nameRe(n).test(String(source))) continue;
+    if (nameRe(n).test(String(out))) continue;
+    if (String(out).toLowerCase().includes(n.toLowerCase())) return n;  // letters present, not as a word
+  }
+  return null;
+}
+export function nameMissing(source, out) {
+  for (const n of INVARIANT_NAMES) {
+    if (nameRe(n).test(String(source)) && !String(out).includes(n)) return n;
+  }
+  return null;
+}
+
 /* Everything a verdict can decide before any reader is consulted: the answer itself, the placeholders it
    carries, and whether a back-check can mean anything at this length. Shared by the one-reader and
    two-reader verdicts so the two can never disagree about the easy cases. */
@@ -219,6 +247,10 @@ function precheck(source, answer) {
   if (!placeholdersKept(source, out)) {
     return { state: 'drift', why: 'placeholder', out, placeholders: { source: placeholders(source), answer: placeholders(out) } };
   }
+  /* Before the skips: a two-word cell is exactly what shortLabel waves through, and "PRISMA" for PRISM is a
+     two-word cell. A name that is not its own word is drift, whichever reader would have said what. */
+  const glued = nameGlued(source, out);
+  if (glued) return { state: 'drift', why: 'name-not-its-own-word:' + glued, out };
   if (shortLabel(source, out)) return { state: 'skipped', why: 'short-label', out };
   /* Two different skips, said apart. needsBackcheck refuses a source over 48 characters, and until
      2026-12-12 both refusals reported "too-short-to-backcheck": a long sentence was skipped for being
@@ -346,6 +378,21 @@ function selftest() {
     'a dropped half of the sentence must be drift');
   /* a refusal is never drift -- the bug the first run had */
   const q = verdict(FIXTURE, 'ja', { rejected: 'account_quota', message: '4006' }, null);
+  /* The name must be its own word. These three are the shapes that passed a substring test for a whole
+     day on main: a case ending, a different word that starts with the name, and a script marker. */
+  const glued = [
+    ['Allow PRISM to install updates.', 'cs', 'Povolit PRISMu instalovat aktualizace'],
+    ['PRISM {v} is ready. You have {cur}.', 'es', 'PRISMA {v} está listo. Tienes {cur}.'],
+    ['One account for every DATUM app. Optional.', 'et', 'Üks konto iga DATUMi rakenduse jaoks. Valikuline.'],
+  ];
+  for (const [src, code, out] of glued) {
+    const v = verdictTwo(src, code, { out }, { instruct: out, m2m: out });
+    ok(v.state === 'drift' && /name-not-its-own-word/.test(v.why || ''), `a name inside a longer word must drift before any reader is asked: ${code} ${JSON.stringify(out).slice(0, 30)}`);
+  }
+  /* And the negative control: a name as its own word must not be refused by that check, or the guard would
+     refuse the correct cells and prove nothing. */
+  const cleanName = verdictTwo('One account for every DATUM app. Optional.', 'et', { out: 'Üks konto iga DATUM rakenduse jaoks. Valikuline.' }, { instruct: 'One account for every DATUM app. Optional.', m2m: 'One account for every DATUM app. Optional.' });
+  ok(!/name-not-its-own-word/.test(cleanName.why || ''), 'a name as its own word must not be refused by the name guard');
   ok(q.state === 'refused', 'a quota rejection must classify as refused, not drift');
   ok(verdict('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'ja', { out: null, rejected: 'model_error' }, null).state === 'refused',
     'a model_error rejection must classify as refused');
@@ -432,7 +479,7 @@ function selftest() {
     + 'a paraphrase in another modal or person proves while an answer about something else drifts, a synonym or a partly '
     + 'shared answer is held, a flipped polarity never proves, a refusal is refused and never drift, '
     + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, and the comparison '
-    + 'does not prove an unrelated word, and a placeholder that is renamed, dropped or added is a drift with its own reason');
+    + 'does not prove an unrelated word, a placeholder that is renamed, dropped or added is a drift with its own reason, and a name that is only part of a longer word is a drift before any reader is asked');
   return 0;
 }
 
