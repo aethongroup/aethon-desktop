@@ -27,3 +27,20 @@ Mono SVG: same silhouette, fill=currentColor. It takes --ac or currentColor, no 
 Where it stops reading: 48 and 32 px read clearly. At 24 px the silhouette and colour split hold but the crossing loses its twist and it looks like a plain S. At 16 px the twist and gloss are gone. Below 24 px use the mono SVG or mono PNG.
 
 Not legal clearance: twisted ribbon loops are crowded (Meta, Copilot, VS Code).
+
+## Where these files come from
+
+`orion-mark-1024.png` and `orion-mark.ico` are **derived**, not original: they are resampled once, with LANCZOS,
+from the 1152x1152 bitmap inside the published ORION Android APK (its launcher/splash resource, the four glass
+circles in a glass tile - the mark chosen on 2026-12-05 and the one the app has shipped since).
+
+The rest of this directory is the earlier **v1 ribbon mark, dropped on 2026-12-06**. It stayed here after the
+drop, and because `orion-desktop.yml` pointed its `icon` input at `orion-mark-1024.png`, every desktop build from
+that day until 2026-12-12 embedded a mark the owner had already moved past. The artifact was never the problem;
+the input was.
+
+Two rules from that, so it does not happen again:
+- the APK's resource is the original. If the mark changes, the APK changes first and these files are derived
+  from it in the same commit, so the two cannot drift apart;
+- an icon check reads the *input* as well as the artifact. A faithful build of a stale file looks exactly like a
+  correct one from the exe's side.
