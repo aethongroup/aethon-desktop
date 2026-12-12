@@ -636,7 +636,13 @@ jobs:
       - name: Publish
         if: ${{ inputs.publish == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The same token the desktop legs upload with. GITHUB_TOKEN here answered 403 "Resource not
+          # accessible by integration" on POST /releases on 2026-12-12 while the desktop release in the
+          # other repository put five artifacts up through RELEASE_TOKEN without a permission error, and
+          # the workflow file was byte-identical between the last green publish and the reds. A publish
+          # that depends on the repo's own workflow-token policy is a publish that stops when the policy
+          # moves; this names the token the fleet actually publishes with.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           cp EON-Android-*.apk EON-Android-$VERSION.apk
