@@ -82,34 +82,38 @@ echo "== 3/8 deploy the static build with its Functions"
 # were uploaded or not - a green run and a red run on that day printed exactly the same three. The
 # deployment's own address is printed in the lines the tail threw away, and it is the only place the
 # deployment can be asked what it carries before anything is trusted about it.
+DEPLOY_LOG=$(mktemp)
+trap 'rm -f "$DEPLOY_LOG"' EXIT
 if ! DEPLOY_OUT=$( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ); then
   printf '%s\n' "$DEPLOY_OUT" | tail -20
   fail "wrangler exited non-zero, so nothing is known about what this deploy published"
 fi
+printf '%s\n' "$DEPLOY_OUT" > "$DEPLOY_LOG"
 printf '%s\n' "$DEPLOY_OUT" | tail -3
 DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
 [ -n "$DEPLOYED_AT" ] || fail "wrangler printed no deployment address, so the deployment cannot be asked what it carries - and every later step here grades the alias, not this deploy"
 
-echo "== 3b/8 what the deployment answers at /api/health"
-# The deployment's own address, not the production alias: no propagation window, and no previous
-# deployment to be mistaken for this one. This prints the address, the status, the content-type and
-# whether wrangler's Functions upload line appeared, and lets a reader decide - it does not say what
-# the answer means, because on 2026-12-12 every deployment on the account answered 404 here, including
-# ones that had served /api/health as data an hour earlier, and "this deployment carries no Functions"
-# would have been the wrong sentence for all of them.
-# Steps 7 and 8 already grade this shape against the alias, so this is not a hole being closed: it fires
-# one step after the deploy instead of sixty seconds later, and it names the deployment that answered.
-PROBE_BODY=$(mktemp)
-PROBE=$(curl -s -o "$PROBE_BODY" -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/api/health" 2>/dev/null || true)
-PROBE_CODE=${PROBE%% *}
-PROBE_TYPE=${PROBE#* }
-[ "$PROBE_TYPE" = "$PROBE" ] && PROBE_TYPE=none
-UPLOAD_LINE=$(printf '%s\n' "$DEPLOY_OUT" | grep -c 'Uploading Functions bundle' || true)
-echo "   $DEPLOYED_AT/api/health -> ${PROBE_CODE:-no answer}, content-type '${PROBE_TYPE:-none}', 'Uploading Functions bundle' x$UPLOAD_LINE in this deploy's output"
-rm -f "$PROBE_BODY"
-if [ "${PROBE_CODE:-}" != "200" ] || ! printf '%s' "$PROBE_TYPE" | grep -q json; then
-  fail "the deployment at $DEPLOYED_AT answered /api/health with ${PROBE_CODE:-no answer} and content-type '${PROBE_TYPE:-none}'; 'Uploading Functions bundle' appeared $UPLOAD_LINE time(s) in this deploy's output. Those are the measurements, not a diagnosis - the address, the answer, and whether the upload line was printed at all. Steps 7 and 8 grade the same shape against the alias further down; this one fires here and names the deployment."
-fi
+echo "== 3b/8 the deployment this run made says what it published"
+# The decision lives in tools/release/deploy-readback.sh, shared by every deploy path so four of them
+# cannot drift apart. It keeps this deployment's own evidence apart from the account's state: a bundle
+# that shipped, with a probe that did not answer as data, is NOT VERIFIED and exits 0, because during an
+# account-wide Functions outage the probe is measuring the account rather than this deploy - on
+# 2026-12-12 every Pages Function on the account answered the shell page for hours, including deployments
+# that had served /api/health as data an hour earlier. No upload line at all is a FAIL: then the bundle
+# provably did not ship. The address and the captured output are this script's to supply, and both are
+# checked above rather than left to be discovered inside the read-back.
+RB=0
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health || RB=$?
+# Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
+# a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
+# ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
+# stop. 1 is the read-back's only "the bundle did not ship"; 3 is cannot measure; anything else is neither.
+case "$RB" in
+  0) ;;
+  1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
+  3) fail "the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published" ;;
+  *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
+esac
 
 echo "== 4/8 the host serves these exact app.css bytes"
 WANT=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
