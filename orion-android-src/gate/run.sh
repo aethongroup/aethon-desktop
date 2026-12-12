@@ -1531,9 +1531,11 @@ wait_layout >/dev/null || true
 # Two readings a second apart, and the second is the one used: a display that is still settling gives a
 # size the swipe would then be aimed at and miss, and one sample is not the state (the rule this file
 # already carries for the layout line).
-DISPLAY_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p' | head -1)
+# No `| head -1`: `wm size` prints one Physical line, and a head that closes the pipe is SIGPIPE under pipefail -
+# the same defect that killed this row on 48949462393, left in place here when only the reader above was fixed.
+DISPLAY_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p')
 sleep 1
-DISPLAY_SIZE2=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p' | head -1)
+DISPLAY_SIZE2=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*Physical size: //p')
 if [ "$DISPLAY_SIZE" != "$DISPLAY_SIZE2" ]; then
   echo "  NOT MEASURED: the display size read '${DISPLAY_SIZE:-nothing}' and then '${DISPLAY_SIZE2:-nothing}' a second later, so the swipe could not be aimed at a screen that is not moving"
   DISPLAY_SIZE=""
