@@ -209,8 +209,15 @@ html[data-theme="light"] .composer{
 .send-group > *{grid-area:1/1}
 .composer:not(.has-text) .send-btn,
 .composer.has-text .call-btn{visibility:hidden;pointer-events:none}
-/* A live call is in progress: the control stays, whatever the field says. */
-.composer .call-btn.live{visibility:visible !important;pointer-events:auto !important}
+/* A live call is in progress: the call control owns the slot, whatever the field says, because it is the one
+   that has to stay reachable while it is listening. Send steps aside rather than stacking on top of it - two
+   controls in one cell is the double button this rule exists to prevent. Both halves are inside the support
+   query on purpose: a browser without :has() drops the pair together and keeps the plain swap, so the slot
+   can never end up holding two visible buttons. */
+@supports selector(:has(*)){
+  .composer .call-btn.live{visibility:visible !important;pointer-events:auto !important}
+  .composer:has(.call-btn.live) .send-btn{visibility:hidden !important;pointer-events:none !important}
+}
 .composer .call-btn{width:40px;height:40px;border-radius:50%;border:0 !important;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important;color:#fff !important}
 .composer.has-text .call-btn{background:transparent !important;box-shadow:none !important;color:var(--doc-muted) !important}
 /* Recording is still red: the fill above is !important, so the live state needs the same weight or the
