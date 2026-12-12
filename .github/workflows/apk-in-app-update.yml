@@ -32,7 +32,7 @@ on:
         default: ''
         type: string
       taps:
-        description: 'Visible texts to tap in order, comma separated (discover mode)'
+        description: 'Taps in order, semicolon separated: a visible text, or xy:X,Y for device coordinates (discover mode)'
         required: false
         default: ''
         type: string

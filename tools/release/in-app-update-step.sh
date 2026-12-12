@@ -22,7 +22,9 @@ else
 fi
 
 ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
-IFS=',' read -r -a LIST <<< "$TAPS"
+# Semicolons, not commas: a coordinate tap is written xy:537,315 and a comma-separated list would split it in
+# two - which is exactly what the first attempt did (it tapped "xy:537" and then looked for the text "315").
+IFS=';' read -r -a LIST <<< "$TAPS"
 for t in "${LIST[@]:-}"; do
   t="$(printf '%s' "$t" | sed 's/^ *//; s/ *$//')"
   if [ -n "$t" ]; then
