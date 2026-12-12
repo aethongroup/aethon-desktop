@@ -63,7 +63,15 @@ for page in 1 2 3 4 5; do
   pages=$((pages + 1))
   [ "$n" -lt 100 ] && break
 done
+# Five full pages is a cap, not a complete listing. Saying nothing here would let this report read as
+# "these are all the drafts" when it is really "these are the drafts in the first 500 releases", and a
+# repo with more than that has drafts this sweep never looked at.
+cap=no
+if [ "$pages" -ge 5 ] && [ "$(jq 'length' "$tmp/page5.json")" -ge 100 ]; then cap=yes; fi
 cat "$tmp"/page*.json | jq -s 'add' > "$tmp/all.json" || { echo "COULD-NOT-RUN: the release pages could not be combined" >&2; exit 3; }
+if [ "$cap" = yes ]; then
+  echo "draft-janitor: WARNING - the listing reached the 5-page cap with a full page, so releases older than the 500th were not read and their drafts are not in this list" >&2
+fi
 
 # The runs, so a draft can be tied to the run that made it. A failure here is not fatal: it only
 # costs the second class its run id, and those drafts then come out KEPT with a reason.
