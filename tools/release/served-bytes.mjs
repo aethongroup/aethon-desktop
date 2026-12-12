@@ -1,3 +1,4 @@
+const { ghJson } = await import('./gh-budget.mjs');
 // served-bytes.mjs - what a route actually sends, compared to the asset the release list names.
 // A 302 to the right asset with the wrong body behind it passes every check that only reads headers.
 // Usage: node served-bytes.mjs [base] [--hash] [--only product]
@@ -27,9 +28,19 @@ const GH = process.env.GITHUB_TOKEN || '';
 const REL = [];
 {
   for (let page = 1; page <= 12; page++) {
-    const r = await fetch(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, {
-      headers: GH ? { authorization: `Bearer ${GH}` } : {}, cache: 'no-store'
-    });
+    /* Through the shared reader, so a spent account budget refuses here instead of spending the call the
+       router needs. It refuses rather than falling back: this check compares a route against the release
+       list, and the document is exactly the thing it was written to stop trusting. */
+    let r;
+    try {
+      /* allowAnonymous: this check is run by hand without a token as often as it is run in CI, and a
+         tokenless read spends the anonymous sixty-an-hour bucket rather than the account's. Saying so here
+         is the decision; the guard's job is to make sure nobody spends a bucket by accident. */
+      r = await ghJson(`https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100&page=${page}`, { token: GH, allowAnonymous: true });
+    } catch (e) {
+      if (e && e.name === 'BudgetSpent') { console.log(e.message); process.exit(3); }
+      throw e;
+    }
     if (!r.ok) {
       console.log(`COULD-NOT-RUN: the release list could not be read (page ${page} answered ${r.status}), so no route was compared and nothing is claimed about the bytes being served`);
       process.exit(3);

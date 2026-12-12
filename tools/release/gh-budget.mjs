@@ -31,6 +31,8 @@
  *
  *   node tools/release/gh-budget.mjs --self-test     (no network: fetch is injected)
  */
+import { pathToFileURL } from 'node:url';
+
 export class BudgetSpent extends Error {
   constructor(message, resetAt) {
     super(message);
@@ -58,7 +60,20 @@ export async function budget(fetchImpl = fetch, token = '') {
 }
 
 export async function ghJson(url, opts = {}) {
-  const { token = '', fetchImpl = fetch, headers: extra = {}, signal } = opts;
+  const { token = '', fetchImpl = fetch, headers: extra = {}, signal, allowAnonymous = false } = opts;
+  /* A tokenless read does not touch the account's five thousand an hour - it spends a separate anonymous
+     sixty an hour, which is why a caller with no token routes around the budget rule without noticing.
+     Measured 2026-12-12: two migrated checks ran "fine" against a spent account budget because the shell
+     had no token, and they were reading a different bucket the whole time. So a tokenless call has to be
+     asked for by name, and the asking is the place the reason gets written down. */
+  if (!token && !allowAnonymous) {
+    throw new BudgetSpent(
+      `COULD-NOT-RUN: no token was given for ${url}, and an unauthenticated read spends a separate anonymous bucket ` +
+      '(60 an hour) rather than the account\'s, so it does not answer the question this guard asks. ' +
+      'Pass a token, or pass allowAnonymous: true and say in the caller why a tokenless read is the right one.',
+      null,
+    );
+  }
   const b = await budget(fetchImpl, token);
   if (b.known && b.remaining === 0) {
     throw new BudgetSpent(
@@ -98,7 +113,7 @@ async function selfTest() {
   // 1. budget spent: refused, and the releases URL was never called.
   calls.length = 0;
   let threw = null;
-  try { await ghJson('https://api.github.com/repos/o/r/releases', { fetchImpl: fake({ remaining: 0, reset: 1800000000, release: () => json([]) }) }); }
+  try { await ghJson('https://api.github.com/repos/o/r/releases', { token: 't', fetchImpl: fake({ remaining: 0, reset: 1800000000, release: () => json([]) }) }); }
   catch (e) { threw = e; }
   ok(threw instanceof BudgetSpent, 'a spent budget throws BudgetSpent');
   ok(threw && /resets at 2027-01-15/.test(threw.message), 'and the message names the reset time');
@@ -107,7 +122,7 @@ async function selfTest() {
 
   // 2. budget available: the call is made, once.
   calls.length = 0;
-  const good = await ghJson('https://api.github.com/repos/o/r/releases', { fetchImpl: fake({ remaining: 42, reset: 1, release: () => json([{ tag_name: 'v1' }]) }) });
+  const good = await ghJson('https://api.github.com/repos/o/r/releases', { token: 't', fetchImpl: fake({ remaining: 42, reset: 1, release: () => json([{ tag_name: 'v1' }]) }) });
   ok(good.status === 200, 'with budget available the call goes through');
   ok(calls.filter((u) => u.includes('/releases')).length === 1, 'and it is requested exactly once');
 
@@ -115,6 +130,7 @@ async function selfTest() {
   threw = null;
   try {
     await ghJson('https://api.github.com/repos/o/r/releases', {
+      token: 't',
       fetchImpl: fake({ remaining: 5, reset: 1, release: () => json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000' }) }),
     });
   } catch (e) { threw = e; }
@@ -123,11 +139,30 @@ async function selfTest() {
 
   // 4. a permission 403 is NOT the budget, and must not borrow its words.
   const perm = await ghJson('https://api.github.com/repos/o/r/releases', {
+    token: 't',
     fetchImpl: fake({ remaining: 5, reset: 1, release: () => json({ message: 'Resource not accessible' }, 403, { 'x-ratelimit-remaining': '4999' }) }),
   });
   ok(perm.status === 403, 'a 403 with quota left is returned, not thrown: a permission problem is not a budget problem');
 
+  // 5. tokenless without the flag: refused, because it would spend a different bucket.
+  threw = null;
+  calls.length = 0;
+  try { await ghJson('https://api.github.com/repos/o/r/releases', { fetchImpl: fake({ remaining: 34, reset: 1, release: () => json([]) }) }); }
+  catch (e) { threw = e; }
+  ok(threw instanceof BudgetSpent, 'a tokenless read without allowAnonymous throws');
+  ok(threw && /anonymous bucket/.test(threw.message), 'and says which bucket it would have spent');
+  ok(!calls.some((u) => u.includes('/releases')), 'and makes no request at all');
+  const anon = await ghJson('https://api.github.com/repos/o/r/releases', { fetchImpl: fake({ remaining: 34, reset: 1, release: () => json([{ tag_name: 'v1' }]) }), allowAnonymous: true });
+  ok(anon.status === 200, 'and with allowAnonymous it goes through, so the exception is a decision rather than an accident');
+
   console.log(`\nself-test: ${n} checks passed, and a refusal cannot be reached without a spent budget`);
 }
 
-if (process.argv.includes('--self-test')) { await selfTest(); process.exit(0); }
+/* Only when this file is the entry point. It is imported by checks that take their own --self-test, and
+   a module that exits on a flag in shared argv turns their self-test into this one - measured the moment
+   the first caller was migrated: asset-baseline --self-test printed this file's nine checks and exited 0,
+   which would have read as the baseline's own cases passing. */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes('--self-test')) {
+  await selfTest();
+  process.exit(0);
+}
