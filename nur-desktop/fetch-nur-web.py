@@ -177,10 +177,10 @@ def main():
     # to the manifest's total - otherwise leaving a file out would read as a short fetch. The rule
     # itself lives in tools/release/fetch_rules.py so it is the same rule in every product.
     all_files = man['files']
-    files = [f for f in all_files if not excluded(f[0])]
-    want_bytes = sum(f[1] for f in files)
+    files = [f for f in all_files if not excluded(f['path'])]
+    want_bytes = sum(f['bytes'] for f in files)
     os.makedirs(DEST, exist_ok=True)
-    report_exclusions([f[0] for f in all_files])
+    report_exclusions([f['path'] for f in all_files])
     print('nur fetcher: %d files, %d bytes from %s' % (len(files), want_bytes, SITE))
     got = 0
     bad = []
