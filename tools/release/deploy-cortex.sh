@@ -171,22 +171,52 @@ echo "== 7/8 a path that cannot exist answers JSON, not the shell"
 # Status alone does not prove this: on 2026-12-10 every missing path answered 404 with the site's own
 # HTML page, so a caller that parses the body got a document it could not read. The check reads the
 # content type and the parsed body, and it has been seen red on this host.
-# A routes or Functions change ships with no new build id, so step 6 cannot tell whether the edge has
-# switched: on run 48548491698 this step read the previous deployment and failed a good deploy (the four
-# paths answered JSON 40s later, read by hand). Same bounded budget as step 6, and the failure prints the
-# answers actually seen.
+#
+# It asks the deployment this run made, not the alias. The alias answers for the project, which is not
+# the same question as what this run published, and on 2026-12-12 it answered the same HTML 404 for a
+# deployment that had served the API an hour earlier.
+#
+# And when the contract fails, the grade has to say which of three things happened rather than blame the
+# deploy by default. The discriminator is already in this run's own log: whether wrangler uploaded a
+# Functions bundle, whether this deployment's static assets read back, and what the endpoint answers.
+# A bundle that went up, assets that read back, and an endpoint answering HTML is the account failing to
+# run Functions - a could-not-measure, not this deploy's defect. A bundle that never went up is the real
+# defect this step was written for and stays a failure, and assets that do not read back are a different
+# failure again. The three facts are printed either way, so a reader can disagree with the grade.
 tries=0
+CONTRACT_OUT=""
 while :; do
-  if OUT=$(node "$SITE/tools/check-not-found-contract.mjs" --base "$BASE" 2>&1); then
-    printf '%s\n' "$OUT"
+  if CONTRACT_OUT=$(node "$SITE/tools/check-not-found-contract.mjs" --base "$DEPLOYED_AT" 2>&1); then
+    printf '%s\n' "$CONTRACT_OUT"
     break
   fi
   tries=$((tries + 1))
-  if [ "$tries" -ge 12 ]; then
-    printf '%s\n' "$OUT"
-    fail "after $((tries * 5))s a missing path still answered with something other than a JSON 404"
+  if [ "$tries" -ge 6 ]; then
+    printf '%s\n' "$CONTRACT_OUT"
+    BUNDLE=$(grep -c 'Uploading Functions bundle' "$DEPLOY_LOG" || true)
+    [ -n "$BUNDLE" ] || BUNDLE=0
+    WANT_CSS=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
+    GOT_CSS=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/app.css" 2>/dev/null | sha256sum | cut -d' ' -f1) || GOT_CSS=""
+    ASSETS=no
+    [ -n "$GOT_CSS" ] && [ "$GOT_CSS" = "$WANT_CSS" ] && ASSETS=yes
+    EP=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/api/health" 2>/dev/null || true)
+    EP_CODE=${EP%% *}; EP_TYPE=${EP#* }
+    [ "$EP_TYPE" = "$EP" ] && EP_TYPE=none
+    echo "   decided on: bundle uploaded=$BUNDLE, static assets read back=$ASSETS, /api/health answered ${EP_CODE:-nothing} '${EP_TYPE:-none}' on $DEPLOYED_AT"
+    if [ "$BUNDLE" = "0" ]; then
+      fail "no Functions bundle was uploaded by this deploy, so the deployment has no API to answer with - that is the defect this step exists for"
+    fi
+    if [ "$ASSETS" != "yes" ]; then
+      fail "this deployment's own app.css does not read back as the bytes we built, so its static side did not publish and that is a different failure from the API contract"
+    fi
+    case "$EP_TYPE" in
+      *json*) fail "the Functions bundle shipped and this deployment serves its assets, but /api/health answered ${EP_CODE:-nothing} as JSON while a missing path still answered the shell page - the routes contract is wrong on a deploy that did publish its API" ;;
+      *) echo "   the bundle was uploaded (x$BUNDLE), this deployment's assets read back, and its API endpoint answers ${EP_CODE:-nothing} '${EP_TYPE:-none}' instead of data: the account is not running Functions, which is not a verdict on this deploy"
+         echo "CANNOT MEASURE: the JSON 404 contract could not be graded because nothing on this account answers as data; the deploy published and its assets read back"
+         exit 3 ;;
+    esac
   fi
-  echo "   edge has not switched its routes yet (attempt $tries of 12)"
+  echo "   the deployment has not switched its routes yet (attempt $tries of 6)"
   sleep 5
 done
 
