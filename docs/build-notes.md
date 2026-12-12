@@ -914,3 +914,15 @@ ru-RU "Не смогла проверить обновления." carries a fem
 edemiyordum." is past continuous where a UI says "edilemedi". Both were kept rather than guessed at a second
 time, on the rule that a slightly wrong sentence in a language nobody on the team reads is better than a
 confident one - and both want a native eye when the backlog is worked.
+
+**A product name is never transliterated, never inflected, never given a case marker.** 2026-12-12, the same
+note as the translated "Code Canvas", because it is the same rule seen from the other side. The EON fill wrote
+the product name EONP into Cyrillic as "ЕНП"; a Serbian reader gets a product called ЕНП that does not exist,
+which is worse than an English string because it looks deliberate. The name goes back exactly as it is in Latin
+script. The one place a suffix is correct is a language that cannot write the sentence without one, and then it
+attaches to the Latin name ("Code Canvasben", "Code Canvasis"), never to a transliteration of it.
+
+**Prove the route on ten before it touches a row.** The cheap route gives sentences and not labels, and the
+remaining debt is labels: on the folder row it produced "new school" for New folder in Igbo and "butterflies"
+in Latin. So the next label round is ten locales and one label set, every value read, and only if ten of ten
+stand up does it scale. At volume the read is the first thing that slips, so it is a rule and not a habit.
