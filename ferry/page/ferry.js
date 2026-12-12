@@ -225,13 +225,29 @@
     return T('hours', { n: (sec / 3600).toFixed(1) });
   }
 
+  /* A toast is transient or it is a lie. Three things end one: its own timer, a screen change, and
+   * the transfer it talks about finishing. Measured 2026-12-13: "Continuing big.bin from where it
+   * stopped" was still on screen after every file was done, on all three directions, because
+   * nothing ever took it down - a status line announcing work that was not happening.
+   *
+   * While it is up the screen makes room for it instead of being covered by it: the page adds a
+   * class and the content is pushed down, so a toast never sits on a title or a button. */
   function toast(msg) {
     var t = $('toast');
     if (!t) return;
+    if (!msg) { hideToast(); return; }
     t.textContent = msg;
     t.hidden = false;
+    document.documentElement.classList.add('toast-up');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { t.hidden = true; }, 2600);
+    toast._t = setTimeout(hideToast, 2600);
+  }
+
+  function hideToast() {
+    var t = $('toast');
+    clearTimeout(toast._t);
+    if (t) t.hidden = true;
+    document.documentElement.classList.remove('toast-up');
   }
 
   function ajax(method, url, body, cb) {
@@ -905,6 +921,7 @@
   /* 04's shell: one segment at a time. The two lists that used to have their own tabs live under
    * Devices, where they belong: they are things this device holds. */
   function showPane(name) {
+    hideToast();
     var segs = { sending: 'seg-sending', done: 'seg-done', devices: 'seg-devices' };
     var panes = { sending: 'pane-sending', done: 'pane-done', devices: 'pane-devices' };
     for (var k in segs) {
@@ -1547,7 +1564,8 @@
         var main = $('mainArea'); if (main) main.hidden = true;
         window.FerryApp = {
           state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
-          showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects
+          showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects,
+          hideToast: hideToast
         };
         window.FerryDirs.mount();
       }

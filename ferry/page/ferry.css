@@ -981,3 +981,6 @@ html.theme-light .rd-ring::before { background: repeating-conic-gradient(from 0d
 .scan-box video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 18px; background: #000; }
 .scan-note { color: #eaf6f7; font-size: 13px; text-align: center; }
 .scan-close { background: rgba(255,255,255,.12); color: #eaf6f7; border-color: transparent; }
+
+/* a toast pushes the screen down instead of sitting on it: the page is what it describes */
+html.toast-up .dirhost, html.toast-up .main { padding-top: 64px; }

@@ -267,10 +267,12 @@
     wrap.appendChild(listCard);
 
     var acts = el('div', 'dr-acts');
-    acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }));
-    // the sheet's second button here is the camera; where there is no decoder the button is the
-    // one that can actually do something, and it says which it is
-    acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
+    // the code is already on this screen, so the second action is the scanner - and where a
+    // platform cannot scan, the button says that instead of offering the same code twice
+    acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }, 'files'));
+    acts.appendChild(secondary(T('scanTitle'), canScan() ? scanQR : function () {
+      if (A().toast) A().toast(T('noScanner'));
+    }));
     wrap.appendChild(acts);
     host.appendChild(wrap);
 
@@ -341,7 +343,9 @@
 
     var acts = el('div', 'dr-acts dr-acts-stack');
     acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }, 'files'));
-    acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
+    acts.appendChild(secondary(T('scanTitle'), canScan() ? scanQR : function () {
+      if (A().toast) A().toast(T('noScanner'));
+    }));
     wrap.appendChild(acts);
     host.appendChild(wrap);
   }
@@ -351,6 +355,8 @@
   function paint() {
     var host = document.getElementById('dirHost');
     if (!host) return;
+    // nothing moving means no status line about moving: a toast outlives its truth otherwise
+    try { if (!live() && A().hideToast) A().hideToast(); } catch (e) {}
     host.innerHTML = '';
     (RENDER[current] || renderRadar)(host);
     // a direction redraws every few seconds, so the positions the gate holds have to be refreshed
