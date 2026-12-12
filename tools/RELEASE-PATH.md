@@ -47,3 +47,19 @@ Poll the app's own log for the event with a deadline, use the UI read to confirm
 between the two as a disagreement rather than as the verdict. When neither arrives by the deadline, the row says
 it could not see. That is the same rule as the exit codes: the instrument must be able to say it could not see,
 rather than reporting what it saw once.
+
+## "HTTP 403: API rate limit exceeded" on the attach step
+
+The same status as the permission 403 above and the opposite handling: a rate-limit 403 carries a reset time and
+is transient by definition, so retrying it is right and treating it as a permission problem loses a good build.
+LUCID's Android build on 12 December passed every package check - versionName 1.10.21, versionCode 20021, signed
+v1 and v2 - and died at the attach step on this. The site lane found the same bucket being spent from the other
+end, by the release feed generator.
+
+`tools/release/publish-release-asset.sh` now distinguishes them on the response body: `rate limit`, `secondary
+rate` and `abuse detection` are retried with exponential backoff and jitter (jitter because a shared token's
+bucket is shared - several lanes retrying in lockstep is a herd); `Resource not accessible by integration` is
+refused immediately, with a sentence saying a permission 403 is permanent and pointing at the workflow-file diff
+above. Both paths are in its self-test, which counts attempts as well as exit codes.
+
+The rule: distinguish a 403 by what it says, never by its status alone.

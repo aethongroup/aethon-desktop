@@ -128,7 +128,17 @@ if [ "${1:-}" = "api" ]; then
   cat "${RELJSON:?}"; exit 0
 fi
 if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then printf '4242\n'; exit 0; fi
-if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then
+  # Two failures the publisher must treat differently, planted here so both paths are proved: a rate-limit
+  # 403 that clears on the next attempt, and a permission 403 that never will.
+  if [ "${PERM_403:-}" = "1" ]; then
+    echo "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/o/r/releases/4242/assets)" >&2; exit 1
+  fi
+  if [ "${RATE_ONCE:-}" = "1" ] && [ ! -f "${UPLOADS:?}.limited" ]; then
+    : > "${UPLOADS}.limited"
+    echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases/4242/assets)" >&2; exit 1
+  fi
+  shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
 echo "stub gh: unhandled: $*" >&2; exit 1
 STUB
   chmod +x "$st/bin/gh"
@@ -292,7 +302,31 @@ STUB
     echo "PASS self-test: duplicate-release -> refused before a single byte went up"
   fi
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded"
+  # A rate-limit 403 is transient by definition: it carries a reset time, and treating it like a permission
+  # 403 is what turns a five-second wait into a lost build (LUCID's Android attach, 12 December).
+  mk rate-limit-403 B "$newbin"
+  RATE_ONCE=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
+    case_run rate-limit-403 "$st/rel-draft-sidecar.json" 0 "rate limited, retrying" \
+      "$st/rate-limit-403/app.bin" "$st/rate-limit-403/app.bin.sha256"
+  if [ -s "$st/rate-limit-403/uploads" ]; then
+    echo "PASS self-test: rate-limit-403 -> the retry landed the upload"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL rate-limit-403: it retried but never uploaded the file"
+  fi
+
+  # A permission 403 is permanent: retrying it wastes the queue and buries the cause (EON, 12 December).
+  mk perm-403 B "$newbin"
+  PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
+    case_run perm-403 "$st/rel-draft-sidecar.json" 1 "A permission 403 is permanent" \
+      "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256"
+  PERM_OUT=$(PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 RELJSON="$st/rel-draft-sidecar.json" \
+    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1 || true)
+  case "$PERM_OUT" in
+    *retrying*) bad=$((bad+1)); echo "SELF-TEST FAIL perm-403: it retried a permanent permission error" ;;
+    *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
+  esac
+
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, and a permission 403 is refused without a retry"
   exit 0
 fi
 
@@ -328,16 +362,29 @@ gh_retry() {
   while :; do
     out=$("$@" 2>&1); rc=$?
     if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
-    if printf '%s' "$out" | grep -qiE 'rate limit|HTTP 403'; then
+    # Only a 403 that SAYS it is a rate limit is retried. A permission 403 is permanent, and retrying it
+    # wastes the queue and buries the cause. Both happened on 12 December: LUCID's Android attach lost a
+    # good build to "HTTP 403: API rate limit exceeded" - a five-second wait turned into a lost build -
+    # while EON's release lost three runs to "Resource not accessible by integration", where the retry
+    # would have hidden the real problem for two minutes and then failed anyway.
+    if printf '%s' "$out" | grep -qiE 'rate limit|secondary rate|abuse detection'; then
       if [ "$n" -ge "$tries" ]; then
         printf '%s\n' "$out" >&2
         echo "FAIL [publish-asset]: the API was still rate limited after $tries attempts, so nothing here is a verdict about the release" >&2
         return 1
       fi
-      echo "rate limited, retrying in ${wait_s}s (attempt $n of $tries)" >&2
-      sleep "$wait_s"
+      # Jitter, because a retry ladder that is the same for every lane is a thundering herd on a shared
+      # token's bucket: several releases attaching at once would come back in lockstep.
+      local nap=$((wait_s + RANDOM % 5))
+      echo "rate limited, retrying in ${nap}s (attempt $n of $tries)" >&2
+      sleep "$nap"
       n=$((n+1)); wait_s=$((wait_s*2))
       continue
+    fi
+    if printf '%s' "$out" | grep -q 'Resource not accessible by integration'; then
+      printf '%s\n' "$out" >&2
+      echo "FAIL [publish-asset]: the token is not allowed to write to this release. A permission 403 is permanent and is not retried - if the same workflow published a release earlier today, diff the workflow file at this run's commit against that one before touching the token." >&2
+      return "$rc"
     fi
     printf '%s\n' "$out" >&2
     return "$rc"
