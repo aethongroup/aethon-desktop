@@ -10,6 +10,8 @@ GitHub Actions only runs files in `.github/workflows/`. These one-off workflows 
 | `prism-mac-1053.yml` | One-off PRISM macOS 1.0.53 build from the same gate branch. |
 | `forge-desk-1012.yml`, `forge-desk-1013.yml`, `forge-desk-1014.yml`, `forge-desk-1015.yml`, `forge-desk-1016.yml` | Pinned iteration builds for 1.0.12 through 1.0.16. Each hardcoded its version and published a release under it, so dispatching one built an old version rather than the current line - on 2026-12-12 that trap was walked into through this README, which named 1013 as current. Deleted on 2026-12-12 rather than archived, because a file in `.github/workflows/` can still be dispatched and an archived one is at least out of reach. Their pinned-payload and lint-baseline entries went with them in the same commit. `forge-desktop2.yml` is the FORGE desktop workflow. |
 
+| `prism-mac-1043.yml`, `prism-mac-1044.yml`, `prism-mac-1045.yml`, `prism-mac-1048.yml` | PRISM macOS build tests for 1.0.43 to 1.0.48. They uploaded an artifact and published nothing, and `prism-build-mac.yml` is the PRISM macOS lane. Deleted on 2026-12-12 with their pipe-status baseline rows: a build test named after a version stops being true the first time the product moves, and the next person to read the file list sees four numbers and has to guess which one is current. |
+
 No workflow in `.github/workflows/` names a gate branch any more, and no gate branch is needed to run anything.
 
 To run one again, move it back to `.github/workflows/` and change its checkout to `ref: main`, then copy `prism/desk-src` or `forge-desk-src` into `work/` the way the current workflows do.

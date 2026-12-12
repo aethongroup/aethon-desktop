@@ -362,54 +362,6 @@
    "why": "the pipeline reads tee's status, not \"$BT\"'s"
   },
   {
-   "file": ".github/workflows/prism-mac-1043.yml",
-   "line": 26,
-   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
-   "why": "the pipeline reads tee's status, not shasum's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1043.yml",
-   "line": 45,
-   "text": "node ../../chk.js | tee ../../dom.txt",
-   "why": "the pipeline reads tee's status, not node's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1044.yml",
-   "line": 26,
-   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
-   "why": "the pipeline reads tee's status, not shasum's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1044.yml",
-   "line": 45,
-   "text": "node ../../chk.js | tee ../../dom.txt",
-   "why": "the pipeline reads tee's status, not node's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1045.yml",
-   "line": 26,
-   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
-   "why": "the pipeline reads tee's status, not shasum's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1045.yml",
-   "line": 45,
-   "text": "node ../../chk.js | tee ../../dom.txt",
-   "why": "the pipeline reads tee's status, not node's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1048.yml",
-   "line": 26,
-   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
-   "why": "the pipeline reads tee's status, not shasum's"
-  },
-  {
-   "file": ".github/workflows/prism-mac-1048.yml",
-   "line": 45,
-   "text": "node ../../chk.js | tee ../../dom.txt",
-   "why": "the pipeline reads tee's status, not node's"
-  },
-  {
    "file": ".github/workflows/prism-main-source-check.yml",
    "line": 55,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
