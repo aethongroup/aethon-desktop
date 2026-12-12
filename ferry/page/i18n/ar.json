@@ -99,5 +99,12 @@
   "setVersion": "النسخة",
   "setNotif": "الإشعارات",
   "setNotifOn": "مفعّلة",
-  "setNotifOff": "مطفأة"
+  "setNotifOff": "مطفأة",
+  "setBackup": "نسخة احتياطية",
+  "setBackupSave": "احفظ نسخة",
+  "setBackupRestore": "استعد من ملف",
+  "setBackupSaved": "تم الحفظ في {where}",
+  "setBackupFailed": "تعذر كتابة الملف",
+  "setBackupRestored": "تمت الاستعادة. إعادة التحميل.",
+  "setBackupBad": "هذا ليس ملف إعدادات FERRY."
 }

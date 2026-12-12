@@ -659,5 +659,38 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setNotifyArrivals(boolean on) { FerryService.setArrivalsWanted(MainActivity.this, on); }
+
+        /* The settings file a person can keep. It goes where they can find it - Downloads - because
+         * a backup only the app can reach is not a backup. MediaStore on 29 and later; the plain
+         * public folder below that, which needs a permission this app does not ask for, so it
+         * returns empty and the page says so rather than claiming a file it did not write. */
+        @JavascriptInterface
+        public String saveSettings(String json) {
+            String name = "FERRY-settings.json";
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) return "";
+                    java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                    if (os == null) return "";
+                    os.write(json.getBytes("UTF-8"));
+                    os.close();
+                    return "Download/" + name;
+                }
+                java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists() && !dir.mkdirs()) return "";
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(new java.io.File(dir, name));
+                fos.write(json.getBytes("UTF-8"));
+                fos.close();
+                return "Download/" + name;
+            } catch (Throwable t) {
+                android.util.Log.w("FERRY", "settings export failed: " + t);
+                return "";
+            }
+        }
     }
 }

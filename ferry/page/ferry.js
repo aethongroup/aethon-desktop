@@ -49,6 +49,13 @@
     setNotifOn: 'On',
     setNotifOff: 'Off',
     setNotifWhy: 'Tells you when a file lands while you are looking at something else.',
+    setBackup: 'Backup',
+    setBackupSave: 'Save a copy',
+    setBackupRestore: 'Restore from a file',
+    setBackupSaved: 'Saved to {where}',
+    setBackupFailed: 'Could not write the file',
+    setBackupRestored: 'Restored. Reloading.',
+    setBackupBad: 'That is not a FERRY settings file.',
     searchLang: 'Search languages',
     waiting: 'Waiting',
     sending: 'Sending',
@@ -366,6 +373,70 @@
     try { return localStorage.getItem('ferry.notifyArrivals') !== '0'; } catch (e) { return true; }
   }
 
+  /* A backup is only a backup if the person can hold it and put it back. Restore replaces: a
+   * restore that leaves the old settings behind is not a restore. */
+  function prefsSnapshot() {
+    var out = { app: 'FERRY', savedAt: new Date().toISOString(), notifyArrivals: arrivalsWanted() };
+    try { out.lang = localStorage.getItem('ferry.lang') || 'en'; } catch (e) {}
+    try { out.mode = localStorage.getItem('ferry.mode') || 'system'; } catch (e) {}
+    return out;
+  }
+
+  function openBackupSheet() {
+    $('sheetTitle').textContent = T('setBackup');
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var wrap = el('div', 'set');
+
+    var save = el('button', 'set-row');
+    save.type = 'button';
+    save.appendChild(el('span', 'set-label', T('setBackupSave')));
+    on(save, 'click', function () {
+      var where = '';
+      try {
+        if (window.FerryNative && window.FerryNative.saveSettings) {
+          where = window.FerryNative.saveSettings(JSON.stringify(prefsSnapshot(), null, 2));
+        }
+      } catch (e) {}
+      toast(where ? T('setBackupSaved', { where: where }) : T('setBackupFailed'));
+    });
+    wrap.appendChild(save);
+
+    var restore = el('button', 'set-row');
+    restore.type = 'button';
+    restore.appendChild(el('span', 'set-label', T('setBackupRestore')));
+    var pick = el('input');
+    pick.type = 'file';
+    pick.accept = 'application/json,.json';
+    pick.hidden = true;
+    on(restore, 'click', function () { pick.click(); });
+    on(pick, 'change', function () {
+      var f = pick.files && pick.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var data;
+        try { data = JSON.parse(String(r.result)); } catch (e) { toast(T('setBackupBad')); return; }
+        if (!data || data.app !== 'FERRY') { toast(T('setBackupBad')); return; }
+        try {
+          if (typeof data.lang === 'string') localStorage.setItem('ferry.lang', data.lang);
+          if (typeof data.mode === 'string') localStorage.setItem('ferry.mode', data.mode);
+          if (typeof data.notifyArrivals === 'boolean') {
+            localStorage.setItem('ferry.notifyArrivals', data.notifyArrivals ? '1' : '0');
+            if (window.FerryNative && window.FerryNative.setNotifyArrivals) window.FerryNative.setNotifyArrivals(data.notifyArrivals);
+          }
+        } catch (e) {}
+        toast(T('setBackupRestored'));
+        setTimeout(function () { location.reload(); }, 900);
+      };
+      r.readAsText(f);
+    });
+    wrap.appendChild(restore);
+    wrap.appendChild(pick);
+    body.appendChild(wrap);
+    openSheet();
+  }
+
   function openSettingsSheet() {
     $('sheetTitle').textContent = T('setTitle');
     var body = $('sheetBody');
@@ -383,6 +454,7 @@
       try { localStorage.setItem('ferry.notifyArrivals', want ? '1' : '0'); } catch (e) {}
       openSettingsSheet();
     }));
+    wrap.appendChild(settingsRow(T('setBackup'), '', function () { openBackupSheet(); }));
     wrap.appendChild(settingsRow(T('setVersion'), 'FERRY ' + ((state.info && state.info.version) || '—'), null));
     body.appendChild(wrap);
     openSheet();
