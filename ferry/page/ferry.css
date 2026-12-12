@@ -837,3 +837,37 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
   gap: 6px;
 }
 #pane-sending .drop-sub { font-size: 12px; color: var(--ink-faint); }
+
+/* The segment's card is the segment's height and the list scrolls inside it: a short list at the
+ * top of a full card reads as an app pane, a card that stops halfway reads as unfinished. The
+ * minimum row height keeps a one-row list from looking like a void. */
+.main { min-height: 0; }
+.seg-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rail {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rail .row, .rail .done-row { min-height: 62px; }
+.seg-pane .queue-empty, .seg-pane .empty { margin-top: 2px; }
+
+/* the rail belongs to the rows, not to the card: a line drawn to the bottom of a full-height card
+   runs through empty space and reads as a broken rule. Each row draws the segment below its own dot,
+   so the rail ends with the last row. */
+.rail::before { display: none; }
+.rail .row::after, .rail .done-row::after {
+  content: "";
+  position: absolute;
+  left: -12.5px;
+  top: 24px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--glass-line);
+}
+.rail .row:last-child::after, .rail .done-row:last-child::after { display: none; }

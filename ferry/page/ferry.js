@@ -823,6 +823,18 @@
 
   /* ------------------------------------------------------------------ info */
 
+  /* The page is the app on Android and the window on desktop, and a web page in a browser. Privacy
+   * and Terms are a web page's business: inside the app there is no address bar and no page to
+   * leave, so the two links are hidden there rather than shipped as dead ends. */
+  function hideChrome() {
+    try {
+      if (window.FerryNative) {
+        var links = document.querySelector('.foot-links');
+        if (links) links.hidden = true;
+      }
+    } catch (e) {}
+  }
+
   function renderInfo() {
     var info = state.info;
     if (!info) return;
@@ -830,7 +842,8 @@
     $('addr').textContent = url ? url.replace(/\/$/, '') : T('noAddress');
     $('deviceName').textContent = info.device || '—';
     $('verChip').textContent = info.version || '—';
-    $('footVer').textContent = 'FERRY ' + (info.version || '') + ' · by DATUM';
+    // the version is not drawn on the screen any more: the build id belongs in the settings row,
+    // where it already is, and nowhere on a screen a person looks at while moving files
     drawQR($('qrBox'), url || location.href, 108);
     var p = document.querySelector('.foot a[href^="privacy"]');
     if (p) p.setAttribute('title', T('privacy'));
@@ -1483,6 +1496,7 @@
   }
 
   function boot() {
+    hideChrome();
     applyCandidateStyle();
     // In the desktop window the traffic lights are at the top left, so the product's own name
     // moves to the other side of the page bar. Placement only: nothing is removed or restyled.
