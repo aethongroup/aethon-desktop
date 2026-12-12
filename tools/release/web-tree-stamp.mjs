@@ -39,6 +39,10 @@ export const TREES = {
   // EON's cache name is eon-<build>-<fingerprint>, so the build is not what remains after the prefix: it is
   // the first segment after it. Without cacheBuild this descriptor compared 'eon-0.90-36611659' against a
   // page that says '0.90' and called a correct tree a disagreement.
+  // Two shapes, because EON is moving from a hand-typed build to a content id: the old cache name was
+  // eon-<typed build>-<fingerprint>, the new one is eon-<id> with the id carrying the fingerprint itself.
+  // cacheBuild reads the old shape; a remainder that is already an id is taken as it is, so the commit
+  // that stamps the tree does not turn this check red on the way through.
   'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json' },
 };
 
@@ -93,7 +97,8 @@ export function checkTree(root, tree) {
         // A cache name that carries more than the build (EON appends a fingerprint) names the build in its
         // own shape. The descriptor says how to read it; a name that does not yield one is a failure, not a
         // silently absent carrier.
-        const build = d.cacheBuild ? ((new RegExp(d.cacheBuild).exec(stripped) || [])[1] || null) : stripped;
+        const byShape = d.cacheBuild ? ((new RegExp(d.cacheBuild).exec(stripped) || [])[1] || null) : null;
+        const build = byShape || (/^v[0-9a-z]+$/.test(stripped) ? stripped : (d.cacheBuild ? null : stripped));
         if (!build) {
           return { tree, ok: false, fails: [`${d.sw} cache is ${cache}, which does not carry a build in the shape this tree names its cache`] };
         }
