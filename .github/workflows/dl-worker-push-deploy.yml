@@ -153,9 +153,23 @@ jobs:
       - name: The resolver does not confuse ORION with the Simulator
         run: node tests/dl-route-families.mjs
       - name: The versions table stays inside the subrequest ceiling
+        # The test answers three things and this read them as two: 0 inside the ceiling, 1 over it, and
+        # 3 could-not-run - it could not read the release feed, which on this account is usually the
+        # shared API allowance rather than anything about the Worker. On 2026-12-12 a 403 there failed
+        # this job and skipped the deploy, so a measurement nobody could take blocked production for
+        # hours while the line above it said COULD-NOT-RUN. A run that did not happen is not a failure
+        # and it is not a pass: it says so and the deploy continues without that check.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tests/dl-subrequest-budget.mjs
+        run: |
+          set +e
+          node tests/dl-subrequest-budget.mjs
+          rc=$?
+          case "$rc" in
+            0) ;;
+            3) echo "COULD-NOT-RUN: the subrequest ceiling was not measured - the test could not read the release feed and said why above. This deploy proceeds without that check, and that line is the record." ;;
+            *) exit "$rc" ;;
+          esac
       - name: The aggregate route never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
       - name: A versioned name wins a tie, whatever order the assets arrive in
