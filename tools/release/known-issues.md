@@ -1056,3 +1056,20 @@ same handler and never loads the other file. Measured with the field added to `s
 The rule this leaves: a port from a packaged tree has to prove the field and the file are the ones the running
 program uses. `rg -c <anchor> <file>` in each candidate, then start the engine and read the endpoint, is the
 cheap version of that check. An anchor that appears once in the wrong file is the failure mode.
+
+## A deploy whose upload matches what is already live has not proved anything
+
+2026-12-12. The console deploy's gate printed three numbers that were supposed to disagree:
+`record 1284478 / acf7b872`, `served 1284478 / acf7b872`, `this run 1284478 / acf7b872`. It read as green and
+was the opposite: the run was about to upload the bytes production already served, because the change it was
+supposed to carry was not in the tree. Both commits had been pushed minutes earlier and neither was an ancestor
+of main by the time the lane checked out.
+
+The rule: when the "this run" number equals the "served" number, the deploy proves nothing about a change. It
+either has nothing to deploy or it is missing the change entirely, and the gate cannot tell those apart. A
+change worth deploying is one whose bundle differs from what is live, so read that number before reading the
+green.
+
+The companion check, because the same failure produced it: `git merge-base --is-ancestor <commit> origin/main`
+immediately before dispatching a lane, not after. A push that reports success is not evidence the commit is on
+the branch - main moves under it, and a lane dispatched from main builds whatever main is.
