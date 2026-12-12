@@ -880,7 +880,11 @@ jobs:
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
         with:
-          script: bash nur-android-src/gate/gate.sh
+          # One file, not two commands: the action runs each line of this input as its own sh -c, so a
+          # second line would start without the gate's exit code. The wrapper runs the gate and then the
+          # NUR lane's verse-continuity row in the same session, and returns the gate's status unless
+          # that row measured a real defect.
+          script: bash nur-android-src/gate/gate-and-continuity.sh
           audio: 'true'
           # No Play Services on the machine that measures Nur. On 10 Dec the gate's own logcat said why
           # a launch died: "am_kill: [0,5366,com.aethon.nur,0,depends on provider

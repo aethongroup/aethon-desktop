@@ -311,6 +311,28 @@ if [ -z "$AUDIO" ]; then
   # card, and said so - then the same drive found the Quran card at 542,1170 by name forty seconds later.
   # So the drive looks again, with the stub-retrying dump, and prints how many text nodes each look saw:
   # "no card" from a page with 0 nodes is a stub, and from a page with 40 nodes it is a real absence.
+  # The page is asked first. v238 changed the home screen's shapes: the cards are button.story-card
+  # with data-go="#/s/<id>" and the play control on a story page is a verse row's own button.js-play,
+  # and neither is a shape the accessibility tree can name - it sees a WebView as one node. On
+  # 48969843009 every look through the tree read NOT MEASURED on a page whose own probe opens a story
+  # and presses its own control. The tree walk below stays as the named fallback for a run where the
+  # page cannot be asked at all, and it says which reader answered.
+  PAGE_STORY=0
+  PJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); PJRC=$?
+  case $PJ in
+    *'"opened": true'*)
+      PAGE_STORY=1
+      echo "    the page opened a story card itself: $(printf '%s' "$PJ" | cut -c1-160)"
+      PL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); PLRC=$?
+      case $PL in
+        *'"clicked": true'*) echo "    the page pressed its own play control: $(printf '%s' "$PL" | cut -c1-160)" ;;
+        *) echo "    the page opened a story and named no play control (page-probe exit $PLRC: $(printf '%s' "$PL" | cut -c1-140)), so nothing was pressed" ;;
+      esac
+      ;;
+    *)
+      echo "    the page could not be asked for a story (page-probe exit $PJRC: $(printf '%s' "$PJ" | cut -c1-140)); the accessibility tree is the fallback"
+      ;;
+  esac
   CARD=""
   ANR_UNANSWERED=0
   # The stories list is below the fold on the home screen. On run 48663065620 the chooser took the
@@ -320,6 +342,7 @@ if [ -z "$AUDIO" ]; then
   # card: a tile is a region too, and the biggest region is the tile.
   SCROLLS=0
   MAX_SCROLLS=8
+  if [ "$PAGE_STORY" = 0 ]; then
   for look in 1 2 3 4 5 6 7 8 9 10; do
     anr_guard ev/anr.xml
     case $? in
@@ -362,7 +385,10 @@ if [ -z "$AUDIO" ]; then
       sleep 3
     fi
   done
-  if [ "$ANR_UNANSWERED" = 1 ]; then
+  fi
+  if [ "$PAGE_STORY" = 1 ]; then
+    : # the page opened the story and pressed its own control; there is nothing left for the tree to press
+  elif [ "$ANR_UNANSWERED" = 1 ]; then
     echo "    NOT MEASURED: the app was showing Android's 'not responding' dialog and it has no Wait control, so the page was never reached and the audio probe was never asked"
   elif [ -n "$CARD" ]; then
     set -- $CARD
@@ -493,14 +519,36 @@ else
 fi
 if [ "$QROUTE" = 1 ]; then
   dump_ui ev/quran-index.xml
+  # The surah rows are page content, so the page opens one. On 48969843009 this row opened the index
+  # through the page, then opened a surah by tapping coordinates read from the accessibility tree, and
+  # the page was still the index when the next row asked it for a play control - the tap landed on a row
+  # that does not navigate. The tree tap stays as the named fallback, and the page says which rule
+  # matched, so a run that cannot find the row prints the markup it did see.
+  QSU=0
+  SJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-surah 2>/dev/null); SJRC=$?
+  case $SJ in
+    *'"opened": true'*)
+      QSU=1
+      echo "    the page opened a surah itself: $(printf '%s' "$SJ" | cut -c1-200)"
+      sleep 6
+      ;;
+    *)
+      echo "    the page named no surah row (page-probe exit $SJRC: $(printf '%s' "$SJ" | cut -c1-200)); the accessibility tree is the fallback"
+      ;;
+  esac
+  if [ "$QSU" = 0 ]; then
   SR=$(python3 nur-android-src/gate/screen.py --surah-row ev/quran-index.xml 2>/dev/null)
   if [ -z "$SR" ]; then
-    echo "NOT MEASURED: the index drew no surah row with real bounds, so no surah screen was reached"
+    echo "NOT MEASURED: the page named no surah row and the index drew none with real bounds, so no surah screen was reached"
   else
     set -- $SR
     echo "    opening a surah at $1,$2 (\"${3:-no label}\")"
     adb shell input tap "$1" "$2"
     sleep 8
+    QSU=1
+  fi
+  fi
+  if [ "$QSU" = 1 ]; then
     dump_ui ev/quran-surah.xml
     # The ayah's listen button is page content, and the tree sees a WebView as one node - so the page is
     # asked first and presses its own control. On run 48893261073 this row read "no ayah listen button"
@@ -642,16 +690,32 @@ for round in 1 2; do
     3) echo "  round $round: NOT MEASURED - Android is showing a 'not responding' dialog for the app and it has no Wait control, so nothing was tapped and back from a story was not measured"
        BACK_RC=9; break ;;
   esac
-  CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
-  if [ -z "$CARD" ]; then
-    echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
-    BACK_RC=3; break
-  fi
-  set -- $CARD; CX=$1; CY=$2; shift 2
-  echo "  round $round: opening the card at $CX,$CY (\"$*\")"
-  # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+  # The page is asked first, for the same reason as the audio row: a story card is a button.story-card
+  # carrying data-go, and the accessibility tree cannot name one - it sees a WebView as one node. On
+  # 48969843009 the tree tap changed the screen and logged no route, so this row read NOT MEASURED on a
+  # page whose own probe opens the same card by its class. The tree tap stays as the named fallback.
+  PAGE_OPENED=0
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell input tap "$CX" "$CY"; sleep 5
+  BJ=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); BJRC=$?
+  case $BJ in
+    *'"opened": true'*)
+      PAGE_OPENED=1
+      echo "  round $round: the page opened a story card itself: $(printf '%s' "$BJ" | cut -c1-160)"
+      sleep 5
+      ;;
+  esac
+  if [ "$PAGE_OPENED" = 0 ]; then
+    CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
+    if [ -z "$CARD" ]; then
+      echo "  round $round: NOT MEASURED - the page named no story card (page-probe exit $BJRC: $(printf '%s' "$BJ" | cut -c1-140)) and ev/home.xml carries no card either"
+      BACK_RC=3; break
+    fi
+    set -- $CARD; CX=$1; CY=$2; shift 2
+    echo "  round $round: opening the card at $CX,$CY (\"$*\")"
+    # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+    adb logcat -c >/dev/null 2>&1 || true
+    adb shell input tap "$CX" "$CY"; sleep 5
+  fi
   dump_ui "ev/story-$round.xml"
   # The app can be gone at the tap itself, and then a row that says "back from a story left the app"
   # is one moment too late and credits a press that never landed. 10 Dec: story-1.xml was the
@@ -680,8 +744,15 @@ for round in 1 2; do
   if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
     # One retry on a freshly read card: a tap can land before the grid is interactive, and that costs
     # a retry rather than a red or a green nobody earned.
-    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); re-reading the screen and tapping once more"
+    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); asking the page once more, and the tree after that"
     dump_ui "ev/story-$round-b.xml"
+    # The page again, before the tree: a card the page opens is the same card a person presses, and
+    # the retry is worth spending on the reader that can actually name it.
+    BJ2=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-story 2>/dev/null); BJ2RC=$?
+    case $BJ2 in
+      *'"opened": true'*) echo "    retry: the page opened a story card itself: $(printf '%s' "$BJ2" | cut -c1-160)"; sleep 5 ;;
+      *) echo "    retry: the page named no card (page-probe exit $BJ2RC: $(printf '%s' "$BJ2" | cut -c1-140)); the tree is the fallback" ;;
+    esac
     CARD=$(python3 nur-android-src/gate/screen.py --first-card "ev/story-$round-b.xml" 2>/dev/null)
     if [ -n "$CARD" ]; then
       set -- $CARD; CX=$1; CY=$2; shift 2

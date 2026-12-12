@@ -207,6 +207,37 @@ OPEN_QURAN = r"""
 })()
 """
 
+# The Quran index is page content too. On 48969843009 the row opened the index through the page, then
+# opened a surah by tapping coordinates read from the accessibility tree, and the page was still the
+# index when the next row asked it for a play control - the tap landed on a row that does not navigate.
+# So the page opens its own surah, and it says which rule matched. When nothing matches it returns the
+# first ten visible controls with their text and route, so the next run's log names the markup instead
+# of repeating "no surah row".
+OPEN_SURAH = r"""
+(() => {
+  const vis = e => e.offsetParent !== null;
+  const txt = e => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  const route = e => (e.getAttribute && (e.getAttribute('data-go') || e.getAttribute('href') || '')) || '';
+  const all = Array.from(document.querySelectorAll('a,button,[role=button],[data-go],li')).filter(vis);
+  const sample = all.filter(e => txt(e)).slice(0, 10).map(e => ({ t: txt(e).slice(0, 30), r: route(e).slice(0, 40) }));
+  const before = location.hash || '';
+  const rules = [
+    ['a control whose route is a surah', all.find(e => /(^|\/)q(u)?\/\d+|surah|\/s\/\d+/.test(route(e)))],
+    ['the first row whose text starts with a surah number', all.find(e => /^[0-9\u0660-\u0669]{1,3}[\s.\u060c\-\u2013]/.test(txt(e)) && txt(e).length > 2)],
+    ['the first row named a surah', all.find(e => /سُورَة|سورة|Surah/i.test(txt(e)))],
+    ['the first control after the index heading', all.filter(e => txt(e)).find(e => txt(e).length > 3 && !/^(القرآن|المصحف|بحث|Search)/.test(txt(e)))]
+  ];
+  for (const [why, el] of rules) {
+    if (!el) continue;
+    el.scrollIntoView({ block: 'center' });
+    el.click();
+    return { opened: true, label: txt(el).slice(0, 60), found_by: why, route: route(el).slice(0, 60),
+             hash_before: before, hash_after: location.hash || '' };
+  }
+  return { opened: false, why: 'no control on the index could be named as a surah row', visible: sample };
+})()
+"""
+
 READ = r"""
 (() => ({
   text: (document.body.innerText || '').replace(/\s+/g,' ').trim().slice(0, 900),
@@ -331,7 +362,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -339,7 +370,7 @@ def main():
         return COULD_NOT_ASK
     page = Page(ws)
     cmd = args[0]
-    if cmd in ("home", "open-story", "open-quran"):
+    if cmd in ("home", "open-story", "open-quran", "open-surah"):
         line, cards = wait_for_paint()
         if not cards:
             print("COULD-NOT-ASK: the page never said it painted (no probe home-painted line with cards above zero within 90s), so asking it for a card would have produced an answer about a page that had not drawn yet")
@@ -351,6 +382,8 @@ def main():
         out = page.ev(OPEN_STORY)
     elif cmd == "open-quran":
         out = page.ev(OPEN_QURAN)
+    elif cmd == "open-surah":
+        out = page.ev(OPEN_SURAH)
     elif cmd == "read":
         out = page.ev(READ)
     elif cmd == "theme-switch":
