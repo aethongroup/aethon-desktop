@@ -23,7 +23,12 @@ name: Update feeds stay fresh
 # that means to write such a feed - says so with --allow-dropped-fields and throws it away.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Every 15 minutes cost 235 runs on 2026-12-12, each one a full generation plus a probe, and each
+    # dispatch of the publisher behind it is a deploy with a link check over about 2 GB. Halved on
+    # 2026-12-13 while the family came back from the pause: a stale feed is a release that is not offered
+    # for half an hour, and that is the trade this makes against the request budget. The probe still only
+    # asks for a publish when the live feed is actually behind, so a quiet day is cheap.
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
