@@ -998,7 +998,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          VERSION: ${{ inputs.version }}
+        run: |
+          bash tools/release/ask-feed-rebuild.sh
+          # The ask proves a request was made; this proves the feed agrees afterwards. A step that
+          # dispatches and reports success while the document still names the previous version is the
+          # failure this exists for, and it is the gap every "the update never works" report came from.
+          node tools/release/feed-readback.mjs --product almahdy --os android --version "$VERSION" --wait 300
       - name: Verify the published bytes
         shell: bash
         env:

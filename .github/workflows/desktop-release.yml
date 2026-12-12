@@ -1005,7 +1005,20 @@ jobs:
           # 0.5.4's publish red while the feed was catching up. The tag is the subject; the run is how the
           # rebuild was asked for. See the header of ask-feed-rebuild.sh.
           FEED_TAG: ${{ env.TAG }}
-        run: bash tools/release/ask-feed-rebuild.sh
+        run: |
+          bash tools/release/ask-feed-rebuild.sh
+          # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
+          # that should be on it. A release that is public and a feed that still names the previous
+          # version is the failure that cost three agents a night with every status green.
+          # macOS is skipped only when the caller declared it missing, because the note then says so and
+          # the feed legitimately has no new row for it.
+          for os in windows linux mac; do
+            if [ "$os" = mac ] && [ -n "${ALLOW_MISSING:-}" ]; then
+              echo "note: allow_missing is ${ALLOW_MISSING}, so the feed is not expected to carry a new macOS row"
+              continue
+            fi
+            node tools/release/feed-readback.mjs --product "$SLUG" --os "$os" --version "$VERSION" --wait 300
+          done
 
   platforms-note:
     needs: [finalize]
