@@ -278,6 +278,28 @@ jobs:
             cp live-before.mjs worker.mjs
             CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
             curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/"
+            # The record was written right after the upload, so after a rollback it names a build
+            # production no longer serves. Measured on run 49006971755: it recorded 1374008, the page
+            # check hit the plan limit, the rollback restored 1290901, and the record was wrong again.
+            # A record written early has to be corrected on the way out, or it is the same lie later.
+            cd ..
+            if node tools/release/console-drift.mjs --write /tmp/live-after-rollback.mjs; then
+              rb=$(stat -c%s /tmp/live-after-rollback.mjs); rs=$(sha256sum /tmp/live-after-rollback.mjs | cut -d' ' -f1)
+              python3 - "$rb" "$rs" "${{ github.run_id }}" <<'PYRB'
+              import json,sys,datetime
+              b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+              d=json.load(open('ident-console/provenance.json'))
+              d['worker']['bytes']=b; d['worker']['sha256']=s
+              d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+              d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml after run %s rolled back; this is the script production serves' % run
+              d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded after rollback by deploy run %s' % run})
+              open('ident-console/provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+              print('record re-written after rollback: %d / %s' % (b,s))
+              PYRB
+              git add ident-console/provenance.json
+              git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record follows the rollback back to what production serves" || true
+              for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
+            fi
             exit 1
           fi
           curl -sS -m 30 -o /dev/null -w 'the install page: http %{http_code}\n' "$SITE/get"
