@@ -33,8 +33,15 @@ REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,
                      r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK)')
 # A self-test records its cases as they run. Anything that says a case passed or failed is an assertion, in any
 # spelling the tree uses - the first version of this file's own measurement missed --selftest entirely.
-ASSERT = re.compile(r'(?:PASS self-test|selftest ok|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
+# `selftest` bare, not only `selftest ok`: three suites print "selftest passed" and the record read them as
+# having no cases at all. This is not a widened measurement to buy a green - those suites run their cases and
+# print them - it is the record learning the word the tree already uses.
+ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
                     r'self_test|assert |problems\.append|failures\.push)', re.I)
+# A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
+# count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
+# sitting inside the thing that counts the fixtures.
+SUITE = re.compile(r'--self-?test\b', re.I)
 
 # A case does not have to live in the file it proves. The desktop assembler's fixture is the smoke workflow that
 # builds a package from a product name carrying a quote and Arabic, a credit with a backslash and a C:\temp path,
@@ -84,7 +91,13 @@ def measure(path, credit=None):
     cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
     if refusals < 3:
         return None
-    return rel, {'refusals': refusals, 'cases': cases}
+    if cases:
+        state = 'cases'
+    elif SUITE.search(text):
+        state = 'unreadable'      # it has a self-test and prints nothing this record can count
+    else:
+        state = 'none'            # no self-test mode at all: the recorded debt this file has always counted
+    return rel, {'refusals': refusals, 'cases': cases, 'state': state}
 
 
 def head_commit():
@@ -189,11 +202,18 @@ def main(argv):
         print('FAIL: %d file(s) gained a rule without a fixture. Add the case that fails on the new refusal - a '
               'refusal nobody has seen fire is a refusal that may not work.' % len(bad))
         return 1
-    no_fixture = sum(1 for c in now.values() if c['cases'] == 0)
+    no_fixture = sum(1 for c in now.values() if c['cases'] == 0 and c.get('state', 'none') == 'none')
+    unreadable = sorted(rel for rel, c in now.items() if c['cases'] == 0 and c.get('state') == 'unreadable')
     credited = sorted(rel for rel in now if credit.get(rel))
     print('fixture-coverage: %d file(s) measured, %d with no self-test at all (recorded debt, may only shrink), '
+          '%d whose self-test prints no case count this record can read, '
           '0 new refusal without a case; %d file(s) carry a case in a workflow that exercises them'
-          % (len(now), no_fixture, len(credited)))
+          % (len(now), no_fixture, len(unreadable), len(credited)))
+    if unreadable:
+        print('  a suite that prints nothing this record can count is not a suite with no cases - its lane has '
+              'to run it and print the count it actually has, in the shape the record reads:')
+        for rel in unreadable:
+            print('    could-not-read  %s' % rel)
     return 0
 
 
