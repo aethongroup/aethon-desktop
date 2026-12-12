@@ -190,8 +190,8 @@ jobs:
           #
           # What this step proves is read from the app's log, not from the screen: the line that says the
           # notice was offered, and then the line that says the bytes were verified and the install handed over.
-          $p = Start-Process -FilePath $env:APPEXE -PassThru
-          Write-Host ("launched pid {0}; the notice is due 12 s after launch" -f $p.Id)
+          $p = Start-Process -FilePath $env:APPEXE -ArgumentList '--remote-debugging-port=9222' -PassThru
+          Write-Host ("launched pid {0} with a debugging port, so a product that offers the update in its own page can be asked for the control; the notice is due 12 s after launch" -f $p.Id)
           # Which directory did the app just make for itself? A wrong label reads as "no update.log" and
           # would look like a product failure when it is only a naming difference, so read it, do not
           # assume it: prefer the expected name, otherwise the one directory that appeared, otherwise say
@@ -254,15 +254,68 @@ jobs:
             $activated = $ws.AppActivate($p.Id)
           }
           Write-Host ("focus: AppActivate('" + $title + "') -> " + $activated)
-          if (-not $activated) { throw "the notice could not be focused, so the button could not be pressed" }
-          Start-Sleep -Seconds 2
-          $ws.SendKeys('{ENTER}')
-          Write-Host "sent ENTER to the default button"
+          if ($activated) {
+            Start-Sleep -Seconds 2
+            $ws.SendKeys('{ENTER}')
+            Write-Host "sent ENTER to the default button"
+          } else {
+            Write-Host "no native window to focus - this product offers the update in its own page, not in a dialog"
+          }
+
+          # Route two, for products whose offer is a control in the app's own page (PRISM, FORGE, IDENT):
+          # find the control and act on it, by what it says - never by a coordinate. The APK lane learned
+          # that the same morning: two different y-coordinates landed on text and tapping the visible label
+          # worked first time. This app was launched with a debugging port, so its page can be asked what
+          # it is showing and told to click the thing that says Update now.
+          function Invoke-CardClick($port) {
+            $targets = $null
+            for ($i = 0; $i -lt 30; $i++) {
+              try { $targets = Invoke-RestMethod "http://127.0.0.1:$port/json" -TimeoutSec 3 } catch { $targets = $null }
+              if ($targets) { break }
+              Start-Sleep -Seconds 2
+            }
+            if (-not $targets) { Write-Host "no debugging endpoint answered on 127.0.0.1:$port"; return $false }
+            $page = @($targets | Where-Object { $_.type -eq 'page' -and $_.webSocketDebuggerUrl }) | Select-Object -First 1
+            if (-not $page) { Write-Host "the app exposed no page to ask"; return $false }
+            $sock = New-Object System.Net.WebSockets.ClientWebSocket
+            try { $sock.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait(15000) | Out-Null }
+            catch { Write-Host ("could not open the page's debugging socket: " + $_.Exception.Message); return $false }
+            function Send-Cdp($text) {
+              $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$bytes)
+              $sock.SendAsync($seg, [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait(8000) | Out-Null
+            }
+            function Recv-Cdp($ms) {
+              $buf = New-Object byte[] 65536
+              $seg = New-Object 'System.ArraySegment[byte]' -ArgumentList @(,$buf)
+              $t = $sock.ReceiveAsync($seg, [Threading.CancellationToken]::None)
+              if (-not $t.Wait($ms)) { return $null }
+              return [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count)
+            }
+            # The control is found by its words, and only a visible one counts.
+            $expr = "(() => { const want = /update now|open the download|تحديث/i;" +
+                    " const els = Array.from(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit]'));" +
+                    " const hit = els.find(e => want.test(((e.innerText||e.value||'').trim())) && (e.offsetParent !== null || e.getClientRects().length));" +
+                    " if (!hit) { const all = els.map(e => ((e.innerText||e.value||'').trim())).filter(Boolean).slice(0,12); return 'no-control:' + JSON.stringify(all); }" +
+                    " hit.click(); return 'clicked:' + ((hit.innerText||hit.value||'').trim()).slice(0,40); })()"
+            Send-Cdp (@{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $expr; returnByValue = $true; awaitPromise = $false } } | ConvertTo-Json -Compress -Depth 6)
+            $reply = Recv-Cdp 15000
+            Write-Host ("the page said: " + $reply)
+            try { $sock.Dispose() } catch {}
+            return ($reply -and $reply -match 'clicked:')
+          }
+
+          if (-not (Wait-Log 'verified; handing' 45)) {
+            Write-Host "the default-button route did not reach the handoff in 45 s; asking the app's own page for the control"
+            $clicked = Invoke-CardClick 9222
+            Write-Host ("in-app card click: " + $clicked)
+          }
 
           if (-not (Wait-Log 'verified; handing' 240)) {
             Write-Host "the press did not reach the handoff. The app's log:"
-            if (Test-Path $log) { Get-Content $log | ForEach-Object { Write-Host ("  " + $_) } }
-            throw "ENTER on the notice did not reach the hash check and handoff within 240 s"
+            $p3 = if ($script:logPath) { $script:logPath } else { $log }
+            if (Test-Path $p3) { Get-Content $p3 | ForEach-Object { Write-Host ("  " + $_) } }
+            throw "neither the default button nor the app's own Update control reached the hash check and handoff within 240 s"
           }
           Write-Host "the app verified the bytes and handed the install over; waiting for it to go"
           if (-not $p.WaitForExit(180000)) { Write-Host "the app had not exited 180 s after the press; continuing to read the result" }
