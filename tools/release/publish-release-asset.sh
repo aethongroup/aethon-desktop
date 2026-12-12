@@ -44,29 +44,50 @@ assert_one_release() { # <tag> <repo>
   command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: gh is not on PATH, so the releases carrying $t were not counted"; return 3; }
   command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: jq is not on PATH, so the releases carrying $t were not counted"; return 3; }
   cap="${ONE_RELEASE_PAGES:-20}"
-  d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
-  page=1
+  # A zero from this listing is not a count until the listing has had a moment to catch up.
+  #
+  # The listing is read within a second of the caller's `gh release create`, and GitHub serves it through
+  # a cache: a create that just happened can still be missing from the page. On 2026-12-12 that made this
+  # assertion refuse two releases that existed - prism-web-v63fdd09 (created 05:16:58Z, refused at
+  # 05:17:42Z as "no release carries the tag") and prism-web-vca04cfb (created 09:58:06Z, refused the same
+  # way) - and because the refusal happens before a byte goes up, both tags were left PUBLISHED AND EMPTY.
+  # That empty tag is what left prism/web with nothing to serve and the site's install page with no rows,
+  # and the failure it printed named a missing release, not a slow listing, so it read as a real absence.
+  #
+  # So an absent tag is retried for a bounded time, and each read carries a unique query value so it asks
+  # the origin instead of the cache. A tag that is still absent after that is a real absence, and the
+  # answer stays exactly what it was: nothing to publish onto, exit 1.
+  tries="${ONE_RELEASE_ABSENT_TRIES:-10}"; wait_s="${ONE_RELEASE_ABSENT_WAIT:-5}"; attempt=1
   while :; do
-    f="$d/page$page.json"
-    if ! gh api "repos/$r/releases?per_page=100&page=$page" > "$f"; then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
+    d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
+    page=1
+    while :; do
+      f="$d/page$page.json"
+      if ! gh api "repos/$r/releases?per_page=100&page=$page&_=$RANDOM$attempt" > "$f"; then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
+      fi
+      if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
+      fi
+      [ "$n_here" -lt 100 ] && break
+      page=$((page + 1))
+      if [ "$page" -gt "$cap" ]; then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
+      fi
+    done
+    if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
+      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
     fi
-    if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
-    fi
-    [ "$n_here" -lt 100 ] && break
-    page=$((page + 1))
-    if [ "$page" -gt "$cap" ]; then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
-    fi
+    rm -rf "$d"
+    count=$(printf '%s' "$summary" | jq 'length')
+    if [ "$count" -gt 0 ]; then break; fi
+    if [ "$attempt" -ge "$tries" ]; then break; fi
+    echo "one-release: $t is not in the releases listing yet (read $attempt of $tries); the listing lags a create, so this is read again in ${wait_s}s"
+    sleep "$wait_s"
+    attempt=$((attempt + 1))
   done
-  if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
-    rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
-  fi
-  rm -rf "$d"
-  count=$(printf '%s' "$summary" | jq 'length')
   if [ "$count" -eq 0 ]; then
-    echo "FAIL [one-release]: no release carries the tag $t in $r, so there is nothing to publish onto"; return 1
+    echo "FAIL [one-release]: no release carries the tag $t in $r after $attempt read(s) of the listing, so there is nothing to publish onto"; return 1
   fi
   if [ "$count" -eq 1 ]; then
     printf '%s' "$summary" | jq -r --arg t "$t" '.[0] | "one-release: \(.id) is the only release tagged \($t) (\(if .draft then "draft" else "published" end), \(.assets) asset(s))"'
@@ -235,7 +256,9 @@ STUB
     local name=$1 body=$2 want_rc=$3 want_text=$4 f out rc
     f="$st/$name.listing.json"
     if [ "$body" = '-' ]; then printf 'not json\n' > "$f"; else printf '%s\n' "$body" > "$f"; fi
-    out=$(LISTJSON="$f" assert_one_release v9 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
+    # ONE_RELEASE_ABSENT_TRIES=1: the two zero cases would otherwise wait out the real retry window,
+    # which exists for a live create and has nothing to measure in a stub.
+    out=$(LISTJSON="$f" ONE_RELEASE_ABSENT_TRIES=1 assert_one_release v9 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ]; then
       bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'

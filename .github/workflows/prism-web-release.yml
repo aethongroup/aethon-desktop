@@ -153,7 +153,23 @@ jobs:
           # Through the shared publisher: a published release's assets are immutable, so a file whose bytes
           # changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ZIP" /tmp/SHA256SUMS.txt
+          # The asset, counted on the release itself, in the same job that created the tag.
+          #
+          # The tag is created before the upload and it stays if the upload does not happen, so "the tag
+          # exists" is not "the file is there". On 2026-12-12 that gap published prism-web-v63fdd09 and
+          # prism-web-vca04cfb with zero assets each, and nothing here noticed: the next step waited twenty
+          # minutes on a route that could not move, and its red read as a slow feed rather than a release
+          # with nothing on it. The empty tags then sat in the router's feed as the newest rows for their
+          # builds. So the file is counted here, by name and by digest, and a tag without it fails loudly.
+          ASSET="$(basename "$ZIP")"
+          have=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" 2>/dev/null \
+                 | jq -r --arg n "$ASSET" '.assets[] | select(.name == $n) | (.digest // "")' | head -1 || true)
+          [ -n "$have" ] || {
+            echo "FAIL: $TAG carries no $ASSET. The tag is published and the zip is not on it, so prism/web resolves to a release with nothing to download - that is the state that left the install page with no rows on 2026-12-12. Nothing in this job uploaded a file onto $TAG."; exit 1; }
           WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          [ "${have#sha256:}" = "$WANT" ] || {
+            echo "FAIL: $TAG carries $ASSET with digest $have, and the zip this job built is $WANT"; exit 1; }
+          echo "PASS: $TAG carries $ASSET (${have#sha256:})"
           # The route is what a person's download follows, so the route is what gets read: cold, with the
           # edge cache bypassed. A tag page that exists is not a file that downloads.
           #
