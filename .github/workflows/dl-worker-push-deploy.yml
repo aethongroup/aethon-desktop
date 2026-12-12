@@ -18,6 +18,7 @@ on:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
       - 'tests/dl-subrequest-budget.mjs'
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
@@ -82,6 +83,8 @@ jobs:
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      - name: A versioned name wins a tie, whatever order the assets arrive in
+        run: node tests/dl-asset-preference.mjs
       - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
         run: python3 tools/release/dl-latest-parity.py --self-test
 

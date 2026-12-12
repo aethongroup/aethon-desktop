@@ -8,6 +8,7 @@ on:
       - 'tools/release/datum-dl-worker/**'
       - 'tests/dl-route-families.mjs'
       - 'tests/dl-asset-binding.mjs'
+      - 'tests/dl-asset-preference.mjs'
       - '.github/workflows/dl-route-tests.yml'
 permissions:
   contents: read
@@ -55,3 +56,9 @@ jobs:
         # Two releases can carry the same file name with different bytes. The tag has to be in the
         # selection, in the cache and in every generated static rule, or a route picks by filename.
         run: node tests/dl-asset-binding.mjs
+      # The other half of the same problem: the name alone is not a selection, and the selection must
+      # not depend on which of two equal candidates the provider listed first. The desktop lanes
+      # publish the versioned name now and the old releases keep the unversioned one, so both shapes
+      # can sit on one release and a coin toss is not an answer.
+      - name: A versioned name wins a tie, whatever order the assets arrive in
+        run: node tests/dl-asset-preference.mjs

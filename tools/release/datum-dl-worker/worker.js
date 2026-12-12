@@ -237,11 +237,25 @@ function scoreAsset(name, os) {
   return 0;
 }
 
+/* Does the name carry its own version? A published desktop name that says 1.0.54 cannot be mistaken for
+   last week's file; one that says only "Setup" can. The desktop lanes started publishing the versioned
+   shape on 2026-12-12 and the older releases keep the old shape, so one release can carry both - a lane
+   that re-uploads to its own tag lands the new name beside the old one. Both score the same, and this
+   pick used to keep whichever the API listed first, which is upload order deciding what a person
+   downloads. */
+function carriesVersion(name) {
+  return /\d+\.\d+(\.\d+)*/.test(String(name || ""));
+}
+
 function bestAsset(assets, os) {
-  var best = null, bestScore = 0;
+  var best = null, bestScore = 0, bestVersioned = false;
   for (var i = 0; i < assets.length; i++) {
     var s = scoreAsset(assets[i], os);
-    if (s > bestScore) { bestScore = s; best = assets[i]; }
+    if (!s) continue;
+    var v = carriesVersion(assets[i]);
+    /* The version is a tie-break, not a score. Adding it to the score would let a versioned x64 build
+       tie an unversioned arm64 one on mac, and hand the platform choice back to upload order. */
+    if (s > bestScore || (s === bestScore && v && !bestVersioned)) { bestScore = s; best = assets[i]; bestVersioned = v; }
   }
   return best;
 }
