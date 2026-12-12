@@ -497,9 +497,12 @@ jobs:
           # The publisher's own exit code is read through the pipeline, and the log is read too, because a
           # FAIL line is a refusal whatever the code says.
           _pub_rc=${PIPESTATUS[0]}
-          # The gate has three endings - 0 the log and the code agree, 1 they do not, 3 nothing could be
-          # read - and `|| exit 1` collapsed the third into the second, so a log that was never written
-          # arrived as "the publish failed". Carried through instead.
+          # The gate can exit 3, and this line did flatten it: judge() returns 3 for a log that is not there,
+          # for a --rc that is not a number, and for an argument it does not know, and the script's last line
+          # returns judge's code. Proved before this change by calling it with a path that does not exist -
+          # "COULD NOT MEASURE: there is no log at ... so nothing about the publish was read", exit 3 - which
+          # `|| exit 1` turned into "the publish failed". A run that never wrote its log is not a failed
+          # publish, and the two must not arrive as the same word.
           _gate_rc=0
           bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || _gate_rc=$?
           case "$_gate_rc" in
@@ -556,11 +559,20 @@ jobs:
           if [ "${NEW_BUILD:-0}" = 1 ]; then
             echo "asking the router to regenerate its table at $(date -u +%H:%M:%SZ)"
             # The same rule as the log gate above: the script's own code reaches the step. A dispatch that
-            # was refused used to be a note, which turned a real refusal into a success - the one ending a
-            # reader must never be given by accident. 0 goes on, 3 is could-not-measure, anything else is a
-            # failure and this step says so.
+            # was refused used to become a "note:" and the step went on, which turned a real refusal into a
+            # success - the one ending a reader must never be given by accident.
+            #
+            # A 3 cannot happen on this line today: ask-router-deploy.sh exits 0 (asked, or one for this
+            # commit is already in flight) or 1 (the dispatch was refused, or there was no commit to ask
+            # about). The 3 branch is here so the rule holds if it ever grows one, not because this call can
+            # reach it.
+            #
+            # Its own output is kept and printed. The refusal it prints names the consequence - "the static
+            # /latest rules will not be regenerated from this release" - and a step that replaced that with
+            # one sentence of its own would be describing a failure instead of showing it.
             _router_rc=0
-            bash tools/release/ask-router-deploy.sh || _router_rc=$?
+            bash tools/release/ask-router-deploy.sh > /tmp/ask-router.txt 2>&1 || _router_rc=$?
+            sed -n '1,20p' /tmp/ask-router.txt
             case "$_router_rc" in
               0) echo "the router deploy was asked for, or one for this commit is already in flight" ;;
               3) echo "COULD NOT MEASURE: the router deploy could not be asked for and could not be read, so whether /latest moves for this build is unknown."; exit 3 ;;
