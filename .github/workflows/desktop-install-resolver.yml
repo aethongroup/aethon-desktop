@@ -29,6 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: No gate may hunt for an installed exe on its own
+        shell: pwsh
+        run: node tools/release/lint-install-lookup.mjs
+
       - name: Build one install tree per shape
         shell: pwsh
         run: |

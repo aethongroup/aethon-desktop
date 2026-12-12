@@ -326,12 +326,14 @@ jobs:
         shell: pwsh
         run: |
           $ok = $false
-          . ./tools/release/read-installed-version.ps1
+          # The same resolver the before-read used, so the number after the update is read the same way as
+          # the number before it. An exe hunt here would be a second opinion nobody asked for.
+          . ./tools/release/resolve-install.ps1
           for ($i = 1; $i -le 40; $i++) {
             Start-Sleep -Seconds 15
-            $vi = Get-InstalledVersion $env:APPEXE
-            $v = $vi.FileVersion
-            Write-Host ("check {0}: installed exe now '{1}'" -f $i, $v)
+            $r2 = Resolve-Install -Product "${{ inputs.label }}"
+            $v = $r2.FileVersion
+            Write-Host ("check {0}: installed exe now '{1}' (layout {2}, package '{3}')" -f $i, $v, $r2.Layout, $r2.PackagedVersion)
             if (Test-VersionSame $v "${{ inputs.to_version }}") { $ok = $true; break }
           }
           Write-Host "--- the updater's own log ($env:UPDATELOG)"
@@ -341,7 +343,7 @@ jobs:
             # A build from before this log existed writes none; say which case this is.
             Write-Host "(a package built before the updater kept a log writes no file here)"
           }
-          $v = (Get-InstalledVersion $env:APPEXE).FileVersion
+          $v = (Resolve-Install -Product "${{ inputs.label }}").FileVersion
           Write-Host ("version after: '{0}', expected '{1}'" -f $v, "${{ inputs.to_version }}")
           if (-not $ok) {
             Write-Host "FAIL: pressing Update now did not reach ${{ inputs.to_version }} from ${{ inputs.from_version }}"
