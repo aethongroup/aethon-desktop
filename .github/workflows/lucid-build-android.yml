@@ -759,19 +759,63 @@ jobs:
         # passes, and until tonight nothing dispatched that gate, so a draft could sit green and unpublished
         # forever - a slower version of the drift this is meant to close. Dispatched only when a signed APK
         # was attached to a draft, and the dispatch is not the gate: this step ends when the gate is queued.
+        #
+        # The gate takes six inputs and this call named one: run 48932894377 was refused with "Required input
+        # 'asset' not provided" after the build, the signature and the bytes had all passed - the chain
+        # stopped one step short of the gate for want of an argument. Five of the six are read off the draft
+        # this run just made. The sixth is the control, and it is pinned.
+        #
+        # The control must be a build that PASSED this gate on this image, or a red cannot be told apart
+        # from an image that cannot see the screen. lucid-android-v1.10.5 passed in run 48699551560 (api 33,
+        # google_apis, verdict=PASS, wifi=TURNED_ON, presses=1). Pinned rather than derived because "the
+        # newest passing build" would silently change what a red is measured against; the pin is checked
+        # against that release's own recorded sha256 below, so a control that went missing or was replaced
+        # refuses here instead of dispatching a gate whose control means nothing.
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          CONTROL_TAG: lucid-android-v1.10.5
+          CONTROL_ASSET: LUCID-1.10.5-release.apk
+          CONTROL_SHA: 4359ac9915be86aeb8577cbee8244e16f869ad742589452ffbb5b919348026c6
         run: |
           set -e
           D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
           test "$D" = "true" || { echo "FAIL: $TAG is not a draft (isDraft='${D:-unreadable}'), so there is nothing for the control gate to publish"; exit 1; }
-          gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main -f tag="$TAG"
-          sleep 5
-          gh run list --repo ${{ github.repository }} --workflow=lucid-control-gate.yml --limit 1 \
-            --json databaseId,status --jq '.[] | "queued control gate \(.databaseId) \(.status) for $TAG"'
+          ASSET=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+            --jq '[.assets[].name | select(endswith(".apk"))] | .[0] // ""' 2>/dev/null || true)
+          [ -n "$ASSET" ] || { echo "FAIL: $TAG carries no .apk asset, so the gate has nothing to install"; exit 1; }
+          SHA=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
+          [ -n "$SHA" ] || { echo "FAIL: $TAG carries no readable $ASSET.sha256, so a gate told a hash would have no way to know it compared the right file"; exit 1; }
+          GOT=$(gh release download "$TAG" --repo ${{ github.repository }} --pattern "$ASSET" -O - 2>/dev/null | sha256sum | cut -d' ' -f1)
+          [ "$GOT" = "$SHA" ] || { echo "FAIL: $ASSET on $TAG hashes to $GOT but its .sha256 records $SHA - handing the gate both would let it test bytes that are not the release's"; exit 1; }
+          CSHA=$(gh release download "$CONTROL_TAG" --repo ${{ github.repository }} --pattern "$CONTROL_ASSET.sha256" -O - 2>/dev/null | awk '{print $1}' | head -1)
+          [ "$CSHA" = "$CONTROL_SHA" ] || { echo "FAIL: the control $CONTROL_ASSET on $CONTROL_TAG records sha256 '${CSHA:-unreadable}' but this workflow pins $CONTROL_SHA; the control is what tells a red apart from a blind image, so a control nobody checked is worse than no run"; exit 1; }
+          echo "handing $TAG / $ASSET ($SHA) to the control gate, control $CONTROL_TAG / $CONTROL_ASSET ($CSHA)"
+          gh workflow run lucid-control-gate.yml --repo ${{ github.repository }} --ref main \
+            -f tag="$TAG" \
+            -f asset="$ASSET" \
+            -f sha256="$SHA" \
+            -f control_tag="$CONTROL_TAG" \
+            -f control_asset="$CONTROL_ASSET" \
+            -f control_sha256="$CONTROL_SHA" \
+            -f publish=true
+          # Name the run this dispatch created. "The newest run of that workflow" is a different claim: a
+          # person's dispatch landing in the same minute would be named instead of this one, and the run id
+          # is what the next reader checks.
+          FOUND=""
+          for i in $(seq 1 12); do
+            sleep 5
+            FOUND=$(gh run list --repo ${{ github.repository }} --workflow=lucid-control-gate.yml --limit 10 \
+              --json databaseId,status,createdAt \
+              --jq '[.[] | select((now - (.createdAt|fromdateiso8601)) < 300)] | .[0] | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+            if [ -n "$FOUND" ] && [ "$FOUND" != "null null" ]; then break; fi
+          done
+          case "$FOUND" in
+            ''|'null null') echo "FAIL: the dispatch was accepted but no control-gate run appeared within 60s; $TAG is a green draft nothing will publish. Read the workflow's run list before cutting again."; exit 1;;
+          esac
+          echo "queued control gate ${FOUND%% *} (${FOUND#* }) for $TAG asset=$ASSET sha256=$SHA"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
