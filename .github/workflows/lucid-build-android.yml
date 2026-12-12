@@ -752,19 +752,38 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -e
+          # A RECORD STEP MUST NEVER FAIL A BUILD. Run 48949526450 built, signed and uploaded its APK and
+          # then went red here on "release not found" - the run published nothing by design (publish=false),
+          # so no release existed for the note to be written onto, and a good build was thrown away by a
+          # step whose job is bookkeeping. Every ending below is a warning and exit 0: what the record says
+          # matters, the build matters more, and the artifact is the record when there is no release.
+          #
+          # It also does not create the release. A device-gate build goes to an artifact, never to a
+          # release, so creating one here would be this step deciding to publish. The run that creates the
+          # release is the one that attaches an APK to it, and this step then writes the note - so the
+          # record is written by whoever gets there, and a cancelled sibling cannot strand the run after it.
+          if ! gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "::warning::no release $TAG exists - this run published nothing, so the record was not written. The artifact is this build's record, and the note is written by the run that creates the release."
+            exit 0
+          fi
           APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           PKG=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
           PKGV=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.version // ""' 2>/dev/null || true)
-          test -n "$PKG" || { echo "FAIL: the APK carries no packaged build id, so the record cannot say what it ships"; exit 1; }
-          test -n "$PKGV" || { echo "FAIL: the APK carries no packaged version, so the record cannot say what it ships"; exit 1; }
+          if [ -z "$PKG" ] || [ -z "$PKGV" ]; then
+            echo "::warning::the APK carries no packaged build id or version (build='$PKG' version='$PKGV'), so the record could not say what it ships. The artifact is the record."
+            exit 0
+          fi
           cat > /tmp/note.md <<NOTE
           LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG - that is the build the site serves, and the number to compare if the app's version and the site's ever differ.
 
           APK sha256 $SHA, read from the file this run attached.
           NOTE
-          gh release edit "$TAG" --repo ${{ github.repository }} --notes-file /tmp/note.md >/dev/null
-          echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA"
+          if gh release edit "$TAG" --repo ${{ github.repository }} --notes-file /tmp/note.md >/dev/null; then
+            echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA"
+          else
+            echo "::warning::the release $TAG exists but its note could not be written; the APK is unchanged and the artifact is the record"
+          fi
 
       - name: Verify the published APK bytes
         id: published
