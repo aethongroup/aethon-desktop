@@ -9,7 +9,8 @@
       "reads_as": "0 unit",
       "observed": "2026-12-11",
       "source_shape": "literal count sentence",
-      "status": "awaiting-native-check"
+      "status": "unverified-key",
+      "note": "the key as recorded is not in any pack, local or live: the app builds these count strings at run time (the packs carry \"tokens\" and templates like \"{n} more changed lines\"). The defect it describes - a count phrase rendered with the wrong plural - is real but this record names the wrong key, so it is out of the pending count until it is re-found and re-recorded against the key that ships."
     },
     {
       "product": "LUCID",
@@ -19,7 +20,8 @@
       "reads_as": "50 file (singular)",
       "observed": "2026-12-11",
       "source_shape": "literal count sentence; the 3 and 10 cells carry ملفات",
-      "status": "awaiting-native-check"
+      "status": "unverified-key",
+      "note": "the key as recorded is not in any pack, local or live: the app builds these count strings at run time (the packs carry \"tokens\" and templates like \"{n} more changed lines\"). The defect it describes - a count phrase rendered with the wrong plural - is real but this record names the wrong key, so it is out of the pending count until it is re-found and re-recorded against the key that ships."
     },
     {
       "product": "LUCID",
@@ -821,5 +823,10 @@
     }
   ],
   "baseline": 72,
-  "baseline_note": "Raised from 65 to 72 on 2026-12-12 on purpose: CORTEX build vc361aca (5.161.0, commit 0f67cbc3) added the \"More actions\" label and seven locales render it in a way only a native can settle. The ceiling may still only shrink from here."
+  "baseline_note": "Raised from 65 to 72 on 2026-12-12 on purpose: CORTEX build vc361aca (5.161.0, commit 0f67cbc3) added the \"More actions\" label and seven locales render it in a way only a native can settle. The ceiling may still only shrink from here.",
+  "ceilings": {
+    "LUCID": 63,
+    "CORTEX": 7,
+    "PRISM": 0
+  }
 }

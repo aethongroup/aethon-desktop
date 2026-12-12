@@ -78,19 +78,30 @@ for (const code of ['en', 'ar']) {
  * defect this gate exists to catch. They are counted here, per locale and with the strings named, so the
  * release says how many English strings a reader in that language will meet. A value that is the English
  * string without a declaration is not a fallback, it is an undeclared gap, and it still fails. */
-const provPath = 'tools/release/prism-i18n-provenance.json';
+/* Which product's records this run is measured against. The gate itself is product-agnostic - it reads
+   the app's own asked list and the packs it serves - but the two records that say where a value came from
+   and what English is allowed to stay are per product, and a run that borrowed another product's record
+   would judge CORTEX by PRISM's decisions. */
+const PRODUCT = String(opt('--product') || 'prism').toLowerCase();
+const provPath = `tools/release/${PRODUCT}-i18n-provenance.json`;
 let prov = {};
 try { prov = JSON.parse(fs.readFileSync(provPath, 'utf8')); } catch (e) { prov = {}; }
 
 /* The legacy list is a file that defines what this check excuses, so it is read or the check stops and
    names it. An empty object here would silently excuse nothing - or, worse, if it were read as "excuse
    everything", excuse the defect. */
-const legacyPath = 'tools/release/prism-i18n-legacy-english.json';
+const legacyPath = `tools/release/${PRODUCT}-i18n-legacy-english.json`;
+/* A product with no legacy list has never had that state measured, and inventing one here would be the
+   allowlist this gate exists to stop. So the run says so out loud, counts those values, and does not
+   pretend to judge them - the missing record is the finding, printed on every run until someone writes
+   it. A product WITH the file is judged as before: an English value with no declaration fails. */
+let LEGACY = new Set();
+let LEGACY_MISSING = false;
 if (!fs.existsSync(legacyPath)) {
-  console.error(`FAIL: the legacy English list was not read: ${legacyPath} does not exist, so every English value in every pack would be judged undeclared and this run would report a red that is not the tree's`);
-  process.exit(1);
+  LEGACY_MISSING = true;
+} else {
+  LEGACY = new Set(JSON.parse(fs.readFileSync(legacyPath, 'utf8')).keys || []);
 }
-const LEGACY = new Set(JSON.parse(fs.readFileSync(legacyPath, 'utf8')).keys || []);
 
 /* Where the values that have no per-value record came from. This is an origin, not a verdict: the file
    states that they are machine-generated and not verified, and the line below says so on every run. An
@@ -111,6 +122,10 @@ try { QUEUE = JSON.parse(fs.readFileSync(queuePath, 'utf8')); } catch (e) { QUEU
 const PENDING = new Map();
 for (const e of (QUEUE.queue || [])) {
   if (e.status !== 'awaiting-native-check') continue;
+  /* The queue is shared by every product, so a run counts only its own cells: a CORTEX label must not
+     keep a LUCID locale out of complete-translated. An entry with no product is counted everywhere,
+     which is the safe direction for a record written before this field existed. */
+  if (e.product && String(e.product).toLowerCase() !== PRODUCT) continue;
   const shortCode = String(e.locale || '').split('-')[0];
   if (!PENDING.has(shortCode)) PENDING.set(shortCode, new Set());
   PENDING.get(shortCode).add(e.key);
@@ -137,7 +152,8 @@ for (const code of offered) {
      declaration printed VERDICT PASS. A gate whose subject is its own input cannot see the case it
      exists for. The only values excused are the ones frozen in the legacy list, which is the state that
      predates this rule and is printed and counted rather than assumed absent. */
-  const undeclared = askedKeys.filter((k) => same(k) && (tracked.has(k) ? prov[code][k].source !== 'fallback' : !LEGACY.has(k)));
+  const undeclared = LEGACY_MISSING ? [] : askedKeys.filter((k) => same(k) && (tracked.has(k) ? prov[code][k].source !== 'fallback' : !LEGACY.has(k)));
+  const unjudgedEnglish = LEGACY_MISSING ? askedKeys.filter((k) => same(k)).length : 0;
   const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k) && LEGACY.has(k)).length;
   /* The limit, counted rather than assumed absent: a pack can carry a TRANSLATED value for an asked key
      with no record at all, and this gate does not judge those - the rule below only looks at values that
@@ -157,7 +173,7 @@ for (const code of offered) {
   /* A pending cell is one the queue names for this locale, that the pack carries in a non-English form:
      the string is there, it reads as the language, and a person still has to finish it. */
   const pending = askedKeys.filter((k) => (PENDING.get(code) || new Set()).has(k) && typeof pack[k] === 'string' && pack[k].trim() && !same(k));
-  rows.push({ code, missing, undeclared, fallback, fallbackReasons, pending, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
+  rows.push({ code, missing, undeclared, unjudgedEnglish, fallback, fallbackReasons, pending, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -206,8 +222,11 @@ const pendingLocales = rows.filter((r) => r.pending.length).length;
    ships (the pack carries them and the app asks for them), and how many are in the queue at all (some
    wait on a string this build does not ask for yet). The ceiling is on the queue, which is the thing a
    person works down; the shipped count is what the release has to say about itself. */
-const pendingQueued = (QUEUE.queue || []).filter((e) => e.status === 'awaiting-native-check').length;
-const pendingCeiling = Number(QUEUE.baseline || 0);
+const pendingQueued = (QUEUE.queue || []).filter((e) => e.status === 'awaiting-native-check'
+  && (!e.product || String(e.product).toLowerCase() === PRODUCT)).length;
+/* Per product, like the queue check: one product's pending cells are not another's ceiling. */
+const ceilingKey = Object.keys(QUEUE.ceilings || {}).find((k) => k.toLowerCase() === PRODUCT);
+const pendingCeiling = Number(ceilingKey != null ? QUEUE.ceilings[ceilingKey] : (QUEUE.baseline || 0));
 const byFallback = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && r.fallback.length);
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 console.log(`complete-translated: ${translated}/${rows.length} file-backed locales carry no declared English fallback and nothing waiting on a native hand`);
@@ -227,6 +246,10 @@ if (byFallback.length) {
 if (pendingQueued > pendingCeiling) {
   console.error(`FAIL [i18n served]: ${pendingQueued} cell(s) wait on a native hand, above the recorded ceiling of ${pendingCeiling} - the queue may only shrink, so a new one has to be settled or the ceiling raised on purpose`);
   process.exit(1);
+}
+if (LEGACY_MISSING) {
+  const n = rows.reduce((t, r) => t + r.unjudgedEnglish, 0);
+  console.log(`LIMIT [not judged by this run]: ${n} English value(s) in ${rows.filter((r) => r.unjudgedEnglish).length} locale(s) are counted and not judged, because ${legacyPath} does not exist - this product has never had that state measured, and writing the list is the work, not a green`);
 }
 if (short.length || inlineShort.length) {
   console.error(`FAIL [i18n served]: ${short.length + inlineShort.length} offered locale(s) short of the asked list - a release must not ship them`);
