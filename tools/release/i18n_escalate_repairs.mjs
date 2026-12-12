@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo , machineWriteRefusal } from './i18n_roundtrip_prover.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -68,7 +68,8 @@ for (const c of todo) {
   /* Arabic is hand-written, never machine. A cell that both readers happen to prove is still a machine
      sentence, and the register is the thing that matters in Arabic - so these are refused here, not
      judged. */
-  if (/^ar(-|$)/i.test(c.code)) { out.push({ ...c, escalation: 'held', why: 'arabic-is-hand-written' }); console.log(`  held ${c.code} arabic-is-hand-written`); continue; }
+  const refusal = machineWriteRefusal(c.code);
+  if (refusal) { out.push({ ...c, escalation: 'held', why: refusal }); console.log(`  held ${c.code} ${refusal}`); continue; }
   const lost = lostName(c.key, c.offered);
   if (lost) { out.push({ ...c, escalation: 'held', why: 'dropped-the-name:' + lost }); console.log(`  held ${c.code} dropped-the-name:${lost}`); continue; }
   const lang = c.code.split('-')[0];

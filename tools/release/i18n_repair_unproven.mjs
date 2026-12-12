@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo , machineWriteRefusal } from './i18n_roundtrip_prover.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -72,6 +72,8 @@ function replaceValue(src, key, value) {
 
 const report = [];
 for (const c of CELLS) {
+  const refusal = machineWriteRefusal(c.locale);
+  if (refusal) { report.push({ locale: c.locale, key: c.key, kind: 'held', wrote: c.value, refused_why: refusal }); console.log('held     ' + c.locale.padEnd(7) + refusal); continue; }
   const lang = c.locale.split('-')[0];
   const target = c.locale === 'fil-PH' ? 'tl' : c.locale === 'nb-NO' ? 'no' : lang;
   const row = { locale: c.locale, key: c.key, was: c.value, back: c.back || null };

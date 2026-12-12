@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { cheapProof, verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { cheapProof, verdictTwo , machineWriteRefusal } from './i18n_roundtrip_prover.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -65,6 +65,8 @@ for (const s of suspects) { if (!byLocale.has(s.code)) byLocale.set(s.code, []);
 
 const rows = [];
 for (const [code, list] of byLocale) {
+  const refusal = machineWriteRefusal(code);
+  if (refusal) { for (const s0 of list) rows.push({ ...s0, state: 'held', why: refusal }); console.log(`  skip ${code}: ${refusal}`); continue; }
   const lang = code.split('-')[0];
   const file = path.join(DIR, code + '.js');
   if (!fs.existsSync(file)) { for (const s of list) rows.push({ ...s, state: 'held', why: 'pack-not-found' }); continue; }

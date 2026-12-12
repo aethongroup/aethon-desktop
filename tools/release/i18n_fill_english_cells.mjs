@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdictTwo } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo , machineWriteRefusal } from './i18n_roundtrip_prover.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -109,6 +109,8 @@ for (const w of wanted) { if (!byLocale.has(w.locale)) byLocale.set(w.locale, []
 let done = 0;
 for (const [locale, keys] of byLocale) {
   if (LIMIT && done >= LIMIT) break;
+  const refusal = machineWriteRefusal(locale);
+  if (refusal) { console.log(`  skip ${locale}: ${refusal}`); continue; }
   const pack = readPack(locale);
   if (!pack || !pack.map) { console.log(`  ${locale}: pack unreadable`); continue; }
   const lang = langOf(locale);

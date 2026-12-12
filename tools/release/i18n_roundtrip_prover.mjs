@@ -99,6 +99,19 @@ function contentHit(src, back) {
   const B = contentWords(back);
   return S.filter((w) => B.some((b) => near(w, b))).length;
 }
+/* Packs a machine may never write to, and the check that says so at the writer.
+ *
+ * Arabic is hand-written by rule. A machine sentence can pass every mechanical check this file can run -
+ * the words, the polarity, the script, the name - and still be wrong in the register, which is the only
+ * thing that matters in it. On 2026-12-12 a single m2m write reached 84 packs at once and two of them were
+ * Arabic; the corruption was found by a sweep hours later. A guard at the reviewer is too late, so the
+ * writers ask this before they write.
+ */
+export const HAND_WRITTEN = /^ar(-|$)/i;
+export function machineWriteRefusal(code) {
+  return HAND_WRITTEN.test(String(code)) ? 'hand-written-language: Arabic is written by hand, never by a route' : null;
+}
+
 /* A faithful rendering does not have to reuse the source's words, and it does not have to keep them in
  * the source's order. It does have to keep the same things being talked about, and it must not drop one.
  * So the content words are compared as a set, with the polarity intact, and a single substitution is
