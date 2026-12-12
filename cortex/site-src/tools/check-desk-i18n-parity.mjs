@@ -68,11 +68,11 @@ function check({ sitePath, deskPath, deskRoot, siteRoot, quiet }) {
      for a string its dictionary cannot answer. */
   const siteGap = asksFor(deskRoot, onlySite);
   const deskGap = asksFor(siteRoot, onlyDesk);
-  const real = [...siteGap.keys()].map((k) => ({ key: k, missingFrom: 'desktop', usedIn: siteGap.get(k) }))
-    .concat([...deskGap.keys()].map((k) => ({ key: k, missingFrom: 'site', usedIn: deskGap.get(k) })));
+  const real = [...siteGap.keys()].map((k) => ({ key: k, missingFrom: 'desktop', dict: deskPath, usedIn: siteGap.get(k) }))
+    .concat([...deskGap.keys()].map((k) => ({ key: k, missingFrom: 'site', dict: sitePath, usedIn: deskGap.get(k) })));
   const benign = onlySite.filter((k) => !siteGap.has(k)).map((k) => ({ key: k, only: 'site' }))
     .concat(onlyDesk.filter((k) => !deskGap.has(k)).map((k) => ({ key: k, only: 'desk' })));
-  return { site: Object.keys(site).length, desk: Object.keys(desk).length, onlySite, onlyDesk, real, benign };
+  return { site: Object.keys(site).length, desk: Object.keys(desk).length, sitePath, deskPath, onlySite, onlyDesk, real, benign };
 }
 
 function report(r, { json, quiet }) {
@@ -81,9 +81,12 @@ function report(r, { json, quiet }) {
     console.log('i18n parity: site ' + r.site + ' keys, desktop ' + r.desk + ' keys');
     for (const b of r.benign) console.log('  ' + b.only + '-only, and the other tree does not ask for it: ' + b.key);
   }
-  for (const g of r.real) console.error('  ' + g.missingFrom + ' dictionary is missing ' + JSON.stringify(g.key) + ', which its own source asks for at ' + g.usedIn);
+  /* One line per finding, naming the dictionary, the key and the file that asks for it. A red that does not
+     say which two things were compared cannot be triaged by the person it lands on, and this gate already
+     blocked a LUCID release from a CORTEX paths filter once. */
+  for (const g of r.real) console.error('  ' + g.missingFrom + ' dictionary ' + g.dict + ' is missing ' + JSON.stringify(g.key) + ', which ' + g.usedIn + ' asks for');
   if (r.real.length) {
-    console.error('i18n parity: FAIL - ' + r.real.length + ' key(s) are asked for by a tree whose dictionary does not carry them, so that tree shows a fallback instead of a translation');
+    console.error('i18n parity: FAIL - comparing ' + r.sitePath + ' (' + r.site + ' keys) with ' + r.deskPath + ' (' + r.desk + ' keys); ' + r.real.length + ' key(s) are asked for by a tree whose dictionary does not carry them, so that tree shows a fallback instead of a translation');
     return 1;
   }
   if (!json && !quiet) console.log('i18n parity: the two dictionaries agree wherever both trees ask for the same key');
