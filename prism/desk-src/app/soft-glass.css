@@ -8,9 +8,14 @@ html{
   --sg-r:14px;
   --sg-blur:saturate(1.35) blur(24px);
 }
+/* The app writes its own theme tokens inline on <html> when a custom appearance is saved, and an
+   inline value beats a plain stylesheet rule: a light page could then carry the near-white ink of a
+   saved dark appearance, and every glass pane rendered white text on white. These four token blocks
+   are therefore declared !important, so the look always ships a consistent ink/surface pair and a
+   stale saved appearance cannot produce white on white in either theme. */
 html[data-theme=dark]{
-  --bg:#120f18;--panel:#120f18;--panel2:#120f18;--line:rgba(255,255,255,.08);
-  --txt:#f3eff9;--dim:#a9a2bd;--acc1:#ff3d86;--acc2:#ff8a3d;
+  --bg:#120f18!important;--panel:#120f18!important;--panel2:#120f18!important;--line:rgba(255,255,255,.08)!important;
+  --txt:#f3eff9!important;--dim:#a9a2bd!important;--acc1:#ff3d86!important;--acc2:#ff8a3d!important;
   --sg-glass:rgba(34,27,46,.55);--sg-glass-2:rgba(44,35,58,.62);
   --sg-glass-b:rgba(255,255,255,.14);--sg-glass-hi:rgba(255,255,255,.10);
   --sg-glass-sh:rgba(4,2,10,.55);
@@ -18,8 +23,8 @@ html[data-theme=dark]{
   --sg-on:#ffb4cf;
 }
 html[data-theme=light]{
-  --bg:#eeeaf3;--panel:#eeeaf3;--panel2:#eeeaf3;--line:rgba(120,110,160,.18);
-  --txt:#2b2639;--dim:#5b5470;--acc1:#c2156b;--acc2:#b84a08;
+  --bg:#eeeaf3!important;--panel:#eeeaf3!important;--panel2:#eeeaf3!important;--line:rgba(120,110,160,.18)!important;
+  --txt:#2b2639!important;--dim:#5b5470!important;--acc1:#c2156b!important;--acc2:#b84a08!important;
   --sg-glass:rgba(255,255,255,.52);--sg-glass-2:rgba(255,255,255,.66);
   --sg-glass-b:rgba(255,255,255,.85);--sg-glass-hi:rgba(255,255,255,.9);
   --sg-glass-sh:rgba(90,78,140,.22);
