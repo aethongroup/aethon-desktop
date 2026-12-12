@@ -45,10 +45,6 @@
       "owner": "Abdelrhman Kotb",
       "why": "The daily read of the organisation's gate scripts. It compares copies across repos, and a copy that drifts is only visible from here."
     },
-    "hygiene-coverage.yml": {
-      "owner": "the workflow-hygiene lane (this one)",
-      "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
-    },
     "installer-sweep.yml": {
       "owner": "the installer/release lane",
       "why": "Every published Windows installer, swept daily. If the sweep stops, an installer that no longer installs goes unnoticed until someone tries it."
@@ -80,6 +76,10 @@
     "web-drift.yml": {
       "owner": "LUCID lane",
       "why": "Packaged page against live site, every three hours, for every product. Drift here is what a person is actually served, which no build-time check can see."
+    },
+    "hygiene-checks.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
     }
   }
 }

@@ -21,8 +21,7 @@ import { readFileSync } from 'node:fs';
 
 const DEFAULT = [
   '.github/workflows/workflow-hygiene.yml',
-  '.github/workflows/workflow-hygiene-push.yml',
-  '.github/workflows/gate-rules.yml',
+  '.github/workflows/hygiene-checks.yml',
 ];
 const REPORTERS = ['report-red', 'report-cancelled'];
 

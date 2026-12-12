@@ -1,56 +1,75 @@
-name: Workflow hygiene - the push path
-# Why this is a second workflow and not a paths filter inside the first.
+name: Hygiene checks
+# Three checks that each started their own run on the same push, merged into one workflow with three
+# jobs. Measured 2026-12-12: gate-rules 105 runner-minutes over 123 runs, workflow-hygiene-push 115 over
+# 73, hygiene-coverage 157 over 120 - 377 minutes a day across three workflows whose medians are 0.4,
+# 1.0 and 0.6 minutes, on a repository taking a push every 2.3 minutes. Each push queued three runs
+# instead of one, and the queue depth was the thing lanes were waiting behind.
 #
-# Workflow hygiene used to run all 37 of its jobs on every push. Measured 2026-12-11: 58 runs queued in the
-# repository at once, most of them hygiene runs, and the release legs waited behind them - a backlog that
-# keeps a release waiting is its own finding. The nightly sweep is the guarantee and it stays whole; what
-# changes is that a push stops queueing thirty-odd jobs to answer a question about two files.
-#
-# So the split is by event, not by path: this workflow answers "did this push break something it touched" in
-# seconds, scoped to the files the push changed, and the full set still runs on the schedule and on demand in
-# workflow-hygiene.yml. Nothing was removed from that workflow: the count of jobs in it is the count that used
-# to run on push, and a check that no longer ran anywhere would be a mistake rather than a saving.
-#
-# How to get a verdict that cannot be cancelled. The concurrency group is per ref with cancel-in-progress, so
-# a push to main cancels the run the previous push started - on a busy main, every run. A lane can then be red
-# for a dozen runs without anything it changed being re-measured, and it reads as a broken check. Two ways out,
-# both of them the same run:
-#   - dispatch this workflow on any ref (Actions -> Run workflow, or `gh workflow run workflow-hygiene-push.yml
-#     --ref <branch>`). A dispatch has no base commit, so every file is in scope.
-#   - push the same commit to a branch: the group is per ref, so a branch run cannot be reached by main's pushes.
-# On 11 December the Al-Mahdi lane used the second and got run 48806446320 green through the lints, including
-# another lane's Worker-host check that had never reached a measurement in CI.
-#
-# Cancelling on main stays, and it is not an oversight: this workflow cannot outrun the push rate on main, so a
-# queue there falls further behind every minute and a verdict that arrives an hour late is worse than none. The
-# dispatch above is the path that asks for a verdict deliberately.
+# What each check keeps, because merging must not cost it:
+#   - its own concurrency intent. workflow-hygiene-push cancels in progress on purpose (a verdict that
+#     arrives an hour late is worse than none); gate-rules refuses to cancel on purpose (a cancelled
+#     check means a merge was never checked, measured 2026-12-10); hygiene-coverage does not cancel.
+#     One workflow has one workflow-level group, so each job carries its own.
+#   - its own event. gate-rules answers pull requests; the other two do not, and say so in their `if:`.
+#   - the receipt. A red still files an issue through gate-red-reaches-a-person.yml, now with all three
+#     checks in its `needs`, so a red in any of them is reported and the issue names the run whose jobs
+#     say which one failed.
 on:
-  # The job diffs the push against its base and scopes itself to the files that changed, so the only
-  # pushes it can answer are ones that touched a workflow. Measured 2026-12-11: 96 runs in a day, one
-  # per push, against 1,181 commits that were mostly not workflow changes.
   push:
     paths:
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - 'tools/ci/lint-workflow-*.py'
-      - 'tools/ci/lint-continuation-comments.py'
-      - 'tools/ci/pre-existing-gates.json'
-      - 'tools/ci/swallowed-failures-baseline.json'
-      - 'tools/ci/lost-reason-baseline.json'
-  # A dispatch exists for one reason: a push to main is cancelled by the next push to main (the concurrency
-  # group below is per ref, cancel-in-progress), so a lane whose fix landed on a busy main can wait a dozen
-  # runs for a verdict that never arrives, and conclude the check is broken rather than that its run was
-  # superseded. A dispatch cannot be reached by the pushes on main, so it always reaches a verdict. There is
-  # no base commit to diff against, so every file is in scope - the same rule as a branch's first push.
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
+  pull_request:
+    paths:
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
+
 permissions:
   contents: read
-concurrency:
-  group: hygiene-push-${{ github.ref }}
-  cancel-in-progress: true
+
 jobs:
+  gate-rules:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so
+    concurrency:
+      group: gate-rules-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The rule still catches a planted copy, and leaves a pointer alone
+        run: python3 tools/ci/lint-gate-rules.py --self-test
+      - name: Every lane README points at the shared list and carries no rule of its own
+        run: python3 tools/ci/lint-gate-rules.py
+
   touched:
     name: The files this push changed, and the two lints that read them
+    concurrency:
+      group: hygiene-push-${{ github.ref }}
+      cancel-in-progress: true
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -198,6 +217,39 @@ jobs:
         # read back - so the check is the cheap half and the copies stay.
         run: python3 tools/ci/lint-keystore-environment.py
 
+  publish-coverage-record:
+    name: A cancelled run says which run covered its commit
+    permissions:
+      contents: read
+      statuses: write
+    concurrency:
+      group: hygiene-coverage-${{ github.ref }}
+      cancel-in-progress: false
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # Ten, not five: since the split this job reads both workflows' runs, and on 2026-12-11 the backlog
+    # of unrecorded cancellations took the dry run past two minutes. It settles as the backlog clears.
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
+        run: bash tools/ci/run-verdict.sh --self-test
+      - name: Each cancelled run on an ancestor of this commit gets a record naming the run that covers it
+        run: bash tools/ci/record-superseded-runs.sh
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.
@@ -209,7 +261,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [touched]
+    needs: [gate-rules, touched, publish-coverage-record]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -228,7 +280,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [touched]
+    needs: [gate-rules, touched, publish-coverage-record]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

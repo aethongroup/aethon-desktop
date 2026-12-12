@@ -165,7 +165,10 @@ function selfTest() {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  if (failures) { console.error(`SELF-TEST FAIL: ${failures} case(s)`); process.exit(1); }
+  if (failures) {
+    console.error(`FAIL: ${failures} self-test case(s) did not behave, so the stamp reader is not the reader it claims to be - each case above names what it wanted`);
+    process.exit(1);
+  }
   console.log('SELF-TEST PASS: the page is the subject, a stamp outside it is named and not counted, two stamps in the page are still two, and an archive with no page says so');
 }
 

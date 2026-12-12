@@ -55,12 +55,14 @@ api() { gh api "$@"; }
 # commit without a record, never put a record on a commit no completed run covered, because ancestry is
 # checked before anything is written. In practice the run this one supersedes is the first or second.
 # pagination-cap-ok: a hundred runs is the bound, and a commit past it keeps no record rather than a wrong one.
-# Both workflows, because the split of 2026-12-11 sent every push to workflow-hygiene-push.yml: reading
-# only the sweep's runs would leave the commonest cancelled run in the repository unrecorded, which is
-# the same name-change trap the reporter fell into an hour earlier.
+# Both workflows, because the push path is not the sweep's: reading only workflow-hygiene.yml's runs would
+# leave the commonest cancelled run in the repository unrecorded, which is the same name-change trap the
+# reporter fell into an hour earlier. On 2026-12-12 the push path moved from workflow-hygiene-push.yml
+# into hygiene-checks.yml, and this line moved with it - a reader keyed by a filename is exactly what the
+# merge had to keep working.
 runs=$({ api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=100" \
   --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"'
-        api "repos/$REPO/actions/workflows/workflow-hygiene-push.yml/runs?branch=$BRANCH&per_page=100" \
+        api "repos/$REPO/actions/workflows/hygiene-checks.yml/runs?branch=$BRANCH&per_page=100" \
   --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"'; }) || {
   echo "COULD-NOT-RUN: could not read the hygiene runs on $BRANCH, so no supersession was recorded and nothing about these commits was written"; exit 3; }
 

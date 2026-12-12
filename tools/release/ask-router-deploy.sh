@@ -35,7 +35,7 @@ if [ "$1" = "run" ] && [ "$2" = "list" ]; then echo '[]'; exit 0; fi
 if [ "$1" = "workflow" ] && [ "$2" = "run" ]; then
   case "${FAKE_MODE:-ok}" in
     ok) echo "https://github.com/x/y/actions/runs/1"; exit 0 ;;
-    permission) echo "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/x/y/actions/workflows/z.yml/dispatches)" >&2; exit 1 ;;
+    permission) echo "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/x/y/actions/workflows/12345/dispatches)" >&2; exit 1 ;;
     ratelimit) echo "HTTP 403: API rate limit exceeded for user ID 1" >&2; exit 1 ;;
     boom) echo "HTTP 500: Internal Server Error" >&2; exit 1 ;;
   esac
