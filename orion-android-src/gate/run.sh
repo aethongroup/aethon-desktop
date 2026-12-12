@@ -1730,7 +1730,13 @@ case "$BAR_BEFORE" in
   *) echo "  NOT MEASURED: the window manager gave no readable NavigationBar window (${BAR_BEFORE:-nothing}), so whether the app can give the bars back was not measured"
      NM=1 ;;
 esac
-if [ "${BAR_BEFORE:-}" = visible ] || [ "${BAR_BEFORE:-}" = hidden ]; then
+# No `${BAR_BEFORE:-}` fallback on this comparison. tools/ci/lint-defaulted-inputs.py names the shape:
+# a fallback that feeds a comparison turns "could not read" into a value, and an unreadable window
+# manager would then read as "not visible" and skip the swipe without saying why. BAR_BEFORE is always
+# assigned by bar_state above, so it is never unset; the explicit test is the script saying what it
+# does when the value is empty, and the case above has already reported that state as NOT MEASURED
+# with the window manager's own answer.
+if [ -n "$BAR_BEFORE" ] && { [ "$BAR_BEFORE" = visible ] || [ "$BAR_BEFORE" = hidden ]; }; then
   case "$DW$DH" in
     ''|*[!0-9]*) echo "  NOT MEASURED: the display size could not be read ('${DISPLAY_SIZE:-nothing}'), so the swipe could not be aimed inside the gesture zone"; NM=1 ;;
     *)
