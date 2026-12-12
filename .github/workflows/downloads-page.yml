@@ -980,14 +980,19 @@ jobs:
   verdict:
     # It reads the other jobs' results and nothing else, so it declares its own read instead of inheriting the
     # workflow's actions: write. A verdict job holding a write is a write one line away from a step that looks.
+    # actions: read is for one question - has a newer run of this workflow deployed the edge since this one
+    # was created - which is how a superseded deploy stops reading as a stopped one.
     permissions:
       contents: read
+      actions: read
     needs: [decide, page, deploy, site]
     if: always() && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Green means the site job ran and passed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           echo "decide=${{ needs.decide.result }} page=${{ needs.page.result }} deploy=${{ needs.deploy.result }} site=${{ needs.site.result }}"
@@ -1026,6 +1031,26 @@ jobs:
             fi
             echo "green: generation ${{ github.sha }} matched the generation the edge already serves (${{ needs.page.outputs.live }}), so the page had nothing to publish and the site job was skipped - a quiet run that found nothing, not a run that did not try"
             exit 0
+          fi
+          # A deploy job that never started is not a deploy that failed, and the run's conclusion does not
+          # know the difference. The deploy job's group holds one in-progress and one pending run, so a
+          # newer arrival replaces the waiting one - the file says so two hundred lines up - and the job
+          # reports `cancelled` with zero steps. The run then concludes `cancelled` while its page and feed
+          # DID ship: on 2026-12-12 runs 48931509376 and 48931047551 both published the feed at 04:50:59Z
+          # and both read as "cancelled" to anybody looking at the list. So this branch reads reality
+          # instead of the conclusion: it asks whether a newer run of this same workflow has since
+          # deployed the edge, and only then does it call the supersession harmless.
+          if [ "${{ needs.deploy.result }}" = "cancelled" ] && [ "${{ needs.site.result }}" = "skipped" ] && [ "${{ needs.page.outputs.deployed }}" = "yes" ]; then
+            # A run id is monotonic with creation, so "newer" is a comparison of ids - no timestamp to
+            # parse, and no dependence on which event this run came from.
+            NEWER=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=30" \
+              --jq "[.workflow_runs[] | select((.id | tonumber) > ($GITHUB_RUN_ID | tonumber) and .conclusion == \"success\")] | sort_by(.id) | last | \"\(.id) \(.created_at)\" // empty" 2>/dev/null || true)
+            if [ -n "${NEWER:-}" ]; then
+              echo "green: the page and feed shipped from this run, and the downloads-site deploy was replaced in the edge-deploy group by run ${NEWER%% *} (${NEWER#* }), which deployed the edge from a later tree - superseded while waiting, not stopped, and nothing was left half-done because the job never started"
+              exit 0
+            fi
+            echo "FAIL: this run published the page and the feed, and its downloads-site deploy was replaced in the edge-deploy group before it started - and no newer run of this workflow has concluded success since. The site is behind the feed, and a reader would have seen 'cancelled' and concluded the opposite."
+            exit 1
           fi
           if [ "${{ needs.site.result }}" != "success" ]; then
             echo "FAIL: the site job ended as '${{ needs.site.result }}' with the page reporting deployed='${{ needs.page.outputs.deployed }}' - the site was not deployed, or its deploy failed. A run whose site job did not pass is not a green run: the pin table and the page are unproven."
