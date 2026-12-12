@@ -75,11 +75,20 @@ for (const { product, code, file, pack, json } of entries) {
       if (typeof value !== 'string' || !value.trim()) continue;
       const names = carries(key);
       if (!names.length) continue;
+      /* A substring test cannot tell "Code Canvas" from "Code Canvasis". The name carries a case ending in
+         Estonian, Hungarian, Armenian, Gujarati, Amharic and Danish genitives ("DATUMs"), and every one of
+         those passed this check as clean because the letters were present inside a longer word. The rule is
+         that the name is written the way the company writes it, so a name that only appears as part of
+         another word is its own finding - not a lost name, because the letters are there, and not
+         typography, because the word is a different word. */
+      const whole = (t, v) => new RegExp('(?<!\\p{L})' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\p{L})', 'u').test(v);
       const lost = names.filter((t) => !value.toLowerCase().includes(t.toLowerCase()));
-      const recased = names.filter((t) => value.toLowerCase().includes(t.toLowerCase()) && !value.includes(t));
-      if (!lost.length && !recased.length) continue;
+      const glued = names.filter((t) => !lost.includes(t) && !whole(t, value));
+      const recased = names.filter((t) => !lost.includes(t) && !glued.includes(t) && !value.includes(t));
+      if (!lost.length && !glued.length && !recased.length) continue;
       cells++;
       if (lost.length) findings.push({ product, locale: code, key, kind: 'lost-name', lost, value });
+      else if (glued.length) findings.push({ product, locale: code, key, kind: 'glued-name', glued, value });
       else findings.push({ product, locale: code, key, kind: 'recased', recased, value });
       if (fix) { /* a locale string that dropped a name cannot be repaired by guessing: it is recorded, not written */ }
     }
@@ -106,6 +115,8 @@ const phBad = findings.filter((x) => x.kind === 'placeholder-mismatch');
 console.log(`invariant sweep: ${tokens.length} invariant name(s) checked in ${packs} pack(s)`);
 const recased = findings.filter((x) => x.kind === 'recased');
 console.log(`  ${changed.length} value(s) lost a name that must survive, in ${new Set(changed.map((x) => x.product + '/' + x.locale)).size} pack(s)`);
+const glued = findings.filter((x) => x.kind === 'glued-name');
+console.log(`  ${glued.length} value(s) carry the name only inside a longer word ("Code Canvasis", "DATUMs") - the name is there and is not the name`);
 console.log(`  ${recased.length} value(s) keep the name but not its capitals (sentence-initial "Prism") - typography, reported apart, not a defect`);
 
 console.log(`  ${phBad.length} of ${phCells} cell(s) carry a different set of placeholders than their English key`);
