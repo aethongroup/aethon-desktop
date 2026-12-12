@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+/* Refuse to publish a build that is older than the one being served.
+ *
+ * 2026-12-12: datum-dl.pages.dev served a generation from 2026-12-11T08:31:47Z for over an hour in
+ * public - twelve rows, ORION and STASH advertised again, build.json reading commit "unknown" - because
+ * a manual deploy published the repository's committed `downloads/` directory. That directory is a
+ * snapshot from the last time someone committed it; the real page is generated at deploy time by
+ * downloads-page.yml and never written back to the repo. So `wrangler pages deploy downloads` from a
+ * checkout is a deploy of yesterday, and nothing in the path noticed.
+ *
+ * A warning would not have stopped it. This exits non-zero instead, and the workflow runs it in the same
+ * step that deploys, so the deploy cannot happen unless the comparison passes.
+ *
+ * Usage: refuse-backwards-deploy.mjs <dir-with-build.json> [--live URL-or-path] [--first-deploy]
+ *   exit 0  the incoming build is newer than, or the same as, what is live
+ *   exit 1  the incoming build is older, or its provenance cannot be checked
+ *   exit 3  COULD-NOT-RUN: the live build could not be read, so nothing was compared
+ *
+ * A live build that cannot be read is never a pass. The one case that is allowed through is a project
+ * that has never been published, and that has to be said out loud with --first-deploy rather than
+ * inferred from a 404 - a 404 on a site that exists means the live build is broken, and publishing
+ * over a broken build is exactly the moment the comparison matters most.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const dir = args[0];
+if (!dir) {
+  console.error('usage: refuse-backwards-deploy.mjs <dir-with-build.json> [--live URL]');
+  process.exit(1);
+}
+const liveIdx = args.indexOf('--live');
+const LIVE = liveIdx >= 0 && args[liveIdx + 1] ? args[liveIdx + 1] : 'https://datum-dl.pages.dev/build.json';
+const FIRST = args.includes('--first-deploy');
+
+let incoming;
+try {
+  incoming = JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8'));
+} catch (e) {
+  console.error(`REFUSING TO DEPLOY: ${join(dir, 'build.json')} could not be read (${e.message}). A build with no stamp cannot be shown to be newer than what is live.`);
+  process.exit(1);
+}
+
+const parse = (v) => {
+  const t = Date.parse(String(v || ''));
+  return Number.isFinite(t) ? t : null;
+};
+
+const inWhen = parse(incoming.generated);
+if (inWhen === null) {
+  console.error(`REFUSING TO DEPLOY: the incoming build.json carries no readable "generated" stamp (${JSON.stringify(incoming.generated)}), so there is nothing to compare.`);
+  process.exit(1);
+}
+if (!incoming.commit || incoming.commit === 'unknown') {
+  console.error('REFUSING TO DEPLOY: the incoming build.json says commit "unknown". Provenance that reads unknown cannot be checked, which is how a stale build was served in public without anything failing.');
+  process.exit(1);
+}
+
+let live = null;
+let liveStatus = null;
+try {
+  if (!/^https?:/.test(LIVE)) {
+    /* A path, for proving this guard on a fixture: the same comparison, without a live deploy. */
+    live = JSON.parse(readFileSync(LIVE, 'utf8'));
+    liveStatus = 200;
+  } else {
+    const r = await fetch(LIVE, { cache: 'no-store', headers: { 'user-agent': 'datum-dl-deploy-guard' } });
+    liveStatus = r.status;
+    if (r.ok) live = await r.json();
+  }
+} catch (e) {
+  live = null;
+  liveStatus = 'unreadable: ' + e.message;
+}
+
+if (live === null) {
+  if (FIRST) {
+    console.log(`deploy guard: --first-deploy says nothing is published at ${LIVE} yet, so this build is not going backwards (incoming ${incoming.generated}, commit ${incoming.commit})`);
+    process.exit(0);
+  }
+  console.error(`COULD-NOT-RUN: the live build at ${LIVE} could not be read (${liveStatus}), so the incoming build (${incoming.generated}, commit ${incoming.commit}) was not compared with it and this deploy is not proved safe. If this project has genuinely never been published, say so with --first-deploy.`);
+  process.exit(3);
+}
+
+const liveWhen = parse(live.generated);
+if (liveWhen === null) {
+  console.error(`REFUSING TO DEPLOY: the live build.json carries no readable "generated" stamp (${JSON.stringify(live.generated)}), so the incoming build cannot be shown to be newer.`);
+  process.exit(1);
+}
+
+if (inWhen < liveWhen) {
+  console.error(`REFUSING TO DEPLOY: this build is OLDER than the one being served.`);
+  console.error(`  incoming: generated ${incoming.generated}, commit ${incoming.commit}`);
+  console.error(`  live:     generated ${live.generated}, commit ${live.commit}`);
+  console.error('  A deploy path that can publish a day-old artifact publishes the wrong products in public. Regenerate from the tree that holds the change (downloads-page.yml does this) instead of deploying a committed snapshot.');
+  process.exit(1);
+}
+
+console.log(`deploy guard: incoming ${incoming.generated} (commit ${incoming.commit}) is not older than live ${live.generated} (commit ${live.commit}) - publishing is allowed`);

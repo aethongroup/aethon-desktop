@@ -756,6 +756,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
+          # Refuse to publish a build older than the one already live. On 2026-12-12 the site served a
+          # generation from the previous morning - twelve rows, ORION and STASH advertised again,
+          # build.json reading commit "unknown" - because a deploy published the repository's committed
+          # downloads/ snapshot instead of a fresh generation. A warning would not have stopped it, so
+          # this exits non-zero and the step is the same one that deploys.
+          node tools/release/refuse-backwards-deploy.mjs downloads
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
 

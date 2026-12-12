@@ -28,6 +28,7 @@ import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mj
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -1030,11 +1031,11 @@ function resolveOne(product, os) {
     // routerUrl refuses an incomplete binding and answers null. A rule cut from a null would be
     // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
     if (!proxy) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
-    // The row names our own address after all. Three consumers in this pipeline require it and each
-    // says why: the page refuses a raw github path (it dies with the repository's visibility), the
-    // site's /dl rules are proved against the Worker, and every product feed is parsed with
-    // `assert url.startswith(...workers.dev/gh/)`. The quota win lives on the app's own path instead:
-    // the Worker's /version route returns the release asset directly, which is what an updater reads.
+    // The row names our own address after all - and since 2026-12-12 that address is the DATUM one:
+    // the page refuses a raw github path (it dies with the repository's visibility), the site's /dl
+    // rules are proved against the Worker, and the mirror serves this same /gh path itself. The quota
+    // win lives on the app's own path instead: the Worker's /version route returns the release asset
+    // directly, which is what an updater reads.
     const url = proxy;
     // Kept beside the row so the link check can still exercise the router: the first row of every run
     // is fetched through /gh, and a router that stopped serving has to fail here rather than be found
@@ -1373,7 +1374,22 @@ const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
 // assertions tonight read the previous deployment and reported it as a defect in the code.
-const COMMIT = String(arg('commit', process.env.GITHUB_SHA || 'unknown')).slice(0, 40);
+/* A build stamp is provenance, and provenance that reads "unknown" cannot be checked - which is how a
+   generation from the previous morning was served in public for an hour on 2026-12-12 with nothing
+   failing. So the commit is asked for in three places and, when none of them answers, this run stops
+   instead of writing a stamp nobody can verify. */
+function gitHead() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim();
+  } catch (e) {
+    return '';
+  }
+}
+const COMMIT = String(arg('commit', process.env.GITHUB_SHA || gitHead())).slice(0, 40);
+if (!COMMIT || COMMIT === 'unknown') {
+  console.error('FAIL: this run cannot name the commit it generated from (no --commit, no GITHUB_SHA, and git could not be read here), so /build.json would say "unknown" and no assertion could check what is live. Refusing to write a build stamp nobody can verify.');
+  process.exit(1);
+}
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
 
 function productSection(product) {
