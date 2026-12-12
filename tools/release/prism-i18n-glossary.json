@@ -1,17 +1,90 @@
 {
-  "_note": "Terms that must survive translation, per English source string. A value that drops one of these has been translated away from what the string means, which is the failure back-translation does not catch: it reads the value as a phrase and agrees with itself. check() is a regex over the value, case-insensitive.",
-  "keep_english": ["Reels", "TikTok", "YouTube", "hook", "PRISM", "DATUM", "APK", "WebM"],
+  "_note": "Terms that must survive translation, per English source string. A value that drops one of these has been translated away from what the string means, which is the failure back-translation does not catch: it reads the value as a phrase and agrees with itself. check() is a regex over the value, case-insensitive. A product name is never transliterated into another script. \"Присм\" is not a spelling of PRISM; it is a different product to the person reading it. Where a script has no Latin letters in daily use, the name stays in Latin inside the sentence, in the case the company writes it.",
+  "keep_english": [
+    "Reels",
+    "TikTok",
+    "YouTube",
+    "hook",
+    "PRISM",
+    "DATUM",
+    "APK",
+    "WebM"
+  ],
   "strings": {
-    "TikTok hook": { "must": ["tiktok"], "why": "the platform name is the row's meaning; a value without it is a different template" },
-    "YouTube Short": { "must": ["youtube"], "why": "same" },
-    "Reels intro": { "must": ["reels"], "why": "same" },
-    "Product promo": { "must": [], "why": "no fixed term; renamed to Product promotion for clarity" },
-    "Sale offer": { "must": [], "why": "renamed to Discount offer; 'sale' has two senses in English" },
-    "Countdown 3-2-1": { "must": [], "why": "renamed to Countdown timer; 'countdown' has two senses" },
-    "Outro": { "must": [], "why": "renamed to Closing card; 'outro' is jargon most languages lack" },
-    "Image": { "must": [], "why": "a plain noun; the check is that the value is a word for an image, judged by eye" },
-    "Follow the phone": { "must": [], "why": "a sentence; the check is that it is about the phone" },
-    "PRISM was updated": { "must": ["prism"], "why": "the product name must not be translated or dropped" },
-    "Language pack unavailable, showing English": { "must": ["english"], "why": "the sentence names the language it falls back to" }
+    "TikTok hook": {
+      "must": [
+        "tiktok"
+      ],
+      "why": "the platform name is the row's meaning; a value without it is a different template"
+    },
+    "YouTube Short": {
+      "must": [
+        "youtube"
+      ],
+      "why": "same"
+    },
+    "Reels intro": {
+      "must": [
+        "reels"
+      ],
+      "why": "same"
+    },
+    "Product promo": {
+      "must": [],
+      "why": "no fixed term; renamed to Product promotion for clarity"
+    },
+    "Sale offer": {
+      "must": [],
+      "why": "renamed to Discount offer; 'sale' has two senses in English"
+    },
+    "Countdown 3-2-1": {
+      "must": [],
+      "why": "renamed to Countdown timer; 'countdown' has two senses"
+    },
+    "Outro": {
+      "must": [],
+      "why": "renamed to Closing card; 'outro' is jargon most languages lack"
+    },
+    "Image": {
+      "must": [],
+      "why": "a plain noun; the check is that the value is a word for an image, judged by eye"
+    },
+    "Follow the phone": {
+      "must": [],
+      "why": "a sentence; the check is that it is about the phone"
+    },
+    "PRISM was updated": {
+      "must": [
+        "prism"
+      ],
+      "why": "the product name must not be translated or dropped"
+    },
+    "Language pack unavailable, showing English": {
+      "must": [
+        "english"
+      ],
+      "why": "the sentence names the language it falls back to"
+    }
+  },
+  "names_stay_latin": {
+    "why": "A product name is never transliterated into another script. \"Присм\" is not a spelling of PRISM; it is a different product to the person reading it. Where a script has no Latin letters in daily use, the name stays in Latin inside the sentence, in the case the company writes it.",
+    "names": [
+      "Code Canvas",
+      "PRISM",
+      "LUCID",
+      "CORTEX",
+      "EON",
+      "REDLINE",
+      "FORGE",
+      "IDENT",
+      "ORION",
+      "FERRY",
+      "DATUM"
+    ],
+    "check": "the name appears in the value in Latin script; a value that carries a transliteration of it instead is a defect even if it keeps the right number of words",
+    "seen": {
+      "sr": "Присм",
+      "uz": "Prizm"
+    }
   }
 }
