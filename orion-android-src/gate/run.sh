@@ -61,6 +61,154 @@ rotation_word() {  # portrait | landscape | unknown, from the input system's own
   esac
 }
 
+# --- the guards are defined before the first row that can ask them -------------------------------
+# Run 48930021133 died three times on "run.sh: line 65: subject_check: command not found".
+# wait_layout() calls subject_check on its first line and subject_check was defined nine hundred
+# lines below it; bash resolves a name when the line runs, not when the file is read, so a guard
+# defined after its first caller does not exist at the moment the caller needs it. These are the
+# same functions, moved whole and unchanged, above every row that can call them. The trap that
+# installs anr_trap stays where it was, after the app has been started, so that a failure before
+# there is still the failure it was rather than being re-read as a dead subject.
+# --- an ANR is a product fact, not the harness ---------------------------------------------------
+# Run 48451692378: the camera probe printed "Android's permission dialog was still on screen when the
+# camera grant was expected", and the window dump underneath that line read
+# mCurrentFocus=Window{... Application Not Responding: com.aethon.orion}. That is the app not
+# answering while Android waited for it. It must not be absorbed into the camera row's
+# could-not-run: a harness that files its own subject's hang as a "harness" fact closes a real defect
+# and tells the product lane there is nothing to look at. So the ANR gets its own row, its own trace
+# and its own reproduction attempt, printed before the camera row is allowed to say it measured
+# nothing, and the run goes red on it rather than could-not-run.
+# Set here, not defaulted at the comparison: a flag that is only ever read as "${ANR:-0}" says
+# "nothing happened" for a row that never ran, which is the shape this gate exists to stop.
+# The ANR question belongs to every exit, not to one section. On 48453548883 the app put up its own
+# ANR window at 02:09:15 and the run failed at the layout row a second later without ever asking: the
+# ANR row lived in the camera section, which that row exits before. So the guard is a trap on the way
+# out, which no row - present or written later - can forget to call, and every FAIL goes through
+# verdict_fail() so the row that stops the run is the row that names the ANR.
+ANR=0
+# --- the subject has to be alive to be measured -----------------------------------
+# Run 48926743958: the app process was killed mid-run (exit-info reason=12 DEPENDENCY DIED, a provider in
+# com.google.android.gms.persistent, no crash, no ANR, empty crash buffer) and the gate went on to fail
+# twelve landscape rows about a layout nobody had drawn. Every one of those FAILs reads like a shell
+# defect. So a row asks whether its subject is there before it judges it, and the judgement of that state
+# lives in row-verdict.py beside the portrait rule: one tool, two rules, one vocabulary.
+# A dead subject is NOT MEASURED when the system took it - the run stops, claims nothing, exits 3 - and a
+# FAIL only when the app died of its own fault (a crash, a native crash, an ANR, an initialization
+# failure), because filing a crash as "not measured" would hide the defect this gate exists to catch.
+subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
+subject_check() { # subject_check <row> [soft|strict]
+  # soft: only speak when the phone has a record explaining the absence - used right after a launch,
+  #       where a process that has not appeared yet is not a death.
+  # strict: a row that needs a live app is about to measure; no pid after ten seconds is nothing to measure,
+  #       whether or not the phone can say why.
+  local row="$1" mode="${2:-strict}" pid="" i ei
+  pid=$(subject_pid)
+  if [ -z "$pid" ]; then
+    for i in 1 2 3 4 5; do sleep 2; pid=$(subject_pid); [ -n "$pid" ] && break; done
+  fi
+  if [ -n "$pid" ]; then SUBJ_PID="$pid"; return 0; fi
+  ei=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
+  if [ "$mode" = soft ] && ! printf '%s' "$ei" | grep -q 'reason='; then return 0; fi
+  local out rc=0
+  out=$(printf '%s\n' "$ei" | python3 "$G/row-verdict.py" alive --row "$row" --run-start "$RUN_START" 2>&1) || rc=$?
+  echo "  $out"
+  if [ "$rc" = 0 ]; then return 0; fi
+  SUBJ=1
+  if [ "$rc" = 3 ]; then
+    NM=1
+    echo "  NOT RUN: every row after this point - a process that is not there draws nothing, and a green or a red below here would both be about the harness rather than the app"
+    exit 3
+  fi
+  exit 1
+}
+anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
+anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
+  local d=ev/anr; mkdir -p "$d"
+  adb shell dumpsys window > "$d/$1-window.txt" 2>/dev/null || true
+  adb shell dumpsys activity lastanr > "$d/$1-lastanr.txt" 2>/dev/null || true
+  adb logcat -d > "$d/$1-logcat.txt" 2>/dev/null || true
+  adb shell wm size > "$d/$1-size.txt" 2>/dev/null || true
+  echo "  the phone's own words, kept under $d/$1-*.txt"
+  echo "    window: $(grep -m1 'mCurrentFocus' "$d/$1-window.txt" 2>/dev/null | tr -d '\r' || true)"
+  echo "    size at the time: $(tr -d '\r' < "$d/$1-size.txt" 2>/dev/null | tr '\n' ' ' || true)"
+  echo "  why Android said it:"
+  grep -m3 -E 'ANR in com\.aethon\.orion|Reason:|Input dispatching timed out' "$d/$1-logcat.txt" 2>/dev/null | sed 's/^/    /' || true
+  echo "  what the app last said before it stopped answering:"
+  grep -E 'ORION:' "$d/$1-logcat.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
+  echo "  the main thread, from the trace the phone wrote:"
+  awk '/"main"/{f=1} f{print} f&&/^$/{exit}' "$d/$1-lastanr.txt" 2>/dev/null | head -22 | sed 's/^/    /' || true
+  if grep -qiE 'getUserMedia|CameraBridge|camera|WebView|onPermissionRequest' "$d/$1-lastanr.txt" 2>/dev/null; then
+    echo "  the trace names the camera or WebView path, so the main thread was in the bridge work when it stopped answering:"
+    grep -m6 -iE 'getUserMedia|CameraBridge|camera|onPermissionRequest' "$d/$1-lastanr.txt" | sed 's/^/    /' || true
+  else
+    echo "  the trace names neither the camera nor the bridge, so whether this is the camera-bridge work is not established by the trace alone"
+  fi
+}
+anr_stop() { # <why> - capture first, then say it, then stop the run
+  ANR=1
+  local why="$1"
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window $why: the app did not answer the system, so no reading taken from here on is a verdict about the app"
+  echo "  captured before anything else, so the device going away cannot take it again:"
+  anr_evidence "run-$(date -u +%H%M%S)"
+  echo "  NOT RUN: every row after this point - the app was not answering, and a green below here would be worse than no run at all"
+  exit 1
+}
+anr_trap() { # the exit path: any non-zero exit asks the ANR question before the run ends
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$ANR" = 0 ] && anr_present 2>/dev/null; then
+    ANR=1
+    echo "--- row: the app stopped answering (ANR), found on the way out of a failing run"
+    echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window when this run stopped, so the failure above is not a verdict about the app until the ANR is explained"
+    anr_evidence "exit-$(date -u +%H%M%S)"
+  fi
+  # The same question for a process that is gone rather than silent, and asked on the way out so that no
+  # row - present or written later - can forget it. A FAIL printed by a row whose subject had died is
+  # replaced by the truth: exit 3, nothing measured, the exit-info reason named. Only a red is converted;
+  # a run already exiting 3 has said it, and a crash keeps its FAIL.
+  if [ "$rc" -eq 1 ] && [ "$ANR" = 0 ] && [ "${SUBJ:-0}" = 0 ] && [ -z "$(subject_pid)" ]; then
+    local out src=0
+    out=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' | python3 "$G/row-verdict.py" alive --row "the row that just failed" --run-start "$RUN_START" 2>&1) || src=$?
+    if [ "$src" = 3 ]; then
+      echo "--- row: the subject was not there when this run failed"
+      echo "  $out"
+      echo "  NOT RUN: every row after the failure above - the app was gone, so the FAIL above was about a screen nobody drew"
+      echo "  COULD-NOT-RUN: this run is not red on the app; the process it was measuring had been killed (the reason is on the line above)"
+      exit 3
+    fi
+    echo "  $out"
+  fi
+  return $rc
+}
+verdict_fail() { # <message> - a failed row, but the ANR question is asked first
+  if anr_present 2>/dev/null; then anr_stop "when this row failed"; fi
+  echo "FAIL: $1"
+  exit 1
+}
+anr_row() { # <label> - the row itself: what happened, the trace, and whether it repeats
+  ANR=1
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion put up its own 'Application Not Responding' window while Android's camera permission dialog was up: the app did not answer the system, so the tap below never reached the dialog and this is a fact about the app, not about the harness"
+  anr_evidence "$1"
+  # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
+  # So: dismiss the window, ask for the camera once more, and say which of the two this is.
+  python3 "$(dirname "$0")/tap.py" 'Wait|انتظار|Close app|إغلاق التطبيق' >/dev/null 2>&1 || true
+  sleep 3
+  adb logcat -c >/dev/null 2>&1 || true
+  python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
+  local again=no i
+  for i in $(seq 1 10); do
+    if anr_present; then again=yes; break; fi
+    sleep 3
+  done
+  if [ "$again" = yes ]; then
+    echo "  REPRODUCED: a second camera ask put the same ANR window back (2 of 2 asks)"
+    anr_evidence "$1-again"
+  else
+    echo "  NOT REPRODUCED: a second camera ask did not bring the ANR back within 30s (1 of 2 asks)"
+  fi
+}
+
 wait_layout() {  # the first layout line after a (re)start, or nothing
   subject_check "the layout wait after a launch" soft
   local L=""
@@ -973,146 +1121,7 @@ adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 sleep 6
 adb logcat -c >/dev/null 2>&1 || true
 
-# --- an ANR is a product fact, not the harness ---------------------------------------------------
-# Run 48451692378: the camera probe printed "Android's permission dialog was still on screen when the
-# camera grant was expected", and the window dump underneath that line read
-# mCurrentFocus=Window{... Application Not Responding: com.aethon.orion}. That is the app not
-# answering while Android waited for it. It must not be absorbed into the camera row's
-# could-not-run: a harness that files its own subject's hang as a "harness" fact closes a real defect
-# and tells the product lane there is nothing to look at. So the ANR gets its own row, its own trace
-# and its own reproduction attempt, printed before the camera row is allowed to say it measured
-# nothing, and the run goes red on it rather than could-not-run.
-# Set here, not defaulted at the comparison: a flag that is only ever read as "${ANR:-0}" says
-# "nothing happened" for a row that never ran, which is the shape this gate exists to stop.
-# The ANR question belongs to every exit, not to one section. On 48453548883 the app put up its own
-# ANR window at 02:09:15 and the run failed at the layout row a second later without ever asking: the
-# ANR row lived in the camera section, which that row exits before. So the guard is a trap on the way
-# out, which no row - present or written later - can forget to call, and every FAIL goes through
-# verdict_fail() so the row that stops the run is the row that names the ANR.
-ANR=0
-# --- the subject has to be alive to be measured -----------------------------------
-# Run 48926743958: the app process was killed mid-run (exit-info reason=12 DEPENDENCY DIED, a provider in
-# com.google.android.gms.persistent, no crash, no ANR, empty crash buffer) and the gate went on to fail
-# twelve landscape rows about a layout nobody had drawn. Every one of those FAILs reads like a shell
-# defect. So a row asks whether its subject is there before it judges it, and the judgement of that state
-# lives in row-verdict.py beside the portrait rule: one tool, two rules, one vocabulary.
-# A dead subject is NOT MEASURED when the system took it - the run stops, claims nothing, exits 3 - and a
-# FAIL only when the app died of its own fault (a crash, a native crash, an ANR, an initialization
-# failure), because filing a crash as "not measured" would hide the defect this gate exists to catch.
-subject_pid() { adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
-subject_check() { # subject_check <row> [soft|strict]
-  # soft: only speak when the phone has a record explaining the absence - used right after a launch,
-  #       where a process that has not appeared yet is not a death.
-  # strict: a row that needs a live app is about to measure; no pid after ten seconds is nothing to measure,
-  #       whether or not the phone can say why.
-  local row="$1" mode="${2:-strict}" pid="" i ei
-  pid=$(subject_pid)
-  if [ -z "$pid" ]; then
-    for i in 1 2 3 4 5; do sleep 2; pid=$(subject_pid); [ -n "$pid" ] && break; done
-  fi
-  if [ -n "$pid" ]; then SUBJ_PID="$pid"; return 0; fi
-  ei=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' || true)
-  if [ "$mode" = soft ] && ! printf '%s' "$ei" | grep -q 'reason='; then return 0; fi
-  local out rc=0
-  out=$(printf '%s\n' "$ei" | python3 "$G/row-verdict.py" alive --row "$row" --run-start "$RUN_START" 2>&1) || rc=$?
-  echo "  $out"
-  if [ "$rc" = 0 ]; then return 0; fi
-  SUBJ=1
-  if [ "$rc" = 3 ]; then
-    NM=1
-    echo "  NOT RUN: every row after this point - a process that is not there draws nothing, and a green or a red below here would both be about the harness rather than the app"
-    exit 3
-  fi
-  exit 1
-}
-anr_stop() { # <why> - capture first, then say it, then stop the run
-  ANR=1
-  local why="$1"
-  echo "--- row: the app stopped answering (ANR)"
-  echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window $why: the app did not answer the system, so no reading taken from here on is a verdict about the app"
-  echo "  captured before anything else, so the device going away cannot take it again:"
-  anr_evidence "run-$(date -u +%H%M%S)"
-  echo "  NOT RUN: every row after this point - the app was not answering, and a green below here would be worse than no run at all"
-  exit 1
-}
-anr_trap() { # the exit path: any non-zero exit asks the ANR question before the run ends
-  local rc=$?
-  if [ "$rc" -ne 0 ] && [ "$ANR" = 0 ] && anr_present 2>/dev/null; then
-    ANR=1
-    echo "--- row: the app stopped answering (ANR), found on the way out of a failing run"
-    echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window when this run stopped, so the failure above is not a verdict about the app until the ANR is explained"
-    anr_evidence "exit-$(date -u +%H%M%S)"
-  fi
-  # The same question for a process that is gone rather than silent, and asked on the way out so that no
-  # row - present or written later - can forget it. A FAIL printed by a row whose subject had died is
-  # replaced by the truth: exit 3, nothing measured, the exit-info reason named. Only a red is converted;
-  # a run already exiting 3 has said it, and a crash keeps its FAIL.
-  if [ "$rc" -eq 1 ] && [ "$ANR" = 0 ] && [ "${SUBJ:-0}" = 0 ] && [ -z "$(subject_pid)" ]; then
-    local out src=0
-    out=$(adb shell dumpsys activity exit-info com.aethon.orion 2>/dev/null | tr -d '\r' | python3 "$G/row-verdict.py" alive --row "the row that just failed" --run-start "$RUN_START" 2>&1) || src=$?
-    if [ "$src" = 3 ]; then
-      echo "--- row: the subject was not there when this run failed"
-      echo "  $out"
-      echo "  NOT RUN: every row after the failure above - the app was gone, so the FAIL above was about a screen nobody drew"
-      echo "  COULD-NOT-RUN: this run is not red on the app; the process it was measuring had been killed (the reason is on the line above)"
-      exit 3
-    fi
-    echo "  $out"
-  fi
-  return $rc
-}
 trap anr_trap EXIT
-verdict_fail() { # <message> - a failed row, but the ANR question is asked first
-  if anr_present 2>/dev/null; then anr_stop "when this row failed"; fi
-  echo "FAIL: $1"
-  exit 1
-}
-anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
-anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
-  local d=ev/anr; mkdir -p "$d"
-  adb shell dumpsys window > "$d/$1-window.txt" 2>/dev/null || true
-  adb shell dumpsys activity lastanr > "$d/$1-lastanr.txt" 2>/dev/null || true
-  adb logcat -d > "$d/$1-logcat.txt" 2>/dev/null || true
-  adb shell wm size > "$d/$1-size.txt" 2>/dev/null || true
-  echo "  the phone's own words, kept under $d/$1-*.txt"
-  echo "    window: $(grep -m1 'mCurrentFocus' "$d/$1-window.txt" 2>/dev/null | tr -d '\r' || true)"
-  echo "    size at the time: $(tr -d '\r' < "$d/$1-size.txt" 2>/dev/null | tr '\n' ' ' || true)"
-  echo "  why Android said it:"
-  grep -m3 -E 'ANR in com\.aethon\.orion|Reason:|Input dispatching timed out' "$d/$1-logcat.txt" 2>/dev/null | sed 's/^/    /' || true
-  echo "  what the app last said before it stopped answering:"
-  grep -E 'ORION:' "$d/$1-logcat.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
-  echo "  the main thread, from the trace the phone wrote:"
-  awk '/"main"/{f=1} f{print} f&&/^$/{exit}' "$d/$1-lastanr.txt" 2>/dev/null | head -22 | sed 's/^/    /' || true
-  if grep -qiE 'getUserMedia|CameraBridge|camera|WebView|onPermissionRequest' "$d/$1-lastanr.txt" 2>/dev/null; then
-    echo "  the trace names the camera or WebView path, so the main thread was in the bridge work when it stopped answering:"
-    grep -m6 -iE 'getUserMedia|CameraBridge|camera|onPermissionRequest' "$d/$1-lastanr.txt" | sed 's/^/    /' || true
-  else
-    echo "  the trace names neither the camera nor the bridge, so whether this is the camera-bridge work is not established by the trace alone"
-  fi
-}
-anr_row() { # <label> - the row itself: what happened, the trace, and whether it repeats
-  ANR=1
-  echo "--- row: the app stopped answering (ANR)"
-  echo "  FAIL: com.aethon.orion put up its own 'Application Not Responding' window while Android's camera permission dialog was up: the app did not answer the system, so the tap below never reached the dialog and this is a fact about the app, not about the harness"
-  anr_evidence "$1"
-  # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
-  # So: dismiss the window, ask for the camera once more, and say which of the two this is.
-  python3 "$(dirname "$0")/tap.py" 'Wait|انتظار|Close app|إغلاق التطبيق' >/dev/null 2>&1 || true
-  sleep 3
-  adb logcat -c >/dev/null 2>&1 || true
-  python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
-  local again=no i
-  for i in $(seq 1 10); do
-    if anr_present; then again=yes; break; fi
-    sleep 3
-  done
-  if [ "$again" = yes ]; then
-    echo "  REPRODUCED: a second camera ask put the same ANR window back (2 of 2 asks)"
-    anr_evidence "$1-again"
-  else
-    echo "  NOT REPRODUCED: a second camera ask did not bring the ANR back within 30s (1 of 2 asks)"
-  fi
-}
 
 echo "--- bridge 1a: camera"
 # One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
