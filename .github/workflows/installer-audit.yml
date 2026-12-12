@@ -197,6 +197,15 @@ jobs:
           # repository that nothing removes, so the branch carries the text, the log and the verdict, and
           # no picture of an unreleased product or of a client's shop.
           find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add ev
-          git commit -m "installer audit evidence" || exit 0
-          git push -f origin installer-audit-evidence
+          if git diff --cached --quiet; then echo "the branch already carries this evidence; nothing new to commit"; exit 0; fi
+          git commit -m "installer audit evidence" || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin installer-audit-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

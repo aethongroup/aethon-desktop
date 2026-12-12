@@ -228,6 +228,14 @@ jobs:
           git rm -rf . || true
           mkdir -p ev2 && cp -r ev/* ev2/ || true
           mv ev2 ev
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add ev
-          git commit -m 'OMNIVERSE 4.6.1 Android evidence'
-          git push -f origin omni461-evidence
+          git commit -m 'OMNIVERSE 4.6.1 Android evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin omni461-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }

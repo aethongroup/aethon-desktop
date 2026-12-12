@@ -231,6 +231,25 @@ jobs:
       - name: Every installer-check copy matches the canonical file
         run: node tools/release/sync-installer-check.mjs --check
 
+  commit-lands:
+    # A step that commits and then goes green without the commit landing is how a lane reports "the record
+    # is in" while nothing was written: an empty `git add`, a `git commit` that exits 1 and a `git push`
+    # that exits 0 pushes nothing and succeeds. Measured 2026-12-12 before the fix: 110 steps commit, and
+    # every step that pushes to main already ran under `set -e`, so the lanes that had a failure bite them
+    # were covered. The 53 that were not were all evidence branches, and all 53 were fixed in the same
+    # pass that added this job - the fix is a guard, not a baseline, because a check that names work
+    # nobody will do teaches everyone to read past it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The check still catches a commit that cannot land, and leaves a guarded one alone
+        run: python3 tools/ci/lint-commit-lands.py --self-test
+      - name: Every step that commits either stops on a failed commit or proves its evidence is there
+        run: python3 tools/ci/lint-commit-lands.py
+
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
     # `set -e` arrives as Set-Variable and the step dies before it checks anything. The icon gate in
@@ -1891,7 +1910,7 @@ jobs:
     # when this list and the file disagree. This job reports a failure; the cancelled case has its own
     # caller below, because the `job` context is not available in a job's `with:` block and a literal is.
     if: failure()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1910,7 +1929,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
+    needs: [no-version-writes, publisher-call-sites, probe-guards, kit-downloads, installer-check-copies, commit-lands, shell-declarations, emulator-drift, apk-install-evidence, pagination, web-release-selftest, empty-verdict, defaulted-inputs, pack-allowlist, verdict-summary, swallowed-failures, emulator-provenance, lost-reason, publish-gate, baseline-keys, checkout, forge-desk-source, lint-finding-shape, no-stray-packs, config-reads, absent-input, versioncode, workflow-shape, tree-check, feed-order, pipefail-empty, tool-absence, orphan-scripts, gate-rows, powershell-casts, shared-gate-scripts, red-says-why, gate-vs-base, workflow-keys, brand-terms-parity, job-permissions, build-checkout-pin, release-guard, workflow-readers, scheduled-freshness, flattened-exit, needs-and-deploy-order, windows-image, worker-host, pipefail-pipes, workflow-parse, release-stamp, release-document-reads, dispatch-permission, workflow-permissions, generated-files]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

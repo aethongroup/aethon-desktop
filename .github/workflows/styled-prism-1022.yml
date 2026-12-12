@@ -482,9 +482,17 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan prism22-android-evidence
           git rm -rf -q --cached . || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add -f ev
-          git commit -m 'PRISM Android offline evidence'
-          git push -f origin prism22-android-evidence
+          git commit -m 'PRISM Android offline evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin prism22-android-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
   publish:
     needs: [build, linux, android]
     runs-on: ubuntu-latest

@@ -86,4 +86,12 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan "win-readback-${{ inputs.product }}-evidence"
           git rm -rf -q --cached . 2>$null
-          if (Test-Path ev) { git add -f ev; git commit -m "Windows read-back ${{ inputs.product }}"; git push -f origin "win-readback-${{ inputs.product }}-evidence" }
+          if (-not (Test-Path ev)) {
+            if ("${{ job.status }}" -eq "success") { Write-Host "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no Windows read-back evidence and a green Save evidence would say it did"; exit 1 }
+            Write-Host "this run is already red and produced no evidence; nothing to save"; exit 0
+          }
+          git add -f ev
+          git commit -m "Windows read-back ${{ inputs.product }}"
+          if ($LASTEXITCODE -ne 0) { Write-Host "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1 }
+          git push -f origin "win-readback-${{ inputs.product }}-evidence"
+          if ($LASTEXITCODE -ne 0) { Write-Host "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1 }

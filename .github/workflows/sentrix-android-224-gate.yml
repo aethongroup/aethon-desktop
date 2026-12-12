@@ -106,6 +106,14 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan sentrix-android-224-evidence
           git rm -rf -q --cached . || true
+          if [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            if [ "${{ job.status }}" = "success" ]; then
+              echo "FAIL: ev is empty or missing on a run that otherwise passed, so this run recorded no evidence and a green step would say it did"
+              exit 1
+            fi
+            echo "this run is already red and produced no evidence; nothing to save"
+            exit 0
+          fi
           git add -f ev
-          git commit -m 'Sentrix Android 2.2.4 safe-area and launch evidence'
-          git push -f origin sentrix-android-224-evidence
+          git commit -m 'Sentrix Android 2.2.4 safe-area and launch evidence' || { echo "FAIL: the evidence was not committed, so this run saved nothing and the step would otherwise have gone green"; exit 1; }
+          git push -f origin sentrix-android-224-evidence || { echo "FAIL: the evidence commit was made but never pushed, so the record exists only on this runner"; exit 1; }
