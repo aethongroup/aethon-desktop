@@ -908,3 +908,9 @@ mt-MT, pl-PL, so-SO; Undo in fy-NL, yi: it returned "Folderovi", "Ang", "Folder 
 Mechanical substitution is not an alternative to that fill: replacing an inflected name form with the Latin
 one leaves the sentence without its case marker, which is a worse string than the one being repaired. The
 sweep now reports 0 lost names and 12 recased values, and the recased 12 are typography, counted apart.
+
+**Two filled values are known imperfect and are backlog, not corrections.** 2026-12-12, the update-string fill.
+ru-RU "Не смогла проверить обновления." carries a feminine agreement, and tr-TR "Güncellemeleri kontrol
+edemiyordum." is past continuous where a UI says "edilemedi". Both were kept rather than guessed at a second
+time, on the rule that a slightly wrong sentence in a language nobody on the team reads is better than a
+confident one - and both want a native eye when the backlog is worked.
