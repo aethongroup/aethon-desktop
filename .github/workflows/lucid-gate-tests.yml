@@ -21,6 +21,7 @@ on:
       - 'lucid-web/i18n-src.json'
       - 'lucid-desk-src/main.js'
       - 'tools/release/upd-third-state-gate.mjs'
+      - 'tools/release/lucid-update-card-test.mjs'
       - 'tools/release/ota-words-gate.mjs'
       - 'tools/release/publish-wait.sh'
       - '.github/workflows/lucid-gate-tests.yml'
@@ -70,6 +71,14 @@ jobs:
           node tools/release/ota-words-gate.mjs .
       - name: The update card's three shapes, in a real page at phone width
         run: node tests/lucid-upd-card.mjs .
+      # tests/lucid-upd-card.mjs proves the card's shapes. This proves the handoff, which is the half
+      # that was silent: a state the shell pushes, a bridge read that rejects, a page with no bridge at
+      # all, and a card taken out of the document by a rebuild 500ms after it painted. Against the page
+      # in payload v896 four of its five cases fail and the fifth reports "no visible card" - the page
+      # that shipped loses a painted offer and never puts it back. It reads window.__lucidOtaLog, so a
+      # run that finds no offer also prints which of the three it was.
+      - name: The update offer survives the handoff, and the page says what it received
+        run: node tools/release/lucid-update-card-test.mjs
       # The publish wait's own bound: 90 checks inside a 40-minute job is a wait that gets cut off
       # before it can print why. The self-test drives the deadline arithmetic, including the case that
       # must expire, because a bound that never expires is the same defect as a check that cannot fail.
