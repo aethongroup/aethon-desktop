@@ -27,6 +27,11 @@ on:
       - 'forge-site/i18n/**'
       - '.github/workflows/lucid-served-i18n.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
 concurrency:
   # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or

@@ -26,7 +26,11 @@ permissions:
   # ran at all. Without actions: read that call answers 403, the answer reads as "unknown", and the wait
   # goes on for twenty minutes for a release that cannot come - which is exactly what run 48512556354
   # did while its android job was already red. A permission the row depends on is part of the row.
-  actions: read
+  # actions: write, not read: the feed dispatch at the end of this workflow is `gh workflow run` with
+  # GITHUB_TOKEN, and a dispatch needs write on actions. With read, the call answers 403 and the step
+  # swallows it - which is why this was read until 2026-12-12, when the repository default stopped
+  # covering it.
+  actions: write
 
 on:
   workflow_dispatch:

@@ -1670,6 +1670,27 @@ jobs:
       - name: The document's own row answers, and a row it lacks is could-not-run
         run: bash tools/release/latest-version.sh --self-test
 
+  workflow-permissions:
+    name: Every workflow declares the token permissions it needs
+    # The repository default was `write` until 2026-12-12, so every workflow ran with a token that could
+    # push whether or not it needed to, including the ones a pull request or a third-party action can
+    # trigger. With the default now read, a workflow that needs more has to say so; this is what keeps
+    # that true, and it fails on write-all because a scope list that grants everything is the default in
+    # disguise.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: A workflow with no block is red, a narrow block passes, write-all is red
+        if: always()
+        run: python3 tools/ci/lint-workflow-permissions.py --self-test
+      - name: Every workflow declares its permissions, and none of them is write-all
+        run: python3 tools/ci/lint-workflow-permissions.py
+
   generated-files:
     name: A generated file matches the sources it is generated from
     # Two failures on 2026-12-12 that passed every check the fleet had: a lane put its work into

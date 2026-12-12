@@ -105,6 +105,8 @@ rule "release-guard self-test" bash tools/release/release-exists.sh --self-test
 rule "release-notes self-test" bash gate-common/release-notes.sh --self-test
 rule "latest-version self-test" bash tools/release/latest-version.sh --self-test
 rule "generated-files self-test" python3 tools/ci/generated-files.py --self-test
+rule "workflow-permissions self-test" python3 tools/ci/lint-workflow-permissions.py --self-test
+rule "workflow-permissions" python3 tools/ci/lint-workflow-permissions.py
 rule "generated-files" python3 tools/ci/generated-files.py
 rule "stamp-scan self-test" node tools/release/stamp-scan.mjs --self-test
 rule "ensure-release self-test" bash tools/release/ensure-release.sh --self-test

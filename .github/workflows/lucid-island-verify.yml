@@ -27,6 +27,11 @@ on:
       - 'lucid-island/**'
       - '.github/workflows/lucid-island-verify.yml'
 
+
+permissions:
+  # Read-only, declared rather than inherited: with the repository default set to read, a workflow that
+  # needs more says so, and one that says nothing cannot be distinguished from one that meant to write.
+  contents: read
 jobs:
   verify:
     runs-on: windows-latest

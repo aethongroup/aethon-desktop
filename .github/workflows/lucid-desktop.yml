@@ -49,6 +49,9 @@ on:
           - guard
 
 permissions:
+  # actions: write because this file dispatches the android leg with `gh workflow run` and
+  # GITHUB_TOKEN; contents: write because a caller must hold every permission its callee needs.
+  actions: write
   # contents: write because this file now calls lucid-build-android.yml, and a workflow that calls a
   # reusable workflow must itself hold every permission the callee needs. With contents: read here,
   # GitHub refused the whole run at startup: "No jobs were run", 2.0 seconds, and nothing in the log.
