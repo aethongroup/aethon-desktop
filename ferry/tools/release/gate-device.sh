@@ -30,8 +30,15 @@ OFF_MB=${OFF_MB:-8}
 
 mkdir -p "$EV"
 FAIL=0
+UNMEASURED=0
+UNMEASURED_WHY=""
 say() { echo "=== $*"; }
 bad() { echo "FAIL: $*"; FAIL=1; }
+# The verdict has three states and they are not the same thing: 0 pass, 1 the product failed, 3 the
+# instrument could not measure. A stalled renderer is the third. Without this the gate turned a frozen
+# emulator into a red about FERRY, and a red that is sometimes not about the product teaches everyone -
+# the person it is reported to included - to ignore red.
+unmeasured() { echo "NOT MEASURED: $*"; UNMEASURED=1; UNMEASURED_WHY="${UNMEASURED_WHY:-} $*"; }
 
 shot() { # shot <name> -> $EV/<name>.png on the host
   adb shell screencap -p /sdcard/"$1".png >/dev/null 2>&1 || { bad "screencap $1"; return; }
@@ -510,8 +517,7 @@ shot folder-picker-open
 sleep 8
 shot folder-picker-open-2
 if cmp -s "$EV/folder-picker-open.png" "$EV/folder-picker-open-2.png"; then
-  echo "NOT MEASURED: the display did not change in eight seconds with the picker in front."
-  echo "That is a stalled emulator surface, not a picker that ignored a press: BACK does nothing either."
+  unmeasured "the display did not change in eight seconds with the system picker in front, so the folder picker was not measured"
   printf '%s\n' "NOT MEASURED - the emulator display stopped updating with the system picker in front" > "$EV/folder-verdict.txt"
   # A freeze with a cause named is a fix; a freeze with no cause is a flake everyone learns to
   # re-roll. So ask the emulator itself why while it is still in that state.
@@ -579,6 +585,10 @@ else
       echo "--- cpu load"
       adb shell cat /proc/loadavg 2>&1
     } > "$EV/folder-stuck-cause.txt" 2>&1 || true
+  # Everything below this point would be measured against a frozen screen. The run ends here with 3:
+  # the sections after it are not run rather than reported as failures they cannot have caused.
+  echo "the rest of this run cannot be measured on a stalled surface; ending as NOT MEASURED"
+  exit 3
     head -30 "$EV/folder-stuck-cause.txt"
   }
   if tap_text "download" 6; then
@@ -893,6 +903,14 @@ adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResume
 shot final
 
 say "verdict"
-if [ "$FAIL" = "0" ]; then echo "PASS every device check"; else echo "FAIL one or more device checks"; fi
-grep -q "page finished" "$EV/logcat-ferry.txt" || bad "no 'page finished' in the log"
-exit "$FAIL"
+if [ "$FAIL" != "0" ]; then
+  echo "FAIL one or more device checks"
+  exit 1
+fi
+if [ "$UNMEASURED" != "0" ]; then
+  echo "NOT MEASURED:${UNMEASURED_WHY}"
+  exit 3
+fi
+grep -q "page finished" "$EV/logcat-ferry.txt" || { bad "no 'page finished' in the log"; echo "FAIL one or more device checks"; exit 1; }
+echo "PASS every device check"
+exit 0
