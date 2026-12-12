@@ -646,6 +646,23 @@ jobs:
                   echo "this draft carries $GOT from an earlier attempt and nothing was ever published under $TAG;"
                   echo "replacing it with this run's $WANT (no person and no app could have those bytes)"
                   gh release delete-asset "$TAG" "$(basename "$EXIST")" --repo ${{ github.repository }} --yes
+                  # The tag goes with it, under the same three conditions and for the same reason. A draft
+                  # release does not create its ref until it is published, so an earlier attempt's
+                  # tag-exact.sh made one at THAT attempt's commit; this run's tag-exact.sh then finds a ref
+                  # it will not move (correctly - a tag that moves is a tag nobody can trust) and exits 3
+                  # with "could not be created", which reads as a token problem and is not one. Run
+                  # 48940745496 stopped exactly there after replacing its asset, leaving a draft with no
+                  # APK and a tag naming a commit nobody has. The ref names an unpublished draft's earlier
+                  # attempt, so removing it takes nothing from anyone: no app downloaded those bytes and
+                  # the release was never public.
+                  OLDREF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+                  if [ -n "$OLDREF" ] && [ "$OLDREF" != "$GITHUB_SHA" ]; then
+                    echo "the tag names $OLDREF from the earlier attempt and this build is $GITHUB_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
+                    gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
+                      || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $GITHUB_SHA. Nothing was uploaded."; exit 1; }
+                  elif [ -n "$OLDREF" ]; then
+                    echo "the tag already names this build's commit ($OLDREF); leaving it"
+                  fi
                 else
                   echo "FAIL: $TAG already carries an APK with different bytes."
                   echo "      on the release: $GOT"
