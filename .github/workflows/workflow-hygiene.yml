@@ -1630,6 +1630,29 @@ jobs:
       - name: No release is created from a guard that cannot tell absent from unreadable
         run: python3 tools/ci/lint-release-guard.py
 
+  release-stamp:
+    name: The stamp reader measures the page, and names the file it read
+    # ORION 0.5.4's linux and mac legs failed with "carries more than one build stamp: ... f74c6e0ac03b"
+    # while the packaged page carried exactly one: the reader grepped the whole app.asar, so a doc line
+    # showing the pattern with a literal placeholder counted as a second stamp. It was right and it named
+    # nothing, and the person reading the log had to download a dmg to learn which file it meant.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The page is the subject, and a stamp outside it is named rather than counted
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
+        run: node tools/release/stamp-scan.mjs --self-test
+      - name: The reader still refuses two stamps in the page, and names the file each came from
+        if: always()
+        run: bash gate-common/release-notes.sh --self-test
+
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
     # The property no diff can trigger: on 2026-12-11 the hygiene workflow split in two and two readers

@@ -106,11 +106,37 @@ stamp_of() (
   fi
   # Same reason as sitehits: no match is "this file carries no build stamp", which the case below says in
   # words, and not a grep status deciding the sentence.
-  out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+  # The subject of this read is the packaged page, and every value comes back with the file it came from.
+  # Grepping the whole archive measured the docs and node_modules as well as the page: ORION 0.5.4's
+  # linux and mac legs failed with "carries more than one build stamp: ... f74c6e0ac03b" while the page
+  # carried exactly one, the other being a doc line that shows the pattern with a literal placeholder in
+  # it. And a bare value names nothing, so the person reading the log had to download the dmg to learn
+  # which file it was in. tools/release/stamp-scan.mjs walks the asar's own table and prints a path with
+  # every match; a stamp outside the page is reported and not counted, and two stamps in the page are
+  # still a failure.
+  scanner="$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/stamp-scan.mjs"
+  if command -v node >/dev/null 2>&1 && [ -f "$scanner" ]; then
+    scan=$(node "$scanner" "$asar" 2>&1) || { echo "COULD-NOT-RUN: the stamp scanner failed on $file, so its page was not read: $(printf '%s' "$scan" | tail -2 | tr '\n' ' ')" >&2; return 1; }
+    # The scanner's own notes (no table, no page) are the reason a file cannot be named, and they stay.
+    printf '%s\n' "$scan" | grep -v '^stamp	' | grep -v '^outside	' | grep . >&2 || true
+    out=$(printf '%s\n' "$scan" | sed -n 's/^stamp	//p' | sed 's/	.*//' | sort -u)
+    where=$(printf '%s\n' "$scan" | sed -n 's/^stamp	//p' | sort -u)
+    printf '%s\n' "$scan" | sed -n 's/^outside	//p' | while IFS='	' read -r v p; do
+      echo "note: $p carries $v, which is not the page and is not counted" >&2
+    done
+  else
+    echo "note: node or $scanner is missing on this runner, so the whole archive was scanned and no file can be named" >&2
+    out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+    where=$(printf '%s\n' "$out")
+  fi
   case "$(printf '%s\n' "$out" | grep -c . || true)" in
     1) printf '%s\n' "$out" ;;
     0) echo "no build stamp inside $file's page" >&2; return 1 ;;
-    *) echo "$file carries more than one build stamp:" >&2; printf '%s\n' "$out" >&2; return 1 ;;
+    *)
+      echo "$file carries more than one build stamp in its page:" >&2
+      printf '%s\n' "$where" | while IFS='	' read -r v p; do echo "  $v  ($p)" >&2; done
+      return 1
+      ;;
   esac
 )
 
@@ -426,6 +452,7 @@ if [ "${1:-}" = "--self-test" ]; then
     ( cd "$st/$name" && ar rc pkg.deb debian-binary data.tar.gz ) || return 1
     printf '%s' "$st/$name/pkg.deb"
   }
+  scanner="$(dirname "$0")/../tools/release/stamp-scan.mjs"
   printf 'not an archive\n' > "$st/plain.txt"
   mkdeb noasar - >/dev/null
   mkdeb nostamp 'nothing to see here' >/dev/null
@@ -449,8 +476,30 @@ if [ "${1:-}" = "--self-test" ]; then
   # like a package whose stamp could not be read.
   stamp_run stamp-host-present "$st/good/pkg.deb" 0 'sitehits=1' 'eon.example'
   stamp_run stamp-host-absent-is-zero "$st/good/pkg.deb" 0 'sitehits=0' 'other.example'
+  # And the same reader against a real asar, which is the only shape that has files to name. A text blob
+  # wearing the name app.asar cannot show whether the page is the subject or whether a doc line is being
+  # counted, and that is the bug this was built for.
+  mkdebas() { # <name> <asar spec...> ; each spec is PATH=CONTENT for tools/release/stamp-scan.mjs
+    local name=$1; shift
+    mkdir -p "$st/$name/root/opt/app"
+    node "$scanner" --make-asar "$st/$name/root/opt/app/app.asar" "$@" || return 1
+    ( cd "$st/$name/root" && tar czf ../data.tar.gz opt ) || return 1
+    printf '2.0\n' > "$st/$name/debian-binary"
+    ( cd "$st/$name" && ar rc pkg.deb debian-binary data.tar.gz ) || return 1
+    printf '%s' "$st/$name/pkg.deb"
+  }
+  if command -v node >/dev/null 2>&1 && [ -f "$scanner" ]; then
+    mkdebas asar-page-one 'renderer/index.html=<meta name="build" content="f74c6e0ac03b">' \
+      'docs/BUILD-NOTES.md=a page carries <meta name="build" content="...">' >/dev/null
+    mkdebas asar-page-two 'renderer/index.html=<meta name="build" content="v1"><meta name="build" content="v2">' >/dev/null
+    stamp_run stamp-page-one-stamp-doc-placeholder "$st/asar-page-one/pkg.deb" 0 'f74c6e0ac03b'
+    stamp_run stamp-doc-placeholder-is-named "$st/asar-page-one/pkg.deb" 0 'docs/BUILD-NOTES.md carries ...'
+    stamp_run stamp-page-two-stamps-names-the-file "$st/asar-page-two/pkg.deb" 1 'renderer/index.html'
+  else
+    echo "SKIP self-test: no node on this machine, so the real-asar stamp fixtures did not run"
+  fi
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
+  echo "SELF-TEST PASS: $n cases - the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, reads a real asar and takes the page as its subject (a placeholder in a doc is named and not counted, two stamps in the page still fail and name the file), and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 
