@@ -176,7 +176,19 @@ sleep 5
 # Whether the tap opened a reading screen is asked, not assumed. Run 48786231458 printed
 # {"opened":true,"by":"tap"} from a literal in this file - a pass this script granted itself - and the
 # screen it never looked at was the index. So: is the app still running, and what is on it now.
+# Two reads a second apart, because one is a sample and not a measurement. The app is a WebView that
+# can be mid-reload, and a process being replaced answers "nothing" for a moment that says nothing
+# about the app; a verdict built on that single sample is a coin toss dressed as a measurement. This
+# is the defect ORION's gate carried until 12 Dec, where one empty pidof read was reported as a dead
+# app. When the two reads disagree, the transition itself is printed and neither read is used: that
+# is a could-not-measure (exit 3), not a pass and not a failure.
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+sleep 1
+PID_AGAIN=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ "$PID" != "$PID_AGAIN" ]; then
+  echo "COULD-NOT-RUN: the app's process changed between two reads a second apart - pidof said '${PID:-nothing}', then '${PID_AGAIN:-nothing}'. The reading screen was not measured, and nothing here is a verdict about the app."
+  exit 3
+fi
 if [ -z "$PID" ]; then
   echo "--- the app's process is gone after the tap; what the system said about it:"
   adb logcat -d -v brief 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime|am_kill|lowmemorykiller|Process com.aethon.nur" | tail -40 || true
