@@ -34,14 +34,16 @@ const METADATA = /^\/(version|sha256|latest)\//;
    download manager and their resume all stay on our own name - the reason this route exists at all is
    that a github.com link is not one he accepts. The bytes still come from GitHub's asset host behind
    this Worker; only the address he sees is ours, and that is stated on the page that links here. */
+const ISO_TAG = 'orion-v0.9.0-b158';
 const ISO_PARTS = {
-  '1': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001',
-  '2': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002',
+  'part-1': 'orion-os-0.9-amd64.iso.7z.001',
+  'part-2': 'orion-os-0.9-amd64.iso.7z.002',
 };
-const ISO_PART = /^\/dl\/orion-iso\/([12])\/?$/;
+const ISO_PART = /^\/dl\/orion-iso\/(part-[12])\/?$/;
 
 async function serveIsoPart(request, part) {
-  const target = ISO_PARTS[part];
+  const name = ISO_PARTS[part];
+  const target = `https://github.com/aethongroup/orion-os/releases/download/${ISO_TAG}/${name}`;
   const range = request.headers.get('range');
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
   const asset = await fetch(target, { method, redirect: 'follow', headers: range ? { range } : {} });
@@ -57,7 +59,7 @@ async function serveIsoPart(request, part) {
   const cr = asset.headers.get('content-range');
   if (cr) h.set('content-range', cr);
   h.set('accept-ranges', 'bytes');
-  h.set('content-disposition', `attachment; filename="orion-os-0.9-amd64.iso.7z.00${part}"`);
+  h.set('content-disposition', `attachment; filename="${name}"`);
   h.set('cache-control', 'no-store');
   return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers: h });
 }

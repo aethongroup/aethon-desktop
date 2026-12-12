@@ -82,4 +82,42 @@ ok(r.status === 302 && r.headers.get('location').endsWith('/version/lucid/window
 r = await call('/');
 ok(assetsCalled === 1 && r.status === 200, 'everything else is the static site');
 
+/* The ORION ISO. It is not a product row in the feed - it is one release with two parts - so it has
+ * its own route, and the reason the route exists is the one thing this block has to prove: the address
+ * a person taps and the address their download manager keeps is datum-dl.pages.dev, never github.com.
+ * The bytes are 1.4 GB each, so the range checks are the half that matters: a resumed part must resume. */
+calls.length = 0;
+const PART1 = 'orion-os-0.9-amd64.iso.7z.001', PART2 = 'orion-os-0.9-amd64.iso.7z.002';
+assetReply = () => new Response('ISOBYTES', { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-length': '8' } });
+r = await call('/dl/orion-iso/part-1');
+ok(r.status === 200, 'the first ISO part answers 200 from our own host');
+ok(r.headers.get('content-length') === '8', 'the first part carries the length the asset reported');
+ok(r.headers.get('content-disposition') === `attachment; filename="${PART1}"`, 'the first part saves under the name the release publishes');
+ok(r.headers.get('accept-ranges') === 'bytes', 'the first part advertises ranges');
+ok(!JSON.stringify([...r.headers]).includes('github'), 'no header on the first part names GitHub');
+ok(calls.some((c) => c.url.endsWith('/orion-v0.9.0-b158/' + PART1)), 'the first part was fetched from the release it names, server-side');
+
+calls.length = 0;
+assetReply = () => new Response('PART', { status: 206, headers: { 'content-type': 'application/octet-stream', 'content-length': '4', 'content-range': 'bytes 1408237564-1408237567/1408237568' } });
+r = await call('/dl/orion-iso/part-1', { headers: { range: 'bytes=1408237564-1408237567' } });
+ok(r.status === 206, 'a range on the first part keeps its 206');
+ok(r.headers.get('content-range') === 'bytes 1408237564-1408237567/1408237568', 'the range answer carries the asset total, so a resumer knows where it is');
+ok(calls.find((c) => c.url.endsWith(PART1)).headers.range === 'bytes=1408237564-1408237567', 'the range header reaches the release asset');
+
+calls.length = 0;
+assetReply = () => new Response('ISOBYTES', { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-length': '8' } });
+r = await call('/dl/orion-iso/part-2');
+ok(r.status === 200, 'the second ISO part answers 200 too');
+ok(r.headers.get('content-disposition') === `attachment; filename="${PART2}"`, 'the second part saves under its own name');
+ok(calls.some((c) => c.url.endsWith(PART2)), 'the second part is fetched from the second asset, not the first');
+
+assetReply = () => new Response('ISOBYTES', { status: 200, headers: { 'content-length': '8' } });
+r = await call('/dl/orion-iso/part-1', { method: 'HEAD' });
+ok(r.status === 200 && r.body === null, 'HEAD on a part answers headers with no body, which is what a download manager asks first');
+
+assetReply = () => new Response('nope', { status: 404 });
+r = await call('/dl/orion-iso/part-2');
+ok(r.status === 502, 'a part the release will not serve is reported as unreadable, not passed off as the file');
+ok((await r.text()).includes('part-2'), 'and the report names which part failed');
+
 console.log(`\n${n} checks passed`);
