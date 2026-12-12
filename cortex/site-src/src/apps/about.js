@@ -22,7 +22,7 @@ const PHASES = [
 // uses logical properties so it mirrors with the page direction in Arabic and Hebrew.
 const UPD = {state: 'idle', version: '', pct: 0, note: ''};
 
-function updMarkup() {
+export function updMarkup() {
   if (!(window.aethonDesktop && window.aethonDesktop.updateCheck)) return '';
   return `
       <h2>${t('Updates')}</h2>
@@ -33,7 +33,7 @@ function updMarkup() {
       </div>`;
 }
 
-async function wireUpdates(body) {
+export async function wireUpdates(body) {
   const bridge = window.aethonDesktop;
   if (!bridge || !bridge.updateCheck) return;
   const line = body.querySelector('#upd-line');

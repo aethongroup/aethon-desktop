@@ -18,16 +18,13 @@ export function seedDemoNotifs() {
 // and only when the browser has never been asked - asking again after a denial is what makes people
 // block it for good, and a blocked permission is the one case that earns a line pointing at App info.
 let notifAsked = false;
-export function notify({ icon = '🔔', titleKey, bodyKey, bodyText, app = 'CORTEX' }) {
+export function notify({ icon = '🔔', titleKey, bodyKey, app = 'CORTEX' }) {
   if (!notifAsked && typeof Notification !== 'undefined' && Notification.permission === 'default') {
     notifAsked = true;
     try { ensurePerm('notif'); } catch (e) {}
   }
   const n = store.get('notifs', []);
-  // bodyText carries a line that is already composed (a version number, a count). The keys are still
-  // translated at render time; this is for the case where the words cannot be a key because they carry a
-  // value the app only knows at the moment it raises the notification.
-  n.unshift({ id: 'n' + Date.now().toString(36), time: Date.now(), icon, titleKey, bodyKey, bodyText, app, read: false });
+  n.unshift({ id: 'n' + Date.now().toString(36), time: Date.now(), icon, titleKey, bodyKey, app, read: false });
   store.set('notifs', n.slice(0, 50));
   updateDot();
 }
@@ -67,7 +64,7 @@ function fill(panel) {
       ${n.length ? `<button class="ghost small" id="np-clear">${t('Clear all')}</button>` : ''}</div>
     ${n.map(x => `<div class="np-item">
       <span class="np-icon">${glyph(x.icon) || x.icon}</span>
-      <div><b>${t(x.titleKey)}</b><p>${x.bodyText != null ? x.bodyText : t(x.bodyKey)}</p><span class="np-time">${ago(x.time)}</span></div>
+      <div><b>${t(x.titleKey)}</b><p>${t(x.bodyKey)}</p><span class="np-time">${ago(x.time)}</span></div>
     </div>`).join('') || `<div class="np-item">${t('No notifications.')}</div>`}
   </div>`;
   const clear = panel.querySelector('#np-clear');
