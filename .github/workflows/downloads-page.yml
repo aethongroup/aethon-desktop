@@ -610,13 +610,13 @@ jobs:
           fi
           code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/aethongroup/datumhq/dispatches" \
-            -d '{"event_type":"release-published","client_payload":{"from":"downloads-page","run":"'$GITHUB_RUN_ID'"}}')
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pins-follow-releases.yml/dispatches" \
+            -d '{"ref":"main"}')
           if [ "$code" != "204" ]; then
             echo "FAIL: the pin move was not asked for: HTTP $code $(head -c 200 /tmp/dispatch.json)"
             exit 1
           fi
-          echo "asked datumhq to move the pins (HTTP 204 from repository_dispatch)"
+          echo "asked the pin move to run (HTTP 204 from workflow_dispatch)"
       - name: The mirror answers /version and /sha256 from the Worker
         if: ${{ steps.newer.outputs.deployed == 'yes' }}
         shell: bash

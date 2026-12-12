@@ -1,0 +1,70 @@
+name: Pins follow the releases
+# A release publishes, and the pin for its rows moves with it, without a person.
+#
+# Three times on 2026-12-12 a hand pin stood between a release and a green chain: the site job stops on
+# "version drift: N pin(s) behind a newer release" and waits for somebody to run --update and push. That
+# is a person doing by hand what the release already knew.
+#
+# This workflow lives here rather than in datumhq because datumhq's Actions cannot start - its first
+# attempt at this failed with no steps and the annotation "The job was not started because recent account
+# payments have failed or your spending limit needs to be increased". Billing is not this lane's to
+# touch, and a workflow that cannot start reports as a failure on every release. So the runner is here,
+# the file it writes is datumhq's, and the gate is the same script: check-versions.mjs, run against the
+# datumhq checkout, which is also what the site job runs.
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [release-published]
+permissions:
+  contents: read
+concurrency:
+  # One pin move at a time: two releases can publish seconds apart and the second must see the first's
+  # commit rather than overwrite it. cancel-in-progress false so a running move is never killed.
+  group: pins-follow-releases
+  cancel-in-progress: false
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the site whose pins move
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: datumhq
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Move the pins that moved
+        working-directory: datumhq
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so the release routes cannot be resolved and no pin can be moved. Nothing was measured."
+            exit 3
+          fi
+          node tools/check-versions.mjs --update
+      - name: Commit what moved, and say what did not
+        working-directory: datumhq
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- install/versions.json; then
+            echo "no pin moved: every row already names the release its route serves"
+            exit 0
+          fi
+          git config user.name "AETHON CI"
+          git config user.email "ci@aethongroup.local"
+          git add install/versions.json tools/pins-at.json
+          # The diff is the record: --update writes only the tags that moved, so print the change rather
+          # than a summary of it.
+          git diff --cached --unified=0 -- install/versions.json | grep -E '^[+-] ' | head -40 || true
+          git commit -q -m "pins: follow the releases that published
+
+          Moved by aethon-desktop .github/workflows/pins-follow-releases.yml, which runs when a release
+          publishes and on demand. Only the rows whose route serves a newer tag are touched;
+          check-versions.mjs remains the gate a hand pin has to pass."
+          git push origin HEAD:main
