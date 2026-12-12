@@ -331,8 +331,54 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          # The deploy's own output is the only record of what it uploaded and where. `| tail -5`
+          # threw it away, so a deploy that published the static site with no Functions could still
+          # report success: the page renders, and every API path answers as the shell page. This is
+          # the same shape the preview branch above already uses - capture the whole output, keep
+          # wrangler's own exit code, and probe the address wrangler printed rather than the
+          # production alias, because the alias has a propagation window and, during an account-wide
+          # outage, tells you nothing about the deployment just made.
+          OUT=/tmp/promote-out.txt
+          set +e
           npx -y wrangler@3 pages deploy /tmp/dist --project-name "$PROJ" --branch main \
-            --commit-hash "$SITE_SHA" --commit-message "deploy $TAG from site $SITE_SHA" 2>&1 | tail -5
+            --commit-hash "$SITE_SHA" --commit-message "deploy $TAG from site $SITE_SHA" 2>&1 | tee "$OUT"
+          RC=${PIPESTATUS[0]}
+          set -e
+          echo "wrangler exit code: $RC"
+          if [ "$RC" -ne 0 ]; then
+            echo "FAIL: wrangler exited $RC, so the deploy did not complete and nothing below is a reading of a deployment"
+            exit "$RC"
+          fi
+          # The line that says the Functions went up with the site. Its absence is the failure that
+          # looks like a healthy deploy: 200s on every page, and no API behind any of them.
+          if grep -q "Uploading Worker bundle" "$OUT"; then UP=present; else UP=ABSENT; fi
+          echo "upload line in wrangler's output: $UP"
+          if [ "$UP" = "ABSENT" ]; then
+            echo "FAIL: wrangler's output carries no 'Uploading Worker bundle' line, so this deploy published the site without its Functions"
+            exit 1
+          fi
+          ADDR=$(grep -oE "https://[A-Za-z0-9]+\."$PROJ"\.pages\.dev" "$OUT" | tail -1 || true)
+          if [ -z "$ADDR" ]; then
+            echo "FAIL: wrangler printed no deployment address, so the deployment it just made cannot be identified or probed"
+            exit 1
+          fi
+          echo "deployment address: $ADDR"
+          S=""; CT=""; BODY=""
+          for i in $(seq 1 12); do
+            S=$(curl -s -o /tmp/dapi -w '%{http_code}' "$ADDR/api/health?cb=$RANDOM" || true)
+            CT=$(curl -s -o /dev/null -w '%{content_type}' "$ADDR/api/health?cb=$RANDOM" || true)
+            BODY=$(head -c 200 /tmp/dapi | tr -d '\n')
+            echo "deployment /api/health (try $i) -> $S ($CT) $BODY"
+            case "$CT" in
+              application/json*) break ;;
+            esac
+            sleep 5
+          done
+          echo "deployment /api/health: status=$S content-type=$CT"
+          case "$CT" in
+            application/json*) echo "PROMOTE OK: $ADDR answers an API path as data (HTTP $S), so the Functions are in this upload" ;;
+            *) echo "FAIL: the deployment at $ADDR answers an API path with '$CT' after 60s, not data - the Functions are not in the upload"; exit 1 ;;
+          esac
 
       - name: The edge serves this build, not a mix
         if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
