@@ -2,7 +2,10 @@
 # The version a site advertises must have a published build behind it.
 #
 # 9 December: lucid-web/version.json and the desk package moved to 1.9.99 while the only published
-# Android release was lucid-android-v1.9.97. version.json is not part of the hashed tree, so the live
+# Android release was lucid-android-v1.9.97. (This line used to say version.json is not part of the hashed
+# tree. Under id_def 3 it is, measured on 12 December: commits differing in lucid-web by version.json alone
+# derive different build ids, v12331d5 and vd13408c. A comment that stopped being true is how the next
+# person builds on a false premise.) So the live
 # build vfb7d905 carried both labels and the site advertised a version with no installable build
 # behind it. The bytes were the same under both labels, so nobody was missing an app - the site was
 # simply claiming a release that did not exist.

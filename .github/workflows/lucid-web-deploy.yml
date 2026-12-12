@@ -81,6 +81,9 @@ jobs:
           fetch-depth: 0
       - id: decide
         name: Does this push change anything the site serves
+        # GH_TOKEN because the label-only branch asks version-has-release.sh, which reads the release list.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           yes() { echo "deploy=yes" >> "$GITHUB_OUTPUT"; echo "reason=$1" >> "$GITHUB_OUTPUT"; echo "DEPLOY: $1"; }
@@ -105,7 +108,28 @@ jobs:
             # release, and a push that never touched the site at all.
             SERVED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | sed '/^$/d' || true)
             if [ -n "$SERVED" ] && [ "$SERVED" = "lucid-web/version.json" ]; then
-              no "only the version label moved (lucid-web/version.json); nothing else the site serves changed, so the label lands with the release rather than advertising a build nobody has"
+              # A label-only push deploys when something published already sits behind the label. That is
+              # the property version-has-release.sh enforces, and it is the same check the deploy job runs
+              # before it uploads - so asking it here cannot let through a label the deploy would refuse,
+              # and not asking it is what stalled the 1.10.19 cut: the payload was published, the label
+              # named it, and this job skipped the deploy that would have made the site serve it, so no
+              # leg could build (the legs compare the payload's build to the live site by identity).
+              # Measured on the live repo when this was written: 1.10.19 exits 0 ("payload yes, android
+              # no, windows no") and 9.9.9 exits 1 with nothing behind it.
+              V=$(git show "${{ github.sha }}:lucid-web/version.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+              if [ -z "$V" ]; then
+                no "only the version label moved and no version could be read out of this tree's version.json, so nothing was compared and this does not deploy"
+                exit 0
+              fi
+              set +e
+              OUT=$(bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}" 2>&1); VRC=$?
+              set -e
+              printf '%s\n' "$OUT"
+              case "$VRC" in
+                0) yes "only the version label moved, and $V already has a published payload behind it, so the site may advertise it - the APK and the desktop release follow from that payload" ;;
+                3) no "only the version label moved, and whether $V has anything published behind it could not be read, so this does not deploy a label nothing measured" ;;
+                *) no "only the version label moved, and $V has nothing published behind it yet; the label lands with its release rather than advertising a build nobody has" ;;
+              esac
             else
               no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
             fi
@@ -227,7 +251,9 @@ jobs:
       - name: The version this site advertises has a published build behind it
         # On 9 December version.json and the desk package moved to 1.9.99 while the only published
         # Android release was lucid-android-v1.9.97, so the site advertised a version with no installable
-        # build behind it. version.json is not part of the hashed tree, so one build id carried both
+        # build behind it. (The old note here said version.json is not part of the hashed tree. Under
+        # id_def 3 it IS: on 12 December the live commit f9e4127f and the next one differed in lucid-web
+        # by version.json alone and derived v12331d5 and vd13408c.) So one build id carried both
         # labels and nothing in the deploy noticed. A label may lag the app - old is visible. It may not
         # run ahead, because that is a claim about a release nobody can install. The check is a script
         # with its own self-test (tools/release/version-has-release.sh --selftest) so it can be seen to
