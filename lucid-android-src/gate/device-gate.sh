@@ -226,6 +226,11 @@ focus_composer() {
   # "180 703" for the 360 leg with nothing to say whether those were the same kind of number. They were -
   # both device pixels, because the 360 leg sets density 160 so dpr is 1 - but the reader had to derive
   # that from two other lines. Now the line says it.
+  # The frame BEFORE the first tap. On run 48925940008 the recorded composer centre at 411 CSS px landed on
+  # the Privacy link under the bar and opened Chrome, so the frame saved afterwards showed a browser welcome
+  # page and proved nothing about where the composer was. Evidence has to be taken before the thing that
+  # changes the screen.
+  adb_t exec-out screencap -p > "$OUT/05-composer-before-tap-${CSSW}.png" 2>/dev/null
   note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
   adb_t shell input tap $xy
   sleep 2
@@ -237,6 +242,14 @@ focus_composer() {
   local cx cy off
   read -r cx cy <<< "$xy"
   for off in -20 20 -40 40 -60 60 -80 80; do
+    # A sweep is a set of blind taps, and blind taps leave the app: on run 48925940008 one of them landed on
+    # the Privacy link under the composer and opened Chrome, so the frame saved as evidence showed a browser
+    # welcome page and every later offset measured the browser instead of LUCID. So each offset re-checks that
+    # the app is in front before tapping, and the sweep stops the moment it is not.
+    if ! assert_ours "before the ${off}px offset tap"; then
+      fail "the app left the front during the composer sweep (offset ${off}px); the frame saved as 05-composer-no-focus-${CSSW}.png is from after that, and a tap on the Privacy link under the composer is what leaves it"
+      return 1
+    fi
     adb_t shell input tap $cx $((cy + off)); sleep 1
     if [ "$(ime_shown)" = "mInputShown=true" ]; then
       note "the composer is ${off} device px from where composer-rect.json records it at ${CSSW} CSS px: the recorded centre ${xy} does not focus it, $cx $((cy + off)) does. Re-measure it with the QA probe and update composer-rect.json."
