@@ -100,7 +100,10 @@ _liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
 # "carries no commit" - a refusal about the reader, not about the site - so it reads both, newest name first.
 _livec="$(printf '%s' "$_livevj" | jq -r '.source_commit // .commit // empty' 2>/dev/null || true)"
 if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
-  echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
+  # The site not answering is not a refusal about this tree: nothing was compared, so nobody knows whether
+  # $B moves the site forward. Exit 3 says that; exit 1 is kept for a site that answered and disagreed.
+  echo "cannot compare: the live /version.json did not answer JSON, so there is no published build to hold $B against and this deploy was not judged"
+  exit 3
 fi
 if [ "$_liveb" = "$B" ]; then
   # The build id is a hash of the web tree, and version.json is excluded from it. So a version bump on

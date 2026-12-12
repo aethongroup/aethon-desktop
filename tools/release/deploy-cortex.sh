@@ -84,7 +84,16 @@ while :; do
   [ -n "$HOSTW" ] || HOSTW=none
   [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && break
   tries=$((tries + 1))
-  [ "$tries" -lt 12 ] || fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+  if [ "$tries" -ge 12 ]; then
+    # Two different facts used to leave here as one failure. "unreadable" means the host never answered, so
+    # nobody knows what it serves and a reader should look again; anything else means it answered and the
+    # answer was another build, which is a deploy that landed wrong. Exit 3 and exit 1 say which.
+    if [ "$HOSTV" = "unreadable" ]; then
+      echo "cannot compare: after $((tries * 5))s the host never answered $BASE/version.json, so what it serves is unknown (sw.js said $HOSTW)"
+      exit 3
+    fi
+    fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+  fi
   echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW (attempt $tries of 12)"
   sleep 5
 done
