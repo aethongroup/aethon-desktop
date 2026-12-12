@@ -107,33 +107,42 @@ async function proxyMetadata(path, url, request) {
   return new Response(method === 'HEAD' ? null : res.body, { status: 200, headers: h });
 }
 
-/* /versions is an alias for the feed document, and it is answered here rather than from the static
-   tree because the static copy's edge entry was stored under a week-long lifetime. Measured
-   2026-12-12: /versions answered a body generated 08:35:40Z with cf-cache-status HIT and age 12964
-   seconds while /versions.json was current, so every app reading the alias was told EON desktop was
-   1.12.20 and that there was no update. A header in the tree cannot reach an entry that already
-   exists, and a purge is off-limits, so the alias is served from the deployed document instead: one
-   request, no cached copy of its own, and the two addresses carry the same bytes by construction -
-   they cannot disagree, which a second rendering of the same facts could.
-   A 302 would leave a client that does not follow redirects with nothing, so the body is served. */
-async function serveVersionsAlias(request, env) {
+/* /versions and /build are aliases for the documents they name, and they are answered here rather
+   than from the static tree because of two things measured on 2026-12-12.
+
+   The static copy could not be corrected: /versions answered a body generated 08:35:40Z with
+   cf-cache-status HIT and age 12964 seconds while /versions.json was current, because its edge entry
+   was stored under the week-long lifetime that preceded the sixty-second one. A header in the tree
+   cannot reach an entry that already exists, and a purge is off-limits, so every app reading the alias
+   was told EON desktop was 1.12.20 and that there was no update. And a Pages Worker bypasses
+   _redirects entirely - env.ASSETS.fetch serves the asset and applies no rules - so the rules that
+   named these aliases had never fired: /build answered 404 on a fresh deployment while its cached
+   alias answered something older.
+
+   This handler reads the CURRENT document on every request and stores nothing, so the "two copies can
+   drift" objection does not apply here: there is one document and two addresses, and the second is
+   read at request time. A 302 would be smaller, and a 302 is only safe when every client follows it -
+   the one client we cannot inspect is an older installed build doing a raw GET, and for that client a
+   redirect is the exact failure this fixes: it reads nothing, concludes there is no update, and says
+   so. So the body is served, with the same sixty-second lifetime the document carries. */
+async function serveDocumentAlias(request, env, document) {
   const assetUrl = new URL(request.url);
-  assetUrl.pathname = '/versions.json';
+  assetUrl.pathname = document;
   assetUrl.search = '';
   const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: 'GET' }));
   if (!res.ok) {
-    return new Response(JSON.stringify({ error: 'the feed document could not be read', status: res.status }), {
+    return new Response(JSON.stringify({ error: `the document ${document} could not be read`, status: res.status }), {
       status: 502,
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
     });
   }
   const h = new Headers();
   h.set('content-type', 'application/json; charset=utf-8');
-  /* Sixty seconds, the same lifetime /versions.json carries: an alias may not outlive the document it
-     names, or an update check reads a day-old answer and tells a phone there is nothing to install. */
+  /* An alias may not outlive the document it names, or an update check reads a day-old answer and tells
+     a phone there is nothing to install. */
   h.set('cache-control', 'public, max-age=60');
   h.set('access-control-allow-origin', '*');
-  h.set('x-versions-source', 'versions.json');
+  h.set('x-alias-of', document);
   return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers: h });
 }
 
@@ -256,19 +265,10 @@ export default {
     const rollup = path.match(ROLLUP);
     if (rollup) return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: `${WORKER}/version/${rollup[1]}` } });
 
-    if (path === '/versions' || path === '/versions/') return serveVersionsAlias(request, env);
+    if (path === '/versions' || path === '/versions/') return serveDocumentAlias(request, env, '/versions.json');
+    if (path === '/build' || path === '/build/') return serveDocumentAlias(request, env, '/build.json');
     if (/^\/dl\/(version|sha256)\//.test(path)) return proxyMetadata(path.replace(/^\/dl\//, '/'), url, request);
     if (METADATA.test(path)) return proxyMetadata(path, url, request);
-
-    /* /versions is the versions map, and it has exactly one document: versions.json. It used to be a 200
-       rewrite in _redirects, and a Pages Worker bypasses _redirects entirely - env.ASSETS.fetch serves the
-       asset and applies no rules - so the path answered 404 on a fresh deployment while the alias kept
-       serving a cached 200 from before this Worker existed. That cached copy is what the console read as
-       2.2.24 while the buttons served 2.2.32: measured on 2026-12-12 as cf-cache-status HIT, age 11125,
-       generation 08:35, two hours past its own staleAfter. A redirect names the one document instead of
-       copying it, so there is nothing left to drift. /build is the same shape and had the same 404. */
-    if (path === '/versions' || path === '/versions/') return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: '/versions.json' } });
-    if (path === '/build' || path === '/build/') return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: '/build.json' } });
 
     return env.ASSETS.fetch(request);
   },

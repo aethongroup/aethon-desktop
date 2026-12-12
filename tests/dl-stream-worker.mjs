@@ -122,6 +122,17 @@ ok((await r.text()).includes('2026-12-12T12:16:32.563Z'), 'the body is the deplo
 ok(assetsCalls.length === 1 && assetsCalls[0].endsWith('/versions.json'), 'and it read /versions.json to get it');
 r = await call('/versions', { method: 'HEAD' });
 ok(r.status === 200 && r.body === null, 'HEAD answers the headers with no body');
+/* /build is the same shape as /versions and had the same defect: a rule in _redirects that a Worker
+ * bypasses, so the alias answered 404 on a fresh deployment while its cached copy answered something
+ * older. One rule, one handler, two addresses. */
+assetsReply = () => new Response('{"commit":"abc123","generated":"2026-12-12T12:16:32.563Z"}', { status: 200, headers: { 'content-type': 'application/json' } });
+assetsCalls.length = 0;
+r = await call('/build');
+ok(r.status === 200, '/build answers the build document rather than a 404');
+ok(/json/.test(r.headers.get('content-type') || ''), 'as JSON');
+ok(/max-age=60/.test(r.headers.get('cache-control') || ''), 'with the same sixty-second lifetime');
+ok((await r.text()).includes('abc123'), 'and the body is the deployed build document');
+ok(assetsCalls.length === 1 && assetsCalls[0].endsWith('/build.json'), 'and it read /build.json to get it');
 assetsReply = () => new Response('nope', { status: 404 });
 r = await call('/versions');
 ok(r.status === 502, 'a document that cannot be read is reported as unreadable, not served as an empty feed');
