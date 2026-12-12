@@ -156,6 +156,13 @@ html[data-theme=light] #topbar .sub{color:#a8480a!important}
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc1) 40%,transparent)!important;
 }
 
+/* ---------- the mode rail: same ink as the top bar ----------
+   The rail sets its own colour (--dim) rather than taking the chrome's ink, so on light it stayed grey
+   next to a top bar that is now properly dark. In light it takes the ink token; in dark the app's own
+   dim already sits at 7.8:1 and is left alone. */
+html[data-theme=light] #modeBar button{color:var(--txt)!important}
+html[data-theme=light] #modeBar button.on{color:var(--sg-on)!important}
+
 /* ---------- light: the glow thins out, the hairlines do the work ---------- */
 html[data-theme=light] #app::before{opacity:.85}
 html[data-theme=light] .clip{background:rgba(255,255,255,.66)!important}
