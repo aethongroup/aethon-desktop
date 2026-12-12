@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
-  "bytes": 1290901,
-  "fetched_at": "2026-12-12T17:57:40Z",
-  "fetched_by": "read from the Cloudflare API; these are the bytes deploy run 48985375998 (a206b1230, 2026-12-12T14:26Z) put live and nothing has replaced since. The previous value, 1284478 / acf7b872, was written at 12:39 and the record lane never ran again after the 14:26 deploy, so the record described a build production had already replaced - not a deploy outside the lane",
+  "sha256": "85c33b479b2ed89f97661d786b8a5ef69e78e457a164c434024d27218f898570",
+  "bytes": 1374008,
+  "fetched_at": "2026-12-12T17:58:27Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49006971755; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -118,6 +118,12 @@
    "bytes": 1290901,
    "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
    "note": "corrected from the provider: deploy run 48985375998 succeeded at 14:26 and the record lane did not run after it, so the record lagged one deploy behind. The served script carries none of the aurora change (no look-aurora, no theme cycle, no shortened placeholder), which is how it was told apart from tonight's failed runs."
+  },
+  {
+   "at": "2026-12-12T17:58:27Z",
+   "bytes": 1374008,
+   "sha256": "85c33b479b2ed89f97661d786b8a5ef69e78e457a164c434024d27218f898570",
+   "note": "recorded at upload time by deploy run 49006971755"
   }
  ]
 }
