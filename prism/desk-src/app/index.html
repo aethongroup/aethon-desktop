@@ -42,7 +42,13 @@ html{background:var(--bg,#07040a)}
    transport wraps into the rows it needs instead of hiding behind a scroll, and the mode labels stay on
    one line down to 320. */
 @media (max-width:560px){
-  #app>#stage{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
+  #app>/* flex:0 1 auto, not 0 0 auto. The stage is sized by its canvas, so a vertical 9:16 project asked for
+   641px of a 799px screen at 360 wide and pushed the transport, the tool row, the timeline and the panel
+   below the fold, where the fixed mode bar covered them: measured 2026-12-12 at 360x800, stage 50..691,
+   timeline 781..936, tool row 937, panel 936..1112, on a document that does not scroll. Letting the
+   stage be the row that shrinks gives it 267 and everything else its own height, and a 16:9 project is
+   untouched at 204 because nothing overflows. The preview letterboxes inside the stage it gets. */
+#stage{flex:0 1 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
   #preview{max-height:none;max-width:100%}
   /* v257: the timeline header holds one row. Wrapping it onto a second row cost 40px, and at 360 that
      40px was the whole track area - zero scrubbable pixels on the commonest Android width there is. The
