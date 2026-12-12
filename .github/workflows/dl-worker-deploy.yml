@@ -432,17 +432,32 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-          gh workflow run downloads-page.yml --ref main
-          echo "dispatched the page and feed regeneration"
-          id=0
-          for i in $(seq 1 30); do
-            sleep 10
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-            if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
-          done
-          if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
-          echo "page run $id"
+          # One in-progress and one pending per concurrency group, and a third arrival cancels the PENDING
+          # one - cancel-in-progress: false does not save it, because that switch governs the running job,
+          # not the queue. So a dispatcher that adds an arrival while a regeneration is already waiting is
+          # cancelling the very run it means to wait for. Measured 2026-12-12: run 48983159020 dispatched a
+          # regeneration at 14:30:57 and 48985864335 was cancelled two minutes later, which took this step
+          # red on a regeneration the fleet's own queue had eaten. Read the group first; if one is already
+          # queued or running, rely on that one and add no arrival.
+          inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+            --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="in_progress" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+          if [ -n "$inflight" ]; then
+            id=${inflight%% *}
+            echo "a page and feed regeneration is already ${inflight##* } (run $id), so this deploy adds no arrival and relies on that one: a third run in the same group would cancel the pending one."
+            echo "page run $id"
+          else
+            before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            gh workflow run downloads-page.yml --ref main
+            echo "dispatched the page and feed regeneration"
+            id=0
+            for i in $(seq 1 30); do
+              sleep 10
+              id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
+            done
+            if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
+            echo "page run $id"
+          fi
           for i in $(seq 1 40); do
             s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in

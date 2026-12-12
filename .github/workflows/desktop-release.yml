@@ -1012,6 +1012,10 @@ jobs:
           # different objects, and a default is how a check measures production by accident.
           FEED_BASE: https://datum-dl.pages.dev
         run: |
+          # The dedupe decision has fixtures, and they run before the dispatch they describe: a publish
+          # that relies on a queued regeneration and a publish that must add its own are two endings, and
+          # a fixture that stops looking must not be able to go green.
+          bash tools/release/ask-feed-rebuild.sh --self-test
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
           # that should be on it. A release that is public and a feed that still names the previous

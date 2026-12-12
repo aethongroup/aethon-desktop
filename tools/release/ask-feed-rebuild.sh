@@ -41,15 +41,70 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   exit 3
 fi
 
+# The dedupe decision, as a function so --self-test drives it with no network and no dispatch. It prints
+# the run id this publish relies on, or nothing when it must dispatch its own.
+rely_decision() {
+  local inflight="$1" running="$2" have="$3"
+  if [ -n "$inflight" ]; then printf '%s' "${inflight%% *}"; return 0; fi
+  if [ -n "$running" ] && [ "$have" = 1 ]; then printf '%s' "${running%% *}"; return 0; fi
+  return 0
+}
+
+self_test() {
+  local n=0 fail=0
+  ok() { if [ "$1" = "0" ]; then echo "  ok $2"; n=$((n+1)); else echo "FAIL: $2 (got '$3')"; fail=1; fi; }
+  local got
+  got=$(rely_decision "901 queued" "" 0)
+  [ "$got" = "901" ] && ok 0 "a queued regeneration is relied on even when the caller named nothing" "$got" || ok 1 "a queued regeneration is relied on even when the caller named nothing" "$got"
+  got=$(rely_decision "902 queued" "" 1)
+  [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
+  got=$(rely_decision "" "903 in_progress" 1)
+  [ "$got" = "903" ] && ok 0 "a running regeneration is relied on when the feed read below is the gate" "$got" || ok 1 "a running regeneration is relied on when the feed read below is the gate" "$got"
+  got=$(rely_decision "" "904 in_progress" 0)
+  [ -z "$got" ] && ok 0 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got" || ok 1 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got"
+  got=$(rely_decision "" "" 1)
+  [ -z "$got" ] && ok 0 "an empty group dispatches" "$got" || ok 1 "an empty group dispatches" "$got"
+  echo ""
+  if [ "$fail" != 0 ]; then echo "FAIL: ask-feed-rebuild self-test"; exit 1; fi
+  echo "ask-feed-rebuild self-test: $n checks passed, and every dedupe ending is reachable from a fixture"
+  exit 0
+}
+
+if [ "${1:-}" = "--self-test" ]; then self_test; fi
+
 : "${GH_TOKEN:?ask-feed-rebuild.sh needs GH_TOKEN}"
 : "${GITHUB_REPOSITORY:?ask-feed-rebuild.sh needs GITHUB_REPOSITORY}"
-if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
-  echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
-  echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
-  echo "      gh said: $out"
-  exit 1
+# One in-progress and one pending per concurrency group, and a third arrival cancels the PENDING one -
+# cancel-in-progress: false governs the running job, not the queue. So a publish that adds an arrival while
+# a regeneration is already waiting is cancelling the run it means to wait for. Measured 2026-12-12: six of
+# nine downloads-page runs in an hour ended cancelled and the feed stayed a version behind with every
+# publisher green. Read the group first.
+#
+# What may be relied on depends on whether the run has started:
+#   queued/waiting  it reads the releases when it starts, so it carries this release - rely on it.
+#   in_progress     it may have read the releases before this release existed. A caller that named what it
+#                   published is gated by the feed read below, so relying on it fails honestly; a caller
+#                   that named nothing has only the run's own green as its gate, so it still dispatches -
+#                   and with no pending run in the group, that arrival cancels nothing.
+inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+  --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+running=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+  --json databaseId,status --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+rely_on=$(rely_decision "$inflight" "$running" "$have_target")
+if [ -n "$rely_on" ]; then
+  run_id="$rely_on"
+  run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
+  echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-$running}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
+  out=""
+else
+  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
+    echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
+    echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
+    echo "      gh said: $out"
+    exit 1
+  fi
+  echo "download feed rebuild dispatched${out:+: $out}"
 fi
-echo "download feed rebuild dispatched${out:+: $out}"
 
 # Dispatching is not deploying. On 2026-12-11 1.12.19 published at 11:03:01Z, the rebuild was dispatched
 # at 11:03:03, /version answered 1.12.19 at 11:03:10 - and verify-routes, which started at 11:03:26, read
@@ -60,13 +115,15 @@ echo "download feed rebuild dispatched${out:+: $out}"
 # So the rebuild run this step dispatched has to finish, and finish green, before anything downstream reads
 # a route. The durable fix is the other way round - have /version read the releases itself when the feed is
 # older than the release it would serve - and that removes this ordering entirely. Until then, wait.
-run_url=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^[:space:]]+/actions/runs/[0-9]+' | tail -1 || true)
-if [ -z "$run_url" ]; then
-  echo "FAIL: the rebuild was dispatched but gh did not say which run it is, so whether it finished cannot be known."
-  echo "      A publish may not read a route while the deploy that writes it is unaccounted for."
-  exit 1
+if [ -z "${run_url:-}" ]; then
+  run_url=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^[:space:]]+/actions/runs/[0-9]+' | tail -1 || true)
+  if [ -z "$run_url" ]; then
+    echo "FAIL: the rebuild was dispatched but gh did not say which run it is, so whether it finished cannot be known."
+    echo "      A publish may not read a route while the deploy that writes it is unaccounted for."
+    exit 1
+  fi
+  run_id=${run_url##*/}
 fi
-run_id=${run_url##*/}
 # A publish is done when its artifact is published and correct; the feed catching up is a different outcome
 # with its own owner. On 2026-12-11 FORGE's APK published green in every step and the run still concluded red
 # because this wait spent 1500 s on a rebuild that was queued behind a runner backlog and then failed the
