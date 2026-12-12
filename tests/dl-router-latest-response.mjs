@@ -6,7 +6,10 @@ const load = async (path) => {
   return import('data:text/javascript;base64,'+Buffer.from(s).toString('base64'));
 };
 const saved = {tag:'ident-android-v2.2.29',file:'IDENT-Android-2.2.29.apk',url:'https://example.invalid/unbound.apk',version:'2.2.29'};
-const worker = await load(process.argv[2]);
+/* Defaulted, because a test that only runs when someone remembers an argument is a test that does not
+   run: `node tests/dl-router-latest-response.mjs` died on ERR_INVALID_ARG_TYPE reading undefined, which
+   reads as a broken router rather than a missing argument. */
+const worker = await load(process.argv[2] || 'tools/release/datum-dl-worker/worker.js');
 async function invoke(status, payload, cached, path='/latest/ident/android') {
   let read=0,write=0;
   worker.inject(async()=>Response.json(payload,{status}),async()=>{read++;return cached},async()=>{write++});

@@ -1514,7 +1514,30 @@ async function handle(request, env) {
       if (PLATFORMS.indexOf(os2) === -1) {
         return jsonOut({ error: "unknown_os", product: product2, os: os2, platforms: PLATFORMS }, 404);
       }
-      var resolved = await describe(product2, os2, env, origin, refresh);
+      /* /latest is the route a person taps, so it resolves the way /version does - from the router's own
+         walk - and only falls back to the generated document when that walk cannot answer. The document
+         is a snapshot: on 2026-12-12 /latest/ferry/linux handed out ferry-va456465 from it while
+         /version/ferry/linux and /dl/ferry/linux both resolved ferry-v0.1.1 live, so one surface of
+         three was reading a different source and nobody could see which. The answer now says which
+         reader it used, in x-dl-source, so a disagreement is a header rather than an investigation.
+
+         The fallback stays, and it is why this is not simply the walk: /latest is a download button, and
+         a person should get the newest file we can establish - and when we cannot establish it, the
+         newest one we know, rather than an error page. /version is the opposite by design: an app gets an
+         honest failure rather than a wrong answer. */
+      var isLatest = /^\/latest\//.test(path);
+      var resolved = isLatest
+        ? await describe(product2, os2, env, origin, refresh, undefined, true)
+        : await describe(product2, os2, env, origin, refresh);
+      var reader = 'router';
+      if (isLatest && resolved.status !== 200) {
+        var fromDocument = await describe(product2, os2, env, origin, refresh);
+        if (fromDocument.status === 200) { resolved = fromDocument; reader = 'document'; }
+        /* Both readers blind is the one case that stays an honest failure: the router could not ask and
+           the document has nothing to hand out, so a redirect would point at nothing. The router's own
+           failure is returned rather than the document's, because "could not ask" is the truer sentence
+           than a 404 about a product that may well exist. */
+      }
       if (resolved.status !== 200) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
         //
@@ -1593,7 +1616,7 @@ async function handle(request, env) {
         var fromRow = resolved.headers.get("cache-control");
         if (fromRow) rowCache = fromRow;
       } catch (e) { /* a response without headers keeps the row's default */ }
-      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
       return new Response(null, { status: 302, headers: headers });
     }
 

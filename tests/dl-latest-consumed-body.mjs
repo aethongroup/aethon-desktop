@@ -42,11 +42,20 @@ async function ask(p) {
   return { status: res.status, body, json, readError };
 }
 
+/* The property this case exists for is not the number: it is that a consumer can tell "could not ask"
+   from "nothing published". The body carries that distinction and the status carries it too, but the
+   numbers moved on purpose - /version answers 503 could_not_check when the release feed cannot be read,
+   which is a more precise sentence than a 502 lookup_failed, and /latest answers 502 only when both it
+   and the document are blind, because a person clicking Download gets the document's row otherwise.
+   Updated 2026-12-12 with that policy rather than left red: a test that expects a status the route
+   deliberately stopped sending is a test that teaches everyone to ignore the colour. */
+const NOT_AN_ANSWER = ['lookup_failed', 'could_not_check'];
 for (const p of ['/latest/orion/windows', '/latest/nur/android', '/version/orion/windows']) {
   const r = await ask(p);
   ok(!r.readError, p + ' returns a body that can still be read', r.readError ? String(r.readError.message || r.readError) : r.body.slice(0, 120));
-  ok(r.status === 502, p + ' answers 502 rather than 500 when the token is exhausted', 'status ' + r.status);
-  ok(!!r.json && r.json.error === 'lookup_failed', p + ' still says lookup_failed, so a consumer can tell "could not ask" from "nothing published"', r.body.slice(0, 200));
+  ok(r.status === 502 || r.status === 503, p + ' answers a failure status rather than a 500 when the token is exhausted', 'status ' + r.status);
+  ok(!!r.json && NOT_AN_ANSWER.includes(r.json.error), p + ' says it could not ask, so a consumer can tell that from "nothing published"', r.body.slice(0, 200));
+  ok(!!r.json && r.json.error !== 'no_release' && r.json.error !== 'not_available', p + ' does not report the product as absent when the question could not be asked', r.body.slice(0, 200));
 }
 
 fs.unlinkSync(tmp);
