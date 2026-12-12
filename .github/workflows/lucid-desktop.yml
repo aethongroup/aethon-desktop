@@ -30,6 +30,11 @@ on:
         required: true
         default: 'lucide-payload-v891'
         type: string
+      ratchet_override:
+        description: 'Reason to ship without the id-definition list shrinking. Empty means the ratchet decides: a patch cut warns, a minor or major cut fails. Set it and the cut prints what it skipped.'
+        required: false
+        default: ''
+        type: string
       platforms:
         description: 'Build all legs, one leg, or only run the guard'
         required: false
@@ -126,13 +131,23 @@ jobs:
           # when the payload is the site's build, fails when the payload is behind, and prints both numbers.
           node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$HAVE" --live "$LIVE"
 
-      - name: The id-definition list must have shrunk, or this cut says why it did not
-        # Owed with every cut: the stores still deriving their build id under an older definition. The list
-        # may only shrink. A cut that moves nothing on it fails here, which is the point - the migration is
-        # the work, and a cut that does not touch it is a cut that did not do it.
+      - name: The id-definition list, held to the kind of cut this is
+        # The stores still deriving their build id under an older definition. The list may only shrink, and a
+        # MINOR or MAJOR cut that does not shrink it fails - that is the cut where the migration should have
+        # moved. A PATCH cut warns instead: a security or one-line fix must never wait for an unrelated
+        # migration, because his rule is that every tested update ships. The override exists so shipping a
+        # fix never means editing the baseline: it prints the list it did not move.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RATCHET_OVERRIDE: ${{ inputs.ratchet_override }}
         run: |
+          set -e
           node tools/release/id-def-ratchet.mjs --selftest
-          node tools/release/id-def-ratchet.mjs --require-shrink
+          if [ -n "$RATCHET_OVERRIDE" ]; then
+            node tools/release/id-def-ratchet.mjs --for-cut "${{ inputs.version }}" --override "$RATCHET_OVERRIDE"
+          else
+            node tools/release/id-def-ratchet.mjs --for-cut "${{ inputs.version }}"
+          fi
 
       - name: The fetcher's own cases must pass before its verdict counts
         run: |

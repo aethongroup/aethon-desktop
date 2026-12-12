@@ -81,6 +81,53 @@ function selfTest() {
   process.exit(failed ? 1 : 0);
 }
 
+function cutKind(prevTag, version) {
+  const num = (v) => (v.match(/\d+/g) || []).map(Number);
+  const a = num(prevTag || ''), b = num(version || '');
+  if (a.length < 2 || b.length < 2) return 'unknown';
+  return a.slice(0, 2).join('.') === b.slice(0, 2).join('.') ? 'patch' : 'feature';
+}
+
+/* --for-cut <version>: the cut decides, not the tool. A PATCH release (same major.minor as the previous
+   published desktop release) reports the list and warns; a MINOR or MAJOR release fails when nothing shrank,
+   because that is the cut where the migration should have moved. --override <reason> prints what it skipped
+   instead, so shipping a fix never means editing the baseline. */
+if (argv.includes('--for-cut')) {
+  const version = arg('--for-cut', '');
+  const reason = arg('--override', '');
+  let kind = 'unknown';
+  try {
+    const { execFileSync } = await import('node:child_process');
+    const tags = execFileSync('gh', ['release', 'list', '--limit', '40', '--json', 'tagName', '--jq', '.[].tagName'], { encoding: 'utf8' })
+      .split('\n').map((t) => t.trim()).filter((t) => /^lucid-desktop-v\d/.test(t));
+    const num = (v) => (v.match(/\d+/g) || []).map(Number);
+    tags.sort((a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]; return x.length - y.length; });
+    const prev = tags[tags.length - 1];
+    if (prev && version) kind = cutKind(prev, version);
+    if (prev) console.log(`previous desktop release: ${prev}`);
+  } catch (e) { console.log(`COULD NOT MEASURE: the previous release could not be read (${e.message.split('\n')[0]}), so this cut is not classified`); }
+  console.log(`this cut is ${version || '(no version given)'}, which makes it a ${kind} cut`);
+  const cur = readStores(PRODUCTS);
+  let base;
+  try { base = JSON.parse(fs.readFileSync(BASELINE, 'utf8')); } catch (e) { console.log(`COULD NOT MEASURE: ${BASELINE} could not be read`); process.exit(3); }
+  if (!cur) { console.log(`COULD NOT MEASURE: ${PRODUCTS} could not be read`); process.exit(3); }
+  const r = judge(cur, base, false);
+  if (reason) {
+    console.log(`OVERRIDE: ${reason}`);
+    console.log(`this cut skips the shrink requirement and did not move: ${r.still2.join(', ') || 'none'}`);
+    console.log(`::warning::RATCHET OVERRIDE: ${reason} - ${r.still2.length} store(s) are still below id_def 3 (${r.still2.join(', ') || 'none'}) and this cut shipped anyway, deliberately`);
+    process.exit(0);
+  }
+  if (kind === 'feature') {
+    const f = judge(cur, base, true);
+    if (f.problems.length) { for (const p of f.problems) console.log(`FAIL: ${p}`); process.exit(1); }
+    console.log('the list shrank, which is what a feature cut owes'); process.exit(0);
+  }
+  if (r.problems.length) { for (const p of r.problems) console.log(`FAIL: ${p}`); process.exit(1); }
+  if (r.still2.length) console.log(`::warning::RATCHET: ${r.still2.length} store(s) are still below id_def 3 (${r.still2.join(', ')}); a patch cut may ship without moving them, a minor or major cut may not`);
+  console.log('the list held'); process.exit(0);
+}
+
 if (argv.includes('--selftest')) selfTest();
 
 const current = readStores(PRODUCTS);
