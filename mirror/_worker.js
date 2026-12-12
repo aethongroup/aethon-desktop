@@ -87,9 +87,21 @@ const REDIRECT_HEADERS = { 'cache-control': 'public, max-age=60', 'access-contro
  * DATUM name.
  */
 const HOP = new Set([301, 302, 303, 307, 308]);
+/* The caller's own user agent, carried after ours rather than replaced.
+   Until 2026-12-12 both upstream fetches built a fresh headers object carrying only
+   'datum-dl-mirror' or 'datum-dl-download', so the download worker's dl_requests dataset - the one
+   place that records who calls it - saw the mirror and never the client. That is why a burst of
+   ~4,000 requests an hour on 9 Dec could not be attributed to anybody: the identity was deleted in
+   transit, one hop downstream of the only log. Ours stays first so the mirror is still recognisable
+   in its own records; the client follows, capped, because the dataset stores 120 characters. */
+function uaWith(request, tag) {
+  const client = String((request && request.headers && request.headers.get('user-agent')) || '').slice(0, 100);
+  return client ? tag + ' ' + client : tag;
+}
+
 async function proxyMetadata(path, url, request) {
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
-  const res = await fetch(WORKER + path + url.search, { method, redirect: 'manual', headers: { 'user-agent': 'datum-dl-mirror' } });
+  const res = await fetch(WORKER + path + url.search, { method, redirect: 'manual', headers: { 'user-agent': uaWith(request, 'datum-dl-mirror') } });
   const h = new Headers(REDIRECT_HEADERS);
   const loc = res.headers.get('location');
   const type = res.headers.get('content-type');
@@ -146,8 +158,8 @@ async function serveDocumentAlias(request, env, document) {
   return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers: h });
 }
 
-async function rowFor(product, os) {
-  const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': 'datum-dl-download' } });
+async function rowFor(product, os, request) {
+  const r = await fetch(`${WORKER}/version/${product}/${os}`, { headers: { 'user-agent': uaWith(request, 'datum-dl-download') } });
   let body = null;
   try { body = await r.json(); } catch (e) { body = null; }
   return { status: r.status, ok: r.ok, body };
@@ -161,7 +173,7 @@ function attachmentName(name, product, os) {
 }
 
 async function serveDownload(request, product, os, url) {
-  const { status, ok, body } = await rowFor(product, os);
+  const { status, ok, body } = await rowFor(product, os, request);
   if (!ok || !body || body.error) {
     /* A product with no build is not a broken link: say which it is, in the same words the route
        used. 404 for "nothing published", 502 for "we could not read the feed" - a person who sees
@@ -221,7 +233,7 @@ const GH = /^\/gh\/(aethongroup)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/([A-Za-z
 async function serveGh(request, path, url) {
   const range = request.headers.get('range');
   const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
-  const headers = { 'user-agent': 'datum-dl-mirror' };
+  const headers = { 'user-agent': uaWith(request, 'datum-dl-mirror') };
   if (range) headers.range = range;
   const asset = await fetch(WORKER + path + url.search, { method, redirect: 'follow', headers });
   if (!asset.ok && asset.status !== 206) {
