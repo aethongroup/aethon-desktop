@@ -358,6 +358,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -377,9 +380,6 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
@@ -580,6 +580,9 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -599,9 +602,6 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
