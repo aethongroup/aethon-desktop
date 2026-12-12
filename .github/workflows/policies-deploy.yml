@@ -277,6 +277,27 @@ jobs:
           find site -type f | sort
           npx --yes wrangler@3 pages deploy site --project-name="$PROJECT" --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+          # The deployment's own address, asked before the alias is read.
+          #
+          # This step already kept wrangler's whole output and then only asked whether the word success
+          # appeared somewhere in it, so the line carrying the deployment's address was read by nobody,
+          # and every check after this one points at $SITE - the alias, which lags the deploy and can
+          # answer with an earlier deployment's bytes. On 2026-12-12 that shape let a CORTEX deploy report
+          # success while the deployment it had just made served no API at all.
+          #
+          # This project has no functions tree and no _worker.js: datum-policies reports uses_functions
+          # false and nothing in the site this step builds is a Function, so the finding here is that
+          # nothing read the deployment back, not that a Functions probe is missing. The upload line is
+          # printed anyway, so a future deploy that starts carrying one says so.
+          DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
+          test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be read back and every later check here grades the alias instead."; exit 1; }
+          UPLOAD_LINE=$(grep -c 'Uploading Functions bundle' /tmp/deploy.txt || true)
+          echo "   deployment $DEPLOYED_AT; 'Uploading Functions bundle' x${UPLOAD_LINE} in this deploy's output (this tree carries no functions/, so x0 is its normal shape)"
+          for path in / /prism/ /lucid/ /eon/; do
+            code=$(curl -sS -o /tmp/d.html -w '%{http_code}' -H 'Cache-Control: no-cache' --max-time 25 "$DEPLOYED_AT$path" 2>/dev/null || true)
+            echo "   $DEPLOYED_AT$path -> ${code:-no answer}, $(stat -c%s /tmp/d.html 2>/dev/null || echo 0) bytes"
+            test "$code" = "200" || { echo "FAIL: the deployment at $DEPLOYED_AT answered $path with ${code:-no answer}. That is the deployment this run made, not the alias - the alias is graded further down."; exit 1; }
+          done
 
       - name: Read all four URLs back
         if: ${{ inputs.dry_run != 'true' }}
