@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
-  "bytes": 1290901,
-  "fetched_at": "2026-12-12T17:59:15Z",
-  "fetched_by": "read from the Cloudflare API; run 49006971755 uploaded the aurora build (1374008 / 85c33b47) and rolled back to this script when the page check hit the Workers plan limit, so this is what production serves",
+  "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
+  "bytes": 1297460,
+  "fetched_at": "2026-12-12T18:00:10Z",
+  "fetched_by": "read from the Cloudflare API after run 49006971755 rolled back; the rollback re-deploys the previous script through wrangler, which re-bundles it, so the served bytes after a rollback are not byte-identical to the copy that was live before the deploy",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -124,6 +124,12 @@
    "bytes": 1290901,
    "sha256": "e3e59e372100eba209edd93892a768bf99213191c691c1c02abb830cacd8e410",
    "note": "run 49006971755 deployed 1374008 / 85c33b47 then rolled back on the 429; production serves this build again. The lane now re-records after a rollback."
+  },
+  {
+   "at": "2026-12-12T18:00:10Z",
+   "bytes": 1297460,
+   "sha256": "d3082643fc0f024b59ece40d918b15852e9a97c8384c0126e7f348284a87d8b4",
+   "note": "production after the 17:58 rollback. Measured three times tonight: 1290901 / e3e59e37 before, 1374008 / 85c33b47 uploaded by run 49006971755, 1297460 / d3082643 after the rollback re-bundled the previous script."
   }
  ]
 }
