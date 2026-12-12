@@ -94,8 +94,11 @@ if [ "$TESTBUILD" = 1 ]; then
   sed 's|package="com.aethon.stash">|package="com.aethon.stash" android:debuggable="true">|' AndroidManifest.xml > "$MANIFEST"
   grep -q 'android:debuggable="true"' "$MANIFEST" || die "the test manifest was written without android:debuggable, so the build would not be one anything can look inside"
   echo "test manifest: android:debuggable=\"true\" (a shipping build never carries it)"
+  DEBUG_FLAG="--debug-mode"
+else
+  DEBUG_FLAG=""
 fi
-$BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest "$MANIFEST" \
+$BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest "$MANIFEST" $DEBUG_FLAG \
   --java "$OUT/gen" --extra-packages com.yausername.youtubedl_android \
   -A assets --min-sdk-version 26 --target-sdk-version 34 \
   --version-code "$VCODE" --version-name "$VNAME" "$OUT/res.zip"
@@ -196,7 +199,11 @@ case "$BADGE" in
     if [ "$TESTBUILD" != 1 ]; then die "the APK says application-debuggable and this is not a test build: a shipping build must not be debuggable"; fi
     echo "debuggable: yes, as a test build should be";;
   *)
-    if [ "$TESTBUILD" = 1 ]; then die "this is a test build and the APK is not debuggable, so run-as cannot read its files and a style could not be photographed"; fi
+    if [ "$TESTBUILD" = 1 ]; then
+      echo "the badging this verdict was read from:"
+      echo "$BADGE" | head -20 | sed 's/^/    /'
+      die "this is a test build and the APK is not debuggable, so run-as cannot read its files and a style could not be photographed"
+    fi
     echo "debuggable: no, as a shipping build must be";;
 esac
 
