@@ -251,5 +251,4 @@ if(location.search.indexOf('shell=1')>=0){var __sxn=0;var __sxf=function(){if(++
 <nav class="tabs" id="tabs"></nav><section id="view"></section>
 <main><aside class="card"><div class="row" style="justify-content:space-between"><h2>Workflows</h2><div class="row" id="wfb" style="flex-wrap:nowrap;gap:6px"><button class="g" id="aigen">Create with AI</button><button class="g" id="imp">Import</button><button class="g" id="new">New</button></div><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><div id="list" class="mut">Connect first.</div></aside>
 <section id="detail" class="card mut">Pick a workflow.</section></main>
-<footer style="text-align:center;padding:18px;font-size:12px"><span id="getapp"><a href="/get" style="color:#94a0bd">Get the app (Android, Windows, Mac, Linux)</a> &middot; </span><a href="https://datum-legal.pages.dev/ident/privacy" target="_blank" rel="noopener" style="color:#94a0bd">Privacy policy</a> &middot; <a href="https://datum-legal.pages.dev/ident/terms" target="_blank" rel="noopener" style="color:#94a0bd">Terms of use</a></footer>
 <script>

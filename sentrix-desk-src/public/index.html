@@ -102,7 +102,7 @@ html[data-theme=aurora] {
   color-scheme: dark;
   animation: aurora-drift 120s linear infinite, aurora-light 120s linear infinite;
 }
-@keyframes aurora-drift { from { --h: 0deg } to { --h: 360deg } }
+@keyframes aurora-drift { from { --h: 29deg } to { --h: 389deg } }
 /* lightness follows hue inside a measured band: higher at yellow and green, lower at blue and violet */
 @keyframes aurora-light { 0%{--sL:0.308} 12%{--sL:0.3664} 25%{--sL:0.3947} 37%{--sL:0.3763} 50%{--sL:0.322} 62%{--sL:0.2636} 75%{--sL:0.2353} 87%{--sL:0.2537} 100%{--sL:0.308} }
 @media (prefers-reduced-motion: reduce) { html[data-theme=aurora] { animation: none } }
@@ -297,7 +297,7 @@ html[data-theme=aurora] .step { border-left-color: var(--bd) }
 /* the canvas is where the colour is allowed to be itself */
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 calc(var(--h) + 20deg) / .62), transparent 62%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.585 0.092 calc(var(--h) + 0deg) / .62), transparent 62%),
     radial-gradient(62% 82% at 94% 6%, oklch(0.545 0.090 calc(var(--h) - 52deg) / .54), transparent 66%),
     radial-gradient(82% 72% at 50% 122%, oklch(0.500 0.085 calc(var(--h) - 118deg) / .44), transparent 72%),
     oklch(0.200 0.022 var(--h)) !important;
@@ -421,7 +421,7 @@ html[data-theme=aurora-light] button:not(.g) {
 html[data-theme=aurora-light] button.g { background: oklch(1 0 0 / .50); border: 1px solid var(--bd); color: var(--fg) }
 html[data-theme=aurora-light] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.900 0.055 calc(var(--h) + 20deg) / .80), transparent 62%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.900 0.055 calc(var(--h) + 0deg) / .80), transparent 62%),
     radial-gradient(62% 82% at 94% 6%, oklch(0.910 0.050 calc(var(--h) - 52deg) / .70), transparent 66%),
     radial-gradient(82% 72% at 50% 122%, oklch(0.930 0.045 calc(var(--h) - 118deg) / .60), transparent 72%),
     oklch(0.975 0.008 var(--h)) !important;
@@ -471,7 +471,7 @@ html[data-theme=aurora] .tabs button.on {
 }
 html[data-theme=aurora] #cv {
   background:
-    radial-gradient(72% 92% at 10% -4%, oklch(0.560 0.086 calc(var(--h) + 20deg) / .55), transparent 62%),
+    radial-gradient(72% 92% at 10% -4%, oklch(0.560 0.086 calc(var(--h) + 0deg) / .55), transparent 62%),
     radial-gradient(62% 82% at 94% 6%, oklch(0.520 0.084 calc(var(--h) - 52deg) / .46), transparent 66%),
     radial-gradient(82% 72% at 50% 122%, oklch(0.480 0.078 calc(var(--h) - 118deg) / .38), transparent 72%),
     oklch(0.190 0.020 var(--h)) !important;
@@ -690,7 +690,6 @@ if(location.search.indexOf('shell=1')>=0){var __sxn=0;var __sxf=function(){if(++
 <nav class="tabs" id="tabs"></nav><section id="view"></section>
 <main><aside class="card"><div class="row" style="justify-content:space-between"><h2>Workflows</h2><div class="row" id="wfb" style="flex-wrap:nowrap;gap:6px"><button class="g" id="aigen">Create with AI</button><button class="g" id="imp">Import</button><button class="g" id="new">New</button></div><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><div id="list" class="mut">Connect first.</div></aside>
 <section id="detail" class="card mut">Pick a workflow.</section></main>
-<footer style="text-align:center;padding:18px;font-size:12px"><a href="/get" style="color:#94a0bd">Get the app (Android, Windows, Mac, Linux)</a> &middot; <a href="https://datum-legal.pages.dev/sentrix/privacy" target="_blank" rel="noopener" style="color:#94a0bd">Privacy policy</a> &middot; <a href="https://datum-legal.pages.dev/sentrix/terms" target="_blank" rel="noopener" style="color:#94a0bd">Terms of use</a></footer>
 <script>
 const LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';if(LANG==='en'&&!localStorage.getItem('sx-tl')){const m=document.createElement('meta');m.name='google';m.content='notranslate';document.head.append(m)}
 const AR={'Welcome to IDENT':'أهلاً بيك في IDENT','IDENT runs your automations for you: something happens (a webhook, a schedule), then it does the steps.':'IDENT بيشغّل الأتمتة بدالك: يحصل حاجة (webhook أو ميعاد)، وبعدها ينفّذ الخطوات.','Secrets':'الأسرار','NAME (UPPER_CASE)':'الاسم (حروف كبيرة)','Value':'القيمة','Keys your workflows use as {{secrets.NAME}}. Stored encrypted. A saved value is never shown again.':'المفاتيح اللي الأتمتة بتستخدمها كـ {{secrets.NAME}}. متخزنة مشفّرة، والقيمة المحفوظة مش بتظهر تاني.','Add a secret':'ضيف سر','Save':'احفظ','+ New workspace':'+ مساحة عمل جديدة','Workspace name':'اسم مساحة العمل','AI':'ذكاء اصطناعي','Ask Claude (AI reply)':'اسأل Claude (رد بالذكاء الاصطناعي)','A webhook posts a question. Claude answers and the answer is returned to the caller.':'webhook بيبعت سؤال. Claude بيجاوب والإجابة بترجع لللي بعت.','New lead alert on your phone':'تنبيه عميل جديد على موبايلك','A form posts a new lead and you get a push notification (free ntfy app). Change the topic to your own private name.':'فورم بيبعت عميل جديد وبيوصلك إشعار على موبايلك (تطبيق ntfy المجاني). غيّر الـ topic لاسم خاص بيك.','Approve, then tell Slack':'وافق، وبعدها بلّغ Slack','A webhook asks for approval. Approved requests are posted to Slack, rejected ones are dropped.':'webhook بيطلب موافقة. اللي اتوافق عليه بيتبعت لـ Slack واللي اترفض بيتوقف.','Hourly API check to Slack':'فحص API كل ساعة على Slack','Every hour, call an API and post its answer to Slack. Change the URL.':'كل ساعة بينادي API ويبعت الرد على Slack. غيّر الرابط.','Workflows':'الأتمتة','Templates':'القوالب','Dashboard':'لوحة المتابعة','Runs':'التشغيلات','Approvals':'الموافقات','Data':'البيانات','Audit':'سجل التغييرات','Users':'المستخدمين',
@@ -1026,7 +1025,6 @@ VIEWS.Platform=async v=>{const r=await api('GET','/api/platform'),t=r.totals,kpi
  try{const{feedback}=await api('GET','/api/platform/feedback');v.append(el('h3',{},'Feedback'),...(feedback.length?feedback.slice(0,50).map(f=>el('div',{class:'card',style:'margin-bottom:6px'},el('div',{class:'mut',translate:'no'},f.kind+' · '+f.email+' · '+new Date(f.createdAt).toLocaleDateString()+' · '+f.status),el('div',{style:'white-space:pre-wrap',translate:'no'},f.message),el('div',{class:'row'},...['seen','done'].filter(s=>s!==f.status).map(s=>el('button',{class:'g',onclick:async()=>{await api('POST','/api/platform/feedback/'+f.id,{status:s});show()}},s==='seen'?'Mark seen':'Mark done'))))):[el('div',{class:'mut'},'No feedback yet.')]))}catch(e){}}}
 const sxWhatsNew=async()=>{try{const{entries}=await api('GET','/api/changelog');let close;const ar=typeof LANG!=='undefined'&&LANG==='ar';close=sxModal("What's new",el('div',{style:'max-height:60vh;overflow:auto'},...entries.slice(0,6).flatMap(e=>[el('b',{translate:'no'},'v'+e.version+(e.date?'  '+e.date:'')),el('ul',{style:'margin:4px 0 10px 18px'},...e.items.map(i=>el('li',{translate:'no'},ar?i.ar:i.en)))])),el('button',{onclick:()=>close()},'Close'))}catch(e){}};
 (async()=>{if(!KEY&&!(await fetch('/api/auth-status').then(r=>r.json()).then(s=>!s.usersEnabled&&!s.apiKeyRequired).catch(()=>false)))return;try{const{version}=await api('GET','/api/version');let seen=null;try{seen=localStorage.getItem('sx-seen')}catch(e){}
- document.body.append(el('div',{class:'mut',style:'text-align:center;padding:14px'},el('span',{translate:'no'},'IDENT v'+version+'  ·  '),el('a',{href:'#',onclick:e=>{e.preventDefault();sxWhatsNew()}},"What's new")));
  try{localStorage.setItem('sx-seen',version)}catch(e){}if(seen&&seen!==version)sxWhatsNew()}catch(e){}})();
 Object.assign(AR,{"What's new":'الجديد','Update available':'فيه تحديث','Set SENTRIX_REPO to be told when a new version is released.':'اظبط SENTRIX_REPO عشان تتبلّغ لما ينزل إصدار جديد.','You are on the latest version.':'انت على آخر إصدار.','Feedback':'ملاحظات العملاء','No feedback yet.':'مفيش ملاحظات لسه.','Mark seen':'تمت القراءة','Mark done':'تم التنفيذ','Version':'الإصدار','Switched off':'متوقّف','Send feedback':'ابعت ملاحظاتك','Send':'إرسال','Tell us what to improve, what is broken, or what you like.':'قولنا إيه اللي نحسّنه، أو إيه اللي مش شغّال، أو إيه اللي عاجبك.','Thank you! We read every message.':'شكراً! بنقرا كل رسالة.','Idea':'فكرة','Bug':'مشكلة','Question':'سؤال','Praise':'إعجاب'});
 Object.assign(AR,{'Create with AI':'أنشئ بالذكاء الاصطناعي','Platform':'المنصة','Describe the automation in your own words':'وصّف الأتمتة بكلامك','For example: when a customer fills my form, save it in Airtable and tell the team on Slack':'مثلاً: لما عميل يملا الفورم بتاعي، احفظه في Airtable وبلّغ الفريق على Slack','Generate':'ولّد','Cancel':'إلغاء','Write a bit more.':'اكتب تفاصيل أكتر شوية.','Working... this can take up to a minute':'بشتغل... ممكن ياخد لحد دقيقة','Workspaces':'مساحات العمل','Users':'المستخدمين','Paying':'بيدفعوا','Past due':'متأخرين في الدفع','Workspace':'مساحة العمل','Plan':'الخطة','Status':'الحالة','Seats':'المقاعد'});
