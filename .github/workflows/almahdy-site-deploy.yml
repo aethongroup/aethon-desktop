@@ -278,6 +278,28 @@ jobs:
             exit 1
           fi
 
+      # When this deploy was generated, and from which tree. mahdy-site answered 404 on /build.json, so a deploy
+      # could not be compared with what the site was already serving. Written here, after the dist is assembled
+      # and its manifest derived, and before the upload - a file added to the tree before a hash is derived
+      # changes the hash, which is the CORTEX failure of 12 December.
+      - name: Stamp when this build was generated
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc)
+          d = {
+              'product': 'almahdy',
+              'commit': os.environ['SITE_SHA'],
+              'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000),
+          }
+          open('/tmp/dist/build.json', 'w').write(json.dumps(d, indent=2) + '\n')
+          print('/tmp/dist/build.json:', json.dumps(d))
+          PY
+
       - name: Promote to production
         id: promote
         if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
