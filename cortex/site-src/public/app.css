@@ -1887,3 +1887,17 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
 .f-sheet-name { margin: 0 0 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-sheet button { width: 100%; min-height: 44px; justify-content: center; text-align: center; }
 .f-sheet .danger { color: #ff8fa3; border-color: rgba(255,91,122,.45); }
+
+/* The opening screen's update card, laid out as one row. Content that only appears when there is an update
+   must not push the app grid below the fold: a screen that suddenly scrolls is the complaint he made about
+   FERRY. Same words, same colours, same place; the heading stays in About, where the card has room for it. */
+.home-update{margin:0 0 10px}
+.home-update .upd-card{flex-direction:row;align-items:center;gap:8px;padding:8px 10px;border-radius:14px}
+.home-update .upd-line{flex:1 1 auto;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-update .upd-actions{flex:0 0 auto;display:flex;gap:6px}
+.home-update .upd-actions .cta,.home-update .upd-actions .ghost{padding:4px 10px;font-size:12px}
+.home-update .upd-bar{display:none}
+/* At 360 the line and two controls do not fit on one row: the words were being cut with an ellipsis, and a
+   sentence about an update that ends in "…" is a sentence that hides what it is telling him. There the Later
+   control goes and the line itself dismisses - the same choice, made on the line rather than beside it. */
+@media (max-width:379px){.home-update .upd-actions .ghost{display:none}}
