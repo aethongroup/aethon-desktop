@@ -49,6 +49,10 @@ public final class FerryEngine {
 
     private final File dataDir;
     private final File pageDir;
+    /* Who is asking, for the transfer log: one thread per connection, so the address travels with
+     * the thread rather than in a field two connections could overwrite. */
+    private static final ThreadLocal<String> REMOTE = new ThreadLocal<String>();
+    private final File logFile;
     private final File inboxDir;
     private final File shareDir;
     private final File partsDir;
@@ -75,6 +79,7 @@ public final class FerryEngine {
         this.deviceName = deviceName == null ? "FERRY" : deviceName;
         this.port = port;
         this.log = log;
+        this.logFile = new File(dataDir, "transfers.log");
         this.inboxDir = new File(dataDir, "inbox");
         this.shareDir = new File(dataDir, "share");
         this.partsDir = new File(dataDir, "parts");
@@ -161,6 +166,8 @@ public final class FerryEngine {
         OutputStream out = null;
         try {
             s.setSoTimeout(120000);
+            try { REMOTE.set(s.getInetAddress() == null ? "" : s.getInetAddress().getHostAddress()); }
+            catch (Throwable t) { REMOTE.set(""); }
             in = new BufferedInputStream(s.getInputStream(), 65536);
             out = new BufferedOutputStream(s.getOutputStream(), 65536);
             String requestLine = readLine(in);
@@ -297,6 +304,7 @@ public final class FerryEngine {
                 uploads.remove(u.id);
                 byKey.remove(u.key);
                 new File(partsDir, u.id + ".meta").delete();
+                logTransfer("in", dest.getName(), st, sha);
                 json(out, 200, "{\"name\":" + q(dest.getName()) + ",\"rel\":" + q(relOut) + ",\"size\":" + st + ",\"sha256\":" + q(sha) + "}");
                 return;
             }
@@ -310,6 +318,7 @@ public final class FerryEngine {
             }
         }
 
+        if (path.equals("/api/transfers")) { json(out, 200, transfersJson()); return; }
         if (path.equals("/api/inbox")) { json(out, 200, listJson(inboxDir)); return; }
         if (path.equals("/api/share")) { json(out, 200, listJson(shareDir)); return; }
         if (path.equals("/api/share/clear") && method.equals("POST")) {
@@ -379,6 +388,9 @@ public final class FerryEngine {
 
     private void sendFile(OutputStream out, String method, File f, Map<String, String> h, boolean download) throws IOException {
         long size = f.length();
+        // a whole-file download of an inbox or share file is a transfer that left the phone; a range
+        // request is one slice of one and is not counted again
+        if (download && h.get("range") == null) logTransfer("out", f.getName(), size, null);
         String etag = "\"" + Long.toHexString(size) + "-" + Long.toHexString(f.lastModified()) + "\"";
         String inm = h.get("if-none-match");
         if (etag.equals(inm)) {
@@ -621,6 +633,60 @@ public final class FerryEngine {
             in.close();
             out.close();
         }
+    }
+
+    /* A completed transfer, written where it can be read back.
+     *
+     * The engine forgot every transfer the moment it finished, which is why no screen could honestly
+     * show a history or a list of devices: there was nothing to show. One JSON object per line,
+     * appended; /api/transfers reads the tail back. A device is not stored separately - it falls out
+     * of the "from" field of these lines, which is the only place the app ever learns about one. */
+    private synchronized void logTransfer(String kind, String name, long size, String sha) {
+        try {
+            String from = REMOTE.get();
+            if (from == null) from = "";
+            StringBuilder sb = new StringBuilder(192);
+            sb.append("{\"kind\":\"").append(kind).append("\",\"name\":").append(q(name))
+              .append(",\"size\":").append(size)
+              .append(",\"sha256\":").append(q(sha == null ? "" : sha))
+              .append(",\"from\":").append(q(from))
+              .append(",\"at\":").append(System.currentTimeMillis()).append("}\n");
+            FileOutputStream fos = new FileOutputStream(logFile, true);
+            try { fos.write(sb.toString().getBytes("UTF-8")); } finally { fos.close(); }
+        } catch (Throwable t) {
+            android.util.Log.w("FERRY", "transfer log: " + t);
+        }
+    }
+
+    /** The last two hundred lines of the log, as JSON. No log yet is an empty list, not an error. */
+    private String transfersJson() {
+        StringBuilder sb = new StringBuilder("{\"transfers\":[");
+        BufferedReader r = null;
+        try {
+            if (logFile.exists()) {
+                java.util.ArrayDeque<String> keep = new java.util.ArrayDeque<String>();
+                r = new BufferedReader(new InputStreamReader(new FileInputStream(logFile), "UTF-8"));
+                String line;
+                while ((line = r.readLine()) != null) {
+                    line = line.trim();
+                    if (line.length() == 0) continue;
+                    keep.addLast(line);
+                    while (keep.size() > 200) keep.removeFirst();
+                }
+                boolean first = true;
+                for (String l : keep) {
+                    if (!first) sb.append(',');
+                    sb.append(l);
+                    first = false;
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("FERRY", "transfers read: " + t);
+        } finally {
+            if (r != null) { try { r.close(); } catch (Throwable t) {} }
+        }
+        sb.append("]}");
+        return sb.toString();
     }
 
     private static String sha256(File f) throws IOException {

@@ -725,6 +725,13 @@ else
   MS=$(( (T1 - T0) / 1000000 ))
   curl -s -m 120 -X POST "$BASE/api/upload/$ID/done" > "$EV/done.json" || bad "done failed"
   SHA_DEV=$(sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' "$EV/done.json")
+  # The engine's own record of what it received: a history row is only honest if something behind it
+  # says the transfer happened, so the log has to carry this one with its digest.
+  curl -s -m 10 "$BASE/api/transfers" > "$EV/transfers.json" || true
+  echo "transfers log: $(head -c 300 "$EV/transfers.json")"
+  grep -q "$SHA_UP" "$EV/transfers.json" \
+    && echo "the transfer is in the engine's log, with its digest" \
+    || bad "the engine logged no transfer carrying digest $SHA_UP"
   echo "put: $(head -c 200 "$EV/put.json")"
   echo "done: $(head -c 300 "$EV/done.json")"
   echo "transfer $SIZE bytes in ${MS} ms"
