@@ -325,19 +325,54 @@ jobs:
         # from the payload before it is copied in, and every later step - the identity file, the floor
         # check, the stamp, the gradle cut - uses what it says. An input that disagrees is a FAIL, not an override.
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           VJ=/tmp/wp/version.json
           test -s "$VJ" || { echo "FAIL: the copied web tree carries no version.json, so there is no version to cut the APK as"; exit 1; }
           V=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$VJ")
           echo "the web tree inside the app says $V"
-          # The payload must be the tree this APK is cut from, and it says so itself: packed_by_commit is
-          # written when the payload is packed. A payload from another commit is a payload for another
-          # build; a payload that records no commit is not checkable and is refused rather than trusted.
+          # The payload must be the tree this APK is cut from, and two independent facts say whether it is:
+          #
+          #   1. provenance - packed_by_commit is on this line of history, at or before the cut commit. That
+          #      refuses a payload from another branch and a payload from the future, and it does not care
+          #      that another lane pushed a comment or a workflow file in between.
+          #   2. the tree itself - the payload's own web build id equals the id this checkout derives from
+          #      the web tree, so a payload whose files have since changed is refused even though its
+          #      commit is a perfectly good ancestor. That is the case ancestry alone would wave through.
+          #
+          # Equality of commits was the first shape of this rule and it was too tight: any push between
+          # packing and cutting broke a cut that was fine. Ancestry alone is too loose. Both together say
+          # the thing that matters - this payload's files are the files being built.
           PACKED=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("packed_by_commit") or "")' "$VJ")
           test -n "$PACKED" || { echo "FAIL: the payload records no packed_by_commit, so there is no way to know which tree this APK would carry"; exit 1; }
-          test "$PACKED" = '${{ github.sha }}' || { echo "FAIL: the payload was packed from $PACKED and this APK is being cut from ${{ github.sha }}. The payload must be the tree being built: pack a payload from this commit (a preview pack is enough - it carries the tree and publishes nothing) and pass its run id."; exit 1; }
-          echo "the payload was packed from $PACKED, which is the commit this APK is cut from"
+          CUT='${{ github.sha }}'
+          CMP=/tmp/payload-ancestry.json
+          CODE=$(curl -sS -o "$CMP" -w '%{http_code}' -H "Authorization: Bearer ${GH_TOKEN:-}" \
+            "https://api.github.com/repos/${{ github.repository }}/compare/$PACKED...$CUT" || echo 000)
+          test "$CODE" = 200 || { echo "COULD-NOT-MEASURE: the comparison of $PACKED to $CUT answered $CODE, so the payload's provenance was not measured"; exit 3; }
+          STATUS=$(python3 -c 'import json;print(json.load(open("/tmp/payload-ancestry.json")).get("status") or "")')
+          case "$STATUS" in
+            ahead|identical) echo "provenance: $PACKED is on this history at or before $CUT ($STATUS)" ;;
+            behind|diverged)
+              echo "FAIL: the payload was packed from $PACKED, which is not an ancestor of $CUT ($STATUS): it comes from another line of history"
+              exit 1 ;;
+            *) echo "COULD-NOT-MEASURE: the comparison of $PACKED to $CUT reported '$STATUS', which is not one of the four answers this check knows"; exit 3 ;;
+          esac
+          WEB_PAYLOAD=$(python3 -c 'import json;print(json.load(open("/tmp/manifest.json")).get("web_build") or "")')
+          test -n "$WEB_PAYLOAD" || { echo "FAIL: the payload's manifest names no web_build, so whether its files are the files being built was not measured"; exit 1; }
+          WEB_REPO=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
+          test -n "$WEB_REPO" || { echo "FAIL: the web tree in this checkout derives no build id, so there is nothing to compare the payload against"; exit 1; }
+          if [ "$WEB_PAYLOAD" != "$WEB_REPO" ]; then
+            echo "FAIL: the payload packs web build $WEB_PAYLOAD and this checkout derives $WEB_REPO, so the web tree moved after the payload was packed. The files that moved:"
+            jq -r '(.files // []) | map(.filename) | map(select(startswith("lucid-web/"))) | .[0:10][]' /tmp/payload-ancestry.json 2>/dev/null | sed 's/^/        /' || true
+            test -n "$(jq -r '(.files // []) | map(.filename) | map(select(startswith("lucid-web/"))) | .[0:1][]' /tmp/payload-ancestry.json 2>/dev/null)" \
+              || echo "        (the comparison listed no lucid-web file, so the tree moved in a way it did not itemise)"
+            echo "      Pack a payload from this commit and cut from that, or cut the commit the payload was packed from."
+            exit 1
+          fi
+          echo "the payload was packed from $PACKED, an ancestor of $CUT, and its web build $WEB_PAYLOAD is this checkout's own derivation"
           WANT='${{ inputs.version }}'
           if [ -n "$WANT" ] && [ "$WANT" != "$V" ]; then
             echo "FAIL: this dispatch asks for $WANT and the web tree it bundles is $V. The tree is what ships inside the APK, so the tree decides - re-cut the payload, or dispatch $V"
