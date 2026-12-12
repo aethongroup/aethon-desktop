@@ -92,7 +92,13 @@ public final class Theme {
 
     private static int tok(String name, int value) {
         if (over == null) return value;
+        // <token>_light is the light-mode value when a look needs one, and a token with no suffix is the
+        // value in both modes. The first version of this only read the suffixed name in light mode, so a
+        // token set that named a colour once was silently ignored on a light phone - which is exactly how
+        // the probe set came back with pixels identical to the default look in run 49028353050 while the
+        // app's own log said it had read three tokens.
         Integer v = over.get(dark ? name : name + "_light");
+        if (v == null) v = over.get(name);
         return v == null ? value : v.intValue();
     }
 
