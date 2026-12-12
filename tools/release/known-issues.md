@@ -3,6 +3,30 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A lane pinning an older setup kit than the one already shipped (recorded 2026-12-12)
+
+The Windows lane in `ident-desktop-release.yml` embedded **kit-v6** while the lane that published `ident-v2.2.24`
+(`sentrix-desk-2216.yml`) embedded **kit-v9**. The difference is not cosmetic: v6's `host/SetupForm.cs` builds the
+payload argument as `"/S /D=\"<dir>\""` for every payload, and v9 reads the payload's own `aethon-dform=` version
+key and passes the form that payload parses (`/S /D=<dir>` unquoted and last for `raw`). A 26.18.0 payload parses
+`/D` itself and keeps the quote marks, so under v6 the folder it was given was one that cannot be created and every
+install was refused with 3 - all four odd-path folders, plain ASCII with a space included.
+
+What that cost, and what it did not:
+
+- 2.2.24, the build a person can install today, was made with v9 and installs correctly. Nothing shipped was broken.
+- the next Windows release would have shipped a host that cannot install anything. It was caught by the odd-path
+  gate on run 48960445413 and cleared on 48960542209 after the pin moved to v9: all four installs exit 0 with the
+  app in the folder they were given.
+- the drive colon in the payload's own marker line (`[D\a\_temp\...]`) was the console encoding mangling the
+  record, not the path. The instrument was wrong; the source (`SetupForm.cs` in both kits) and the run under v9 are
+  what settled it. The command-line poll added to catch the host's argument named the host's own process line, not
+  the payload's, so it proved nothing either - a capture that misses its subject is not evidence of absence.
+
+The lesson: a build detail that decides what a person downloads is part of the release, so a lane has to pin it the
+same way it pins a builder, and the release note now names the kit and its sha256 so the next reader can see which
+host built the file without opening the workflow.
+
 ## A gate that dies before it reaches its subject reads as the subject failing (recorded 2026-12-12)
 
 Three instances of one class, and the class is the finding: a check whose failure happens before it
