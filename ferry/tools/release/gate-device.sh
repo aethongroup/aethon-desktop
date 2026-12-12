@@ -346,13 +346,22 @@ sleep 1
 adb shell am start -W -n app.ferry/.MainActivity > "$EV/notif-start.txt" 2>&1 || true
 wait_page || true
 sleep 12
-adb shell dumpsys notification --noredact | grep -ac "app.ferry" > "$EV/notif-onscreen-count.txt" 2>&1 || true
-echo "on screen, notification entries: $(cat "$EV/notif-onscreen-count.txt")"
+# Count posted notifications, not mentions of the package: the dump names app.ferry in its channel
+# and zen-mode rows too, so the first version counted 5 with nothing posted at all. A posted
+# notification is a NotificationRecord line, and that line carries pkg=app.ferry.
+notif_count() {
+  adb shell dumpsys notification --noredact 2>/dev/null | grep -c "pkg=app.ferry" || true
+}
+ONSCREEN=$(notif_count)
+echo "on screen, posted notifications: $ONSCREEN"
+printf '%s\n' "$ONSCREEN" > "$EV/notif-onscreen-count.txt"
+[ "$ONSCREEN" = "0" ] && echo "no notification while the app is on screen" || bad "a notification is posted while the app is on screen"
 adb shell input keyevent KEYCODE_HOME
 # past the exemption window a just-backgrounded app gets on Android 12 and later
 sleep 65
-adb shell dumpsys notification --noredact | grep -a "app.ferry" > "$EV/notif-home.txt" 2>&1 || true
-echo "after Home, notification entries: $(grep -ac . "$EV/notif-home.txt" || true)"
+adb shell dumpsys notification --noredact | grep -a "pkg=app.ferry" > "$EV/notif-home.txt" 2>&1 || true
+HOME_COUNT=$(grep -ac . "$EV/notif-home.txt" || true)
+echo "after Home, posted notifications: ${HOME_COUNT:-0}"
 cat "$EV/notif-home.txt"
 adb shell dumpsys activity services app.ferry | grep -a "isForeground" > "$EV/service-home.txt" 2>&1 || true
 cat "$EV/service-home.txt"
@@ -363,7 +372,7 @@ if [ -n "${PORTN:-}" ]; then
   echo "/api/info after Home: ${NCODE:-none}"
   [ "${NCODE:-}" = "200" ] && echo "the server is still serving with the app in the background" || bad "the server stopped answering after Home"
 fi
-grep -ac . "$EV/notif-home.txt" >/dev/null 2>&1 && [ -s "$EV/notif-home.txt" ] && echo "the notification is up while it serves" || bad "no notification while serving in the background"
+[ "${HOME_COUNT:-0}" != "0" ] && echo "the notification is up while it serves" || bad "no notification while serving in the background"
 adb logcat -d -s FERRY:* > "$EV/logcat-notif.txt" 2>&1 || true
 grep -a "promote from the background" "$EV/logcat-notif.txt" > "$EV/promote-refused.txt" 2>&1 || true
 [ -s "$EV/promote-refused.txt" ] && echo "the service had to fall back to staying foreground: $(head -2 "$EV/promote-refused.txt")" || echo "no promote refusal in this run"
