@@ -2,7 +2,7 @@ import fs from 'fs'; import vm from 'vm';
 import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
-import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
+import { verdict as proofVerdict, tokenizeNames, restoreNames, namesKept } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
@@ -230,9 +230,15 @@ for (const code of (list.length ? list : codes)) {
        pack keeps its own name. zh-TW is deliberately not stripped: zh is Simplified, and a Simplified
        string in a Traditional pack is a wrong value, not a near miss. */
     const target = /^zh-TW$/i.test(code) ? code : (code.includes('-') ? code.split('-')[0] : code);
+    /* The name leaves the sentence before the route sees it, and comes back after. A string that said
+       {NAME1} cannot produce "PRISMu", "PRISM-i" or "ኮርቴክስ": there is no name in it to bend. The token has to
+       come back byte-identical, and a cell whose token did not survive is kept English and recorded rather
+       than written with the name put back by guess. */
+    const tokByKey = new Map(batch.map((k) => [k, tokenizeNames(k)]));
+    const send = batch.map((k) => tokByKey.get(k).text);
     const payload = route === 'translate'
-      ? { strings: batch, source: 'en', target }
-      : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
+      ? { strings: send, source: 'en', target }
+      : { strings: send, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
       body: JSON.stringify(payload),
@@ -250,6 +256,16 @@ for (const code of (list.length ? list : codes)) {
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
     if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${target}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
+    /* Put the names back, both sides, so everything downstream - the proof, the fragment check, the pack
+       write - sees the strings it always saw. A cell whose token did not survive is marked as refused here,
+       which keeps it English through the existing path rather than adding a second one. */
+    j.results = (j.results || []).map((x) => {
+      const t = tokByKey.get(x.in);
+      if (!t || !t.map.length) return x;
+      if (x.out == null || String(x.out).trim() === '') return x;
+      if (!namesKept(x.out, t.map)) return { ...x, out: null, rejected: 'name-token-lost' };
+      return { ...x, in: restoreNames(x.in, t.map), out: restoreNames(String(x.out), t.map) };
+    });
     /* The proof: one extra request per batch, the answers translated back to English. A batch whose
        back-translation count does not match is not a proof, so every cell in it keeps its English. */
     let backs = []; const backByIn = new Map();

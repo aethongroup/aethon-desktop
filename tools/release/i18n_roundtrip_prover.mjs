@@ -209,6 +209,37 @@ export function placeholdersKept(source, out) {
 }
 
 
+
+/* Translate the sentence with the name carried as a token, then put the name back.
+ *
+ * This is the fix, and the guard below is only the backstop. A name that is not in the string while the
+ * model chooses the sentence cannot be inflected ("PRISMu", "PRISM-i"), transliterated ("ኮርቴክስ") or turned
+ * into a different word ("PRISMA"). The token has to survive byte-identical in both directions; if it does
+ * not, the cell is refused rather than written with the name reconstructed by guess.
+ *
+ * The brace shape is not cosmetic: "QZ1ZQ" is refused by the route's own gate as an untranslated fragment, so
+ * a run using it looks like the method failing when the model never saw the string. {NAME1} survives both
+ * routes and is the shape the placeholder check already knows.
+ */
+export function tokenizeNames(source) {
+  let text = String(source);
+  const map = [];
+  for (const n of INVARIANT_NAMES.slice().sort((a, b) => b.length - a.length)) {
+    const re = new RegExp('(?<![\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'gu');
+    if (!re.test(text)) continue;
+    const t = '{NAME' + (map.length + 1) + '}';
+    map.push([t, n]);
+    text = text.replace(re, t);
+  }
+  return { text, map };
+}
+export function restoreNames(out, map) {
+  return map.reduce((acc, [t, n]) => acc.split(t).join(n), String(out));
+}
+export function namesKept(out, map) {
+  return map.every(([t]) => String(out).includes(t));
+}
+
 /* A name is only kept when it appears as its own word. "PRISMu", "DATUMi", "Code Canvasis" and "PRISMን"
    all contain the letters, so a substring test calls them clean - and 358 cells on main are exactly that,
    in 94 locales, with Spanish "PRISMA" the worst of them. This is the check the writers call before they
@@ -335,7 +366,9 @@ async function prove(cells, target, batch) {
   const results = [];
   for (let i = 0; i < cells.length; i += batch) {
     const slice = cells.slice(i, i + batch);
-    const fwd = await post('/translate', { strings: slice.map((c) => c.source), source: 'en', target });
+    /* The name is a token in the forward call, so the route never sees a name to bend. */
+    const tok = slice.map((c) => tokenizeNames(c.source));
+    const fwd = await post('/translate', { strings: tok.map((t) => t.text), source: 'en', target });
     const answers = (fwd && fwd.results) || [];
     /* Anything other than one answer per string is a refusal, not a result: a route that returns more or
        fewer answers than it was asked for has not answered the question. */
@@ -343,7 +376,13 @@ async function prove(cells, target, batch) {
       for (const c of slice) results.push({ ...c, state: 'refused', why: 'answer-count', message: 'asked ' + slice.length + ', got ' + answers.length });
       continue;
     }
-    const usable = slice.map((c, k) => ({ c, a: answers[k] })).filter(({ c, a }) => !a.rejected && a.out != null && String(a.out).trim() !== '');
+    const usable = slice.map((c, k) => {
+      const a = answers[k];
+      const map = tok[k].map;
+      if (!a || a.rejected || a.out == null || String(a.out).trim() === '') return null;
+      if (!namesKept(a.out, map)) return { c, a: { ...a, rejected: 'name-token-lost' } };
+      return { c, a: { ...a, out: restoreNames(a.out, map) } };
+    }).filter(Boolean);
     /* Both readers, always. The instruct route is the one allowed a verdict; m2m100 answers beside it so a
        cell the two disagree about can be held instead of condemned. Asking only one of them is how a
        correct value becomes an English one on the strength of a weak reader. */
@@ -391,6 +430,11 @@ function selftest() {
   }
   /* And the negative control: a name as its own word must not be refused by that check, or the guard would
      refuse the correct cells and prove nothing. */
+  const tk = tokenizeNames('Allow PRISM to install updates');
+  ok(tk.text === 'Allow {NAME1} to install updates' && tk.map.length === 1, 'the name leaves the sentence as a token');
+  ok(restoreNames('Povolení {NAME1} k instalaci aktualizací', tk.map) === 'Povolení PRISM k instalaci aktualizací', 'the name comes back where the token was');
+  ok(!namesKept('Povolení {NAME2} k instalaci aktualizací', tk.map), 'a token that changed number did not survive');
+  ok(!namesKept('Povolení PRISM k instalaci aktualizací', tk.map), 'a name the route put back itself did not keep the token, so it is not written');
   const cleanName = verdictTwo('One account for every DATUM app. Optional.', 'et', { out: 'Üks konto iga DATUM rakenduse jaoks. Valikuline.' }, { instruct: 'One account for every DATUM app. Optional.', m2m: 'One account for every DATUM app. Optional.' });
   ok(!/name-not-its-own-word/.test(cleanName.why || ''), 'a name as its own word must not be refused by the name guard');
   ok(q.state === 'refused', 'a quota rejection must classify as refused, not drift');

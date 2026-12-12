@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdictTwo , machineWriteRefusal } from './i18n_roundtrip_prover.mjs';
+import { verdictTwo, machineWriteRefusal, tokenizeNames, restoreNames, namesKept } from './i18n_roundtrip_prover.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -116,11 +116,16 @@ for (const [locale, keys] of byLocale) {
   const lang = langOf(locale);
   for (const key of keys) {
     if (pack.map[key] !== key) continue;                 /* already translated */
-    const fwd = await post('/translate', { source: 'en', target: locale, strings: [key] });
+    /* The name travels as a token so the route never has one to inflect: "PRISMu" cannot come back from a
+       string that said {NAME1}. A token that does not survive means the sentence was rebuilt without the
+       name, and that cell is held rather than written with the name put back by guess. */
+    const tok = tokenizeNames(key);
+    const fwd = await post('/translate', { source: 'en', target: locale, strings: [tok.text] });
     const fr = fwd && (fwd.results || [])[0];
     done++;
     if (fr && fr.rejected === 'unsupported_language') { unsupported.push(locale); gaps.push({ locale, key, reason: 'unsupported_language' }); continue; }
-    const cand = fr && fr.out ? String(fr.out).trim() : '';
+    if (fr && fr.out && !namesKept(fr.out, tok.map)) { held++; console.log(`  held ${locale.padEnd(7)} the name token did not survive`); continue; }
+    const cand = fr && fr.out ? restoreNames(String(fr.out).trim(), tok.map) : '';
     if (!cand) { held++; continue; }
     const lost = lostName(key, cand);
     if (lost) { held++; console.log(`  held ${locale.padEnd(7)} dropped the name ${JSON.stringify(lost)}`); continue; }
