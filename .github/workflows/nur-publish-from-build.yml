@@ -28,7 +28,11 @@ on:
         type: string
 permissions:
   contents: write
-  actions: read
+  # write, because the last step of this job is asking the download feed to rebuild, and that is a
+  # workflow dispatch: with read it comes back "HTTP 403: Resource not accessible by integration" and the
+  # feed stays a version behind until the cron. This is the permission the job's own function needs, not
+  # a widening to make a red go away - and it is on this file alone, which does nothing but publish.
+  actions: write
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.run_id }}
   cancel-in-progress: false
