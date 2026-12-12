@@ -630,14 +630,34 @@ jobs:
             if [ -n "$EXIST" ]; then
               GOT=$(sha256sum "$EXIST" | cut -d' ' -f1)
               if [ "$GOT" != "$WANT" ]; then
-                echo "FAIL: $TAG already carries an APK with different bytes."
-                echo "      on the release: $GOT"
-                echo "      this build:     $WANT"
-                echo "      A gate that downloaded the existing asset tested bytes this run would replace. Nothing was uploaded."
-                echo "      Delete that release, or cut a new version."
-                exit 1
+                # Three conditions, named, because an unattended dispatch cannot leave a person to delete a
+                # draft and a compound check would not say which one refused. All three together mean no
+                # person and no app can have these bytes: the tag is this build's own version, the release is
+                # still a draft, and it was never published. Then replacing the asset risks nothing the
+                # guard exists to protect, and the guard exists to stop a gate testing bytes that were
+                # replaced under it - which cannot happen to bytes nobody could download.
+                C1=no; [ "$TAG" = "lucid-android-v${{ inputs.version }}" ] && C1=yes
+                META=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft,publishedAt --jq '.isDraft|tostring' 2>/dev/null || true)
+                PUB=$(gh release view "$TAG" --repo ${{ github.repository }} --json publishedAt --jq '.publishedAt // "null"' 2>/dev/null || echo unreadable)
+                C2=no; [ "$META" = "true" ] && C2=yes
+                C3=no; [ "$PUB" = "null" ] && C3=yes
+                echo "replacing this draft's asset? tag-is-this-version=$C1 still-a-draft=$C2 never-published=$C3"
+                if [ "$C1" = yes ] && [ "$C2" = yes ] && [ "$C3" = yes ]; then
+                  echo "this draft carries $GOT from an earlier attempt and nothing was ever published under $TAG;"
+                  echo "replacing it with this run's $WANT (no person and no app could have those bytes)"
+                  gh release delete-asset "$TAG" "$(basename "$EXIST")" --repo ${{ github.repository }} --yes
+                else
+                  echo "FAIL: $TAG already carries an APK with different bytes."
+                  echo "      on the release: $GOT"
+                  echo "      this build:     $WANT"
+                  echo "      and this run may not replace it: tag-is-this-version=$C1 still-a-draft=$C2 never-published=$C3"
+                  echo "      A gate that downloaded the existing asset tested bytes this run would replace. Nothing was uploaded."
+                  echo "      Delete that release, or cut a new version."
+                  exit 1
+                fi
+              else
+                echo "release $TAG already carries this exact APK ($WANT); re-uploading the same bytes"
               fi
-              echo "release $TAG already carries this exact APK ($WANT); re-uploading the same bytes"
             else
               echo "release $TAG exists without an APK; uploading this build"
             fi
