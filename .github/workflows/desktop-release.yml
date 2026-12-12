@@ -145,6 +145,12 @@ on:
       # A product that declares an ordered version publishes under it and nobody types it. Empty
       # means this product does not: its tag and version are exactly what its caller passed, which
       # is what keeps every existing product's tags byte-identical.
+      # The branch the product's tree lives on, when it is not the caller's own. A product whose
+      # code sits on a product branch (FERRY on ferry) passes it here, and this workflow releases
+      # from that branch rather than from the branch the dispatch came from. Without it the
+      # checkout below is the caller's ref, which is how FERRY's desktop release failed on
+      # 2026-12-13 with "no ferry/VERSION-ORDER" while the file existed one branch away.
+      source_ref: { required: false, type: string, default: '' }
       version_order_file: { required: false, type: string, default: '' }
       version_order_family: { required: false, type: string, default: '' }
 
@@ -184,7 +190,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # the product's tree when the caller names one, otherwise the ref this run came from
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -377,7 +384,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # the product's tree when the caller names one, otherwise the ref this run came from
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -597,7 +605,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # the product's tree when the caller names one, otherwise the ref this run came from
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -804,7 +813,8 @@ jobs:
       # the first run that got that far (Nur 0.1.1). The release had already been made public by then.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # the product's tree when the caller names one, otherwise the ref this run came from
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1041,7 +1051,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          # the product's tree when the caller names one, otherwise the ref this run came from
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
       - name: The version this release publishes under
         shell: bash
         run: |
