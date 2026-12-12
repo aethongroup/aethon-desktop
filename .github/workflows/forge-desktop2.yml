@@ -384,6 +384,10 @@ jobs:
           if [ -z "$PKG" ]; then echo "cannot compare: forge-desk-src/package.json at $SRC_SHA could not be read"; exit 3; fi
           VER=$(printf '%s' "$PKG" | base64 -d | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])")
           echo "the tree at $SRC_SHA says $VER"
+          # The reader is fetched at the commit these bytes came from, which is not github.sha when this
+          # run publishes artifacts an earlier run built. Handing it down keeps one answer to which tree
+          # this release is.
+          echo "SRC_SHA=$SRC_SHA" >> "$GITHUB_ENV"
           SITE_JSON=$(curl -fsS --max-time 30 "$SITE/version.json" 2>&1) || {
             echo "cannot compare: $SITE/version.json could not be read, so whether the site serves $VER is unknown"
             echo "curl said: $(printf '%s' "$SITE_JSON" | head -c 300)"; exit 3; }
@@ -536,15 +540,25 @@ jobs:
           if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
             printf '%s\n' "$out" | grep . || true
             echo "download feed rebuild dispatched"
-            exit 0
+          else
+            case "$out" in
+              *"not accessible by integration"*)
+                echo "COULD-NOT-MEASURE: the download feed rebuild was refused, not dispatched - the token lacks actions: write. Nothing about this release was judged by it. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+                exit 3 ;;
+              *"rate limit"*)
+                echo "COULD-NOT-MEASURE: the download feed rebuild could not be dispatched because the API refused it on a rate limit, so the allowance is spent rather than anything about the release being wrong. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+                exit 3 ;;
+            esac
+            echo "FAIL: the download feed rebuild could not be dispatched, so the feed stays a version behind this release. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+            exit 1
           fi
-          case "$out" in
-            *"not accessible by integration"*)
-              echo "COULD-NOT-MEASURE: the download feed rebuild was refused, not dispatched - the token lacks actions: write. Nothing about this release was judged by it. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
-              exit 3 ;;
-            *"rate limit"*)
-              echo "COULD-NOT-MEASURE: the download feed rebuild could not be dispatched because the API refused it on a rate limit, so the allowance is spent rather than anything about the release being wrong. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
-              exit 3 ;;
-          esac
-          echo "FAIL: the download feed rebuild could not be dispatched, so the feed stays a version behind this release. The API said: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
-          exit 1
+          # The ask proves a request was made; this proves the feed agrees afterwards. This job has no
+          # checkout - that is why the dispatch above is written out inline - so the reader is fetched at
+          # the SHA this run was created for rather than from main: a check must not change under a release
+          # that is already building. A fetch that fails is could-not-measure, not a pass.
+          READER="$RUNNER_TEMP/feed-readback.mjs"
+          if ! curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SRC_SHA}/tools/release/feed-readback.mjs" -o "$READER"; then
+            echo "COULD-NOT-MEASURE: the feed reader could not be fetched at ${SRC_SHA}, the commit these bytes came from, so whether the feed agrees with this release was not measured"
+            exit 3
+          fi
+          node "$READER" --product forge --os windows --version "$VER" --wait 300

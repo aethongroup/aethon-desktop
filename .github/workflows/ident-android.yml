@@ -330,6 +330,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/ask-feed-rebuild.sh
 
+      - name: The feed names the version the APK carries
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Not an input and not a variable the build derived: both of those are declarations, and a check
+          # that compares a declaration to the feed can agree with itself while the artifact says something
+          # else. The APK is the thing. If it says 2.2.24 and the feed says 2.2.24 that is a fact; if they
+          # differ, that is the bug this exists for.
+          APK="$APK_FULL"
+          [ -f "$APK" ] || { echo "FAIL: $APK_FULL is not on disk, so the version the APK carries cannot be read and the feed was not compared to it"; exit 1; }
+          VN=""
+          if command -v aapt >/dev/null 2>&1; then
+            VN=$(aapt dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          elif command -v apkanalyzer >/dev/null 2>&1; then
+            VN=$(apkanalyzer manifest version-name "$APK" 2>/dev/null | head -1)
+          fi
+          [ -n "$VN" ] || { echo "COULD-NOT-RUN: neither aapt nor apkanalyzer is on this runner, so the version inside the APK was not read and the feed was not compared to it"; exit 3; }
+          echo "the APK carries versionName $VN"
+          node tools/release/feed-readback.mjs --product ident --os android --version "$VN" --wait 300
+
       - name: The route an existing install asks
         shell: bash
         env:
