@@ -739,6 +739,33 @@ jobs:
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$APKCOMMIT" --create
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
+      - name: The release record names the build this APK packages, on every path
+        # The note was written only where the release was CREATED, so a run that replaced a draft's asset
+        # left the previous attempt's words on it. 1.10.19 published carrying "payload lucide-payload-v892
+        # at commit 9c75ff53 ... packages web build v6a68b9e" while the bytes on the release were 43fb953f
+        # from payload v893 at 900e4182 packaging vd13408c. The record named a build nobody had, which is
+        # worse than no record: it is the page a person reads to check what they are downloading.
+        # So the note is written here, after every path, from what this run can measure.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          PKG=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
+          PKGV=$(unzip -p "$APK" assets/public/version.json 2>/dev/null | jq -r '.version // ""' 2>/dev/null || true)
+          test -n "$PKG" || { echo "FAIL: the APK carries no packaged build id, so the record cannot say what it ships"; exit 1; }
+          test -n "$PKGV" || { echo "FAIL: the APK carries no packaged version, so the record cannot say what it ships"; exit 1; }
+          cat > /tmp/note.md <<NOTE
+          LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG - that is the build the site serves, and the number to compare if the app's version and the site's ever differ.
+
+          APK sha256 $SHA, read from the file this run attached.
+          NOTE
+          gh release edit "$TAG" --repo ${{ github.repository }} --notes-file /tmp/note.md >/dev/null
+          echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA"
+
       - name: Verify the published APK bytes
         id: published
         # Nothing was attached, so there is nothing published to verify. Without this the step waits its
