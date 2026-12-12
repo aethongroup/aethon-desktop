@@ -365,6 +365,18 @@ const { spawn } = require('child_process');
 const UPDATE_BASE = 'https://datum-dl.pages.dev';
 const UPDATE_PRODUCT = 'prism';
 
+/* The updater's own record, the same file the shared shell writes. A packaged Windows app has no stdout
+   anyone can read, and "it did not update" with no reason is the state this path exists to end. Every
+   step below writes a line here as well as to the console. Added 2026-12-12: the self-update proof
+   could not measure PRISM at all - the installed archive mentioned update.log zero times - so a real
+   update on someone's machine left no trace to read. */
+const UPDATE_LOG = path.join(app.getPath('userData'), 'update.log');
+function ulog(m) {
+  const line = new Date().toISOString() + ' ' + m;
+  try { console.log('[update] ' + m); } catch (e) {}
+  try { fs.appendFileSync(UPDATE_LOG, line + '\n'); } catch (e) { /* a read-only profile still gets the update; it just cannot record it */ }
+}
+
 function updateOs() {
   if (process.platform === 'win32') return 'windows';
   if (process.platform === 'linux') return process.env.APPIMAGE ? 'linux' : 'linux-deb';
@@ -403,8 +415,13 @@ function getText(url, depth) {
 async function updateCheck() {
   try {
     const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    ulog('feed ' + UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs() + ' lists ' + (j && j.version ? j.version : 'nothing') + '; this build is ' + app.getVersion());
     if (!j || !j.version) return { available: false, current: app.getVersion(), noRelease: true };
     if (cmpVer(j.version, app.getVersion()) > 0) {
+      // The card is the offer. Written here rather than in the renderer because the renderer cannot
+      // write to this file, and an offer the shell made but never recorded is the state this log exists
+      // to end.
+      ulog('offering ' + j.version + ' (Update now / Later, in the app); this build is ' + app.getVersion());
       return { available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file };
     }
     return { available: false, current: app.getVersion(), latest: j.version };
@@ -475,17 +492,27 @@ ipcMain.handle('update:apply', async () => {
   const send = pct => { try { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('update:progress', { pct }); } catch (e) {} };
   try {
     send(0);
+    ulog('downloading ' + info.url);
     await downloadFile(info.url, dest, send);
     send(100);
     if (info.sha256) {
       let want = '';
       try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
       const got = sha256File(dest);
-      if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return { ok: false, reason: 'checksum' }; }
+      if (want && want !== got) {
+        ulog('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
+        try { fs.unlinkSync(dest); } catch (e) {}
+        return { ok: false, reason: 'checksum' };
+      }
+      if (want) ulog('sha256 matches ' + want + ' (' + name + ', ' + fs.statSync(dest).size + ' bytes)');
+      else ulog('the feed named a sha256 url but it could not be read, so the bytes were not checked');
+    } else {
+      ulog('the feed row carries no sha256, so the bytes were not checked');
     }
     if (process.platform === 'win32') {
       const r = await launchDetached(dest);
-      if (!r.ok) return { ok: false, reason: 'launch', error: r.error };
+      if (!r.ok) { ulog('the detached installer could not start: ' + (r.error || 'no reason given')); return { ok: false, reason: 'launch', error: r.error }; }
+      ulog('verified; handing the install to a detached command and quitting');
       setTimeout(() => app.quit(), 1200);
       return { ok: true, restarting: true };
     }
