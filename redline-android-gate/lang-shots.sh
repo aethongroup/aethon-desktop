@@ -117,6 +117,19 @@ land() {
 
 # The app's own language control, found by what it reads: a WebView <select> shows its current value as
 # text, and on this image that is "English". Nothing here knows where the title bar puts it.
+# The list of languages is labelled in the language the app is showing, so on an English screen Arabic is
+# offered as "Arabic" - not as "العربية", which is what a first run looked for and did not find while the
+# word was on screen the whole time. Both spellings are accepted, English first because that is the list
+# this app draws.
+pick_arabic() { # $1 = dump of the open language list
+  local t
+  for t in "Arabic" "العربية" "عربي" "AR"; do
+    if tap_text "$1" "$t" >/dev/null 2>&1; then say "  chose $t in the list"; return 0; fi
+  done
+  say "  the list carried no node reading Arabic (texts: $(grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -20 | tr '\n' '|' | cut -c1-300))"
+  return 1
+}
+
 find_control() {
   local label="$1"
   dump "$label" || { say "NOT MEASURED: no dump of the app's screen landed, so the language control could not be looked for"; return 1; }
@@ -141,7 +154,7 @@ if find_control 02-lang-popup; then
   say "  the control was tapped; reading the list it opened"
   sleep 2
   dump 02-lang-popup-open
-  if tap_text "$OUT/ui-02-lang-popup-open.xml" "العربية" >/dev/null 2>&1; then
+  if pick_arabic "$OUT/ui-02-lang-popup-open.xml"; then
     say "  chose العربية in the popup"
     sleep 10
     if app_in_front && shot 03-title-ar; then REACHED=yes; fi
@@ -164,7 +177,7 @@ if [ "$REACHED" != yes ]; then
     say "  the control was tapped at the wider panel; reading the list it opened"
     sleep 2
     dump 05-lang-popup-open-wide
-    if tap_text "$OUT/ui-05-lang-popup-open-wide.xml" "العربية" >/dev/null 2>&1; then
+    if pick_arabic "$OUT/ui-05-lang-popup-open-wide.xml"; then
       say "  chose العربية in the popup"
       sleep 10
       if app_in_front && shot 06-title-ar-wide; then REACHED=yes; fi
