@@ -24,3 +24,15 @@ Thirteen files in `tools/` still name `eon-web` - the recovery and verification 
 readers, the oauth single-source surface list, the deploy guard and `web-tree-stamp.mjs`. Deleting the
 directory means moving those readers to `eon-android-src/www` first, which is its own change and not a
 side effect of a stamp.
+
+## The same confusion one layer down, worth knowing before you touch either tree
+
+When the served tree was re-stamped on 12 December its `index.html` carried the build meta
+`1.12.21+9c842ad0` - the **APK's** identity, written by `tools/sync-builds.mjs --build`, which the Android
+build passes and the site does not. The host was serving `0.91` at the time, so that value was never
+served; nobody saw it. But it is the same defect as this directory: a tree naming one thing while the
+bytes behind it are another. A site tree carrying the payload's identity is how a host ends up serving a
+name that describes different bytes.
+
+If you stamp either tree, ask which identity you are writing - the site's content id, or the APK's
+`<version>+<hash8>` - and make sure the file you are writing it into is the one that answers for it.
