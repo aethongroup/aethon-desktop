@@ -51,7 +51,11 @@ PRODUCTS = {
     "cortex":   {"res": "cortex-android-src/app/src/main/res",       "mark": "brand"},
     "eon":      {"res": "eon-android-src/android/app/src/main/res",  "mark": "brand"},
     "lucid":    {"res": "lucid-android-src/android/app/src/main/res", "mark": "brand"},
-    "nur":      {"res": "nur-android-src/app/src/main/res",          "mark": "self"},
+    # Nur's launcher foreground is a flat grey disc that contains the mark; the mark itself - the mihrab
+    # arch - is the splash bitmap. Taking the foreground layer gave a disc, which on a themed-icon launcher
+    # is a filled circle where every other product shows its shape.
+    "nur":      {"res": "nur-android-src/app/src/main/res",          "mark": "file",
+                 "file": "nur-android-src/app/src/main/res/drawable-xxhdpi/splash_mark.png"},
     "orion":    {"res": "orion-android-src/app/src/main/res",        "mark": "self"},
     "prism":    {"res": "prism-android-src/app/src/main/res",        "mark": "brand"},
     "stash":    {"res": "stash-android-src/app/res",                 "mark": "vector",
@@ -135,6 +139,8 @@ def mark_path(product):
     spec = PRODUCTS[product]
     if spec["mark"] == "vector":
         return spec["vector"]
+    if spec["mark"] == "file":
+        return spec["file"]
     if spec["mark"] == "brand":
         name = spec.get("brand", product)
         p = os.path.join(ROOT, "brand", "icons", name, "source-mark.png")
