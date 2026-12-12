@@ -53,6 +53,36 @@ const manifest = m.json;
 const paths = m.paths;
 console.log('live build ' + manifest.build + ', ' + paths.length + ' files');
 
+/* The mirror writes into a checkout, so a file someone edited there and has not committed is about to
+   be replaced by the site's copy without a word. That is the arrow pointing the other way: the source of
+   truth depends on who ran last. In CI the checkout is clean and this costs nothing; run by hand in a
+   tree with edits it refuses and names them, which is the one moment the difference is cheap to see.
+   Files the site does not serve are already refused as extras further down. */
+let dirty = [];
+try {
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync('git', ['status', '--porcelain', '--', INTO], { encoding: 'utf8' });
+  /* git reports paths from the repo root and the manifest keys are relative to INTO, so the prefix has
+     to come off before the two can be compared. The first version compared "cortex/desk-src/app/x.js"
+     with "x.js", found nothing, and let a dirty file be overwritten - a guard that reads nothing looks
+     exactly like a clean tree. */
+  const prefix = new RegExp('^' + INTO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/');
+  /* git's porcelain is "XY <path>": the status is the first two characters and a space is the third.
+     Trimming before slicing ate the leading space and cut into the path ("ortex/desk-src/..."), which
+     matched nothing and let a dirty file through - measured on the planted edit that this guard exists
+     for. Slice first, trim after. */
+  dirty = out.split('\n').filter((l) => l.trim())
+    .map((l) => l.slice(3).trim().replace(prefix, ''))
+    .filter((rel) => rel in (manifest.files || {}));
+} catch (e) { dirty = []; }   /* not a git tree, or no git: nothing to compare against, and this is not the check for that */
+if (dirty.length) {
+  console.log('FAIL ' + dirty.length + ' file(s) in ' + INTO + ' have uncommitted changes and the site also serves them:');
+  for (const f of dirty.slice(0, 12)) console.log('  ' + f);
+  console.log('The mirror would overwrite them with the site\'s copy. Commit them, or move them out of the way,');
+  console.log('before mirroring: a file whose source of truth depends on who ran last is the defect this refuses.');
+  process.exit(1);
+}
+
 const missing = [], stale = [], wrote = [], replaced = [];
 for (const p of paths) {
   if (EXCLUDE.has(p)) {
