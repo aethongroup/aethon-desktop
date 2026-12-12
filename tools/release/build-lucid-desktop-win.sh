@@ -124,6 +124,15 @@ cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
 cp /tmp/p/agent-client.js work/agent-client.js || { echo "FAIL: the payload carries no agent-client.js, so the shell would require a file that is not there"; exit 1; }
 _got_work_agent_client_js="$(sha256sum work/agent-client.js | cut -d' ' -f1 || true)"
 _want_work_agent_client_js="$(jq -r '.desktop_files["agent-client.js"] // empty' /tmp/manifest.json | tr -d '\r')"
+# updatelog.cjs is required by main.js the same way, and the payload carries it because products.json
+# desktop.files names it. The packer's allowlist and this leg's copy list are two lists; the guard
+# derives what main.js requires so the second cannot fall behind the first silently.
+cp /tmp/p/updatelog.cjs work/updatelog.cjs || { echo "FAIL: the payload carries no updatelog.cjs, so the shell would require a file that is not there"; exit 1; }
+_got_work_updatelog_cjs="$(sha256sum work/updatelog.cjs | cut -d' ' -f1 || true)"
+_want_work_updatelog_cjs="$(jq -r '.desktop_files["updatelog.cjs"] // empty' /tmp/manifest.json | tr -d '\r')"
+[ -n "$_got_work_updatelog_cjs" ] || { echo "FAIL: nothing was compared: work/updatelog.cjs gave no hash"; exit 1; }
+[ -n "$_want_work_updatelog_cjs" ] || { echo "FAIL: the manifest carries no hash for updatelog.cjs"; exit 1; }
+test "$_got_work_updatelog_cjs" = "$_want_work_updatelog_cjs" || { echo "FAIL: work/updatelog.cjs is not the payload's updatelog.cjs"; exit 1; }
 [ -n "$_got_work_agent_client_js" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash"; exit 1; }
 [ -n "$_want_work_agent_client_js" ] || { echo "FAIL: the manifest carries no hash for agent-client.js"; exit 1; }
 test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }

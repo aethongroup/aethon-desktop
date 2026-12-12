@@ -63,6 +63,14 @@ _want_work_agent_client_js="$(jqr '.desktop_files["agent-client.js"]' /tmp/manif
 [ -n "${_got_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/agent-client.js"; exit 1; }
 test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }
+# updatelog.cjs is required by main.js the same way and the payload carries it because products.json
+# desktop.files names it. Copied and hash-checked here for the same reason as agent-client.js.
+cp /tmp/p/updatelog.cjs work/updatelog.cjs || { echo "FAIL: the payload carries no updatelog.cjs, so the shell would require a file that is not there"; exit 1; }
+_got_work_updatelog_cjs="$(sha256sum work/updatelog.cjs | cut -d' ' -f1 || true)"
+_want_work_updatelog_cjs="$(jqr '.desktop_files["updatelog.cjs"]' /tmp/manifest.json || true)"
+[ -n "${_got_work_updatelog_cjs}" ] || { echo "FAIL: nothing was compared: work/updatelog.cjs gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_work_updatelog_cjs}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/updatelog.cjs"; exit 1; }
+test "$_got_work_updatelog_cjs" = "$_want_work_updatelog_cjs" || { echo "FAIL: work/updatelog.cjs is not the payload's updatelog.cjs"; exit 1; }
 _got_work_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
 _want_work_main_js="$(jqr '.desktop_files["main.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }

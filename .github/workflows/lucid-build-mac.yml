@@ -128,7 +128,7 @@ jobs:
           # agent-client.js is required by main.js, and this leg never copied it: 1.10.12 shipped a dmg that
           # died at require('./agent-client') with no window (48702755760, 48700017198). The copy and its
           # hash check live in a script because this step is at GitHub's 21000-character dispatch limit.
-          bash tools/release/payload-file-guard.sh --payload /tmp/p --manifest /tmp/manifest.json --dest work --file agent-client.js
+          bash tools/release/payload-file-guard.sh --payload /tmp/p --manifest /tmp/manifest.json --dest work --file agent-client.js --file updatelog.cjs
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           _got_work_www_index_html="$(shasum -a 256 work/www/index.html | cut -d' ' -f1 || true)"
           _want_work_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"

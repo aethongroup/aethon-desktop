@@ -434,6 +434,8 @@ jobs:
       - name: The version bump is committed only now, after the payload reads back
         if: ${{ inputs.site == '' }}
         shell: bash
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           WANT="${{ inputs.version }}"
@@ -452,8 +454,23 @@ jobs:
             # web tree, dist/): run 48896041192 packed and published the payload and then failed here with
             # "cannot rebase: You have unstaged changes", leaving a published payload and no label.
             git -c rebase.autoStash=true rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
-            python3 tools/release/push-gate-paths.py --diff origin/main
-            if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; exit 0; fi
+            # A push made with GITHUB_TOKEN starts no workflow run, so the push-triggered gates never see
+            # this commit - and lucid-web-deploy.yml watches lucid-desk-src/package.json, the coupling that
+            # makes a payload's bump bring its own site deploy. The guard below is right to refuse a
+            # GITHUB_TOKEN push, and on 2026-12-12 it did: v898 published at 1.10.24 and main kept 1.10.23
+            # until a person pushed the bump. So the bump is pushed with RELEASE_TOKEN, which starts runs,
+            # and the guard is kept for the case where that token is absent - then it fires exactly as
+            # before. A release chain that quietly needs a human is what this workflow's header says it
+            # exists to avoid, so the missing token fails the job with a sentence naming it.
+            if [ -z "${RELEASE_TOKEN:-}" ]; then
+              python3 tools/release/push-gate-paths.py --diff origin/main
+              echo "FAIL: RELEASE_TOKEN is not set in this workflow, so the bump cannot be pushed in a way the push-triggered gates would see; the guard above names them"
+              exit 1
+            fi
+            # The token goes to a credential helper, never into the remote URL, so a failed push cannot
+            # print it in an error message.
+            git config credential.helper '!f() { echo username=x-access-token; echo "password=$RELEASE_TOKEN"; }; f'
+            if git push origin HEAD:main; then echo "pushed the version bump with RELEASE_TOKEN, so the push-triggered gates see it: $(git log --oneline -1)"; exit 0; fi
             echo "push rejected by a concurrent push, retrying"; sleep 3
           done
           echo "FAIL: the version bump could not be pushed after three attempts"
