@@ -119,6 +119,9 @@ async function boot() {
   // Built-in wallpapers need nothing async: put theme, accent and wallpaper on screen before the language and photo loads.
   applyAccent(); applyTheme(); applyWallpaper();
   await initI18n();
+  /* After the language is loaded, before anything paints: this is the wording the shared account
+     control will use, and it must be the product's own locale rather than the component's fallback. */
+  setAccountStrings();
   await loadWalls();
   applyAccent(); applyWallpaper(); applyTheme(); applyUi();
   window.addEventListener('resize', applyUi);
@@ -216,7 +219,17 @@ async function boot() {
   });
 }
 
+/* The shared DATUM account control takes its wording from the host, because the component cannot know
+   which locale its host is in and a host cannot reach into it. LUCID and PRISM set this; CORTEX did not,
+   so the hook did nothing here and the control fell back to its own chain. The component reads it at
+   paint, so it is set once at start and again on every language change rather than being captured. */
+function setAccountStrings() {
+  try { window.DATUM_ACCOUNT_STRINGS = { account: t('Account'), signIn: t('Sign in') }; } catch (e) {}
+}
+setAccountStrings();
+
 document.addEventListener('omni:lang', () => {
+  setAccountStrings();
   const tl = (id, k) => { const e = document.getElementById(id); if (e) e.title = t(k); };
   tl('tb-home', 'Home'); tl('tb-notif', 'Notifications'); tl('tb-full', 'Fullscreen'); tl('tb-switch', 'Open apps'); tl('tb-apps', 'All apps');
   const off = document.getElementById('tb-offline'); if (off) off.textContent = t('OFFLINE');
