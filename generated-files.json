@@ -3,28 +3,59 @@
   "generated": [
     {
       "file": "cortex/desk-src/build/installer-check.nsh",
-      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "source": [
+        "tools/desktop/shell/nsis/installer-check.nsh"
+      ],
       "command": "node tools/release/sync-installer-check.mjs"
     },
     {
       "file": "forge-desk-src/build/installer-check.nsh",
-      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "source": [
+        "tools/desktop/shell/nsis/installer-check.nsh"
+      ],
       "command": "node tools/release/sync-installer-check.mjs"
     },
     {
       "file": "lucid-desk-src/build/installer-check.nsh",
-      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "source": [
+        "tools/desktop/shell/nsis/installer-check.nsh"
+      ],
       "command": "node tools/release/sync-installer-check.mjs"
     },
     {
       "file": "prism/desk-src/build/installer-check.nsh",
-      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "source": [
+        "tools/desktop/shell/nsis/installer-check.nsh"
+      ],
       "command": "node tools/release/sync-installer-check.mjs"
     },
     {
       "file": "sentrix-desk-src/build/installer-check.nsh",
-      "source": ["tools/desktop/shell/nsis/installer-check.nsh"],
+      "source": [
+        "tools/desktop/shell/nsis/installer-check.nsh"
+      ],
       "command": "node tools/release/sync-installer-check.mjs"
+    },
+    {
+      "file": "eon-android-src/www/eon-open.js",
+      "source": [
+        "eon-android-src/www/eon-mark.png"
+      ],
+      "command": "python3 tools/make-open-mark.py --only eon"
+    },
+    {
+      "file": "lucid-web/lucid-open.js",
+      "source": [
+        "lucid-web/lucid-ball.webp"
+      ],
+      "command": "python3 tools/make-open-mark.py --only lucid"
+    },
+    {
+      "file": "lucid-web/i18n/folder-seeds.js",
+      "source": [
+        "lucid-web/i18n"
+      ],
+      "command": "node tools/i18n/gen-folder-seeds.mjs"
     }
   ]
 }

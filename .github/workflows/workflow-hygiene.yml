@@ -1688,6 +1688,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: The tools the generators need, installed rather than assumed
+        # make-open-mark needs ImageMagick for some products and Pillow for others; a generator that
+        # cannot run is COULD-NOT-RUN, and a gate that is always COULD-NOT-RUN teaches people to ignore it.
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          python3 -m pip install --quiet --disable-pip-version-check pillow
       - name: Both directions go red - a hand-edited output, and a source that moved
         if: always()
         run: python3 tools/ci/generated-files.py --self-test

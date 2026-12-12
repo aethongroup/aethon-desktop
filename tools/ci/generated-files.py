@@ -151,35 +151,41 @@ def check(root):
             continue
         subjects.append((path, parsed[0], parsed[1]))
     subjects.extend(registered(root))
+    # One run per command, not per file: five products share sync-installer-check, and copying the tree
+    # and regenerating five times to learn the same thing is how a gate becomes too slow to keep.
+    by_command = {}
     for path, sources, command in subjects:
-        rel = os.path.relpath(path, root)
-        missing = [s for s in sources if not os.path.exists(os.path.join(root, s))]
-        if missing:
-            print(f'COULD-NOT-RUN: {rel} names sources that are not in this tree: {", ".join(missing)}')
-            could += 1
-            continue
-        ok, why = runnable(command, root)
-        if not ok:
-            print(f'COULD-NOT-RUN: {rel}: {why}')
-            could += 1
-            continue
-        seen += 1
-        with tempfile.TemporaryDirectory() as scratch:
-            fresh, note = regenerate(root, command, path, scratch)
-        if fresh is None:
-            print(f'COULD-NOT-RUN: {rel}: {note}')
-            could += 1
-            continue
-        with open(path, 'rb') as fh:
-            committed = fh.read()
-        if fresh != committed:
-            at = first_difference(fresh, committed)
-            bad += 1
-            print(f'FAIL: {rel} differs from what {command} produces from {", ".join(sources)}: '
-                  f'{abs(len(fresh) - len(committed))} byte(s) of length difference, first difference at byte {at} '
-                  f'(committed {len(committed)}, regenerated {len(fresh)})')
-        else:
-            print(f'ok: {rel} matches its sources ({len(committed)} bytes)')
+        by_command.setdefault(command, []).append((path, sources))
+    for command, group in by_command.items():
+      for path, sources in group:
+          rel = os.path.relpath(path, root)
+          missing = [s for s in sources if not os.path.exists(os.path.join(root, s))]
+          if missing:
+              print(f'COULD-NOT-RUN: {rel} names sources that are not in this tree: {", ".join(missing)}')
+              could += 1
+              continue
+          ok, why = runnable(command, root)
+          if not ok:
+              print(f'COULD-NOT-RUN: {rel}: {why}')
+              could += 1
+              continue
+          seen += 1
+          with tempfile.TemporaryDirectory() as scratch:
+              fresh, note = regenerate(root, command, path, scratch)
+          if fresh is None:
+              print(f'COULD-NOT-RUN: {rel}: {note}')
+              could += 1
+              continue
+          with open(path, 'rb') as fh:
+              committed = fh.read()
+          if fresh != committed:
+              at = first_difference(fresh, committed)
+              bad += 1
+              print(f'FAIL: {rel} differs from what {command} produces from {", ".join(sources)}: '
+                    f'{abs(len(fresh) - len(committed))} byte(s) of length difference, first difference at byte {at} '
+                    f'(committed {len(committed)}, regenerated {len(fresh)})')
+          else:
+              print(f'ok: {rel} matches its sources ({len(committed)} bytes)')
     print(f'generated files: {seen} regenerated, {bad} differ, {could} could not be measured')
     if bad:
         return 1
