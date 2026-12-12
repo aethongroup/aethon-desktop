@@ -830,6 +830,16 @@ jobs:
           # including the runs where five fit readings and their frames were on disk (48948169549: "comparing:
           # ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json ev/fit-844x390.json ev/fit-800x360.json").
           # A red nobody can clear is a red nobody reads.
+          # Two different absences, and only one of them is a red. A gate that ran and produced no frames has
+          # not shown anyone the layout, and that is the failure this step exists for. A gate that never ran -
+          # the build died on a 429, the emulator never booted - wrote nothing at all to ev/, and counting zero
+          # there is counting the absence of a run: on 48950821172 this step went red with "0 frames" one step
+          # after the build step had already said COULD-NOT-RUN, so the run carried two reds for one cause and
+          # the second one looked like a product fault.
+          if [ ! -d ev ] || [ -z "$(ls -A ev 2>/dev/null)" ]; then
+            echo "NOT MEASURED: the gate wrote nothing to ev/, so it never ran - the step above says why. A frame count here would be counting the absence of a run, not a layout nobody looked at."
+            exit 0
+          fi
           N=$(ls ev/bare-*.png ev/fit-*.png 2>/dev/null | wc -l || true)
           echo "fit frames on disk: $N"
           if [ "$N" -eq 0 ]; then
