@@ -101,6 +101,13 @@ ok(other.json && other.json.source === 'walk', 'and says the walk answered it (g
 // 5. The document naming an older tag than the family has is the failure this guard exists for:
 //    versions.json said ORION's Windows build was 0.5.3 while orion-desktop-v0.5.4 was published, and an
 //    update check answered from the document would have told every ORION install it was current.
+// A rebuild is the same version: the document's 5.87.1 row is not behind a 5.87.1-r35 tag, and the
+// rebuild carries no mac asset, so treating it as newer sent every CORTEX mac read down the walk.
+TAGS = ['cortex-desktop-v5.87.1-r35'];
+const rebuild = await ask('/version/cortex/mac');
+ok(rebuild.json && rebuild.json.source === 'document', 'a rebuild tag of the same version is not "behind" (got ' + (rebuild.json && rebuild.json.source) + ')');
+ok(rebuild.json && rebuild.json.version === '5.87.1', 'and the document still answers (got ' + (rebuild.json && rebuild.json.version) + ')');
+
 TAGS = ['cortex-desktop-v5.87.1-r35', 'cortex-desktop-v5.87.2', 'stash-android-v1.0.13'];
 const behind = await ask('/version/cortex/mac');
 ok(behind.json && behind.json.version === '5.87.2', 'a document behind a published tag is not the answer (got ' + (behind.json && behind.json.version) + ')');

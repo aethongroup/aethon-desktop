@@ -52,6 +52,22 @@ function documentRows(env, refresh) {
    0.5.3 while orion-desktop-v0.5.4 was published, and a route that trusted the document alone would have
    told every ORION install it was up to date. One call, no pagination - the walk it replaces reads every
    feed page and every candidate tag. */
+/* Is the tag's version strictly newer than the other's? A rebuild suffix is not a version difference:
+   cortex-desktop-v5.87.1-r35 and cortex-desktop-v5.87.1 are the same 5.87.1, and the rebuild carries no
+   mac asset, so treating "the family's newest tag" as the truth for every platform sent every CORTEX mac
+   read down the walk on 2026-12-12 - which then answered last-good while GitHub was rate-limiting. Only a
+   strictly greater version means the document is behind. */
+function versionIsNewer(a, b, pre) {
+  var x = semverParts(a, pre), y = semverParts(b, pre);
+  if (!x || !y) return false;
+  var n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    var p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q;
+  }
+  return false;
+}
+
 function newestTagFor(env, repo, prefixes, refresh) {
   var chain = Promise.resolve(null);
   prefixes.forEach(function (pre) {
@@ -1090,7 +1106,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
       if (newest && newest !== row.tag) {
         var pre = prefixes.filter(function (x) { return familyMatch(newest, x); })[0] || prefixes[0];
-        if (cmpTagsDesc(newest, row.tag, pre) < 0) {
+        if (versionIsNewer(newest, row.tag, pre)) {
           return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind");
         }
       }
