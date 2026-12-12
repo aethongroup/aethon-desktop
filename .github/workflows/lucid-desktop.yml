@@ -49,8 +49,15 @@ on:
           - guard
 
 permissions:
+  # contents: write because this file now calls lucid-build-android.yml, and a workflow that calls a
+  # reusable workflow must itself hold every permission the callee needs. With contents: read here,
+  # GitHub refused the whole run at startup: "No jobs were run", 2.0 seconds, and nothing in the log.
+  # That is how the android job added in 83115eb5 failed every time the cut was dispatched - it read as a
+  # run that had not started yet, so a lane watching for reds would wait forever. Found by bisecting on a
+  # throwaway branch: the file without the job started; the bare call failed; the same call to a different
+  # callee failed; and raising this permission made it start. The callee's inputs were never the problem.
   actions: write   # to dispatch the three leg workflows
-  contents: read
+  contents: write
 
 concurrency:
   # A release is not a queue: two dispatches for the same version would race on the same tag. The group
