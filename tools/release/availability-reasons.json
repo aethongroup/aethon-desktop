@@ -290,38 +290,6 @@
     },
     "ferry": {
       "unavailable": {
-        "windows": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "FERRY publishes an Android APK and a Linux AppImage on the same tag; no Windows build has been published.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
-          "route_error": "not_available"
-        },
-        "linux-deb": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "FERRY publishes a Linux AppImage; no .deb package has been published.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
-          "route_error": "not_available"
-        },
-        "mac": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "FERRY publishes an Android APK and a Linux AppImage on the same tag; no macOS build has been published.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
-          "route_error": "not_available"
-        },
-        "mac-intel": {
-          "status": "not_available",
-          "code": "not_published",
-          "kind": "product_decision",
-          "reason": "FERRY publishes an Android APK and a Linux AppImage on the same tag; no macOS build has been published.",
-          "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
-          "route_error": "not_available"
-        },
         "web": {
           "status": "not_available",
           "code": "not_available",
