@@ -32,6 +32,17 @@ had measured:
   crash as "not measured" would hide the defect this gate exists to catch. The question is asked before
   each landscape size and on the way out through the EXIT trap, so a row written later cannot forget it.
 
+* **the build's own orientation.** A row that asks for a portrait screen is asking the activity to lay out
+  upright, and the activity can refuse: `android:screenOrientation` is read out of the built manifest with
+  aapt2 by `manifest-orientation.py`, in one tool rather than a second copy of that parse. On 12 December
+  (runs 48935227699, 48937229160) the portrait row asked for 360x800, the device took the override, the
+  emulator logged "Failed to find ColorBuffer" as the display rotated, and the row died nine seconds later
+  without a line of its own - which read as a broken renderer. The activity declares `sensorLandscape`, so
+  the page laid out at 800x360 and there was never a portrait line to judge: a landscape reading on a build
+  that locks the activity sideways is a FAIL naming the declaration, and only a landscape reading on a build
+  that allows portrait stays NOT MEASURED (the display may still be turning). `python3 manifest-orientation.py
+  --self-test` plants a landscape lock, an allowing value and an absent attribute.
+
 Under `set -e`, a verdict is captured with `out=$(cmd) || rc=$?`: `out=$(cmd)` alone ends the script when
 the command exits 3, before `$?` is read, so the check dies in exactly the case it exists for
 (`gate-common/gate-rules.md` rule 2).

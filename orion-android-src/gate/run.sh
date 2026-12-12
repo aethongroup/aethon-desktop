@@ -497,6 +497,16 @@ echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sid
 # new name would read as new bare exits in rows that did not change.
 PORTRAIT_BAD=""
 PORTRAIT_WHY=""
+# What the APK itself says about orientation, read once, before the first size is touched. The activity can
+# lock itself sideways, and then no instrument can produce the layout these rows are about: the app turns the
+# screen itself. On 12 December (runs 48935227699, 48937229160) this row asked for 360x800, the device took the
+# override, the emulator logged "Failed to find ColorBuffer" as the display rotated, and the row died nine
+# seconds later with no line of its own - which read as a broken renderer. The activity declares
+# sensorLandscape (commit 72a71fcd3), so the page laid out at 800x360 and there was never a portrait line to
+# judge. The read is aapt2's, the same one insets.sh makes for the landscape requirement, in one tool.
+MANIFEST_ORIENTATION=""; MANIFEST_ORIENTATION_RC=0
+MANIFEST_ORIENTATION=$(python3 "$(dirname "$0")/manifest-orientation.py" --apk "$APK" 2>&1) || MANIFEST_ORIENTATION_RC=$?
+echo "--- the built manifest's orientation: ${MANIFEST_ORIENTATION:-not read}"
 for PSIZE in 360x800 390x844; do
   PW=${PSIZE%x*}; PH=${PSIZE#*x}
   echo "--- portrait at $PSIZE: the layout, the dock, the status bar and the navigation bar"
@@ -536,8 +546,12 @@ for PSIZE in 360x800 390x844; do
     # pause, because a display that is turning needs a second, not another 75-second wait: five attempts of
     # wait_layout would have been six minutes per size.
     if [ "$P_TRY" = 1 ]; then PL=$(wait_layout); else sleep 3; PL=$(layout_line); fi
-    PV_OUT=$(python3 "$(dirname "$0")/row-verdict.py" line --size "$PSIZE" --layout "$PL" --rotation "$(rotation_word)" 2>&1)
-    PV_RC=$?
+    # The verdict is captured, not run bare: under set -e a command substitution that exits 3 ends the whole
+    # script with 3 and prints nothing, which is exactly how this row died on 48937229160 - nine seconds after
+    # the override, with no line saying what it saw. A refusal raised in a subshell is not a refusal until the
+    # row has read it, so rc is taken with `|| rc=$?` and every non-zero verdict is printed below.
+    PV_RC=0
+    PV_OUT=$(python3 "$(dirname "$0")/row-verdict.py" line --size "$PSIZE" --layout "$PL" --rotation "$(rotation_word)" 2>&1) || PV_RC=$?
     [ "$PV_RC" = 0 ] && break
     echo "  attempt $P_TRY at $PSIZE: $(printf '%s' "$PV_OUT" | head -1)"
     sleep 3
@@ -546,8 +560,31 @@ for PSIZE in 360x800 390x844; do
     # A row that could not measure sets NM, so the run cannot call itself green on a size nothing was judged
     # at. The verdict at the end of this file turns NM into exit 3, which is a different sentence from a pass.
     echo "  $(printf '%s' "$PV_OUT" | head -1)"
-    NM=1
-    continue
+    echo "  what the row saw: last layout line ${PL:-none}; the display's rotation $(rotation_word); the app's pid $(subject_pid)"
+    # Which of the two things happened, and they are not the same sentence. The screen may still have been
+    # turning, which is the harness and stays NOT MEASURED. Or the app cannot draw upright at any size because
+    # its own manifest locks the activity sideways - a fact about the build, one line a person can act on, and
+    # reporting it as NOT MEASURED would send the reader to the emulator, which is where four runs of this row
+    # sent this lane. The layout line has to have arrived for the second reading: a page that never drew at all
+    # is the instrument or the page, whatever the manifest says.
+    case "${MANIFEST_ORIENTATION_RC}:${MANIFEST_ORIENTATION}" in
+      0:*landscape-forced*)
+        if [ -n "$PL" ]; then
+          echo "  FAIL: at $PSIZE the page laid out $(lf "$PL" w)x$(lf "$PL" h) and the built manifest declares $(printf '%s' "$MANIFEST_ORIENTATION" | awk '{print $2" ("$1")"}'), which locks the activity sideways. A phone held upright gets a sideways desktop, so the phone layout this row is about cannot be drawn at either size he named. The declaration is android:screenOrientation in orion-android-src/app/src/main/AndroidManifest.xml"
+          PORTRAIT_BAD=yes
+          PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE laid out $(lf "$PL" w)x$(lf "$PL" h) because the activity is locked landscape"
+          continue
+        fi
+        echo "  the manifest locks the activity landscape, but no layout line arrived at all at $PSIZE: the page did not draw, so nothing at this size was measured and the lock is not why"
+        NM=1; continue ;;
+      0:*)
+        echo "  the manifest's orientation allows portrait, so a landscape reading here is the display and not the app: nothing at this size was judged"
+        NM=1; continue ;;
+      *)
+        echo "  $(printf '%s' "$MANIFEST_ORIENTATION" | head -1)"
+        echo "  NOT MEASURED: the built manifest's orientation could not be read, so whether the app refuses a portrait screen was not measured either, and a landscape reading here cannot be attributed"
+        NM=1; continue ;;
+    esac
   fi
   echo "  layout: $PL"
   LW=$(lf "$PL" w); LH=$(lf "$PL" h)

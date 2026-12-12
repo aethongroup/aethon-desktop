@@ -106,6 +106,10 @@ rule "ensure-release self-test" bash tools/release/ensure-release.sh --self-test
 rule "release-guard lint self-test" python3 tools/ci/lint-release-guard.py --self-test
 rule "android_insets_assert.py self-test" python3 tools/release/android_insets_assert.py --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
+# The ORION gate's orientation read. Its cases plant the declarations that decide whether the portrait row can
+# judge anything - a landscape lock, an allowing value, an absent attribute - because a rule whose only case is
+# the build in front of it has one sample, and that sample is the thing under test.
+rule "orion manifest-orientation self-test" python3 orion-android-src/gate/manifest-orientation.py --self-test
 rule "lint-pipe-status.py" python3 tools/ci/lint-pipe-status.py
 
 say ""
