@@ -152,6 +152,13 @@ serve() {
 # three times first because the first dump after a window change often lands on a half-drawn frame.
 dump_ui() {
   local i
+  # The display has to be awake and the keyguard gone before uiautomator can hand out a root: a sleeping
+  # display answers "ERROR: null root node returned by UiTestAutomationBridge" while the app underneath is
+  # alive, focused and drawn - which is exactly the evidence run 48947356588 produced. The ORION gate sends
+  # KEYCODE_WAKEUP before each of its dumps for the same reason; this proof did not, and it is the cheapest
+  # of the four candidate causes to rule out. Neither command can hurt a device that is already awake.
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
   for i in 1 2 3; do
     adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
     # uiautomator's own words are kept, not discarded. A dump that never lands has a reason - "could not
@@ -180,6 +187,13 @@ dump_ui() {
     echo "windows the app owns: $(printf '%s' "$WIN" | grep -c "Window{[^}]*${PKG:-nomatch}" || true)"
     printf '%s' "$WIN" | grep "Window{[^}]*${PKG:-nomatch}" | head -6 | sed 's/^/  /'
     echo "mFocusedApp:        $(adb shell dumpsys window 2>/dev/null | grep -m1 'mFocusedApp' | tr -d '\r')"
+    # The two states that make a null root a harness fact rather than a product one, recorded where the
+    # failure is: a sleeping display, a keyguard in front, and a second UiAutomation client holding the
+    # connection uiautomator needs. Without these three lines the next reader is back to guessing which of
+    # them it was, which is what this file's own evidence block exists to prevent.
+    echo "power:              $(adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness=|Display Power' | tr -d '\r' | tr '\n' ' ')"
+    echo "keyguard:           $(adb shell dumpsys window 2>/dev/null | grep -iE 'mKeyguardShowing|mShowingLockscreen|KeyguardController' | head -3 | tr -d '\r' | tr '\n' ' ')"
+    echo "accessibility:      $(adb shell dumpsys accessibility 2>/dev/null | grep -iE 'UiAutomation|active connection|Bound services' | head -4 | tr -d '\r' | tr '\n' ' ')"
     echo "resumed activities:"
     adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m3 'ResumedActivity' | sed 's/^/  /' 
     echo "the app's last log lines:"
