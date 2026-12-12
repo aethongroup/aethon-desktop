@@ -16,12 +16,18 @@ Usage: python3 tools/sentrix-console-verify.py [--url URL] [--no-footer-check]
 Exit 0 only when both reads agree and every check passes.
 """
 import argparse
-import base64
-import hashlib
+import os
 import re
 import subprocess
 import sys
 import time
+
+# The classifier lives in tools/release/sentrix-site/console_checks.py with its own test, and it already
+# knows that a <script type="application/json"> data block is not a script. This file grew its own copy of
+# that rule and got it wrong, which is how the live check spent two days red on a correct page. One
+# classifier, imported, so a fix to it reaches both.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "release", "sentrix-site"))
+from console_checks import blocked_inline, inline_scripts, script_src, sha256_b64  # noqa: E402
 
 DEFAULT_URL = "https://sentrix.aethongroup.workers.dev/"
 
@@ -91,38 +97,23 @@ def analyse(url, head, body, footer_check, probe_scripts=True):
     # alarm. This check reported exactly that on 2026-12-12: the page carries <script type="application/json"
     # id="sx-packs"> with the language packs, the policy (correctly) does not hash it, and the check called it
     # blocked. The subject is what the browser runs, so the type decides.
-    EXECUTABLE_TYPES = {"", "text/javascript", "application/javascript", "application/ecmascript",
-                        "text/ecmascript", "module", "text/jscript", "text/livescript"}
-    inline = []
-    data_blocks = 0
-    for m in re.finditer(r"<script([^>]*)>(.*?)</script>", body, re.S):
-        attrs, content = m.group(1), m.group(2)
-        if re.search(r"\bsrc\s*=", attrs):
-            continue
-        tm = re.search(r"\btype\s*=\s*[\"']([^\"']*)[\"']", attrs, re.I)
-        stype = (tm.group(1).strip().lower() if tm else "")
-        if stype not in EXECUTABLE_TYPES:
-            data_blocks += 1
-            continue
-        inline.append(content)
-    hashes = []
-    for s in inline:
-        h = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-        hashes.append((len(s), h))
-        if ("sha256-" + h) not in csp:
-            problems.append(
-                "inline script (%d chars, sha256-%s) is NOT in the CSP - the browser blocks it"
-                % (len(s), h)
-            )
+    scripts = inline_scripts(body)
+    inline = [b for _tag, b, executable in scripts if executable]
+    data_blocks = len(scripts) - len(inline)
+    hashes = [(len(b), sha256_b64(b)) for b in inline]
+    for digest in blocked_inline(body, csp):
+        size = next((len(b) for b in inline if sha256_b64(b) == digest), 0)
+        problems.append(
+            "inline script (%d chars, sha256-%s) is NOT in the CSP - the browser blocks it" % (size, digest)
+        )
     if not inline:
         problems.append("no executable inline script on the page - the language default would be gone")
 
     # only script-src governs scripts; style-src may legitimately carry 'unsafe-inline'
-    m = re.search(r"script-src([^;]*)", csp)
-    script_src = m.group(1) if m else ""
-    if not script_src:
+    tokens = script_src(csp)
+    if not tokens:
         problems.append("CSP has no script-src directive")
-    if "'unsafe-inline'" in script_src and "sha256-" in script_src:
+    elif "'unsafe-inline'" in tokens and any(t.startswith("'sha256-") for t in tokens):
         problems.append("script-src mixes 'unsafe-inline' with hashes; browsers ignore 'unsafe-inline'")
 
     base = re.sub(r"^(https?://[^/]+).*$", r"\1", url)

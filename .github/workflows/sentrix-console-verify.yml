@@ -13,6 +13,10 @@ on:
     paths:
       - 'tools/sentrix-console-verify.py'
       - 'android/sentrix/assets/**'
+      # A console deploy changes the page the CSP has to match. Without this path a deploy could break the
+      # pairing and the only run that would notice is the 05:17 cron, up to a day later - which is how this
+      # check stayed red unread from 2026-12-10 to 2026-12-12.
+      - 'ident-console/**'
       - '.github/workflows/sentrix-console-verify.yml'
 permissions:
   contents: read
