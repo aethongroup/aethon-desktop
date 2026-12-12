@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# The Al-Hayat device proof: install the published package, open it, and check that a person is in
-# the shared document without a credential - then that it does not sit in the background and does
-# not appear in the notifications.
+# The Al-Hayat glass proof: install the published package, open it, and check that a person is in the
+# shared document without a credential - then that it does not sit in the background, does not appear
+# in the notifications, and is honest about whether an update exists.
+#
+# It runs on an emulator as happily as on a phone, and it says which: a stock image is a phone-shaped
+# device with a normal Settings and no OEM skin, so a pass here is EMULATOR-PROVEN and never "proven on
+# a device". The devtools socket is reached through `adb forward`, not by assuming the runner shares
+# the device's localhost.
 #
 #   bash tools/device/alhayat_glass_run.sh [path/to/AlHayat.apk]
 #
@@ -13,6 +18,8 @@ set -uo pipefail
 PKG=com.datum.alhayat
 ACT=$PKG/.MainActivity
 APK="${1:-AlHayat-2.7.4.apk}"
+# the pointer the app itself reads, so the panel assertion compares the same two numbers the app does
+POINTER_URL="${POINTER_URL:-https://alhayat-789.pages.dev/version.json}"
 mkdir -p ev
 fails=0; notmeasured=0
 pass() { echo "PASS  $1  $2"; }
@@ -74,16 +81,30 @@ adb exec-out screencap -p > ev/in-document.png
 echo "--- the panel: what the app says it found"
 # The document proves the app works. The panel proves the app is honest about what it did, which is a
 # different claim and the one a person checks when they wonder whether they are up to date.
-js 'document.getElementById("btn-menu").click()'
-sleep 1
-adb exec-out screencap -p > ev/menu.png
-hasrow=$(js '(function(){return !!document.getElementById("m-update");})()')
-case "$hasrow" in
-  "JS false") pass panel "the menu offers no update on a build that is current (2.7.4 against a pointer naming 2.7.4)" ;;
-  "JS true")  fail panel "the menu offers an update on a build that is already current" ;;
-  *) fail panel "the menu could not be read ($hasrow)" ;;
-esac
-js 'document.getElementById("sheet").classList.add("hidden")'
+#
+# The expectation is derived, never typed: the installed versionCode comes off the device and the
+# pointer's comes from the same pointer the app reads, and an offer is required exactly when the
+# installed build is older. One run proves both directions, and there is no line for anyone to flip
+# by hand - a hand-flipped expectation is a test that agrees with whatever shipped.
+installed=$(adb shell dumpsys package $PKG 2>/dev/null | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -1)
+pointer=$(curl -sS --max-time 20 "$POINTER_URL" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("versionCode",""))' 2>/dev/null || true)
+if [ -z "$installed" ] || [ -z "$pointer" ]; then
+  nm panel "could not read the installed versionCode ($installed) or the pointer's ($pointer), so the offer was not judged"
+else
+  if [ "$installed" -lt "$pointer" ]; then expect_offer=yes; else expect_offer=no; fi
+  js 'document.getElementById("btn-menu").click()'
+  sleep 1
+  adb exec-out screencap -p > ev/menu.png
+  hasrow=$(js '(function(){return !!document.getElementById("m-update");})()')
+  case "$hasrow:$expect_offer" in
+    "JS true:yes")  pass panel "installed $installed < pointer $pointer and the menu offers the update" ;;
+    "JS false:no")  pass panel "installed $installed >= pointer $pointer and the menu offers nothing" ;;
+    "JS true:no")   fail panel "installed $installed >= pointer $pointer and the menu still offers an update" ;;
+    "JS false:yes") fail panel "installed $installed < pointer $pointer and the menu offers no update - the app would never update" ;;
+    *) fail panel "the menu could not be read ($hasrow); expected offer=$expect_offer for $installed against $pointer" ;;
+  esac
+  js 'document.getElementById("sheet").classList.add("hidden")'
+fi
 
 echo "--- background and back"
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
@@ -110,4 +131,5 @@ echo "      the update offer and install on a device (the pointer is checked by 
 
 if [ "$fails" -ne 0 ]; then echo "GLASS FAILED ($fails assertion(s))"; exit 1; fi
 if [ "$notmeasured" -ne 0 ]; then echo "GLASS PARTIAL ($notmeasured not measured)"; exit 3; fi
-echo "GLASS OK"
+echo "GLASS OK - EMULATOR-PROVEN unless the caller says it was a phone; this script cannot tell which"
+echo "image it was given, so the run that used it says which one"

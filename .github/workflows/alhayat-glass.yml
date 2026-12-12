@@ -1,0 +1,115 @@
+name: Al-Hayat glass proof
+# The published APK, installed and opened on an emulator: is a person in the shared document with no
+# credential, does anything appear in the notification shade, does it come back after being
+# backgrounded, and does the app offer an update exactly when it is older than the pointer.
+#
+# This is EMULATOR-PROVEN. A stock image is a phone-shaped device with a normal Settings and no OEM
+# skin; it is not his phone. The verdict line says so, and nothing here may be reported as "proven on
+# a device".
+#
+# The assertions live in tools/device/alhayat_glass_run.sh, not in this file: the same script runs
+# under adb on a real phone when one is attached, and a workflow that re-implemented them would be a
+# second copy that drifts.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have, so this run cannot test a different file
+        required: true
+        type: string
+      api_level:
+        description: Android API level for the image. Default 33.
+        required: false
+        default: '33'
+        type: string
+      target:
+        description: Emulator target. Default google_apis.
+        required: false
+        default: google_apis
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alhayat-glass-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  glass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Take the asset this run was told to test, and refuse anything else
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" --clobber
+          got=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          if [ "$got" != "${{ inputs.sha256 }}" ]; then
+            echo "FAIL: the asset hashes to $got and this run was told ${{ inputs.sha256 }}, so it would be testing a different file"
+            exit 1
+          fi
+          echo "asset sha256 $got matches"
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/AlHayat.apk"
+
+      - name: What the harness needs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # the CDP helper speaks the devtools protocol over a websocket; python's stdlib does not
+          python3 -m pip install --quiet websocket-client
+          python3 -c 'import websocket; print("websocket-client ok")'
+          command -v adb >/dev/null 2>&1 && echo "adb already present" || sudo apt-get install -y android-tools-adb
+
+      - name: Install it and open it on the image
+        uses: ./.github/actions/android-emu
+        env:
+          OUT: ${{ github.workspace }}/glass-evidence
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: ${{ inputs.target }}
+          # The script owns the whole decision and its three states: 0 PASS, 1 FAIL, 3 COULD-NOT-RUN.
+          # Nothing here reinterprets the exit code, because a wrapper that turns 3 into 1 is how a
+          # gate stops being able to say "I could not look".
+          script: "set +e; mkdir -p \"$OUT\"; cd \"$GITHUB_WORKSPACE\"; POINTER_URL=https://alhayat-789.pages.dev/version.json bash tools/device/alhayat_glass_run.sh \"$GITHUB_WORKSPACE/AlHayat.apk\"; rc=$?; cp -r ev \"$OUT\"/ 2>/dev/null || true; echo \"GLASS_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+
+      - name: What this run is evidence of
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "image: API ${{ inputs.api_level }}, target ${{ inputs.target }} (an emulator, not his phone)"
+            case "${GLASS_EXIT:-missing}" in
+              0) echo "GLASS: PASS on this image. The app installs, opens straight into the shared document with no credential, says Connected, shows the class starter, leaves the notification shade empty while backgrounded, comes back into the same document, and offers an update exactly when the installed build is older than the pointer." ;;
+              1) echo "GLASS: FAILED - an assertion did not hold; the log above names which." ;;
+              3) echo "GLASS: COULD-NOT-RUN - the image or the tooling could not make an assertion, so nothing is proven and nothing may be published on this run." ;;
+              *) echo "GLASS: DID NOT RUN (exit ${GLASS_EXIT:-missing})." ;;
+            esac
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-glass-${{ inputs.tag }}
+          path: |
+            glass-evidence
+            glass-evidence/**
+          if-no-files-found: warn
+          retention-days: 14
