@@ -74,6 +74,11 @@ jobs:
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
         run: python3 tools/ci/lint-gate-rules.py
+      - name: The publish script's page-sha rule still refuses what is not a sha256
+        # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
+        # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
+        # check named every commit on main for it. This runs the cases here, where a person reads reds.
+        run: bash tools/alhayat-publish.sh --self-test
 
   touched:
     name: The files this push changed, and the two lints that read them
