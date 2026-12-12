@@ -665,8 +665,14 @@ jobs:
           # release that cannot be read is not a release we vouch for, so it exits non-zero.
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
             echo "release $TAG exists; reading what it already carries"
-            HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
-              --jq ".assets[]|select(.name==\"$APK\")|.name" 2>/dev/null || echo "__unreadable__")
+            # The jq program is a constant and the asset name stays data. Until 2026-12-12 this built the
+            # program by interpolating the name into it, so an asset name holding a quote changed the program
+            # instead of the value it compares against. The three outcomes are kept: the name when the release
+            # has it, empty when it does not, "__unreadable__" when the read itself failed.
+            NAMES=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+              --jq '.assets[].name' 2>/dev/null || echo "__unreadable__")
+            if [ "$NAMES" = "__unreadable__" ]; then HAVE="__unreadable__"
+            else HAVE=$(printf '%s\n' "$NAMES" | awk -v want="$APK" '$0 == want { print; exit }'); fi
             if [ "$HAVE" = "__unreadable__" ]; then
               echo "FAIL: could not read the assets of $TAG; refusing to publish over a release this run cannot see"
               exit 1
