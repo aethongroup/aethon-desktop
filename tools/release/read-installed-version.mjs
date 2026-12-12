@@ -47,9 +47,21 @@ if (process.env.READ_IDENTITY === '1') {
       fail('resources\\app\\package.json is not JSON: ' + String(e.message || e));
     }
   }
-  // A packed archive keeps package.json inside it; nothing here reads a whole entry back out yet, so the
-  // identity of a packed app is reported as unknown rather than guessed from a file that is not there.
-  fail('no unpacked resources\\app\\package.json to read an identity from under ' + dir);
+  // A packed archive keeps package.json inside it. read-asar-version.mjs reads that entry out, so a
+  // packed app's identity is read rather than reported as unknown - which is how PRISM's proof stopped at
+  // its first step on 12 December with "no unpacked resources\app\package.json to read an identity from",
+  // having already read the version from the exe.
+  if (existsSync(archive)) {
+    try {
+      const out = execFileSync(process.execPath, [join(here, 'read-asar-version.mjs'), archive, '--identity'], { encoding: 'utf8' });
+      console.log(JSON.stringify(identityOf(JSON.parse(String(out)))));
+      process.exit(0);
+    } catch (e) {
+      const said = String((e && (e.stderr || e.message)) || e).trim().split('\n').pop();
+      fail('resources\\app.asar carries a package.json that could not be read: ' + said);
+    }
+  }
+  fail('no resources\\app.asar and no resources\\app\\package.json to read an identity from under ' + dir);
 }
 
 if (existsSync(archive)) {

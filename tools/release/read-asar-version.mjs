@@ -65,7 +65,7 @@ function versionFrom(buf, header, headerEnd) {
     if (at + entrySize > buf.length) continue;
     let pkg;
     try { pkg = JSON.parse(buf.slice(at, at + entrySize).toString('utf8')); } catch { continue; }
-    if (pkg && typeof pkg.version === 'string' && pkg.version) return { version: pkg.version, dataStart, entry: JSON.stringify(entry).slice(0, 200), at };
+    if (pkg && typeof pkg.version === 'string' && pkg.version) return { version: pkg.version, pkg, dataStart, entry: JSON.stringify(entry).slice(0, 200), at };
   }
   /* Numbers, not just a verdict: if this ever fails on a real archive again, the next reader needs to
      know what was there rather than that something was not. */
@@ -116,6 +116,8 @@ if (process.argv[2] === '--self-test') {
     ['a file that is not an archive is exit 3', run([join(dir, 'not-an-archive.asar')]), 3, ''],
     ['a missing path is exit 3', run([join(dir, 'nope.asar')]), 3, ''],
     ['an archive with no version is exit 3', run([build('noversion.asar', { name: 'x' }, 0)]), 3, ''],
+    ['--identity prints the packaged package.json', run([build('ident.asar', { name: 'p', productName: 'PRISM', version: '1.0.123' }, 0), '--identity']), 0, '{"name":"p","productName":"PRISM","version":"1.0.123"}'],
+    ['--identity on an archive with no productName still reads it', run([build('nopn.asar', { name: 'p', version: '1.0.0' }, 0), '--identity']), 0, '{"name":"p","version":"1.0.0"}'],
   ];
   let n = 0;
   for (const [label, got, wantCode, wantOut] of cases) {
@@ -134,6 +136,15 @@ if (!r.version) fail(r.why);
 /* --explain prints the working, on stderr so the version on stdout stays a single token: which
    package.json entry was used, where the data section starts, and the byte offset the version came
    from. A reader proven on a real archive should be able to show the archive it read. */
+/* --identity prints the whole packaged package.json instead of the version: Electron names the app's
+   data directory after productName, then name, then the runtime's own default, and a packed app's
+   package.json is inside the archive. Until 12 December the identity of a packed app was reported as
+   unknown, so a proof could read a product's version and not say which directory it would write to. */
+if (process.argv.includes('--identity')) {
+  if (!r.pkg) fail('the package.json inside ' + path + ' could not be read back whole');
+  process.stdout.write(JSON.stringify(r.pkg));
+  process.exit(0);
+}
 if (process.argv.includes('--explain')) {
   process.stderr.write('read-asar-version: entry ' + r.entry + ' ; data starts at ' + r.dataStart + ' ; package.json at ' + r.at + ' ; version ' + r.version + '\n');
 }
