@@ -53,6 +53,15 @@ on:
         required: false
         default: ''
         type: string
+      feed_base:
+        description: >
+          Where the built APK's updater asks for its release row. Empty means production, which is what
+          ships. The only other value anyone needs is http://10.0.2.2:8799, for building the fixture that
+          tools/android/self-update-proof.sh installs - a proof build. The publish step refuses any APK
+          whose classes.dex names a local host, so a proof build cannot become a release by accident.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   actions: write   # to dispatch the download feed rebuild once the release is public
@@ -263,6 +272,8 @@ jobs:
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
 
       - name: Build and sign
+        # -PfeedBase only when a dispatch names one: an empty input must leave the default alone rather
+        # than pass an empty property that would build an APK asking "/version/cortex/android".
         shell: bash
         env:
           # The Sentrix key: the certificate the installed CORTEX already
@@ -286,7 +297,14 @@ jobs:
           cd cortex-android-src
           chmod +x gradlew
           CAP=$(echo "$EDITION" | sed 's/^./\U&/')
-          ./gradlew --no-daemon ":app:assemble${CAP}Release"
+          # A proof build names its host; a shipped build names nothing and takes the default. An empty
+          # input must not become an empty property, which would build an APK asking "/version/...".
+          FEED_ARGS=""
+          if [ -n "${{ inputs.feed_base }}" ]; then
+            FEED_ARGS="-PfeedBase=${{ inputs.feed_base }}"
+            echo "this build's updater will ask ${{ inputs.feed_base }} - a proof build, not a release"
+          fi
+          ./gradlew --no-daemon ":app:assemble${CAP}Release" $FEED_ARGS
           APK=$(ls app/build/outputs/apk/"$EDITION"/release/*.apk | head -1)
           test -f "$APK" || { echo "FAIL: no APK for edition $EDITION"; exit 1; }
           if [ "$EDITION" = "full" ]; then
