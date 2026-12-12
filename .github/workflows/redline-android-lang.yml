@@ -35,6 +35,20 @@ on:
           desktop-shaped UI puts the language control out of reach, and says which size its frames came from.
         required: true
         default: '360x640@160'
+      apk_url:
+        description: >
+          A published APK to install instead of building one, e.g. REDLINE's shipped
+          https://github.com/aethongroup/redline-downloads/releases/download/v0.8.41/REDLINE-android.apk. Empty builds
+          the debug APK from the source below. A shipped build is the artifact a person would install, so its frames
+          answer a different question from a debug build's and the run says which one it photographed.
+        required: false
+        default: ''
+        type: string
+      apk_sha256:
+        description: 'The digest the named APK must have, when one is named. Empty measures whatever the URL serves, and says so.'
+        required: false
+        default: ''
+        type: string
       api_level:
         description: 'Android API level. 30 as asked: REDLINE is measured on 30, not on the shared default of 33.'
         required: true
@@ -50,11 +64,15 @@ jobs:
     name: Build the debug APK and photograph the title bar in both languages
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # Which APK the language frames are of: the one named, or the debug build this run makes.
+      REDLINE_APK: ${{ inputs.apk_url == '' && 'redline/android/app/build/outputs/apk/debug/app-debug.apk' || 'shipped.apk' }}
     steps:
       - name: This repository, for the emulator action and the gate script
         uses: actions/checkout@v4
 
       - name: REDLINE's source, read with the stored token
+        if: inputs.apk_url == ''
         id: source
         continue-on-error: true
         uses: actions/checkout@v4
@@ -68,6 +86,7 @@ jobs:
       # whether HEAD resolves - not whether the directory exists. A run that cannot read the source says so in
       # one line instead of spending twenty minutes failing inside Gradle.
       - name: Prove the source arrived, and name the commit it is
+        if: inputs.apk_url == ''
         shell: bash
         run: |
           set -e
@@ -104,13 +123,16 @@ jobs:
           df -h / | tail -1
 
       - uses: gradle/actions/setup-gradle@v4
+        if: inputs.apk_url == ''
         with: { gradle-version: 8.9 }
 
       - name: Build the debug APK
+        if: inputs.apk_url == ''
         working-directory: redline/android
         run: gradle assembleDebug --no-daemon
 
       - name: Name the APK this run built
+        if: inputs.apk_url == ''
         shell: bash
         run: |
           set -e
@@ -124,11 +146,33 @@ jobs:
           echo "     (a debug build, signed by the Android plugin's own debug key: no release keystore is read)"
           echo "     (labelled a debug build from $(cat source-sha.txt) - not a shipped artifact)"
 
+      - name: Fetch the published APK that was named
+        if: inputs.apk_url != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! curl -sSL -f -o shipped.apk "${{ inputs.apk_url }}"; then
+            echo "FAIL: ${{ inputs.apk_url }} could not be fetched, so there is nothing to install"
+            exit 1
+          fi
+          GOT=$(sha256sum shipped.apk | cut -d' ' -f1)
+          echo "shipped.apk: $(stat -c%s shipped.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.apk_sha256 }}"
+          if [ -z "$WANT" ]; then
+            echo "NOT HELD TO A DIGEST: no apk_sha256 was given, so this run photographs whatever that URL serves"
+          elif [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the APK is $GOT and this run asked for $WANT - refusing to photograph a build nobody chose"
+            exit 1
+          else
+            echo "PASS: the APK is the build asked for ($WANT)"
+          fi
+          echo "a published build, not a debug build from source: the frames are of what a person would install"
+
       - name: Install it, and photograph the title bar in English and in Arabic
         uses: ./.github/actions/android-emu
         with:
           # One line: the emulator runner runs each line of a script as its own shell.
-          script: bash redline-android-gate/lang-shots.sh redline/android/app/build/outputs/apk/debug/app-debug.apk
+          script: bash redline-android-gate/lang-shots.sh "$REDLINE_APK"
           api-level: ${{ inputs.api_level }}
           panel: ${{ inputs.panel }}
 

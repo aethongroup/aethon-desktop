@@ -13,7 +13,7 @@
 #
 #   bash redline-android-gate/lang-shots.sh [APK path]
 #
-# The viewport is read from the dump as the WebView node's bounds, not assumed from the panel: the app
+# The viewport is read from the dump as the app's own node bounds, not assumed from the panel: the app
 # draws inside that rectangle and a number quoted from the screen size instead would be a different
 # rectangle. If the language control cannot be found at 360x640 - a desktop-shaped UI on a small phone -
 # the panel is widened to 1280x800 and the run says which size its frames came from.
@@ -135,23 +135,39 @@ if [ "$REACHED" != yes ]; then
   fi
 fi
 
-# The viewport is the WebView's own rectangle, read from the dump rather than computed from the panel.
-VB=$(python3 - "$OUT" <<'PY'
+# The viewport is what the app draws in, read from the dump rather than computed from the panel: REDLINE's
+# Android app is native Kotlin, so the rectangle that matters is its own largest node, not a WebView's. A
+# WebView node is still reported when one exists, because a page drawn in one has its own viewport.
+VB=$(python3 - "$OUT" "$PKG" <<'VBVY'
 import glob, re, sys
-out = sys.argv[1]
-best = None
+out, pkg = sys.argv[1], sys.argv[2]
+best = None; web = None
 for f in sorted(glob.glob(out + '/ui-*.xml')):
     try:
         s = open(f, encoding='utf-8', errors='replace').read()
     except OSError:
         continue
-    for m in re.finditer(r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
-        x1, y1, x2, y2 = (int(g) for g in m.groups())
-        best = (x2 - x1, y2 - y1, f.split('/')[-1])
-print('%dx%d in %s' % best if best else 'no WebView node in any dump')
-PY
+    for m in re.finditer(r'<node\b[^>]*>', s):
+        n = m.group(0)
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if not b:
+            continue
+        x1, y1, x2, y2 = (int(g) for g in b.groups())
+        area = (x2 - x1) * (y2 - y1)
+        if 'class="android.webkit.WebView"' in n and (web is None or area > web[2]):
+            web = (x2 - x1, y2 - y1, area, f.split('/')[-1])
+        p = re.search(r'package="([^"]*)"', n)
+        if p and p.group(1) == pkg and (best is None or area > best[2]):
+            best = (x2 - x1, y2 - y1, area, f.split('/')[-1])
+parts = []
+if best:
+    parts.append('app content %dx%d px in %s' % (best[0], best[1], best[3]))
+if web:
+    parts.append('WebView %dx%d px in %s' % (web[0], web[1], web[3]))
+print('; '.join(parts) if parts else 'no node of the app in any dump')
+VBVY
 )
-say "=== viewport (WebView bounds): $VB"
+say "=== viewport: $VB"
 say "=== panel: $(adb shell wm size | tr -d '\r' | tail -1) / $(adb shell wm density | tr -d '\r' | tail -1)"
 say "=== version: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName) $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode)"
 say "=== build id the app shows: $(cat "$OUT"/ui-0*.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -iE 'build|v[0-9]+\.[0-9]+' | head -3 | tr '\n' '|' | cut -c1-200)"
