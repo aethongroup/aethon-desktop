@@ -63,6 +63,23 @@ else
   echo "webview flags: NOT WRITTEN - the device refused the command-line file, so the tree will be opaque"
 fi
 
+# Install-unknown-apps is granted by the harness, on the emulator, and the grant is printed so no report
+# can claim a proven update without saying where the permission came from. Without it the chain stops at
+# Android's own "Allow from this source" screen, which is where the 12 December discovery run ended, and
+# the last mile - a version read back from the installed package, showing the app was replaced rather than
+# that a screen was reached - stays unproven. It is a permission on a throwaway emulator, never on a
+# person's phone, and every report that claims a proven update says so in those words.
+#
+# The tap that reaches that screen is a text tap, not a coordinate: the sheet's height moved between two
+# runs on the same build (537,1625 landed on body text in one and 537,1329 on body text in the next), so a
+# harness that taps pixels fails for reasons that have nothing to do with the app.
+PKG=$(python3 tools/release/apk-manifest.py older.apk | awk '$1=="package"{print $2}')
+if [ -n "$PKG" ] && adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1; then
+  echo "install permission: granted REQUEST_INSTALL_PACKAGES to $PKG by the harness, on this emulator only - $(adb shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r')"
+else
+  echo "install permission: the emulator refused the appops grant for '${PKG:-unknown}', so the installer's own screen is the furthest this run can reach"
+fi
+
 ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
 # Semicolons, not commas: a coordinate tap is written xy:537,315 and a comma-separated list would split it in
 # two - which is exactly what the first attempt did (it tapped "xy:537" and then looked for the text "315").
