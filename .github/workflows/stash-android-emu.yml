@@ -185,16 +185,19 @@ jobs:
           # purpose - a real run photographs what the styles lane sends, and a permanently bad probe would make
           # every run red - so it lives in tests/ and is exercised here, before the emulator boots.
           THEME=stash-android-src/app/src/com/aethon/stash/Theme.java
-          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/tests/probe-bad.json > /tmp/bad.txt 2>&1
-          RC=$?
+          # || RC=$? rather than a bare call: the runner's bash runs with -e, so a check that is supposed to
+          # exit 1 would kill the step before it printed the reason - which is exactly what run 49031957140
+          # did, with no output at all.
+          RC=0
+          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/tests/probe-bad.json > /tmp/bad.txt 2>&1 || RC=$?
           cat /tmp/bad.txt
           if [ "$RC" -ne 1 ]; then
             echo "FAIL: the contrast check did not reject a set whose text and window are the same near-black (exit $RC, wanted 1)"
             exit 1
           fi
           echo "PASS: the unreadable set was rejected, with the pair and the two colours named"
-          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/styles/probe.json > /tmp/good.txt 2>&1
-          RC=$?
+          RC=0
+          python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/styles/probe.json > /tmp/good.txt 2>&1 || RC=$?
           cat /tmp/good.txt
           if [ "$RC" -ne 0 ]; then
             echo "FAIL: the contrast check rejected the readable probe set (exit $RC, wanted 0)"
