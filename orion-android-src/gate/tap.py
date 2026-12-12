@@ -29,6 +29,51 @@ import xml.etree.ElementTree as ET
 BOUNDS = re.compile(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
 
 
+def norm(value):
+    """Labels as Android draws them, normalised for matching.
+
+    Two things made the ORION press fail while the node was readable and clickable: the dialog draws
+    "WHILE USING THE APP" and the call site asks for "While using the app", and "DON'T ALLOW" carries a
+    typographic apostrophe. So case is folded and both apostrophes become the straight one.
+    """
+    return (value or '').replace('\u2019', "'").replace('\u2018', "'").strip()
+
+
+# The vocabulary of a permission dialog, in both languages the app is tested in. A pattern that asks to
+# allow is matched against allow buttons by resource-id as well as by label, because the id does not
+# change with case or language and the label does both.
+ALLOW_ASK = re.compile(norm(r'allow|while using|only this time|\u0627\u0644\u0633\u0645\u0627\u062d|\u0623\u062b\u0646\u0627\u0621'), re.IGNORECASE)
+DENY_ASK = re.compile(norm(r"deny|don'?t allow|\u0644\u0627 \u062a\u0633\u0645\u062d|\u0631\u0641\u0636"), re.IGNORECASE)
+ALLOW_IDS = (
+    'permission_allow_foreground_only_button',
+    'permission_allow_one_time_button',
+    'permission_allow_button',
+    'permission_allow_all_button',
+    'permission_allow_all_apps_button',
+)
+DENY_IDS = (
+    'permission_deny_button',
+    'permission_deny_and_dont_ask_again_button',
+)
+DENY_TEXT = re.compile(norm(r"don'?t allow|^deny\b|\u0644\u0627 \u062a\u0633\u0645\u062d"), re.IGNORECASE)
+
+
+def is_deny(node):
+    """A refusal is never pressed by accident.
+
+    Folding case is what makes the uppercase label match, and the same folding would let a pattern
+    containing "Allow" match "DON'T ALLOW" - a grant turned into a refusal by a matcher. So a deny node
+    is skipped unless the caller's own pattern asks to deny, and it is never reached through the id route.
+    """
+    rid = node.get('resource-id') or ''
+    if any(rid.endswith(d) for d in DENY_IDS):
+        return True
+    for attr in ('text', 'content-desc'):
+        if DENY_TEXT.search(norm(node.get(attr))):
+            return True
+    return False
+
+
 def dump():
     for _ in range(3):
         subprocess.run(['adb', 'shell', 'uiautomator', 'dump', '/sdcard/tap.xml'],
@@ -47,24 +92,44 @@ def label(node):
     return ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
 
 
-def find(root, pat):
-    """The clickable node to press: the match itself, or the nearest clickable ancestor above it."""
+def _pressable(node, root, parent):
+    """The node to press for this match: the match itself, or the nearest clickable ancestor above it."""
+    target, guard = node, 0
+    while target is not None and target.get('clickable') != 'true' and guard < 6:
+        target, guard = parent.get(target), guard + 1
+    if target is None or target.get('clickable') != 'true':
+        return None
+    m = BOUNDS.match(target.get('bounds') or '')
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return target, (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(root, pat, pattern_text):
+    """(label node, pressed node, x, y) or four Nones. Label first, then the allow id."""
     parent = {c: p for p in root.iter() for c in p}
+    wants_deny = bool(DENY_ASK.search(norm(pattern_text)))
     for node in root.iter('node'):
-        if not pat.search(label(node)):
+        if is_deny(node) and not wants_deny:
             continue
-        target, guard = node, 0
-        while target is not None and target.get('clickable') != 'true' and guard < 6:
-            target, guard = parent.get(target), guard + 1
-        if target is None or target.get('clickable') != 'true':
-            continue
-        m = BOUNDS.match(target.get('bounds') or '')
-        if not m:
-            continue
-        x1, y1, x2, y2 = map(int, m.groups())
-        if x2 <= x1 or y2 <= y1:
-            continue
-        return node, target, (x1 + x2) // 2, (y1 + y2) // 2
+        for attr in ('text', 'content-desc'):
+            value = norm(node.get(attr))
+            if value and pat.search(value):
+                got = _pressable(node, root, parent)
+                if got:
+                    return node, got[0], got[1], got[2]
+    if ALLOW_ASK.search(norm(pattern_text)) and not wants_deny:
+        for node in root.iter('node'):
+            if node.get('clickable') != 'true' or is_deny(node):
+                continue
+            rid = node.get('resource-id') or ''
+            if any(rid.endswith(a) for a in ALLOW_IDS):
+                got = _pressable(node, root, parent)
+                if got:
+                    return node, got[0], got[1], got[2]
     return None, None, None, None
 
 
@@ -104,7 +169,7 @@ def main(argv):
     if len(argv) < 2:
         print('usage: tap.py PATTERN [--wait SECONDS]')
         return 3
-    pat = re.compile(argv[1])
+    pat = re.compile(norm(argv[1]), re.IGNORECASE)
     wait = 6.0
     if '--wait' in argv:
         try:
@@ -117,7 +182,7 @@ def main(argv):
     if root is None:
         print('FAIL: the screen could not be read, so nothing was tapped and nothing is claimed')
         return 1
-    node, target, x, y = find(root, pat)
+    node, target, x, y = find(root, pat, argv[1])
     if node is None:
         print('FAIL: nothing on screen matches %r, so there was nothing to press' % argv[1])
         describe(root)
@@ -218,8 +283,62 @@ rc=$?
 if [ "$rc" != 1 ]; then say "SELF-TEST FAIL case4: exit $rc, wanted 1 for an unreadable screen before the tap"; cat "$tmp/out4"; fail=1
 else say "PASS self-test: an unreadable screen is refused, not treated as answered"; fi
 
+# The dialog the ORION lane dumped, exactly as it drew it: uppercase labels, resource-ids, and a
+# typographic apostrophe in the refusal.
+cat > "$tmp/dialog.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" bounds="[0,0][1080,1794]" clickable="false">
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button" text="WHILE USING THE APP" bounds="[188,158][656,214]" clickable="true" />
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_allow_one_time_button" text="ONLY THIS TIME" bounds="[188,240][656,296]" clickable="true" />
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_deny_button" text="DON’T ALLOW" bounds="[188,320][656,376]" clickable="true" />
+  </node>
+</hierarchy>
+XML
+
+# 5. the label is uppercase and the caller wrote sentence case: it must still find and press it.
+: > "$taps"; cp "$tmp/dialog.xml" "$tmp/d5.xml"
+FAKE_XML="$tmp/d5.xml" FAKE_TAPS="$taps" FAKE_AFTER="$after" python3 "$tap_py" 'While using the app|Only this time|Allow' --wait 2 > "$tmp/out5" 2>&1
+rc=$?
+if [ "$rc" != 0 ]; then say "SELF-TEST FAIL case5: exit $rc - an uppercase label did not match a sentence-case pattern"; cat "$tmp/out5"; fail=1
+elif [ "$(cat "$taps")" != "tap 422 186" ]; then say "SELF-TEST FAIL case5: tapped $(cat "$taps"), wanted 422 186"; fail=1
+else say "PASS self-test: WHILE USING THE APP is matched by a sentence-case pattern and pressed"; fi
+
+# 6. the deny guard: a pattern containing Allow must never press the refusal, whose apostrophe is typographic.
+cat > "$tmp/deny.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" bounds="[0,0][1080,1794]" clickable="false">
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_deny_button" text="DON’T ALLOW" bounds="[188,320][656,376]" clickable="true" />
+  </node>
+</hierarchy>
+XML
+: > "$taps"; cp "$tmp/deny.xml" "$tmp/d6.xml"
+FAKE_XML="$tmp/d6.xml" FAKE_TAPS="$taps" python3 "$tap_py" 'Allow' --wait 1 > "$tmp/out6" 2>&1
+rc=$?
+if [ "$rc" != 1 ]; then say "SELF-TEST FAIL case6: exit $rc, wanted 1 - it pressed a refusal"; cat "$tmp/out6"; fail=1
+elif [ -s "$taps" ]; then say "SELF-TEST FAIL case6: it tapped $(cat "$taps") on a deny-only dialog"; fail=1
+else say "PASS self-test: an allow-shaped pattern never presses DON'T ALLOW, apostrophe or not"; fi
+
+# 7. the id route: labels the pattern does not match, but an allow button is there by its id.
+cat > "$tmp/ids.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" text="" bounds="[0,0][1080,1794]" clickable="false">
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button" text="السماح" bounds="[100,200][500,300]" clickable="true" />
+    <node class="android.widget.Button" resource-id="com.android.permissioncontroller:id/permission_deny_button" text="لا تسمح" bounds="[100,320][500,420]" clickable="true" />
+  </node>
+</hierarchy>
+XML
+: > "$taps"; cp "$tmp/ids.xml" "$tmp/d7.xml"
+FAKE_XML="$tmp/d7.xml" FAKE_TAPS="$taps" FAKE_AFTER="$after" python3 "$tap_py" 'Allow' --wait 2 > "$tmp/out7" 2>&1
+rc=$?
+if [ "$rc" != 0 ]; then say "SELF-TEST FAIL case7: exit $rc - the allow id was not used when the label did not match"; cat "$tmp/out7"; fail=1
+elif [ "$(cat "$taps")" != "tap 300 250" ]; then say "SELF-TEST FAIL case7: tapped $(cat "$taps"), wanted the allow button at 300 250"; fail=1
+else say "PASS self-test: an allow button is pressed by its resource-id when the label is in another language"; fi
+
 rm -rf "$tmp"
-[ "$fail" = 0 ] && echo "SELF-TEST PASS: 4 cases - the label goes through its button, a miss exits 1 and names the glass, an ignored press exits 4, an unreadable screen is not a success"
+[ "$fail" = 0 ] && echo "SELF-TEST PASS: 7 cases - the label goes through its button, a miss exits 1 and names the glass, an ignored press exits 4, an unreadable screen is refused, an uppercase label matches a sentence-case pattern, a refusal is never pressed, and an allow button is found by its id when the label is not the caller's language"
 exit "$fail"
 """
 
