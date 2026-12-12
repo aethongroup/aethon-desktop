@@ -342,7 +342,7 @@ jobs:
           grep -q "titleBarStyle: 'hiddenInset'" rb/main.js || { echo "FAIL: main.js has no macOS title bar branch"; exit 1; }
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK linux app=$APPV"
-      - name: Publish the Linux assets
+      - name: Stage the Linux assets for the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -350,29 +350,17 @@ jobs:
           cd work/app/dist
           sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # The tag has to exist before the draft does. GitHub records a draft release created for a
-            # tag that does not exist yet under untagged-<sha>, and then every later step - the other
-            # legs and finalize - cannot find the release by tag, which is how desktop releases have
-            # ended up never finishing while each leg reported success.
-            git tag "$TAG" >/dev/null 2>&1 || true
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
-              || echo "note: the tag push said no - it may already exist, which is the case this is for"
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
-          fi
-          # And prove the draft is findable by its tag before anything is uploaded to it, so a release
-          # recorded under a placeholder name fails here, at the leg that made it, instead of at finalize.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
-            echo "FAIL: the draft is not recorded under $TAG. GitHub records a draft created for a tag that does not exist as untagged-<sha>, and nothing downstream can find it by tag."
-            exit 1; }
-          # Through the shared publisher: a published release's assets are immutable, so a file whose
-          # bytes changed is a new version, not a replacement under an existing tag.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256"
-          # The note is written now, from the payload that is on the release, not at create time from the
-          # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
-          # said nur-web-v87, because the note was written once by the first attempt and every later run
-          # uploaded with --clobber and never touched it. There is no other number available to write.
-          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.deb' '*.AppImage'
+          # This leg creates nothing. A release created by whichever leg got there first is the state
+          # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
+          # and wedging the next deploy of this product. The files are staged and handed to finalize,
+          # which is the only job that makes a release, and it makes it whole or not at all.
+          mkdir -p "$GITHUB_WORKSPACE/staged"
+          cp *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" "$GITHUB_WORKSPACE/staged/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: ${{ github.workspace }}/staged/*
+          if-no-files-found: error
 
   windows:
     # A release builds all three; finishing a release whose other legs already published builds one.
@@ -571,7 +559,7 @@ jobs:
           grep -qE -- "^[[:space:]]+size: $SIZE\$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
           test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
           echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
-      - name: Publish the Windows installer
+      - name: Stage the Windows installer for the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -589,29 +577,17 @@ jobs:
           printf '# built on %s at commit %s\n' "${IMAGE_BUILD:-unknown}" "$GITHUB_SHA" \
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # The tag has to exist before the draft does. GitHub records a draft release created for a
-            # tag that does not exist yet under untagged-<sha>, and then every later step - the other
-            # legs and finalize - cannot find the release by tag, which is how desktop releases have
-            # ended up never finishing while each leg reported success.
-            git tag "$TAG" >/dev/null 2>&1 || true
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
-              || echo "note: the tag push said no - it may already exist, which is the case this is for"
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
-          fi
-          # And prove the draft is findable by its tag before anything is uploaded to it, so a release
-          # recorded under a placeholder name fails here, at the leg that made it, instead of at finalize.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
-            echo "FAIL: the draft is not recorded under $TAG. GitHub records a draft created for a tag that does not exist as untagged-<sha>, and nothing downstream can find it by tag."
-            exit 1; }
-          # Through the shared publisher: a published release's assets are immutable, so a file whose
-          # bytes changed is a new version, not a replacement under an existing tag.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt"
-          # The note is written now, from the payload that is on the release, not at create time from the
-          # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
-          # said nur-web-v87, because the note was written once by the first attempt and every later run
-          # uploaded with --clobber and never touched it. There is no other number available to write.
-          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.exe'
+          # This leg creates nothing. A release created by whichever leg got there first is the state
+          # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
+          # and wedging the next deploy of this product. The files are staged and handed to finalize,
+          # which is the only job that makes a release, and it makes it whole or not at all.
+          mkdir -p "$GITHUB_WORKSPACE/staged"
+          cp *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt" "$GITHUB_WORKSPACE/staged/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: ${{ github.workspace }}/staged/*
+          if-no-files-found: error
 
   mac:
     # A release builds all three; finishing a release whose other legs already published builds one.
@@ -785,7 +761,7 @@ jobs:
           echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK mac app=$APPV"
-      - name: Publish the macOS images
+      - name: Stage the macOS images for the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -793,29 +769,17 @@ jobs:
           cd work/app/dist
           sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # The tag has to exist before the draft does. GitHub records a draft release created for a
-            # tag that does not exist yet under untagged-<sha>, and then every later step - the other
-            # legs and finalize - cannot find the release by tag, which is how desktop releases have
-            # ended up never finishing while each leg reported success.
-            git tag "$TAG" >/dev/null 2>&1 || true
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
-              || echo "note: the tag push said no - it may already exist, which is the case this is for"
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
-          fi
-          # And prove the draft is findable by its tag before anything is uploaded to it, so a release
-          # recorded under a placeholder name fails here, at the leg that made it, instead of at finalize.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
-            echo "FAIL: the draft is not recorded under $TAG. GitHub records a draft created for a tag that does not exist as untagged-<sha>, and nothing downstream can find it by tag."
-            exit 1; }
-          # Through the shared publisher: a published release's assets are immutable, so a file whose
-          # bytes changed is a new version, not a replacement under an existing tag.
-          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"
-          # The note is written now, from the payload that is on the release, not at create time from the
-          # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
-          # said nur-web-v87, because the note was written once by the first attempt and every later run
-          # uploaded with --clobber and never touched it. There is no other number available to write.
-          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.dmg'
+          # This leg creates nothing. A release created by whichever leg got there first is the state
+          # that gets orphaned: cancel the run and a draft sits there with one platform on it, invisible
+          # and wedging the next deploy of this product. The files are staged and handed to finalize,
+          # which is the only job that makes a release, and it makes it whole or not at all.
+          mkdir -p "$GITHUB_WORKSPACE/staged"
+          cp *.dmg "$PRODUCT-$VERSION-mac.sha256" "$GITHUB_WORKSPACE/staged/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mac
+          path: ${{ github.workspace }}/staged/*
+          if-no-files-found: error
 
   # The three legs publish their own platform, and the release used to go public the moment the
   # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
@@ -869,6 +833,45 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      # Every leg has uploaded what it built by the time this job starts, and no leg made a release.
+      # This is the only place a release is created, so a release either does not exist or carries all
+      # three platforms: the half-made draft that a cancelled run used to leave behind cannot be made.
+      - name: Collect every leg's assets
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ github.workspace }}/assets
+          merge-multiple: true
+        continue-on-error: true   # a platform this run did not build has no artifact, and that is checked below
+      - name: Create the release once, and attach every leg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/assets"
+          cd "$GITHUB_WORKSPACE/assets"
+          echo "collected from the legs:"
+          ls -l
+          # The tag has to exist before the draft does: GitHub records a draft created for a tag that
+          # does not exist yet under untagged-<sha>, and then nothing can find the release by its tag.
+          git tag "$TAG" >/dev/null 2>&1 || true
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
+            || echo "note: the tag push said no - it may already exist, which is the case this is for"
+          bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
+            --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
+            echo "FAIL: the draft is not recorded under $TAG, so nothing will be attached to it"; exit 1; }
+          # The same publisher the legs used: a published release's assets are immutable, so a file whose
+          # bytes changed is a new version, not a replacement under an existing tag.
+          set -- *
+          if [ "$1" = "*" ]; then
+            echo "FAIL: no leg handed this job an asset, so there is nothing to publish"
+            exit 1
+          fi
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$@"
+          # The note is written here, from the payload that is on the release.
+          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" \
+            '*.exe' '*.deb' '*.AppImage' '*.dmg'
+
       - name: Publish only when every platform's assets are on the release
         env:
           GH_TOKEN: ${{ github.token }}
