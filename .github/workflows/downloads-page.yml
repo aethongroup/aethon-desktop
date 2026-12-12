@@ -572,11 +572,12 @@ jobs:
         # revalidation from every installed app is a request against the daily budget.
         run: |
           set -euo pipefail
-          # /versions was a 200 rewrite, so it served a second, long-lived edge copy of versions.json: on
-          # 2026-12-12 that copy was two hours past its own staleAfter and the console printed 2.2.24 while the
-          # button served 2.2.32. A redirect cannot drift from the document it names, and a rewrite is refused.
-          grep -qxF '/versions /versions.json 302' downloads/_redirects || { echo "FAIL: /versions is not a redirect to /versions.json, so it is a second copy that can drift"; exit 1; }
-          if grep -qE '^/versions /versions.json 200$' downloads/_redirects; then echo "FAIL: /versions is a 200 rewrite again, which serves versions.json from the edge under a second cache entry"; exit 1; fi
+          # /versions is answered by the Worker (mirror/_worker.js), not by a rule in this file: a Pages
+          # Worker bypasses _redirects entirely, which is how the old 200 rewrite sat inert while the alias
+          # served a cached copy two hours past its own staleAfter. Asserting a rule here asserted the
+          # mechanism, and it went red the moment the alias moved into the Worker. The fact it cares about -
+          # /versions answers the same document as /versions.json - is checked on the live site instead, in
+          # "Read the live page and feeds back".
           grep -q '^/versions$' downloads/_headers || { echo "FAIL: no cache rule for /versions"; exit 1; }
           grep -q '^/version/\*' downloads/_headers || { echo "FAIL: no cache rule for the feeds"; exit 1; }
           grep -q 'max-age=' downloads/_headers || { echo "FAIL: no max-age in the headers"; exit 1; }
@@ -873,6 +874,11 @@ jobs:
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
           # A stale read is a stale read, not a defect: tonight two assertions called the previous
           # deployment a bug in the code.
+          # /versions and /build must answer the documents they name, and answer them with a 200 whose body is
+          # that document: an older installed build doing a raw GET reads nothing from a redirect. Compared as
+          # documents, not as status codes, and after the commit check below so a stale read is not called a
+          # defect - on 2026-12-12 this route answered a copy generated at 08:35 while /versions.json was
+          # current, and the console printed 2.2.24 while the buttons served 2.2.32.
           LIVE_COMMIT=""
           for i in $(seq 1 30); do
             LIVE_COMMIT=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
@@ -880,6 +886,20 @@ jobs:
             echo "live build commit is '$LIVE_COMMIT', waiting for $GITHUB_SHA ($i)"; sleep 5
           done
           [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] || { echo "FAIL: the edge never served this run's commit; the assertions below would be about the previous deployment"; exit 1; }
+
+          # The alias, as a fact about what a client gets: /versions and /build answer 200 and their body is
+          # the document they name. A redirect would be read by an older installed build as "nothing there",
+          # which is why the alias serves the body; a stale copy is what this caught on 2026-12-12, when
+          # /versions answered a generation from 08:35 while /versions.json was current.
+          for alias in versions build; do
+            if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
+            code=$(curl -sS -o "/tmp/alias-$alias.json" -w '%{http_code}' --max-time 20 "$SITE/$alias")
+            test "$code" = "200" || { echo "FAIL: /$alias answered $code, not a 200 carrying the document"; exit 1; }
+            curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
+            python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null \
+              || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
+            echo "/$alias answers /$twin exactly"
+          done
 
           STAMP=$(grep -m1 -o 'generated ([^)]*)' downloads/index.html | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
