@@ -10,7 +10,7 @@
  * The model call is injected (window.__lucidNotebookModel when set, which is how the tests drive it) and
  * otherwise goes to /api/chat, the same route the chat uses.
  */
-import { emptyCorpus, addDocument } from './notebook/corpus.mjs';
+import { emptyCorpus, addDocument, pageOf } from './notebook/corpus.mjs';
 import { ask, study } from './notebook/answer.mjs';
 import { pdfToText } from './notebook/pdf.mjs';
 
@@ -22,7 +22,7 @@ const T = {
     summary: 'Summary', review: 'Review sheet', questions: 'Questions', notes: 'Notes',
     refuse: 'That is not in your files.', unsupported: 'Nothing in your files supports an answer to that.',
     unparseable: 'The answer could not be read, so it is not shown.', unavailable: 'The model did not answer. Try again.',
-    from: 'from', dropNote: 'lines dropped: no passage behind them',
+    from: 'from', page: 'page', dropNote: 'lines dropped: no passage behind them',
     working: 'Reading your files…', thinking: 'Looking through your files…', added: 'Added', chars: 'characters',
     dropOne: '1 line dropped: no passage behind it',
     pdfNoText: 'no text in it: it looks like a scan or a picture',
@@ -38,7 +38,7 @@ const T = {
     summary: 'ملخّص', review: 'ورقة مراجعة', questions: 'أسئلة', notes: 'مذكرات',
     refuse: 'هذا غير موجود في ملفاتك.', unsupported: 'لا يوجد في ملفاتك ما يسند إجابة عن ذلك.',
     unparseable: 'لم تُقرأ الإجابة، لذلك لا تُعرض.', unavailable: 'لم يجب النموذج. جرّب مرة أخرى.',
-    from: 'من', dropNote: 'أسطر أُسقطت: لا مقطع وراءها',
+    from: 'من', page: 'صفحة', dropNote: 'أسطر أُسقطت: لا مقطع وراءها',
     working: 'أقرأ ملفاتك…', thinking: 'أبحث في ملفاتك…', added: 'أُضيف', chars: 'حرفًا',
     dropOne: 'سطر واحد أُسقط: لا مقطع وراءه',
     pdfNoText: 'لا نصّ فيه: يبدو صورة ممسوحة',
@@ -159,7 +159,12 @@ export function mountNotebook(opts) {
     const wrap = el('div', 'nb-cites');
     for (const c of cites) {
       const card = el('div', 'nb-cite');
-      card.appendChild(el('div', 'nb-citedoc', tr('from') + ' · ' + c.doc));
+      /* A lecture PDF is cited by page, because that is how a person checks it: the document name alone
+       * leaves them scrolling. A text file has no pages and says nothing rather than inventing one. */
+      const passage = corpus.passages.find((p) => p.id === c.id);
+      const page = pageOf(corpus, passage);
+      const where = tr('from') + ' · ' + c.doc + (page ? ' · ' + tr('page') + ' ' + page : '');
+      card.appendChild(el('div', 'nb-citedoc', where));
       card.appendChild(el('div', 'nb-citetext', '“' + c.text + '”'));
       wrap.appendChild(card);
     }
@@ -230,7 +235,7 @@ export function mountNotebook(opts) {
           r = { verdict: 'unreadable' };
         }
         if (r.verdict === 'ok') {
-          corpus = addDocument(corpus, { id: f.name + ':' + r.text.length, name: f.name, text: r.text });
+          corpus = addDocument(corpus, { id: f.name + ':' + r.text.length, name: f.name, text: r.text, pages: r.pageRanges });
         } else {
           refused.push({ name: f.name, why: r.verdict === 'no-text' ? tr('pdfNoText')
             : r.verdict === 'not-pdf' ? tr('notPdf') : tr('pdfUnreadable') });

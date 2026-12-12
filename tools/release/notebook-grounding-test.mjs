@@ -205,7 +205,7 @@ for (const [file, floor] of [['lecture-en.pdf', 0.95], ['lecture-ar.pdf', 0.90]]
 // 11. The Arabic PDF is in reading order, not visual order, and its passages answer an Arabic question.
 const arPdf = await pdf.pdfToText(readFileSync(join(FIX, 'lecture-ar.pdf')));
 let CP = corpus.emptyCorpus();
-CP = corpus.addDocument(CP, { id: 'ar-pdf', name: 'التمثيل الضوئي (PDF)', text: arPdf.text });
+CP = corpus.addDocument(CP, { id: 'ar-pdf', name: 'التمثيل الضوئي (PDF)', text: arPdf.text, pages: arPdf.pageRanges });
 const arPdfQ = 'ما هي الورقة التي تعتبر الموقع الأولي لعملية التمثيل الضوئي؟';
 const arPdfHits = retrieve.search(CP, arPdfQ);
 check(arPdfHits.length > 0 && /التمثيل/.test(arPdfHits[0].passage.text),
@@ -214,6 +214,16 @@ check(arPdfHits.length > 0 && /التمثيل/.test(arPdfHits[0].passage.text),
 check(/التمثيل الضوئي/.test(arPdf.text) && !/يئوضلا/.test(arPdf.text),
   'the Arabic PDF is turned back into reading order (a reversed word would be يئوضلا, not الضوئي)',
   arPdf.text.slice(0, 120));
+
+// 11b. A citation out of a PDF can name the page a person would turn to.
+const pdfPages = CP.passages.map((p) => corpus.pageOf(CP, p));
+check(pdfPages.every((n) => n >= 1 && n <= arPdf.pages),
+  'every passage from the PDF carries a page inside the document',
+  `pages seen: ${[...new Set(pdfPages)].join(',')} of ${arPdf.pages}`);
+check(pdfPages.every((n, i) => i === 0 || n >= pdfPages[i - 1]),
+  'the pages of the passages do not go backwards through the document', pdfPages.join(','));
+check(corpus.pageOf(CP, CP.passages[0]) === 1, 'the first passage is on the first page', `got ${corpus.pageOf(CP, CP.passages[0])}`);
+check(corpus.pageOf(C, C.passages[0]) === null, 'a text file has no pages, and none is invented for it');
 
 // 12. A page with no text is said to have no text, and a file that is not a PDF is said not to be one.
 const scan = await pdf.pdfToText(readFileSync(join(FIX, 'scan-only.pdf')));

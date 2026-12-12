@@ -124,7 +124,11 @@ export function addDocument(corpus, doc) {
     const norm = normalise(p.text);
     return { id: docId + '#' + i, docId, index: i, name: doc.name || docId, start: p.start, end: p.end, text: p.text, norm, tokens: tokens(norm) };
   });
-  return { docs: [...corpus.docs, { id: docId, name: doc.name || docId, chars: String(doc.text || '').length }], passages: [...corpus.passages, ...passages] };
+  /* `pages` is the document's own page map when it has one - a PDF does - so a citation can say which page
+   * the passage is on. A text file has none and says nothing about pages rather than inventing one. */
+  const entry = { id: docId, name: doc.name || docId, chars: String(doc.text || '').length };
+  if (Array.isArray(doc.pages) && doc.pages.length) entry.pages = doc.pages;
+  return { docs: [...corpus.docs, entry], passages: [...corpus.passages, ...passages] };
 }
 
 export function emptyCorpus() {
@@ -133,6 +137,15 @@ export function emptyCorpus() {
 
 export function passageById(corpus, id) {
   return corpus.passages.find((p) => p.id === id) || null;
+}
+
+/* Which page of a document a passage is on, when the document has pages. */
+export function pageOf(corpus, passage) {
+  if (!passage) return null;
+  const doc = corpus.docs.find((d) => d.id === passage.docId);
+  if (!doc || !doc.pages) return null;
+  const hit = doc.pages.find((p) => passage.start >= p.start && passage.start <= p.end);
+  return hit ? hit.page : null;
 }
 
 /* A citation shown to a person: the document's name, where in it, and the sentence as it was written. */

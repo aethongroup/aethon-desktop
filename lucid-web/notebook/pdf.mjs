@@ -449,12 +449,18 @@ function reverseClusters(line) {
 /* Turn a page's lines the right way round when they were drawn in visual order, then fold the
  * presentation forms to the letters they stand for, so a citation quotes the words on the page and a
  * search can match them. A ligature such as lam-alef is unfolded by the same NFKC pass. */
-export function readingOrder(text) {
+export function readingOrder(text, forceVisual) {
   const clean = String(text || '').replace(/[\u0000-\u0008\u000B\u000E-\u001F]/g, '');
-  const visual = visualOrder(clean);
+  /* The direction is a property of the document, not of a page: a short page can carry too few words for
+   * the article test to see, and deciding per page turned some pages of one file around and left others.
+   * So a caller that has the whole document passes its verdict in, and only a caller with one piece of
+   * text asks for it here. */
+  const visual = typeof forceVisual === 'boolean' ? forceVisual : visualOrder(clean);
   const lines = clean.split('\n').map((line) => (visual && ARABIC.test(line) ? reverseClusters(line) : line));
   return lines.join('\n').normalize('NFKC');
 }
+
+export { visualOrder };
 
 /* Is this the language of a page, or the wreckage of an encoding this reader could not apply? Letters,
  * marks, spaces, digits and punctuation should dominate. Anything under half letters is not something to
@@ -556,13 +562,26 @@ export async function pdfToText(bytes) {
     if (pieces.length) pageTexts.push(pieces.join('\n'));
   }
 
-  const text = readingOrder(pageTexts.join('\n\n'));
+  /* Where each page sits in the text that comes back, so a citation can name the page a person would turn
+   * to. The ranges are measured on the text as it is returned, after the reading-order pass, because that
+   * pass is where the characters are folded. */
+  const visual = visualOrder(pageTexts.join('\n'));
+  const ordered = pageTexts.map((t) => readingOrder(t, visual));
+  const pageRanges = [];
+  let at = 0;
+  for (let i = 0; i < ordered.length; i++) {
+    if (i) at += 2; // the join below
+    pageRanges.push({ page: i + 1, start: at, end: at + ordered[i].length });
+    at += ordered[i].length;
+  }
+  const text = ordered.join('\n\n');
   const v = codes && unknown / codes > 0.2 ? 'unreadable' : verdict(text);
   return {
     verdict: v,
     text: v === 'ok' ? text : '',
     rawText: text,
     pages: pageTexts.length,
+    pageRanges,
     streams: used,
     unknownCodes: unknown,
     codes,
