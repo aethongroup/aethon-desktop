@@ -79,7 +79,11 @@ var PRODUCTS = {
   // update check. Two tag families because its first published release is ferry-v<content hash>
   // rather than ferry-android-v<semver>: FERRY versions are content hashes, not versions, and an
   // install in the wild asks with the family it was published under.
-  ferry: { desk: null, mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
+  // FERRY publishes an Android APK and a Linux AppImage on the same ferry-v<content hash> tag - read
+  // from the tags themselves, not from a release list: ferry-v3ef9d64 and ferry-va456465 each carry
+  // FERRY-<hash>-linux-x86_64.AppImage beside their APK. The desk route is therefore real, and the
+  // table used to say it was not. Nothing else is published: no Windows, no .deb, no macOS, no web.
+  ferry: { desk: ["ferry-v"], mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
 };
 
 // The product is IDENT, and that is the name every list shows: its releases already say so
