@@ -1,0 +1,93 @@
+name: Preserve what production serves, as found
+# Insurance, not endorsement. On 2026-12-12 the sentrix console was serving a 1,213,902-byte script with build
+# stamp ident-console/0b6add1d9864 while this repository's tree builds ident-console/e79cb6a/c466cf19116a and
+# 1,284,109 bytes, and no workflow in this repository deployed it. This writes those bytes to a path that is
+# explicitly NOT the baseline, so that a later deploy from main cannot destroy the only copy of what was live.
+#
+# It does not touch ident-console/provenance.json and it does not touch sentrix-engine/deployed/worker.mjs:
+# adopting an unidentified build as the baseline is a decision, not a maintenance step.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'What this snapshot is, e.g. 2026-12-12-as-found'
+        required: true
+        default: '2026-12-12-as-found'
+permissions:
+  contents: write
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the live script and the build stamp it names
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          [ -n "${CF_API_TOKEN:-}" ] || { echo "NOT MEASURED: no CF_API_TOKEN secret, so nothing was read"; exit 3; }
+          OUT="sentrix-engine/production-as-found/${LABEL}-worker.mjs"
+          node tools/release/console-drift.mjs --write "$OUT"
+          bytes=$(stat -c%s "$OUT")
+          sha=$(sha256sum "$OUT" | cut -d' ' -f1)
+          stamp=$(curl -sS -m 30 https://sentrix.aethongroup.workers.dev/ | grep -o 'name="build" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//')
+          record_bytes=$(python3 -c "import json;d=json.load(open('ident-console/provenance.json'))['worker'];print(d['bytes'])")
+          record_sha=$(python3 -c "import json;d=json.load(open('ident-console/provenance.json'))['worker'];print(d['sha256'])")
+          echo "live:      $bytes bytes, sha256 $sha, build stamp ${stamp:-UNREADABLE}"
+          echo "record:    $record_bytes bytes, sha256 $record_sha"
+          {
+            echo "# Production as found on $LABEL"
+            echo
+            echo "The \`sentrix\` Worker as the Cloudflare API served it, written by console-preserve-live.yml."
+            echo "It is **not** the baseline: \`sentrix-engine/deployed/worker.mjs\` and \`ident-console/provenance.json\`"
+            echo "still name the build this repository produces. This file exists so the bytes production was"
+            echo "serving cannot be lost when a deploy from main replaces them."
+            echo
+            echo "| what | value |"
+            echo "|---|---|"
+            echo "| live script | $bytes bytes, sha256 \`$sha\` |"
+            echo "| recorded script | $record_bytes bytes, sha256 \`$record_sha\` |"
+            echo "| live page build stamp | \`${stamp:-UNREADABLE}\` |"
+            echo "| provenance | unknown - no workflow in aethongroup/aethon-desktop deployed this build |"
+            echo "| read by | \`tools/release/console-drift.mjs --write\`, the same reader the drift gate uses |"
+          } > "sentrix-engine/production-as-found/${LABEL}.md"
+          echo "BYTES=$bytes" >> "$GITHUB_ENV"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "STAMP=${stamp:-UNREADABLE}" >> "$GITHUB_ENV"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          echo "RECORD_BYTES=$record_bytes" >> "$GITHUB_ENV"
+          echo "RECORD_SHA=$record_sha" >> "$GITHUB_ENV"
+      - name: Commit it as what it is, and nothing else
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'Instinct CI'
+          git config user.email 'ci@datum.local'
+          git add "$OUT" "sentrix-engine/production-as-found/${{ inputs.label }}.md"
+          if git diff --cached --quiet; then echo "nothing changed: the file already matches"; exit 0; fi
+          git commit -q -F - <<MSG
+          production as found on ${{ inputs.label }}: $BYTES bytes, sha256 $SHA, build stamp $STAMP - provenance unknown
+
+          The sentrix Worker as the Cloudflare API served it, preserved because this repository cannot produce
+          it: the tree on main builds $RECORD_BYTES bytes / $RECORD_SHA with build stamp
+          ident-console/e79cb6a/c466cf19116a, and the live page names $STAMP. No workflow in this repository
+          deployed that build.
+
+          This is insurance, not endorsement. ident-console/provenance.json and
+          sentrix-engine/deployed/worker.mjs are unchanged: adopting an unidentified build as the baseline is a
+          decision. If a deploy from main replaces these bytes, the difference can still be put back.
+          MSG
+          git fetch -q origin main
+          git rebase origin/main || { echo "FAIL: the snapshot could not be rebased onto main"; exit 1; }
+          git push origin HEAD:main
+          echo "preserved: $OUT ($BYTES / $SHA)"

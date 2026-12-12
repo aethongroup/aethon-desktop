@@ -33,6 +33,24 @@ about what we ship and should not be cited as such until the surface is identifi
 `NOT DISTINGUISHED` when a preview probe cannot tell a route from a missing path - it is kept as the way to
 ask that question about any worker, not as evidence about this one.
 
+## A correct classifier existed, with a test, and nothing ran either (2026-12-12)
+
+`tools/release/sentrix-site/console_checks.py` decides which inline scripts a page ships and which the page's
+own CSP blocks, and it already knew that `<script type="application/json">` is a data block rather than a
+script - the rule the live check got wrong and stayed red on for two days. Its test,
+`tools/release/sentrix-site/test_console_checks.py`, proves exactly that case.
+
+Nothing imported the module and nothing ran the test. So `tools/sentrix-console-verify.py` grew a second copy
+of the rule, that copy hashed data blocks, and the console's CSP check reported a defect that did not exist
+while the test that would have caught it sat unexecuted in the tree.
+
+**The lesson is not "write tests". It is "wire them to something that runs".** A test nobody executes is a
+comment with a file extension, and it is the same disease as the alarms that were failing unread for two days -
+one level down, because the thing that would have caught the failure was itself never run.
+
+Fixed on 2026-12-12: the live check imports the shared classifier, and the console-verify workflow runs that
+module's test as well as the check's own self-test.
+
 ## The SENTRIX src gate could not test its own update path (2026-12-10 to 2026-12-11)
 
 `tools/device/sentrix_src_gate_run.sh` proves the in-app update by building a fixture build, installing it,
