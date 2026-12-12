@@ -1000,6 +1000,11 @@ jobs:
         if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          # What this step waits for is the feed carrying this release, not the run it dispatched: a run
+          # that was superseded is cancelled by the workflow's own group, and holding its id turned ORION
+          # 0.5.4's publish red while the feed was catching up. The tag is the subject; the run is how the
+          # rebuild was asked for. See the header of ask-feed-rebuild.sh.
+          FEED_TAG: ${{ env.TAG }}
         run: bash tools/release/ask-feed-rebuild.sh
 
   platforms-note:

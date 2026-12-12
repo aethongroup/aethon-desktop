@@ -49,6 +49,20 @@ if [ "${FEED_REBUILD_WAIT:-1}" = "0" ]; then
   echo "FEED_REBUILD_WAIT=0: not waiting. This publish is done when its artifact is published; the feed's own run owns whether the feed caught up."
   exit 0
 fi
+# What this step actually wants is a feed that carries the release it just published, not a particular
+# run to end - so the right question is the route's answer, and the run id is only how you got there.
+# (Said by the APK lane, and it is the sentence this step was missing.) When the caller names the release,
+# the run is not waited on at all: a run that was cancelled cannot be the thing being waited for, and the
+# 1500-second wait on one is what turned ORION 0.5.4's publish red while the feed was catching up.
+have_target=0
+if [ -n "${FEED_TAG:-}" ] || { [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; }; then
+  have_target=1
+fi
+if [ "$have_target" = 1 ]; then
+  echo "feed rebuild requested: $run_url"
+  echo "not waiting on that run: this waits for the feed to carry the release, below. The run id is how it was dispatched, not what is being waited for."
+fi
+if [ "$have_target" = 0 ]; then
 echo "waiting for the feed rebuild to finish: $run_url"
 if timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
   echo "the feed rebuild finished green: $run_url"
@@ -97,6 +111,36 @@ else
   else
     exit 1
   fi
+fi
+
+fi
+
+# A caller that names only the tag asks the simplest question there is: does the feed document carry this
+# release at all? It is the right question for a release that publishes several platforms at once, where
+# naming one product/os would under-report the others.
+if [ -n "${FEED_TAG:-}" ]; then
+  : "${FEED_BASE:=https://datum-dl.pages.dev}"
+  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  last=""
+  while :; do
+    # no-fail: an unreachable feed is this loop's normal state; it retries to the deadline and then reports.
+    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/versions.json" || true)
+    if printf '%s' "$last" | jq -e --arg t "$FEED_TAG" '[.. | strings] | index($t) != null' >/dev/null 2>&1; then
+      echo "the feed carries $FEED_TAG"
+      exit 0
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      if [ -z "$last" ]; then
+        echo "COULD-NOT-RUN: the feed could not be read for ${FEED_WAIT_SECONDS:-900}s, so whether it carries $FEED_TAG is unknown. Nothing was measured."
+        exit 3
+      fi
+      echo "FAIL: NO-ANSWER-YET - the feed at $FEED_BASE does not carry $FEED_TAG after ${FEED_WAIT_SECONDS:-900}s."
+      echo "      The release is public and nothing on the feed names it, so no app reading the feed can see this version."
+      echo "      Read the publisher's newest run: a green one that yielded did not deploy."
+      exit 1
+    fi
+    sleep 20
+  done
 fi
 
 # Dispatching is not the same as the feed agreeing. The rebuild publishes two layers - the JSON feed on
