@@ -50,6 +50,36 @@ in_front() {
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
 
+# Whether this box was already unresponsive, measured rather than deduced. An ANR can be the app
+# hanging (the app's fault, a red) or a starved emulator (not one, a could-not-measure), and until
+# this probe existed the gate could only guess which. Run 48978565057 printed "an ANR dialog is on
+# screen at launch" as a red while another row in the same run called the same ANR "neither a pass
+# nor a failure" - two readings of one piece of evidence, and neither of them measured the box.
+#
+# One adb round trip, and everything in it is a file read: load average, available memory, and how
+# long the round trip itself took. A probe that loaded the box would create the condition it is
+# trying to detect, so nothing here runs a command that does work.
+box_probe() {
+  local t0 t1 ms out la mem ncpu
+  t0=$(date +%s%3N)
+  out=$(adb shell 'cat /proc/loadavg; grep MemAvailable /proc/meminfo; nproc' 2>/dev/null | tr -d '\r' || true)
+  t1=$(date +%s%3N)
+  ms=$(( t1 - t0 ))
+  la=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
+  mem=$(printf '%s\n' "$out" | awk '/MemAvailable/{print int($2/1024)}')
+  ncpu=$(printf '%s\n' "$out" | awk 'NF==1 && $1 ~ /^[0-9]+$/{print $1}' | tail -1)
+  BOX_LOAD=${la:-?}; BOX_MEM=${mem:-?}; BOX_LAT=$ms; BOX_NCPU=${ncpu:-?}
+  echo "box probe ($1): load1=$BOX_LOAD cpu=$BOX_NCPU memAvailable=${BOX_MEM}MB adb round trip ${BOX_LAT}ms"
+  # Unresponsive before launch means any one of: the adb round trip took over 3 s, available memory
+  # under 80 MB, or a one-minute load above twice the cores. Each is printed, so the verdict below
+  # names the reading it used.
+  BOX_SLOW=0
+  [ "${BOX_LAT:-0}" -gt 3000 ] && BOX_SLOW=1
+  case "${BOX_MEM:-x}" in ''|*[!0-9]*) ;; *) [ "$BOX_MEM" -lt 80 ] && BOX_SLOW=1 ;; esac
+  case "${BOX_LOAD:-x}" in ''|*[!0-9.]*) ;; *) awk -v l="$BOX_LOAD" -v c="${BOX_NCPU:-1}" 'BEGIN{exit !(l > 2*c)}' && BOX_SLOW=1 ;; esac
+  return 0
+}
+
 # One read of the device is a sample, not the state. The same dump read twice a moment apart can
 # describe two different windows, and a row that judges the first one is describing something that has
 # already gone - which is how the back row once judged a stale pid. So a device read here goes through
@@ -1127,6 +1157,10 @@ echo "--- the opening: the page's own content signal, and the cap that covers it
 CR_TAG=ALMAHDY:I
 
 # Direction one: the page signals. The reveal must follow the signal, not the cap.
+# The box is measured before anything is launched, so a later ANR can be read against what the
+# device was doing before the app was asked to do anything.
+box_probe "before the launch"
+BOX_PRE_SLOW=$BOX_SLOW; BOX_PRE_LINE="load1=$BOX_LOAD cpu=$BOX_NCPU mem=${BOX_MEM}MB adb ${BOX_LAT}ms"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
@@ -2088,7 +2122,12 @@ fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
   COLD_ANR_OK=0
-  fail "an ANR dialog is on screen at launch"
+  box_probe "at the ANR"
+  if [ "${BOX_PRE_SLOW:-0}" = "1" ]; then
+    row COULD-NOT-MEASURE "$(inp "box probe:read", "window dump:read")" "an ANR dialog is on screen at launch, and the box was already unresponsive before the app was launched ($BOX_PRE_LINE), so whether the app hangs on a cold start was not measured here - a starved device is not the app"
+  else
+    fail "an ANR dialog is on screen at launch, and the box was answering before the launch ($BOX_PRE_LINE), so this is the app hanging and not a starved device"
+  fi
 fi
 if [ "$COLD_ANR_OK" = "1" ]; then
   row PASS "$(inp "event buffer:read", "window dump:read")" "no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"

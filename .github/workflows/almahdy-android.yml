@@ -183,6 +183,7 @@ jobs:
           bash almahdy-android-src/gate/tests/card-paint-test.sh
           bash almahdy-android-src/gate/tests/publish-permitted-test.sh
           bash almahdy-android-src/gate/tests/anr-window-test.sh
+          bash almahdy-android-src/gate/tests/box-probe-test.sh
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
           bash almahdy-android-src/gate/tests/strip-env-test.sh
 
