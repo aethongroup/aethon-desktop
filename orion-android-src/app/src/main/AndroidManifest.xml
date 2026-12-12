@@ -18,13 +18,18 @@
         android:supportsRtl="true"
         android:theme="@style/OrionTheme">
 
+        <!-- No screenOrientation lock, by the owner's decision of 2026-12-12. It said sensorLandscape from
+             72a71fcd3, which made the app turn a 360x800 display into 800x360 by itself: the page then laid
+             out landscape, the portrait requirement he named by hand - 360x800 and 390x844, portrait - could
+             never be measured, and a phone held upright showed him a sideways ORION. Following the device
+             keeps both things he asked for: upright gives him the phone layout, sideways the desktop one.
+             Nothing about the look changes here; this is the orientation declaration and nothing else. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale"
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
             android:theme="@style/OrionTheme">
 
             <intent-filter>
