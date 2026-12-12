@@ -95,16 +95,35 @@ proof() {
     # tell them apart: the app dying on launch, or the window never being brought forward. Both leave the
     # launcher focused and both read the same. So the failure carries what separates them - whether the
     # process is alive, what the activity manager says is resumed, and the app's own lines in logcat.
-    echo "  process: $($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)"
+    local pid alog
+    pid=$($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)
+    echo "  process: ${pid:-<none - the app is not running>}"
     echo "  resumed: $($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')"
+    alog=$($ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager' | tail -40)
     echo "  logcat, the app and anything that crashed (last 40):"
-    $ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager' | tail -40 | sed 's/^/    /'
+    echo "$alog" | sed 's/^/    /'
+    # Three readings look alike from outside and are three different defects: alive and drawing behind the
+    # launcher (a window or intent defect), dead after a Java crash (a product defect named by AndroidRuntime),
+    # and dead with nothing in the main log at all - which is the native kill, the low-memory kill, or a
+    # global handler that swallowed the throw. The last one is only visible in the crash buffer and in the
+    # exit record, so those are collected here rather than guessed at from silence.
+    if [ -z "$pid" ] && ! echo "$alog" | grep -qiE 'FATAL EXCEPTION|AndroidRuntime'; then
+      echo "  the process is gone and the main log carries no Java crash, so the crash buffer and the exit record:"
+      $ADB logcat -b crash -d -v brief 2>/dev/null | tail -20 | sed 's/^/    crash| /'
+      $ADB shell dumpsys activity exit-info "$pkg" 2>/dev/null | tr -d '\r' | tail -20 | sed 's/^/    exit| /'
+    fi
     fail "$pkg started but is not the window on screen - the app is not what the person sees"
   fi
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
   # where, and "ok" answers none of it.
   echo "PASS: $pkg $vname (versionCode $vcode) installed, started as $act, and is the foreground window on this device"
+  # What this proves and what it does not, said in the pass itself rather than left for someone to assume.
+  # The device starts without the package (anything carrying the name is removed above), so this is a first
+  # install onto a clean device. It does not cover installing over an existing copy signed with a different
+  # key, which is refused with INSTALL_FAILED_UPDATE_INCOMPATIBLE and is the shape a person meets when the
+  # signing key changed under them - that failure never reaches a start, so no line here can stand for it.
+  echo "  covers: a clean-device first install. It does not cover install-over of an existing copy under a different signing key."
   return 0
 }
 
@@ -239,6 +258,31 @@ esac'
     ok=$((ok+1)); echo "PASS self-test: the failure names the process, the resumed activity and the crash"
   else
     echo "FAIL self-test: the failure printed no diagnostics"; sed -n '1,12p' "$dir/out"
+  fi
+  # A process that is gone with no Java crash in the main log is not the same finding as a crash, and the
+  # difference is only visible in the crash buffer and the exit record. This case plants that silence and
+  # asserts the log carries both.
+  run "the process is gone with no Java crash, so the crash buffer and the exit record are read" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) case "$2" in -b) echo "12-12 09:49:24.500 F libc: Fatal signal 11 (SIGSEGV) in tid 4242 (sentrix)" ;; *) echo "12-12 09:49:24.000 I ActivityManager: Start proc for app.sentrix" ;; esac ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) ;;
+           dumpsys) case "$3" in
+                      activity) case "${4:-}" in
+                                  exit-info) echo "  ApplicationExitInfo #0: reason=CRASH pid=4242" ;;
+                                  *) echo "    topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher}" ;;
+                                esac ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'crash buffer and the exit record' "$dir/out" && grep -q 'Fatal signal 11' "$dir/out" && grep -q 'ApplicationExitInfo' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: a silent death carries the crash buffer and the exit record"
+  else
+    echo "FAIL self-test: a silent death printed neither the crash buffer nor the exit record"; sed -n '1,14p' "$dir/out"
   fi
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
