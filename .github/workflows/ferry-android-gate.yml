@@ -18,6 +18,11 @@ on:
       - 'ferry/android/**'
       - 'ferry/page/**'
   workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android API level to prove it on'
+        required: false
+        default: '30'
 
 permissions:
   contents: read
@@ -132,7 +137,10 @@ jobs:
           # emulator-options list and the runner booted with "Disabling Linux hardware
           # acceleration" - -accel off - and never came up in ten minutes. The action's own
           # defaults are the ones known to boot here.
-          api-level: 30
+          # 30 is what the fleet's gates use. The transition to a foreground service from the
+          # background is restricted from 33, so the same device script is dispatched on 33 as well:
+          # the difference between "we handle the refusal" and "we wrote a catch block".
+          api-level: ${{ inputs.api_level || 30 }}
           target: google_apis
           arch: x86_64
           profile: pixel_2
