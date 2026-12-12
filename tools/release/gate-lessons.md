@@ -50,6 +50,21 @@ Two rules:
 - When a reporter runs inside the thing it reports on, it cannot use any reader that needs that thing to
   be finished.
 
+## A BlobNotFound log means the job never started
+
+Six datumhq deploy runs on 2026-12-11/12 - 22:54:45, 22:55:56, 22:56:15, 22:56:57, 00:34:46 and
+00:36:56 - all failed in under four seconds, and fetching any of their logs answers `BlobNotFound`.
+That is not a missing log. It is the absence of a job: the run's one job was refused before a runner
+existed, and the annotation on run 48907050290 says why in as many words - "The job was not started
+because recent account payments have failed or your spending limit needs to be increased".
+
+Two things to carry: a log that does not exist is a statement about the runner, not about the code, so
+read the annotation before the log; and this refusal is per repo. datumhq is private and
+aethon-desktop is public, and on the same night aethon-desktop was starting jobs normally while every
+datumhq job was refused. The fix was not to chase the billing: datumhq deploys from the workspace with
+`sh tools/deploy.sh`, which goes straight to Cloudflare and needs no runner, and that is the path it
+uses now.
+
 ## "Published" is not a synonym for "built"
 
 Nur desktop 0.1.6, 2026-12-11, run 48730122260. Five of six jobs failed and the release is public
