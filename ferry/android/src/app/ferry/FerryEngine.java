@@ -62,6 +62,11 @@ public final class FerryEngine {
     private ServerSocket socket;
     private ExecutorService pool;
     private volatile boolean running;
+    /* While this is set the engine still answers - the page, the inbox, and the rest of an upload
+     * that is already moving - but it refuses to START one. That is the difference between a stop
+     * that finishes what it promised and one that closes the door on a client half way through:
+     * the final request of an upload is a separate call, and a closed listener would never hear it. */
+    private volatile boolean draining;
 
     public FerryEngine(File dataDir, File pageDir, String version, String deviceName, int port, Log log) {
         this.dataDir = dataDir;
@@ -124,13 +129,25 @@ public final class FerryEngine {
      * cut in the middle. Returns true when everything in flight had finished inside the wait.
      */
     public boolean drain(long millis) {
-        running = false;
-        try { if (socket != null) socket.close(); } catch (IOException e) {}
+        draining = true;
+        log.line("draining: no new transfers, finishing what is in hand");
         long until = System.currentTimeMillis() + millis;
-        while (active.get() > 0 && System.currentTimeMillis() < until) {
+        int quiet = 0;
+        while (System.currentTimeMillis() < until) {
+            if (active.get() == 0) {
+                quiet++;
+                // a client's last call arrives a moment after its last byte, so the door stays open
+                // until the line has been quiet for three seconds rather than the instant it is
+                // empty: the "done" call is what makes the file appear, and it is a separate request
+                if (quiet >= 30) break;
+            } else {
+                quiet = 0;
+            }
             try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
         boolean clean = active.get() == 0;
+        running = false;
+        try { if (socket != null) socket.close(); } catch (IOException e) {}
         if (pool != null) pool.shutdown();
         log.line("drained: " + (clean ? "nothing left in flight" : active.get() + " still running after " + millis + " ms"));
         return clean;
@@ -191,6 +208,10 @@ public final class FerryEngine {
         if (path.equals("/api/info")) { json(out, 200, infoJson()); return; }
 
         if (path.equals("/api/upload/init") && method.equals("POST")) {
+            if (draining) {
+                json(out, 503, "{\"error\":\"FERRY stopped serving: nothing new is accepted, transfers already running are finishing\"}");
+                return;
+            }
             String body = new String(readBody(in, h, 65536), "UTF-8");
             Map<String, String> f = flatJson(body);
             String name = safeName(f.get("name"));

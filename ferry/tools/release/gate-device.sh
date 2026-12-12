@@ -472,13 +472,16 @@ PORTD=$(engine_port)
 if [ -n "${PORTD:-}" ]; then
   adb forward "tcp:$((PORT_TCP + 3))" "tcp:$PORTD" >/dev/null 2>&1 || true
   BD="http://127.0.0.1:$((PORT_TCP + 3))"
-  head -c $((512 * 1024 * 1024)) /dev/urandom > /tmp/drain.bin
+  head -c $((64 * 1024 * 1024)) /dev/urandom > /tmp/drain.bin
   DSIZE=$(stat -c%s /tmp/drain.bin)
   DSHA=$(sha256sum /tmp/drain.bin | cut -d' ' -f1)
   curl -s -m 20 -X POST "$BD/api/upload/init" -H 'Content-Type: application/json' \
     -d "{\"name\":\"drain.bin\",\"rel\":\"\",\"size\":$DSIZE,\"lastModified\":1}" > "$EV/drain-init.json"
   DID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$EV/drain-init.json")
-  ( curl -s -m 180 -X PUT "$BD/api/upload/$DID?offset=0" --data-binary @/tmp/drain.bin \
+  # Throttled on purpose: the press has to land while the file is still moving, or the section
+  # measures a finished transfer and calls it a drain. 64 MiB at 4 MiB/s is sixteen seconds, and the
+  # press comes at about seven.
+  ( curl -s -m 180 --limit-rate 4M -X PUT "$BD/api/upload/$DID?offset=0" --data-binary @/tmp/drain.bin \
       -H 'Content-Type: application/octet-stream' > "$EV/drain-put.json"; echo $? > /tmp/drain-rc ) &
   DPID=$!
   sleep 1
@@ -528,7 +531,7 @@ if [ -n "${PORTD:-}" ]; then
   grep -qa "nothing left in flight" "$EV/drain-log.txt" && DRAINED_EMPTY=1
   echo "put exit=$(cat /tmp/drain-rc 2>/dev/null || echo ?) digest_match=$([ "$DGOT" = "$DSHA" ] && echo yes || echo no) drained_with_nothing_in_flight=$DRAINED_EMPTY"
   if [ "$DGOT" = "$DSHA" ]; then
-    echo "the transfer in flight finished whole"
+    echo "the transfer in flight finished whole, including the call that makes it appear"
   elif [ "$DRAINED_EMPTY" = "1" ] && [ "$(cat /tmp/drain-rc 2>/dev/null || echo 1)" = "0" ]; then
     # the bytes all arrived before the press, so there was nothing left to drain; the file is whole
     # on the device and the run says so rather than blaming the stop for its own timing

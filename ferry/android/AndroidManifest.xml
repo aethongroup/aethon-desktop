@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.ferry"
     android:versionCode="1000"
-    android:versionName="0c71281">
+    android:versionName="4081829">
 
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
 
