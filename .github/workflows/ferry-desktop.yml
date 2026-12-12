@@ -36,6 +36,11 @@ on:
         required: false
         default: ''
         type: string
+      ref:
+        description: 'Branch FERRY is built from. FERRY lives on the ferry branch, not on main.'
+        required: false
+        default: 'ferry'
+        type: string
       mac_unrun_note:
         description: 'What the release note says about macOS.'
         required: false
@@ -59,6 +64,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - name: The version, and the page this package will carry
         run: |
           set -e
@@ -87,6 +94,7 @@ jobs:
       site: ''
       tag: ferry-v${{ inputs.version }}
       version: ${{ inputs.version }}
+      source_ref: ${{ inputs.ref }}
       version_order_file: ferry/VERSION-ORDER
       version_order_family: ferry
       icon: ferry/desktop/build/icon.png
