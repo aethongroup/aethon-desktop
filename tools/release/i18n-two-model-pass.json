@@ -1,0 +1,73 @@
+{
+ "why": "The two-model bar for the five claimed languages the route can reach, on the string that is short in them. Agreement needs both models to answer, both answers in the target script, and each answer read back by the other model with sense and polarity intact. Where that cannot happen the cell stays held and the language keeps its gap.",
+ "string": "Use the device setting",
+ "measured": "2026-12-12",
+ "results": [
+  {
+   "locale": "eo",
+   "m2m": {
+    "out": null,
+    "rejected": "unsupported_language"
+   },
+   "llama": {
+    "out": null,
+    "rejected": "back_translation_drift",
+    "raw": "Uzu la aparatan agordon",
+    "back": "Use the device lock"
+   }
+  },
+  {
+   "locale": "eu-ES",
+   "m2m": {
+    "out": null,
+    "rejected": "unsupported_language"
+   },
+   "llama": {
+    "out": null,
+    "rejected": "back_translation_drift",
+    "raw": "Erabili gailu-ezarpena",
+    "back": "Use device feature"
+   }
+  },
+  {
+   "locale": "ky-KG",
+   "m2m": {
+    "out": null,
+    "rejected": "unsupported_language"
+   },
+   "llama": {
+    "out": null,
+    "rejected": "back_translation_drift",
+    "raw": "Түзүлүштөрдү колдонуңуз",
+    "back": "Use configurations"
+   }
+  },
+  {
+   "locale": "la",
+   "m2m": {
+    "out": null,
+    "rejected": "unsupported_language"
+   },
+   "llama": {
+    "out": null,
+    "rejected": "back_translation_drift",
+    "raw": "Utensilia dispositivi utere",
+    "back": "Use device tools"
+   }
+  },
+  {
+   "locale": "te-IN",
+   "m2m": {
+    "out": null,
+    "rejected": "unsupported_language"
+   },
+   "llama": {
+    "out": null,
+    "rejected": "back_translation_drift",
+    "raw": "పరికరం అమరికను ఉపయోగించు",
+    "back": "Use device setup"
+   }
+  }
+ ],
+ "verdict": "no two-model agreement on any of the five: m2m100 refuses the language outright as unsupported_language, and llama declines this particular string. All five cells stay held and the five languages keep their gap. This is not a failure of the pass - it is the bar doing its job, and it is the reason none of these was written on the strength of one model answering an easier string earlier."
+}

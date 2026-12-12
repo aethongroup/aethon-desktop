@@ -131,6 +131,18 @@ function contentKept(src, back) {
   const allowed = Math.floor(S.length / 3);
   return missing <= allowed;
 }
+/* The cheap proof, for a pass that cannot afford two readers: the polarity is intact and the content
+ * words survived. It is one family of reader, so a pass built on it is recorded as machine-verified by a
+ * single model, never as proven, and a sample of its passes is checked with the other reader before the
+ * rest are trusted. Exported so the sweep and the fill use the same rule rather than two copies of it. */
+export function cheapProof(source, back) {
+  const b = back == null ? '' : String(back);
+  if (!b.trim()) return { ok: false, why: 'no-back-translation' };
+  if (NEGATIVE.test(String(source)) !== NEGATIVE.test(b)) return { ok: false, why: 'polarity-flipped' };
+  if (contentKept(source, b)) return { ok: true, why: 'content-and-polarity' };
+  return { ok: false, why: 'content-lost' };
+}
+
 /* kept = the words survived, or the sense survived in another tense with the polarity intact. */
 /* Polarity first, at every length. The worker's word-overlap comparison proves a sentence that kept eight
  * of eleven words, so "The update could not be installed" back-translated as "The update was installed"
