@@ -8242,6 +8242,15 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   #tabs button{min-height:30px;padding:4px 4px;font-size:11px}
   #tabBody button{min-height:30px;padding:4px 7px;font-size:11px}
   #tabBody select,#tabBody input{min-height:30px;font-size:11px}
+  /* The panel's bottom edge is fixed by the mode bar, so whatever row is at that edge gets sliced. With
+     the controls smaller the rows came up short of the edge by a different amount and the frame-rate row
+     was cut in half at 390x844 (row 770..800 against an edge at 782). 20dvh moves the fold into the gap
+     after the canvas-size row - at 390x844 the last full row ends at 770 and at 360x800 at 735 - so the
+     default screen shows whole rows only, and the panel still scrolls for the rest. The space it gives
+     back goes to the stage, 319 -> 336, which is a letterboxed preview and the one thing on screen that
+     is not a control. */
+  #panel{max-height:20dvh}
+  #tabBody{padding-bottom:12px}
 }
 </style>
 <script>
