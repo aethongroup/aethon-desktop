@@ -37,9 +37,11 @@ const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
 const SURFACES = [
   { name: 'lucid',      dir: 'lucid-web',            origin: 'https://lucid-aethon.pages.dev', callback: { via: 'redirects', file: '_redirects', target: 'index.html' } },
   { name: 'eon',        dir: 'eon-android-src/www',  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
-  /* The recovered tree that aethon-eon.pages.dev actually serves: it loads the handler and the shared
-     account control, so it is a surface whether or not anyone registered it. Unregistered, R1/R2/R3/R5
-     never read it and --fix never restamps it - the exact hole R7 exists to catch, and it was open. */
+  /* A reconstruction of aethon-eon.pages.dev, not the tree it serves: eon-web was pulled back down from
+     the host by eon-web-recover.py. It still loads the handler and the shared account control, so it stays
+     a surface and is checked like one - but the served source is eon-android-src/www above, and a change
+     here does not reach a person. Measured 12 Dec 2026: the live eon.css is byte-identical to the payload
+     tree's and this copy still lacked the two-looks feature the host has. */
   { name: 'eon-web',   dir: 'eon-web',                origin: 'https://aethon-eon.pages.dev',  callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   { name: 'cortex-web', dir: 'cortex/site-src/public', origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   /* The source tree ships nothing itself, but it can regenerate what does: a start leg living here
