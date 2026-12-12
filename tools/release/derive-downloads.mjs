@@ -494,6 +494,27 @@ if (process.argv.includes('--self-test')) {
   if (singleLiveFallback('ferry', {}) !== null) {
     failures.push('a product with no live platform derived a fallback');
   }
+
+  /* The override rule, all six shapes: no build needs no override; a build with no marker, a marker
+     with no sentence, a marker with no date, and an expired date are all refusals; a complete future
+     dated one passes. */
+  {
+    const build = { ok: true, tag: 'ferry-v0.1.1', file: 'FERRY-0.1.1-x64.exe' };
+    const today = '2026-12-12';
+    const want = [
+      ['no build needs no override', null, { reason: 'x' }, null],
+      ['a build withheld with no marker', build, { reason: 'x' }, 'does not say it is an override'],
+      ['an override with no sentence', build, { reason: 'x', override: {} }, 'says nothing about what is wrong'],
+      ['an override with no date', build, { reason: 'x', override: { why: 'broken' } }, 'no usable review_by'],
+      ['an expired override', build, { reason: 'x', override: { why: 'broken', review_by: '2026-12-01' } }, 'expired on 2026-12-01'],
+      ['a complete override', build, { reason: 'x', override: { why: 'broken', review_by: '2026-12-19' } }, null],
+    ];
+    for (const [label, b, e, expect] of want) {
+      const got = overrideGap('ferry/windows', b, e, today);
+      const ok = expect === null ? got === null : String(got || '').includes(expect);
+      if (!ok) failures.push(`${label}: overrideGap said ${JSON.stringify(got)}, wanted ${JSON.stringify(expect)}`);
+    }
+  }
   }
   // A stamp of spaces is not a stamp: it would be written as a commit and could never be checked.
   if (stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' }) !== null) {
@@ -705,7 +726,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
   process.exit(0);
 }
 
@@ -838,6 +859,44 @@ function declarationBeatsResolved(declared, r) {
 
    Pure, and exercised by --self-test: one live platform gives a fallback, two give none, and a live row
    with no file gives none rather than a route to nothing. */
+/* Is a reason allowed to withhold a build that resolves?
+
+   Withholding a file that downloads is legitimate and rare: a build that is broken, an artifact that
+   failed a security check after publication, a legal hold. What is not legitimate is a reason written
+   before the file existed that outlived it - which is what happened to FERRY on 2026-12-12, when four
+   declarations written at 11:2x kept withholding .exe, .deb and two .dmg files that published at 12:39
+   and answered 200. A reason file written this morning would still be hiding four working downloads
+   next year, because nothing in it had an end.
+
+   So an override carries three things and is refused without any of them: that it is an override, a
+   sentence saying what is wrong with the build, and a date by which someone must look again. An
+   override whose date has passed is a refusal too, not a quiet lapse back into an ordinary reason -
+   someone has to decide again.
+
+   Pure, so --self-test can drive every shape: no build needs no override, a build with no marker is a
+   refusal, a marker missing either sentence or date is a refusal, a past date is a refusal, and a
+   complete future-dated one passes. */
+export function overrideGap(where, buildRow, entry, today) {
+  const build = buildRow && buildRow.ok ? buildRow : null;
+  if (!build) return null;                       // nothing to override: an ordinary reason
+  if (!entry) return null;                       // handled by the "neither a download nor a reason" rule
+  const o = entry.override;
+  if (!o || typeof o !== 'object') {
+    return `${where}: a reason withholds a build that resolves (${build.tag}, ${build.file}) and does not say it is an override - add override: { why, review_by }`;
+  }
+  if (!String(o.why || '').trim()) {
+    return `${where}: the override withholds ${build.tag} and says nothing about what is wrong with it - an override needs a sentence naming the defect`;
+  }
+  const when = String(o.review_by || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || Number.isNaN(Date.parse(when + 'T00:00:00Z'))) {
+    return `${where}: the override withholds ${build.tag} with no usable review_by date (got ${JSON.stringify(o.review_by)}) - an override with no end is a temporary fact that becomes permanent`;
+  }
+  if (when < today) {
+    return `${where}: the override expired on ${when} and still withholds ${build.tag} (${build.file}) - look again and either delete it or date it forward`;
+  }
+  return null;
+}
+
 export function singleLiveFallback(product, live) {
   const oses = Object.keys(live || {});
   if (oses.length !== 1) return null;
@@ -2008,6 +2067,11 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
     const entry = reasons[os];
     const hasAsset = Boolean(platforms[os]);
+    /* The row the resolver found, before any declaration removed it. A declaration that contradicts
+       this is the stale-reason case, and it is judged by overrideGap rather than read as "no build". */
+    const buildRow = resolved[product][os] || null;
+    const gap = overrideGap(`${product}/${os}`, buildRow, entry, new Date().toISOString().slice(0, 10));
+    if (gap) availabilityGaps.push(gap);
     if (hasAsset && entry) {
       availabilityGaps.push(`${product}/${os}: a download and a reason for the same cell (the feed would say "not published" while pointing at ${platforms[os].file})`);
     } else if (!hasAsset && !entry) {
