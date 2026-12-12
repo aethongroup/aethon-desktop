@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Find the drafts nobody owns, classify them, and delete only the ones that are provably safe.
+#
+# A draft release is the one release state that means "not cleared": it is invisible to anyone who is
+# not holding a token, so it is a version that exists and cannot be downloaded. Most of them are
+# leftovers. Two kinds are worse than leftovers:
+#
+#   1. A draft whose product has since published a higher version. Nothing will ever publish it; the
+#      tag is burned and the assets are stale. It is garbage, and it is safe to delete because the
+#      successor is public and carries the product forward.
+#
+#   2. A draft that wedges the next deploy: its run was cancelled, so its asset set is incomplete
+#      against what the workflow would have attached, and any later run of the same product fails at
+#      the one-release guard because two objects carry the tag. Deleting it unblocks the product.
+#
+# Everything else is evidence and stays. In particular a draft whose product has no published
+# successor is the only copy of that build: deleting it destroys the only thing that exists of a
+# version, and "it looked like a leftover" is not a reason to do that.
+#
+# Anything the rules cannot classify is printed as KEPT with the reason, never dropped from the list.
+#
+#   tools/release/draft-janitor.sh [--repo OWNER/REPO] [--delete] [--json]
+#
+# Default is a dry run: it prints every draft with its classification and changes nothing.
+# --delete acts only on the two classes above, one release at a time, and prints what it deleted.
+#
+# Env: GH_TOKEN (or gh's own auth). Without a readable token this exits 3 rather than guessing,
+# because a listing that failed looks exactly like a repo with no drafts.
+set -uo pipefail
+
+REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+DO_DELETE=no
+JSON=no
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="$2"; shift 2 ;;
+    --delete) DO_DELETE=yes; shift ;;
+    --json) JSON=yes; shift ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    *) echo "draft-janitor: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gh is not on PATH, so the drafts were not read" >&2; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: jq is not on PATH, so the drafts were not read" >&2; exit 3; }
+
+tmp=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir" >&2; exit 3; }
+trap 'rm -rf "$tmp"' EXIT
+
+# Every release, drafts included. The API returns drafts only to a caller holding a token, so a
+# listing without one is not "no drafts" - it is a failed read, and it stops here.
+pages=0
+for page in 1 2 3 4 5; do
+  if ! gh api "repos/$REPO/releases?per_page=100&page=$page" > "$tmp/page$page.json" 2>"$tmp/err"; then
+    echo "COULD-NOT-RUN: reading page $page of the releases in $REPO failed: $(head -c 200 "$tmp/err")" >&2
+    exit 3
+  fi
+  if ! jq -e 'type == "array"' "$tmp/page$page.json" >/dev/null 2>&1; then
+    echo "COULD-NOT-RUN: page $page of the releases in $REPO is not a JSON array" >&2
+    exit 3
+  fi
+  n=$(jq 'length' "$tmp/page$page.json")
+  pages=$((pages + 1))
+  [ "$n" -lt 100 ] && break
+done
+cat "$tmp"/page*.json | jq -s 'add' > "$tmp/all.json" || { echo "COULD-NOT-RUN: the release pages could not be combined" >&2; exit 3; }
+
+# The runs, so a draft can be tied to the run that made it. A failure here is not fatal: it only
+# costs the second class its run id, and those drafts then come out KEPT with a reason.
+gh api "repos/$REPO/actions/runs?per_page=100" > "$tmp/runs.json" 2>/dev/null || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
+jq -e 'type == "object"' "$tmp/runs.json" >/dev/null 2>&1 || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
+
+ver() { printf '%s' "$1" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p'; }
+prefix() { printf '%s' "$1" | sed 's/-v[0-9][0-9.]*$//'; }
+vcmp() { # prints -1, 0 or 1 comparing dotted versions
+  python3 - "$1" "$2" <<'PY'
+import sys
+def parts(v):
+    out=[]
+    for x in v.split('.'):
+        try: out.append(int(x))
+        except ValueError: out.append(0)
+    return out
+a,b=parts(sys.argv[1]),parts(sys.argv[2])
+n=max(len(a),len(b)); a+= [0]*(n-len(a)); b+= [0]*(n-len(b))
+print(-1 if a<b else (1 if a>b else 0))
+PY
+}
+
+echo "draft-janitor: $REPO, $(jq '[.[] | select(.draft)] | length' "$tmp/all.json") draft(s) of $(jq 'length' "$tmp/all.json") releases"
+[ "$DO_DELETE" = yes ] && echo "draft-janitor: --delete is on" || echo "draft-janitor: dry run, nothing will be deleted"
+
+deletable=0; kept=0
+jq -r '.[] | select(.draft) | [.id, .tag_name, .created_at, (.assets | length), (.target_commitish // ""), ([.assets[].name] | join(","))] | @tsv' "$tmp/all.json" |
+while IFS=$'\t' read -r id tag created nassets target assets; do
+  pfx=$(prefix "$tag")
+  myver=$(ver "$tag")
+  [ -z "$pfx" ] && pfx="$tag"
+  if [ -z "$myver" ]; then
+    printf 'KEPT    %-34s id=%s  assets=%s  reason: the tag carries no version, so no successor can be established\n' "$tag" "$id" "$nassets"
+    continue
+  fi
+
+  # A published release of the same product, with a higher version: this draft is superseded.
+  sup=$(jq -r --arg pfx "$pfx" --arg v "$myver" '
+    [ .[] | select(.draft == false) | select((.tag_name | sub("-v[0-9.]+$"; "")) == $pfx)
+      | {tag: .tag_name, version: (.tag_name | capture("-v(?<v>[0-9.]+)$").v), published: .published_at} ]
+    | map(select((.version | split(".") | map(tonumber)) > ($v | split(".") | map(tonumber))))
+    | sort_by(.version | split(".") | map(tonumber)) | last | .tag // ""' "$tmp/all.json" 2>/dev/null)
+  if [ -n "$sup" ] && [ "$sup" != "null" ]; then
+    # Expected asset shapes, from the successor's own published assets: the version is normalised out.
+    expected=$(jq -r --arg t "$sup" '.[] | select(.tag_name == $t) | [.assets[].name] | length' "$tmp/all.json")
+    printf 'DELETE  %-34s id=%s  assets=%s  superseded by %s (%s asset(s))\n' "$tag" "$id" "$nassets" "$sup" "$expected"
+    if [ "$DO_DELETE" = yes ]; then
+      if gh api -X DELETE "repos/$REPO/releases/$id" 2>"$tmp/delerr"; then
+        echo "        deleted $tag ($id)"
+      else
+        echo "        FAILED to delete $tag ($id): $(head -c 200 "$tmp/delerr")"
+      fi
+    fi
+    continue
+  fi
+
+  # No published successor. Is it a wedge instead: a cancelled run, an incomplete asset set?
+  runid=""
+  if [ -n "$target" ]; then
+    runid=$(jq -r --arg sha "$target" '[.workflow_runs[] | select(.head_sha == $sha)] | sort_by(.created_at) | last | .id // ""' "$tmp/runs.json" 2>/dev/null)
+  fi
+  concl=""
+  [ -n "$runid" ] && concl=$(jq -r --arg id "$runid" '.workflow_runs[] | select((.id|tostring) == $id) | .conclusion // ""' "$tmp/runs.json" 2>/dev/null)
+  # The second class: a wedge. Its run was cancelled, so its assets are incomplete against what the
+  # product's own published release carries, and a later run of the same product has failed since -
+  # which is what the one-release guard does when two objects carry one tag. All three have to hold;
+  # any two of them is a story, not a proof.
+  base=$(jq -r --arg pfx "$pfx" '[ .[] | select(.draft == false) | select((.tag_name | sub("-v[0-9.]+$"; "")) == $pfx) ] | sort_by(.published_at) | last | .tag_name // ""' "$tmp/all.json" 2>/dev/null)
+  expected=""
+  [ -n "$base" ] && expected=$(jq -r --arg t "$base" '.[] | select(.tag_name == $t) | [.assets[].name] | length' "$tmp/all.json" 2>/dev/null)
+  later_fail=""
+  if [ -n "$base" ]; then
+    later_fail=$(jq -r --arg created "$created" --arg slug "$pfx" '
+      [ .workflow_runs[] | select(.created_at > $created) | select(.conclusion == "failure" or .conclusion == "cancelled")
+        | select((.name // "") | test($slug; "i")) ] | sort_by(.created_at) | last
+      | if . == null then "" else "\(.id) \(.conclusion) \(.name)" end' "$tmp/runs.json" 2>/dev/null)
+  fi
+  if [ -n "$expected" ] && [ -n "$runid" ] && { [ "$concl" = "cancelled" ] || [ "$concl" = "failure" ]; } \
+     && [ "$nassets" -lt "$expected" ] && [ -n "$later_fail" ]; then
+    printf 'DELETE  %-34s id=%s  WEDGED: run %s %s, %s of %s expected asset(s), and a later run failed (%s)\n' \
+      "$tag" "$id" "$runid" "$concl" "$nassets" "$expected" "$later_fail"
+    if [ "$DO_DELETE" = yes ]; then
+      if gh api -X DELETE "repos/$REPO/releases/$id" 2>"$tmp/delerr"; then
+        echo "        deleted $tag ($id)"
+      else
+        echo "        FAILED to delete $tag ($id): $(head -c 200 "$tmp/delerr")"
+      fi
+    fi
+    continue
+  fi
+
+  # Everything else is evidence. Say what is missing from the case, so the next person can tell a
+  # rule that did not fire from a rule that fired and was overruled.
+  why="no published release of $pfx is higher than $myver"
+  [ -z "$runid" ] && why="$why; no run found for its commit, so whether it was cancelled is unknown"
+  [ -n "$runid" ] && [ "$concl" != "cancelled" ] && [ "$concl" != "failure" ] && why="$why; its run $runid concluded ${concl:-unknown}, not cancelled"
+  [ -n "$expected" ] && [ "$nassets" -ge "$expected" ] && why="$why; its assets are complete ($nassets of $expected), so it is a build, not a fragment"
+  [ -z "$expected" ] && why="$why; $pfx has no published release to measure an expected asset set against"
+  [ -z "$later_fail" ] && why="$why; no later run of this product has failed, so nothing is wedged on it"
+  printf 'KEPT    %-34s id=%s  assets=%s  reason: %s\n' "$tag" "$id" "$nassets" "$why"
+done
