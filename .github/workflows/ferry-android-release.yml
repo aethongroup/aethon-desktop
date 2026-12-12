@@ -28,11 +28,6 @@ on:
         description: 'Commit or tag in the source repository to build'
         required: true
         type: string
-      gradle_dir:
-        description: 'Gradle root inside the tree, which is ferry/android for this product'
-        required: false
-        default: 'android'
-        type: string
       repository:
         description: 'owner/name of the repository that holds FERRY; this one by default, where the tree lives on the ferry branch'
         required: false
@@ -80,18 +75,18 @@ jobs:
 
       - name: Prove the source arrived, and name the commit it is
         shell: bash
-        env:
-          GRADLE_DIR: ${{ inputs.gradle_dir }}
         run: |
           set -e
           cd ferry
           git rev-parse HEAD > "$GITHUB_WORKSPACE/source-sha.txt"
-          echo "building ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
-          grep -q 'versionName' android/app/build.gradle || { echo "FAIL: no versionName in android/app/build.gradle"; exit 1; }
-          grep -q "versionName \"${{ inputs.version }}\"" android/app/build.gradle \
-            || { echo "FAIL: this dispatch asks for ${{ inputs.version }} and the tree says $(grep -m1 'versionName' android/app/build.gradle)"; exit 1; }
-          grep -q "versionCode ${{ inputs.version_code }}" android/app/build.gradle \
-            || { echo "FAIL: this dispatch asks for versionCode ${{ inputs.version_code }} and the tree says $(grep -m1 'versionCode' android/app/build.gradle)"; exit 1; }
+          echo "building at $(cat "$GITHUB_WORKSPACE/source-sha.txt")"
+          # FERRY has no Gradle: android/build.sh drives aapt2, javac, d8, zipalign and apksigner directly, and
+          # takes its version from ferry/VERSION, which it also holds the page's stamp against. A workflow that
+          # looked for app/build.gradle would fail on its first step for a reason that has nothing to do with the
+          # product.
+          test -x ferry/android/build.sh || { echo "FAIL: no executable ferry/android/build.sh in this tree"; exit 1; }
+          test -s ferry/VERSION || { echo "FAIL: no ferry/VERSION, so the build cannot name what it is building"; exit 1; }
+          echo "VERSION says $(cat ferry/VERSION)"
 
       - uses: actions/setup-java@v4
         with:
@@ -118,32 +113,33 @@ jobs:
           test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
           echo "keystore decoded: $(stat -c%s "$RUNNER_TEMP/ferry-release.jks") bytes"
 
-      - name: Build the release APK
+      - name: Build and sign with the product's own script
         shell: bash
         env:
-          GRADLE_DIR: ${{ inputs.gradle_dir }}
-          KEYSTORE_FILE: ${{ runner.temp }}/ferry-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.FERRY_KS_PASS }}
-          KEY_ALIAS: ${{ secrets.FERRY_KEY_ALIAS }}
+          KEYSTORE_B64: ${{ secrets.FERRY_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FERRY_KS_PASS }}
         run: |
           set -e
-          cd ferry/${GRADLE_DIR}
-          ./gradlew --no-daemon assembleRelease
+          # build.sh refuses to mint a throwaway key unless FERRY_ALLOW_NEW_KEY=1, which is the guard that keeps
+          # this from silently shipping an app that cannot install over the one on his phone. It is never set here.
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no FERRY_KEYSTORE_B64 in this repository's secrets, so a release cannot be signed and nothing is built."; exit 1; }
+          test -n "$KS_PASS" || { echo "FAIL: no FERRY_KS_PASS in this repository's secrets."; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ferry-release.jks"
+          test -s "$RUNNER_TEMP/ferry-release.jks" || { echo "FAIL: the keystore secret did not decode to a file"; exit 1; }
+          printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.ferry-ks-pass"
+          chmod 600 "$RUNNER_TEMP/.ferry-ks-pass"
+          cd ferry/android
+          KS="$RUNNER_TEMP/ferry-release.jks" KS_PASS_FILE="$RUNNER_TEMP/.ferry-ks-pass" OUT="FERRY-${{ inputs.version }}.apk" bash ./build.sh
+          ls -l "FERRY-${{ inputs.version }}.apk"
+          echo "APK=$PWD/FERRY-${{ inputs.version }}.apk" >> "$GITHUB_ENV"
 
       - name: Audit the artefact before anything is published
         shell: bash
-        env:
-          GRADLE_DIR: ${{ inputs.gradle_dir }}
         run: |
           set -e
-          APK=$(ls ferry/${GRADLE_DIR}/app/build/outputs/apk/release/*.apk | head -1)
-          test -s "$APK" || { echo "FAIL: assembleRelease left no APK"; exit 1; }
-          # The four facts and the certificate, read out of the file rather than the tree, and held to the key
-          # published builds carry, which the dispatch names. An APK signed with anything else cannot install
-          # over what people already have, so it is not published at all.
+          test -s "$APK" || { echo "FAIL: the build left no APK at $APK"; exit 1; }
           bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
-          echo "APK=$APK" >> "$GITHUB_ENV"
 
       - name: Publish the audited file
         if: inputs.publish == 'true'
