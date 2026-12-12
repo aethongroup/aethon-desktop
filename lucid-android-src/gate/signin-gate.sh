@@ -64,11 +64,40 @@ W=$(echo "$SIZE" | awk '{print $1}'); H=$(echo "$SIZE" | awk '{print $2}')
 DENS=$(adb_t shell wm density | tr -d '\r' | awk -F': ' '{print $2}' | awk -F' ' '{print $1}')
 [ -n "${W:-}" ] && [ -n "${H:-}" ] || { echo "FAIL: the screen size did not come back, so no tap can be placed"; exit 1; }
 DENS=${DENS:-420}
-# The account control sits at the right end of the header, 40dp down: the header is drawn under the
-# status bar because the app runs fullscreen, so there is no inset to add.
-X=$(( W * 88 / 100 ))
-Y=$(( DENS * 40 / 160 ))
-echo "  tapping $X,$Y on ${W}x${H} at ${DENS}dpi"
+# Where the account control is, asked rather than assumed.
+#
+# This used to be a fixed 88% across and 40dp down, from the belief that the header sits just under the
+# status bar. On the 1.10.24 build the header is drawn lower than that: the tap landed in empty space
+# above it, the screen did not change, and the gate said so. Earlier runs had reported PASS on the same
+# tap, because the first screenshot was still the splash and the second caught the home screen - the
+# screen changed for a reason that had nothing to do with the tap. A coordinate that misses is a gate
+# that measures nothing, so the control is looked up in the accessibility tree, by its text, and the
+# fixed point is only a fallback that names itself in the output.
+CONTROL=""
+UI=$(adb_t shell uiautomator dump /sdcard/lucid-signin-ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/lucid-signin-ui.xml 2>/dev/null | tr -d '\r')
+if [ -n "$UI" ]; then
+  # Every node with a label, with its bounds; the first one whose label is the account control wins.
+  CONTROL=$(printf '%s' "$UI" | grep -o '<node[^>]*>' | grep -Ei 'text="[^"]*(sign in|sign-in|account|profile|تسجيل الدخول|الحساب)' | head -1)
+fi
+if [ -n "$CONTROL" ]; then
+  BOUNDS=$(printf '%s' "$CONTROL" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  LABEL=$(printf '%s' "$CONTROL" | sed -n 's/.*text="\([^"]*\)".*/\1/p')
+  if [ -n "$BOUNDS" ]; then
+    X=$(( ( $(echo "$BOUNDS" | awk '{print $1}') + $(echo "$BOUNDS" | awk '{print $3}') ) / 2 ))
+    Y=$(( ( $(echo "$BOUNDS" | cut -d' ' -f2) + $(echo "$BOUNDS" | cut -d' ' -f4) ) / 2 ))
+    echo "  the account control is the node labelled \"$LABEL\" at $BOUNDS, so the tap goes at $X,$Y on ${W}x${H} at ${DENS}dpi"
+  else
+    CONTROL=""
+  fi
+fi
+if [ -z "$CONTROL" ]; then
+  # No labelled node: the app is a WebView and its accessibility tree is not always exposed on this image.
+  # The fallback is the header's right end at 90dp, which is where the control is drawn on the current
+  # layout, and it says so, so a green from this path is read as the guess it is.
+  X=$(( W * 79 / 100 ))
+  Y=$(( DENS * 90 / 160 ))
+  echo "  NOT FOUND IN THE ACCESSIBILITY TREE: falling back to the header's right end at 90dp and tapping $X,$Y on ${W}x${H} at ${DENS}dpi"
+fi
 BEFORE=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
 adb_t shell input tap "$X" "$Y"
 sleep 8
@@ -88,7 +117,7 @@ case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) f
 
 echo "== check 2: the screen changed"
 if [ "$BEFORE_FILE" = "$AFTER" ]; then
-  fail "the screen is byte-identical before and after the tap, so the tap did not reach the account control and nothing was proven"
+  fail "the screen is byte-identical before and after the tap, so the tap did not reach the account control and nothing was proven (signin-00-home.png and signin-01-after-tap.png are both $AFTER)"
 else
   ok "the screen changed after the tap"
 fi
