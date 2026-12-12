@@ -1,7 +1,7 @@
 {
  "why": "Problems this gate reports as known debt, keyed by locale and kind with the count for each. An entry may only shrink: a locale that is not listed, or one whose count grew by one, is red on the push that does it, and an entry that no longer fails is red until it is removed. That is what keeps a 95th problem from being read as part of the known 94. The fill belongs to the language lane; this file is the count and the owner, not permission to leave the gap. asked_keys is the key set these counts were taken against. A count cannot say whether it is still the same count, so the gate compares the hash first and refuses to compare at all (exit 3, both key sets printed) when the strings the app asks for have moved since. The commit that adds a string re-records it with --record-keyset in the same commit as the fill.",
- "count": 96,
- "deficit": 1499,
+ "count": 104,
+ "deficit": 2091,
  "asked_keys": {
   "count": 328,
   "sha256": "8ae477cea3afd5630b8233b2154f39d67f420e44c15c927e0ce74950aa0f6a40",
@@ -9,7 +9,7 @@
   "note": "The 328-string declared list is now what the site serves, so the far-side entry this record carried until the drop deployed has been dropped. The counts below are unchanged by this commit: they describe the debt as it was measured, and re-taking them is the next measurement, not this one."
  },
  "owner": "the language lane",
- "measured": "2026-12-12T00:05Z, i18n-served-gate.mjs --base https://lucid-aethon.pages.dev on ddfe21276: 96 recorded problem(s), 1499 missing string(s); 8 further locales measured and deliberately not recorded (see note)",
+ "measured": "2026-12-12T00:07Z, i18n-served-gate.mjs --base https://lucid-aethon.pages.dev on 5ff2fc07d: 104 recorded problem(s), 2091 missing string(s); 0 further locales measured and not recorded",
  "entries": {
   "af-ZA short": 1,
   "az-AZ short": 1,
@@ -106,17 +106,16 @@
   "zu-ZA short": 23,
   "hi-IN wrong-script": 1,
   "kk-KZ wrong-script": 1,
-  "hr-HR wrong-script": 1
- },
- "note": "11 Dec 2026, recorded after the language lane's drop was served. Three things this record now knows and did not: (1) a drop that removes strings can add a missing one - 61 locales went from 22 missing to 23, and that is a real new gap even though nothing was added to them; (2) a locale whose count grew by one is red on the push that did it, so raising those 61 here is the record working, not an exception carved for them - the same commit lowered the 32 that went from 22 to 1 and removed fr-FR, which is now complete; (3) a note is not evidence of the file's contents. A wake note asserted that the locales at 79-107 missing were long-standing and already recorded. They are not in this file at all. Read the file before believing a note about it. The count of never-recorded problems is 11, not 8: the 8 short locales the re-take expected plus 3 wrong-script locales (hi-IN, kk-KZ, hr-HR) that the record has never carried either, because every entry in it was a 'short' entry. They are named in never_recorded and they stay red. | 12 Dec 2026: the three wrong-script locales the note above named - hi-IN, kk-KZ, hr-HR - are entries now, one problem each, recorded at the counts this run measured. They are offered by the picker, so they are the language lane's work and belong in the ledger rather than beside it. The eight that remain unrecorded are all packs the picker does not offer: six with no comment anywhere (fy-NL, yi, haw-US, ny-MW, sm-WS, sn-ZW), ar (kept out on purpose, a duplicate of ar-EG by its own comment in i18n.js) and am-ET (kept out on the user's instruction, in the same file). They stay red until someone decides whether a pack the picker does not offer is debt or weight.",
- "never_recorded": {
+  "hr-HR wrong-script": 1,
+  "fy-NL short": 82,
   "yi short": 107,
+  "haw-US short": 79,
   "ny-MW short": 100,
   "sm-WS short": 100,
   "sn-ZW short": 100,
-  "fy-NL short": 82,
-  "haw-US short": 79,
   "am-ET short": 23,
   "ar short": 1
- }
+ },
+ "note": "11 Dec 2026, recorded after the language lane's drop was served. Three things this record now knows and did not: (1) a drop that removes strings can add a missing one - 61 locales went from 22 missing to 23, and that is a real new gap even though nothing was added to them; (2) a locale whose count grew by one is red on the push that did it, so raising those 61 here is the record working, not an exception carved for them - the same commit lowered the 32 that went from 22 to 1 and removed fr-FR, which is now complete; (3) a note is not evidence of the file's contents. A wake note asserted that the locales at 79-107 missing were long-standing and already recorded. They are not in this file at all. Read the file before believing a note about it. The count of never-recorded problems is 11, not 8: the 8 short locales the re-take expected plus 3 wrong-script locales (hi-IN, kk-KZ, hr-HR) that the record has never carried either, because every entry in it was a 'short' entry. They are named in never_recorded and they stay red. | 12 Dec 2026: the three wrong-script locales the note above named - hi-IN, kk-KZ, hr-HR - are entries now, one problem each, recorded at the counts this run measured. They are offered by the picker, so they are the language lane's work and belong in the ledger rather than beside it. The eight that remain unrecorded are all packs the picker does not offer: six with no comment anywhere (fy-NL, yi, haw-US, ny-MW, sm-WS, sn-ZW), ar (kept out on purpose, a duplicate of ar-EG by its own comment in i18n.js) and am-ET (kept out on the user's instruction, in the same file). They stay red until someone decides whether a pack the picker does not offer is debt or weight. | 12 Dec 2026, the decision main made: the eight packs the picker does not offer are carried debt like any other, with the language lane as owner, because they are not unreachable - app.js builds the reply-language list from LUCID_LANGS, and the device-language fallback serves a phone whose language is one of them its own pack as the interface language. So deleting them would take a UI away from someone who has one. Six of them (fy-NL, yi, haw-US, ny-MW, sm-WS, sn-ZW) are real surfaces to complete. am-ET is held: i18n.js records the user's instruction that it stay as it is and not be offered until he answers, so filling it would be touching it. ar is one cell, kept out of the picker on purpose as a duplicate of ar-EG.",
+ "never_recorded": {}
 }
