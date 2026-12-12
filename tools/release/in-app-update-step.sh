@@ -2,6 +2,48 @@
 # The emulator step for the in-app update workflow, in a file because the runner action executes each line of
 # its `script:` as its own sh -c - a multi-line block is split and the first line alone is a syntax error.
 set -uo pipefail
+
+# The verdict, in one place, so it can be proved without a device. Three outcomes and they are different
+# findings: the version moved to what was asked for (PASS), the version moved to something else (FAIL - the
+# updater ran and landed wrong), or the version never moved at all (COULD-NOT-RUN - the updater was never
+# driven, which is a tap that missed or a row that was never there, and is not a red against the app).
+prove_verdict() {  # <before> <after> <newer>
+  local before="$1" after="$2" newer="$3"
+  if [ -z "$newer" ]; then
+    echo "COULD-NOT-RUN: no newer_version was given, so nothing was asserted about the outcome"; return 3
+  fi
+  if [ "${after:-}" = "$newer" ]; then
+    echo "PASS: the package went from ${before:-unknown} to $newer from inside the app"; return 0
+  fi
+  if [ -n "$before" ] && [ "${after:-}" = "$before" ]; then
+    echo "COULD-NOT-RUN: the package still reads ${after} - the version never moved, so no stage of the updater ran."
+    echo "  Read the frames in ev/: a tap that missed looks the same as a row that was never there."
+    return 3
+  fi
+  echo "FAIL: the package reads ${after:-unread} after driving the updater, not $newer, having started at ${before:-unknown}"
+  return 1
+}
+
+self_test() {
+  local ok=0 total=0
+  case_run() {  # <name> <want> <before> <after> <newer>
+    local name="$1" want="$2" got
+    prove_verdict "$3" "$4" "$5" >/dev/null 2>&1
+    got=$?
+    total=$((total+1))
+    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
+    else echo "FAIL self-test: $name: exit $got, wanted $want"; fi
+  }
+  case_run "the version moved to the newer one"              0 2.6.13 2.7.4 2.7.4
+  case_run "the version never moved, so nothing was driven"  3 2.6.13 2.6.13 2.7.4
+  case_run "the version moved to something else"             1 2.6.13 2.7.0 2.7.4
+  case_run "no newer version was named"                      3 2.6.13 2.7.4 ""
+  echo "self-test: $ok/$total"
+  [ "$ok" = "$total" ]
+}
+
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
+
 MODE=${MODE:-discover}
 TAPS=${TAPS:-}
 SETTLE=${SETTLE:-6}
@@ -43,7 +85,7 @@ if [ "$MODE" = "prove" ]; then
   PKG=$(python3 tools/release/apk-manifest.py older.apk | awk '$1=="package"{print $2}')
   AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | awk -F= '/versionName=/{print $2; exit}')
   echo "version after: ${AFTER:-unread}"
-  if [ -z "$NEWER" ]; then echo "COULD-NOT-RUN: no newer_version was given, so nothing was asserted about the outcome"; exit 3; fi
+
   BEFORE=$(python3 - <<'PY2'
 import re
 try:
@@ -54,15 +96,7 @@ m = re.search(r"installed versionName: (\S+)", txt)
 print(m.group(1) if m else "")
 PY2
 )
-  if [ "${AFTER:-}" = "$NEWER" ]; then echo "PASS: $PKG went from the older build to $NEWER from inside the app"; exit 0; fi
-  # A tap that missed and an updater that refused are different findings. If the installed version never moved
-  # at all, the updater was not driven - that is COULD-NOT-RUN with the reason, never a red against the app.
-  if [ -n "$BEFORE" ] && [ "${AFTER:-}" = "$BEFORE" ]; then
-    echo "COULD-NOT-RUN: $PKG still reads ${AFTER} - the version never moved, so no stage of the updater ran."
-    echo "  Read the frames in ev/: a tap that missed looks the same as a row that was never there."
-    exit 3
-  fi
-  echo "FAIL: $PKG reads ${AFTER:-unread} after driving the updater, not $NEWER, having started at ${BEFORE:-unread}"
-  exit 1
+  prove_verdict "$BEFORE" "${AFTER:-}" "$NEWER"
+  exit $?
 fi
 exit $rc
