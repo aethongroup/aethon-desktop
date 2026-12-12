@@ -608,6 +608,15 @@ jobs:
             echo "COULD-NOT-RUN: RELEASE_TOKEN is empty, so the pin move cannot be asked for. The feed is published; the pins will wait for the next dispatch or a person."
             exit 3
           fi
+          # The dispatch used to be fire-and-forget, and the site job checks out datumhq when it starts -
+          # so the race was between a pin commit and a job that begins a couple of minutes later. Measured
+          # over the 24 hours to 2026-12-12T07:40Z: 40 of that day's downloads-page failures were the site
+          # job stopping on "STOP: install/versions.json differs from HEAD", and every one of them left
+          # dl-worker-deploy's sidecar step waiting on a page run that had failed. So this waits for the run
+          # it asked for, bounded, and says what it saw. A pin move that does not land is not this step's
+          # red - the site job's own gate decides whether the pins are current - but it is the reason the
+          # next job stops, and it is named here instead of inferred from that stop.
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pins-follow-releases.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
           code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/pins-follow-releases.yml/dispatches" \
@@ -617,6 +626,26 @@ jobs:
             exit 1
           fi
           echo "asked the pin move to run (HTTP 204 from workflow_dispatch)"
+          id=0
+          for i in $(seq 1 18); do
+            sleep 10
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pins-follow-releases.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
+            if [ -n "${id:-}" ] && [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
+            id=0
+          done
+          if [ "$id" = "0" ]; then
+            echo "COULD-NOT-RUN: the pin move was asked for and no run appeared within three minutes, so whether the pins are current is unknown. The site job's own gate decides whether they are; this line is why it may stop."
+            exit 0
+          fi
+          echo "pin move run $id"
+          for i in $(seq 1 18); do
+            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null || echo unreadable)
+            case "$s" in
+              completed/*) echo "the pin move concluded: $s"; exit 0;;
+            esac
+            sleep 10
+          done
+          echo "COULD-NOT-RUN: pin move run $id had not finished within three minutes of starting, so the site job may stop on a pin that is still moving."
       - name: The mirror answers /version and /sha256 from the Worker
         if: ${{ steps.newer.outputs.deployed == 'yes' }}
         shell: bash
