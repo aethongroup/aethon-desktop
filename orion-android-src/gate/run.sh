@@ -30,7 +30,7 @@ layout_line() {  # the layout line of the page that actually laid out
   # than silently skipped, and return the last line with a real width and height. If none
   # has one, the last line comes back and the caller fails on the numbers actually logged.
   adb logcat -d -s ORION:I 2>/dev/null \
-    | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' \
+    | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*\( mode=[a-z]*\)\?' \
     | awk '!seen[$0]++' > /tmp/orion-layouts.txt || true
   local n
 # no-fail: a count printed for the record, defaulted to 0 and never compared with anything
@@ -451,8 +451,8 @@ echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none
 # a number that was never the layout switch (640 styles the dock's compact rows and the installer's
 # side panel). A constant that second-guesses the page goes wrong the next time the breakpoint moves,
 # so the row takes the page's word and prints the width beside it as a reading, never as the verdict.
-WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE "what=[a-z]+" | tail -1 | cut -d= -f2 || true)
-echo "--- the page says which layout it drew: what=${WHAT:-nothing} (its own console line, not a number this gate chose)"
+MODE=$(lf "$L" mode)
+echo "--- the shell says which layout it drew: mode=${MODE:-nothing} (its own matchMedia line, not a number this gate chose)"
 # Which requirement this row is about is decided by the orientation the device is actually in, not by the
 # one it had while the app locked itself sideways. Until 12 December the activity declared sensorLandscape,
 # so the native screen was always a desktop width and this row judged the desktop grid there. The owner had
@@ -467,17 +467,13 @@ echo "--- the page says which layout it drew: what=${WHAT:-nothing} (its own con
 if [ "$H" -ge "$W" ]; then
   echo "  the display is upright at ${W}x${H} CSS px, so there is no desktop width at this size to judge"
   echo "  the desktop layout is judged at 844x390 and 800x360 below, and the phone layout at 360x800 and 390x844 above: nothing is skipped, the proof moves to the size that asks for it"
-  echo "  what the shell drew at this phone width: what=${WHAT:-nothing} (a reading here, judged at those sizes where the logcat is cleared first)"
+  echo "  what the shell drew at this phone width: mode=${MODE:-nothing} (a reading here, judged at those sizes where the logcat is cleared first)"
 else
-if [ -z "$WHAT" ]; then
-  echo "NOT MEASURED: the page never printed a what= line, so which layout it drew was not read; the width above is a reading, not a verdict"
-  NM=1
-elif [ "$WHAT" = "desktop" ]; then
-  echo "PASS: the page drew its desktop layout (what=desktop) at ${W:-unknown} CSS px"
-else
-  echo "FAIL: the page drew its ${WHAT} layout at ${W}x${H} CSS px, and at a desktop width the requirement is the desktop grid"
-  exit 1
-fi
+case "$MODE" in
+  desktop) echo "PASS: the shell drew its desktop grid (mode=desktop) at ${W:-unknown} CSS px" ;;
+  '') verdict_fail "the layout line carries no mode= field (${L}), so which layout the shell drew at a desktop width was not printed. what= is not used as a fallback: it reads desktop at every width" ;;
+  *) verdict_fail "the shell drew its ${MODE} layout at ${W}x${H} CSS px, and at a desktop width the requirement is the desktop grid" ;;
+esac
 if [ "$W" -gt 2000 ]; then
   echo "FAIL: the page reports ${W} CSS px, which is not a width this emulator can produce; the reading is wrong"
   exit 1
@@ -602,17 +598,26 @@ for PSIZE in 360x800 390x844; do
   echo "  layout: $PL"
   LW=$(lf "$PL" w); LH=$(lf "$PL" h)
   echo "  $(printf '%s' "$PV_OUT" | head -1)"
-  # The shell prints which layout it drew, in its own words: the desktop grid at min-width 561 px and
-  # the phone layout at 560 px and below. At a phone width the desktop grid is the failure, and a
-  # missing word is not a pass either.
-  WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE 'what=[a-z]+' | tail -1 | cut -d= -f2 || true)
-  case "$WHAT" in
-    '') echo "  NOT MEASURED: the shell printed no what= line at $PSIZE, so which layout it drew was not measured"; NM=1 ;;
+  # The shell prints which layout it drew, in a field that can be false: mode= comes from its own
+  # matchMedia('(min-width:561px)'), so mode=phone at a phone width is a fact that could have been
+  # mode=desktop. The what= word this row used to read could not be false - index.html calls
+  # appUpMark('desktop') on every boot at every width, so what=desktop means "the desktop screen is up",
+  # not "the desktop layout was drawn", and it is printed at 1440 and at 360 alike. That made this row
+  # fail a shell that was drawing its phone layout correctly, and it cost ORION two runs. A row whose
+  # subject cannot be false is not a row.
+  MODE=$(lf "$PL" mode)
+  case "$MODE" in
+    '') echo "  FAIL: the layout line at $PSIZE carries no mode= field (${PL}), so which layout the shell drew was not printed. what= is not used as a fallback: it reads desktop at every width, so it cannot tell a phone layout from a desktop one"
+        PORTRAIT_BAD=yes
+        PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE printed no mode= field" ;;
     desktop)
       echo "  FAIL: the shell drew its desktop grid at ${LW} CSS px on a ${PW}x${PH} portrait screen; its own breakpoint puts the phone layout at 560 px and below"
       PORTRAIT_BAD=yes
       PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE drew the desktop grid at ${LW} CSS px" ;;
-    *) echo "  PASS: the shell drew its ${WHAT} layout at ${LW} CSS px, which is what a phone width asks for" ;;
+    phone) echo "  PASS: the shell drew its phone layout (mode=phone) at ${LW} CSS px, which is what a phone width asks for" ;;
+    *) echo "  FAIL: the shell printed mode=${MODE} at $PSIZE, which is neither phone nor desktop"
+       PORTRAIT_BAD=yes
+       PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE printed mode=${MODE}" ;;
   esac
   # The bars, from the app's own line: what the platform reported, and what the wrapper reserved for
   # it. A device that reports nothing to reserve is NOT MEASURED, never a pass, and a reservation
@@ -646,7 +651,7 @@ for PSIZE in 360x800 390x844; do
     TOPWANT=$ST; if [ "$CT" -gt "$TOPWANT" ]; then TOPWANT=$CT; fi
     BOTWANT=$NB; if [ "$GS" -gt "$BOTWANT" ]; then BOTWANT=$GS; fi
     if [ "$TOPWANT" -le 0 ]; then
-      echo "  NOT MEASURED: at $PSIZE the device reported no status bar and no cutout to reserve (statusTop=$ST cutoutTop=$CT), so the top of the safe area was not measured"
+      echo "  NOT MEASURED: at $PSIZE there was no status bar to reserve (statusTop=$ST cutoutTop=$CT). The bars are hidden by the app, not missing from the device: its own line reads status=false nav=false and MainActivity.goFullScreen() hides both with BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, so the wrapper has nothing to pad - the owner's decision of 12 December is that ORION runs immersive. What that requirement keeps is the row below: the bars must be reachable"
     elif [ "$PT" -ge "$TOPWANT" ]; then
       echo "  PASS: the status bar area is reserved at $PSIZE: the platform reported ${TOPWANT} px at the top and the wrapper padded ${PT} px"
     else
@@ -655,7 +660,7 @@ for PSIZE in 360x800 390x844; do
       PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE reserved ${PT} px at the top against ${TOPWANT} px reported"
     fi
     if [ "$BOTWANT" -le 0 ]; then
-      echo "  NOT MEASURED: at $PSIZE the device reported no navigation or gesture bar to reserve (navBottom=$NB gesture=$GS), so the bottom of the safe area was not measured"
+      echo "  NOT MEASURED: at $PSIZE there was no navigation or gesture bar to reserve (navBottom=$NB gesture=$GS), for the same reason as the top: the app hid both bars itself. The swipe row below is where that requirement now lives"
     elif [ "$PB" -ge "$BOTWANT" ]; then
       echo "  PASS: the navigation bar area is reserved at $PSIZE: the platform reported ${BOTWANT} px at the bottom and the wrapper padded ${PB} px"
     else
@@ -696,6 +701,39 @@ adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 wait_layout >/dev/null || true
+
+# --- the bars the app hid can be brought back -------------------------------------------------------
+# The app puts itself in immersive sticky mode on every launch (MainActivity.goFullScreen()), which the owner
+# decided on 12 December is right for a desktop OS on a phone. What is not optional is the way out: an
+# immersive app that will not give the bars back leaves a person with no way off the screen, which on a phone
+# is worse than a status bar over the wallpaper. So this row swipes up from the bottom edge and requires the
+# navigation bar to appear in the app's own insets line, then to go away again. The insets line is the app's
+# own report of what the platform told it, so this is the app's behaviour being measured, not a screenshot's.
+echo "--- the bars the app hid can be brought back"
+NAV_BEFORE=$(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || true)
+echo "  before the swipe: ${NAV_BEFORE:-the app logged no insets line}"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell input swipe 540 1900 540 1400 250 >/dev/null 2>&1 || true
+BACK=""
+for i in $(seq 1 10); do
+  BACK=$(adb logcat -d 2>/dev/null | grep 'insets status=' | grep 'nav=true' | tail -1 || true)
+  [ -n "$BACK" ] && break
+  sleep 1
+done
+if [ -z "$BACK" ]; then
+  verdict_fail "a swipe up from the bottom edge did not bring the navigation bar back. The app hid both bars and kept them hidden (its last insets line: $(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || echo none)), so a person on a phone has no system control to reach"
+fi
+echo "  the bars came back: $BACK"
+AWAY=""
+for i in $(seq 1 12); do
+  AWAY=$(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || true)
+  case "$AWAY" in *'nav=false'*) break ;; esac
+  sleep 1
+done
+case "$AWAY" in
+  *'nav=false'*) echo "  PASS: the navigation bar came back on a swipe up from the edge and went away again by itself: $AWAY" ;;
+  *) verdict_fail "the navigation bar came back on the swipe and did not go away again within 12 s (last insets line: ${AWAY:-none}), so immersive sticky left it on screen" ;;
+esac
 # The verdict itself is delivered at the end of the script, where verdict_fail exists: this row runs
 # early so that a red row below it cannot stop it from measuring, and a failure here must not stop the
 # rows below from measuring either. PORTRAIT_BAD and PORTRAIT_WHY carry it to the end.
@@ -1453,6 +1491,15 @@ for SIZE in 844x390 800x360; do
     exit 1
   fi
   echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
+  # mode=, not what=: at a desktop width the requirement is the desktop grid, and the shell prints which
+  # one it drew in a field that can be false. A line without the field is a failure here rather than a
+  # fallback to what=, which reads desktop at every width.
+  MODE=$(lf "$L" mode)
+  case "$MODE" in
+    desktop) echo "  PASS: the shell drew its desktop grid (mode=desktop) at ${W} CSS px on $SIZE" ;;
+    '') verdict_fail "the layout line at $SIZE carries no mode= field (${L}), so whether the shell drew its desktop grid was not printed" ;;
+    *) verdict_fail "at $SIZE the shell drew its ${MODE} layout at ${W} CSS px, and a desktop width asks for the desktop grid" ;;
+  esac
   # The shell agent needs the numbers it cannot see from Chrome, on the build being
   # gated rather than on an older one: the grid box and its bottom, what surrounds it by
   # its own ids, and the visual viewport. Printed, not judged here; the fit check is the
@@ -1486,10 +1533,10 @@ L=$(wait_layout)
 echo "  held upright: ${L:-no layout line}"
 if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone held upright"; exit 1; fi
 W=$(lf "$L" w); H=$(lf "$L" h)
-UPWHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE 'what=[a-z]+' | tail -1 | cut -d= -f2 || true)
+UPWHAT=$(lf "$L" mode)
 if [ "$W" -le "$H" ]; then
   echo "  the screen the app laid out on: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
-  echo "  the shell drew what=${UPWHAT:-nothing} at ${W}x${H} CSS px; the phone layout is judged at 360x800 and 390x844 above, where the logcat is cleared before the app starts"
+  echo "  the shell drew mode=${UPWHAT:-nothing} at ${W}x${H} CSS px; the phone layout is judged at 360x800 and 390x844 above, where the logcat is cleared before the app starts"
   echo "PASS: the phone was held upright and the app laid out upright at ${W}x${H} CSS px"
 else
   echo "FAIL: the phone was held upright and the app is still ${W}x${H} CSS px, a landscape desktop; with no orientation lock in the manifest the app is expected to follow the device, and this one did not"
