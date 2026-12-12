@@ -54,8 +54,26 @@ ANY_SECRET = re.compile(r'\$\{\{\s*secrets\.([A-Za-z0-9_]+)\b')
 TOKEN_ENV = ('GH_TOKEN', 'GITHUB_TOKEN')
 
 
+PRINTING = re.compile(r'^\s*(echo|printf|:\s|#)')
+
+
+def executed(text):
+    """The lines of a step that run something, with the lines that only PRINT a command removed.
+
+    A probe that echoes "gh release create ..." to show what it would have done is not publishing
+    anything, and counting it as a write teaches people that the lint cries wolf. Comments go too,
+    for the same reason.
+    """
+    out = []
+    for line in (text or '').splitlines():
+        if PRINTING.match(line):
+            continue
+        out.append(line)
+    return '\n'.join(out)
+
+
 def write_kinds(text):
-    return [name for rx, name in WRITE_PATTERNS if rx.search(text or '')]
+    return [name for rx, name in WRITE_PATTERNS if rx.search(executed(text))]
 
 
 def secret_names(text):
@@ -280,6 +298,20 @@ jobs:
       - run: gh release create v1
 """,
         'unmeasured',
+    ),
+    'a command printed by echo is not a write': (
+        """
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "PROBE ONLY: nothing above was published."
+          echo "    gh release create v1 win/x.exe --repo o/r"
+""",
+        'clean',
     ),
     'a read-only gh call in a read job': (
         """
