@@ -117,6 +117,21 @@ public class MainActivity extends Activity {
     boolean torch = false;
     String pendingShare = null;
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Updater.onResume();
+        /* A yes that was interrupted by the "install unknown apps" screen is finished here: the
+           downloaded APK is kept and handed to the installer the moment the person comes back. */
+        Updater.resumePending(this);
+    }
+
+    @Override
+    protected void onPause() {
+        Updater.onPause();
+        super.onPause();
+    }
+
     /* loaded from: classes.dex */
     /**
      * Keep Android 12's splash on screen until the page has drawn, so there is one opening and not two.
@@ -343,6 +358,22 @@ public class MainActivity extends Activity {
 
     /* The page's own Notification API, mapped onto the shell. A WebView has no Notification object at all,
        so without this shim every notification the app asks for is an undefined function. */
+    /* The page's update panel asks window.aethonDesktop for three things and awaits two of them:
+       updateCheck() and updateApply() are Promises, and onUpdateProgress(cb) takes a callback. That name
+       belongs to the desktop shell's preload bridge, which an APK does not have - so until now the panel's
+       own code path never ran and "Check for updates" did nothing at all. This shim gives the page the
+       shape it already expects and leaves the page untouched: the resolvers are stored on window, and the
+       Java bridge (AethonUpdater) answers them with one JSON object when it has one. */
+    static final String UPDATER_SHIM = "(function(){"
+            + "if(!window.AethonUpdater)return;"
+            + "window.aethonDesktop={"
+            + "updateCheck:function(){return new Promise(function(res){window.__updCheckRes=res;"
+            + "try{window.AethonUpdater.check();}catch(e){res({offline:true});}});},"
+            + "updateApply:function(){return new Promise(function(res){window.__updApplyRes=res;"
+            + "try{window.AethonUpdater.apply();}catch(e){res({ok:false,reason:'bridge'});}});},"
+            + "onUpdateProgress:function(cb){window.__updProgressCb=cb;}"
+            + "};})();"
+
     static final String NOTIFY_HOOK = "(function(){if(window.__omniNotify)return;window.__omniNotify=1;"
             + "function has(){try{return OmniNative.permState('notifications')!=='denied'}catch(e){return true}}"
             + "function N(t,o){this.title=t||'';this.body=(o&&o.body)||'';this.tag=(o&&o.tag)||'';"
@@ -1283,6 +1314,7 @@ public class MainActivity extends Activity {
         Native r0 = "full".equals(BuildConfig.FLAVOR) ? new NativeFull() : new Native();
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
+        this.web.addJavascriptInterface(new UpdateBridge(this), "AethonUpdater");
         /* A download the page offers is a file the user asked for. Before this, the shell had no download
            listener at all, so an http(s) download was a silent no-op; the blob/data path below already
            saves through OmniApp. This one hands the URL to Android's DownloadManager, which writes into
@@ -1350,6 +1382,7 @@ public class MainActivity extends Activity {
                 /* Also not a paint, and it fires before the page's own first frame: the opening waits
                    for pageReady() from the page itself. */
                 webView.evaluateJavascript(MainActivity.HOOK, null);
+                webView.evaluateJavascript(MainActivity.UPDATER_SHIM, null);
                 webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
                 MainActivity mainActivity = MainActivity.this;
                 String shareJs = mainActivity.shareJs(mainActivity.getIntent());

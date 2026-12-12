@@ -129,5 +129,19 @@
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+        <!-- The installer cannot read a file:// path on Android 7+, and an APK handed to it from this app's
+             own download directory is exactly that. This provider is the one route the updater uses: the
+             file is shared read-only, for the length of one install intent, and it grants no permission and
+             adds none to the manifest. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
     </application>
 </manifest>
