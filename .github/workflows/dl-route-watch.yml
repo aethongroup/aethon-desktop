@@ -220,15 +220,26 @@ jobs:
               h=$(curl -sS -I --max-time 20 "$SITE$path" 2>/dev/null | tr -d '\r')
               ct=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-type:"{print $2; exit}')
               len=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-length:"{print $2; exit}')
+              # A 200 is the mirror streaming the file. The old rule was "over a megabyte", which
+              # assumes every installer is large: FERRY's APK is 254 KB and answers 200 with
+              # application/vnd.android.package-archive, so it was called "too small to be the
+              # installer" while it was the installer. Size is a proxy for "not an error page", and a
+              # binary content type is the thing itself - so a known binary type with bytes behind it
+              # is accepted, and the size floor only decides when the type says nothing.
               case "$ct" in
                 text/html*|"") : ;;
+                application/vnd.android.package-archive|application/octet-stream|application/zip|application/x-msdownload|application/x-apple-diskimage|application/vnd.debian.binary-package)
+                  if [ "${len:-0}" -gt 0 ] 2>/dev/null; then
+                    echo "ok $path" >> /tmp/route-checked.txt
+                    return 0
+                  fi ;;
                 *)
                   if [ "${len:-0}" -gt 1000000 ] 2>/dev/null; then
                     echo "ok $path" >> /tmp/route-checked.txt
                     return 0
                   fi ;;
               esac
-              echo "$path answered 200 ${ct:-no content-type} ${len:-no length} - a page or too small to be the installer (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+              echo "$path answered 200 ${ct:-no content-type} ${len:-no length} - a page, an empty body, or a size too small for a type that says nothing (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
               return 0
             fi
             # Name the route, what it answered, and what it should have answered. A bare red run
