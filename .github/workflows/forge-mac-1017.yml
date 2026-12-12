@@ -10,6 +10,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  # actions: write, or the step that asks the download feed to rebuild is a 403 and the mac lane can never
+  # finish green. Run 48981691832 proved it on 12 Dec: after publishing forge-mac-v1.0.39 the rebuild step
+  # died with could-not-create-workflow-dispatch, HTTP 403 Resource not accessible by integration.
+  # forge-desktop2.yml has carried this permission for exactly this reason; the mac lane never did, which is
+  # why the fix added after the 9 Dec red had never worked.
+  actions: write
 jobs:
   mac:
     # Intel, on purpose. macos-15 is arm64-only and its hosted capacity is constrained: the first
