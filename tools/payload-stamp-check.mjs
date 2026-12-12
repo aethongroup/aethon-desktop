@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const CACHE_RE = /var CACHE = '([^']*)'/;
@@ -98,9 +99,60 @@ function where(x, y) {
   return ` at byte ${i}: tree ${ctx(x)} vs package ${ctx(y)}`;
 }
 
+/* Every ?v= must be the hash of the file it labels.
+
+   The old rule allowed index.html's ?v= values to differ between tree and package and compared sw.js
+   byte for byte, so it could only ever report "these two disagree" - it had no way to say which side was
+   wrong. On 2026-12-11 that produced a red against a correct package: the tree's index.html and sw.js
+   both labelled eon.css as d311a205 while the file hashed to 74580eea, and the package, stamped from the
+   file itself, said 74580eea. Two witnesses agreed and both were the same stale copy.
+
+   The invariant is the file, not the other tree: a label that does not match the hash of the bytes it
+   labels is a red on the side that carries it, named as that side. A package whose labels match its own
+   files is correct by construction, and the byte comparison then has nothing left to disagree about. */
+export function labelAudit(dir, side) {
+  const problems = [];
+  // A label naming something the tree does not carry is not a mismatch: a CDN asset, a worker, a file
+  // generated after this runs. Reporting it as a failure is how a gate starts firing on things that are
+  // not wrong, gets baselined, and stops being read. It is counted and named, and it does not fail.
+  const unverifiable = [];
+  for (const rel of ['index.html', 'sw.js']) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(dir, rel), 'utf8');
+    } catch {
+      continue; // a missing file is the file comparison's finding, not this one's
+    }
+    const seen = new Map();
+    for (const m of text.matchAll(/([A-Za-z0-9_][A-Za-z0-9_./-]*)\?v=([0-9a-fA-F]{8})\b/g)) {
+      seen.set(m[1], m[2].toLowerCase());
+    }
+    for (const [name, label] of seen) {
+      let buf;
+      try {
+        buf = fs.readFileSync(path.join(dir, name));
+      } catch {
+        unverifiable.push(`${side} labels ${name}?v=${label} and ${name} is not in ${side}, so the label could not be checked`);
+        continue;
+      }
+      const actual = createHash('sha256').update(buf).digest('hex').slice(0, 8);
+      if (actual !== label) {
+        problems.push(`${side} is stale: ${rel} labels ${name}?v=${label}, and ${name} in ${side} hashes to ${actual}`);
+      }
+    }
+  }
+  return { problems, unverifiable };
+}
+
 export function compare(tree, pkg, version, label = 'the package') {
   const problems = [];
   const stale = [];
+  // Which side is stale, said in words and said first: a byte comparison can only report that two trees
+  // disagree, and a reader who is told "they disagree" has to go and find out which one is wrong.
+  const treeAudit = labelAudit(tree, 'the tree');
+  const pkgAudit = labelAudit(pkg, label);
+  problems.push(...treeAudit.problems, ...pkgAudit.problems);
+  const unverifiable = [...treeAudit.unverifiable, ...pkgAudit.unverifiable];
   const a = new Set(walk(tree));
   const b = new Set(walk(pkg));
   for (const rel of a) if (!b.has(rel)) problems.push(`missing from ${label}: ${rel}`);
@@ -126,7 +178,7 @@ export function compare(tree, pkg, version, label = 'the package') {
     if (!x.equals(y)) problems.push(`differs outside the build stamp: ${rel}${where(x, y)}`);
   }
   problems.push(...stampPresent(tree, pkg, version));
-  return { problems, stale };
+  return { problems, stale, unverifiable };
 }
 
 /* The other half: the stamp has to be there. A comparison that only removes differences cannot tell a
@@ -202,15 +254,15 @@ if (process.argv.includes('--self-test')) {
   };
   const V = '1.12.12';
   const tree = {
-    'index.html': '<meta name="build" content="0.85">\n<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=11111111"></script>\n',
-    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'].map(function (u) { return u; }));\n",
+    'index.html': '<meta name="build" content="0.85">\n<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=230d8358"></script>\n',
+    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=36e64f19', 'eon.js?v=230d8358'].map(function (u) { return u; }));\n",
     'version.json': '{"version":"0.85","build":"0.85","cache":"eon-0.85-d25d5317"}',
     'eon.js': 'body',
     'eon.css': 'css',
   };
   // The package carries the payload's own worker and version.json; only the page is stamped.
   const stamped = {
-    'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=22222222"></script>\n',
+    'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=230d8358"></script>\n',
     'sw.js': tree['sw.js'],
     'version.json': tree['version.json'],
     'eon.js': 'body',
@@ -224,9 +276,9 @@ if (process.argv.includes('--self-test')) {
     failures++;
     console.log(`  FAIL  the allowed-substitution list has grown to ${SUBSTITUTIONS.length}; a new difference means changing the build, not widening this gate`);
   }
-  const check = (name, pkgFiles, expectFail, ver = V) => {
+  const check = (name, pkgFiles, expectFail, ver = V, treeFiles = tree) => {
     cases++;
-    const t = mk(tree);
+    const t = mk(treeFiles);
     const p = mk(pkgFiles);
     const { problems } = compare(t, p, ver, 'the APK');
     const ok = expectFail ? problems.length > 0 : problems.length === 0;
@@ -236,11 +288,11 @@ if (process.argv.includes('--self-test')) {
   check('a stamped package passes', stamped, false);
   // The defect that shipped on 1.12.15: a worker named for the app version around a payload that
   // names itself. This must be red, and it was green until 2026-12-10.
-  check('a worker named for the app version, not the payload, fails', { ...stamped, 'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'].map(function (u) { return u; }));\n" }, true);
+  check('a worker named for the app version, not the payload, fails', { ...stamped, 'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.css?v=36e64f19', 'eon.js?v=230d8358'].map(function (u) { return u; }));\n" }, true);
   check('a packaged version.json that disagrees with its worker fails', { ...stamped, 'version.json': '{"cache":"eon-0.85-00000000"}' }, true);
   check('a page whose build meta lost the release stamp fails', { ...stamped, 'index.html': stamped['index.html'].replace('1.12.12+64e3f187', '0.85') }, true);
   check('a stamp under the wrong version fails', stamped, true, '1.12.11');
-  check('a ?v= that is not eight hex fails', { ...stamped, 'index.html': stamped['index.html'].replace('v=22222222', 'v=9') }, true);
+  check('a ?v= that is not eight hex fails', { ...stamped, 'index.html': stamped['index.html'].replace('v=230d8358', 'v=9') }, true);
   check('a byte changed outside the stamp fails', { ...stamped, 'eon.js': 'body2' }, true);
   check('a missing file fails', { 'index.html': stamped['index.html'], 'sw.js': stamped['sw.js'] }, true);
   check('an extra file nothing loads is stale, not drift', { ...stamped, 'cordova.js': 'c' }, false);
@@ -248,7 +300,19 @@ if (process.argv.includes('--self-test')) {
   // The stamp also writes the page's build meta and the worker's precache order. Both are stamp
   // effects, so both pass; a precache list that loses an entry is not.
   check('the build meta and a reordered precache list are the stamp, not drift', stamped, false);
-  check('a precache list that lost an entry fails', { ...stamped, 'sw.js': tree['sw.js'].replace(", 'eon.css?v=11111111'", '') }, true);
+  check('a precache list that lost an entry fails', { ...stamped, 'sw.js': tree['sw.js'].replace(", 'eon.css?v=36e64f19'", '') }, true);
+  // The invariant this gate now states: the label must be the hash of the file it labels, and the gate
+  // says which side carries the stale one. On 2026-12-11 both the tree and the site labelled eon.css
+  // d311a205 while the file hashed to 74580eea, and a package stamped from the file was refused for
+  // disagreeing with them.
+  check('a tree whose label does not match its own file fails, naming the tree', stamped, true, V,
+    { ...tree, 'sw.js': tree['sw.js'].replace('eon.css?v=36e64f19', 'eon.css?v=d311a205') });
+  // A label naming a file the tree does not carry is unverifiable, not a mismatch.
+  const cdn = '<script src="from-cdn.js?v=abcdef01"></script>';
+  check('a label whose file is not in the tree does not fail',
+    { ...stamped, 'index.html': stamped['index.html'] + cdn }, false, V,
+    { ...tree, 'index.html': tree['index.html'] + cdn });
+  check('a package whose labels match its own files passes', { ...stamped, 'index.html': stamped['index.html'] }, false);
   check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187">', '') }, true);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failures === 0 ? `self-test: ${cases} cases, 0 failed` : `self-test: ${failures} of ${cases} case(s) FAILED`);
@@ -270,7 +334,10 @@ if (!isMain) {
 }
 if (isMain) {
 const label = flag('--label') || 'the package';
-const { problems, stale } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+const { problems, stale, unverifiable } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+if (unverifiable.length) {
+  console.log(`${label} parity: ${unverifiable.length} label(s) could not be checked because the file they name is not in that tree: ${unverifiable.join('; ')}`);
+}
 if (stale.length) console.log(`${label} parity: ${stale.length} stale file(s) that index.html does not load: ${stale.join(', ')}`);
 if (problems.length) {
   console.error(`The package would carry something other than the tree plus its build stamp:`);

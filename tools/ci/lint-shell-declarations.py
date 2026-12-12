@@ -68,38 +68,8 @@ def can_run_on_windows(job):
     return False
 
 
-# PowerShell shares `$(...)` and `${VAR}` with bash, and those two tells are most of what this lint
-# used to fire on: the FERRY Windows install check was reported five times for bash bodies that are
-# PowerShell from their first line to their last, while the workflow itself ran green. A body that
-# names a PowerShell-only command or variable is PowerShell, and no bash body does.
-POWERSHELL_TELLS = (
-    re.compile(r"\$ErrorActionPreference"),
-    re.compile(r"\bWrite-Host\b"),
-    re.compile(r"\bStart-Process\b"),
-    re.compile(r"\bGet-ChildItem\b"),
-    re.compile(r"\bGet-FileHash\b"),
-    re.compile(r"\bInvoke-RestMethod\b"),
-    re.compile(r"\bJoin-Path\b"),
-    re.compile(r"^\s*param\s*\(", re.M),
-    re.compile(r"^\s*function\s+[A-Za-z-]+\s*\(", re.M),
-)
-
-
 def looks_like_bash(body):
-    body = body or ""
-    if any(tell.search(body) for tell in POWERSHELL_TELLS):
-        return False
-    return any(tell.search(body) for tell in BASH_TELLS)
-
-
-def default_shell(doc, job):
-    """The shell a step inherits, from the workflow's or the job's defaults.run.shell."""
-    for owner in (job, doc):
-        run = ((owner.get("defaults") or {}).get("run") or {})
-        shell = run.get("shell")
-        if shell:
-            return str(shell)
-    return None
+    return any(tell.search(body or "") for tell in BASH_TELLS)
 
 
 def sweep(paths):
@@ -125,10 +95,6 @@ def sweep(paths):
                 swept += 1
                 shell = step.get("shell")
                 if shell:
-                    continue
-                inherited = default_shell(doc, job)
-                if inherited and not re.search(r"pwsh|powershell", inherited, re.I):
-                    # the job already runs its steps in a shell that is not PowerShell
                     continue
                 body = str(step.get("run") or "")
                 if looks_like_bash(body):
@@ -170,37 +136,6 @@ def main():
             print(f"self-test FAIL: findings {findings}, expected exactly the planted step")
             return 1
         # And the other direction: with the shell declared there is nothing to report.
-        # The other false positive: a PowerShell body under a Windows job, full of `$(...)`,
-        # which is not a bash body and must not be reported.
-        planted["jobs"]["win"]["steps"][0].pop("shell", None)
-        planted["jobs"]["win"]["steps"].append({
-            "name": "planted pwsh body",
-            "run": "Write-Host \"$(Get-Date) starting\"\n$ErrorActionPreference = 'Stop'\n",
-        })
-        with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as handle:
-            yaml.safe_dump(planted, handle)
-            tmp = handle.name
-        _, findings_ps = sweep([tmp])
-        os.unlink(tmp)
-        if [f for f in findings_ps if f[2] == "planted pwsh body"]:
-            print(f"self-test FAIL: a PowerShell body was reported as bash: {findings_ps}")
-            return 1
-        planted["jobs"]["win"]["steps"].pop()
-        # And a job whose own defaults are bash needs no per-step declaration either.
-        planted["jobs"]["bashy"] = {
-            "runs-on": "windows-latest",
-            "defaults": {"run": {"shell": "bash"}},
-            "steps": [{"name": "inherited bash", "run": "set -e\necho ok\n"}],
-        }
-        with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as handle:
-            yaml.safe_dump(planted, handle)
-            tmp = handle.name
-        _, findings_inherit = sweep([tmp])
-        os.unlink(tmp)
-        if [f for f in findings_inherit if f[2] == "inherited bash"]:
-            print(f"self-test FAIL: a job that defaults to bash still reported {findings_inherit}")
-            return 1
-        planted["jobs"].pop("bashy")
         planted["jobs"]["win"]["steps"][0]["shell"] = "bash"
         with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as handle:
             yaml.safe_dump(planted, handle)

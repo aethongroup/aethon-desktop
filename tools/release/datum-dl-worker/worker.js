@@ -74,12 +74,16 @@ var PRODUCTS = {
   // file is reachable and its tag validates, and it is hidden so it never becomes a second
   // button on the download page: reachable and unadvertised.
   "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true },
-  // FERRY is the phone-to-phone transfer app, and it is not on the site: the owner's rule is that
-  // it does not appear on the company site, so the route is hidden and reachable only by the app's
-  // own update check. Two tag families because its first published release is ferry-v<content hash>
+  // FERRY is the phone-to-phone transfer app, and it is not on the site: the owner's rule is that it
+  // does not appear on the company site, so the route is hidden and reachable only by the app's own
+  // update check. Two tag families because its first published release is ferry-v<content hash>
   // rather than ferry-android-v<semver>: FERRY versions are content hashes, not versions, and an
   // install in the wild asks with the family it was published under.
-  ferry: { desk: null, mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
+  // FERRY publishes an Android APK and a Linux AppImage on the same ferry-v<content hash> tag - read
+  // from the tags themselves, not from a release list: ferry-v3ef9d64 and ferry-va456465 each carry
+  // FERRY-<hash>-linux-x86_64.AppImage beside their APK. The desk route is therefore real, and the
+  // table used to say it was not. Nothing else is published: no Windows, no .deb, no macOS, no web.
+  ferry: { desk: ["ferry-v"], mac: null, android: ["ferry-android-v", "ferry-v"], web: null, hidden: true }
 };
 
 // The product is IDENT, and that is the name every list shows: its releases already say so
@@ -123,6 +127,10 @@ function noBuildMessage(product, os) {
 // build a macOS app" and 0.8.34 shipped both dmgs hours later, so the claim is only kept
 // here while the feed agrees with it: ?debug=1 reports stranded_retired and sets ok false
 // for any retired platform whose newest release carries a matching asset.
+// Empty on purpose as of 2026-12-11: the one retirement it held, alhayat/android, was lifted the
+// hour a build from source existed (alhayat-android-v2.6.13, signed with the key generated that day).
+// The map stays because the rule it implements does: a retirement is checked before resolution, so a
+// new release can never silently bring a retired route back to life.
 var RETIRED = {};
 
 // The retired tag families live in ./tag-families.js, not here. They were declared in this file and
@@ -144,6 +152,12 @@ function normOs(os) {
   if (v === "apk") return "android";
   if (v === "exe" || v === "win" || v === "win64") return "windows";
   if (v === "macos" || v === "osx" || v === "darwin") return "mac";
+  // The feed names the two mac builds by architecture, and they are two different files: a single "mac"
+  // row cannot serve both. Until this mapping existed the Worker answered 404 for /dl/<p>/mac-arm64 and
+  // mac-x64 while its own asset route served those files perfectly, and the publisher refused 22 rows
+  // for it - so the feed could not rebuild and no installed desktop app could see a new release.
+  if (v === "mac-arm64" || v === "mac-arm" || v === "macos-arm64" || v === "darwin-arm64") return "mac";
+  if (v === "mac-x64" || v === "mac-intel" || v === "macos-x64" || v === "darwin-x64") return "mac-intel";
   return v;
 }
 
@@ -259,8 +273,17 @@ function githubAssetUrl(repo, tag, asset) {
   return "https://github.com/" + b.repo + "/releases/download/" + encodeURIComponent(b.tag) + "/" + enc(b.asset);
 }
 
-// The URL every route hands a client: our own /gh path, never GitHub's. What answers it can change
-// without moving a published string.
+// /version used to hand every client our own /gh path, on the argument that what answers a published
+// string can change without moving the string. The cost of that indirection turned out to be the whole
+// file: /gh streams the bytes through this Worker, so one in-app update of an 87 MB desktop build was
+// 87 MB of Worker traffic, on the path that runs without anyone awake. The row now names the GitHub
+// release asset itself, which redirects to the asset host and supports range requests there, so the
+// bytes never touch this Worker. Al-Hayat's updater already accepts exactly this shape
+// (github.com/<owner>/<repo>/releases/download/<tag>/<file>) and the other updaters take the url as
+// given, so no client needed a header this route was adding.
+//
+// Kept, not deleted: tools/release/derive-downloads.mjs imports this to build the feed's own rows, and
+// that file belongs to another lane. /version no longer calls it.
 function routerUrl(origin, repo, tag, asset) {
   var b = boundAsset(repo, tag, asset);
   if (!b) return null;
@@ -362,11 +385,42 @@ async function streamAsset(request, repo, tag, asset) {
 // gets the file from GitHub - what it got before the router carried bytes at all. A genuinely
 // missing asset lands on GitHub's own 404 from here rather than our JSON 404; the route that answers
 // "nothing published" is /version, and that still answers JSON.
+/* A redirect is a hop a browser checks CORS on, and the check happens on the 302 itself rather than on
+   the response it points at. On 2026-12-12 the ORION lane found that datum-dl's /version/* 302 carried
+   no access-control-allow-origin while the Worker's JSON at the other end carried *, so a cross-origin
+   fetch died at the hop - and every check here said the route was fine, because curl follows a redirect
+   and reads the final header. curl is the tool that hid it.
+
+   So every redirect this Worker emits carries the same allowance as the response it leads to. The static
+   /latest rules are answered by the edge before this code runs and cannot carry a header at all; the
+   Pages-level /version hop is the site's _redirects, fixed in that tree. What is here is what this file
+   answers itself. */
+const REDIRECT_CORS = { "access-control-allow-origin": "*" };
+
 function fallback(target, why) {
   return new Response(null, {
     status: 302,
-    headers: { location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
+    headers: { ...REDIRECT_CORS, location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
   });
+}
+
+/* The dotted version a release states about itself, or "" when it states none. Only a dotted number
+   counts: a content id and a server id are not versions, and a reader that treats them as one compares
+   two different kinds of thing. */
+function statedVersion(body) {
+  var m = /\bversion[:\s]+v?(\d+(?:\.\d+)+)/i.exec(String(body || ""));
+  return m ? m[1] : "";
+}
+
+/* The version this row states. The tag answers it for every platform whose tag ends in a number; for a
+   web build the tag carries a content id, and the release's own stated version answers it instead. When
+   neither does, the tag's remainder is returned unchanged - the content id is the honest answer, and the
+   site's reader refuses a row whose route states no dotted version rather than trusting a label. */
+function versionOf(rel, prefix) {
+  var fromTag = String(rel.tag || "").slice(String(prefix || "").length);
+  if (/\d+\.\d+/.test(fromTag)) return fromTag;
+  if (rel.v && /\d+\.\d+/.test(rel.v)) return rel.v;
+  return fromTag;
 }
 
 function releases(env, repo, refresh) {
@@ -403,6 +457,15 @@ function releases(env, repo, refresh) {
           });
           return {
             tag: r.tag_name,
+            /* A web build's tag is a content id and a server id - lucid-web-vd13408c-s8d9f8da - so the
+               tag states no version for any reader to find. The release itself does state one, in its own
+               body ("lucid web build vd13408c, server v8d9f8da, version 1.10.19"), so the version is read
+               there when the list is built and kept as one short field. Keeping the parsed version rather
+               than the body is deliberate: this list is cached at the edge and carries up to a thousand
+               releases, and a body each would multiply it. Empty when the body states no dotted version,
+               and then the answer stays the content id - a release that never had a version does not get
+               one invented for it. */
+            v: statedVersion(r.body),
             url: r.html_url,
             assets: (r.assets || []).map(function (a) { return a.name; }),
             digests: digs,
@@ -705,6 +768,17 @@ async function hashLine(env, product, os, refresh) {
   // while the newest tag is 5.84.0) resolved to no_asset here while /version/<product>/<os> resolved it
   // fine. Same call describe() makes, for the same reason.
   var c = await candidateList(env, repo, prefixes, refresh, null, [os]);
+  // A feed that could not be read is not a feed with nothing in it. This route has no last-known-good
+  // of its own, so the honest answer is that the hash could not be read - not no_asset, which tells an
+  // updater that nothing is published and is a claim this request never established.
+  if (c.failures.length && !c.list.length) {
+    return jsonOut({
+      error: "feed_unreadable",
+      product: product,
+      os: os,
+      message: "the release feed could not be read just now (" + c.failures.map(function (f) { return f.message; }).join("; ") + "), so there is no hash to answer with. This is not a statement that nothing is published."
+    }, 503);
+  }
   var r = resolve(c.list, prefixes, os);
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
@@ -774,6 +848,14 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "not_available", product: product, os: os, repo: repo, prefixes: prefixes, unpublished: c.unpublished,
       message: product + " has no published " + os + " build: its newest tag " + u.tag + " is a " + u.kind + ", and this route publishes neither drafts nor prereleases" }, 404);
   }
+  // A read that failed is not a read that found nothing. c.feedError means the release list could not
+  // be read at all - a 403, a 500, a refusal - and without this the route answered "no tag with these
+  // prefixes exists" for a product whose tags nobody had managed to look at. That sentence is a
+  // verdict about the product, and on 2026-12-11 it was the sentence that made a duplicate draft.
+  if (c.feedError) {
+    return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes,
+      failures: c.failures, feed_error: c.feedError }, 502);
+  }
   var anyTags = (c.tagCount > 0) || prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
   if (!c.failures.length && !anyTags) {
     return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
@@ -789,7 +871,13 @@ function rowFor(origin, repo, prod, pl, c) {
   if (retired) return { error: "no_asset", retired: true, message: retired };
   var prefixes = prefixesFor(PRODUCTS[prod], pl);
   if (!prefixes) return null;
-  if (c.failures.length && !c.list.length) return { error: "lookup_failed" };
+  // A refusal is not a verdict. If any part of this product's read failed, the row may not answer
+  // "no_release": the release it is looking for may be on the page that could not be fetched, and a
+  // 403 rendered as "no release" is how a duplicate draft gets made (2026-12-11). The whole-list case
+  // was already refused; a partly-read list was not, and it is the same lie with better manners.
+  if (c.feedError || c.failures.length) {
+    return { error: "lookup_failed", failures: c.failures, feed_error: c.feedError || null };
+  }
   // counts[pre] counts every tag the prefix has, published or not, so it cannot answer "is there a
   // published row for this product". The published list can.
   var haveTag = prefixes.some(function (pre) {
@@ -803,12 +891,12 @@ function rowFor(origin, repo, prod, pl, c) {
   var r = resolve(c.list, prefixes, pl);
   if (!r.rel) return { error: "no_asset", tag: r.sawTag ? r.sawTag.rel.tag : null };
   if (!r.asset) return { error: "no_asset", tag: r.rel.tag };
-  var url = routerUrl(origin, repo, r.rel.tag, r.asset);
+  var url = githubAssetUrl(repo, r.rel.tag, r.asset);
   // The release the asset was chosen in has a tag, so this cannot happen today. If it ever does, the
   // row says so instead of publishing a link that names a file and no release.
   if (!url) return { error: "unbound_asset", tag: r.rel.tag || null, file: r.asset || null, message: "the release this file was chosen in has no tag, so there is no link to publish" };
   return {
-    version: r.rel.tag.slice(r.prefix.length),
+    version: versionOf(r.rel, r.prefix),
     tag: r.rel.tag,
     file: r.asset,
     url: url
@@ -828,12 +916,26 @@ function rowFor(origin, repo, prod, pl, c) {
 function lgKey(scope, id) {
   return "https://dl.edge-cache/" + CACHE_VERSION + "/lastgood/" + scope + "/" + encodeURIComponent(id);
 }
-function writeLastGood(scope, id, body) {
+function writeLastGood(env, scope, id, body) {
   var c = edgeCache();
-  if (!c) return Promise.resolve();
+  if (!c) { noteLastGoodMiss(env, scope, id, "no cache binding"); return Promise.resolve(); }
   var copy = Object.assign({}, body, { saved_at: new Date().toISOString() });
   return c.put(lgKey(scope, id), new Response(JSON.stringify(copy), { headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" } }))
-    .catch(function () {});
+    .catch(function (e) { noteLastGoodMiss(env, scope, id, String((e && e.message) || e)); });
+}
+
+// A write that fails used to be swallowed, which meant a route could answer for a week with nothing
+// behind it and nobody knew until the day the feed went down and the fallback was not there. The
+// failure is now a log line and a data point, so "how many answers today had no last-known-good
+// behind them" is a question the dataset can answer instead of a silence.
+function noteLastGoodMiss(env, scope, id, why) {
+  try { console.warn("last-known-good write failed: scope=" + scope + " id=" + id + " why=" + String(why).slice(0, 120)); } catch (e) {}
+  try {
+    var a = env && env.DL_ANALYTICS;
+    if (a && typeof a.writeDataPoint === "function") {
+      a.writeDataPoint({ indexes: ["/lastgood"], blobs: ["/lastgood", scope, String(id).slice(0, 60), String(why).slice(0, 120)] });
+    }
+  } catch (e) {}
 }
 function readLastGood(scope, id) {
   var c = edgeCache();
@@ -886,11 +988,15 @@ function describe(product, os, env, origin, refresh, memo, light) {
     return jsonOut({
       product: product,
       os: os,
-      version: r.rel.tag.slice(r.prefix.length),
+      version: versionOf(r.rel, r.prefix),
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
-      url: routerUrl(origin, repo, r.rel.tag, r.asset),
+      // The tag and file come from the releases API through releases(), cached at the edge for 60s;
+      // ?refresh=1 bypasses that cache and re-reads the list. What this row adds is the address of the
+      // bytes, which is the release asset, so the download costs GitHub's bandwidth and not this
+      // Worker's.
+      url: githubAssetUrl(repo, r.rel.tag, r.asset),
       sha256: hex,
       sha256_url: hs ? origin + "/sha256/" + product + "/" + os : null,
       sha256_source: hs ? hs.kind : "none",
@@ -920,6 +1026,87 @@ function sniffOs(request) {
   return "";
 }
 
+
+/* ---- artifacts: build outputs on our own host ------------------------------------------------
+ * Why: the fleet was spending GitHub's API allowance pulling intermediate build artifacts out of
+ * runs, and one shared installation limit killed runs all day. A build publishes its APK here once,
+ * every consumer fetches a static URL, checks the hash, and never touches api.github.com.
+ *
+ * Read is public and streams like /dl does. Write needs a bearer token from repo secrets: without it
+ * the answer is 401 and nothing is stored, which is the first thing the test proves.
+ *
+ * Keys are immutable. A run's path is never overwritten by a later run - an upload to an existing key
+ * is refused with 409 rather than replaced, because "the artifact at this URL changed" is the one
+ * property every consumer's hash check depends on. R2 enforces it atomically with onlyIf, so two
+ * simultaneous uploads cannot both win.
+ */
+async function artifacts(request, env, runId, file) {
+  if (!env || !env.ARTIFACTS) {
+    return new Response("no artifact store is bound to this worker\n", {
+      status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+  const key = runId + "/" + file;
+  const isSha = /\.sha256$/.test(file);
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const head = await env.ARTIFACTS.head(key);
+    if (!head) return new Response("no artifact at " + key + "\n", {
+      status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+    const h = new Headers();
+    h.set("content-type", isSha ? "text/plain; charset=utf-8" : (head.httpMetadata && head.httpMetadata.contentType) || "application/octet-stream");
+    if (head.size) h.set("content-length", String(head.size));
+    h.set("accept-ranges", "bytes");
+    h.set("etag", head.etag);
+    h.set("content-disposition", "attachment; filename=\"" + file.replace(/[^A-Za-z0-9._+-]/g, "") + "\"");
+    /* Immutable keys are safe to cache forever; that is the point of refusing overwrites. */
+    h.set("cache-control", "public, max-age=31536000, immutable");
+    if (request.method === "HEAD") return new Response(null, { status: 200, headers: h });
+    const range = request.headers.get("range");
+    const obj = await env.ARTIFACTS.get(key, range ? { range } : undefined);
+    if (!obj) return new Response("no artifact at " + key + "\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    if (range && obj.range) {
+      const off = obj.range.offset || 0;
+      const len = (obj.range.length != null ? obj.range.length : head.size - off);
+      h.set("content-length", String(len));
+      h.set("content-range", "bytes " + off + "-" + (off + len - 1) + "/" + head.size);
+      return new Response(obj.body, { status: 206, headers: h });
+    }
+    return new Response(obj.body, { status: 200, headers: h });
+  }
+
+  if (request.method === "PUT") {
+    const auth = request.headers.get("authorization") || "";
+    const want = "Bearer " + String(env.ARTIFACT_TOKEN || "");
+    if (!env.ARTIFACT_TOKEN || auth !== want) {
+      /* No token, or a token that is not the one this worker was given: refuse, and say nothing about
+         which of the two it was. */
+      return new Response("an upload needs a bearer token\n", {
+        status: 401, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    const body = await request.arrayBuffer();
+    if (!body || !body.byteLength) return new Response("an upload carries no bytes\n", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+    /* onlyIf makes the create-or-refuse atomic: if the key exists the put returns null and nothing is
+       replaced. A later run that wants to publish different bytes must use its own run id. */
+    const put = await env.ARTIFACTS.put(key, body, {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: { contentType: isSha ? "text/plain; charset=utf-8" : (request.headers.get("content-type") || "application/octet-stream") },
+    });
+    if (!put) return new Response("an artifact already exists at " + key + ", and keys are immutable\n", {
+      status: 409, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+    return new Response(JSON.stringify({ key: key, size: body.byteLength, etag: put.etag }) + "\n", {
+      status: 201, headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  }
+
+  return new Response("use GET, HEAD or PUT\n", {
+    status: 405, headers: { "content-type": "text/plain; charset=utf-8", allow: "GET, HEAD, PUT" },
+  });
+}
+
 async function handle(request, env) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
@@ -927,7 +1114,12 @@ async function handle(request, env) {
     // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
     var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
 
-    var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    /* Build artifacts, published once by a run and read by whoever needs them. Before the router,
+       because /artifacts is not a product route and must never be resolved as one. */
+    var am = url.pathname.match(/^\/artifacts\/([A-Za-z0-9._-]{1,80})\/([A-Za-z0-9._+-]{1,160})$/);
+    if (am) return artifacts(request, env, am[1], am[2]);
+
+    var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (vm) {
       var product = vm[1].toLowerCase();
       var os = normOs(vm[2]);
@@ -972,7 +1164,7 @@ async function handle(request, env) {
             message: "the release feed could not be read for " + unread.join(", ") + ", and no earlier complete answer is cached. This is not an answer about what " + product + " has on those platforms."
           }, 503);
         }
-        await writeLastGood("product", product, { product: product, repo: repoFor(product), platforms: out });
+        await writeLastGood(env, "product", product, { product: product, repo: repoFor(product), platforms: out });
         return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
       }
       var one = await describe(product, os, env, origin, refresh);
@@ -983,7 +1175,7 @@ async function handle(request, env) {
         if (oneLast) return staleJson(oneLast, "the release feed could not be read just now, so this is the last complete answer for " + product + " " + os);
         return one;
       }
-      if (one.ok && oneJson && oneJson.version) await writeLastGood("os", product + "/" + os, oneJson);
+      if (one.ok && oneJson && oneJson.version) await writeLastGood(env, "os", product + "/" + os, oneJson);
       return one;
     }
 
@@ -1118,14 +1310,14 @@ async function handle(request, env) {
           return staleTable;
         }
       } else {
-        await writeLastGood("table", "all", payload);
+        await writeLastGood(env, "table", "all", payload);
       }
       var dvOut = jsonOut(payload, problems.length ? 502 : 200);
       dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=60");
       return dvOut;
     }
 
-    var hm = path.match(/^\/sha256\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    var hm = path.match(/^\/sha256\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (hm) {
       var hp = hm[1].toLowerCase();
       var ho = normOs(hm[2]) || sniffOs(request);
@@ -1139,7 +1331,7 @@ async function handle(request, env) {
       return hr;
     }
 
-    var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z0-9-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (lm) {
       var product2 = lm[1].toLowerCase();
       var os2 = normOs(lm[2]) || sniffOs(request);
@@ -1177,8 +1369,8 @@ async function handle(request, env) {
           // The same one-hop rule on the stale path. The stored answer carries tag and file but not
           // repo, so the repo comes from the product the route names - which is where every other
           // lookup in this worker takes it from too.
-          var staleTarget = githubAssetUrl(repoFor(product2), latestLast.tag, latestLast.file);
-          return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
+          var staleTarget = routerUrl(url.origin, repoFor(product2), latestLast.tag, latestLast.file);
+          return new Response(null, { status: 302, headers: { ...REDIRECT_CORS, location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
         return resolved;
       }
@@ -1186,27 +1378,59 @@ async function handle(request, env) {
       if (!hasTaggedAsset(body)) {
         return jsonOut({ error: "unbound_asset", product: product2, os: os2, message: "Download selection has no release tag and filename; no redirect issued." }, 502);
       }
-      if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
-      // Straight to GitHub, not back through our own /gh path. This used to hand back a relative
-      // /gh location, so an install cost a second Worker request to be told an answer this handler
-      // already had - about 1,150 requests a day for a redirect we had just computed. The links
-      // people hold are the Pages ones and /gh still answers its own deep links, so nothing anyone
-      // sees changes: the hop leaves our host instead of coming back to it.
+      if (body && body.version) await writeLastGood(env, "os", product2 + "/" + os2, body);
+      // Back through our own /gh path, and the reason is a rule rather than a cost.
+      //
+      // This line used to leave our host for github.com, on the argument that a second Worker request
+      // to be told an answer this handler already had cost about 1,150 requests a day. That argument
+      // was about bytes and requests; the rule is about people. /latest is the share link a person
+      // taps - the one behind every "download" a visitor is handed - and a raw github.com URL in front
+      // of a person is not allowed at any price. /gh answers with the bytes and supports range
+      // requests (verified 2026-12-12: a 1 KiB range on a LUCID Windows build answers 206), so the
+      // download a person gets is the same file, from our own name, on a route we can change without
+      // anybody's saved link dying.
+      //
+      // The split, written down so the next reader does not have to rediscover it:
+      //   person-facing (/latest, the site's rows, anything in a page)  -> our /gh path, never github
+      //   client-facing (/version, fetched by an updater, never read)   -> the GitHub release asset,
+      //     because /gh streams the whole file through this Worker and one in-app update of an 87 MB
+      //     desktop build was 87 MB of traffic on the path that runs with nobody awake.
+      // The other half of this decision lives in datum-dl-check.py, which asserts both.
+      //
+      // What the /gh hop costs is arithmetic, not measurement, and it is written here as arithmetic:
+      // about 1,150 extra requests a day against a free tier of 100,000, so about 1.15% - one request
+      // per download rather than per page view, which makes it scale with installs and not with
+      // traffic. Nobody has measured this Worker's daily request count. The credential this lane holds
+      // is a Pages token, and Workers analytics answers "authorization denied" to it on both
+      // workersInvocationsAdaptive and workersOverviewRequestsAdaptiveGroups. A token with Workers
+      // Analytics:Read on the account turns 1.15% into a measured figure; until one exists, this is
+      // the arithmetic and the missing check is named rather than assumed away.
       //
       // The repo is taken from the product, not from the answer: the feed this handler reads carries
       // product, os, version, tag, file, url, size, published, sha256 and notes, and no repo at all. The
       // first version of this line required body.repo, so the condition was never true and every route
       // kept handing back the same relative /gh path the commit said it had removed - a fix that could
       // not run, reading as done.
-      var latestTarget = githubAssetUrl(repoFor(product2), body.tag, body.file);
-      var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
+      var latestTarget = routerUrl(url.origin, repoFor(product2), body.tag, body.file);
+      // The redirect must never outlive the answer it was computed from. This was a hard-coded 300 s
+      // while the row it derives from is cached for 60 s, so for up to four minutes after a release
+      // /latest could hand out the previous build while /version already named the new one - the
+      // "the build he opened is not the app he had" complaint with a clock on it. The lifetime is
+      // taken from the row's own header rather than written here, so the two cannot drift apart
+      // again when one of them is changed.
+      var rowCache = "public, max-age=60";
+      try {
+        var fromRow = resolved.headers.get("cache-control");
+        if (fromRow) rowCache = fromRow;
+      } catch (e) { /* a response without headers keeps the row's default */ }
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache };
       return new Response(null, { status: 302, headers: headers });
     }
 
     // The host on its own: a person who opens it gets the download page rather than a JSON 404,
     // and it costs one redirect instead of a lookup.
     if (path === "/" || path === "") {
-      return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
+      return new Response(null, { status: 302, headers: { ...REDIRECT_CORS, location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
     }
 
     // A name is not a selection. /gh/<owner>/<repo>/<file> names a file and no release, and two
@@ -1264,7 +1488,7 @@ async function handle(request, env) {
     var target = githubAssetUrl(full, tag, asset);
     return new Response(null, {
       status: 302,
-      headers: { location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }
+      headers: { ...REDIRECT_CORS, location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }
     });
 }
 

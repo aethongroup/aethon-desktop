@@ -21,6 +21,7 @@ update for five hours. The gate was the stale half, not the generator.
 
 Usage: check-download-links.py <downloads-dir>
 """
+import json
 import re
 import sys
 import urllib.error
@@ -30,6 +31,21 @@ import urllib.request
 WORKER = 'https://aethon-dl.aethongroup.workers.dev'
 GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(download|latest/download)/')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
+DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
+
+# The feed names the mac builds by architecture and the Worker names them by family: /dl/<p>/mac-arm64
+# is /version/<p>/mac and /dl/<p>/mac-x64 is /version/<p>/mac-intel. Asking the Worker for "mac-arm64"
+# answered 404, and this check read that 404 as "the Worker does not agree" - 22 rules refused for a
+# naming difference rather than a drift. The alias lives here because this is the file that has to
+# speak both names.
+# Empty on purpose: the Worker answers the feed's own platform names (mac-arm64, mac-x64) since
+# 2026-12-11, so this check asks for exactly what the rule names. An entry here would translate a name
+# the Worker 404s and let a broken mac link pass.
+OS_ALIAS = {}
+# The platform names the Worker answers. A name outside this set is not a disagreement to be read as
+# "the Worker says no" - it is this check not knowing the name, and it says so, because an alias table
+# that silently absorbs whatever it is given is how the next product's mac build gets called broken.
+KNOWN_OS = {'windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'mac-arm64', 'mac-x64', 'android', 'web'}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -48,6 +64,19 @@ def ask(url, timeout=20):
         return r.status, r.headers.get('location') or r.geturl()
     except urllib.error.HTTPError as e:
         return e.code, e.headers.get('location') or url
+    except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
+        return None, 'unreadable: %s' % e
+
+
+def ask_json(url, timeout=20):
+    """The Worker's own answer for a JSON route: the url field of the row, or why it could not be read."""
+    req = urllib.request.Request(url, headers={'user-agent': 'datum-download-link-gate'})
+    try:
+        r = OPENER.open(req, timeout=timeout)
+        body = json.loads(r.read().decode('utf8'))
+        return r.status, body.get('url') or ('no url in the row: %r' % (list(body)[:6],))
+    except urllib.error.HTTPError as e:
+        return e.code, 'http %s' % e.code
     except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
         return None, 'unreadable: %s' % e
 
@@ -78,13 +107,27 @@ def main():
             continue
         src, dst, code = parts[0], parts[1], parts[2]
         if GITHUB_LINK.match(dst):
+            # Two routes may name the release asset, and both are proved the same way: ask the Worker
+            # what it answers for that product and platform, and require the static rule to name the
+            # same asset. /latest answers with a 302 to the asset; /version answers a JSON row whose
+            # url field is the asset. A rule that drifts from the Worker fails either way.
             m = LATEST_RULE.match(src)
-            if not m:
-                bad.append((src, dst, 'github.com target on a rule that is not /latest/<product>/<os>'))
+            wurl = None
+            if m:
+                wurl = '%s/latest/%s/%s' % (WORKER, m.group(1), m.group(2))
+                status, answer = ask(wurl)
+            else:
+                d = DL_RULE.match(src)
+                if not d:
+                    bad.append((src, dst, 'github.com target on a rule that is neither /latest/<product>/<os> nor /dl/<product>/<os>'))
+                    continue
+                os_name = OS_ALIAS.get(d.group(2), d.group(2))
+                wurl = '%s/version/%s/%s' % (WORKER, d.group(1), os_name)
+                status, answer = ask_json(wurl)
+            asked_os = wurl.rsplit('/', 1)[-1]
+            if asked_os not in KNOWN_OS:
+                bad.append((src, dst, "this check does not know the platform '%s', so it asked the Worker for a name it does not answer - add it to OS_ALIAS rather than reading the 404 as drift" % asked_os))
                 continue
-            product, os_name = m.group(1), m.group(2)
-            wurl = '%s/latest/%s/%s' % (WORKER, product, os_name)
-            status, answer = ask(wurl)
             if answer and shape(answer) == shape(dst):
                 allowed.append((src, dst, wurl, status))
             else:

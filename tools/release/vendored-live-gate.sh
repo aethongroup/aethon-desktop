@@ -16,6 +16,60 @@
 #
 # usage: bash tools/release/vendored-live-gate.sh --base https://cortex-datum.pages.dev --into cortex/desk-src/app
 set -uo pipefail
+# The comparison is a function so the self-test can run it against two directories it built itself: the
+# crawl is the expensive part and the network is not what is being proved here.
+compare_tree() { # <mirror dir> <vendored dir>
+  _mirror="$1"; _into="$2"
+  N=0; MISSING=0; STALE=0
+  while IFS= read -r f; do
+    rel="${f#"$_mirror"/}"
+    N=$((N+1))
+    if [ ! -f "$_into/$rel" ]; then
+      echo "MISSING: $rel - the site serves it and the vendored tree does not have it"
+      MISSING=$((MISSING+1))
+      continue
+    fi
+    if ! cmp -s "$f" "$_into/$rel"; then
+      echo "STALE: $rel - the site's bytes differ from the vendored copy"
+      STALE=$((STALE+1))
+    fi
+  done < <(find "$_mirror" -type f | sort)
+}
+
+# A copy that is never compared is not a copy, and a comparison nobody has seen fail is not a comparison.
+# Four planted trees: identical passes; one byte different is stale; a file the site serves and the tree
+# lacks is missing; and a file the tree has and the site does not is NOT a finding - the vendored tree is
+# allowed to carry things the site does not serve, and failing on those would refuse every real tree.
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  mkdir -p "$st/mirror/a" "$st/same/a" "$st/byte/a" "$st/missing/a" "$st/extra/a"
+  printf 'index\n' > "$st/mirror/index.html"; printf 'app\n' > "$st/mirror/a/app.js"
+  cp -r "$st/mirror/." "$st/same/"; cp -r "$st/mirror/." "$st/byte/"; cp -r "$st/mirror/." "$st/missing/"
+  printf 'app2\n' > "$st/byte/a/app.js"
+  rm -f "$st/missing/a/app.js"
+  cp -r "$st/mirror/." "$st/extra/"; printf 'only in the tree\n' > "$st/extra/local.txt"
+  bad=0
+  ck() { # name want-missing want-stale dir
+    out=$(compare_tree "$st/mirror" "$4" 2>&1); 
+  # no-fail: grep -c exits 1 when it counts zero, and zero is the count this line wants - the number is read on the next line, so a swallow here hides nothing
+  got_m=$(printf '%s' "$out" | grep -c '^MISSING:' || true); got_s=$(printf '%s' "$out" | grep -c '^STALE:' || true)
+    if [ "$got_m" = "$2" ] && [ "$got_s" = "$3" ]; then
+      echo "PASS self-test: $1 -> $got_m missing, $got_s stale"
+    else
+      bad=$((bad+1)); echo "SELF-TEST FAIL: $1 -> $got_m missing and $got_s stale, wanted $2 and $3"
+      printf '%s\n' "$out" | sed 's/^/    /'
+    fi
+  }
+  ck "byte for byte" 0 0 "$st/same"
+  ck "one byte different" 0 1 "$st/byte"
+  ck "a file the site serves and the tree lacks" 1 0 "$st/missing"
+  ck "a file only the tree has" 0 0 "$st/extra"
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: identical trees agree, one changed byte is stale, a served file the tree lacks is missing, and a file only the tree carries is not a finding"
+  exit 0
+fi
+
 BASE=""; INTO=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -45,20 +99,7 @@ if [ "$MIRROR_RC" -ne 0 ]; then
 fi
 
 echo "== comparing the live site against $INTO"
-N=0; MISSING=0; STALE=0
-while IFS= read -r f; do
-  rel="${f#"$TMP/tree"/}"
-  N=$((N+1))
-  if [ ! -f "$INTO/$rel" ]; then
-    echo "MISSING: $rel - the site serves it and the vendored tree does not have it"
-    MISSING=$((MISSING+1))
-    continue
-  fi
-  if ! cmp -s "$f" "$INTO/$rel"; then
-    echo "STALE: $rel - the site's bytes differ from the vendored copy"
-    STALE=$((STALE+1))
-  fi
-done < <(find "$TMP/tree" -type f | sort)
+compare_tree "$TMP/tree" "$INTO"
 
 echo "== $N file(s) compared against the live site"
 if [ "$MISSING" -gt 0 ] || [ "$STALE" -gt 0 ]; then

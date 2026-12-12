@@ -44,29 +44,50 @@ assert_one_release() { # <tag> <repo>
   command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: gh is not on PATH, so the releases carrying $t were not counted"; return 3; }
   command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [one-release]: jq is not on PATH, so the releases carrying $t were not counted"; return 3; }
   cap="${ONE_RELEASE_PAGES:-20}"
-  d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
-  page=1
+  # A zero from this listing is not a count until the listing has had a moment to catch up.
+  #
+  # The listing is read within a second of the caller's `gh release create`, and GitHub serves it through
+  # a cache: a create that just happened can still be missing from the page. On 2026-12-12 that made this
+  # assertion refuse two releases that existed - prism-web-v63fdd09 (created 05:16:58Z, refused at
+  # 05:17:42Z as "no release carries the tag") and prism-web-vca04cfb (created 09:58:06Z, refused the same
+  # way) - and because the refusal happens before a byte goes up, both tags were left PUBLISHED AND EMPTY.
+  # That empty tag is what left prism/web with nothing to serve and the site's install page with no rows,
+  # and the failure it printed named a missing release, not a slow listing, so it read as a real absence.
+  #
+  # So an absent tag is retried for a bounded time, and each read carries a unique query value so it asks
+  # the origin instead of the cache. A tag that is still absent after that is a real absence, and the
+  # answer stays exactly what it was: nothing to publish onto, exit 1.
+  tries="${ONE_RELEASE_ABSENT_TRIES:-10}"; wait_s="${ONE_RELEASE_ABSENT_WAIT:-5}"; attempt=1
   while :; do
-    f="$d/page$page.json"
-    if ! gh api "repos/$r/releases?per_page=100&page=$page" > "$f"; then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
+    d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
+    page=1
+    while :; do
+      f="$d/page$page.json"
+      if ! gh api "repos/$r/releases?per_page=100&page=$page&_=$RANDOM$attempt" > "$f"; then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
+      fi
+      if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
+      fi
+      [ "$n_here" -lt 100 ] && break
+      page=$((page + 1))
+      if [ "$page" -gt "$cap" ]; then
+        rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
+      fi
+    done
+    if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
+      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
     fi
-    if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
-    fi
-    [ "$n_here" -lt 100 ] && break
-    page=$((page + 1))
-    if [ "$page" -gt "$cap" ]; then
-      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
-    fi
+    rm -rf "$d"
+    count=$(printf '%s' "$summary" | jq 'length')
+    if [ "$count" -gt 0 ]; then break; fi
+    if [ "$attempt" -ge "$tries" ]; then break; fi
+    echo "one-release: $t is not in the releases listing yet (read $attempt of $tries); the listing lags a create, so this is read again in ${wait_s}s"
+    sleep "$wait_s"
+    attempt=$((attempt + 1))
   done
-  if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
-    rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
-  fi
-  rm -rf "$d"
-  count=$(printf '%s' "$summary" | jq 'length')
   if [ "$count" -eq 0 ]; then
-    echo "FAIL [one-release]: no release carries the tag $t in $r, so there is nothing to publish onto"; return 1
+    echo "FAIL [one-release]: no release carries the tag $t in $r after $attempt read(s) of the listing, so there is nothing to publish onto"; return 1
   fi
   if [ "$count" -eq 1 ]; then
     printf '%s' "$summary" | jq -r --arg t "$t" '.[0] | "one-release: \(.id) is the only release tagged \($t) (\(if .draft then "draft" else "published" end), \(.assets) asset(s))"'
@@ -107,7 +128,17 @@ if [ "${1:-}" = "api" ]; then
   cat "${RELJSON:?}"; exit 0
 fi
 if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then printf '4242\n'; exit 0; fi
-if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then
+  # Two failures the publisher must treat differently, planted here so both paths are proved: a rate-limit
+  # 403 that clears on the next attempt, and a permission 403 that never will.
+  if [ "${PERM_403:-}" = "1" ]; then
+    echo "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/o/r/releases/4242/assets)" >&2; exit 1
+  fi
+  if [ "${RATE_ONCE:-}" = "1" ] && [ ! -f "${UPLOADS:?}.limited" ]; then
+    : > "${UPLOADS}.limited"
+    echo "HTTP 403: API rate limit exceeded for installation (https://api.github.com/repos/o/r/releases/4242/assets)" >&2; exit 1
+  fi
+  shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
 echo "stub gh: unhandled: $*" >&2; exit 1
 STUB
   chmod +x "$st/bin/gh"
@@ -235,7 +266,9 @@ STUB
     local name=$1 body=$2 want_rc=$3 want_text=$4 f out rc
     f="$st/$name.listing.json"
     if [ "$body" = '-' ]; then printf 'not json\n' > "$f"; else printf '%s\n' "$body" > "$f"; fi
-    out=$(LISTJSON="$f" assert_one_release v9 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
+    # ONE_RELEASE_ABSENT_TRIES=1: the two zero cases would otherwise wait out the real retry window,
+    # which exists for a live create and has nothing to measure in a stub.
+    out=$(LISTJSON="$f" ONE_RELEASE_ABSENT_TRIES=1 assert_one_release v9 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ]; then
       bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
@@ -269,7 +302,31 @@ STUB
     echo "PASS self-test: duplicate-release -> refused before a single byte went up"
   fi
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded"
+  # A rate-limit 403 is transient by definition: it carries a reset time, and treating it like a permission
+  # 403 is what turns a five-second wait into a lost build (LUCID's Android attach, 12 December).
+  mk rate-limit-403 B "$newbin"
+  RATE_ONCE=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
+    case_run rate-limit-403 "$st/rel-draft-sidecar.json" 0 "rate limited, retrying" \
+      "$st/rate-limit-403/app.bin" "$st/rate-limit-403/app.bin.sha256"
+  if [ -s "$st/rate-limit-403/uploads" ]; then
+    echo "PASS self-test: rate-limit-403 -> the retry landed the upload"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL rate-limit-403: it retried but never uploaded the file"
+  fi
+
+  # A permission 403 is permanent: retrying it wastes the queue and buries the cause (EON, 12 December).
+  mk perm-403 B "$newbin"
+  PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 \
+    case_run perm-403 "$st/rel-draft-sidecar.json" 1 "A permission 403 is permanent" \
+      "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256"
+  PERM_OUT=$(PERM_403=1 PUBLISH_RETRY_WAIT=0 PUBLISH_RETRY_TRIES=2 RELJSON="$st/rel-draft-sidecar.json" \
+    UPLOADS="$st/perm-403/uploads2" bash "$0" v9 "$st/perm-403/app.bin" "$st/perm-403/app.bin.sha256" 2>&1 || true)
+  case "$PERM_OUT" in
+    *retrying*) bad=$((bad+1)); echo "SELF-TEST FAIL perm-403: it retried a permanent permission error" ;;
+    *) echo "PASS self-test: perm-403 -> it did not retry a permanent permission error" ;;
+  esac
+
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded, a rate-limit 403 is retried until the upload lands, and a permission 403 is refused without a retry"
   exit 0
 fi
 
@@ -292,11 +349,53 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 # Run 48566933243 (EON desktop 1.12.15) died on all three platforms that way on 2026-12-10.
 # The reason gh gave reaches the reader: "no release tagged X" and "the token could not read X" are the
 # same exit code and different problems, and the second one is not about the release at all.
+# Rate limits are transient and they are not a result.
+#
+# A 403 that says "API rate limit exceeded" is the API refusing to look, not the release being absent and
+# not the upload being wrong. On 2026-12-11 all three legs of 1.10.16 built, passed their own checks, and
+# died at this call within a minute of each other - and each one reported it in a different voice: gh said
+# "release not found", the raw API said "HTTP 403", and the step that caught the exception said "could not
+# be read". The call is retried with backoff and says what it is doing, because a known transient that
+# costs a person ten minutes of re-dispatching should not be a failure at all.
+gh_retry() {
+  local tries="${PUBLISH_RETRY_TRIES:-6}" wait_s="${PUBLISH_RETRY_WAIT:-20}" n=1 out rc
+  while :; do
+    out=$("$@" 2>&1); rc=$?
+    if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
+    # Only a 403 that SAYS it is a rate limit is retried. A permission 403 is permanent, and retrying it
+    # wastes the queue and buries the cause. Both happened on 12 December: LUCID's Android attach lost a
+    # good build to "HTTP 403: API rate limit exceeded" - a five-second wait turned into a lost build -
+    # while EON's release lost three runs to "Resource not accessible by integration", where the retry
+    # would have hidden the real problem for two minutes and then failed anyway.
+    if printf '%s' "$out" | grep -qiE 'rate limit|secondary rate|abuse detection'; then
+      if [ "$n" -ge "$tries" ]; then
+        printf '%s\n' "$out" >&2
+        echo "FAIL [publish-asset]: the API was still rate limited after $tries attempts, so nothing here is a verdict about the release" >&2
+        return 1
+      fi
+      # Jitter, because a retry ladder that is the same for every lane is a thundering herd on a shared
+      # token's bucket: several releases attaching at once would come back in lockstep.
+      local nap=$((wait_s + RANDOM % 5))
+      echo "rate limited, retrying in ${nap}s (attempt $n of $tries)" >&2
+      sleep "$nap"
+      n=$((n+1)); wait_s=$((wait_s*2))
+      continue
+    fi
+    if printf '%s' "$out" | grep -q 'Resource not accessible by integration'; then
+      printf '%s\n' "$out" >&2
+      echo "FAIL [publish-asset]: the token is not allowed to write to this release. A permission 403 is permanent and is not retried - if the same workflow published a release earlier today, diff the workflow file at this run's commit against that one before touching the token." >&2
+      return "$rc"
+    fi
+    printf '%s\n' "$out" >&2
+    return "$rc"
+  done
+}
+
 errf=$(mktemp) || { echo "COULD-NOT-RUN [publish-asset]: no temp file, so the release could not be resolved"; exit 3; }
-relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
+relid=$(gh_retry gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>"$errf") || {
   echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 [ -n "$relid" ] || { echo "FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
-release=$(gh api "repos/$repo/releases/$relid" 2>"$errf") || {
+release=$(gh_retry gh api "repos/$repo/releases/$relid" 2>"$errf") || {
   echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo ($(tail -1 "$errf"))"; rm -f "$errf"; exit 1; }
 rm -f "$errf"
 draft=$(printf '%s' "$release" | jq -r '.draft')
@@ -473,9 +572,9 @@ done
 # derived, so correcting it replaces no binary.
 if [ "${#upload[@]}" -gt 0 ]; then
   if [ "$draft" = "false" ]; then
-    gh release upload "$tag" "${upload[@]}" --repo "$repo"
+    gh_retry gh release upload "$tag" "${upload[@]}" --repo "$repo"
   else
-    gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+    gh_retry gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
   fi
 fi
 if [ "${#repair[@]}" -gt 0 ]; then

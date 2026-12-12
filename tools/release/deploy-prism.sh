@@ -60,6 +60,17 @@ node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
 PV=$(jq -r .version prism/desk-src/package.json)
+# The app version belongs to the payload pack, which is the only thing that knows what version it is packing,
+# so stamp-build preserves the version it finds and writes null when it finds none. A site deploy has no
+# payload behind it: the tree's version.json is the "unstamped" placeholder, so the file would go live naming
+# no version at all and the guard below would refuse it - which is what happened on every push deploy since
+# 868a1062, and why the site sat behind its tree. The version is not a guess here: it is the one in
+# prism/desk-src/package.json, the same file the guard reads, so the deploy writes it into the built copy and
+# the guard then proves the file it just wrote.
+if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
+  jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
+  echo "version.json: the tree carries the unstamped placeholder, so this deploy writes the product version $PV into it"
+fi
 jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
@@ -89,7 +100,10 @@ _liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
 # "carries no commit" - a refusal about the reader, not about the site - so it reads both, newest name first.
 _livec="$(printf '%s' "$_livevj" | jq -r '.source_commit // .commit // empty' 2>/dev/null || true)"
 if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
-  echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
+  # The site not answering is not a refusal about this tree: nothing was compared, so nobody knows whether
+  # $B moves the site forward. Exit 3 says that; exit 1 is kept for a site that answered and disagreed.
+  echo "cannot compare: the live /version.json did not answer JSON, so there is no published build to hold $B against and this deploy was not judged"
+  exit 3
 fi
 if [ "$_liveb" = "$B" ]; then
   # The build id is a hash of the web tree, and version.json is excluded from it. So a version bump on
@@ -310,7 +324,23 @@ for i in $(seq 1 120); do
   fi
   sleep 5
 done
-[ -n "$CONC" ] || { echo "FAIL: the web release run $ID reported no conclusion in ten minutes, so the route was not proved"; exit 1; }
+# A timeout here is "not concluded yet", not "no download". The release's own route wait runs to twenty
+# minutes, so a healthy release outlives this ten-minute window: on 2026-12-12 runs 48961884899 and
+# 48966451737 both went red here while the release they had dispatched published its zip minutes later and
+# the router answered it, and this step told the reader the site was live with nothing behind it. The
+# download is a fact that can be read in a second, so it is read instead of inferred.
+if [ -z "$CONC" ]; then
+  ZIPNAME="prism-$B-web.zip"
+  HAVE=$(gh api "repos/$REPO/releases/tags/prism-web-$B" 2>/dev/null \
+         | jq -r --arg n "$ZIPNAME" '.assets[]? | select(.name == $n) | .name' | head -1 || true)
+  if [ "$HAVE" = "$ZIPNAME" ]; then
+    echo "   run $ID has not concluded yet, but prism-web-$B already carries $ZIPNAME: the download is published and"
+    echo "   the route proof is that run's to report - it goes red itself if the route never points at $B"
+    exit 0
+  fi
+  echo "FAIL: the web release run $ID reported no conclusion in ten minutes and prism-web-$B carries no $ZIPNAME, so the site is live with nothing to download"
+  exit 1
+fi
 if [ "$CONC" != "success" ]; then
   echo "FAIL: the web release run $ID finished '$CONC', so prism/web may not be serving $B"
   gh run view "$ID" --repo "$REPO" --log-failed 2>/dev/null | tail -30

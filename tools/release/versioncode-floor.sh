@@ -63,7 +63,23 @@ gh api "repos/$REPO/git/matching-refs/tags/${PREFIX}" --paginate --slurp > "$T/r
   || gate_could_not_run "the tag refs could not be read, so the versionCode floor is unknown and this run measured nothing: $(tail -1 "$T/gh.err")"
 jq -r 'add | .[].ref | ltrimstr("refs/tags/")' "$T/refs.json" > "$T/tags.txt" 2>"$T/jq.err" \
   || gate_could_not_run "the tag refs came back in a shape this cannot read, so the floor is unknown: $(tail -1 "$T/jq.err")"
-TAG=$(grep -E "^${PREFIX}[0-9]" "$T/tags.txt" | sort -V | tail -1 || true)
+# A draft release creates its tag when it is created, so a tag ref alone cannot tell a published release
+# from a draft: run 48930969746 refused 1.10.19 as "not higher than the published 20019 on
+# lucid-android-v1.10.19" where the only 1.10.19 was the draft the failed run before it had just made. The
+# header above says drafts are excluded, and until now nothing excluded them. The drafts are read here and
+# dropped by name; a list that cannot be read is a could-not-measure, because then a draft and a published
+# release look the same again.
+gh api "repos/$REPO/releases?per_page=100" --paginate --slurp > "$T/releases.json" 2>"$T/rel.err" \
+  || gate_could_not_run "the release list could not be read, so a draft cannot be told from a published release and the floor is unknown: $(tail -1 "$T/rel.err")"
+jq -r 'add | .[] | select(.draft) | .tag_name' "$T/releases.json" > "$T/drafts.txt" 2>"$T/reldraft.err" \
+  || gate_could_not_run "the release list came back in a shape this cannot read, so drafts cannot be excluded: $(tail -1 "$T/reldraft.err")"
+if [ -s "$T/drafts.txt" ]; then
+  grep -v -x -F -f "$T/drafts.txt" "$T/tags.txt" > "$T/tags-published.txt" || true
+  echo "drafts excluded from the floor: $(tr '\n' ' ' < "$T/drafts.txt")"
+else
+  cp "$T/tags.txt" "$T/tags-published.txt"
+fi
+TAG=$(grep -E "^${PREFIX}[0-9]" "$T/tags-published.txt" | sort -V | tail -1 || true)
 if [ -z "$TAG" ]; then
   echo "PASS: no published $PREFIX release exists yet, so there is no versionCode floor for $WANT to clear - nothing to compare, and this says so rather than passing quietly"
   exit "$GATE_PASS"

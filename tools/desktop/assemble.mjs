@@ -5,8 +5,113 @@
 // shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'fs';
 import { join } from 'path';
+import { tmpdir } from 'os';
+import { spawnSync } from 'child_process';
+
+// --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
+// may never have worked, and this file had seven of them with no case at all until 12 December. Each
+// case assembles from a tree that is broken in exactly one way and requires that exact message back.
+if (process.argv.includes('--self-test')) {
+  const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
+  let fails = 0;
+  const pass = (what) => console.log(`PASS self-test: ${what}`);
+  const bad = (what, why) => { console.log(`SELF-TEST FAIL: ${what} - ${why}`); fails += 1; };
+  const tree = (name, opts = {}) => {
+    const d = join(root, name);
+    mkdirSync(join(d, 'template', 'nsis'), { recursive: true });
+    mkdirSync(join(d, 'renderer'), { recursive: true });
+    mkdirSync(join(d, 'out'), { recursive: true });
+    for (const f of ['main.js', 'preload.js', 'splash.html']) writeFileSync(join(d, 'template', f), '// shell\n');
+    writeFileSync(join(d, 'template', 'nsis', 'installer-check.nsh'), '; nsis\n');
+    writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
+    writeFileSync(join(d, 'icon.png'), 'not-really-a-png');
+    const pkg = opts.pkg === undefined
+      ? { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: {} }
+      : opts.pkg;
+    writeFileSync(join(d, 'template', 'package.json.tmpl'), opts.rawPkg !== undefined ? opts.rawPkg : JSON.stringify(pkg, null, 1));
+    return d;
+  };
+  const run = (d, extra = [], drop = []) => {
+    const args = [join(d, 'template'), join(d, 'out'), join(d, 'renderer'), 'X', 'x', 'com.x.y', '1.2.3', 'https://x.example', join(d, 'icon.png'), ...extra]
+      .filter((_, i) => !drop.includes(i));
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', args[0], '--out', args[1], '--renderer', args[2],
+      '--product', args[3], '--slug', args[4], '--appid', args[5], '--version', args[6], '--site', args[7], '--icon', args[8], ...extra], { encoding: 'utf8' });
+    return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+  };
+  const expectFail = (what, r, needle) => {
+    if (r.code === 0) return bad(what, 'it exited 0');
+    if (!r.out.includes(needle)) return bad(what, `it failed without saying "${needle}": ${r.out.trim().split('\n')[0]}`);
+    pass(what);
+  };
+
+  // 1. a required argument missing
+  {
+    const d = tree('missing-arg');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out')], { encoding: 'utf8' });
+    expectFail('a missing --renderer is refused by name', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'FAIL: --renderer is required');
+  }
+  // 2. a version that is not x.y.z
+  {
+    const d = tree('bad-version');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+    expectFail('a version that is not x.y.z is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'is not x.y.z');
+  }
+  // 3. a fetched shell with no index.html
+  {
+    const d = tree('no-index');
+    rmSync(join(d, 'renderer', 'index.html'));
+    expectFail('a shell with no index.html is refused', run(d), 'has no index.html');
+  }
+  // 4. no icon
+  {
+    const d = tree('no-icon');
+    rmSync(join(d, 'icon.png'));
+    expectFail('a missing icon is refused', run(d), 'FAIL: no icon at');
+  }
+  // 5. a template that is not JSON
+  {
+    const d = tree('bad-json', { rawPkg: '{ not json' });
+    expectFail('a template that is not JSON is refused with the file named', run(d), 'is not JSON');
+  }
+  // 6. the sentinel reaching the package
+  {
+    const d = tree('sentinel');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+    // "none" is translated to no credit, so the sentinel is only refused if it survives in a field; drive
+    // it through the description instead, which the caller can set to the word itself.
+    const r2 = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--description', 'none'], { encoding: 'utf8' });
+    expectFail('the word "none" in a shown field is refused', { code: r2.status, out: (r2.stdout || '') + (r2.stderr || '') }, 'contains the word "none"');
+    void r;
+  }
+  // 7. a package that still names DATUM while assembled with no credit
+  {
+    const d = tree('datum-leak', { pkg: { name: 'x', version: '1.0.0', description: 'X by DATUM.', author: { name: 'X' }, build: {} } });
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+    expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
+  }
+  // and the control: a good tree assembles, so the cases above are failing for their own reasons
+  {
+    const d = tree('good');
+    const r = run(d);
+    if (r.code === 0 && r.out.includes('assembled X 1.2.3')) pass('a good tree still assembles');
+    else bad('a good tree still assembles', `it exited ${r.code}: ${r.out.trim().split('\n')[0]}`);
+  }
+
+  rmSync(root, { recursive: true, force: true });
+  if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
+  console.log('self-test: 7 refusals and 1 control, all as expected');
+  process.exit(0);
+}
 
 function arg(name, required = true) {
   const i = process.argv.indexOf('--' + name);
@@ -35,7 +140,11 @@ const homepage = arg('homepage', false) || site;
 // The update feed: where the shell asks whether a newer package exists for this platform. It is
 // derived from the product's own slug, so a product whose slug is its download id gets its own feed
 // without a second list to keep, and a caller can override it for a product that publishes elsewhere.
-const updateFeed = arg('update-feed', false) || (slug ? `https://datum-dl.pages.dev/${slug}/latest.json` : '');
+/* The package carries the router's address and its slug, not a per-product feed URL: the shell builds
+   <updateBase>/version/<slug>/<platform> at runtime, so one address serves every product and the
+   row it answers is the router's own. datum-dl still answers the old paths for installs that ask
+   them, but nothing built from here asks. */
+const updateBase = arg('update-base', false) || (slug ? 'https://aethon-dl.aethongroup.workers.dev' : '');
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
 // Who the app credits as its maker. Every DATUM product's menu entry and window title read
@@ -80,21 +189,66 @@ if (!existsSync(icon)) {
 }
 
 mkdirSync(join(out, 'build'), { recursive: true });
-for (const f of ['main.js', 'preload.js']) {
+// The NSIS include that makes a silent install say when it could not write where it was told. It is copied
+// into the package's build resources and named RELATIVE to the project, not by an absolute path: this
+// template is JSON, and a Windows absolute path substituted into it is an invalid escape sequence, which is
+// how the first attempt failed (alhayat 2.6.14, run 48781100614 - "Bad escaped character in JSON").
+// electron-builder resolves nsis.include against build resources first and the project dir second
+// (app-builder-lib 26.18.0, platformPackager.getResource), so "build/installer-check.nsh" lands on the copy
+// written here.
+copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', 'installer-check.nsh'));
+// splash.html is part of the shell, not of any product: it is the opening screen every product that
+// uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
+// as a white rectangle on a dark product (run 48762711168).
+for (const f of ['main.js', 'preload.js', 'splash.html']) {
   copyFileSync(join(template, f), join(out, f));
 }
-const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
-  .replaceAll('__SLUG__', slug)
-  .replaceAll('__PRODUCT__', product)
-  .replaceAll('__APPID__', appid)
-  .replaceAll('__VERSION__', version)
-  .replaceAll('__DESCRIPTION__', description)
-  .replaceAll('__AUTHOR__', credit || product)
-  .replaceAll('__AUTHOR_EMAIL__', authorEmail)
-  .replaceAll('__MAINTAINER__', maintainer)
-  .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
-  .replaceAll('__SITE__', homepage);
-const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON
+// Every value is set on the parsed object, never spliced into the template's text. The template is JSON
+// whose placeholders are string values, so it parses as it stands; filling the strings afterwards and letting
+// the serializer own the escaping means a path, a quote, a backslash or an Arabic product name is a value and
+// cannot be a syntax error on any platform. The same lesson as the nsis include below, applied to all ten
+// fields instead of the one that happened to break: Al-Hayat's assembly died on "Bad escaped character in
+// JSON" because a Windows path was substituted into text (run 48781100614), and every other field was still
+// text-spliced after that fix.
+const PLACEHOLDERS = {
+  __SLUG__: slug,
+  __PRODUCT__: product,
+  __APPID__: appid,
+  __VERSION__: version,
+  __DESCRIPTION__: description,
+  __AUTHOR__: credit || product,
+  __AUTHOR_EMAIL__: authorEmail,
+  __MAINTAINER__: maintainer,
+  __COPYRIGHT__: credit ? `${credit} Technology Group` : product,
+  __SITE__: homepage,
+};
+function fillPlaceholders(value) {
+  if (typeof value === 'string') {
+    let out = value;
+    for (const [key, replacement] of Object.entries(PLACEHOLDERS)) out = out.split(key).join(String(replacement));
+    return out;
+  }
+  if (Array.isArray(value)) return value.map(fillPlaceholders);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fillPlaceholders(v)]));
+  }
+  return value;
+}
+let pkgJson;
+try {
+  pkgJson = fillPlaceholders(JSON.parse(readFileSync(join(template, 'package.json.tmpl'), 'utf8')));
+} catch (err) {
+  // The template is the only thing that can fail to parse now, so say which file and why rather than
+  // letting a stack trace stand in for the reason.
+  console.error(`FAIL: ${join(template, 'package.json.tmpl')} is not JSON, so no package can be assembled from it: ${err.message}`);
+  process.exit(1);
+}
+// A path is never spliced into JSON text. The first version of this substituted an absolute path into the
+// template and on Windows its backslashes were invalid escapes, so assembly died with "Bad escaped
+// character in JSON" (alhayat 2.6.14, run 48781100614) while the same code assembled fine on Linux, where
+// the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
+// platform on which a path can be a syntax error.
+pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
 if (pkgJson.author && !pkgJson.author.email) {
   // No address published, so no address written. electron-builder needs one for a .deb unless
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
@@ -132,7 +286,7 @@ writeFileSync(join(out, 'package.json'), pkgFinal);
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
-writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateFeed, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
+writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
 // site is provenance, not a dependency: it records the address the shell was fetched from, so a package

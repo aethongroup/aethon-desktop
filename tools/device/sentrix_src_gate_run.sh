@@ -27,7 +27,10 @@ mkdir -p ev
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 echo '--- the app this gate built from android/sentrix'
-adb install -r apk/sentrix.apk
+# A fresh image normally has no app.sentrix, but an image that does carry one carries a build this lane did
+# not make, and installing over it is either a downgrade or a test of that build. tools/ci/install-apk.sh
+# removes whatever is there, names it and its versionCode in the log, and stops if it will not come off.
+bash tools/ci/install-apk.sh --apk apk/sentrix.apk --package app.sentrix
 # A probe reports; it does not judge. || true keeps a missing version line from killing
 # the step at the assignment, before this line can say what it found and what it expected.
 V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); [ -n "$V" ] || { echo "FAIL: nothing was compared: the installed package reports no versionName"; exit 1; }
@@ -115,18 +118,29 @@ A2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1); [ -n "$A2
 cat ev/permissions.txt
 grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' ev/permissions.txt || { echo 'FAIL: the APK does not declare REQUEST_INSTALL_PACKAGES, so the in-app update can never finish the install'; exit 1; }
 echo '--- build an older copy of the same source, so the app sees the published release as newer'
+# The fixture has to be OLDER than the artifact, or the last step of this gate asks Android for a downgrade.
+# Run 48798041942 built the fixture at versionCode 20 (2.2.12) while the artifact under test was 18, so
+# "installing the built APK over the older build" was refused with INSTALL_FAILED_VERSION_DOWNGRADE - the
+# refusal was right and the fixture was the wrong way round. It is now one versionCode below whatever this
+# run built, so the sequence is a real upgrade for any vc this lane is dispatched with.
 echo "${SENTRIX_KEYSTORE_BASE64}" | base64 -d > "$HOME/sentrix-release.jks"
 printf '%s' "${SENTRIX_KEYSTORE_PASSWORD}" > "$HOME/.sx-ks-pass"
 chmod 600 "$HOME/.sx-ks-pass"
-( cd android/sentrix && VC=20 VN=2.2.12 ./build.sh 2>&1 | tail -3 )
-test -f android/sentrix/Sentrix-Android-2.2.12.apk || { echo 'NOT MEASURED: the older copy was not built, so the update card was never exercised'; exit 1; }
-echo '--- the older build goes on a clean install: the new build is already on the phone, and Android refuses a downgrade'
+case "${VC:-}" in *[!0-9]*|'') echo "NOT MEASURED: vc is '$VC', which is not a whole number, so no lower versionCode exists to build the update fixture at"; exit 3 ;; esac
+FIXTURE_VC=$((VC-1))
+[ "$FIXTURE_VC" -ge 1 ] || { echo "NOT MEASURED: vc is $VC, so there is no lower versionCode to build the update fixture at"; exit 3; }
+FIXTURE_APK=android/sentrix/sentrix-update-fixture.apk
+rm -f "$FIXTURE_APK"
+( cd android/sentrix && OUT=sentrix-update-fixture.apk VC="$FIXTURE_VC" VN="$VN" ./build.sh 2>&1 | tail -3 )
+test -f "$FIXTURE_APK" || { echo "NOT MEASURED: the older copy ($FIXTURE_APK at versionCode $FIXTURE_VC) was not built, so the update card was never exercised"; exit 1; }
+echo "update fixture: $FIXTURE_APK at versionCode $FIXTURE_VC versionName $VN, against the artifact at versionCode $VC" 
+echo '--- the older build goes on a clean install, so the artifact can be installed over it as an upgrade'
 adb shell am force-stop app.sentrix || true
 adb uninstall app.sentrix || true
-adb install android/sentrix/Sentrix-Android-2.2.12.apk | tee ev/update-install-old.txt
+adb install "$FIXTURE_APK" | tee ev/update-install-old.txt
 grep -q 'Success' ev/update-install-old.txt || { echo 'FAIL: the older build would not install, so the update card was never exercised'; cat ev/update-install-old.txt; exit 1; }
 adb shell dumpsys package app.sentrix | grep -E 'versionCode|versionName' | tee ev/update-old-version.txt
-grep -q 'versionCode=20' ev/update-old-version.txt || { echo 'NOT MEASURED: the package on the phone is not the older build, so the card check would prove nothing'; cat ev/update-old-version.txt; exit 1; }
+grep -q "versionCode=${FIXTURE_VC}" ev/update-old-version.txt || { echo "NOT MEASURED: the package on the phone is not the older build (versionCode $FIXTURE_VC), so the card check would prove nothing"; cat ev/update-old-version.txt; exit 1; }
 adb shell appops set app.sentrix REQUEST_INSTALL_PACKAGES allow || true
 adb shell am force-stop app.sentrix; sleep 2
 adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 16

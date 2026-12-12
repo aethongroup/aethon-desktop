@@ -444,13 +444,23 @@ fi
 node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
 # A draft is invisible to the route by construction, so a failed or cancelled run leaves
 # nothing servable and there is no cleanup step to remember. Publishing is a later step.
-if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-  echo "release $TAG already exists; uploading this platform's assets to it"
-else
-  gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop $VERSION" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
-  echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
-fi
+# Three states, not two: exists, absent, or the API could not be read. Only a literal not-found may
+# create - a 403 read as "absent" is how a tag ends up carrying two releases.
+# Idempotent, not sequenced: the legs of one cut run at the same time, and both asking "does it exist"
+# then creating is how a tag ends up carrying an empty twin. ensure-release asks, creates, and if the
+# create loses the race it treats the winner as the answer instead of failing or making a second.
+bash "$(dirname "$0")/ensure-release.sh" "$TAG" aethongroup/aethon-desktop -- \
+  --draft --title "LUCID Desktop $VERSION" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn." \
+  || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
 # A gate must never validate one build and ship another: if this release already carries an
 # .exe, it is from an earlier attempt and may already have been downloaded and tested.
-node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe work/dist/*.exe.sha256
-gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+# electron-builder writes its own sidecar - "<hash> *LUCID Setup 1.9.35.exe" - a name we do not control,
+# with a binary marker and spaces where the asset has dots. On 1.10.16 that sidecar reached the release
+# because the step that rewrites it died earlier, and a person running `sha256sum -c` beside the download
+# got "no such file": a checksum file that refuses the file it names looks like verification and is worse
+# than none. It is removed here, before anything can upload it. The sidecar on the release is the one the
+# workflow writes from the published bytes, which names exactly that file - the same rule as macOS, whose
+# own sidecar is written the same way.
+rm -f work/dist/*.exe.sha256
+node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe
+gh release upload "$TAG" work/dist/*.exe --repo aethongroup/aethon-desktop --clobber

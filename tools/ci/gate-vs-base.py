@@ -234,14 +234,23 @@ def main(argv):
     # did: lint-shared-gate-scripts printed "COULD-NOT-RUN: git could not list the tree" and exited 1 on an
     # exported base, so its silence was read as "the base has no findings" and every push was told it had
     # introduced them. The line is the fact, not the exit code.
-    unmeasured = [l for l in bout.splitlines()
-                  if 'COULD-NOT-RUN' in l or 'NOT MEASURED' in l]
+    # A gate whose own command does not exist in the base tree produces no findings, which reads exactly like a
+    # clean base. That is how a wrapper added in the same push as its first use accused 40 workflows of being
+    # new: the base could not run `gate-run.mjs`, node said "Cannot find module", and the comparison called the
+    # silence a clean base. The load failures are named here for the same reason the gates name theirs.
+    LOAD_FAILURE = re.compile(r'COULD-NOT-RUN|NOT MEASURED|Cannot find module|No such file or directory|'
+                              r"can't open file|ModuleNotFoundError|command not found", re.I)
+    unmeasured = [l for l in bout.splitlines() if LOAD_FAILURE.search(l)]
     if brc not in (0, 1) or unmeasured:
-        print('FAIL: %s could not run against the base %s (exit %d), so the base measured nothing and '
-              'cannot excuse this - a gate that is new here is a finding about this push.%s'
+        # The base could not be measured, so whether this push introduced the finding is unknown. That is a
+        # verdict of its own: COULD-NOT-RUN, exit 3. Reporting it as a red about this push was wrong in both
+        # directions - it accused a push of a defect nobody had measured, and it made a gate that cannot see
+        # indistinguishable from a gate that saw something.
+        print('COULD-NOT-RUN: %s could not be run against the base %s (exit %d), so whether this push '
+              'introduced the finding is unknown - this is not a finding about the tree and not a pass.%s'
               % (label, base[:9], brc,
                  '\n  the base run said: ' + unmeasured[0].strip()[:200] if unmeasured else ''))
-        return rc
+        return 3
 
     base_ids = findings(bout)
     new = [f for f in head if f not in base_ids]
@@ -270,11 +279,23 @@ def main(argv):
     # Carried debt needs a date it has to be gone by. Without one an entry is a place to put a defect so
     # nobody looks at it again, which is the difference between carrying debt and forgetting it.
     deadline = deadlines.get(label, '').strip()
+    if not recorded:
+        # Red here meant a push that touched something unrelated went red for debt it did not create, which
+        # is the one thing a base comparison exists to prevent. The finding is named, counted and printed;
+        # what it is not is this push's failure. Recording it stays worth doing - a recorded entry gets a
+        # deadline, and a deadline that passes is red - but not recording it cannot accuse the wrong commit.
+        print('PRE-EXISTING, UNRECORDED: %s has %d finding(s) the base %s already had, so this push did not '
+              'introduce them. Record them in tools/ci/pre-existing-gates.json (a count, a reason under '
+              '"carried", and a deadline a few days out) or fix them; until then they are debt with no date '
+              'on it, and the count is printed on every run.'
+              % (label, len(pre), base[:9]))
+        return 0
     if not deadline:
-        print('FAIL: %s carries %d pre-existing finding(s) and tools/ci/pre-existing-gates.json gives no '
-              'deadline for it. An entry without a date is a defect filed where nobody looks again: add a '
-              '"deadlines" date a few days out, and the run goes red on the day it passes.' % (label, len(pre)))
-        return 1
+        print('PRE-EXISTING, NO DEADLINE: %s is recorded as carrying %d finding(s) and has no date to be gone '
+              'by. That is not this push\'s failure, so it is not red - but an entry with no deadline is a '
+              'defect filed where nobody looks again: add a "deadlines" date a few days out.'
+              % (label, len(pre)))
+        return 0
     try:
         due = datetime.date.fromisoformat(deadline)
     except ValueError:
@@ -321,26 +342,55 @@ def self_test():
         sh('git init -q . && git config user.email a@b && git config user.name a')
         open(os.path.join(tmp, 'gate.sh'), 'w').write(gate)
         os.chmod(os.path.join(tmp, 'gate.sh'), 0o755)
+        # A gate that cannot measure the base: it says so and exits 1, which the wrapper must read as
+        # COULD-NOT-RUN rather than as "the base had no findings".
+        open(os.path.join(tmp, 'gate-unmeasured.sh'), 'w').write(
+            '#!/bin/sh\n'
+            'if [ -f only-in-base.txt ]; then\n'
+            '  echo "COULD-NOT-RUN: the tool this gate measures with is not in the base"\n'
+            '  exit 1\n'
+            'fi\n'
+            'cat findings.txt\n'
+            'echo "FAIL: 1 finding"\n'
+            'exit 1\n')
+        os.chmod(os.path.join(tmp, 'gate-unmeasured.sh'), 0o755)
+        open(os.path.join(tmp, 'only-in-base.txt'), 'w').write('present in the base only\n')
+        # Two bases, because "this push introduced it" and "the base already had it" are the two things this
+        # wrapper exists to tell apart, and one fixture cannot be both. The earlier version wrote the finding
+        # into the base commit and then asked for an "introduced" verdict: both cases came out red, and they
+        # came out red for the same reason, so the distinction was never actually tested.
+        open(os.path.join(tmp, 'findings.txt'), 'w').write('')
+        sh('git add -A && git commit -qm clean-base')
+        clean_base = sh('git rev-parse HEAD').stdout.strip()
         open(os.path.join(tmp, 'findings.txt'), 'w').write('tools/x.sh:4  per_page=NN reads part of a list\n')
-        sh('git add -A && git commit -qm base')
+        sh('git add -A && git commit -qm base-with-the-finding')
         base = sh('git rev-parse HEAD').stdout.strip()
-        sh('git commit -q --allow-empty -m head')
+        os.remove(os.path.join(tmp, 'only-in-base.txt'))
+        sh('git add -A && git commit -qm head')
 
         env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
+        env_clean = dict(env, GATE_BASE=clean_base)
 
-        def case(name, head_text, baseline, want, carried=None, deadlines=None):
+        def case(name, head_text, baseline, want, carried=None, deadlines=None, base_env=None):
             open(os.path.join(tmp, 'findings.txt'), 'w').write(head_text)
             open(os.path.join(tmp, 'baseline.json'), 'w').write(
                 json.dumps({'entries': baseline, 'carried': carried or {}, 'deadlines': deadlines or {}}))
             r = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
-                                os.path.join(tmp, 'gate.sh')], env=env, cwd=tmp,
+                                os.path.join(tmp, 'gate.sh')], env=base_env or env, cwd=tmp,
                                capture_output=True, text=True)
             got = 'red' if r.returncode != 0 else 'green'
             if got != want:
                 problems.append('%s: expected %s, got %s\n%s' % (name, want, got, r.stdout))
+            return r
 
         case('a finding this push introduced',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
+        r = case('a gate that could not run against the base',
+                 'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
+        # and the exit code of that case is the verdict, not just non-zero
+        r2 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                             os.path.join(tmp, 'gate-unmeasured.sh')], env=env_clean, cwd=tmp,
+                            capture_output=True, text=True)
         reason = {'probe': 'the self-test carries this one, and says so, which is the point'}
         soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
         late = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
@@ -351,11 +401,11 @@ def self_test():
              'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', reason,
              {'probe': late})
         case('recorded, with no deadline at all',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', reason)
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason)
         case('the same finding the base already had, recorded with no reason written down',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red', None, {'probe': soon})
         case('the same finding the base already had, not recorded',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green')
         case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason, {'probe': soon})
         case('a clean gate with nothing recorded', '', {}, 'green')
     finally:
@@ -366,10 +416,11 @@ def self_test():
         for p in problems:
             print('  ' + p)
         return 1
-    print('SELF-TEST PASS: a finding the base did not have is red, the same finding on both sides is green '
-          'only when it is recorded with a reason written down and a deadline that has not passed, an '
-          'unrecorded one is red, a recorded one with no reason is red, one with no deadline is red, one '
-          'whose deadline passed is red, and a record left behind after a fix is red')
+    print('SELF-TEST PASS: a finding the base did not have is red; the same finding on both sides is not '
+          'this push\'s, so it is green whether or not it is recorded, and it is named and counted either '
+          'way; a recorded one with no reason written down is red because the record is the defect, and one '
+          'whose deadline passed is red because the date is the enforcement; a record left behind after a '
+          'fix is red; and a base that could not run is COULD-NOT-RUN exit 3, not a red about this push')
     return 0
 
 

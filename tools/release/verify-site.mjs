@@ -18,12 +18,100 @@ const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 const BASE = (args.url || 'https://lucid-aethon.pages.dev').replace(/\/$/, '');
 
+/* A bare flag, not a --key value pair: the argument loop above pairs every flag with the next word, so
+   --selftest arrived as key 'selftest' with the value undefined. And it is dispatched HERE, above the
+   expectation checks, because those exit 3 when no --expect is given - which is the first thing the
+   self-test does. A self-test that is skipped in silence is the failure this file exists to catch. */
+if (process.argv.includes('--selftest')) { await selfTest(); }
+
+
+/* The expected id comes from the tree, derived the way the deploy derives it - never from the checked-in
+   sw.js. That file's `const C` is a pre-stamp placeholder: the deploy overwrites it with the id the tree
+   hashes to, so reading it here made the guard compare the live site against a number that no deploy ever
+   serves. It failed on every commit, and the temptation with a check that always fails is to relax it. */
 let expect = args.expect || null;
-if (!expect && args.web) {
-  const sw = fs.readFileSync(path.join(path.resolve(args.web), 'sw.js'), 'utf8');
-  const m = /const C = "([^"]+)"/.exec(sw);
-  if (m) expect = m[1];
+if (!expect) {
+  console.error('COULD NOT MEASURE: no --expect given. Derive the id from the tree first:');
+  console.error('  B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)');
+  console.error('  node tools/release/verify-site.mjs --url <site> --expect "$B"');
+  console.error('The checked-in sw.js is not a source for this: its const C is a placeholder the deploy replaces.');
+  process.exit(3);
 }
+if (args.web && !fs.existsSync(path.join(path.resolve(args.web), 'sw.js'))) {
+  console.error(`COULD NOT MEASURE: --web ${args.web} has no sw.js, so there is no tree to compare against`);
+  process.exit(3);
+}
+
+/* A refusal nobody has watched fire is a refusal being trusted on faith. Each of the three ways this
+   script can refuse has a case here that makes it happen, and the cases run in CI beside the build-line
+   self-test. The third one runs a stub site whose sw.js disagrees with the expected id, so the comparison
+   itself is exercised rather than only the argument checks. */
+async function selfTest() {
+  const { spawnSync, spawn } = await import('node:child_process');
+  const os = await import('node:os');
+  const http = await import('node:http');
+  const self = new URL(import.meta.url).pathname;
+  let failed = 0;
+  const run = (argv) => spawnSync(process.execPath, [self, ...argv], { encoding: 'utf8' });
+  const expect3 = (label, argv, needle) => {
+    const r = run(argv);
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (r.status !== 3) { console.log(`FAIL ${label}: exit ${r.status}, expected 3`); failed++; return; }
+    if (!out.includes(needle)) { console.log(`FAIL ${label}: exit 3 but the reason did not name it (${out.trim().split('\n')[0]})`); failed++; return; }
+    console.log(`PASS ${label}: exit 3, "${needle}"`);
+  };
+
+  expect3('no --expect is a refusal, not a guess', ['--url', 'http://127.0.0.1:1'], 'no --expect given');
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-'));
+  expect3('a --web tree with no sw.js is a refusal', ['--url', 'http://127.0.0.1:1', '--web', empty, '--expect', 'v0000'], 'has no sw.js');
+
+  // A stub site: everything this script asks for, with an id that is not the one expected.
+  const server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    if (url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, build: 'vSTUB1' })); return; }
+    if (url === '/api/chat') { res.writeHead(400); res.end('bad json'); return; }
+    if (url === '/sw.js') { res.writeHead(200, { 'cache-control': 'no-cache' }); res.end('const C = "vSTUB1";'); return; }
+    if (url === '/viewer.html') { res.writeHead(200); res.end('<div id="m">viewer</div>'); return; }
+    // The real route's own host: the checks assert the redirect lands on the download worker, so a stub
+    // pointing anywhere else fails them for the wrong reason and the control case proves nothing.
+    if (url.startsWith('/dl/')) { res.writeHead(302, { location: 'https://aethon-dl.aethongroup.workers.dev/latest/lucid/' + url.slice(4) }); res.end(''); return; }
+    if (url === '/') { res.writeHead(200); res.end('<a href="/dl/android">a</a><a href="/dl/mac">m</a><a href="/dl/mac-intel">i</a>'); return; }
+    res.writeHead(404); res.end('no');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  try {
+    // Asynchronous, because the stub server lives in THIS process: spawnSync would block the event loop
+    // and the server could never answer the child, which is how the first version of this case hung.
+    const r = await new Promise((resolve) => {
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vOTHER'], { encoding: 'utf8' });
+      let out = '';
+      cp.stdout.on('data', (d) => { out += d; });
+      cp.stderr.on('data', (d) => { out += d; });
+      cp.on('close', (status) => resolve({ status, out }));
+    });
+    const out = r.out;
+    if (r.status !== 1) { console.log(`FAIL a site whose sw.js disagrees with the expected id: exit ${r.status}, expected 1`); failed++; }
+    else if (!/FAIL \/sw\.js carries the expected build id: .*vSTUB1.*vOTHER/.test(out)) { console.log(`FAIL the disagreement was not printed with both values: ${out.trim().split('\n').find((l) => l.startsWith('FAIL')) || out.trim().split('\n')[0]}`); failed++; }
+    else console.log('PASS a site whose sw.js disagrees with the expected id: exit 1, both values printed');
+
+    // The control. A case that fails on everything proves nothing about the comparison; the same stub with
+    // the id it actually carries must pass, or the case above is just a wall.
+    const ok = await new Promise((resolve) => {
+      const cp = spawn(process.execPath, [self, '--url', `http://127.0.0.1:${port}`, '--expect', 'vSTUB1'], { encoding: 'utf8' });
+      let out = '';
+      cp.stdout.on('data', (d) => { out += d; });
+      cp.stderr.on('data', (d) => { out += d; });
+      cp.on('close', (status) => resolve({ status, out }));
+    });
+    if (ok.status !== 0) { console.log(`FAIL the same stub with the id it carries must pass: exit ${ok.status}`); console.log(ok.out.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')); failed++; }
+    else console.log('PASS the same stub with the id it carries passes: the disagreement case is a comparison, not a wall');
+  } finally { server.close(); }
+
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: no --expect refuses, a --web tree with no sw.js refuses, a site whose sw.js disagrees with the expected id fails with both values printed, and the same stub passes on the id it carries');
+  process.exit(failed ? 1 : 0);
+}
+
 
 const results = [];
 const record = (ok, name, detail) => { results.push({ ok, name }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`); };

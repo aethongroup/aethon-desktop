@@ -44,11 +44,17 @@ function judge(payload, atPack, live) {
   const isNum = (v) => /^v?\d+$/.test(String(v ?? ''));
   if (!isNum(payload) || !isNum(atPack) || !isNum(live)) {
     if (!String(payload || '').trim()) return { ok: false, why: 'the payload records no web build at all' };
-    if (!String(atPack || '').trim()) return { ok: false, why: `the payload records no site build at pack time ('${atPack}')` };
     if (!String(live || '').trim()) return { ok: false, why: 'the live site reports no build, so freshness is unmeasured' };
-    if (payload !== atPack) return { ok: false, why: `the payload carries ${payload} but was packed against ${atPack} (expected ${payload}): the pack read a site that had already moved past it` };
+    /* site_build_at_pack is CONTEXT for a content-addressed id, never the test. Packing happens before the
+       deploy that makes the payload live, so that field always names the build the payload replaced and can
+       never equal the payload's own build for a fresh cut. FORGE hit exactly this on 2026-12-11 (run
+       48776958176 refused 1.0.32 while the payload's own page was the live one), and LUCID hit it on
+       2026-12-12: payload v892 carries v6a68b9e, was packed while the site still served v7999bf4, and the
+       site serves v6a68b9e now - a correct payload refused by a rule the pipeline cannot satisfy. The
+       property that matters is identity with what the site serves. */
     if (payload !== live) return { ok: false, why: `the payload carries ${payload} but the site now serves ${live} (expected ${payload}): this APK would ship a shell the site has already replaced` };
-    return { ok: true, note: `the site is serving ${live}, the exact build this payload carries` };
+    const ctx = String(atPack || '').trim() ? ` (it was packed while the site served ${atPack}, which is context, not a requirement)` : ' (the payload records no site build at pack time, which is context, not a requirement)';
+    return { ok: true, note: `the site is serving ${live}, the exact build this payload carries${ctx}` };
   }
   const p = num(payload), a = num(atPack), l = num(live);
   if (!Number.isFinite(p)) return { ok: false, why: `the payload's web build '${payload}' is not a build number` };
@@ -70,7 +76,8 @@ if (args.selftest) {
     ['no payload build fails', '', 'v804', 'v804', false],
     ['the same content id in all three passes', 'v6a2df01', 'v6a2df01', 'v6a2df01', true],
     ['a content id the site has moved past fails', 'v6a2df01', 'v6a2df01', 'vbce63e4', false],
-    ['a content id that does not match what it was packed against fails', 'v6a2df01', 'vbce63e4', 'vbce63e4', false],
+    ['a content id packed while the site served an older build passes when it is what the site serves now', 'v6a68b9e', 'v7999bf4', 'v6a68b9e', true],
+    ['a content id with nothing recorded at pack time still passes on identity alone', 'v6a68b9e', '', 'v6a68b9e', true],
   ];
   let bad = 0;
   for (const [name, p, a, l, want] of cases) {

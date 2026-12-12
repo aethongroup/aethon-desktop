@@ -2,7 +2,13 @@
 # Read a product's opening mark out of the built APK and prove it is the site's own mark with
 # nothing behind it.
 #
-#   SPLASH_RES=<res dir> splash-check.sh <apk> <site icon-512.png> [ink-dp] [canvas-dp]
+#   SPLASH_RES=<res dir> splash-check.sh <apk> <site icon-512.png> [ink-dp] [canvas-dp] [cover-dp]
+#
+# ink-dp is the ink inside the 288 dp canvas; cover-dp is the ink of the launch drawable, which is a
+# different number because Android 12+ scales the canvas down when it draws it (0.871 measured on the
+# API 33 gate). It defaults to ink-dp so a caller that has one number is unchanged, and a caller that
+# has two passes both - a build cut at the canvas size carries no PNG at the cover's size and this
+# check says so rather than passing it.
 #
 # Two proofs, and they are separate on purpose:
 #
@@ -34,9 +40,9 @@ MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no I
 # control - the same icon flattened onto an opaque plate - and requires the gate to FAIL that. If
 # either comes out wrong, the gate is broken and says so, and a build must not be failed for it.
 if [ "${1:-}" = "--selftest" ]; then
-  site=${2:?site icon}; sdp=${3:-108}; scanvas=${4:-288}
+  site=${2:?site icon}; sdp=${3:-108}; scanvas=${4:-288}; scover=${5:-$sdp}
   stmp=$(mktemp -d)
-  bash "$(dirname "$0")/splash-mark.sh" "$site" "$stmp/good" "$sdp" "$scanvas" > /dev/null
+  bash "$(dirname "$0")/splash-mark.sh" "$site" "$stmp/good" "$sdp" "$scanvas" "$scover" > /dev/null
   for kind in good bad; do
     mkdir -p "$stmp/$kind.apkdir/res"
     for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
@@ -54,12 +60,12 @@ if [ "${1:-}" = "--selftest" ]; then
     done
     ( cd "$stmp/$kind.apkdir" && zip -qr "$stmp/$kind.apk" . )
   done
-  if ! SPLASH_RES="$stmp/good" "$0" "$stmp/good.apk" "$site" "$sdp" "$scanvas" > "$stmp/good.log" 2>&1; then
+  if ! SPLASH_RES="$stmp/good" "$0" "$stmp/good.apk" "$site" "$sdp" "$scanvas" "$scover" > "$stmp/good.log" 2>&1; then
     echo "SELFTEST FAIL: the gate rejects a strip cut from the site's own icon. The gate is broken;"
     echo "               do not fail a build for it. Its own verdict on that strip:"
     tail -4 "$stmp/good.log"; exit 1
   fi
-  if SPLASH_RES="$stmp/bad" "$0" "$stmp/bad.apk" "$site" "$sdp" "$scanvas" > "$stmp/bad.log" 2>&1; then
+  if SPLASH_RES="$stmp/bad" "$0" "$stmp/bad.apk" "$site" "$sdp" "$scanvas" "$scover" > "$stmp/bad.log" 2>&1; then
     echo "SELFTEST FAIL: the gate accepts a plated mark, so it is not judging the shape. The gate is"
     echo "               broken; do not fail a build for it."
     exit 1
@@ -67,7 +73,7 @@ if [ "${1:-}" = "--selftest" ]; then
   echo "SELFTEST PASS: this gate passes a strip cut from the site's own icon and fails a plated one."
   exit 0
 fi
-apk=${1:?apk}; site=${2:?site icon}; dp=${3:-108}; canvas_dp=${4:-288}
+apk=${1:?apk}; site=${2:?site icon}; dp=${3:-108}; canvas_dp=${4:-288}; cover_dp=${5:-$dp}
 RES=${SPLASH_RES:-}
 tmp=$(mktemp -d)
 
@@ -114,7 +120,7 @@ best_at() { # <px> -> path of the APK asset at that size that best matches the s
 FAILED=0
 for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   d=${pair%%:*}; sc=${pair##*:}
-  inkpx=$(awk -v s="$sc" -v v="$dp" 'BEGIN{printf "%d", v*s + 0.5}')
+  inkpx=$(awk -v s="$sc" -v v="$cover_dp" 'BEGIN{printf "%d", v*s + 0.5}')
   cvpx=$(awk -v s="$sc" -v v="$canvas_dp" 'BEGIN{printf "%d", v*s + 0.5}')
   for want in "$inkpx" "$cvpx"; do
     got=$(best_at "$want")

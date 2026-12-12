@@ -346,12 +346,14 @@ TAG="$TAG"
 node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
 # A draft is invisible to the route by construction, so a failed or cancelled run leaves
 # nothing servable and there is no cleanup step to remember. Publishing is a later step.
-if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
-  echo "release $TAG already exists; uploading this platform's assets to it"
-else
-  gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop $VERSION" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
-  echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
-fi
+# Three states, not two: exists, absent, or the API could not be read. Only a literal not-found may
+# create - a 403 read as "absent" is how a tag ends up carrying two releases.
+# Idempotent, not sequenced: the legs of one cut run at the same time, and both asking "does it exist"
+# then creating is how a tag ends up carrying an empty twin. ensure-release asks, creates, and if the
+# create loses the race it treats the winner as the answer instead of failing or making a second.
+bash "$(dirname "$0")/ensure-release.sh" "$TAG" aethongroup/aethon-desktop -- \
+  --draft --title "LUCID Desktop $VERSION" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn." \
+  || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
 # A gate must never validate one build and ship another: if this release already carries these
 # files, they are from an earlier attempt and may already have been downloaded and tested.
 node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.AppImage work/dist/*.deb work/dist/*.AppImage.sha256 work/dist/*.deb.sha256

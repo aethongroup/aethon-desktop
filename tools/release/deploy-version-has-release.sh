@@ -121,6 +121,20 @@ check() {  # check <tree>; 0 or 3
     # the failure this gate exists to prevent. So a draft is refused and named as what it is, which is a
     # different sentence from "no release exists" and tells the reader what to do next.
     STATE=$(jq -r --arg t "$tag" '([.[] | select(.tag_name == $t)] | if length == 0 then "absent" elif (.[0].draft) then "draft" else "published" end)' /tmp/.dvr.json)
+    # The payload is a build too, and for the web it is the build: the site is deployed FROM it. Requiring a
+    # desktop installer before the site may serve a version made the two gates wait on each other - the cut
+    # needs the site on the version, the site needs the cut published - and on 12 December that deadlock left
+    # a published payload (lucide-payload-v892, 7 assets, record says 1.10.18) with no site that could serve
+    # it. So when the desktop release is absent, a published payload whose record names this version is
+    # accepted, and the log says which artifact answered.
+    if [ "$STATE" = "absent" ]; then
+      PL=$(jq -r '.[] | select(.draft==false) | select(.tag_name|test("-payload-v")) | [.tag_name, (.body // "")] | @tsv' /tmp/.dvr.json 2>/dev/null \
+        | awk -F'\t' -v v="$v" 'index($2, "version " v) || index($2, " " v ",") || index($2, " " v ".") {print $1; exit}')
+      if [ -n "$PL" ]; then
+        echo "the tree would serve $v, and $tag does not exist yet; $PL is published and its record names $v, and the site is deployed from that payload, so the version has a build behind it on the platforms the payload serves"
+        return 0
+      fi
+    fi
     judge_state "$STATE" "$v" "$tag"
   fi
   return 0

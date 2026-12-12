@@ -83,6 +83,9 @@ const P = args.product || 'lucid';
 const CFG = PRODUCTS[P];
 if (!CFG) fail(`no product named ${P} in products.json (have: ${Object.keys(PRODUCTS).filter((k) => !k.startsWith('_')).join(', ')})`);
 for (const need of ['web', 'version', 'tag', 'out']) if (!args[need]) fail(`--${need} is required`);
+if (CFG.web && CFG.web.from && !args['page-commit']) {
+  fail(`${P} packs its page from ${CFG.web.from.repo}, so --page-commit is required: a payload that does not name the page commit cannot be compared with the site it is served from`);
+}
 
 const WEB = path.resolve(args.web);
 const DESK = path.resolve(args.desktop || CFG.desktop.dir);
@@ -289,6 +292,11 @@ const stampVersion = (dir, version) => {
   try { doc = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { fail(`${f} is not JSON: ${e.message}`); }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) fail(`${f} is not a JSON object: ${JSON.stringify(doc)}`);
   doc.version = version;
+  // Where this page came from is the PAGE's commit, not the commit that packed it. A field that answers
+  // "where did this come from" with another repository's commit is worse than no field, because it looks
+  // authoritative. The packer's own commit gets its own name so the two can never be confused again.
+  if (args['page-commit']) doc.source_commit = args['page-commit'];
+  if (args['packer-commit']) doc.packed_by_commit = args['packer-commit'];
   fs.writeFileSync(f, JSON.stringify(doc) + '\n');
   const back = JSON.parse(fs.readFileSync(f, 'utf8'));
   if (back.version !== version) fail(`${f} does not carry version ${version} after writing it: ${JSON.stringify(back.version)}`);
@@ -354,6 +362,11 @@ const manifest = {
   payload_tag: args.tag,
   version: args.version,
   web_build: BUILD,
+  // Which page this payload packed, answerable from the artifact alone: the commit the tree came from and
+  // the digest of that tree. A payload that cannot say which page it carries is a payload nobody can
+  // compare against a served site.
+  page_commit: args['page-commit'] || null,
+  page_digest: args['page-digest'] || null,
   assets,
   desktop_files: desktopFiles,
 };

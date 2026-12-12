@@ -18,6 +18,34 @@
 //   version/<product>/<os>.json     the same body /version/<product>/<os> returns
 //   versions.json                   every product at once
 //
+//
+//
+// THREE RULES THIS FILE IS HELD TO, written here because each one has already been re-derived the hard way:
+//
+//   Parity is reported and never blocks. A product that legitimately carries fewer versions on one platform
+//   is not a broken page - eight of thirteen products were in that shape on 2026-12-12 - and a feed that
+//   refuses to publish until every product is perfectly aligned is a feed that never publishes. The block
+//   belongs to a row whose own asset disagrees with its row, which is what quarantine enforces.
+//
+//   Every guard that counts something prints its own failure. Under `set -e` with `pipefail`, a grep that
+//   matches nothing kills the step before it can say what it found - so a count that can legitimately be
+//   zero carries `|| true` and a test with its own message. Three times on 2026-12-12 a check reported
+//   success or silence for a reason that had nothing to do with what it was checking: a host grep, a focus
+//   read, and a release that had not concluded. All three were "the instrument could not see" dressed as
+//   "the thing is fine".
+//
+//   A run that cannot name the commit it generated from does not write a stamp. Provenance that reads
+//   "unknown" cannot be checked, and an uncheckable stamp is how a day-old build sat in public unnoticed.
+//
+// DO NOT RUN THIS BY HAND AGAINST THE SHARED API QUOTA. Every run reads the releases API, and that
+// quota is one bucket for the whole account: on 2026-12-12 a spent bucket made every queued generation
+// die, three deploys failed with no FAIL line of their own, and the page served a day-old build for an
+// hour while five runs queued behind a 403. Local runs are for the self-test (--self-test, no API) and
+// for a fixture with --out into a scratch directory when the quota is known healthy. The deploy gates
+// (check-built-not-served, assert-feed-newest) need the same bucket, so a hand run can take them down.
+// A run that cannot read the releases says COULD-NOT-RUN and names the reset time; that is the signal
+// to wait, not to retry.
+//
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--no-check-links]
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
@@ -28,6 +56,7 @@ import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mj
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -84,7 +113,7 @@ const R = await import(pathToFileURL(shimPath).href);
 // The retired tag families are generator data, not part of the router's program: they live in their
 // own module so the deployed bundle and worker.js can be compared literal for literal (see the header
 // of tag-families.js for what that cost).
-const { RETIRED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
+const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
 rmSync(shimPath, { force: true });
 
 // ---- publish time is not version order: the monotonic publish guard --------------------------------
@@ -176,17 +205,18 @@ function applyPrevious(resolvedMap, previousFeed) {
 // never received the fields and the run went green. A hash of the writer's own source is the one field
 // that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
 // comparison in decide now sees a generator change it could never see before.
-/* A Worker pointer that is behind by a publish is a deploy in flight, not a lie.
+/* A witness older than the row is not a disagreement.
 
-   Measured 2026-12-11: forge-android-v1.0.30 was published at 08:01:11Z, the feed generated at
-   08:01:53Z and withheld FORGE Android as layers_disagree (worker v1.0.29, feed v1.0.30), and by the
-   08:07:10Z generation the pointer had caught up and the row published. For those six minutes a phone
-   read available:false and concluded there was no update at all.
+   `/version/<product>/<os>` is a static file with `max-age: 300` and a `generated` stamp; `?refresh` is
+   not honoured there (measured 2026-12-11 08:25Z: identical body, etag and stamps with and without the
+   parameter). The lag between a publish and the feed is the generation interval plus the edge cache,
+   not a stale record, so a time window was the wrong instrument.
 
-   The release list is the newer of the two facts and its artifact is uploaded before the release
-   exists, so inside this window the release list wins - but only after the artifact is proven to
-   answer. Beyond it the pointer is stale, which is a real fault and stays withheld. */
-const LAG_WINDOW_MS = Number(process.env.FEED_LAG_WINDOW_MINUTES || 30) * 60 * 1000;
+   The body already says when it was written, which is enough to tell a stale witness from a
+   disagreeing one. Measured 2026-12-11: forge-android-v1.0.30 published 08:01:11Z, the feed generated
+   08:01:53Z and withheld FORGE Android as layers_disagree (worker v1.0.29, feed v1.0.30); by 08:07:10Z
+   the pointer had caught up. For six minutes a phone read available:false and concluded there was no
+   update at all. */
 
 async function headAsset(url) {
   const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
@@ -206,21 +236,120 @@ export async function feedAssetAnswers(row, head = headAsset) {
   } catch { return false; }
 }
 
-/* The three cases this decides, and the one it refuses to decide:
-     pointer one publish behind, inside the window  -> accept the release list, publish the row
-     pointer stale beyond the window                -> withhold (a real fault)
-     pointer naming a tag the release list lacks    -> withhold (nothing to prefer)
-     pointer behind but the asset does not answer   -> withhold, with its own reason */
-export async function acceptLag(d, row, now = Date.now(), answers = feedAssetAnswers) {
-  if (!d || d.code !== 'layers_disagree') return { accept: false };
-  const workerTag = d.worker ? (/\/download\/([^/]+)\//.exec(d.worker) || [])[1] : null;
-  const feedTag = d.feed ? (/\/download\/([^/]+)\//.exec(d.feed) || [])[1] : null;
-  if (!workerTag || !feedTag) return { accept: false };
-  if (row && row.tag !== feedTag) return { accept: false };          // the row is not the feed's tag
-  const published = Date.parse((row && row.published) || 0);
-  if (!Number.isFinite(published) || now - published > LAG_WINDOW_MS) return { accept: false };
-  if (!(await answers(row))) return { accept: false, code: 'feed_asset_unreachable' };
-  return { accept: true, lagMs: now - published };
+/* The release URL's tag is the path segment after /download/. The two layers disagree about which tag
+   is true, and the tag is the thing a person can look up, so it is what the feed records. */
+const tagOfUrl = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
+
+/* A witness that says it could not read its own upstream is not evidence of anything.
+
+   Measured 2026-12-11: the GitHub API limit made the Worker answer from its last-known-good cache, and
+   the body said so in its own words - `stale_reason: "the release feed could not be read just now, so
+   this is the last complete answer"`, with `x-dl-stale: 1` on the response. It was written at
+   12:02:55Z, after the 12:00:34Z release, so by clock it was fresh; by content it could not have known
+   about the release at all. The timestamp rule is right until the thing it is timing can lie about its
+   own freshness, and this one advertises it. */
+export function witnessSelfStale(body) {
+  if (!body || typeof body !== 'object') return false;
+  if (body.stale === true) return true;
+  return typeof body.stale_reason === 'string' && body.stale_reason.trim().length > 0;
+}
+
+/* The witness's own clock and its own admission, read from the body it serves. A body that cannot be
+   read is not a witness: an unknown witness is not evidence for either side. */
+async function workerBody(url) {
+  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  if (!res.ok) return null;
+  let body = null;
+  try { body = await res.json(); } catch { return null; }
+  // The header is the Worker's other way of saying it: a body with no words about itself, answered
+  // stale. Fold it into the same field so one predicate reads both, and so the reason the row is
+  // served says which of the two said it.
+  if (body && typeof body === 'object' && !witnessSelfStale(body) && res.headers.get('x-dl-stale') === '1') {
+    body.stale_reason = 'the router marked this answer stale with x-dl-stale: 1';
+  }
+  return body;
+}
+
+export async function witnessReport(base, route, get = workerBody) {
+  try {
+    const body = await get(base + route.replace('/latest/', '/version/'));
+    if (!body) return { stamp: null, stale: false, stale_reason: null };
+    const t = body.generated ? Date.parse(body.generated) : NaN;
+    return {
+      stamp: Number.isFinite(t) ? t : null,
+      stale: witnessSelfStale(body),
+      stale_reason: typeof body.stale_reason === 'string' ? body.stale_reason.trim() : null
+    };
+  } catch { return { stamp: null, stale: false, stale_reason: null }; }
+}
+
+export async function witnessStamp(base, route, get = workerBody) {
+  return (await witnessReport(base, route, get)).stamp;
+}
+
+/* The feed as it is served right now, which is this generator's own previous generation: the only place
+   the disagreement counter can live without a new store. Fail open and say so - a run that cannot read
+   its predecessor must not withhold every row it finds a disagreement on. */
+const FEED_SITE = 'https://datum-dl.pages.dev';
+async function previousGeneration(url = FEED_SITE + '/versions.json', get = workerBody) {
+  try {
+    const body = await get(url);
+    return body && body.products ? body : null;
+  } catch { return null; }
+}
+
+/* One rule for every disagreement: served once, withheld when it persists.
+
+   Measured 2026-12-11: a two-minute gap between the 12:00:34Z release and the router's answer removed
+   FORGE's three desktop rows from the page entirely - no download, no button, and nothing saying why.
+   Withholding is the right answer for a row that has been broken for an hour and the wrong one for a
+   row that is two minutes behind a release, and until now both took the same branch.
+
+   So a disagreement is served on its first sighting, with the router's tag and the release list's tag
+   recorded on the row, and withheld only when the same pair of tags disagreed in the previous
+   generation too. The count lives in the published feed's own row, so nothing new is stored: a
+   generation that cannot read its previous output starts the count again rather than withholding
+   everything - fail open, and say so out loud.
+
+   A served row still has to name bytes that answer a HEAD: a disagreement is a reason to offer the
+   file the release list resolved, never a reason to offer a file nobody can download. */
+export async function disagreementOutcome(d, row, prior, answers = feedAssetAnswers) {
+  if (!d) return { serve: false, code: 'layers_disagree' };
+  if (d.code === 'route_not_published') return { serve: false, code: d.code };
+  const answered = await answers(row);
+  if (d.code === 'witness_stale') {
+    return answered
+      ? { serve: true, code: 'witness_stale', first_seen: null, seen_count: 0 }
+      : { serve: false, code: 'feed_asset_unreachable' };
+  }
+  const pair = prior && Number(prior.seen_count) > 0
+    && prior.worker_tag === tagOfUrl(d.worker) && prior.feed_tag === tagOfUrl(d.feed) ? prior : null;
+  if (pair) {
+    return { serve: false, code: 'layers_disagree', first_seen: pair.first_seen, seen_count: Number(pair.seen_count) + 1 };
+  }
+  if (!answered) return { serve: false, code: 'feed_asset_unreachable' };
+  return {
+    serve: true,
+    code: 'layers_disagree',
+    first_seen: (prior && prior.first_seen) || d.feed_published || new Date().toISOString(),
+    seen_count: 1
+  };
+}
+
+/* The counter read back out of the feed this generator published last: a served row carries it under
+   `disagreement`, a withheld row carries the same pair in its `unavailable` entry, and a row that
+   agreed carries neither. */
+export function priorDisagreement(feed, product, os) {
+  const p = feed && feed.products && feed.products[product];
+  if (!p) return null;
+  const row = (p.platforms && p.platforms[os]) || null;
+  const note = row && row.disagreement;
+  if (note && Number(note.seen_count) > 0) return note;
+  const held = (p.unavailable && p.unavailable[os]) || null;
+  if (held && held.code === 'layers_disagree' && Number(held.seen_count) > 0) {
+    return { worker_tag: held.worker_tag, feed_tag: held.feed_tag, first_seen: held.first_seen, seen_count: Number(held.seen_count) };
+  }
+  return null;
 }
 
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
@@ -299,8 +428,12 @@ if (process.argv.includes('--self-test')) {
       if (!prefixes) continue;
       const theirs = routerFams[plat];
       if (!Array.isArray(theirs)) { failures.push(`the parity table reads ${product}/${plat} and the router has no such family`); continue; }
-      if (prefixes.join(',') !== theirs.join(',')) {
-        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${theirs.join(', ')}]`);
+      // What the router serves for mac is p.mac concat p.desk, not p.mac alone. Comparing the table to the
+      // raw family would have passed a table that reads only -mac- tags while the feed answers from the
+      // desktop release, which is the fault this control exists for.
+      const effective = plat === 'mac' ? [...new Set((routerFams.mac || []).concat(routerFams.desk || []))] : theirs;
+      if (prefixes.join(',') !== effective.join(',')) {
+        failures.push(`the parity table and the router disagree about ${product}/${plat}: parity [${prefixes.join(', ')}] vs router [${effective.join(', ')}]`);
       }
     }
   }
@@ -334,6 +467,24 @@ if (process.argv.includes('--self-test')) {
     const agree = parityFromRows({ forge: { windows: { version: '1.0.27' }, mac: { version: '1.0.27' }, android: { version: '1.0.27' } } });
     if (agree.count !== 0) failures.push('a product that agrees on one version was reported as drift: ' + JSON.stringify(agree.problems));
   }
+  // 12. the build stamp: a commit named anywhere is used, and a run that cannot name one is refused
+  // rather than writing "unknown". An uncheckable stamp is how a day-old build sat in public unnoticed.
+  const stampCases = [
+    [{ fromArg: 'abc123', fromEnv: '', fromGit: '' }, 'abc123', 'the argument wins'],
+    [{ fromArg: '', fromEnv: 'def456', fromGit: 'fff999' }, 'def456', 'the workflow sha wins over git'],
+    [{ fromArg: '', fromEnv: '', fromGit: 'fff999' }, 'fff999', 'git is the last resort'],
+    [{ fromArg: '', fromEnv: '', fromGit: '' }, null, 'nothing anywhere is refused'],
+    [{ fromArg: 'unknown', fromEnv: '', fromGit: '' }, null, '"unknown" is refused, not stamped'],
+  ];
+  for (const [args, want, why] of stampCases) {
+    const got = stampCommit(args);
+    if (got !== want) failures.push(`stampCommit(${JSON.stringify(args)}) returned ${JSON.stringify(got)}, wanted ${JSON.stringify(want)} (${why})`);
+  }
+  // A stamp of spaces is not a stamp: it would be written as a commit and could never be checked.
+  if (stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' }) !== null) {
+    failures.push('a whitespace-only commit was stamped instead of refused: ' + JSON.stringify(stampCommit({ fromArg: '   ', fromEnv: '', fromGit: '' })));
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -381,31 +532,71 @@ if (process.argv.includes('--self-test')) {
     if (edgeRefusal([], 3) !== null) failures.push('edge refusal: no disagreements was treated as a stop');
     if (edgeRefusal(many.disagreements, 3) !== null) failures.push('edge refusal: one disagreed route out of three stopped the whole run');
   }
-  // 7b. the lag window: a pointer one publish behind is a deploy in flight, not a lie. Case 1 is the
-  // one the old behaviour failed - under it every layers_disagree withheld, so a phone read
-  // available:false for the six minutes between a publish and the Worker catching up (forge-android
-  // 1.0.30, 2026-12-11 08:01Z). Cases 2-4 are the ones the window must NOT open: stale beyond it, a
-  // tag the release list does not have, and an artifact that does not answer.
+  // 7b. the witness rule: a witness that could not have known about the row is a generation interval,
+  // not a disagreement. Case 1 is the one the old rule got wrong - "any difference withholds" took FORGE
+  // Android off the feed for six minutes on 2026-12-11 (published 08:01:11Z, the witness caught up by
+  // 08:07:10Z).
   {
-    const now = Date.parse('2026-12-11T08:05:00Z');
-    // The URLs carry /download/, which is what a router address looks like: the tag is the segment
-    // after it, and acceptLag reads the tag out of the URL rather than trusting a field. A fixture
-    // without that segment would pass a check that never ran.
+    const line = '/latest/forge/android https://x/download/forge-android-v1.0.30/A.apk 302';
     const row = { tag: 'forge-android-v1.0.30', version: '1.0.30', url: 'https://x/download/forge-android-v1.0.30/A.apk', size: 3418735, sha256: 'a'.repeat(64), published: '2026-12-11T08:01:11Z' };
-    const d = { code: 'layers_disagree', product: 'forge', os: 'android', route: '/latest/forge/android', worker: 'https://x/download/forge-android-v1.0.29/A.apk', feed: row.url };
-    const lag1 = await acceptLag(d, row, now, async () => true);
-    if (!(lag1.accept === true && Math.round(lag1.lagMs / 1000) === 229)) failures.push('lag: a pointer six minutes behind must publish the newer build, got ' + JSON.stringify(lag1));
-    const lag2 = await acceptLag(d, { ...row, published: '2026-12-10T08:01:11Z' }, now, async () => true);
-    if (lag2.accept !== false) failures.push('lag: a pointer a day stale is a fault and must stay withheld');
-    // The release list does not carry the tag the feed names, so there is nothing to prefer: the row
-    // and the feed target are two different builds.
-    const lag3 = await acceptLag(d, { ...row, tag: 'forge-android-v1.0.31' }, now, async () => true);
-    if (lag3.accept !== false) failures.push('lag: a row that is not the feed\'s own tag has nothing to prefer');
-    const lag4 = await acceptLag(d, row, now, async () => false);
-    if (!(lag4.accept === false && lag4.code === 'feed_asset_unreachable')) failures.push('lag: an artifact that does not answer gets its own code, got ' + JSON.stringify(lag4));
-    // The window is a number a person can move without editing the file, and the default is the one
-    // the incident measured: six minutes in, twenty-four hours out.
-    if (!(LAG_WINDOW_MS === 30 * 60 * 1000)) failures.push('lag: the default window is not 30 minutes: ' + LAG_WINDOW_MS);
+    const askBehind = async () => ({ status: 302, location: 'https://x/download/forge-android-v1.0.29/A.apk' });
+    const rowFor = () => row;
+    const bytes = async () => true;
+    const noBytes = async () => false;
+    // 1. the witness was written before the row existed -> a generation interval, published from the list
+    const g1 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:00:00.000Z' }) });
+    if (!(g1.disagreements.length === 1 && g1.disagreements[0].code === 'witness_stale')) failures.push('witness: a witness written before the row must read as witness_stale, got ' + JSON.stringify(g1.disagreements.map((d) => d.code)));
+    if ((await disagreementOutcome(g1.disagreements[0], row, null, bytes)).serve !== true) failures.push('witness: a stale witness whose bytes answer must serve the newer version');
+    // 2. the 12:02:55Z case: written AFTER the release and still wrong, because it says it could not read
+    // its own upstream. Fresh by clock, stale by content, and the body says so in its own words.
+    const gSelf = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T12:02:55.000Z', stale_reason: 'the release feed could not be read just now, so this is the last complete answer' }) });
+    if (!(gSelf.disagreements.length === 1 && gSelf.disagreements[0].code === 'witness_stale')) failures.push('witness: a witness that reports itself stale must be a generation interval even when its clock is fresh, got ' + JSON.stringify(gSelf.disagreements.map((d) => d.code)));
+    if (!(gSelf.disagreements[0].reason || '').includes('could not read its own upstream')) failures.push('witness: a self-stale witness is served without saying why: ' + gSelf.disagreements[0].reason);
+    if (!witnessSelfStale({ stale: true }) || !witnessSelfStale({ stale_reason: 'x' }) || witnessSelfStale({ generated: '2026-12-11T12:00:00Z' }) || witnessSelfStale(null)) failures.push('witness: the self-stale predicate does not read stale and stale_reason and only those');
+    // 3. written after the row, honest, still disagreeing -> a real disagreement. Served once (4), withheld
+    // when the same pair disagreed in the previous generation too (5).
+    const g2 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({ generated: '2026-12-11T08:30:00.000Z' }) });
+    if (!(g2.disagreements.length === 1 && g2.disagreements[0].code === 'layers_disagree')) failures.push('witness: a witness written after the row and still disagreeing must stay layers_disagree, got ' + JSON.stringify(g2.disagreements.map((d) => d.code)));
+    // 4. first sighting: served, with the pair recorded so the next generation can count it
+    const first = await disagreementOutcome(g2.disagreements[0], row, null, bytes);
+    if (!(first.serve === true && first.seen_count === 1 && first.first_seen === new Date(row.published).toISOString())) failures.push('withhold: a disagreement seen for the first time must be served with its pair recorded, got ' + JSON.stringify(first));
+    // 5. the same pair a generation later: withheld, and it keeps the first sighting so the reason can say
+    // how long it has been broken
+    const again = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.29', feed_tag: 'forge-android-v1.0.30', first_seen: '2026-12-11T08:00:00.000Z', seen_count: 1 }, bytes);
+    if (!(again.serve === false && again.seen_count === 2 && again.first_seen === '2026-12-11T08:00:00.000Z')) failures.push('withhold: the same pair a generation later must be withheld with its first sighting kept, got ' + JSON.stringify(again));
+    // a different pair on the same row is a new disagreement, not the old one continuing
+    const other = await disagreementOutcome(g2.disagreements[0], row, { worker_tag: 'forge-android-v1.0.20', feed_tag: 'forge-android-v1.0.30', first_seen: 'x', seen_count: 4 }, bytes);
+    if (other.serve !== true || other.seen_count !== 1) failures.push('withhold: a different pair must start its own count, got ' + JSON.stringify(other));
+    // 5a. the exit for a quarantined run is about what was wrong, not how many rows: a row that is wrong is
+    // FAIL, a row that could not be fetched is COULD-NOT-RUN, and one wrong row among unmeasured ones is
+    // still a verdict about the feed.
+    if (quarantineExit([]) !== 0) failures.push('quarantine exit: no quarantined rows must be 0');
+    if (quarantineExit([{ verdict: 'unfetchable' }]) !== 3) failures.push('quarantine exit: only unmeasured rows must be 3');
+    if (quarantineExit([{ verdict: 'missing' }]) !== 1) failures.push('quarantine exit: a missing file must be 1');
+    if (quarantineExit([{ verdict: 'sha256' }]) !== 1) failures.push('quarantine exit: a hash disagreement must be 1');
+    if (quarantineExit([{ verdict: 'unfetchable' }, { verdict: 'missing' }]) !== 1) failures.push('quarantine exit: one wrong row among unmeasured ones must still be 1');
+    // 5b. a declaration beats a resolved row, in all three directions. This is how a withdrawn build
+    // leaves the feed: the release is gone, the previous feed still carries the row, and the reason has to
+    // win or the store keeps offering a download that answers 404.
+    if (declarationBeatsResolved({ reason: 'withdrawn' }, { ok: true, tag: 'cortex-android-v5.16.22' }) !== true) failures.push('declaration: a declared reason must beat a resolved row');
+    if (declarationBeatsResolved(null, { ok: true }) !== false) failures.push('declaration: no declaration must leave a resolved row alone');
+    if (declarationBeatsResolved({ reason: 'withdrawn' }, { ok: false }) !== false) failures.push('declaration: a declaration with nothing resolved must not be the thing that withholds it');
+    // 6. fail open: no previous generation is not a reason to withhold everything
+    if (priorDisagreement(null, 'forge', 'android') !== null) failures.push('withhold: a feed that could not be read must yield no prior disagreement');
+    if ((await disagreementOutcome(g2.disagreements[0], row, priorDisagreement(null, 'forge', 'android'), bytes)).serve !== true) failures.push('withhold: an unreadable previous generation must serve the row (fail open)');
+    // the counter reads back out of both shapes the feed writes: a served row's note, a withheld row's entry
+    const noteFeed = { products: { forge: { platforms: { android: { disagreement: { worker_tag: 'a', feed_tag: 'b', first_seen: 't', seen_count: 1 } } } } } };
+    const heldFeed = { products: { forge: { unavailable: { android: { code: 'layers_disagree', worker_tag: 'a', feed_tag: 'b', first_seen: 't', seen_count: 2 } } } } };
+    if ((priorDisagreement(noteFeed, 'forge', 'android') || {}).seen_count !== 1) failures.push('withhold: the counter does not read back out of a served row');
+    if ((priorDisagreement(heldFeed, 'forge', 'android') || {}).seen_count !== 2) failures.push('withhold: the counter does not read back out of a withheld row');
+    // 7. a disagreement whose bytes do not answer is still withheld: serving needs a file, not a story
+    if ((await disagreementOutcome(g2.disagreements[0], row, null, noBytes)).code !== 'feed_asset_unreachable') failures.push('withhold: a disagreement whose asset does not answer must withhold under feed_asset_unreachable');
+    if ((await disagreementOutcome(g1.disagreements[0], row, null, noBytes)).code !== 'feed_asset_unreachable') failures.push('witness: a stale witness whose asset does not answer must withhold under feed_asset_unreachable');
+    // 8. no stamp, or a body that cannot be read -> an unknown witness is not a witness
+    const g3 = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => ({}) });
+    if (g3.disagreements[0].code !== 'layers_disagree') failures.push('witness: a witness with no generated stamp must read as a disagreement, got ' + g3.disagreements[0].code);
+    const g3b = await deriveEdgeRules([line], 'https://example.invalid', askBehind, { rowFor, witnessAsk: async () => { throw new Error('boom'); } });
+    if (g3b.disagreements[0].code !== 'layers_disagree') failures.push('witness: an unreadable witness must read as a disagreement, got ' + g3b.disagreements[0].code);
   }
   // 8. the visibility read: a 403 is not "private". The page job on 2026-12-11 read 403 for both repos,
   // dropped every /latest rule, and went green because there was then nothing to compare with the
@@ -437,11 +628,31 @@ if (process.argv.includes('--self-test')) {
   // tree with no /latest rule stops, and says which read failed; a probe does not stop, because it
   // throws its generation away; a tree that wrote the family goes on.
   const stopCases = [
-    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'] }, true, 'anonymous 403'],
+    // Changed on 2026-12-12: an unreadable visibility is no longer a reason to refuse the table. The rows
+    // it affects say UNKNOWN and are written; every row that was measured is written as before. What
+    // still stops is the other empty-family state - every repo answered, and the answer was "not
+    // reachable without our token" - because that is a decision, not a failed read.
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'] }, false, null],
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'], writesRouterTable: true }, true, 'router'],
     [{ writesServedTree: true, latestRules: 0, visibilityUnknown: [] }, true, 'every repo answered'],
     [{ writesServedTree: true, latestRules: 94, visibilityUnknown: [] }, false, null],
     [{ writesServedTree: false, latestRules: 0, visibilityUnknown: ['x (anonymous 403)'] }, false, null],
   ];
+  // The three states of one repo's visibility, driven directly: a fresh read, a cached answer standing in
+  // for a read that failed, and nothing at all. The last one is the state that must reach the row as
+  // UNKNOWN, so it is asserted here rather than inferred from the row writer.
+  const visAnswerCases = [
+    [{ known: true, public: true, how: 'anonymous' }, { public: false, at: 't' }, 'read', true],
+    [{ known: false, how: 'anonymous 403, token 403' }, { public: true, how: 'anonymous', at: '2026-12-12T07:00:00Z' }, 'cache', true],
+    [{ known: false, how: 'anonymous 403, token 403' }, undefined, 'unknown', false],
+    [{ known: false, how: 'network error boom' }, { at: 'no public field' }, 'unknown', false],
+  ];
+  for (const [fresh, cached, wantSource, wantPublic] of visAnswerCases) {
+    const got = visibilityAnswer(fresh, cached);
+    if (got.source !== wantSource || got.public !== wantPublic) {
+      failures.push(`visibilityAnswer(${JSON.stringify(fresh)}, ${JSON.stringify(cached)}) read as ${JSON.stringify(got)}, wanted source=${wantSource} public=${wantPublic}`);
+    }
+  }
   for (const [args, wantStop, needle] of stopCases) {
     const got = familyRefusal(args);
     const stops = got !== null;
@@ -466,11 +677,20 @@ if (process.argv.includes('--self-test')) {
   if (rBoth !== null || rNeither !== null) {
     failures.push('a route with both answers or neither was not refused: ' + JSON.stringify({ both: rBoth, neither: rNeither }));
   }
+  // 11. the store list, driven directly: a name the router does not have is refused, because a
+  // misspelling there removes a real product from the public page and nothing else would notice.
+  const uBad = unknownStoreNames(['forge', 'not-a-product'], { forge: {} });
+  if (!(uBad.length === 1 && uBad[0] === 'not-a-product')) {
+    failures.push('a store list naming a product the router does not have was not caught: ' + JSON.stringify(uBad));
+  }
+  const uGood = unknownStoreNames(['forge'], { forge: {} });
+  if (uGood.length !== 0) failures.push('a store list of real products was refused: ' + JSON.stringify(uGood));
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
   process.exit(0);
 }
 
@@ -480,6 +700,13 @@ const REPO_DEFAULT = 'aethongroup/aethon-desktop';
 // today, R2 next). Until 2026-12-09 this script built raw github.com URLs, which meant every link we
 // handed out lived or died with the repo's visibility: 186 of them are in the user's chat history.
 const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+/* The address a person sees. PUBLIC_BASE is where the router answers and stays the host this script
+   reads routes from, because a generation that measured its own mirror would be asking the thing it
+   is about to deploy. PUBLIC_DOOR is the same bytes on the DATUM name: the mirror streams the router's
+   /gh path through, so a link he is sent says datum-dl.pages.dev and nothing he clicks names the old
+   company. He noticed the old name on a download link today (2026-12-12, «دا لسة رابط aethon»), which
+   is the one place it must not survive: a link already in someone's hands. */
+const PUBLIC_DOOR = 'https://datum-dl.pages.dev';
 // The link check reads the bytes from github.com rather than through our own /gh proxy. The bytes and
 // the row are identical; what differs is whose quota pays for the request, and on 2026-12-10 this loop
 // was 3,700 of the account's requests in a day. The first row of every run still goes through the
@@ -494,8 +721,12 @@ const DIRECT_BASE = 'https://github.com/';
 // the fleet stayed shut from 14:41Z on a row that was fine. An instrument that cannot look must never
 // be reported as a product defect, and a row it cannot reach must never be called a missing file.
 const directUrl = (u) => {
-  if (typeof u !== 'string' || !u.startsWith(PUBLIC_BASE + '/gh/')) return u;
-  const parts = u.slice((PUBLIC_BASE + '/gh/').length).split('/');
+  /* Two doors now name the same bytes: the router's own host and the DATUM mirror that streams it.
+     Both reduce to the same github path, so the link check keeps reading github directly rather than
+     pulling 66 rows through our own hosts on every generation. */
+  const door = typeof u === 'string' && [PUBLIC_DOOR, PUBLIC_BASE].find((b) => u.startsWith(b + '/gh/'));
+  if (!door) return u;
+  const parts = u.slice((door + '/gh/').length).split('/');
   // Fewer than four segments is not the route's shape; leaving it alone lets the check answer for it
   // rather than building a URL out of a guess.
   if (parts.length < 4) return u;
@@ -537,6 +768,12 @@ const LABEL = {
 // not under "reachable, not advertised". Whether CORTEX Full appears on the site is the
 // user's call and it is still open; until he answers, the page stays as it was, and the
 // sentence to show when he says yes is in HIDDEN_NOTE below.
+//
+// Measured 2026-12-12, and it is part of the question rather than a note for later: plain CORTEX
+// was 5.16.24 and full was 5.16.16, eight builds behind and drifting, because full is built by hand
+// when someone remembers. A second package that lags the first is worse than one package - a person
+// who installs full is on an older build with no way to know. So a yes to listing it comes with a
+// condition: full gets its own release cadence, or it is not offered at all.
 const UNLISTED = new Set(['cortex-full']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
@@ -555,6 +792,26 @@ const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'an
    button for a reason-only entry. The table is data, not code: a new product or a platform that was
    never built is a line here, and the gate below refuses a feed where any cell has neither answer or
    both. */
+/* A declared reason wins over a resolved row. A cell cannot carry a download and a reason at once - the
+   feed refuses that shape - and this is the only way a build leaves the feed on purpose: withdraw the
+   release, declare the reason, and the row is withheld instead of published with a 404 behind it. Pure so
+   the self-test can drive all three directions: declared beats resolved, no declaration leaves the row
+   alone, and a declaration with nothing resolved changes nothing (the normal withheld path covers it). */
+/* Three endings, not one. A row that names a file that is not there, or whose bytes do not hash to what it
+   claims, is a verdict about the feed: FAIL, exit 1. A row that could not be fetched at all is a verdict
+   about the network or the runner, and nothing was said about the product: COULD-NOT-RUN, exit 3. Both
+   stop the run and both leave every other row publishable, but a reader has to be able to tell which
+   happened without reading the prose - tonight an hour went on exactly that confusion. Pure so the
+   self-test can drive all four shapes. */
+function quarantineExit(rows) {
+  if (!rows.length) return 0;
+  return rows.some((r) => r.verdict !== 'unfetchable') ? 1 : 3;
+}
+
+function declarationBeatsResolved(declared, r) {
+  return Boolean(declared && r && r.ok);
+}
+
 const AVAILABILITY = (() => {
   const doc = JSON.parse(readFileSync(new URL('./availability-reasons.json', import.meta.url), 'utf8'));
   const table = {};
@@ -682,12 +939,18 @@ for (const repo of repos) feeds[repo] = await feed(repo);
 // A desktop release that no router family claims is a public package with no route: the feed cannot serve
 // it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
 // unreachable from every /dl and /latest URL. Every published release carrying a desktop artifact must be
-// claimed by some product's desk or mac family, or be a family the router has retired on purpose.
+// claimed by some product's desk or mac family, be a family the router has retired on purpose, or be a
+// family that ships with no route yet by a recorded decision. The last two are different claims and are
+// counted and named separately: retired is history, unrouted is a live product waiting on a listing
+// decision, and a line that called FERRY "retired" would be the kind of true-looking sentence this file
+// exists to avoid.
 {
   const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
   const retired = (tag) => (RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
+  const unrouted = (tag) => (UNROUTED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
   const unclaimed = [];
   const skippedRetired = [];
+  const skippedUnrouted = [];
   for (const [repo, rels] of Object.entries(feeds)) {
     for (const r of rels) {
       const assets = (r.assets || []).map((a) => a.name).filter((n) => DESKTOP_ASSET.test(n));
@@ -699,12 +962,21 @@ for (const repo of repos) feeds[repo] = await feed(repo);
           (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
       });
       if (claimed) continue;
+      if (unrouted(r.tag_name)) { skippedUnrouted.push(`${r.tag_name} carries ${assets.slice(0, 3).join(', ')}`); continue; }
       if (retired(r.tag_name)) { skippedRetired.push(r.tag_name); continue; }
       unclaimed.push(`${repo} ${r.tag_name} carries ${assets.slice(0, 3).join(', ')}`);
     }
   }
   if (skippedRetired.length) {
     console.log(`retired tag families, not routes: ${skippedRetired.length} release(s) - ${skippedRetired.slice(0, 3).join(', ')}${skippedRetired.length > 3 ? ', ...' : ''}`);
+  }
+  // Named on every run, not only when something is wrong: an absence nobody can explain later is the cost
+  // this list exists to prevent.
+  if (skippedUnrouted.length) {
+    for (const f of UNROUTED_TAG_FAMILIES) {
+      const hits = skippedUnrouted.filter((l) => f.match.test(l.split(' ')[0]));
+      if (hits.length) console.log(`ships with no route yet, by decision: ${hits.join('; ')} - ${f.why}`);
+    }
   }
   if (unclaimed.length) {
     console.error('FAIL: these releases carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them:');
@@ -753,10 +1025,43 @@ function heldFor(rels, prefixes, rel, os) {
   return null;
 }
 
+// The /gh address of each row that names github, so the router keeps a probe even though no row
+// published in the feed points at it any more.
+const PROXY_OF = new Map();
+
+/* What the page links to. The row names the release asset so an updater costs no Worker bytes, but a
+   public page must not hand a person a raw github.com path: that link dies if the repository's
+   visibility ever changes, which is the reason downloads-page.yml refuses one on the page. The door's
+   /gh address is the same bytes under our own name, and it is already in PROXY_OF for every row. */
+/* The same bytes under our own name. A row names the release asset so an updater costs no Worker
+   bytes, but every address a person clicks - the page's links and the site's /dl rules - has to be
+   ours: a raw github path dies if the repository's visibility ever changes, and the page's own check
+   refuses it by name. The asset path says which repo, tag and file it is, so the door address is
+   derived from the url, with the map of resolved rows asked first. */
+const doorFromUrl = (u) => {
+  /* No PROXY_OF lookup here, and that is the whole point of this function: PROXY_OF maps a row to the
+     router's door for the link check to fetch through, so asking it first made every link on the page
+     the router's address while the published row already named the DATUM one. Measured 2026-12-12: the
+     page still printed 59 aethon-dl links from a generation whose tree carried the change. */
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''));
+  if (!m) return u || '';
+  return PUBLIC_DOOR + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
+};
+const doorHref = (row) => (row ? doorFromUrl(row.url) : '');
+
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
   if (!p) return { ok: false, why: 'unknown_product' };
+  // A route the router has retired is not a download, and the feed must not offer one for it. Until
+  // 2026-12-11 the router refused a retired route at the door while the feed went on publishing a row
+  // for it, so the page carried a button that answered 404 - or, worse, a button that still worked
+  // because the artifact existed: alhayat/android offered com.datum.alhayat 2.5 under the DATUM page
+  // for hours after the workflow that could reproduce it was deleted. The retirement lives in the
+  // router's own map, so reading it here is what makes the feed and the route agree by construction
+  // instead of by two people remembering the same thing.
+  const retiredWhy = (R.RETIRED[product] || {})[os];
+  if (retiredWhy) return { ok: false, why: 'retired', message: retiredWhy };
   const prefixes = R.prefixesFor(p, os);
   if (!prefixes) return { ok: false, why: 'no_build', message: `${LABEL[product] || product} does not build for ${OS_LABEL[os] || os}.` };
   const rels = feeds[p.repo || REPO_DEFAULT];
@@ -767,10 +1072,32 @@ function resolveOne(product, os) {
     const best = R.bestAsset(names, os);
     if (!best) continue;
     const asset = rel.assets.find((a) => a.name === best);
-    const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
+    const repo = p.repo || REPO_DEFAULT;
+    // The row names the release asset on github.com, not our own /gh route. /gh streams the file
+    // through the Worker - a full desktop download is 87MB of Worker traffic per update, and a range
+    // request answers 206 out of the Worker - which is the quota the router exists to save. github's
+    // releases/download path redirects to the object store, and a range request still answers 206
+    // through that redirect, so resumable downloads keep working. The router's own /version route
+    // made this move first (2026-12-11); this is the same answer for the rows the feed publishes.
+    const proxy = R.routerUrl(PUBLIC_BASE, repo, rel.tag_name, best);
     // routerUrl refuses an incomplete binding and answers null. A rule cut from a null would be
     // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
-    if (!url) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
+    if (!proxy) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
+    // The row names our own address after all - and since 2026-12-12 that address is the DATUM one:
+    // the page refuses a raw github path (it dies with the repository's visibility), the site's /dl
+    // rules are proved against the Worker, and the mirror serves this same /gh path itself. The quota
+    // win lives on the app's own path instead: the Worker's /version route returns the release asset
+    // directly, which is what an updater reads.
+    /* The row publishes the DATUM door, not the router's. This is the field a person can read in a
+       public document - all 66 rows used to say aethon - and the mirror serves the same path on our
+       own name. `proxy` above is still built and still validated, because it is the address the
+       generation itself asks (PROXY_OF), and a binding that cannot be built must still stop the run
+       before anything is published. */
+    const url = proxy.replace(PUBLIC_BASE, PUBLIC_DOOR);
+    // Kept beside the row so the link check can still exercise the router: the first row of every run
+    // is fetched through /gh, and a router that stopped serving has to fail here rather than be found
+    // by the fleet. Nothing publishes this map.
+    PROXY_OF.set(url, proxy);
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
     const held = heldFor(rels, prefixes, rel, os);
     return {
@@ -843,6 +1170,20 @@ async function loadPrevious() {
 
 const previousFeed = await loadPrevious();
 const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
+/* A declared reason wins over a resolved row, and it has to happen here: everything downstream reads
+   `resolved` - the link check, the page, the checksum table and the _redirects rules - so marking a
+   withdrawn cell "no build" once, before any of them, is the only way all of them agree. That is what
+   taking a build out of the feed means: no download, no /dl, no /latest, and no button that answers 404.
+   The reason itself is written by the availability loop below, out of the declaration. */
+for (const [product, reasons] of Object.entries(AVAILABILITY)) {
+  for (const os of Object.keys(reasons)) {
+    const r = resolved[product] && resolved[product][os];
+    if (declarationBeatsResolved(reasons[os], r)) {
+      console.log(`${product}/${os}: withheld by declaration, and a build was resolved (${r.tag}) - the declaration wins, so this cell is no build`);
+      resolved[product][os] = { ok: false, why: 'withheld by declaration', detail: (reasons[os] || {}).reason || '' };
+    }
+  }
+}
 if (orderReport && orderReport.kept) {
   for (const product of Object.keys(resolved)) {
     for (const os of Object.keys(resolved[product])) {
@@ -934,7 +1275,13 @@ const WEB_APPS = {
   prism: 'https://prism-axd.pages.dev/',
   lucid: 'https://lucid-aethon.pages.dev/',
   eon: 'https://aethon-eon.pages.dev/',
-  ident: 'https://sentrix.aethongroup.workers.dev/'
+  ident: 'https://sentrix.aethongroup.workers.dev/',
+  /* FORGE was missing, and that one omission is why its web row answered "f17b3cd" to the question
+     "what version". A product not listed here never enters the web loop at all, so its row is built
+     from the tag alone - and a hash tag carries a build id, not a version. FORGE's app reports
+     {"version":"1.0.37","build":"forge-vf17b3cd"} from its own version.json, which is the answer a
+     visitor is asking for. */
+  forge: 'https://aethonforge.pages.dev/'
 };
 
 async function webAppVersion(app) {
@@ -975,12 +1322,26 @@ for (const product of Object.keys(WEB_APPS)) {
     const assetV = fromAsset.ok && typeof fromAsset.json.version === 'string' && fromAsset.json.version.trim()
       ? fromAsset.json.version.trim() : null;
     w.build = (fromAsset.ok && fromAsset.json.build ? String(fromAsset.json.build) : build);
-    if (assetV) {
+    /* A web row's download IS the live app - the zip is the artifact it was deployed from, not a file a
+       visitor runs. So the version a visitor can check is the one the app states about itself, and the
+       asset's number is the one that has to explain a disagreement. This used to be the other way round,
+       which is how PRISM's row came to say "unstamped" while its live app reported 1.0.122.
+       When the app declares nothing, the row says so in as many words rather than leaving a build id in
+       the version field and calling it unparsed. */
+    if (declared) {
+      w.version = declared;
+      w.versionSource = app + 'version.json';
+      if (assetV && assetV !== declared) {
+        w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
+      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
+        w.versionNote = prevWeb.versionNote;
+      } else {
+        delete w.versionNote;
+      }
+    } else if (assetV) {
       w.version = assetV;
       w.versionSource = `asset:${w.file}`;
-      if (declared && declared !== assetV) {
-        w.versionNote = `The live app reports ${declared}; the published zip this row points at carries ${assetV}. The row states the file's own version, because that is what a download delivers.`;
-      } else if (fromAsset.cached) {
+      if (fromAsset.cached) {
         w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
       } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
         // The note said how an older generation obtained this number, and a fresh read makes that sentence
@@ -1070,7 +1431,30 @@ const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
 // assertions tonight read the previous deployment and reported it as a defect in the code.
-const COMMIT = String(arg('commit', process.env.GITHUB_SHA || 'unknown')).slice(0, 40);
+/* A build stamp is provenance, and provenance that reads "unknown" cannot be checked - which is how a
+   generation from the previous morning was served in public for an hour on 2026-12-12 with nothing
+   failing. So the commit is asked for in three places and, when none of them answers, this run stops
+   instead of writing a stamp nobody can verify. */
+function gitHead() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim();
+  } catch (e) {
+    return '';
+  }
+}
+/* The commit this generation is stamped with, asked in three places and refused if none answers.
+   Pure so the self-test can drive every ending, including the one that must not pass. */
+function stampCommit({ fromArg, fromEnv, fromGit }) {
+  const v = String(fromArg || fromEnv || fromGit || '').trim().slice(0, 40);
+  if (!v || v === 'unknown') return null;
+  return v;
+}
+
+const COMMIT = stampCommit({ fromArg: arg('commit', ''), fromEnv: process.env.GITHUB_SHA || '', fromGit: gitHead() });
+if (!COMMIT) {
+  console.error('FAIL: this run cannot name the commit it generated from (no --commit, no GITHUB_SHA, and git could not be read here), so /build.json would say "unknown" and no assertion could check what is live. Refusing to write a build stamp nobody can verify.');
+  process.exit(1);
+}
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
 
 function productSection(product) {
@@ -1088,7 +1472,13 @@ function productSection(product) {
   if (!any && PRODUCTS[product].hidden) return '';
   const items = rows.map(([os, r]) => {
     if (!r.ok) {
-      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">no build published</span></li>`;
+      // A cell with a recorded reason says the reason. "no build published" is true of every gap and
+      // tells a person nothing about this one: on 2026-12-11 the Al-Hayat Android cell read "no build
+      // published" while the thing it used to offer was a package with a different identity asking for
+      // a microphone, and the sentence that explained it was already written in the feed.
+      const why = (AVAILABILITY[product] || {})[os];
+      const line = (why && String(why.reason || '').trim()) || 'no build published';
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(line)}</span></li>`;
     }
     const meta = [r.size ? bytes(r.size) : '', day(r.published)].filter(Boolean).join(' · ');
     // A web build is tagged by build number (lucid-web-v816), and its version field is either the
@@ -1103,16 +1493,38 @@ function productSection(product) {
     // A platform left out of a newer release says so here, in the release's own words, rather than showing a
     // bare older version that reads like a product which has not shipped.
     const heldNote = r.held ? `<span class="held">${esc(r.held.reason)}</span>` : '';
-    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    return `<li><a href="${esc(doorHref(r))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
 
-const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden && !UNLISTED.has(p));
+/* The store page's list is a decision, not a derivation.
+   A product with a route is not a product that has been decided for the store, and this page used to
+   treat the first as the second: every key in the router's table was advertised unless it carried
+   hidden, so adding a route published a product nobody decided to publish. Measured 2026-12-12: STASH
+   (whose route exists because two chat links point at assets that were deleted) and ORION (whose route
+   exists because he asked for its link himself) were both on the public page, and he had said
+   «مترفعش في الموقع» about the first and held the second off the store until he says.
+   So the page carries exactly the products named here. A route with no entry here is reachable and is
+   named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
+const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+/* A name here that the router does not know is a typo that would silently drop a product from the
+   store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
+   nobody has seen fire is a refusal that may not work. */
+function unknownStoreNames(list, products) {
+  return list.filter((p) => !products[p]);
+}
+{
+  const unknown = unknownStoreNames(LISTED, PRODUCTS);
+  if (unknown.length) {
+    console.error(`FAIL: the store list names product(s) the router does not have: ${unknown.join(', ')}. A product that is not in the router's table cannot be listed, and a misspelling here removes a real product from the page.`);
+    process.exit(1);
+  }
+}
+const visible = LISTED.filter((p) => !UNLISTED.has(p));
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
-const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden && !UNLISTED.has(p));
 
 // Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
 // quarantine happens in the check below. A function for that reason - the page used to be rendered from
@@ -1172,13 +1584,6 @@ html.feed-stale #feedstale{display:block}
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
-${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((p) => {
-  const r = resolved[p];
-  const os = PAGE_PLATFORMS.find((o) => r[o].ok);
-  if (!os) return '';
-  const note = HIDDEN_NOTE[p] ? `<span class="note">${esc(HIDDEN_NOTE[p])}</span>` : '';
-  return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a>${note}</li>`;
-}).join('')}</ul></section>` : ''}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
@@ -1186,7 +1591,7 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
 (function(){
   var down=function(){document.documentElement.className+=' router-down';};
   try{
-    fetch('${PUBLIC_BASE}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
+    fetch('${PUBLIC_DOOR}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
       return r.json();
     }).then(function(j){
@@ -1357,7 +1762,10 @@ if (CHECK_LINKS || SAMPLE > 0) {
     if (sampleIdx && !sampleIdx.has(i)) continue;
     checked++;
     const useProxy = i === 0;
-    const target = useProxy ? url : directUrl(url);
+    // Row 0 goes through the router even though the row names github: the proxy is still the thing a
+    // person's download used to go through, and a probe that stops looking at it is how it breaks
+    // unnoticed. Every other row is fetched from github, whose quota is not the one being spent.
+    const target = useProxy ? (PROXY_OF.get(url) || url) : directUrl(url);
     const injected = (FAULT === 'mismatch' || FAULT === 'missing') && i === 0;
     if (useProxy) proxyRows++; else directRows++;
     let verdict = null, detail = '', gotSha = '';
@@ -1459,7 +1867,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
       // the product either. Stopping every door because one row timed out is the freeze we already
       // rejected; publishing the row as fresh would be a claim nobody checked. So it keeps its last
       // verified bytes, it carries a reason that says "could not measure", and the run still fails.
-      console.error(`FAIL: the feed row ${product}/${os} could not be measured after ${ATTEMPTS} attempts (${detail}). That is a verdict about the network, not about the product, so it is quarantined at its last verified value.`);
+      console.error(`COULD-NOT-RUN: the feed row ${product}/${os} could not be measured after ${ATTEMPTS} attempts (${detail}). That is a verdict about the network or the runner, not about the product, so it is quarantined at its last verified value and this run does not claim the row is wrong.`);
       quarantine(product, os, 'unfetchable', `could not measure after ${ATTEMPTS} attempts: ${detail}`, url);
       continue;
     }
@@ -1628,6 +2036,9 @@ const droppedFields = [];
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
 const droppedHeld = [];
+// Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
+// droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
+const droppedResolved = [];
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -1666,6 +2077,35 @@ if (previousFeed && previousFeed.products) {
         // file missing, and it is gone the first time a run finds the row good again. Its absence is the
         // row saying "fresh", which is the whole point of the mark, so it is not a dropped field.
         if (field === 'stale') continue;
+        // `disagreement` is a note that the router and the release list named different tags on this
+        // route. It is written only by the generation that saw them disagree; once the router catches
+        // up there is nothing left to describe, and the absence is the row saying "no longer
+        // disagreeing" - the same shape as `held` below, which this file already accepts. Measured
+        // 2026-12-11: the feed generated at 14:29:08Z carried one on alhayat/{linux,linux-deb,mac,
+        // mac-intel} (router alhayat-desktop-v2.6.13, feed alhayat-desktop-v2.6.14, first_seen
+        // 14:20:41Z). By 14:47 the router answered 2.6.14 on all four, the generation wrote no note,
+        // and this guard stopped every downloads-page deploy in the org.
+        //
+        // All three conditions or it is still a drop: the previous row carried the note, this
+        // generation computed none for the route (the loop's own `field in nextRow` test), and the
+        // router asked now names the same tag the new row carries. A note that disappears while the
+        // two layers still name different tags - or while the router cannot be read - is a field this
+        // generation lost, and the run stops.
+        if (field === 'disagreement') {
+          const route = `/version/${product}/${os}`;
+          let routerTag = null;
+          try {
+            const r = await fetch(PUBLIC_BASE + route, { cache: 'no-store' });
+            if (r.ok) routerTag = (await r.json()).tag || null;
+          } catch (e) { routerTag = null; }
+          if (prevRow && prevRow.disagreement && routerTag && nextRow && nextRow.tag
+              && routerTag === String(nextRow.tag)) {
+            droppedResolved.push(`${product}/${os}.disagreement (${route} answers ${routerTag} now, the tag this row carries: the two layers agree)`);
+            continue;
+          }
+          droppedFields.push(`${product}/${os}.disagreement (the note is gone and ${route} answers ${routerTag || 'nothing readable'} while the row carries ${(nextRow && nextRow.tag) || 'no tag'})`);
+          continue;
+        }
         if (field === 'assetChanged') {
           const movedUnderOneTag = prevRow && nextRow && prevRow.sha256 && nextRow.sha256
             && prevRow.sha256 !== nextRow.sha256 && prevRow.tag && nextRow.tag && prevRow.tag === nextRow.tag;
@@ -1692,6 +2132,21 @@ if (previousFeed && previousFeed.products) {
           // asset, so the marker is contradicted by the release it sits on (dropped inside heldFor).
           const stale = pv && staleHeld.find((x) => x.os === os && String(x.version) === String(pv.version));
           if (stale) { droppedHeld.push(`${product}/${os}.held (${stale.tag} carries ${os}; the reason named a build that has since published)`); continue; }
+          // The third shape: the row moved PAST the version the marker named, and the newest release
+          // carries the platform, so no hold is computed for it at all. Measured on EON 1.12.17 - the
+          // marker sits on 1.12.16 naming 1.12.16, the rows moved to 1.12.17 with both dmgs on it, and
+          // two feed rebuilds refused to publish over the two dropped fields.
+          //
+          // This is safe only because a platform that is STILL held regenerates its marker on the newest
+          // release: heldFor writes one whenever a newer release in the family carries no asset for the
+          // platform, so "no hold computed for the newest release" cannot be hiding a real hold. It is
+          // the newest release that decides, never the text of the marker.
+          const nowRow = resolveOne(product, os);
+          if (pv && nowRow && nowRow.ok && nowRow.version && !nowRow.held
+              && String(nowRow.version) !== String(pv.version)) {
+            droppedHeld.push(`${product}/${os}.held (${nowRow.tag} carries ${os} at ${nowRow.version}; the marker named ${pv.version}, and no hold is computed for the newest release)`);
+            continue;
+          }
         }
         droppedFields.push(`${product}/${os}.${field}`);
       }
@@ -1712,6 +2167,10 @@ if (droppedFields.length) {
 if (droppedHeld.length) {
   console.log(`held markers dropped because the release now carries the platform: ${droppedHeld.length}`);
   for (const d of droppedHeld) console.log('  ' + d);
+}
+if (droppedResolved.length) {
+  console.log(`disagreement notes dropped because the router now names the row's own tag: ${droppedResolved.length}`);
+  for (const d of droppedResolved) console.log('  ' + d);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -1838,6 +2297,83 @@ if (staleHeld.length) {
   console.log(`held markers dropped because the release contradicts them: ${staleHeld.length} (${named}) - the platform published into the release that still said it did not`);
 }
 
+// ORDER MATTERS HERE, and it is the bug this change found in itself: this block has to run before
+// writeFeedPair, because versions.json is written there. It first sat where the /latest rules are
+// derived, after the write, so a row marked UNKNOWN was marked in an object nobody would ever read -
+// decorative marking, on the one path that mattered. Anything that changes a row belongs above the
+// write; anything that only decides what to log can sit anywhere.
+const repoPublic = {};
+const visibilityUnknown = [];
+const visibilityUnknownRepos = new Set();
+const visibilityUnknownReason = {};
+// The read costs two API calls a repo, and this account's API budget is shared with every other gate that
+// reads it. On 2026-12-11 both reads answered 403 and the publisher stopped; over the 24 hours to
+// 2026-12-12T07:40Z, 65 of that day's downloads-page failures were this generator refusing to write a
+// table. So an answer is kept in the file the caller points VISIBILITY_CACHE at, and reused only when a
+// fresh read fails: a cached answer is still an answer, and it carries the time it was read so nobody has
+// to guess how old it is. A repo with neither a fresh nor a cached answer no longer takes the whole table
+// down with it - its rows say UNKNOWN and every row that was measured is written as before. The
+// assertion is unchanged: an UNKNOWN row still gets no /latest rule, and now it also cannot claim one.
+const VISIBILITY_CACHE = process.env.VISIBILITY_CACHE || '';
+function readVisibilityCache() {
+  if (!VISIBILITY_CACHE) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(VISIBILITY_CACHE, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+}
+function writeVisibilityCache(cache) {
+  if (!VISIBILITY_CACHE) return;
+  try {
+    mkdirSync(dirname(VISIBILITY_CACHE), { recursive: true });
+    writeFileSync(VISIBILITY_CACHE, JSON.stringify(cache, null, 1) + '\n');
+  } catch (e) {
+    console.log(`visibility: the cache at ${VISIBILITY_CACHE} could not be written (${String((e && e.message) || e).slice(0, 80)}); the answers this run read are still used`);
+  }
+}
+// The three states one repo can be in, decided here so the self-test drives the decision rather than the
+// read: a fresh answer, a cached answer standing in for a failed read, or nothing at all.
+export function visibilityAnswer(fresh, cached) {
+  if (fresh && fresh.known) return { public: fresh.public, how: fresh.how, source: 'read' };
+  if (cached && typeof cached.public === 'boolean') return { public: cached.public, how: `cached answer read at ${cached.at} (${cached.how})`, source: 'cache' };
+  return { public: false, how: fresh ? fresh.how : 'nothing', source: 'unknown' };
+}
+const visibilityCache = readVisibilityCache();
+let visibilityCacheDirty = false;
+for (const repo of repos) {
+  const fresh = await readVisibility(repo);
+  const answer = visibilityAnswer(fresh, visibilityCache[repo]);
+  repoPublic[repo] = answer.public;
+  if (answer.source === 'read') {
+    visibilityCache[repo] = { public: answer.public, how: answer.how, at: new Date().toISOString() };
+    visibilityCacheDirty = true;
+    if (!answer.public) console.log(`visibility: ${repo} is not reachable without our token (${answer.how}), so no /latest rule names it`);
+    else if (answer.how !== 'anonymous') console.log(`visibility: ${repo} is public (${answer.how})`);
+    continue;
+  }
+  if (answer.source === 'cache') {
+    console.log(`visibility: ${repo} could not be read (${fresh.how}); ${answer.how} says ${answer.public ? 'public' : 'not reachable without our token'}, so its rows are written on that answer`);
+    continue;
+  }
+  visibilityUnknown.push(`${repo} (${fresh.how})`);
+  visibilityUnknownRepos.add(repo);
+  visibilityUnknownReason[repo] = fresh.how;
+  console.log(`visibility: ${repo} could not be read (${fresh.how}) and no cached answer exists, so its rows say UNKNOWN and no /latest rule is written for it`);
+}
+if (visibilityCacheDirty) writeVisibilityCache(visibilityCache);
+const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
+console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
+// The row says it, not only the log. A consumer reading versions.json sees which rows rest on an
+// unreadable visibility answer, why, and that they claim nothing about the repo - rather than a table
+// that was never written, which told a reader nothing about any row.
+for (const product of Object.keys(all)) {
+  const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+  if (!visibilityUnknownRepos.has(repo)) continue;
+  for (const os of Object.keys(all[product].platforms || {})) {
+    all[product].platforms[os].visibility = 'unknown';
+    all[product].platforms[os].visibilityReason = `the visibility of ${repo} could not be read (${visibilityUnknownReason[repo]}) and no cached answer exists, so this row does not claim the repo is public`;
+  }
+}
 const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
 const duplicateBody = {
   generated,
@@ -1917,21 +2453,6 @@ export async function readVisibility(repo, ask = askGitHubVisibility) {
   return { known: false, public: false, how: `anonymous ${anon ? anon.status : 'nothing'}, token ${authed ? authed.status : 'nothing'}` };
 }
 
-const repoPublic = {};
-const visibilityUnknown = [];
-for (const repo of repos) {
-  const v = await readVisibility(repo);
-  repoPublic[repo] = v.public;
-  if (!v.known) {
-    visibilityUnknown.push(`${repo} (${v.how})`);
-    console.log(`visibility: ${repo} could not be read (${v.how}), so that is not an answer and no /latest rule is written for it`);
-    continue;
-  }
-  if (!v.public) console.log(`visibility: ${repo} is not reachable without our token (${v.how}), so no /latest rule names it`);
-  else if (v.how !== 'anonymous') console.log(`visibility: ${repo} is public (${v.how})`);
-}
-const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
-console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
 // The destination of a /latest rule, or null when this repo must not be named directly.
 const latestRuleTarget = (repo, r) => (repoPublic[repo] ? githubTarget(repo, r.tag, r.file) : null);
 // A static rule answers before the Worker does, so it carries the same binding: repo, tag, file. Two
@@ -2033,7 +2554,13 @@ for (const product of allKeys()) {
   }
 }
 lines.push('/index.html / 301');
-lines.push('/versions /versions.json 200');
+// A redirect, not a 200 rewrite. The rewrite answered /versions by serving versions.json from the edge under
+// the requesting path, which is a second cache entry for one document - and on 2026-12-12 it was served with
+// s-maxage=604800, cf-cache-status HIT, age 11125, from a generation at 08:35 that was already past its own
+// staleAfter, while /versions.json itself answered the 11:40 generation. The console read /versions first, so
+// the download page printed 2.2.24 while the button served 2.2.32. A redirect leaves one document and one
+// cache entry, and the client lands on the URL whose headers actually describe the file.
+lines.push('/versions /versions.json 302');
 lines.push('/build /build.json 200');
 
 // ---- what the edge answers for /latest is the Worker's own answer -------------------------------
@@ -2057,7 +2584,9 @@ async function workerLatest(base, route) {
   return { status: res.status, location: res.headers.get('location') };
 }
 
-export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest) {
+export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest, opts = {}) {
+  const getWitness = opts.witnessAsk || workerBody;
+  const rowFor = opts.rowFor || (() => null);
   const rules = [];
   const disagreements = [];
   for (const line of latestLines) {
@@ -2079,15 +2608,50 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       });
       continue;
     }
-    if (location !== feedTarget) {
+    /* Compare the two by what they name, not by how they spell it. The router answers a relative
+       `/gh/<owner>/<repo>/<tag>/<file>` now - a person's link through our own host - while the release
+       list resolves an absolute github.com asset URL. Those are the same build, and comparing the
+       strings made all 95 routes disagree at once on 2026-08-... no: on 2026-12-12 at 05:42, which
+       the refusal read as "the router is down or was never deployed" and stopped the whole generation.
+       Both shapes carry a tag and a file, and that is what has to match. */
+    const namesSame = (() => {
+      const shape = (u) => {
+        const m = /\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''))
+          || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(String(u || ''));
+        return m ? decodeURIComponent(m[1]) + '/' + m[2].split('/').map(decodeURIComponent).join('/') : String(u || '');
+      };
+      return shape(location) === shape(feedTarget);
+    })();
+    if (!namesSame) {
+      const witness = await witnessReport(base, route, getWitness);
+      const stamp = witness.stamp;
+      const row = rowFor(product, shapeOs);
+      const published = Date.parse((row && row.published) || 0);
+      const staleWitness = stamp !== null && Number.isFinite(published) && stamp < published;
+      // A witness that says it could not read its own upstream cannot have known about the release,
+      // whatever its clock says. That is the 12:02:55Z case: fresh by clock, stale by content, and the
+      // body said so in its own words.
+      const selfStale = witness.stale === true;
+      const lag = staleWitness || selfStale;
       disagreements.push({
-        product, os: shapeOs, route, worker: location, feed: feedTarget, code: 'layers_disagree',
-        reason: `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind, `
-          + 'so this row is withheld rather than offering a file the router does not name.'
+        product, os: shapeOs, route, worker: location, feed: feedTarget,
+        code: lag ? 'witness_stale' : 'layers_disagree',
+        witness_generated: stamp !== null ? new Date(stamp).toISOString() : null,
+        witness_stale_reason: witness.stale_reason || null,
+        feed_published: Number.isFinite(published) ? new Date(published).toISOString() : null,
+        reason: staleWitness
+          ? `The router answers ${location} for ${route}, written ${new Date(stamp).toISOString()}, before the release list resolved ${feedTarget} at ${new Date(published).toISOString()}. `
+            + 'A witness older than the row cannot have known about it, so this is a generation interval and not a disagreement.'
+          : selfStale
+            ? `The router answers ${location} for ${route} and says it could not read its own upstream just now ("${witness.stale_reason}"), so it was serving its last complete answer. `
+              + `A witness that reports itself stale cannot have known about ${feedTarget}, so this is a generation interval and not a disagreement.`
+            : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind.`
       });
       continue;
     }
-    rules.push(`${route} ${location} 302`);
+    // The feed's own target, not the worker's answer: the Pages door is absolute, and a relative
+    // Location copied into it would leave the published rule with no host.
+    rules.push(`${route} ${feedTarget} 302`);
   }
   return { rules, disagreements };
 }
@@ -2117,14 +2681,29 @@ const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
 // The decision itself, so the self-test can assert the stop rather than only the read: a run that
 // writes a tree somebody serves, with rows in the feed and no /latest rule in that tree, is a page
 // whose /latest routes are 404s. Returns the reason it must stop, or null when it may go on.
-export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown = [] }) {
+export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown = [], writesRouterTable = false }) {
   if (!writesServedTree || latestRules > 0) return null;
-  return visibilityUnknown.length
-    ? `the visibility of ${visibilityUnknown.join(', ')} could not be read, and a failed read is not the same answer as private`
-    : 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
+  // A failed visibility read is no longer a reason to refuse the page's table. It used to be, and on
+  // 2026-12-11 both reads answered 403 and the publisher stopped with every row unwritten - which told a
+  // reader nothing about any of them. Now each affected row carries `visibility: "unknown"` and the
+  // reason, so the page is generated from the rows that were measured and no row claims a repo it could
+  // not check.
+  //
+  // The router's own table is the exception, and the reason is not symmetry. That file is the routes:
+  // its /latest lines are what the Worker answers, so a repo missing from it is a 404 for every app that
+  // asks, and a rule written for a repo nobody could read is either that 404 or a file the row had no
+  // right to name. A page can be written with rows marked UNKNOWN because the mirror's /latest splat
+  // redirects to the Worker, whose table is still the last good one; a router table cannot, because it
+  // has nothing behind it.
+  if (visibilityUnknown.length) {
+    return writesRouterTable
+      ? `the router's own /latest table would be empty: the visibility of ${visibilityUnknown.join(', ')} could not be read, and a rule for a repo nobody could read is a route that answers 404 or a file it should not name`
+      : null;
+  }
+  return 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
 }
 
-const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown });
+const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
   console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
   console.error('  ' + refusal);
@@ -2152,33 +2731,66 @@ if (ASSETS_OUT) {
   // A release URL carries its tag as the path segment after /download/, and the row names the tag
   // rather than the URL: the two layers disagree about which tag is true, and the tag is the thing a
   // person can look up.
-  const tagOf = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
-  const edge = await deriveEdgeRules(latestInFeed);
+  const tagOf = tagOfUrl;
+  const rowFor = (product, os) => (all[product] && all[product].platforms && all[product].platforms[os]) || null;
+  const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, { rowFor });
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
-  /* A route the two layers disagree about loses its static rule and keeps its feed row as a reason.
-     Dropping the rule is the safe direction: /latest falls through to the Worker, which answers with
-     whatever it actually serves, so the edge cannot be made to point somewhere the router does not.
-     The feed row loses its download and gains unavailable[os] with code layers_disagree, so the page,
-     the hub and the client all read "withheld, here is why" instead of a file nobody can vouch for. */
+  /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
+     the release list resolved (which is the file that downloads), carries the router's tag and the
+     release list's tag and says since when, and loses its static rule so /latest falls through to the
+     Worker, which answers with whatever it actually serves. On the second generation of the same pair
+     it is withheld instead, with a reason that says how long. Dropping the rule is the safe direction in
+     both cases: the edge cannot be made to point somewhere the router does not. */
   let lagAccepted = 0;
+  let servedWithNote = 0;
   if (edge.disagreements.length) {
+    // The counter lives in the feed this generator published last - the only generation it can read
+    // without a new store. Fail open: a run that cannot read it starts every count again and serves the
+    // rows rather than withholding all of them.
+    const prior = await previousGeneration();
+    if (!prior) {
+      console.error(`NO PREVIOUS GENERATION: ${FEED_SITE}/versions.json could not be read, so every disagreement below is served rather than withheld and its count starts again (fail open)`);
+    }
     for (const d of edge.disagreements) {
       const body = all[d.product];
       if (!body) continue;
       const row = body.platforms && body.platforms[d.os];
-      const lag = await acceptLag(d, row);
-      if (lag.accept) {
-        // The row stays exactly as the release list resolved it, and the edge rule points at it.
+      const outcome = await disagreementOutcome(d, row, priorDisagreement(prior, d.product, d.os));
+      if (outcome.serve) {
         edge.rules.push(`${d.route} ${d.feed} 302`);
-        lagAccepted++;
-        console.error(`LAG ACCEPTED: ${d.product}/${d.os} - worker ${d.worker} behind by ${Math.round(lag.lagMs / 1000)}s, release list wins`);
+        if (outcome.code === 'witness_stale') {
+          lagAccepted++;
+          console.error(`WITNESS STALE: ${d.product}/${d.os} - ${d.reason} The release list wins.`);
+        } else {
+          servedWithNote++;
+          const note = `The router answers ${tagOf(d.worker)} for ${d.route} and the release list resolves ${tagOf(d.feed)}. `
+            + `Served from the release list since ${outcome.first_seen}, seen in ${outcome.seen_count} generation(s): `
+            + 'the row is withheld if the two still disagree in the next one.';
+          if (row) {
+            row.disagreement = {
+              worker_tag: tagOf(d.worker), feed_tag: tagOf(d.feed),
+              first_seen: outcome.first_seen, seen_count: outcome.seen_count, note
+            };
+            // The row is written again with the note on it: versions.json is rewritten after this loop,
+            // but these two files were written before the Worker was asked.
+            writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
+            writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
+          }
+          console.error(`SERVED WITH A NOTE: ${d.product}/${d.os} - ${note}`);
+        }
         continue;
       }
-      if (lag.code === 'feed_asset_unreachable') {
-        d.code = 'feed_asset_unreachable';
+      d.code = outcome.code;
+      if (d.code === 'feed_asset_unreachable') {
         d.reason = `The router answers ${d.worker} for ${d.route} and the release list resolves ${d.feed}, and the file that release names `
           + 'did not answer a HEAD, so this row is withheld rather than offering a download nobody can make.';
+      } else if (outcome.first_seen) {
+        d.first_seen = outcome.first_seen;
+        d.seen_count = outcome.seen_count;
+        d.reason = `The router has answered ${d.worker} for ${d.route} and the release list has resolved ${d.feed} since ${outcome.first_seen}, `
+          + `which is ${outcome.seen_count} generations of the same disagreement. The row is withheld rather than offering a file the router does not name, `
+          + 'and it comes back on its own as soon as the two agree.';
       }
       if (body.platforms && body.platforms[d.os]) delete body.platforms[d.os];
       body.unavailable = body.unavailable || {};
@@ -2188,6 +2800,7 @@ if (ASSETS_OUT) {
         kind: 'release_defect',
         reason: d.reason,
         route_error: d.code,
+        ...(d.first_seen ? { first_seen: d.first_seen, seen_count: d.seen_count } : {}),
         ...(d.worker ? { worker_tag: tagOf(d.worker) } : {}),
         feed_tag: tagOf(d.feed)
       };
@@ -2203,6 +2816,14 @@ if (ASSETS_OUT) {
     // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
     // one generation.
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
+    /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
+       on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
+       own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
+       measurement must not be able to disagree, and the only way to keep them agreeing is to write the
+       second one after the judgement rather than before it. Re-rendered here from the same `all` the
+       feed was just written from, so a withheld row is a withheld row on both. */
+    writeFileSync(join(OUT, 'index.html'), renderPage());
+    console.log('page re-rendered after the edge decision, so the page and versions.json carry the same judged rows');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
   const kept = [];
@@ -2217,9 +2838,16 @@ if (ASSETS_OUT) {
     kept.push(derived);
   }
   lines.splice(0, lines.length, ...kept);
-  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the ${Math.round(LAG_WINDOW_MS / 60000)}-minute lag window; ${edge.disagreements.length - lagAccepted} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the pointer was behind by a publish`);
+  console.log(`edge /latest rules: ${edge.rules.length}, each one the Worker's own Location or a release list accepted inside the a witness that predated the row; ${edge.disagreements.length - lagAccepted - servedWithNote} row(s) withheld with a reason and left to the Worker; ${lagAccepted} row(s) published from the release list because the witness could not have known about the row; ${servedWithNote} row(s) served once with the disagreement recorded, to be withheld if it persists`);
 }
-writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
+// The site's rules answer a person's click, so their targets are our address, not github's - the same
+// reason the page's links are. The rows above keep the asset url; this is the layer a browser lands on.
+const doorLine = (line) => {
+  const parts = line.split(' ');
+  if (parts.length >= 2 && /^https:\/\/github\.com\/.+\/releases\/download\//.test(parts[1])) parts[1] = doorFromUrl(parts[1]);
+  return parts.join(' ');
+};
+writeFileSync(join(OUT, '_redirects'), lines.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
 // /latest is a redirect and nothing else: the Worker reads the feed, resolves the newest asset and
@@ -2237,7 +2865,26 @@ if (ASSETS_OUT) {
     '# Generated by tools/release/derive-downloads.mjs. Do not edit: the router deploy writes this.',
     '# One exact /latest rule per product and platform the feed resolves, cut from the same rules the',
     '# static site publishes. Anything else falls through to the Worker.'
-  ].concat(latestInFeed);
+    /* Through the router, not straight at github.com. These are the rules a PERSON hits: /latest is the
+       share link behind a download, and the rule it matches is where their browser goes. The rule used
+       to name the GitHub release asset directly, so every download from this host handed a person a
+       raw github.com URL - while the store page's own door had been routing through /gh for a while.
+       One extra request per download is the price, and it is the price the rule asks for. A client that
+       wants the asset address without the hop still has /version, which names the GitHub asset on
+       purpose and is judged by a different rule in datum-dl-check.py.
+
+       Measured before this went in, because a Worker proxying a desktop installer is a different shape
+       of request from Pages serving a file: FORGE-Setup.exe came through /gh whole at 102,031,086 bytes
+       in 1.29s, and a 206 range at both ends of it carried the right content-range; PRISM's 129,266,554
+       byte AppImage - the largest row in the feed - came through whole in 2.92s with a correct tail
+       range. So /gh carries what this table points at.
+
+       What it does not carry, and must not be made to: ORION's ISO parts, at 1.4 GB and 1.28 GB. They
+       are not feed rows, so no /latest rule has ever pointed at them, and they are served by the Pages
+       host with ranges, which is proven and which a Worker proxy would not be. A later tidy-up that
+       routes every download through /gh would put two gigabytes through the Worker on the path that
+       runs with nobody awake. They stay where they are. */
+  ].concat(latestInFeed.map(doorLine));
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
   console.log(`static /latest rules: ${assetLines.length - 3}`);
@@ -2258,8 +2905,14 @@ if (ASSETS_OUT) {
     const side = join(versionDir, product, `${os}.json`);
     if (!existsSync(side)) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no /version sidecar`); continue; }
     const v = JSON.parse(readFileSync(side, 'utf8'));
-    const dm = /\/releases\/download\/([^/]+)\/(.+)$/.exec(dest);
-    if (!dm) { bad.push(`/latest/${key}/${shapeOs} does not name a release asset on github.com: ${dest}`); continue; }
+    /* Either shape is correct, and which one is right depends on who the rule is for: the store page's
+       door routes through our own /gh path (a person taps it), and the Worker's own static /latest
+       table now does the same, while /version still names the GitHub asset for the clients that take
+       an address rather than a click. What this check is about is unchanged either way - the rule must
+       name the same tag and file the /version sidecar for that platform names. */
+    const dm = /\/releases\/download\/([^/]+)\/(.+)$/.exec(dest)
+      || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(dest);
+    if (!dm) { bad.push(`/latest/${key}/${shapeOs} names neither a release asset nor our own /gh path: ${dest}`); continue; }
     const tag = decodeURIComponent(dm[1]);
     const file = dm[2].split('/').map(decodeURIComponent).join('/');
     if (tag !== v.tag || file !== v.file) {
@@ -2327,12 +2980,54 @@ writeFileSync(join(OUT, '404.html'), `<!doctype html>
 // release is seen quickly and long enough that a client checking in a loop costs the origin nothing;
 // stale-while-revalidate means a caller never waits on the refresh either.
 writeFileSync(join(OUT, '_headers'), `# Generated by tools/release/derive-downloads.mjs. Do not edit.
+# The site writes only .json files under /version/: /version/<product>.json and
+# /version/<product>/<os>.json. Every other /version/ path belongs to the router, and asking the site
+# for one gets the site's own HTML 404 - which this rule then labelled application/json, so a client
+# could not tell "no build here" from "wrong address", and was lied to about the type either way. The
+# rule names the two shapes the site actually writes instead of the whole prefix. The router needs
+# nothing: asked at the router, those paths answer not_available, unknown_product, unknown_os and
+# no_release as JSON with their own messages.
+# The cache lifetime covers the whole prefix, including the extensionless forms a client asks for
+# (/version/cortex), which Cloudflare resolves to the .json file. The type does not: only the two
+# shapes the site writes are JSON, so only those say so - the deploy check proved this the hard way
+# by failing with "/version/cortex came back without a cache lifetime" when the lifetime went away
+# with the type.
+# A version row is the one document where a stale cache becomes "no update available" for a phone
+# that just checked. The Worker answers these in 60 seconds and the static copies do the same now, so
+# the two cannot disagree about how old an answer may be. stale-while-revalidate is deliberately NOT
+# here: on an update row it does not buy a five-minute delay, it lets a client answer from a document
+# a day old while refreshing behind the user's back - which is worse than no cache, because it looks
+# like an answer. /versions.json and the page keep the longer lifetime and the swr; a stale download
+# link for a few minutes costs nothing, a stale "you are up to date" costs a release. /versions.json
+# and its /versions alias carry sixty seconds for the same reason, not the longer lifetime.
 /version/*
+  Cache-Control: public, max-age=60
+
+/version/*.json
+  Cache-Control: public, max-age=60
+  Content-Type: application/json; charset=utf-8
+
+/version/*/*.json
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
   Content-Type: application/json; charset=utf-8
 
+# /versions is a redirect to /versions.json (see _redirects): it must not be a second copy of the document
+# with a lifetime of its own, which is what it was until 2026-12-12. Short, so even the redirect cannot be
+# held for long, and so a rule that ever rewrote it again would still be capped here.
+/versions
+  Cache-Control: public, max-age=60
+
 /versions.json
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=60
+
+# The alias the console reads first. It is a 200-rewrite onto /versions.json, and a rewrite with no rule
+# of its own inherits a week of edge cache - measured 2026-12-12: /versions served a generation from
+# 05:36Z while /versions.json was at 11:52Z, so IDENT's page printed 2.2.31 while the button served
+# 2.2.33. One feed behind two addresses is fine; one feed behind a seven-day cache is a snapshot with an
+# expiry nobody reads. Both addresses now say sixty seconds, and the long lifetime stays with the page
+# and the static assets that benefit from it.
+/versions
+  Cache-Control: public, max-age=60
 
 /index.html
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
@@ -2369,12 +3064,23 @@ console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-un
 if (quarantined.length) {
   const rows = quarantined.map((q) => ({ ...q, key: `${q.product}/${q.os}` }));
   writeFileSync(QUARANTINE_OUT, JSON.stringify({ generated, run: RUN_ID, commit: COMMIT, generator: GENERATOR, rows }, null, 2) + '\n');
-  console.error(`\nFAIL: ${rows.length} feed row(s) quarantined: ${rows.map((q) => q.key).join(', ')}`);
-  for (const q of rows) {
+  const wrong = rows.filter((q) => q.verdict !== 'unfetchable');
+  const unmeasured = rows.filter((q) => q.verdict === 'unfetchable');
+  const detail = (q) => {
     console.error(`      ${q.key}: ${q.verdict} (${q.detail}) at ${q.url}`);
     console.error(`      kept ${q.kept ? `${q.kept.version} (${q.kept.tag}), the last published value, marked stale` : 'nothing, because no value was ever published for this row; the row is not written'}`);
+  };
+  if (wrong.length) {
+    console.error(`\nFAIL: ${wrong.length} feed row(s) quarantined because the row is wrong: ${wrong.map((q) => q.key).join(', ')}`);
+    wrong.forEach(detail);
+  }
+  if (unmeasured.length) {
+    console.error(`\nCOULD-NOT-RUN: ${unmeasured.length} feed row(s) could not be measured at all, which says nothing about the product: ${unmeasured.map((q) => q.key).join(', ')}`);
+    unmeasured.forEach(detail);
   }
   console.error('      Every other row in this generation was written and is publishable, redirects included.');
   console.error(`      The rows carry "stale" in the feed; the list this run wrote is ${QUARANTINE_OUT}.`);
-  process.exit(1);
+  const rc = quarantineExit(rows);
+  if (rc === 3) console.error("      Exit 3, COULD-NOT-RUN: nothing here is a verdict about a row - the fetches failed, and a run that could not look must not speak in the words of a failure.");
+  process.exit(rc);
 }

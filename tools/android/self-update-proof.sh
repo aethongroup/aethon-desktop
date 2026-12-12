@@ -152,15 +152,54 @@ serve() {
 # three times first because the first dump after a window change often lands on a half-drawn frame.
 dump_ui() {
   local i
+  # The display has to be awake and the keyguard gone before uiautomator can hand out a root: a sleeping
+  # display answers "ERROR: null root node returned by UiTestAutomationBridge" while the app underneath is
+  # alive, focused and drawn - which is exactly the evidence run 48947356588 produced. The ORION gate sends
+  # KEYCODE_WAKEUP before each of its dumps for the same reason; this proof did not, and it is the cheapest
+  # of the four candidate causes to rule out. Neither command can hurt a device that is already awake.
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
   for i in 1 2 3; do
     adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    # uiautomator's own words are kept, not discarded. A dump that never lands has a reason - "could not
+    # get idle state" is an app that never stops drawing, "ERROR: could not get root node" is a window with
+    # no accessibility root - and swallowing it left run 48947356588 able to say only that the harness could
+    # not see the screen, with no way to tell a product that never painted from a harness that never asked.
+    adb shell uiautomator dump /sdcard/ui.xml > "$EV/uiautomator-$i.log" 2>&1 || true
     rm -f /tmp/ui.xml
     adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
     if [ -s /tmp/ui.xml ] && grep -q '<hierarchy' /tmp/ui.xml 2>/dev/null; then return 0; fi
     sleep 1
   done
-  harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped"
+  # What the guest thought was on screen when the harness could not read it. A dump that fails while the
+  # app holds focus is a harness or renderer problem; a dump that fails while something else holds focus
+  # says the app never came up, which is a product fact and would otherwise be reported as the harness's.
+  {
+    echo "uiautomator, all three attempts:"
+    cat "$EV"/uiautomator-*.log 2>/dev/null | sed 's/^/  /'
+    echo "mCurrentFocus:      $(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r')"
+    echo "topResumedActivity: $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 'topResumedActivity' | tr -d '\r')"
+    echo "pid of ${PKG:-the package}: $(adb shell pidof "${PKG:-}" 2>/dev/null | tr -d '\r')"
+    # Whether the app has a window at all, which is a different question from which window has focus.
+    # "No window" is an activity that never came up; "a window that is not focused" is usually the
+    # harness reading before the activity resumed, and the two have different owners.
+    WIN=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
+    echo "windows the app owns: $(printf '%s' "$WIN" | grep -c "Window{[^}]*${PKG:-nomatch}" || true)"
+    printf '%s' "$WIN" | grep "Window{[^}]*${PKG:-nomatch}" | head -6 | sed 's/^/  /'
+    echo "mFocusedApp:        $(adb shell dumpsys window 2>/dev/null | grep -m1 'mFocusedApp' | tr -d '\r')"
+    # The two states that make a null root a harness fact rather than a product one, recorded where the
+    # failure is: a sleeping display, a keyguard in front, and a second UiAutomation client holding the
+    # connection uiautomator needs. Without these three lines the next reader is back to guessing which of
+    # them it was, which is what this file's own evidence block exists to prevent.
+    echo "power:              $(adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness=|Display Power' | tr -d '\r' | tr '\n' ' ')"
+    echo "keyguard:           $(adb shell dumpsys window 2>/dev/null | grep -iE 'mKeyguardShowing|mShowingLockscreen|KeyguardController' | head -3 | tr -d '\r' | tr '\n' ' ')"
+    echo "accessibility:      $(adb shell dumpsys accessibility 2>/dev/null | grep -iE 'UiAutomation|active connection|Bound services' | head -4 | tr -d '\r' | tr '\n' ' ')"
+    echo "resumed activities:"
+    adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m3 'ResumedActivity' | sed 's/^/  /' 
+    echo "the app's last log lines:"
+    adb logcat -d -t 80 2>/dev/null | grep -iE "${PKG:-nomatch}|chromium|AndroidRuntime" | tail -20 | sed 's/^/  /'
+  } > "$EV/ui-dump-failure.txt" 2>&1 || true
+  harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped (ev/ui-dump-failure.txt has uiautomator's own words, what held focus, and the app's last log lines)"
 }
 
 # Taps the first node whose text or content-desc matches one of the labels, case-insensitively.
@@ -253,6 +292,14 @@ installed_vname() {
 #    before the feed is up records "nothing new" and never asks again in this pass.
 SERVEDIR=$(mktemp -d)
 cp "$FEED_JSON" "$SERVEDIR/version.json"
+# A product's updater asks its own route, not /version.json: CORTEX asks
+# <base>/version/cortex/android, so a document served only at the root is a feed the app never reads -
+# and an app that reads nothing reports "offline", which looks like the app's fault rather than the
+# harness's. FEED_PATH names that route; the document is served at both, so no existing caller changes.
+if [ -n "${FEED_PATH:-}" ]; then
+  mkdir -p "$SERVEDIR/$(dirname "$FEED_PATH")"
+  cp "$FEED_JSON" "$SERVEDIR/$FEED_PATH"
+fi
 cp "$UPDATE_APK" "$SERVEDIR/$(basename "$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['apk'])" "$FEED_JSON")")"
 if validate_feed; then pass "feed-is-one-the-app-can-read" "served from $SERVEDIR"; else fail "feed-is-one-the-app-can-read" "see the four rules above; a feed the app ignores looks like 'no update'"; finish; fi
 if serve "$SERVEDIR"; then pass "feed-served" "http://10.0.2.2:$FEED_PORT/version.json"; else couldnot "feed-served" "the local http server never answered on port $FEED_PORT"; finish; fi

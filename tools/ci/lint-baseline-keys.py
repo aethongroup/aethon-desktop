@@ -82,6 +82,18 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 # question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
 # field in this file has been checked against the reader that matches on it.
 BASELINES = {
+    'build-checkout-refs-baseline.json': dict(
+        parts=[('count', 'moving_ref_build_checkouts')],
+        note='one count: build checkouts that take a ref that moves. It is a count and not a key on purpose - the '
+             'identity of each site is its file and line, which move every time a file above them changes, and a '
+             'key that moved would read as a new defect every day. The lint prints the count and fails on growth.'),
+    'release-create-baseline.json': dict(
+        parts=[('count', 'ask_then_create')],
+        note='one count: create sites that are not idempotent. Same reason as the checkout baseline - a line-number '
+             'key would move under every edit above it, so the count is the record and growth is the failure.'),
+    'workflow-reader-exceptions.json': dict(
+        parts=[('records', 'exceptions')],
+        note='key is the reader file plus the workflow family it does not cover, with the reason beside it'),
     'defaulted-inputs-exceptions.json': dict(
         parts=[('records', 'entries')],
         note='key is the file plus the variable name'),

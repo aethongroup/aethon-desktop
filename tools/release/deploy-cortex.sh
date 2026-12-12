@@ -49,6 +49,32 @@ echo "== 2/8 the routes file decides whether a handler ever runs"
 # catch-all: a missing file answered the 404 page in text/html while the contract said JSON.
 node "$SITE/tools/gen-routes.mjs" --check || fail "public/_routes.json does not match the tree; run node $SITE/tools/gen-routes.mjs and commit it"
 
+echo "== 2b/8 stamp when this build was generated"
+# Written here, after assert-cortex-stamp.sh has derived the id from the tree, and not before: the id IS a hash
+# of these bytes, so a file added to public/ earlier changes the id the page must carry and the guard above
+# refuses the deploy. That is what happened on run 48963761256 - the stamp step in the workflow wrote build.json
+# first and the deploy stopped with "the page says vaf4d888, the bytes derive v44c7840".
+STAMP_COMMIT="${GITHUB_SHA:-$(git -C "$(dirname "$0")/../.." rev-parse HEAD 2>/dev/null || echo '')}"
+if [ -z "$STAMP_COMMIT" ]; then
+  fail "no commit to stamp: GITHUB_SHA is empty and git could not be read here, so build.json would say unknown and no guard could compare this deploy"
+fi
+STAMP_COMMIT="$STAMP_COMMIT" python3 - "$OUT/build.json" <<'PYSTAMP'
+import json, os, sys
+from datetime import datetime, timezone
+now = datetime.now(timezone.utc)
+d = {'product': 'cortex', 'commit': os.environ['STAMP_COMMIT'],
+     'generated': now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)}
+open(sys.argv[1], 'w').write(json.dumps(d, indent=2) + '\n')
+print('   build.json:', json.dumps(d))
+PYSTAMP
+
+# Refuse to publish a build older than the one the site is already serving. Here, and not in the workflow,
+# because this is where the stamp exists: the workflow has no build.json to compare until the script writes
+# it, and a guard that runs before its own input exists can only refuse. The comparison is against the live
+# site's own build.json, which now carries a real commit and a real stamp.
+node "$(dirname "$0")/refuse-backwards-deploy.mjs" "$OUT" --live "$BASE/build.json" \
+  || fail "the deploy guard refused this build - its own sentence is above, and nothing was deployed"
+
 echo "== 3/8 deploy the static build with its Functions"
 ( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
 
@@ -84,7 +110,16 @@ while :; do
   [ -n "$HOSTW" ] || HOSTW=none
   [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && break
   tries=$((tries + 1))
-  [ "$tries" -lt 12 ] || fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+  if [ "$tries" -ge 12 ]; then
+    # Two different facts used to leave here as one failure. "unreadable" means the host never answered, so
+    # nobody knows what it serves and a reader should look again; anything else means it answered and the
+    # answer was another build, which is a deploy that landed wrong. Exit 3 and exit 1 say which.
+    if [ "$HOSTV" = "unreadable" ]; then
+      echo "cannot compare: after $((tries * 5))s the host never answered $BASE/version.json, so what it serves is unknown (sw.js said $HOSTW)"
+      exit 3
+    fi
+    fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+  fi
   echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW (attempt $tries of 12)"
   sleep 5
 done

@@ -191,7 +191,9 @@ if (flag('self-test')) {
     if (!ok) bad++;
   }
   if (bad) { console.log('FAIL: the comparator does not judge these the way it must'); process.exit(1); }
-  console.log('PASS: the comparator tells agreement, a lagging door, a missing route and a hidden product apart');
+  // The count, in the shape tools/ci/lint-fixture-coverage.py reads: a suite that prints its result without
+  // saying how many cases it ran is a suite the record counts as having none.
+  console.log('door-reconcile self-test: ' + cases.length + ' of ' + cases.length + ' cases behave - the comparator tells agreement, a lagging door, a missing route and a hidden product apart');
   process.exit(0);
 }
 

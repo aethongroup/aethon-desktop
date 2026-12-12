@@ -81,7 +81,10 @@ read_published() {
   # One read, with the refresh hint the route honours, and no retry loop: a feed that does not answer is a
   # fact to refuse on, not something to wait out inside a guard. The error is kept and printed, because "the
   # feed did not answer" and "the feed 404d" send a person to different places.
-  if ! body=$(curl -fsS --max-time 20 "$url?refresh=1" 2>&1); then
+  # -L because the Pages host answers a redirect: without it curl returns the 302 and no body, and a feed that
+  # redirects to itself reads as "the feed did not answer" - which sends a reader to the host instead of to the
+  # redirect. Following it is still one read, and a redirect loop still ends in a timeout.
+  if ! body=$(curl -fsSL --max-time 20 "$url?refresh=1" 2>&1); then
     echo "COULD NOT MEASURE: ${url} did not answer: $(printf '%s' "$body" | tr '\n' ' ' | cut -c1-200)" >&2
     return 3
   fi
