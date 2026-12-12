@@ -1509,6 +1509,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "It is not possible to observe the day.",
+   "candidate": "Güncellemələrə baxmaq mümkün deyil.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"It is not possible to observe the day.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "be": {
@@ -1923,6 +1932,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "I can't look at the publication.",
+   "candidate": "Не магу паглядзець на апублікаванне.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can't look at the publication.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "bg": {
@@ -9880,6 +9898,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "I can’t wait for the day.",
+   "candidate": "نمی توانم به دنبال روز رسانی باشم.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can’t wait for the day.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "fi": {
@@ -11753,6 +11780,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "How to Drink a Beer",
+   "candidate": "13) Cumann Uaimheadóireachta na hÉireann",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"How to Drink a Beer\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "gl": {
@@ -16691,6 +16727,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "I can’t check the news.",
+   "candidate": "Չեմ կարող ստուգել նորություններ.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"I can’t check the news.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "id": {
@@ -20245,6 +20290,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "Then they gave us the",
+   "candidate": "Ауызша қарым-қатынас дағдысы",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Then they gave us the\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "km": {
@@ -20740,6 +20794,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "No repairs can be found.",
+   "candidate": "មិនអាចរកឃើញការធ្វើឱ្យប្រសើរឡើងវិញ។",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"No repairs can be found.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "kn": {
@@ -30188,6 +30251,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "The house was completely empty.",
+   "candidate": "तर अहिले त्यो घर पूरै खाली छ ।",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"The house was completely empty.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "nl": {
@@ -33222,6 +33294,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "Do not be prepared for apps.",
+   "candidate": "د اپلوزونو په اړه چمتو نه شي.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"Do not be prepared for apps.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "pt": {
@@ -45793,6 +45874,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "O’Z O’Z O’Z O’Z O’Z O’Z O’Z O’Z",
+   "candidate": "O‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z o‘z.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"O’Z O’Z O’Z O’Z O’Z O’Z O’Z O’Z\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "vi": {
@@ -46729,6 +46819,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "You may not be able to install a review.",
+   "candidate": "Ngaba awukwazi ukuyifaka ukuhlaziywa.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You may not be able to install a review.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  },
  "yi": {
@@ -49129,6 +49228,15 @@
    "source": "fallback",
    "reason": "the worker produced no value after three attempts (model_error)",
    "at": "2026-12-10"
+  },
+  "Could not check for updates.": {
+   "at": "2026-12-12",
+   "back_translation": "You can't review the review.",
+   "candidate": "Ngaba awukwazi ukubuyekeza ukuhlaziywa.",
+   "model": "m2m100",
+   "reason": "the route's answer for this string read back as something else, so the cell reads English until a proven translation exists: \"You can't review the review.\"",
+   "route": "roundtrip-drift",
+   "source": "fallback"
   }
  }
 }
