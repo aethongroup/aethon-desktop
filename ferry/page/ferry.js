@@ -478,8 +478,13 @@
       var f = null;
       try { f = JSON.parse(a); } catch (e) { f = null; }
       upd.info = f;
-      var mine = (state.info && state.info.version) || '';
-      if (f && f.version && String(f.version) !== String(mine).replace(/^v/, '')) upd.state = 'new';
+      // Only an ordered version can answer "is this newer". The router has published hash versions
+      // before, and a hash compared to a hash is a coin toss - so an offer is made only when both
+      // sides parse as versions and the far side is strictly greater. Saying "up to date" when the
+      // comparison cannot be made is the safe wrong answer; offering a build that is not newer is not.
+      var mine = semver((state.info && state.info.version) || '');
+      var theirs = f ? semver(f.version) : null;
+      if (mine && theirs && compareSemver(theirs, mine) > 0) upd.state = 'new';
       else upd.state = 'none';
     } else if (kind === 'nofeed') {
       upd.state = 'nofeed';
@@ -510,6 +515,29 @@
     openSettingsSheet();
   }
 
+  /* 0.1.7 -> [0,1,7]; anything else (a content hash, a tag) -> null */
+  function semver(v) {
+    var m = String(v || '').trim().replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+    return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+  }
+
+  function compareSemver(a, b) {
+    for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1; }
+    return 0;
+  }
+
+  /* The version row carries both: the ordered number a person can compare, and the build id the
+   * bytes answer to. */
+  function versionText() {
+    var v = (state.info && state.info.version) || '—';
+    var build = '';
+    try {
+      var meta = document.querySelector('meta[name="build"]');
+      if (meta) build = meta.getAttribute('content') || '';
+    } catch (e) {}
+    return 'FERRY ' + v + (build ? ' · ' + build : '');
+  }
+
   function openSettingsSheet() {
     $('sheetTitle').textContent = T('setTitle');
     var body = $('sheetBody');
@@ -529,7 +557,7 @@
     }));
     wrap.appendChild(settingsRow(T('setBackup'), '', function () { openBackupSheet(); }));
     wrap.appendChild(settingsRow(T('setUpd'), updLabel(), function () { openUpdate(); }));
-    wrap.appendChild(settingsRow(T('setVersion'), 'FERRY ' + ((state.info && state.info.version) || '—'), null));
+    wrap.appendChild(settingsRow(T('setVersion'), versionText(), null));
     body.appendChild(wrap);
     state.settingsOpen = true;
     openSheet();

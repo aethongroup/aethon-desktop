@@ -22,7 +22,17 @@ KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.ferry-ks-pass}
 [ -f "$AJ" ] || { echo "FAIL: no android-34 platform at $AJ"; exit 1; }
 
 # The version is the product's content hash, not a number somebody remembered to bump.
+# A version answers "is this newer" and only an ordered number can. A content hash answers "is this
+# the same bytes" and stays as the build id: it is still the page's stamp, still in the file name and
+# still what the app shows beside the version. Two jobs, two fields - a hash used as a version sorts
+# "a" above "3" and tells a person they are up to date when they are not.
+if [ -z "${VN:-}" ] && [ -f ../VERSION-ORDER ]; then VN=$(tr -d ' \n\r' < ../VERSION-ORDER); fi
 VN=${VN:-$(cat ../VERSION | sed 's/^v//')}
+# versionCode is the same number in a form the installer compares: 0.1.7 -> 1007, so an update can
+# never install over a newer build because a date was mistaken for an order
+if [ -z "${VC:-}" ] && [ -f ../VERSION-ORDER ]; then
+  VC=$(awk -F. '{printf "%d%03d%03d", $1, $2, $3}' ../VERSION-ORDER)
+fi
 VC=${VC:-$(date +%y%m%d)}
 # the version is the content id (a hash), so the shape is hex or dotted digits, never empty
 case "$VN" in ''|*[!0-9A-Za-z.]*) echo "FAIL: VN='$VN' is not a version id"; exit 1;; esac
