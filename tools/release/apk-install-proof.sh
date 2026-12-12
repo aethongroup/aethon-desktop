@@ -90,7 +90,17 @@ proof() {
     sleep 1; waited=$((waited + 1))
   done
   echo "foreground after ${waited}s (settle floor ${SETTLE}s): $focus"
-  echo "$focus" | grep -q "$pkg" || fail "$pkg started but is not the window on screen - the app is not what the person sees"
+  if ! echo "$focus" | grep -q "$pkg"; then
+    # A launcher in focus after the wait has two very different causes, and on 48959088436 the log could not
+    # tell them apart: the app dying on launch, or the window never being brought forward. Both leave the
+    # launcher focused and both read the same. So the failure carries what separates them - whether the
+    # process is alive, what the activity manager says is resumed, and the app's own lines in logcat.
+    echo "  process: $($ADB shell pidof "$pkg" 2>/dev/null | tr -d '\r' | head -1)"
+    echo "  resumed: $($ADB shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2 | tr '\n' ' ')"
+    echo "  logcat, the app and anything that crashed (last 40):"
+    $ADB logcat -d -v brief 2>/dev/null | grep -iE 'AndroidRuntime|FATAL EXCEPTION|$pkg|ActivityManager' | tail -40 | sed 's/^/    /'
+    fail "$pkg started but is not the window on screen - the app is not what the person sees"
+  fi
 
   # A pass carries what it measured. Six months from now the question will be which build was proven
   # where, and "ok" answers none of it.
@@ -208,6 +218,28 @@ esac'
            am) echo "Status: timeout" ;;
          esac ;;
 esac'
+  # A failure that says nothing about why is the failure this run could not read. The launcher case is run
+  # again with an adb that answers the diagnostics, and the log has to carry the process, the resumed activity
+  # and the logcat section - otherwise the next red run is exactly as unreadable as 48959088436 was.
+  run "starts but never comes to the front, and the failure carries its reason" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) echo "12-12 09:49:24.000 E AndroidRuntime: FATAL EXCEPTION: main"; echo "12-12 09:49:24.001 E AndroidRuntime: Process: app.sentrix, PID: 4242" ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) echo "4242" ;;
+           dumpsys) case "$3" in
+                      activity) echo "    topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher}" ;;
+                      *) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  total=$((total+1))
+  if grep -q 'process: 4242' "$dir/out" && grep -q 'logcat' "$dir/out" && grep -q 'FATAL EXCEPTION' "$dir/out"; then
+    ok=$((ok+1)); echo "PASS self-test: the failure names the process, the resumed activity and the crash"
+  else
+    echo "FAIL self-test: the failure printed no diagnostics"; sed -n '1,12p' "$dir/out"
+  fi
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
