@@ -8224,6 +8224,25 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+/* Phone-width controls, smaller by his word ("the buttons are big and not nice", 2026-12-12). Height,
+   padding and label size move together so the proportions stay the same; colours, shapes and the cut
+   corner are untouched. Measured at 390 wide before this: transport 36px tall with a 12px label, icon
+   tools 40x40, timeline head 40, tab strip 36, panel 36. Against a letterboxed 9:16 preview that read
+   as furniture rather than as controls. */
+@media(max-width:560px){
+  #transport{gap:4px}
+  #transport button{min-height:30px;padding:4px 7px;font-size:11px}
+  #transport button:first-child{font-size:13px}
+  #tlHeadBtns{gap:3px}
+  /* The icon tools are squares. The two text tools keep their own width, so "+ Track" and "T Text" stay
+     whole words instead of being cut to their first letters by a square's fixed width. */
+  #tlHeadBtns button:not(#addTrack):not(#addText){width:34px;min-width:34px;height:34px;min-height:34px;padding:0;font-size:11px}
+  #tlHeadBtns #addTrack,#tlHeadBtns #addText{width:auto;min-width:0;height:34px;min-height:34px;padding:4px 8px;font-size:11px}
+  #tlHead button{min-height:30px;padding:3px 7px;font-size:11px}
+  #tabs button{min-height:30px;padding:4px 4px;font-size:11px}
+  #tabBody button{min-height:30px;padding:4px 7px;font-size:11px}
+  #tabBody select,#tabBody input{min-height:30px;font-size:11px}
+}
 </style>
 <script>
 /* ---------- Shell dialogs, in the web layer ----------
