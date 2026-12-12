@@ -17,8 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'versionName this release must carry, e.g. 0.8.42'
-        required: true
+        description: 'versionName this release must carry, e.g. 0.8.42. Empty means read ferry/VERSION-ORDER, so the release bumps the version instead of a person typing it.'
+        required: false
+        default: ''
         type: string
       version_code:
         description: 'versionCode it must carry, e.g. 55'
@@ -50,7 +51,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: ferry-android-release-${{ inputs.version }}
+  group: ferry-android-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   release:
@@ -72,6 +73,27 @@ jobs:
           # a stored token is used only when the dispatch names another repository.
           token: ${{ inputs.repository == github.repository && secrets.GITHUB_TOKEN || secrets[inputs.token_secret] }}
           path: ferry-src
+
+      - name: The version this release publishes under
+        # A person no longer types FERRY's version: the release reads ferry/VERSION-ORDER, so the
+        # number only goes up and the tag it publishes under carries that number rather than a hash.
+        # Passing a version still works and is still checked against the file.
+        shell: bash
+        run: |
+          set -euo pipefail
+          GIVEN="${{ inputs.version }}"
+          FILE=ferry-src/ferry/VERSION-ORDER
+          test -f "$FILE" || { echo "FAIL: $FILE is not in the tree this release builds, so the version is not ordered"; exit 1; }
+          FROM_FILE=$(tr -d ' \n\r' < "$FILE")
+          if [ -n "$GIVEN" ] && [ "$GIVEN" != "$FROM_FILE" ]; then
+            echo "FAIL: this dispatch says $GIVEN but $FILE says $FROM_FILE. The file is the order; bump it in the same change as the build."
+            exit 1
+          fi
+          OUT=$(node here/tools/release/resolve-version.mjs --product ferry --family ferry-android --file "$FILE")
+          echo "$OUT"
+          echo "VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')" >> "$GITHUB_ENV"
+          echo "TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')" >> "$GITHUB_ENV"
 
       - name: Say which tree this is, before anything else
         shell: bash
@@ -146,9 +168,9 @@ jobs:
           printf '%s' "$KS_PASS" > "$RUNNER_TEMP/.ferry-ks-pass"
           chmod 600 "$RUNNER_TEMP/.ferry-ks-pass"
           cd ferry-src/ferry/android
-          KS="$RUNNER_TEMP/ferry-release.jks" KS_PASS_FILE="$RUNNER_TEMP/.ferry-ks-pass" OUT="FERRY-${{ inputs.version }}.apk" bash ./build.sh
-          ls -l "FERRY-${{ inputs.version }}.apk"
-          echo "APK=$PWD/FERRY-${{ inputs.version }}.apk" >> "$GITHUB_ENV"
+          KS="$RUNNER_TEMP/ferry-release.jks" KS_PASS_FILE="$RUNNER_TEMP/.ferry-ks-pass" OUT="FERRY-$VERSION.apk" bash ./build.sh
+          ls -l "FERRY-$VERSION.apk"
+          echo "APK=$PWD/FERRY-$VERSION.apk" >> "$GITHUB_ENV"
 
       - name: Audit the artefact before anything is published
         shell: bash
@@ -165,11 +187,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG="ferry-android-v${{ inputs.version }}"
+          TAG="${TAG:-ferry-android-v$VERSION}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
           gh release create "$TAG" "$APK" "$APK.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "FERRY Android ${{ inputs.version }}" \
+            --title "FERRY Android $VERSION" \
             --notes "Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
           echo "published $TAG"
 

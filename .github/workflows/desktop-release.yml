@@ -115,6 +115,11 @@ on:
       allow_missing: { required: false, type: string, default: '' }
       mac_unrun_note: { required: false, type: string, default: '' }
       others_phrase: { required: false, type: string, default: '' }
+      # A product that declares an ordered version publishes under it and nobody types it. Empty
+      # means this product does not: its tag and version are exactly what its caller passed, which
+      # is what keeps every existing product's tags byte-identical.
+      version_order_file: { required: false, type: string, default: '' }
+      version_order_family: { required: false, type: string, default: '' }
 
 permissions:
   contents: write
@@ -139,6 +144,8 @@ env:
   ALLOW_MISSING: ${{ inputs.allow_missing }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
   OTHERS_PHRASE: ${{ inputs.others_phrase }}
+  VERSION_ORDER_FILE: ${{ inputs.version_order_file }}
+  VERSION_ORDER_FAMILY: ${{ inputs.version_order_family }}
 
 jobs:
   linux:
@@ -147,6 +154,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: The version this release publishes under
+        # One code path for every product: a product that declares VERSION-ORDER publishes under it,
+        # and a product that does not keeps exactly the tag and version its caller passed. Written to
+        # GITHUB_ENV so every later step in this job sees the same answer.
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION_ORDER_FILE:-}" ]; then
+            echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"
+            exit 0
+          fi
+          test -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")
+          echo "$OUT"
+          TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')
+          VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -319,6 +344,24 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
+      - name: The version this release publishes under
+        # One code path for every product: a product that declares VERSION-ORDER publishes under it,
+        # and a product that does not keeps exactly the tag and version its caller passed. Written to
+        # GITHUB_ENV so every later step in this job sees the same answer.
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION_ORDER_FILE:-}" ]; then
+            echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"
+            exit 0
+          fi
+          test -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")
+          echo "$OUT"
+          TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')
+          VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -509,6 +552,24 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
+      - name: The version this release publishes under
+        # One code path for every product: a product that declares VERSION-ORDER publishes under it,
+        # and a product that does not keeps exactly the tag and version its caller passed. Written to
+        # GITHUB_ENV so every later step in this job sees the same answer.
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION_ORDER_FILE:-}" ]; then
+            echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"
+            exit 0
+          fi
+          test -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")
+          echo "$OUT"
+          TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')
+          VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -688,6 +749,24 @@ jobs:
       contents: write
       actions: write   # to dispatch the download feed rebuild once the release is public
     steps:
+      - name: The version this release publishes under
+        # One code path for every product: a product that declares VERSION-ORDER publishes under it,
+        # and a product that does not keeps exactly the tag and version its caller passed. Written to
+        # GITHUB_ENV so every later step in this job sees the same answer.
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION_ORDER_FILE:-}" ]; then
+            echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"
+            exit 0
+          fi
+          test -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")
+          echo "$OUT"
+          TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')
+          VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
       # The feed-rebuild step below runs a script from the repo, and this job had no checkout, so the script
       # was never there: 'bash: tools/release/ask-feed-rebuild.sh: No such file or directory', exit 127, on
       # the first run that got that far (Nur 0.1.1). The release had already been made public by then.
@@ -835,10 +914,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: The version this release publishes under
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION_ORDER_FILE:-}" ]; then
+            echo "this product declares no VERSION-ORDER: publishing under ${TAG} / ${VERSION} as given"
+            exit 0
+          fi
+          test -n "${VERSION_ORDER_FAMILY:-}" || { echo "FAIL: version_order_file is set without version_order_family, so the tag has no shape"; exit 1; }
+          OUT=$(node tools/release/resolve-version.mjs --product "$SLUG" --family "$VERSION_ORDER_FAMILY" --file "$VERSION_ORDER_FILE")
+          echo "$OUT"
+          TAG=$(printf '%s\n' "$OUT" | sed -n 's/^tag=//p')
+          VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "this product declares $VERSION_ORDER_FILE: publishing under $TAG / $VERSION"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
       - name: The release says which platforms are on it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/annotate-platforms.sh "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY"
+        run: bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY"
