@@ -18,9 +18,9 @@ replace=0
 for a in "$@"; do [ "$a" = "--replace" ] && replace=1; done
 [ "$envname" = "--replace" ] && envname=""
 
-command -v gh >/dev/null || { echo "NO KEY: gh is not installed, so nothing can be written"; exit 3; }
-gh auth status >/dev/null 2>&1 || { echo "NO KEY: gh is not authenticated here, so nothing can be written"; exit 3; }
-command -v keytool >/dev/null || { echo "NO KEY: keytool is not installed"; exit 3; }
+command -v gh >/dev/null || { echo "COULD-NOT-RUN: gh is not installed, so no key could be written"; exit 3; }
+gh auth status >/dev/null 2>&1 || { echo "COULD-NOT-RUN: gh is not authenticated here, so no key could be written"; exit 3; }
+command -v keytool >/dev/null || { echo "COULD-NOT-RUN: keytool is not installed, so no key could be written"; exit 3; }
 
 have=$(gh secret list --repo "$repo" ${envname:+--env "$envname"} 2>/dev/null | awk '{print $1}' | grep -x 'AH_KEYSTORE_B64' || true)
 if [ -n "$have" ] && [ "$replace" -ne 1 ]; then
