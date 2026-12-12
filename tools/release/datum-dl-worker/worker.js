@@ -47,6 +47,26 @@ function documentRows(env, refresh) {
    The link is rebuilt from the tag and the file rather than taken from the document: the document's url
    is the door's own address, and this route has always handed clients GitHub's release path so a download
    does not stream through our Worker. The facts come from the document; the address stays the same. */
+/* The newest tag this family has, from one matching-refs read per prefix. This is the cheap second
+   opinion that keeps the document honest: on 2026-12-12 versions.json said ORION's Windows build was
+   0.5.3 while orion-desktop-v0.5.4 was published, and a route that trusted the document alone would have
+   told every ORION install it was up to date. One call, no pagination - the walk it replaces reads every
+   feed page and every candidate tag. */
+function newestTagFor(env, repo, prefixes, refresh) {
+  var chain = Promise.resolve(null);
+  prefixes.forEach(function (pre) {
+    chain = chain.then(function (best) {
+      if (best) return best;
+      return tagsFor(env, repo, pre, refresh).then(function (t) {
+        if (!t || !t.ok || !t.tags || !t.tags.length) return best;
+        var sorted = t.tags.slice().sort(function (a, b) { return cmpTagsDesc(a, b, pre); });
+        return sorted[0] || best;
+      }).catch(function () { return best; });
+    });
+  });
+  return chain;
+}
+
 function rowFromDocument(doc, key, os, repo) {
   var p = doc && doc.products && doc.products[key];
   var row = p && p.platforms && p.platforms[os];
@@ -1055,15 +1075,26 @@ function describe(product, os, env, origin, refresh, memo, light) {
   if (light) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, true, origin);
   return documentRows(env, refresh).then(function (doc) {
     var row = rowFromDocument(doc, key, os, repo);
-    if (row) return jsonOut(row, 200);
-    return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin);
+    if (!row) return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin);
+    /* The document answers only while it names the newest tag this family has. When it names an older
+       one the document is behind, and an update check answered from it tells a person they are current
+       when they are not - so that answer comes from the walk, which reads the tags themselves. */
+    return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
+      if (newest && newest !== row.tag) {
+        var pre = prefixes.filter(function (x) { return familyMatch(newest, x); })[0] || prefixes[0];
+        if (cmpTagsDesc(newest, row.tag, pre) < 0) {
+          return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind");
+        }
+      }
+      return jsonOut(row, 200);
+    });
   });
 }
 
 /* The walk: enumerate the release feed and follow a tag until the platform has an asset. It costs one
    subrequest per page and per tag, so it grows with the feed, and it is now the fallback for a product
    the generated document does not carry rather than the way every answer is computed. */
-function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin) {
+function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin, why) {
   return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(async function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
@@ -1090,7 +1121,8 @@ function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, orig
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
       published_at: new Date(r.rel.at).toISOString(),
-      assets: r.rel.assets
+      assets: r.rel.assets,
+      source: why || "walk"
     }, 200);
   }).catch(function (e) {
     return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, message: String((e && e.message) || e) }, 502);

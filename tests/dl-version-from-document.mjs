@@ -28,7 +28,12 @@ const ROW = {
 const DOCUMENT = { generated: '2026-12-12T12:29:33.026Z', products: { cortex: { platforms: { mac: ROW } } } };
 const RELEASES = [
   { tag_name: 'stash-android-v1.0.13', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-11T09:00:00Z', assets: [{ name: 'stash.apk', size: 1 }] },
+  { tag_name: 'cortex-desktop-v5.87.1-r35', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-11T08:31:03Z', assets: [{ name: 'CORTEX-Setup-5.87.1-35.exe', size: 1 }] },
+  { tag_name: 'cortex-desktop-v5.87.2', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-12T10:00:00Z', assets: [{ name: 'CORTEX-Setup-5.87.2.exe', size: 1 }, { name: 'CORTEX-macOS-arm64-5.87.2.dmg', size: 1 }] },
 ];
+// Which tags the matching-refs read reports. The document's row is trusted only while it names the
+// newest of them; the "document behind" case flips this to a newer tag.
+let TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 
 let calls = [];
 let docDown = false;
@@ -41,7 +46,7 @@ globalThis.fetch = async (input) => {
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? RELEASES : []);
   if (u.pathname.includes('/git/matching-refs/tags/')) {
     const p = decodeURIComponent(u.pathname.split('/git/matching-refs/tags/')[1]);
-    return json(RELEASES.filter((r) => r.tag_name.startsWith(p)).map((r) => ({ ref: 'refs/tags/' + r.tag_name })));
+    return json(TAGS.filter((t) => t.startsWith(p)).map((t) => ({ ref: 'refs/tags/' + t })));
   }
   if (u.pathname.includes('/releases/tags/')) {
     const t = decodeURIComponent(u.pathname.split('/releases/tags/')[1]);
@@ -71,7 +76,8 @@ const ask = async (p) => {
 // 1. The document carries it, so the walk does not run: one subrequest, and it is the document read.
 const one = await ask('/version/cortex/mac');
 ok(one.status === 200, 'a product the document carries answers 200 (got ' + one.status + ')');
-ok(one.calls.length === 1 && one.calls[0] === DOC, 'and costs exactly one subrequest, the document itself (made ' + one.calls.length + ': ' + one.calls.join(', ') + ')');
+ok(one.calls[0] === DOC, 'and the first read is the document itself (made ' + one.calls.length + ': ' + one.calls.join(', ') + ')');
+ok(one.calls.length <= 3 && !one.calls.some((u) => u.includes('/releases')), 'and it never walks the release feed (made ' + one.calls.length + ' calls)');
 ok(one.json && one.json.source === 'document', 'and says which reader answered (got ' + (one.json && one.json.source) + ')');
 
 // 2. The answer IS the document's row. This is the property that stops the feed and the route from
@@ -90,9 +96,18 @@ ok(one.json && one.json.url === 'https://github.com/aethongroup/aethon-desktop/r
 const other = await ask('/version/stash/android');
 ok(other.status === 200, 'a product the document does not carry still answers 200 (got ' + other.status + ')');
 ok(other.calls.length > 1, 'and that one takes the walk, because the document had nothing for it (made ' + other.calls.length + ' calls)');
-ok(other.json && !other.json.source, 'and does not claim to be the document (got ' + (other.json && other.json.source) + ')');
+ok(other.json && other.json.source === 'walk', 'and says the walk answered it (got ' + (other.json && other.json.source) + ')');
 
-// 5. The document being down is not a dead route: the walk answers as it always did.
+// 5. The document naming an older tag than the family has is the failure this guard exists for:
+//    versions.json said ORION's Windows build was 0.5.3 while orion-desktop-v0.5.4 was published, and an
+//    update check answered from the document would have told every ORION install it was current.
+TAGS = ['cortex-desktop-v5.87.1-r35', 'cortex-desktop-v5.87.2', 'stash-android-v1.0.13'];
+const behind = await ask('/version/cortex/mac');
+ok(behind.json && behind.json.version === '5.87.2', 'a document behind a published tag is not the answer (got ' + (behind.json && behind.json.version) + ')');
+ok(behind.json && behind.json.source === 'document_behind', 'and the answer says why it came from the walk (got ' + (behind.json && behind.json.source) + ')');
+TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
+
+// 6. The document being down is not a dead route: the walk answers as it always did.
 docDown = true;
 const down = await ask('/version/cortex/mac');
 ok(down.status === 502 || down.status === 404 || down.status === 200, 'an unreadable document does not crash the route (got ' + down.status + ')');
