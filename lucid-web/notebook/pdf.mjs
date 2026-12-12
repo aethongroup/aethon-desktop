@@ -115,6 +115,41 @@ function objects(raw, bytes) {
   return out;
 }
 
+/* A PDF from a modern producer keeps most of its objects inside compressed object streams: the page
+ * dictionaries, their /Resources, and the font dictionaries that carry the text maps. A scan for `N G obj`
+ * sees none of them, so a LaTeX paper came back with no pages and no text at all - not because it has no
+ * text, but because everything this reader needed was inside a stream it had not opened.
+ *
+ * An object stream (`/Type /ObjStm`) holds a header of `objnum offset` pairs and then the objects, one
+ * after another. They are dictionaries, never streams, which is all this reader needs from them. */
+async function loadObjects(raw, bytes) {
+  const top = objects(raw, bytes);
+  const extra = [];
+  for (const o of top) {
+    if (!o.stream || !/\/Type\s*\/ObjStm/.test(o.dict)) continue;
+    let data = o.stream;
+    if (isFlate(o.dict)) {
+      try { data = await inflate(data); } catch (e) { continue; }
+    }
+    const text = latin1(data);
+    const n = parseInt((/\/N\s+(\d+)/.exec(o.dict) || [])[1], 10);
+    const first = parseInt((/\/First\s+(\d+)/.exec(o.dict) || [])[1], 10);
+    if (!Number.isFinite(n) || !Number.isFinite(first)) continue;
+    const header = text.slice(0, first).trim().split(/\s+/).map(Number);
+    const pairs = [];
+    for (let i = 0; i + 1 < header.length && pairs.length < n; i += 2) pairs.push({ num: header[i], off: header[i + 1] });
+    for (let i = 0; i < pairs.length; i++) {
+      const start = first + pairs[i].off;
+      const end = i + 1 < pairs.length ? first + pairs[i + 1].off : text.length;
+      extra.push({ num: String(pairs[i].num), dict: text.slice(start, end), stream: null, compressed: true });
+    }
+  }
+  /* A top-level object wins over a compressed copy of the same number, because it is the one the file's
+   * cross-reference table points at. */
+  const seen = new Set(top.map((o) => o.num));
+  return [...top, ...extra.filter((o) => !seen.has(o.num))];
+}
+
 const isImage = (dict) => /\/Subtype\s*\/Image/.test(dict);
 const isFlate = (dict) => /\/FlateDecode/.test(dict);
 const filterCount = (dict) => {
@@ -248,6 +283,40 @@ function readHex(s, i) {
   return { text: out, next: e < 0 ? s.length : e + 1 };
 }
 
+function fontWidths(dict) {
+  const first = /\/FirstChar\s+(\d+)/.exec(dict);
+  const w = /\/Widths\s*\[([^\]]*)\]/.exec(dict);
+  const dw = /\/DW\s+(\d+)/.exec(dict);
+  const out = { dw: dw ? parseInt(dw[1], 10) : 1000 };
+  if (first && w) {
+    out.firstChar = parseInt(first[1], 10);
+    out.widths = (w[1].match(/-?[\d.]+/g) || []).map(Number);
+  }
+  return out;
+}
+
+/* How wide one string is, in thousandths of an em, from the font's own /Widths.
+ *
+ * This is what puts a word space back. A TJ array draws a word by placing its pieces one after another and
+ * leaving the gap out of the text: without the advance, every piece sat at the same x, no gap was ever
+ * measured, and a whole paper came out with the words glued together ("Providedproperattribution"). A CID
+ * font that gives no widths falls back to a full em, which is wrong by a little and never by a line. */
+function widthOf(raw, font) {
+  if (!font) return raw.length * 500;
+  const n = font.codeLen || 1;
+  let total = 0;
+  for (let i = 0; i + n <= raw.length; i += n) {
+    let code = 0;
+    for (let k = 0; k < n; k++) code = (code << 8) | (raw.charCodeAt(i + k) & 0xff);
+    if (font.widths && code >= font.firstChar && code - font.firstChar < font.widths.length) {
+      total += font.widths[code - font.firstChar];
+    } else {
+      total += font.dw || 1000;
+    }
+  }
+  return total;
+}
+
 /* The words a content stream draws.
  *
  * A line break is not an operator in a PDF: it is a change in the text position. Many producers put
@@ -268,25 +337,27 @@ function textFromContent(content, fonts) {
 
   const items = [];
   const show = (raw) => {
+    const advance = widthOf(raw, font) / 1000 * fontSize;
     const d = decodeString(raw, font);
     unknown += d.unknown;
     codes += d.codes || 0;
-    if (d.text) items.push({ x: curX, y: curY, size: fontSize, text: d.text });
+    if (d.text) items.push({ x: curX, y: curY, size: fontSize, text: d.text, advance });
+    curX += advance;
   };
 
   const s = content;
   let i = 0;
   while (i < s.length) {
     const c = s[i];
-    if (c === '(') {
-      const r = readLiteral(s, i);
-      operands.push({ str: r.text });
-      i = r.next;
-      continue;
-    }
-    if (c === '<' && s[i + 1] !== '<') {
-      const r = readHex(s, i);
-      operands.push({ str: r.text });
+    if (c === '(' || (c === '<' && s[i + 1] !== '<')) {
+      const r = c === '(' ? readLiteral(s, i) : readHex(s, i);
+      /* A string inside a TJ array belongs to the array, in the order it appears among the kerning
+       * numbers. Pushing it onto the operand stack instead left every array drawn as nothing: a LaTeX
+       * paper's whole body is TJ arrays, and only its page stamp (a plain Tj) came through. */
+      const top = operands[operands.length - 1];
+      const item = { str: r.text };
+      if (top && top.arr) top.arr.push(item);
+      else operands.push(item);
       i = r.next;
       continue;
     }
@@ -387,18 +458,18 @@ function joinItems(items) {
      * guess on top of that put spaces inside words, so it is only used for a line that carries no space
      * character at all - which is how a producer that positions every word instead of every letter looks. */
     const hasSpace = line.items.some((it) => /\s/.test(it.text));
-    const adv = [];
-    for (let i = 1; i < line.items.length; i++) adv.push(line.items[i].x - line.items[i - 1].x);
-    const pos = adv.filter((v) => v > 0).sort((a, b) => a - b);
-    const median = pos.length ? pos[Math.floor(pos.length / 2)] : 0;
     let text = '';
     for (let i = 0; i < line.items.length; i++) {
-      const t = line.items[i].text;
-      if (!hasSpace && i > 0 && median > 0) {
-        const gap = line.items[i].x - line.items[i - 1].x;
-        if (gap > 1.6 * median && !/\s$/.test(text) && !/^\s/.test(t)) text += ' ';
+      const it = line.items[i];
+      if (!hasSpace && i > 0) {
+        /* The gap is what is left between where the previous string ENDED and where this one starts. A
+         * word space is about a quarter of an em; kerning is nothing. Measuring from the previous string's
+         * start instead counted the string's own width as a gap and glued whole papers together. */
+        const prev = line.items[i - 1];
+        const gap = it.x - (prev.x + (prev.advance || 0));
+        if (gap > 0.22 * (it.size || 12) && !/\s$/.test(text) && !/^\s/.test(it.text)) text += ' ';
       }
-      text += t;
+      text += it.text;
     }
     out.push(text.replace(/[ \t]{2,}/g, ' ').trim());
   }
@@ -484,7 +555,10 @@ export { visualOrder };
  * cite, and a text full of replacement characters means the map was missing. */
 function verdict(text) {
   const t = String(text || '');
-  if (t.replace(/\s/g, '').length < 40) return 'no-text';
+  /* A page with a handful of letters is a page with no text worth citing - a page number, a stamp, a
+   * stray label. The bar is low on purpose: a short note is still a document, and calling one no-text
+   * would refuse a file that has words in it. */
+  if (t.replace(/\s/g, '').length < 12) return 'no-text';
   let letters = 0, bad = 0;
   for (const ch of t) {
     const cp = ch.codePointAt(0);
@@ -506,7 +580,7 @@ export async function pdfToText(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const raw = latin1(u8);
   if (!raw.startsWith('%PDF')) return { verdict: 'not-pdf', text: '', pages: 0, streams: 0, reason: 'not-pdf' };
-  const objs = objects(raw, u8);
+  const objs = await loadObjects(raw, u8);
   const byNum = new Map(objs.map((o) => [o.num, o]));
 
   /* Inflate every CMap up front, so the page plan below can be synchronous. */
@@ -540,12 +614,15 @@ export async function pdfToText(bytes) {
       while ((f = fr.exec(fontDict))) {
         const fo = byNum.get(f[2]);
         if (!fo) continue;
+        const widths = fontWidths(fo.dict);
         const tu = refOf(fo.dict, 'ToUnicode');
-        if (tu && cmaps.has(tu)) { fonts.set(f[1], cmaps.get(tu)); continue; }
+        if (tu && cmaps.has(tu)) { fonts.set(f[1], { ...cmaps.get(tu), ...widths }); continue; }
         /* No map: if the font names its own encoding the bytes are glyph ids and cannot be read; if it is a
          * simple font the bytes are characters in a Latin encoding and can be. */
         if (/\/Subtype\s*\/Type0/.test(fo.dict)) {
-          fonts.set(f[1], { map: new Map(), codeLen: /Identity-[HV]/.test(fo.dict) ? 2 : 1, needsMap: true });
+          fonts.set(f[1], { map: new Map(), codeLen: /Identity-[HV]/.test(fo.dict) ? 2 : 1, needsMap: true, ...widths });
+        } else if (widths.widths) {
+          fonts.set(f[1], { map: new Map(), codeLen: 1, ...widths });
         }
       }
     }

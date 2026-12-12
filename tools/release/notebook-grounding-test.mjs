@@ -238,6 +238,23 @@ check(noMap.verdict === 'unreadable' && noMap.text === '',
   'a real Arabic export with no text map in its font is refused, not half-read',
   `verdict=${noMap.verdict} unknown=${noMap.unknownCodes}/${noMap.codes} codes`);
 
+// 11d. The shape a typesetter's page takes: every word is a TJ array of pieces, and the word spaces are
+//      kerning numbers rather than space characters. This is the case that a LaTeX paper exposed - the
+//      arrays were dropped entirely, and once they were read the words came out glued together. The text
+//      this file draws is known exactly, so it is compared character for character.
+const TJDRAWN = 'The quick brown fox jumps over the lazy dog, and then it runs away into the wide open field beyond the old stone wall.';
+const tjPdf = await pdf.pdfToText(readFileSync(join(FIX, 'tj-arrays.pdf')));
+check(tjPdf.verdict === 'ok' && tjPdf.text === TJDRAWN,
+  'a TJ array reads as words with the word spaces its kerning numbers stand for',
+  `got ${JSON.stringify(String(tjPdf.text).slice(0, 90))}`);
+
+// 11e. A short note is still a document. The bar for "no text" is a handful of letters, not a paragraph,
+//      because a two-line note is exactly the kind of file this feature exists for.
+const shortNote = await pdf.pdfToText(readFileSync(join(FIX, 'short-note.pdf')));
+check(shortNote.verdict === 'ok' && /Cell wall/.test(shortNote.text),
+  'a two-line note is read, not refused as having no text',
+  `verdict=${shortNote.verdict} text=${JSON.stringify(String(shortNote.text).slice(0, 60))}`);
+
 // 12. A page with no text is said to have no text, and a file that is not a PDF is said not to be one.
 const scan = await pdf.pdfToText(readFileSync(join(FIX, 'scan-only.pdf')));
 check(scan.verdict === 'no-text', 'a page that draws only a shape is no-text, not an empty corpus', `verdict=${scan.verdict}`);
