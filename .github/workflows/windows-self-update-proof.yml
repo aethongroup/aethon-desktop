@@ -58,6 +58,11 @@ jobs:
           $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
           Write-Host ("installer: {0} ({1} bytes), sha256 {2}" -f $name, (Get-Item $out).Length, $got)
           if ($got -ne "${{ inputs.from_sha256 }}".ToLower()) { throw "the bytes are not the ones this run was told to install" }
+          # What %APPDATA% holds before anything is installed, so the directory the app makes for itself can
+          # be found by name after it first runs instead of being assumed from the label.
+          $before = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          "APPDATA_BEFORE=$($before -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host ("%APPDATA% holds {0} directories before the install" -f $before.Count)
           $p = Start-Process -FilePath $out -ArgumentList '/S' -PassThru -Wait
           Write-Host ("installer exit: {0}" -f $p.ExitCode)
           Start-Sleep -Seconds 5
@@ -76,9 +81,9 @@ jobs:
           if ($v -ne "${{ inputs.from_version }}") { throw "the installer was ${{ inputs.from_version }} and the installed archive reads '$v'" }
           "APPEXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "ASAR=$asar" | Out-File -FilePath $env:GITHUB_ENV -Append
-          # Where the app keeps its own account of the update, so a run that fails prints it.
-          $log = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
-          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
+          # The app's own data directory is created when the app first runs, not by the installer, so the
+          # log path cannot be settled here. The launch step resolves it from the directory that appears
+          # and prints the name it found: the label input is what we expect, not what we assume.
 
       - name: This app must be able to say what it did, or nothing here can be measured
         id: instrument
@@ -132,9 +137,24 @@ jobs:
           #
           # What this step proves is read from the app's log, not from the screen: the line that says the
           # notice was offered, and then the line that says the bytes were verified and the install handed over.
-          $log = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
           $p = Start-Process -FilePath $env:APPEXE -PassThru
           Write-Host ("launched pid {0}; the notice is due 12 s after launch" -f $p.Id)
+          # Which directory did the app just make for itself? A wrong label reads as "no update.log" and
+          # would look like a product failure when it is only a naming difference, so read it, do not
+          # assume it: prefer the expected name, otherwise the one directory that appeared, otherwise say
+          # plainly that it could not be told and carry the expected name forward with that warning.
+          $before = @("$env:APPDATA_BEFORE" -split ';' | Where-Object { $_ })
+          $now = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          $fresh = @($now | Where-Object { $before -notcontains $_ })
+          $expected = "${{ inputs.label }}"
+          if ($fresh -contains $expected) { $found = $expected; $how = "the expected directory appeared" }
+          elseif ($fresh.Count -eq 1) { $found = $fresh[0]; $how = "expected '$expected', the app created '$($fresh[0])' instead - using what it created" }
+          elseif ($now -contains $expected) { $found = $expected; $how = "no new directory, but '$expected' already exists" }
+          else { $found = $expected; $how = "could not tell: new directories [$($fresh -join ', ')] - using the expected '$expected'" }
+          Write-Host ("label: found '{0}' ({1})" -f $found, $how)
+          $log = Join-Path $env:APPDATA "$found\update.log"
+          "LABELFOUND=$found" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "UPDATELOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append
 
           function Wait-Log($pattern, $seconds) {
             $end = (Get-Date).AddSeconds($seconds)
@@ -154,8 +174,9 @@ jobs:
           }
           Write-Host "the app says it offered the update; pressing the default button"
           $ws = New-Object -ComObject WScript.Shell
-          $title = "${{ inputs.label }} by DATUM"
+          $title = "$found by DATUM"
           $activated = $ws.AppActivate($title)
+          if (-not $activated -and $found -ne "${{ inputs.label }}") { $activated = $ws.AppActivate("${{ inputs.label }} by DATUM") }
           if (-not $activated) {
             Start-Sleep -Seconds 2
             $p.Refresh()
@@ -184,7 +205,7 @@ jobs:
         if: ${{ always() && steps.instrument.outputs.present == 'true' }}
         shell: pwsh
         run: |
-          $p = Join-Path $env:APPDATA "${{ inputs.label }}\update.log"
+          $p = if ($env:UPDATELOG) { $env:UPDATELOG } else { Join-Path $env:APPDATA "${{ inputs.label }}\update.log" }
           if (Test-Path $p) { Write-Host "--- $p"; Get-Content $p | ForEach-Object { Write-Host ("  " + $_) } }
           else { Write-Host "no update.log at $p - the app never reached the update code, so nothing was asked of the feed" }
 
