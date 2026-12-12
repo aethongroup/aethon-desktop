@@ -84,7 +84,10 @@ const FUNCTION_WORDS = new Set(('a an the this that these those it its is are wa
   'for of to in on at by with from as and or but if then than so such there here ' +
   'yet still just again please very more most all any some about into over under out up down ' +
   's t re ve ll d m').split(' '));
-const NEGATIVE = /(\bnot\b|n['\u2019]t\b|\bno\b|\bnever\b|\bcannot\b|\bunable\b|\bnone\b|\bnothing\b|\bfail)/i;
+/* "without" belongs here: a source that says "with no setup" comes back as "without setup" and the
+   negation survived - a check that only knows "no" calls that a flip. Found by sweeping the packs for
+   polarity, where 165 apparent flips in 26 packs turned out to be mostly this. */
+const NEGATIVE = /(\bnot\b|n['\u2019]t\b|\bno\b|\bnever\b|\bcannot\b|\bunable\b|\bnone\b|\bnothing\b|\bwithout\b|\bnor\b|\bfail)/i;
 function contentWords(text) {
   return String(text == null ? '' : text).toLowerCase()
     .replace(/[^\p{L}\p{N}\s']/gu, ' ')

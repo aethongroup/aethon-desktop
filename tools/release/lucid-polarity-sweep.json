@@ -1,0 +1,1055 @@
+{
+ "why": "Every cell whose English source carries a negation, back-translated, to find a shipped value whose negation flipped. The worker s own word-overlap rule proves a sentence that keeps most of its words, so a flipped negation could pass it; the prover now checks polarity first, but nothing had looked at what is already in the packs. A back-translation that lacks the negation is a suspect, not a defect: the back-translation can lose a negation the value had (am-ET \"አልተጠየቀም\" for NOT ASKED came back as Unknown), so every suspect needs a read before it is called wrong.",
+ "measured": "2026-12-12, packs 0-40 of 104 of lucid-web/i18n, source of each value back-translated to English through m2m100",
+ "packs_measured": 40,
+ "packs_total": 104,
+ "cells_with_a_negated_source": 2151,
+ "back_translations_without_the_negation": 168,
+ "by_locale": {
+  "am-ET": 4,
+  "ar": 18,
+  "ar-EG": 20,
+  "ar-SA": 8,
+  "az-AZ": 7,
+  "be-BY": 4,
+  "bg-BG": 1,
+  "bn-BD": 2,
+  "bs-BA": 2,
+  "ca-ES": 1,
+  "ceb-PH": 13,
+  "cs-CZ": 2,
+  "cy-GB": 8,
+  "da-DK": 1,
+  "de-DE": 1,
+  "el-GR": 1,
+  "es-ES": 2,
+  "et-EE": 5,
+  "fa-IR": 4,
+  "fi-FI": 1,
+  "fr-FR": 4,
+  "fy-NL": 2,
+  "ga-IE": 22,
+  "gl-ES": 1,
+  "gu-IN": 5,
+  "ha-NG": 6,
+  "he-IL": 1,
+  "hi-IN": 1,
+  "hr-HR": 2,
+  "ht-HT": 5,
+  "hu-HU": 3,
+  "hy-AM": 4,
+  "id-ID": 3,
+  "ig-NG": 3,
+  "is-IS": 1
+ },
+ "suspects": [
+  {
+   "code": "am-ET",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid ያለ ቁልፎች በነጻ አቅራቢ ይሰራል። ለሌላ አቅራቢ ቁልፍ ካለዎት፣ እዚህ ይጨምሩት። በመሳሪያዎ ላይ ብቻ ይቀራል።",
+   "back": "Lucid-free keys are provided by a free provider. If you have a key for another provider, add it here."
+  },
+  {
+   "code": "am-ET",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "LUCID ለእያንዳንዱ ጥያቄ የተሻለውን ይመርጣል እና አቅራቢው ካልተሳካ ይቀይራል",
+   "back": "LUCID delivers the best for each request and changes the supplier unhappy"
+  },
+  {
+   "code": "am-ET",
+   "key": "NOT ASKED",
+   "value": "አልተጠየቀም",
+   "back": "Unknown"
+  },
+  {
+   "code": "am-ET",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "ድምፅ፡ የቀጥታ ጥሪ። ማይክዎ ወደ ነፃ የንግግር አገልግሎታችን ይሄዳል እና ምላሹ ይመለሳል። የስልክ ጥሪ አይደለም።",
+   "back": "Voice: Live voice. Mike goes to our free chat service and speaks out."
+  },
+  {
+   "code": "ar",
+   "key": "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.",
+   "value": "Lucid بيشتغل لوحده من غير أي إعداد. ده اختياري ومتقدّم: لو عندك مفتاح مزوّد، ضيفه هنا كخطة بديلة. بيفضل على جهازك بس.",
+   "back": "Lucid beacon runs independently from any setup. Optional and Advanced: If you have a folded key, invite it here as an alternative plan."
+  },
+  {
+   "code": "ar",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "الخطط: عرض وحدود محلية بس. مفيش مدفوعات متوصّلة.",
+   "back": "Plans: Exhibition and local venues only."
+  },
+  {
+   "code": "ar",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "المدفوعات مش متوصّلة. الخطط دي بتحدد حدود استخدام على الجهاز بس. مفيش أي مبلغ بيتخصم.",
+   "back": "Payments are non-compliant. plans to specify limits on the use of the device only."
+  },
+  {
+   "code": "ar",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس.",
+   "back": "Lucid beats off non-key on a free dealer. If you have a key to provide Tany, host it here. please just install your device."
+  },
+  {
+   "code": "ar",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "المزوّد المجاني بيشتغل من غير مفتاح. لو ضفت مفتاح، التوجيه التلقائي بيستخدمه الأول.",
+   "back": "The free provider operates from non-key. If you hit a key, the automatic redirect will use it first."
+  },
+  {
+   "code": "ar",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "مفيش مفاتيح. Lucid شغّال على المزوّد المجاني.",
+   "back": "Lucid keyboard. Lucid keyboard on free provider."
+  },
+  {
+   "code": "ar",
+   "key": "No chat yet",
+   "value": "لسه مفيش محادثة",
+   "back": "Lack of conversation."
+  },
+  {
+   "code": "ar",
+   "key": "No browser storage space left",
+   "value": "مفيش مساحة تخزين في المتصفح",
+   "back": "Storage space in the browser."
+  },
+  {
+   "code": "ar",
+   "key": "Could not save the file",
+   "value": "مقدرتش أحفظ الملف",
+   "back": "Save the file."
+  },
+  {
+   "code": "ar",
+   "key": "Could not speak the reply, read the text",
+   "value": "مقدرتش أنطق الرد، اقرا النص",
+   "back": "Read the reply, read the text."
+  },
+  {
+   "code": "ar",
+   "key": "Could not install the update.",
+   "value": "مقدرتش أثبّت التحديث.",
+   "back": "I tested the update."
+  },
+  {
+   "code": "ar",
+   "key": "Could not save the audio right now",
+   "value": "مقدرتش أحفظ الصوت دلوقتي",
+   "back": "I keep my voice in my hand."
+  },
+  {
+   "code": "ar",
+   "key": "No project",
+   "value": "مفيش مشروع",
+   "back": "Awesome project"
+  },
+  {
+   "code": "ar",
+   "key": "No provider connected",
+   "value": "مفيش مزوّد متصل",
+   "back": "Tagged connected connected"
+  },
+  {
+   "code": "ar",
+   "key": "Could not read the project.",
+   "value": "تعذّرت قراءة المشروع.",
+   "back": "Sorry to read the project."
+  },
+  {
+   "code": "ar",
+   "key": "Could not get the edit: {error}",
+   "value": "تعذّر جلب التعديل: {error}",
+   "back": "Please bring the amendment:"
+  },
+  {
+   "code": "ar",
+   "key": "Could not save: {error}",
+   "value": "تعذّر الحفظ: {error}",
+   "back": "Remember to save:"
+  },
+  {
+   "code": "ar",
+   "key": "Could not make the link",
+   "value": "مقدرتش أعمل الرابط",
+   "back": "I work the link."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.",
+   "value": "Lucid بيشتغل لوحده من غير أي إعداد. ده اختياري ومتقدّم: لو عندك مفتاح مزوّد، ضيفه هنا كخطة بديلة. بيفضل على جهازك بس.",
+   "back": "Lucid beacon runs independently from any setup. Optional and Advanced: If you have a folded key, invite it here as an alternative plan."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Plans: display and local limits only. No payments are connected.",
+   "value": "الخطط: عرض وحدود محلية بس. مفيش مدفوعات متوصّلة.",
+   "back": "Plans: Exhibition and local venues only."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "المدفوعات مش متوصّلة. الخطط دي بتحدد حدود استخدام على الجهاز بس. مفيش أي مبلغ بيتخصم.",
+   "back": "Payments are non-compliant. plans to specify limits on the use of the device only."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid بيشتغل من غير مفاتيح على مزوّد مجاني. لو عندك مفتاح لمزوّد تاني، ضيفه هنا. بيفضل على جهازك بس.",
+   "back": "Lucid beats off non-key on a free dealer. If you have a key to provide Tany, host it here. please just install your device."
+  },
+  {
+   "code": "ar-EG",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "المزوّد المجاني بيشتغل من غير مفتاح. لو ضفت مفتاح، التوجيه التلقائي بيستخدمه الأول.",
+   "back": "The free provider operates from non-key. If you hit a key, the automatic redirect will use it first."
+  },
+  {
+   "code": "ar-EG",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "مفيش مفاتيح. Lucid شغّال على المزوّد المجاني.",
+   "back": "Lucid keyboard. Lucid keyboard on free provider."
+  },
+  {
+   "code": "ar-EG",
+   "key": "No chat yet",
+   "value": "لسه مفيش محادثة",
+   "back": "Lack of conversation."
+  },
+  {
+   "code": "ar-EG",
+   "key": "No browser storage space left",
+   "value": "مفيش مساحة تخزين في المتصفح",
+   "back": "Storage space in the browser."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not save the file",
+   "value": "مقدرتش أحفظ الملف",
+   "back": "Save the file."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not speak the reply, read the text",
+   "value": "مقدرتش أنطق الرد، اقرا النص",
+   "back": "Read the reply, read the text."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not install the update.",
+   "value": "مقدرتش أثبّت التحديث.",
+   "back": "I tested the update."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not check for updates.",
+   "value": "مقدرتش أتأكد من التحديث.",
+   "back": "I am sure to update."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not save the audio right now",
+   "value": "مقدرتش أحفظ الصوت دلوقتي",
+   "back": "I keep my voice in my hand."
+  },
+  {
+   "code": "ar-EG",
+   "key": "No project",
+   "value": "مفيش مشروع",
+   "back": "Awesome project"
+  },
+  {
+   "code": "ar-EG",
+   "key": "No provider connected",
+   "value": "مفيش مزوّد متصل",
+   "back": "Tagged connected connected"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not read the project.",
+   "value": "تعذّرت قراءة المشروع.",
+   "back": "Sorry to read the project."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not get the edit: {error}",
+   "value": "تعذّر جلب التعديل: {error}",
+   "back": "Please bring the amendment:"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not save: {error}",
+   "value": "تعذّر الحفظ: {error}",
+   "back": "Remember to save:"
+  },
+  {
+   "code": "ar-EG",
+   "key": "Could not make the link",
+   "value": "مقدرتش أعمل الرابط",
+   "back": "I work the link."
+  },
+  {
+   "code": "ar-EG",
+   "key": "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})",
+   "value": "معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تبعت تاني بعد ثانيتين.\n\nلو المشكلة متكررة: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: {error})",
+   "back": "The free provider is busy or the network is cut. Try following Tany after two seconds. If the problem is recurring: guest Gemini key or Groq free from settings ← Advanced. (Technical details: {error})"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "يختار Lucid الأنسب لكل سؤال، وينتقل إلى غيره إذا تعطّل مزوّد",
+   "back": "Lucid chooses the right question for each question, and moves to another if a question is deleted"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Not a valid backup file",
+   "value": "ملف نسخة احتياطية غير صالح",
+   "back": "Invalid backup file"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not speak the reply, read the text",
+   "value": "تعذّر نطق الرد، اقرأه في النص",
+   "back": "Sorry to reply, read in the text."
+  },
+  {
+   "code": "ar-SA",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "الصوت: مكالمة مباشرة. يذهب صوت الميكروفون إلى خدمة النطق المجانية، ويُسمع الرد. وليست مكالمة هاتفية.",
+   "back": "Voice: Direct call. The microphone voice goes to the free voice service, and the response is heard."
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not save the audio right now",
+   "value": "تعذّر حفظ الصوت الآن",
+   "back": "Save your voice now."
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not read the project.",
+   "value": "تعذّرت قراءة المشروع.",
+   "back": "Sorry to read the project."
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not get the edit: {error}",
+   "value": "تعذّر جلب التعديل: {error}",
+   "back": "Please bring the amendment:"
+  },
+  {
+   "code": "ar-SA",
+   "key": "Could not save: {error}",
+   "value": "تعذّر الحفظ: {error}",
+   "back": "Remember to save:"
+  },
+  {
+   "code": "az-AZ",
+   "key": "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.",
+   "value": "Lucid heç bir quraşdırma tələb etmədən təkbaşına işləyir. Bu, isteğe bağlı və əlavədir: provayder açarınız varsa, onu ehtiyat nüsxə kimi bura əlavə edin. O, yalnız cihazınızda qalır.",
+   "back": "This is optional and additional: if you open the provider, add it as a warning note. It only stays on your device."
+  },
+  {
+   "code": "az-AZ",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid pulsuz təminatçıda açarsız işləyir. Başqa təminatçı üçün açarınız varsa, onu bura əlavə edin. O, yalnız cihazınızda qalır.",
+   "back": "Clear works seamlessly on the free provider. If you open for another provider, add it to go. It only stays on your device."
+  },
+  {
+   "code": "az-AZ",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "LUCID hər sual üçün ən uyğun variantı seçir və təchizatçı işləmədikdə keçid edir",
+   "back": "And when it comes to the best of all things, it is the best of all things, and when it comes to the best of all things, it is the best of all things."
+  },
+  {
+   "code": "az-AZ",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Pulsuz təchizatçı açarsız işləyir. Açar əlavə etsəniz, avtomatik yönləndirmə əvvəlcə onu istifadə edəcək.",
+   "back": "The free provider works unopened. If you add an open, it will use it before automatic redirecting."
+  },
+  {
+   "code": "az-AZ",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Açar yoxdur. LUCID pulsuz təchizatçıda işləyir.",
+   "back": "LUCID works in a free provider."
+  },
+  {
+   "code": "az-AZ",
+   "key": "NOT ASKED",
+   "value": "SORUŞULMAYIB",
+   "back": "Questioned"
+  },
+  {
+   "code": "az-AZ",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "value": "Yükləmələr Downloads/LUCID qovluğuna düşür. Yaddaş icazəsi tələb olunmur.",
+   "back": "Downloads falls to Downloads/LUCID. Download permission is required."
+  },
+  {
+   "code": "be-BY",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Голас: выкарыстоўвае рухавік маўлення вашага тэлефона (праслухоўванне і галасавы адказ), а не выклік правайдэра ў рэальным часе.",
+   "back": "Voice: uses the voice engine of your phone (listening and voice response) rather than real-time voice call."
+  },
+  {
+   "code": "be-BY",
+   "key": "(no payment)",
+   "value": "(бяз аплаты)",
+   "back": "(Free to pay)"
+  },
+  {
+   "code": "be-BY",
+   "key": "Not a valid backup file",
+   "value": "Няправільны файл рэзервовай копіі",
+   "back": "Wrong file backup copy"
+  },
+  {
+   "code": "be-BY",
+   "key": "Nothing to undo.",
+   "value": "Нячога вяртаць.",
+   "back": "something to believe."
+  },
+  {
+   "code": "bg-BG",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Глас: използва вашия телефонен говорен механизъм (слушане и говорен отговор), а не обаждане от доставчик в реално време.",
+   "back": "Voice: Use your telephone voice mechanism (listening and voice response) rather than real-time call from a provider."
+  },
+  {
+   "code": "bn-BD",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "বিনামূল্যে প্রদানকারী কোন চাবি ছাড়া কাজ করে. আপনি একটি কী যোগ করলে, স্বয়ংক্রিয় রাউটিং প্রথমে এটি ব্যবহার করে।",
+   "back": "When you add a key, automatic routing first uses it."
+  },
+  {
+   "code": "bn-BD",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "ভয়েস: একটি লাইভ কল। আপনার মাইক আমাদের বিনামূল্যে বক্তৃতা পরিষেবাতে যায় এবং উত্তরটি আবার বলা হয়। ফোন কল নয়।",
+   "back": "Voice: A live call. Your microphone goes to our free speech service and the answer is called again."
+  },
+  {
+   "code": "bs-BA",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Glas: koristi govorni mehanizam vašeg telefona (slušanje i govorni odgovor), a ne poziv davatelju u stvarnom vremenu.",
+   "back": "Voice: uses your phone’s speech mechanism (listening and speech response), rather than calling the provider in real time."
+  },
+  {
+   "code": "bs-BA",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "LUCID bira najbolju opciju za svako pitanje i mijenja je ako provajder otkaže",
+   "back": "LUCID chooses the best option for each question and changes it if the provider cancels"
+  },
+  {
+   "code": "ca-ES",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "El Lucid funciona sense claus amb un proveïdor gratuït. Si tens una clau d'un altre proveïdor, afegeix-la aquí. Es queda només al teu dispositiu.",
+   "back": "Lucid works keyless with a free provider. If you have a key from another provider, add it here. It’s only left on your device."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Mga account: lokal niini nga device, dili sa cloud.",
+   "back": "Accounts: local from this device, language in the cloud."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Ang Lucid mopili sa pinakaangkop sa matag pangutana ug mobalhin kung mapakyas ang provider",
+   "back": "The Lucid chooses the most relevant in each question and finds out if the provider will"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Walay key. Ang Lucid nagdagan sa libreng provider.",
+   "back": "Every key. The Lucid works with free provider."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Could not save the file",
+   "value": "Dili ma-tipig ang file",
+   "back": "The language of the file"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "No folder",
+   "value": "Walay folder",
+   "back": "and folder"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Could not speak the reply, read the text",
+   "value": "Dili mabasa ang tubag sa tingog, basaha ang teksto",
+   "back": "Listening to the language, text"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Could not install the update.",
+   "value": "Dili ma-install ang update.",
+   "back": "Install the update."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Could not save the audio right now",
+   "value": "Dili ma-tipig ang audio karon",
+   "back": "Speaking of audio"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "No project",
+   "value": "Walay proyekto",
+   "back": "The project"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "No provider connected",
+   "value": "Walay nakonektar nga provider",
+   "back": "Posts by provider"
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Cancelled. Nothing ran.",
+   "value": "Gikanselar. Walay midagan.",
+   "back": "Everywhere, everywhere is anything."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Could not read the project.",
+   "value": "Dili mabasa ang proyekto.",
+   "back": "Language of the project."
+  },
+  {
+   "code": "ceb-PH",
+   "key": "Nothing to undo.",
+   "value": "Walay ma-undo.",
+   "back": "every day."
+  },
+  {
+   "code": "cs-CZ",
+   "key": "No browser storage space left",
+   "value": "V prohlížeči došlo místo",
+   "back": "There is a place in the view"
+  },
+  {
+   "code": "cs-CZ",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Hlas: živý hovor. Váš mikrofon jde do naší bezplatné hlasové služby a odpověď se přečte. Není to telefonní hovor.",
+   "back": "Your microphone goes to our free voice service and the answer is read."
+  },
+  {
+   "code": "cy-GB",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "Rwyt yn rhoi dy gyfrinair ar dudalen ddiogel DATUM, byth y tu mewn i'r ap hwn.",
+   "back": "Download puts you limits on a secure DATUM page, everywhere within this app."
+  },
+  {
+   "code": "cy-GB",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Mae Lucid yn gweithio heb allweddi ar ddarparwr am ddim. Os oes gennyt allwedd ar gyfer darparwr arall, ychwanega hi yma. Mae'n aros ar dy ddyfais yn unig.",
+   "back": "Lucid works uninterruptedly on a free provider. If you have an image for another provider, add it here. It only affects this device."
+  },
+  {
+   "code": "cy-GB",
+   "key": "NOT ASKED",
+   "value": "HEB OFYN",
+   "back": "HEB GROUP"
+  },
+  {
+   "code": "cy-GB",
+   "key": "Could not save the file",
+   "value": "Methu cadw'r ffeil",
+   "back": "Remove the file"
+  },
+  {
+   "code": "cy-GB",
+   "key": "Could not speak the reply, read the text",
+   "value": "Methu darllen yr ateb yn uchel, darllena'r testun",
+   "back": "Please read the answer high, read the text"
+  },
+  {
+   "code": "cy-GB",
+   "key": "Could not install the update.",
+   "value": "Methu gosod y diweddariad.",
+   "back": "I want to update."
+  },
+  {
+   "code": "cy-GB",
+   "key": "Could not save the audio right now",
+   "value": "Methu cadw'r sain nawr",
+   "back": "Remove the sound now"
+  },
+  {
+   "code": "cy-GB",
+   "key": "Could not read the project.",
+   "value": "Methu darllen y prosiect.",
+   "back": "Read the project."
+  },
+  {
+   "code": "da-DK",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Stemme: et live-opkald. Din mikrofon går til vores gratis taletjeneste, og svaret læses op. Ikke et telefonopkald.",
+   "back": "Voice: a live call. Your microphone goes to our free voice service and the answer is read up."
+  },
+  {
+   "code": "de-DE",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Keine Schlüssel. LUCID läuft über den kostenlosen Anbieter.",
+   "back": "LUCID runs through the free provider."
+  },
+  {
+   "code": "el-GR",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Φωνή: ζωντανή κλήση. Το μικρόφωνό σου πηγαίνει στη δωρεάν υπηρεσία ομιλίας μας και η απάντηση διαβάζεται. Δεν είναι τηλεφωνική κλήση.",
+   "back": "Voice: Live call. Your microphone goes to our free voice service and the answer is read."
+  },
+  {
+   "code": "es-ES",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Sin claves. LUCID está funcionando con el proveedor gratuito.",
+   "back": "LUCID is working with the free provider."
+  },
+  {
+   "code": "es-ES",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Voz: una llamada en directo. Tu micrófono va a nuestro servicio de voz gratuito y la respuesta se pronuncia de vuelta. No es una llamada telefónica.",
+   "back": "Voice: a live call. Your microphone goes to our free voice service and the answer is pronounced back."
+  },
+  {
+   "code": "et-EE",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid töötab võtmeteta tasuta teenusepakkuja peal. Kui sul on mõne teise pakkuja võti, lisa see siia. See jääb ainult sinu seadmesse.",
+   "back": "Lucid runs on a keyless free provider. If you have a key from another provider, add it here. It will only remain on your device."
+  },
+  {
+   "code": "et-EE",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Võtmeid pole. Lucid töötab tasuta pakkuja peal.",
+   "back": "Lucid works on a free provider."
+  },
+  {
+   "code": "et-EE",
+   "key": "No browser storage space left",
+   "value": "Brauseri salvestusruum on otsas",
+   "back": "Browser storage is over."
+  },
+  {
+   "code": "et-EE",
+   "key": "No folder",
+   "value": "Kaustata",
+   "back": "Departure"
+  },
+  {
+   "code": "et-EE",
+   "key": "No project",
+   "value": "Projekt puudub",
+   "back": "The project is missing"
+  },
+  {
+   "code": "fa-IR",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid برای هر پرسش مناسب‌ترین را انتخاب می‌کند و اگر سرویس‌دهنده‌ای خطا بدهد جابه‌جا می‌شود",
+   "back": "Lucid chooses the most appropriate for each question, and if a service provider makes a mistake, it will be repaired."
+  },
+  {
+   "code": "fa-IR",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "کلیدی نیست. Lucid روی سرویس‌دهنده رایگان کار می‌کند.",
+   "back": "Lucid works on a free server."
+  },
+  {
+   "code": "fa-IR",
+   "key": "No browser storage space left",
+   "value": "فضای ذخیره‌سازی مرورگر تمام شد",
+   "back": "The storage space has ended."
+  },
+  {
+   "code": "fa-IR",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "صدا: یک تماس زنده. میکروفون شما به سرویس گفتار رایگان ما می‌رود و پاسخ خوانده می‌شود. این تماس تلفنی نیست.",
+   "back": "Voice: A live call. Your microphone goes to our free call service and the answer is read."
+  },
+  {
+   "code": "fi-FI",
+   "key": "No browser storage space left",
+   "value": "Selaimen tallennustila loppu",
+   "back": "End of storage"
+  },
+  {
+   "code": "fr-FR",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Aucune clé. LUCID fonctionne sur le fournisseur gratuit.",
+   "back": "LUCID works on the free provider."
+  },
+  {
+   "code": "fr-FR",
+   "key": "Not a valid backup file",
+   "value": "Fichier de sauvegarde non valide",
+   "back": "Invalid backup file"
+  },
+  {
+   "code": "fr-FR",
+   "key": "No browser storage space left",
+   "value": "Espace de stockage du navigateur insuffisant",
+   "back": "Insufficient storage of the browser"
+  },
+  {
+   "code": "fr-FR",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Voix : un appel en direct. Votre micro est transmis à notre service vocal gratuit et la réponse est lue à haute voix. Ce n'est pas un appel téléphonique.",
+   "back": "Voice: A live call. Your microphone is transmitted to our free voice service and the answer is read out loud."
+  },
+  {
+   "code": "fy-NL",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "Konto's: lokaal op dit apparaat, net wolk.",
+   "back": "Accounts: Locally on this device, net cloud."
+  },
+  {
+   "code": "fy-NL",
+   "key": "(no payment)",
+   "value": "(Nog gjin betelling)",
+   "back": "(In addition to payment)"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No chats yet. Start one.",
+   "value": "Níl aon chomhrá ann fós. Tosaigh ceann.",
+   "back": "I have to say that I have to say that I have to say this."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.",
+   "value": "Stóráiltear gach rud ar do ghléas (do bhrabhsálaí). Níl cuntas scamall ann fós, mar sin ní shioncronaíonn comhráite idir ghléis.",
+   "back": "In the midst of the mountains, there is a mountaintop, and there is a mountaintop, and there is a mountaintop."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.",
+   "value": "Níl íocaíochtaí ceangailte. Ní shocraíonn na pleananna seo ach teorainneacha úsáide ar an ngléas seo. Ní ghearrtar aon rud riamh.",
+   "back": "“They are the people of the world, the people of the world, the people of the world.”"
+  },
+  {
+   "code": "ga-IE",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Oibríonn Lucid gan eochracha ar sholáthraí saor in aisce. Má tá eochair agat do sholáthraí eile, cuir leis anseo. Fanann sé ar do ghléas amháin.",
+   "back": "This is why I have to say this to you, and I have to say this to you, and I have to say this to you."
+  },
+  {
+   "code": "ga-IE",
+   "key": "(no payment)",
+   "value": "(gan íocaíocht)",
+   "back": "(in the English language)"
+  },
+  {
+   "code": "ga-IE",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Roghnaíonn Lucid an ceann is fearr do gach ceist agus aistríonn sé má theipeann ar sholáthraí",
+   "back": "Tagged with:"
+  },
+  {
+   "code": "ga-IE",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Oibríonn an soláthraí saor in aisce gan eochair. Má chuireann tú eochair leis, úsáideann ródú uathoibríoch í ar dtús.",
+   "back": "This is why I’m looking forward to this."
+  },
+  {
+   "code": "ga-IE",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Níl aon eochracha. Tá Lucid ag rith ar an soláthraí saor in aisce.",
+   "back": "It’s a good thing to say."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Not a valid backup file",
+   "value": "Ní comhad cúltaca bailí é",
+   "back": "It is a dancing"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No chat yet",
+   "value": "Níl aon chomhrá ann fós",
+   "back": "Nile shrimp Ann Foss"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No browser storage space left",
+   "value": "Níl aon spás stórála fágtha sa bhrabhsálaí",
+   "back": "Tagged with: bhrabhsalaim"
+  },
+  {
+   "code": "ga-IE",
+   "key": "NOT ASKED",
+   "value": "GAN IARRATAS",
+   "back": "by IARRATAS"
+  },
+  {
+   "code": "ga-IE",
+   "key": "Downloads go to Downloads/LUCID. No storage permission needed.",
+   "value": "Téann íoslódálacha chuig Downloads/LUCID. Ní theastaíonn cead stórála.",
+   "back": "You are here: Home / LUCID / LUCID."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Could not save the file",
+   "value": "Níorbh fhéidir an comhad a shábháil",
+   "back": "Tagged with shabby shabby"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No folder",
+   "value": "Gan fillteán",
+   "back": "by Fillette"
+  },
+  {
+   "code": "ga-IE",
+   "key": "Voice is not supported in this browser. Try Chrome.",
+   "value": "Ní thacaítear le guth sa bhrabhsálaí seo. Bain triail as Chrome.",
+   "back": "It’s a big deal, but it’s a big deal."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Could not speak the reply, read the text",
+   "value": "Níorbh fhéidir an freagra a léamh amach, léigh an téacs",
+   "back": "Tagged with: shrimp shrimp, shrimp shrimp"
+  },
+  {
+   "code": "ga-IE",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Guth: glao beo. Téann do mhicreafón chuig ár seirbhís chainte saor in aisce agus léitear an freagra amach. Ní glao gutháin é.",
+   "back": "This is why I’m looking forward to reading this article."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Could not install the update.",
+   "value": "Níorbh fhéidir an nuashonrú a shuiteáil.",
+   "back": "Noah is the son of Noah, and Noah is the son of Noah."
+  },
+  {
+   "code": "ga-IE",
+   "key": "Could not save the audio right now",
+   "value": "Níorbh fhéidir an fhuaim a shábháil anois",
+   "back": "Tagged with shabby shabby"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No project",
+   "value": "Gan tionscadal",
+   "back": "Tionscadal"
+  },
+  {
+   "code": "ga-IE",
+   "key": "No provider connected",
+   "value": "Níl aon soláthraí ceangailte",
+   "back": "Nile and Solathraie"
+  },
+  {
+   "code": "gl-ES",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Voz: chamada en directo. O teu micrófono vai ao noso servizo de fala gratuíto e a resposta lésese en voz alta. Non é unha chamada telefónica.",
+   "back": "Voice: Live call. Your microphone goes to our free voice service and the answer is read out loud."
+  },
+  {
+   "code": "gu-IN",
+   "key": "Accounts: local on this device, not cloud.",
+   "value": "ખાતાં: આ ઉપકરણ પર સ્થાનિક, ક્લાઉડમાં નહીં.",
+   "back": "I think it’s all about it."
+  },
+  {
+   "code": "gu-IN",
+   "key": "You enter your password on the secure DATUM page, never inside this app.",
+   "value": "પાસવર્ડ DATUM ના સુરક્ષિત પૃષ્ઠ પર દાખલ કરવામાં આવે છે, આ એપની અંદર ક્યારેય નહીં.",
+   "back": "The day is the day of the day, the day of the day is the day of the day."
+  },
+  {
+   "code": "gu-IN",
+   "key": "(no payment)",
+   "value": "(ચૂકવણી વગર)",
+   "back": "(excluding post)"
+  },
+  {
+   "code": "gu-IN",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid દરેક પ્રશ્ન માટે સૌથી યોગ્ય પસંદ કરે છે અને પ્રોવાઇડર નિષ્ફળ જાય તો બદલી નાખે છે",
+   "back": "Forget about Forget about Forget about Forget about Forget about Forget about Forget about Forget about Forget"
+  },
+  {
+   "code": "gu-IN",
+   "key": "No folder",
+   "value": "ફોલ્ડર વગર",
+   "back": "Tagged with:"
+  },
+  {
+   "code": "ha-NG",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid yana zaɓar wanda ya fi dacewa da kowace tambaya kuma yana canzawa idan mai bayarwa ya kasa",
+   "back": "Lucid chooses the one that is most suitable for each question and changes if the provider is lower"
+  },
+  {
+   "code": "ha-NG",
+   "key": "Could not save the file",
+   "value": "An kasa ajiye fayil ɗin",
+   "back": "Files are backed down"
+  },
+  {
+   "code": "ha-NG",
+   "key": "Could not speak the reply, read the text",
+   "value": "An kasa karanta amsar da murya, karanta rubutun",
+   "back": "It is nationally read word of mouth, read text"
+  },
+  {
+   "code": "ha-NG",
+   "key": "Could not install the update.",
+   "value": "An kasa saita sabuntawa.",
+   "back": "An underlying improvement."
+  },
+  {
+   "code": "ha-NG",
+   "key": "Could not save the audio right now",
+   "value": "An kasa ajiye sauti yanzu",
+   "back": "The sound is now saved"
+  },
+  {
+   "code": "ha-NG",
+   "key": "No provider connected",
+   "value": "Ba a haɗa mai bayarwa ba",
+   "back": "Non-connected supplier"
+  },
+  {
+   "code": "he-IL",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "קול: שיחה חיה. המיקרופון שלך עובר לשירות הדיבור החינמי שלנו והתשובה מוקראת. זו לא שיחת טלפון.",
+   "back": "Voice: Live call. Your microphone moves to our free chat service and a response is received."
+  },
+  {
+   "code": "hi-IN",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "आवाज़: लाइव कॉल। आपका माइक्रोफ़ोन हमारी मुफ़्त स्पीच सेवा पर जाता है और जवाब बोला जाता है। यह फ़ोन कॉल नहीं है।",
+   "back": "Voice: Live Call. Your microphone goes to our free speaker service and is answered."
+  },
+  {
+   "code": "hr-HR",
+   "key": "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.",
+   "value": "Glas: koristi govorni motor telefona (slušanje i govorni odgovor), a ne poziv pružatelju u stvarnom vremenu.",
+   "back": "Voice: uses the voice engine of the phone (listening and voice response), rather than calling the provider in real time."
+  },
+  {
+   "code": "hr-HR",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid bira najboljeg za svako pitanje i prebacuje se ako pružatelj zakaže",
+   "back": "Lucid chooses the best for each question and switches if the provider orders"
+  },
+  {
+   "code": "ht-HT",
+   "key": "No chats yet. Start one.",
+   "value": "Poko gen konvèsasyon. Kòmanse youn.",
+   "back": "Poker has conversation. Start one."
+  },
+  {
+   "code": "ht-HT",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid mache sou yon founisè gratis san kle. Si w gen kle yon lòt founisè, ajoute l isit. Li rete sèlman sou aparèy ou.",
+   "back": "Clearly trade on a keyless free provider. If you have a key to another provider, add it here. It only stays on your device."
+  },
+  {
+   "code": "ht-HT",
+   "key": "The free provider works with no key. If you add a key, auto routing uses it first.",
+   "value": "Founisè gratis la mache san kle. Si w ajoute yon kle, woutaj otomatik ap sèvi avè l an premye.",
+   "back": "The free provider is the keyless market. If you add a key, automatic rotation will serve it first."
+  },
+  {
+   "code": "ht-HT",
+   "key": "No chat yet",
+   "value": "Poko gen konvèsasyon",
+   "back": "Poker have conversation"
+  },
+  {
+   "code": "ht-HT",
+   "key": "No folder",
+   "value": "San dosye",
+   "back": "Drawing"
+  },
+  {
+   "code": "hu-HU",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "A Lucid minden kérdéshez a legjobban illőt választja, és vált, ha egy szolgáltató hibázik",
+   "back": "Lucid chooses the most suitable for every question and turns when a provider makes a mistake"
+  },
+  {
+   "code": "hu-HU",
+   "key": "No browser storage space left",
+   "value": "Elfogyott a böngésző tárhelye",
+   "back": "The browsing site is out."
+  },
+  {
+   "code": "hu-HU",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Hang: élő hívás. A mikrofonod a mi ingyenes beszédszolgáltatásunkhoz megy, és a választ felolvassuk. Nem telefonhívás.",
+   "back": "Voice: Live call. Your microphone goes to our free voice service and we will read the answer."
+  },
+  {
+   "code": "hy-AM",
+   "key": "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.",
+   "value": "Lucid-ը աշխատում է առանց բանալիների անվճար մատակարարի հետ։ Եթե ունես այլ մատակարարի բանալի, ավելացրու այստեղ։ Այն մնում է միայն քո սարքում։",
+   "back": "Lucid works with a free-of-charge provider. If you have another provider, add it here. It only applies to your device."
+  },
+  {
+   "code": "hy-AM",
+   "key": "(no payment)",
+   "value": "(առանց վճարման)",
+   "back": "(Out of Payment)"
+  },
+  {
+   "code": "hy-AM",
+   "key": "No keys. Lucid is running on the free provider.",
+   "value": "Բանալիներ չկան։ Lucid-ը աշխատում է անվճար մատակարարով։",
+   "back": "Lucid works with a free supplier."
+  },
+  {
+   "code": "hy-AM",
+   "key": "No folder",
+   "value": "Առանց պանակի",
+   "back": "Tagged by"
+  },
+  {
+   "code": "id-ID",
+   "key": "No browser storage space left",
+   "value": "Ruang penyimpanan browser habis",
+   "back": "The browser storage is out."
+  },
+  {
+   "code": "id-ID",
+   "key": "NOT ASKED",
+   "value": "BELUM DIMINTA",
+   "back": "Unloved"
+  },
+  {
+   "code": "id-ID",
+   "key": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.",
+   "value": "Suara: panggilan langsung. Mikrofonmu dikirim ke layanan ucapan gratis kami dan balasannya diucapkan. Ini bukan panggilan telepon.",
+   "back": "Voice: Live call. Your microphone is sent to our free chat service and the response is spoken."
+  },
+  {
+   "code": "ig-NG",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid na-ahọrọ nke kacha mma maka ajụjụ ọ bụla ma na-agbanwe ma onye na-enye daa",
+   "back": "Lucid chooses the best for any question and varies and the person who gives the answer"
+  },
+  {
+   "code": "ig-NG",
+   "key": "NOT ASKED",
+   "value": "AJỤGHỊ",
+   "back": "RELATED"
+  },
+  {
+   "code": "ig-NG",
+   "key": "No provider connected",
+   "value": "Ejikọtaghị onye na-enye",
+   "back": "Sustainable Service Provider"
+  },
+  {
+   "code": "is-IS",
+   "key": "Lucid picks the best fit for each question and switches if a provider fails",
+   "value": "Lucid velur það hentugasta fyrir hverja spurningu og skiptir ef þjónustuaðili bregst",
+   "back": "Lucid selects the most suitable for each question and changes if the service provider responds"
+  }
+ ]
+}

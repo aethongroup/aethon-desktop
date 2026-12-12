@@ -1,0 +1,23 @@
+{
+ "why": "Which of the fifteen languages the model refuses LUCID actually offers. A language outside the claim has nothing to cut: it is already not offered.",
+ "claimed_by_lucid": [
+  "eo",
+  "eu-ES",
+  "ku-TR",
+  "ky-KG",
+  "la",
+  "mt-MT",
+  "rw-RW",
+  "te-IN",
+  "tg-TJ",
+  "tk-TM",
+  "ug-CN"
+ ],
+ "not_claimed": [
+  "haw-US",
+  "ny-MW",
+  "sm-WS",
+  "sn-ZW"
+ ],
+ "offered_list_length": 92
+}
