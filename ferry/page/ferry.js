@@ -714,6 +714,9 @@
     if (window.FerryNative && window.FerryNative.stopServing) {
       var sb = el('button', 'btn tiny', T('permServeStop'));
       sb.type = 'button';
+      // named so the gate can press it the way a person does: the notification has no stop action
+      // any more, so this is the only stop there is, and it has to be reachable by name.
+      sb.setAttribute('data-row', 'serve-stop');
       on(sb, 'click', function () {
         try { window.FerryNative.stopServing(); } catch (e) {}
         sb.disabled = true;

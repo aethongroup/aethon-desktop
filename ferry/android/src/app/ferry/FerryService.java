@@ -32,11 +32,17 @@ import java.io.IOException;
  *
  * The wake lock is PARTIAL (CPU stays awake, screen does not) and the Wi-Fi lock keeps the radio
  * from going to sleep between chunks. Both are held only while the service runs, and the service
- * stops when he stops it from the notification.
+ * stops when he stops it from the page - the notification carries no button of its own, because a
+ * notification with controls in it is a notification asking to be looked at.
  */
 public class FerryService extends Service {
 
-    private static final String CHANNEL = "ferry-engine";
+    /* The quietest notification Android allows for a foreground service, and a new channel id to
+     * get it: a channel's importance is the user's once it exists, so re-creating "ferry-engine" at
+     * a lower importance would leave every phone that already has it at LOW and this change would be
+     * invisible on exactly the phones it is for. The old channel is deleted below. */
+    private static final String CHANNEL = "ferry-quiet";
+    private static final String CHANNEL_OLD = "ferry-engine";
     /* The arrival notification is the one thing here a person can switch off. Serving keeps its own
      * notification whatever they choose, because a foreground service without one is not a server. */
     private static final String CHANNEL_ARRIVALS = "ferry-arrivals";
@@ -114,6 +120,12 @@ public class FerryService extends Service {
         try { if (wifi != null && wifi.isHeld()) wifi.release(); } catch (Throwable t) {}
         port = 0;
         try { stopForeground(true); } catch (Throwable t) {}
+        // stopForeground removes it, and this is the second half of the same promise: after the
+        // server stops there is nothing of it left in the shade to tap, on any Android version.
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIFICATION_ID);
+        } catch (Throwable t) {}
         try { stopSelf(); } catch (Throwable t) {}
     }
 
@@ -228,10 +240,16 @@ public class FerryService extends Service {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "FERRY transfer engine", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Keeps the transfer engine running while the screen is off");
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "FERRY is serving", NotificationManager.IMPORTANCE_MIN);
+            ch.setDescription("The minimum Android allows while FERRY is serving a transfer");
+            // IMPORTANCE_MIN already means no sound and no heads-up; these say so explicitly, so a
+            // reader does not have to know what MIN implies to be sure nothing will buzz.
             ch.setShowBadge(false);
+            ch.enableLights(false);
+            ch.enableVibration(false);
+            ch.setSound(null, null);
             nm.createNotificationChannel(ch);
+            try { nm.deleteNotificationChannel(CHANNEL_OLD); } catch (Throwable t) {}
             NotificationChannel arr = new NotificationChannel(CHANNEL_ARRIVALS, "Files arriving", NotificationManager.IMPORTANCE_DEFAULT);
             arr.setDescription("Tells you a file landed while you were looking at something else");
             nm.createNotificationChannel(arr);
@@ -299,22 +317,30 @@ public class FerryService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
-        Intent stop = new Intent(this, FerryService.class).setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(this, 1, stop, flags);
+        // The smallest legal foreground-service notification: a title, one line, the icon Android
+        // requires and nothing else. No action, no progress, not ongoing - a notification that
+        // cannot be dismissed is a notification that demands attention, which is the thing he asked
+        // not to have. Stopping lives in the page, where the person already is when they want it.
         b.setContentTitle("FERRY")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentIntent(pi)
-                .setOngoing(true)
+                .setShowWhen(false)
                 .setOnlyAlertOnce(true)
-                .addAction(new Notification.Action.Builder(null, "Stop serving", stopPi).build());
+                .setDefaults(0)
+                .setSound(null)
+                .setVibrate(null)
+                .setPriority(Notification.PRIORITY_MIN);
         return b.build();
     }
 
+    /* One line, and the shortest one that is still worth reading: the address the other phone types.
+     * "Serving" in front of it is a word that tells the reader nothing the notification being there
+     * does not already tell them. */
     private String currentText() {
-        if (port <= 0) return "The engine could not start";
+        if (port <= 0) return "Not serving";
         String addr = Address.first(this, port);
-        return addr != null ? "Serving " + addr : "Serving on port " + port;
+        return addr != null ? addr : "port " + port;
     }
 
     private void updateNotification() {
@@ -336,6 +362,10 @@ public class FerryService extends Service {
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIFICATION_ID);
+        } catch (Throwable t) {}
         if (engine != null) engine.stop();
         engine = null;
         port = 0;

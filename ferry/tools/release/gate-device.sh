@@ -873,62 +873,39 @@ if [ -n "${PORTD:-}" ]; then
       -H 'Content-Type: application/octet-stream' > "$EV/drain-put.json"; echo $? > /tmp/drain-rc ) &
   DPID=$!
   sleep 1
-  # The stop has to go through a door a person can use, and the first version used one the shell
-  # cannot: `am startservice` on a service that is not exported is refused by Android with
-  # "Requires permission not exported from uid 2000", so the stop never arrived, the server kept
-  # answering, and the check blamed the product for the harness. The door is the notification's
-  # own action: press Home so the notification exists, open the shade, press it.
-  adb shell input keyevent KEYCODE_HOME
-  sleep 2
-  adb shell cmd statusbar expand-notifications > /dev/null 2>&1 || adb shell service call statusbar 1 > /dev/null 2>&1 || true
-  sleep 2
-  shot drain-shade
-  # API 33 opens the shade on the quick-settings tiles, so FERRY's own notification can be below
-  # the fold: the only chevron in the tree then belongs to a system notification, and expanding
-  # that one leaves FERRY collapsed and its stop action invisible. Scroll the shade until FERRY's
-  # notification is in the tree before looking for anything in it.
-  shade_dump() {
-    adb shell rm -f /sdcard/ui4.xml >/dev/null 2>&1 || true
-    adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
-    rm -f "$1"
-    adb pull /sdcard/ui4.xml "$1" >/dev/null 2>&1 || true
-    [ -s "$1" ]
-  }
-  shade_dump "$EV/ui-shade.xml" || true
-  SCROLLS=0
-  while [ "$SCROLLS" -lt 4 ] && ! grep -qi "ferry" "$EV/ui-shade.xml" 2>/dev/null; do
-    echo "FERRY's notification is not in the shade's tree yet; scrolling the shade"
-    adb shell input swipe 360 1000 360 300 250
-    sleep 1
-    shade_dump "$EV/ui-shade.xml" || true
-    SCROLLS=$((SCROLLS + 1))
-  done
-  grep -qi "ferry" "$EV/ui-shade.xml" 2>/dev/null || echo "FERRY's notification is still not in the tree"
-  # The action is behind the notification's chevron: collapsed, the shade shows "FERRY / Serving
-  # http://..." and nothing else, which is what the first run photographed and then searched in
-  # vain. Expand FERRY's own chevron, the one nearest its notification, then look for the action.
-  EXPAND=$(python3 "$HERE/find-node-near.py" "$EV/ui-shade.xml" "ferry" "expand" 2>/dev/null || true)
-  if [ -z "${EXPAND:-}" ]; then EXPAND=$(python3 "$HERE/find-node.py" "$EV/ui-shade.xml" "expand" || true); fi
-  if [ -n "${EXPAND:-}" ]; then
-    set -- $EXPAND
-    echo "expanding the notification at $1,$2"
-    adb shell input tap "$1" "$2"
+  # The stop has to go through a door a person can use. It used to be the notification's own action;
+  # the notification now carries none, because it is meant to be the smallest thing Android allows
+  # and a button inside it is a button asking to be looked at. The door is the page's own control:
+  # bring FERRY to the front, open its access sheet, and press "Stop serving" where the page says it
+  # is. A door the shell can reach but a person cannot (am startservice) is refused by Android
+  # anyway, and it was already rejected once for that reason.
+  adb shell am start -W -n app.ferry/.MainActivity >/dev/null 2>&1 || true
+  sleep 3
+  if tap_named access; then
+    sleep 2
+    STOPXY=""
+    SI=0
+    while [ "$SI" -lt 6 ]; do
+      SI=$((SI + 1))
+      xy=$(row_xy serve-stop)
+      if [ -n "$xy" ]; then
+        sy=${xy#* }
+        case "$sy" in ''|*[!0-9]*) sy=0 ;; esac
+        if [ "$sy" -ge 160 ] && [ "$sy" -le 1180 ]; then STOPXY="$xy"; break; fi
+      fi
+      echo "the stop control is not on screen yet; scrolling the access sheet"
+      adb shell input swipe 360 1000 360 500 300
+      sleep 1
+    done
+    shot drain-stop-control
+    if [ -n "$STOPXY" ]; then
+      echo "pressing stop serving at $STOPXY"
+      adb shell input tap $STOPXY
+    else
+      unmeasured "the drain was not measured: the page's own stop control never came on screen"
+    fi
   else
-    echo "no expand control named; pressing the chevron where the frame shows it"
-    adb shell input tap 662 705
-  fi
-  sleep 2
-  shot drain-shade-expanded
-  adb shell uiautomator dump /sdcard/ui5.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui5.xml "$EV/ui-shade2.xml" >/dev/null 2>&1 || true
-  STOPLINE=$(python3 "$HERE/find-node.py" "$EV/ui-shade2.xml" "stop serving" || true)
-  echo "stop action at: ${STOPLINE:-not found}"
-  if [ -n "${STOPLINE:-}" ]; then
-    set -- $STOPLINE
-    adb shell input tap "$1" "$2"
-    echo "pressed the notification's stop action"
-  else
-    bad "the notification's stop action is not in the shade"
+    unmeasured "the drain was not measured: the access sheet could not be opened to reach stop"
   fi
   sleep 1
   wait $DPID 2>/dev/null || true

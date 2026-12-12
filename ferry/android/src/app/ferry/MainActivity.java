@@ -163,7 +163,10 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             android.util.Log.e("FERRY", "could not start the service: " + t, t);
         }
-        askForNotifications();
+        // POST_NOTIFICATIONS is not asked here any more. The service notification is exempt from it,
+        // so a first run that stops to ask for something the app does not need in order to work is a
+        // prompt standing between him and a server. It is asked from the settings row, at the moment
+        // he turns arrival notices on, which is the only thing in FERRY that actually needs it.
 
         applyInsets();
         loadWhenReady();
