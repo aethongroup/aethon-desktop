@@ -112,6 +112,7 @@ jobs:
         run: |
           set -e
           cp -r cortex/desk-src work
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js

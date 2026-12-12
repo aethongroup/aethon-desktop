@@ -11,11 +11,9 @@ const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
    2026-12-12: the self-update proof could not measure IDENT because its installed archive mentioned
    update.log zero times. Press route for this product: in-app card, so the proof must drive the renderer
    and click the control by its label - there is no native dialog to press ENTER on. */
-function identUpdateLog(m) {
-  const line = new Date().toISOString() + ' ' + m;
-  try { console.log('[update] ' + m); } catch (e) {}
-  try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), line + '\n'); } catch (e) {}
-}
+const { createUpdateLog } = require('./updatelog.cjs');
+const identLog = createUpdateLog({ app, product: 'IDENT' });
+function identUpdateLog(m) { identLog.write(m); }
 
 function updateOs() {
   if (process.platform === 'win32') return 'windows';

@@ -175,6 +175,7 @@ jobs:
           set -e
           mkdir -p work
           cp -r sentrix-desk-src/. work/
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           node work/scripts/stamp-build.js ${{ matrix.ver }}
           # The payload states its own version and this workflow reads it: it does not write one over
           # the package it builds. A version written at build time is a claim the artifact does not
@@ -1783,6 +1784,7 @@ jobs:
           set -e
           mkdir -p work out
           cp -r sentrix-desk-src/. work/
+          cp tools/desktop/shell/updatelog.cjs work/updatelog.cjs
           node work/scripts/stamp-build.js ${{ matrix.ver }}
           # The payload states its own version and this workflow reads it: it does not write one over
           # the package it builds. A version written at build time is a claim the artifact does not

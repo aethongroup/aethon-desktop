@@ -201,14 +201,9 @@ const updOS = () => process.platform === 'win32' ? 'windows'
    so a long-lived install cannot grow it without bound. A log that cannot be written never changes
    what the updater does. */
 const UPD_LOG_MAX = 200 * 1024;
-function updLog(line) {
-  try {
-    const fs = require('fs'), p = require('path');
-    const f = p.join(app.getPath('userData'), 'update.log');
-    try { if (fs.statSync(f).size > UPD_LOG_MAX) fs.renameSync(f, f + '.1'); } catch (e) {}
-    fs.appendFileSync(f, new Date().toISOString() + ' ' + line + '\n');
-  } catch (e) { /* a log that cannot be written must never change the update */ }
-}
+const { createUpdateLog } = require('./updatelog.cjs');
+const lucidLog = createUpdateLog({ app, product: 'LUCID' });
+function updLog(line) { lucidLog.write(line); }
 
 const upd = { app: 'lucid', os: null, current: null, status: 'idle', version: null, url: null,
   sha256Url: null, checks: 0, lastCheck: null, error: null, errorKind: null, target: null, file: null, sha256: null,
