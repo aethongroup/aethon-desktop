@@ -1547,7 +1547,7 @@
         var main = $('mainArea'); if (main) main.hidden = true;
         window.FerryApp = {
           state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
-          showPane: showPane, getJSON: getJSON, toast: toast
+          showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects
         };
         window.FerryDirs.mount();
       }

@@ -86,12 +86,14 @@
     doc: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 3.5h7l5 5v12H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 3.5v5h5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
   };
 
-  function primary(label, act) {
+  function primary(label, act, row) {
     var b = el('button', 'dr-btn dr-btn-primary', label); b.type = 'button';
+    if (row) b.setAttribute('data-row', row);
     b.addEventListener('click', act); return b;
   }
-  function secondary(label, act) {
+  function secondary(label, act, row) {
     var b = el('button', 'dr-btn dr-btn-ghost', label); b.type = 'button';
+    if (row) b.setAttribute('data-row', row);
     b.addEventListener('click', act); return b;
   }
   function showCode() {
@@ -185,6 +187,7 @@
       ? (it.status === 'sending' ? T('moving') : T('waiting'))
       : (last ? T('lastWas') + ' ' + last.name : T('idle'))));
     inner.className += ' rd-entry';
+    inner.setAttribute('data-row', 'files');
     inner.setAttribute('role', 'button');
     inner.setAttribute('tabindex', '0');
     inner.addEventListener('click', function () { if (!live()) press('btnFiles'); });
@@ -236,7 +239,7 @@
       }));
     } else {
       acts.appendChild(secondary(T('showMine'), showCode));
-      acts.appendChild(secondary(T('chooseFolder'), function () { press('btnFolder'); }));
+      acts.appendChild(secondary(T('chooseFolder'), function () { press('btnFolder'); }, 'folder'));
     }
     wrap.appendChild(acts);
     host.appendChild(wrap);
@@ -337,7 +340,7 @@
     wrap.appendChild(drop);
 
     var acts = el('div', 'dr-acts dr-acts-stack');
-    acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }));
+    acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }, 'files'));
     acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
     wrap.appendChild(acts);
     host.appendChild(wrap);
@@ -350,6 +353,9 @@
     if (!host) return;
     host.innerHTML = '';
     (RENDER[current] || renderRadar)(host);
+    // a direction redraws every few seconds, so the positions the gate holds have to be refreshed
+    // with it: otherwise it presses where the last frame's control used to be
+    try { var A_ = A(); if (A_.reportRects) setTimeout(A_.reportRects, 60); } catch (e) {}
   }
 
   function setDir(name) {
