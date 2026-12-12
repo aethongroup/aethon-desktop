@@ -8260,6 +8260,18 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
      is not a control. */
   #app>#panel,#panel{max-height:20dvh}
   #tabBody{padding-bottom:12px}
+  /* "the buttons look nicer than this and are not stuck to anything else" - his words, 2026-12-12, the
+     half of that pass the sizes did not cover. Nothing about a control changes here: same height, same
+     label size, same colours, same cut corner. This is the space around and between them, measured at 390
+     before: transport gap 4 with 6px 10px padding, the tool row 3px apart with 4px 6px, so a row read as
+     one welded block. After: 6 and 6, both rows starting at 12px from the edge so their left edges line up
+     with each other, and 8px between the transport's own buttons. The two segmented bars - the tab strip
+     and the mode bar - keep their shared edges on purpose: they are one bar with cells, not a row of
+     separate buttons, and giving them gaps would show the page through the bar. */
+  #transport{gap:6px;padding:8px 12px}
+  #transportBtns{gap:8px}
+  #tlHead{gap:6px;padding:6px 12px}
+  #tlHeadBtns{gap:6px}
 }
 </style>
 <script>
