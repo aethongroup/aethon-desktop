@@ -210,6 +210,18 @@ site_shell() {
   if [ -n "$vj" ]; then
     sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
     sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
+    # A site's version.json carries more than one kind of identifier, and they are not interchangeable:
+    # Nur's carries "stamp": "nur-web-v232" and "build": "a8afa09c24fd7f79", a shell stamp and a digest.
+    # Reading "build" as the shell compared a stamp with a digest and refused a correct release for
+    # disagreeing with something that was never the same kind of thing. So the shell comes from an
+    # explicit stamp field when there is one, and "build" is only accepted when it is shaped like a
+    # shell stamp; a digest is not a shell, and handing it back would be a comparison waiting to fail.
+    st=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("stamp",""))' 2>/dev/null) || st=""
+    [ -n "$st" ] && sb="$st"
+    # A digest is not a shell stamp. Anything that is only hex and at least eight characters long is a
+    # digest - "a8afa09c24fd7f79" - and returning it would compare a stamp with a hash. Everything else
+    # (a shell stamp, a plain number like "0.89") is passed through as before.
+    if printf '%s' "$sb" | grep -qE '^[0-9a-fA-F]{8,}$'; then sb=""; fi
     if [ -n "$sb" ]; then
       # A site on a different version is reported, not refused. Every desktop package here carries the
       # shell it was built with and the window loads that copy, never the live site (main.js: loadFile
@@ -393,6 +405,10 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '{"versionCode":16,"versionName":"2.5","apk":"x","sha256":"y","size":1}\n' > "$st/site-two-surfaces/version.json"
   printf '<html><head><meta name="build" content="alhayat-web-2.6.7"></head><body></body></html>\n' > "$st/site-two-surfaces/index.html"
   # Two surfaces tried and both silent is not a pass.
+  # The shape that refused NUR's release: a digest in "build" and the shell stamp in "stamp" beside it.
+  # site-shell must return the stamp, and must never return the digest as if it were a shell.
+  mkdir -p "$st/site-digest"
+  printf '{"product":"nur","stamp":"nur-web-v232","build":"a8afa09c24fd7f79"}\n' > "$st/site-digest/version.json"
   printf '{"versionCode":16,"versionName":"2.5"}\n' > "$st/site-silent/version.json"
   printf '<html><head></head><body></body></html>\n' > "$st/site-silent/index.html"
   printf '<html><head><meta name="build" content="0.89"></head></html>\n' > "$st/site-nobuild/index.html"
@@ -432,6 +448,9 @@ if [ "${1:-}" = "--self-test" ]; then
   ss_run site-shell-two-surfaces-says-what-it-carried 2.6.3 "$H/site-two-surfaces" 0 'carries versionCode'
   ss_run site-shell-no-build-anywhere 1.12.16 "$H/site-silent" 1 'none in the page'
   ss_run site-shell-no-version-json 1.12.16 "$H/nofile" 0 'publishes no version.json'
+  # The case that refused a correct NUR release: a digest in "build", the shell in "stamp". The answer
+  # has to be the shell stamp, and the digest must not come back as one.
+  ss_run site-shell-stamp-beside-a-digest 0.1.6 "$H/site-digest" 0 'nur-web-v232'
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring
   # the live one.
   n=$((n+1)); out=$(env -u FEED_BASE bash "$0" missing eon 1.12.16 mac 2>&1) && rc=0 || rc=$?
