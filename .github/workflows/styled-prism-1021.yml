@@ -507,4 +507,20 @@ jobs:
           test -f win/${{ matrix.p }}-Setup.exe
           curl -fL 'https://drive.usercontent.google.com/download?id=1g90z3CXAvcYdn5tHkPz1ONSiPJL_cjTr&export=download&confirm=t' -o PRISM-Android.apk
           echo '59328136d2a43f5abad58db217de7a9234c34a1b02e0c78c5817e4efc88b5b15  PRISM-Android.apk' | sha256sum -c -
-          gh release create --draft ${{ matrix.tag }} PRISM-Android.apk win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "PRISM v1.0.21. Magenta and sunset redesign, camera and microphone permissions fixed, custom title bar on desktop. Real apps: the editor ships inside the app and works offline, with 98 interface languages. Windows Setup (a random setup style each run), Linux AppImage and deb, and the Android APK (PRISM-Android.apk). Windows install, language switching, sample clip and MP4 export were tested on a Windows machine with the network off. The Android app was tested on an emulator in airplane mode. The macOS build is not part of this release. Unsigned: Windows SmartScreen may warn (More info, Run anyway). On Android, allow install from unknown sources when asked."
+          # The published names carry the version. IDENT-Setup.exe on one release and the next release's file under
+          # the same name are one name to anyone who saved a link, which is the defect IDENT's lane fixed for 2.2.32:
+          # the rename happens here, on the way out, so the build artifact the probe steps consume keeps its name.
+          VER="${{ matrix.ver }}"
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$f" in *"$VER"*) continue;; esac
+            b="${f%.*}"; e="${f##*.}"; mv "$f" "$b-$VER.$e"
+          done
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry $VER, so the next release would reuse the name"; exit 1;; esac
+          done
+          # The rename and the publish line have to agree on the name, so it is asked for by name: a case
+          # difference between the built file and matrix.p would publish the unversioned one.
+          test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
+          gh release create --draft ${{ matrix.tag }} PRISM-Android.apk win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "PRISM v1.0.21. Magenta and sunset redesign, camera and microphone permissions fixed, custom title bar on desktop. Real apps: the editor ships inside the app and works offline, with 98 interface languages. Windows Setup (a random setup style each run), Linux AppImage and deb, and the Android APK (PRISM-Android.apk). Windows install, language switching, sample clip and MP4 export were tested on a Windows machine with the network off. The Android app was tested on an emulator in airplane mode. The macOS build is not part of this release. Unsigned: Windows SmartScreen may warn (More info, Run anyway). On Android, allow install from unknown sources when asked."

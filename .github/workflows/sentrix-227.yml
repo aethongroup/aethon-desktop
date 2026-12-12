@@ -620,7 +620,23 @@ jobs:
           if [ "$rel" = 0 ]; then echo "FAIL: release ${{ matrix.tag }} already exists. A re-run would gate this run's build and then upload it over bytes that are already there, or the other way round; either way the published bytes would not be the gated bytes. Delete the release or bump the version."; exit 1; fi
           if [ "$rel" != 4 ]; then echo "COULD-NOT-RUN: could not read whether ${{ matrix.tag }} exists, so nothing was created and nothing was uploaded"; exit 3; fi
           if git ls-remote --tags origin "refs/tags/${{ matrix.tag }}" | grep -q .; then echo "FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it."; exit 1; fi
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.7: the opening screen now gets out of the way of the first thing you do. Any pointer movement, click, scroll or key press takes it away, and the input that took it away is the only one it costs, so the app receives the click you were aiming at. It still hides by itself when the app reports its first paint (2.5 second ceiling, 8 second backstop, 650 ms floor) if you do not touch anything. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater, and a first click inside the first second of launch); not on a physical machine."
+          # The published names carry the version. IDENT-Setup.exe on one release and the next release's file under
+          # the same name are one name to anyone who saved a link, which is the defect IDENT's lane fixed for 2.2.32:
+          # the rename happens here, on the way out, so the build artifact the probe steps consume keeps its name.
+          VER="${{ matrix.ver }}"
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$f" in *"$VER"*) continue;; esac
+            b="${f%.*}"; e="${f##*.}"; mv "$f" "$b-$VER.$e"
+          done
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry $VER, so the next release would reuse the name"; exit 1;; esac
+          done
+          # The rename and the publish line have to agree on the name, so it is asked for by name: a case
+          # difference between the built file and matrix.p would publish the unversioned one.
+          test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
+          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.7: the opening screen now gets out of the way of the first thing you do. Any pointer movement, click, scroll or key press takes it away, and the input that took it away is the only one it costs, so the app receives the click you were aiming at. It still hides by itself when the app reports its first paint (2.5 second ceiling, 8 second backstop, 650 ms floor) if you do not touch anything. Windows Setup, Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer runs, update over the previous version, app flows, all 98 languages, the window buttons, the in-app updater, and a first click inside the first second of launch); not on a physical machine."
           echo "--- the release must carry the three files, by name"
           ASSETS=$(gh release view ${{ matrix.tag }} --repo ${{ github.repository }} --json assets -q '.assets[].name')
           echo "$ASSETS"
@@ -631,7 +647,7 @@ jobs:
           echo "--- the published bytes must be the bytes this run built and gated"
           mkdir -p /tmp/pub
           gh release download ${{ matrix.tag }} --repo ${{ github.repository }} -p "${{ matrix.p }}-Setup.exe" -D /tmp/pub
-          A=$(sha256sum win/${{ matrix.p }}-Setup.exe | cut -d' ' -f1)
+          A=$(sha256sum win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe | cut -d' ' -f1)
           B=$(sha256sum /tmp/pub/${{ matrix.p }}-Setup.exe | cut -d' ' -f1)
           echo "built $A published $B"
           [ "$A" = "$B" ] || { echo "FAIL: the published installer is not the installer this run built and gated"; exit 1; }

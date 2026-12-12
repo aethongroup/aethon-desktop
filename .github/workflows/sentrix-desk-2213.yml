@@ -481,7 +481,23 @@ jobs:
           _draft_sentrix_v2_2_13="$(gh release view sentrix-v2.2.13 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null || true)"
           if [ -z "$_draft_sentrix_v2_2_13" ]; then echo "nothing was compared: gh could not read sentrix-v2.2.13, so whether it is a draft is unknown and no delete is attempted"; fi
           if [ "$_draft_sentrix_v2_2_13" = "true" ]; then gh release delete sentrix-v2.2.13 --repo ${{ github.repository }} --yes; fi
-          for f in win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
+          # The published names carry the version. IDENT-Setup.exe on one release and the next release's file under
+          # the same name are one name to anyone who saved a link, which is the defect IDENT's lane fixed for 2.2.32:
+          # the rename happens here, on the way out, so the build artifact the probe steps consume keeps its name.
+          VER="${{ matrix.ver }}"
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$f" in *"$VER"*) continue;; esac
+            b="${f%.*}"; e="${f##*.}"; mv "$f" "$b-$VER.$e"
+          done
+          for f in win/*.exe lin/*.AppImage lin/*.deb; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in *"$VER"*) ;; *) echo "FAIL: $(basename "$f") does not carry $VER, so the next release would reuse the name"; exit 1;; esac
+          done
+          # The rename and the publish line have to agree on the name, so it is asked for by name: a case
+          # difference between the built file and matrix.p would publish the unversioned one.
+          test -f "win/${{ matrix.p }}-Setup-$VER.exe" || { echo "FAIL: win/${{ matrix.p }}-Setup-$VER.exe is not there after the rename, so this lane would publish a name without its version"; exit 1; }
+          for f in win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe lin/*.AppImage lin/*.deb; do (cd "$(dirname $f)" && sha256sum "$(basename $f)" > "$(basename $f).sha256"); done
           ls -l win/*.sha256 lin/*.sha256
-          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.13: the full automation engine on your computer, with its own database - it works offline. New in 2.2.13: the app carries the new Sentrix mark - the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark. Closing the window still quits on Windows and Linux. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer three times with a different style each time, update over 2.2.11, app flows offline and online, all 98 languages, in-app updater); not on a physical machine."
+          gh release create ${{ matrix.tag }} win/${{ matrix.p }}-Setup-${{ matrix.ver }}.exe win/*.sha256 lin/*.AppImage lin/*.AppImage.sha256 lin/*.deb lin/*.deb.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v2.2.13: the full automation engine on your computer, with its own database - it works offline. New in 2.2.13: the app carries the new Sentrix mark - the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark. Closing the window still quits on Windows and Linux. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place and keeps your data. Tested on a CI runner (installer three times with a different style each time, update over 2.2.11, app flows offline and online, all 98 languages, in-app updater); not on a physical machine."
 
