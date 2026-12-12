@@ -1184,7 +1184,13 @@ const WEB_APPS = {
   prism: 'https://prism-axd.pages.dev/',
   lucid: 'https://lucid-aethon.pages.dev/',
   eon: 'https://aethon-eon.pages.dev/',
-  ident: 'https://sentrix.aethongroup.workers.dev/'
+  ident: 'https://sentrix.aethongroup.workers.dev/',
+  /* FORGE was missing, and that one omission is why its web row answered "f17b3cd" to the question
+     "what version". A product not listed here never enters the web loop at all, so its row is built
+     from the tag alone - and a hash tag carries a build id, not a version. FORGE's app reports
+     {"version":"1.0.37","build":"forge-vf17b3cd"} from its own version.json, which is the answer a
+     visitor is asking for. */
+  forge: 'https://aethonforge.pages.dev/'
 };
 
 async function webAppVersion(app) {
@@ -1225,12 +1231,26 @@ for (const product of Object.keys(WEB_APPS)) {
     const assetV = fromAsset.ok && typeof fromAsset.json.version === 'string' && fromAsset.json.version.trim()
       ? fromAsset.json.version.trim() : null;
     w.build = (fromAsset.ok && fromAsset.json.build ? String(fromAsset.json.build) : build);
-    if (assetV) {
+    /* A web row's download IS the live app - the zip is the artifact it was deployed from, not a file a
+       visitor runs. So the version a visitor can check is the one the app states about itself, and the
+       asset's number is the one that has to explain a disagreement. This used to be the other way round,
+       which is how PRISM's row came to say "unstamped" while its live app reported 1.0.122.
+       When the app declares nothing, the row says so in as many words rather than leaving a build id in
+       the version field and calling it unparsed. */
+    if (declared) {
+      w.version = declared;
+      w.versionSource = app + 'version.json';
+      if (assetV && assetV !== declared) {
+        w.versionNote = `The published zip this row points at carries ${assetV}; the live app reports ${declared}. The row states the app's own version, because that is what a visitor runs.`;
+      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
+        w.versionNote = prevWeb.versionNote;
+      } else {
+        delete w.versionNote;
+      }
+    } else if (assetV) {
       w.version = assetV;
       w.versionSource = `asset:${w.file}`;
-      if (declared && declared !== assetV) {
-        w.versionNote = `The live app reports ${declared}; the published zip this row points at carries ${assetV}. The row states the file's own version, because that is what a download delivers.`;
-      } else if (fromAsset.cached) {
+      if (fromAsset.cached) {
         w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
       } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
         // The note said how an older generation obtained this number, and a fresh read makes that sentence
