@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="v51117ae">
+<meta name="build" content="v5a73795">
 <meta name="theme-color" content="#071018" id="metaTheme">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,48 +85,36 @@
 
   <main class="main" id="mainArea">
 
-    <section class="card addr-card">
-      <div class="addr-left">
-        <div class="eyebrow" data-t="thisDevice">This device</div>
-        <div class="addr" id="addr" title="Address">—</div>
-        <div class="addr-sub"><span id="deviceName">—</span><span class="dot">·</span><span id="verChip">—</span></div>
-        <div class="addr-hint" data-t="addrHint">Open this address on the other device. Same network, no internet needed.</div>
-        <div class="addr-actions">
-          <button type="button" class="btn" id="btnCopy" data-t="copy">Copy address</button>
-          <button type="button" class="btn ghost" id="btnQr" data-t="showQr">QR code</button>
-        </div>
+    <!-- 01: the devices this phone has actually moved files with, then what is moving, then what has
+         moved. Every row below is drawn from the engine's own transfer log - the log is the only
+         place a device or a finished transfer is ever learned. -->
+    <section class="card dev-card">
+      <div class="card-head">
+        <span class="eyebrow" data-t="devices">Devices</span>
+        <span class="pair" id="pairLine"><span class="pair-dot" id="pairDot"></span><span id="pairName">—</span></span>
       </div>
+      <div class="dev-list" id="devList"></div>
+      <div class="dev-empty" id="devEmpty" data-t="devicesEmpty">No device yet. Open this address on the other phone.</div>
+      <div class="addr-line">
+        <span class="addr" id="addr" title="Address">—</span>
+        <button type="button" class="btn tiny ghost" id="btnCopy" data-t="copy">Copy address</button>
+        <button type="button" class="btn tiny ghost" id="btnQr" data-t="showQr">QR code</button>
+      </div>
+      <div class="addr-sub"><span id="deviceName">—</span><span class="dot">·</span><span id="verChip">—</span></div>
       <div class="addr-qr" id="qrBox" aria-hidden="true"></div>
     </section>
 
-    <nav class="tabs" role="tablist">
-      <button type="button" class="tab is-on" id="tab-send" role="tab" aria-selected="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V6M7 11l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 20h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        <span data-t="send">Send</span>
-      </button>
-      <button type="button" class="tab" id="tab-from" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v13M7 13l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 4h15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        <span data-t="fromDevice">From device</span>
-        <span class="tab-count" id="shareCount"></span>
-      </button>
-      <button type="button" class="tab" id="tab-in" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8.5h16M4 8.5 6.5 19h11L20 8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 8.5V5.5h6v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-        <span data-t="received">Received</span>
-        <span class="tab-count" id="inboxCount"></span>
-      </button>
-    </nav>
-
-    <section class="pane" id="pane-send">
+    <section class="card fly-card">
+      <div class="card-head">
+        <span class="card-title" data-t="inFlight">In flight</span>
+        <span class="card-count" id="flyCount"></span>
+      </div>
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose files to send">
-        <div class="drop-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="42" height="42"><path d="M24 32V12M15 21l9-9 9 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 34v4a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3v-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-        </div>
-        <div class="drop-title" data-t="dropTitle">Drop files here</div>
-        <div class="drop-sub" data-t="dropSub">or choose them from this device. Folders work too.</div>
         <div class="drop-btns">
           <button type="button" class="btn" id="btnFiles" data-t="chooseFiles">Choose files</button>
           <button type="button" class="btn ghost" id="btnFolder" data-t="chooseFolder">Choose folder</button>
         </div>
+        <div class="drop-sub" data-t="dropSub">or choose them from this device. Folders work too.</div>
         <input type="file" id="inFiles" multiple hidden>
         <input type="file" id="inFolder" webkitdirectory directory multiple hidden>
       </div>
@@ -134,9 +122,18 @@
       <div class="queue-empty" id="queueEmpty" data-t="queueEmpty">Nothing in the queue yet.</div>
     </section>
 
-    <section class="pane" id="pane-from" hidden>
-      <div class="pane-head">
-        <div class="pane-title" data-t="fromDeviceTitle">Offered by this device</div>
+    <section class="card done-card">
+      <div class="card-head">
+        <span class="card-title" data-t="doneTitle">Done</span>
+        <span class="card-count" id="doneCount"></span>
+      </div>
+      <div class="list done-list" id="doneList"></div>
+      <div class="empty" id="doneEmpty" data-t="doneEmpty">Nothing has moved yet.</div>
+    </section>
+
+    <section class="card thin-card">
+      <div class="card-head">
+        <span class="card-title" data-t="fromDeviceTitle">From this device</span>
         <button type="button" class="btn tiny ghost" id="btnShareRefresh" data-t="refresh">Refresh</button>
       </div>
       <div class="pane-hint" data-t="fromDeviceHint">Files chosen on the device itself. Pick one to pull it to this browser.</div>
@@ -144,9 +141,9 @@
       <div class="empty" id="shareEmpty" data-t="shareEmpty">The device is not offering any files right now.</div>
     </section>
 
-    <section class="pane" id="pane-in" hidden>
-      <div class="pane-head">
-        <div class="pane-title" data-t="receivedTitle">Arrived on this device</div>
+    <section class="card thin-card">
+      <div class="card-head">
+        <span class="card-title" data-t="receivedTitle">Arrived on this device</span>
         <button type="button" class="btn tiny ghost" id="btnInRefresh" data-t="refresh">Refresh</button>
       </div>
       <div class="pane-hint" data-t="receivedHint">Files this device received from the browser.</div>

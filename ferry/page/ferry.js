@@ -28,6 +28,19 @@
     chooseFiles: 'Choose files',
     chooseFolder: 'Choose folder',
     queueEmpty: 'Nothing in the queue yet.',
+    devices: 'Devices',
+    devicesEmpty: 'No device yet. Open this address on the other phone.',
+    inFlight: 'In flight',
+    doneTitle: 'Done',
+    doneEmpty: 'Nothing has moved yet.',
+    pairedWith: 'Paired with {peer}',
+    notPaired: 'No device yet',
+    lastSeenNow: 'now',
+    lastSeen: 'last seen {when}',
+    fromPeer: 'from {peer}',
+    toPeer: 'to {peer}',
+    fileCount: '{n} files',
+    fileCountOne: '{n} file',
     fromDeviceTitle: 'Offered by this device',
     refresh: 'Refresh',
     fromDeviceHint: 'Files chosen on the device itself. Pick one to pull it to this browser.',
@@ -832,19 +845,113 @@
 
   /* ------------------------------------------------------------------ tabs */
 
+  /* The main screen is one page now - devices, in flight, done - so there are no panes to switch
+   * between. What each tab used to load is loaded here, on the screen the person is already on. */
   function showPane(name) {
-    var panes = ['send', 'from', 'in'];
-    for (var i = 0; i < panes.length; i++) {
-      var p = $('pane-' + panes[i]);
-      var t = $('tab-' + panes[i]);
-      if (p) p.hidden = panes[i] !== name;
-      if (t) {
-        t.className = 'tab' + (panes[i] === name ? ' is-on' : '');
-        t.setAttribute('aria-selected', panes[i] === name ? 'true' : 'false');
+    if (name === 'from' || name === 'send') loadShare();
+    if (name === 'in' || name === 'send') loadInbox();
+    loadTransfers();
+  }
+
+  /* ---------------------------------------------------------------- devices, in flight, done
+   * Everything in these three blocks is drawn from the engine's transfer log. A device is never
+   * invented: it exists because a transfer record names it. Nothing is drawn as moving unless the
+   * page is actually moving it. */
+
+  function peerOf(t) {
+    var p = t && (t.from || t.to || '');
+    p = String(p || '');
+    if (p === '127.0.0.1' || p === '::1' || p === 'localhost' || p === '') return '';
+    return p;
+  }
+
+  function agoText(ms) {
+    if (!ms) return '';
+    var d = Math.max(0, Date.now() - ms);
+    var m = Math.floor(d / 60000);
+    if (m < 1) return T('lastSeenNow');
+    if (m < 60) return m + 'm';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + 'h';
+    return Math.floor(h / 24) + 'd';
+  }
+
+  function devIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+      '<rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>' +
+      '<path d="M8 20h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  }
+
+  function renderDevices() {
+    var list = $('devList'); if (!list) return;
+    var seen = {}, order = [];
+    var rows = (state.transfers || []);
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i], peer = peerOf(t);
+      if (!peer) continue;
+      if (!seen[peer]) { seen[peer] = { peer: peer, count: 0, at: 0 }; order.push(peer); }
+      seen[peer].count++;
+      if (t.at && t.at > seen[peer].at) seen[peer].at = t.at;
+    }
+    order.sort(function (a, b) { return (seen[b].at || 0) - (seen[a].at || 0); });
+    list.innerHTML = '';
+    for (var j = 0; j < order.length; j++) {
+      var d = seen[order[j]];
+      var row = el('div', 'dev-row' + (d.at && Date.now() - d.at < 120000 ? ' is-live' : ''));
+      var ic = el('div', 'dev-ic'); ic.innerHTML = devIcon();
+      var body = el('div', 'dev-body');
+      var nm = el('div', 'dev-name', d.peer);
+      var meta = el('div', 'dev-meta', T('lastSeen', { when: agoText(d.at) }) + ' · ' +
+        T(d.count === 1 ? 'fileCountOne' : 'fileCount', { n: d.count }));
+      body.appendChild(nm); body.appendChild(meta);
+      row.appendChild(ic); row.appendChild(body);
+      list.appendChild(row);
+    }
+    if ($('devEmpty')) $('devEmpty').hidden = order.length > 0;
+    var pairName = $('pairName'), pairDot = $('pairDot');
+    if (pairName && pairDot) {
+      if (order.length) {
+        pairName.textContent = T('pairedWith', { peer: order[0] });
+        pairDot.className = 'pair-dot is-on';
+      } else {
+        pairName.textContent = T('notPaired');
+        pairDot.className = 'pair-dot';
       }
     }
-    if (name === 'from') loadShare();
-    if (name === 'in') loadInbox();
+  }
+
+  function renderDone() {
+    var list = $('doneList'); if (!list) return;
+    var rows = (state.transfers || []).slice(-6).reverse();
+    list.innerHTML = '';
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i], peer = peerOf(t);
+      var row = el('div', 'done-row');
+      var body = el('div', 'done-body');
+      body.appendChild(el('div', 'done-name', t.name || '—'));
+      var bits = [fmtBytes(t.size || 0)];
+      if (peer) bits.push(t.kind === 'in' ? T('fromPeer', { peer: peer }) : T('toPeer', { peer: peer }));
+      if (t.at) bits.push(agoText(t.at));
+      body.appendChild(el('div', 'done-meta', bits.join(' · ')));
+      var ok = el('div', 'done-ok');
+      ok.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      row.appendChild(body); row.appendChild(ok);
+      list.appendChild(row);
+    }
+    if ($('doneEmpty')) $('doneEmpty').hidden = rows.length > 0;
+    if ($('doneCount')) $('doneCount').textContent = rows.length ? String((state.transfers || []).length) : '';
+    if ($('flyCount')) $('flyCount').textContent = String((state.queue || []).filter(function (q) {
+      return q.status === 'sending' || q.status === 'waiting';
+    }).length || '');
+  }
+
+  function loadTransfers(cb) {
+    getJSON('/api/transfers', function (err, data) {
+      if (!err && data && data.transfers) state.transfers = data.transfers;
+      renderDevices();
+      renderDone();
+      if (cb) cb();
+    });
   }
 
   /* ------------------------------------------------------------------ queue */
@@ -1267,9 +1374,7 @@
         } catch (e) { bad(); }
       }
     });
-    on($('tab-send'), 'click', function () { showPane('send'); });
-    on($('tab-from'), 'click', function () { showPane('from'); });
-    on($('tab-in'), 'click', function () { showPane('in'); });
+    // there are no tabs on the main screen any more; the lists load on the screen itself
     /* In the app there is no file input to open: a WebView with no chooser handler swallows the
      * click and nothing happens at all - which is exactly what a person reads as "the permissions
      * are not there", because nothing is asked and nothing opens. On the phone the picker is the
@@ -1379,7 +1484,10 @@
         loadInfo(function () {
           loadShare();
           loadInbox();
-          showPane('send');
+          loadTransfers();
+          // the log is the only thing that can make a device or a finished transfer appear, so it is
+          // re-read on a slow tick rather than only when this page happens to finish a transfer
+          setInterval(function () { if (!document.hidden) loadTransfers(); }, 5000);
           state.ready = true;
           ready();
           // the gate presses the header before it opens anything, so the page says where its

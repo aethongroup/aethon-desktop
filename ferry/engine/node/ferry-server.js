@@ -42,7 +42,37 @@ const DATA = path.resolve(argOf('data', process.env.FERRY_DATA || path.join(os.h
 const INBOX = path.join(DATA, 'inbox');
 const SHARE = path.join(DATA, 'share');
 const PARTS = path.join(DATA, 'parts');
+/* The transfer log. A device and a finished transfer are things the screen must never invent, and
+ * this file is the only place either of them is ever learned. One JSON object per line, newest
+ * last, capped so a long life on a phone cannot fill it. */
+const TRANSFERS = path.join(DATA, 'transfers.log');
 for (const d of [DATA, INBOX, SHARE, PARTS]) fs.mkdirSync(d, { recursive: true });
+
+function peerOf(req) {
+  let a = (req.socket && req.socket.remoteAddress) || '';
+  if (a.indexOf('::ffff:') === 0) a = a.slice(7);
+  return a;
+}
+
+function logTransfer(rec) {
+  try {
+    let lines = [];
+    try { lines = fs.readFileSync(TRANSFERS, 'utf8').split('\n').filter(Boolean); } catch (e) {}
+    lines.push(JSON.stringify(rec));
+    if (lines.length > 500) lines = lines.slice(-500);
+    fs.writeFileSync(TRANSFERS, lines.join('\n') + '\n');
+  } catch (e) {
+    process.stderr.write('ferry: could not write the transfer log: ' + e.message + '\n');
+  }
+}
+
+function readTransfers() {
+  try {
+    return fs.readFileSync(TRANSFERS, 'utf8').split('\n').filter(Boolean).map((l) => {
+      try { return JSON.parse(l); } catch (e) { return null; }
+    }).filter(Boolean);
+  } catch (e) { return []; }
+}
 
 const DEVICE = (process.env.FERRY_DEVICE || os.hostname() || 'FERRY').slice(0, 40);
 
@@ -383,9 +413,17 @@ function handle(req, res) {
           try { fs.unlinkSync(rec.part); } catch (e2) {}
         }
         dropRecord(rec, true);
+        // digest() can only be read once: taken here, and both the log and the response use the one
+        // value. Reading it twice killed the engine on the first finished upload, which is what
+        // running it locally caught before any phone saw it.
+        const digest = hash.digest('hex');
+        logTransfer({
+          kind: 'in', name: path.basename(dest), size: st.size,
+          sha256: digest, from: peerOf(req), at: Date.now()
+        });
         json(res, 200, {
           name: path.basename(dest), rel: path.relative(INBOX, dest).split(path.sep).join('/'),
-          size: st.size, sha256: hash.digest('hex')
+          size: st.size, sha256: digest
         });
       });
       return;
@@ -397,6 +435,7 @@ function handle(req, res) {
     }
   }
 
+  if (p === '/api/transfers') return json(res, 200, { transfers: readTransfers(), version: VERSION });
   if (p === '/api/inbox') return json(res, 200, { files: listDir(INBOX), version: VERSION });
   if (p === '/api/share') return json(res, 200, { files: listDir(SHARE), version: VERSION });
   if (p === '/api/share/clear' && method === 'POST') {
@@ -413,6 +452,11 @@ function handle(req, res) {
     if (!rel) return fail(res, 400, 'bad name');
     const abs = path.resolve(base, rel);
     if (!abs.startsWith(base + path.sep)) return fail(res, 400, 'bad path');
+    if (base === SHARE && method === 'GET') {
+      let size = 0;
+      try { size = fs.statSync(abs).size; } catch (e) {}
+      logTransfer({ kind: 'out', name: path.basename(rel), size: size, to: peerOf(req), at: Date.now() });
+    }
     return streamFile(req, res, abs, path.basename(rel), true);
   }
 

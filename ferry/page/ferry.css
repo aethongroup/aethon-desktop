@@ -660,3 +660,88 @@ html[dir="rtl"] .addr { direction: ltr; text-align: right; }
 .set-row:disabled { opacity: .55; }
 .set-label { font-size: 14.5px; font-weight: 600; }
 .set-value { font-size: 13px; color: var(--ink-dim); }
+
+/* ------------------------------------------------------------------ the main screen: 01
+ * Devices, in flight, done. The three blocks are the screen; everything below them is the same
+ * behaviour the app already had, moved out of tabs and onto one page. Sizes are the sheet's 390
+ * frame: a card is a card, a row is a row, and the progress bar is the only moving thing. */
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+.card-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.card-count { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+.pair { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-dim); }
+.pair-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); opacity: .55; }
+.pair-dot.is-on { background: var(--accent); opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.dev-card, .fly-card, .done-card, .thin-card { padding-bottom: 10px; }
+.dev-list, .done-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 6px; }
+
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--glass);
+}
+.dev-row.is-live { border-color: var(--accent-line); background: var(--accent-soft); }
+.dev-ic {
+  flex: 0 0 auto;
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.dev-body { min-width: 0; }
+.dev-name { font-size: 14.5px; font-weight: 650; }
+.dev-meta { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dev-empty { padding: 4px 16px 8px; font-size: 12.5px; color: var(--ink-faint); }
+
+.addr-line {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 16px 2px;
+  flex-wrap: wrap;
+}
+.addr-line .addr { font-size: clamp(13px, 4vw, 18px); }
+.addr-line .btn { padding: 6px 10px; }
+
+.fly-card .drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 16px 10px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.drop-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.done-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--glass);
+}
+.done-body { min-width: 0; flex: 1 1 auto; }
+.done-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-meta { font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.done-ok { color: var(--ok); flex: 0 0 auto; }
+
+/* the in-flight row keeps the queue's own markup; 01 puts the percent on the right of the name */
+.fly-card .row-name { font-weight: 650; }
+
+/* the main screen's own spacing: the QR lives in its sheet, and the hint lines sit inside a card
+   rather than inside a pane that used to carry its own padding */
+#mainArea #qrBox { display: none; }
+.addr-sub { padding: 2px 16px 0; font-size: 12px; color: var(--ink-faint); }
+.thin-card .pane-hint { padding: 0 16px 6px; }
+.thin-card .list, .thin-card .empty { padding-left: 12px; padding-right: 12px; }
