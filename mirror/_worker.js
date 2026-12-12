@@ -260,6 +260,16 @@ export default {
     if (/^\/dl\/(version|sha256)\//.test(path)) return proxyMetadata(path.replace(/^\/dl\//, '/'), url, request);
     if (METADATA.test(path)) return proxyMetadata(path, url, request);
 
+    /* /versions is the versions map, and it has exactly one document: versions.json. It used to be a 200
+       rewrite in _redirects, and a Pages Worker bypasses _redirects entirely - env.ASSETS.fetch serves the
+       asset and applies no rules - so the path answered 404 on a fresh deployment while the alias kept
+       serving a cached 200 from before this Worker existed. That cached copy is what the console read as
+       2.2.24 while the buttons served 2.2.32: measured on 2026-12-12 as cf-cache-status HIT, age 11125,
+       generation 08:35, two hours past its own staleAfter. A redirect names the one document instead of
+       copying it, so there is nothing left to drift. /build is the same shape and had the same 404. */
+    if (path === '/versions' || path === '/versions/') return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: '/versions.json' } });
+    if (path === '/build' || path === '/build/') return new Response(null, { status: 302, headers: { ...REDIRECT_HEADERS, location: '/build.json' } });
+
     return env.ASSETS.fetch(request);
   },
 };
