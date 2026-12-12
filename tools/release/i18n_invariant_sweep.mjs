@@ -38,6 +38,7 @@ const PRODUCTS = [
   ['FORGE site', 'forge-site/i18n'],
 ];
 const findings = [];
+const namedEnglish = [];
 let cells = 0, packs = 0, phCells = 0;
 const entries = [];
 for (const [product, dir] of PRODUCTS) {
@@ -97,6 +98,18 @@ for (const { product, code, file, pack, json } of entries) {
       phCells++;
       if (want !== have) findings.push({ product, locale: code, key, kind: 'placeholder-mismatch', want, have, value });
     }
+    /* The second assertion, and the one this sweep could not make before: a value that equals its English
+       key carries the name by construction, so "the name survived" was true of a cell nobody had
+       translated. On 2026-12-12 that hid 422 named cells that were simply English, and 195 more that a
+       repair had turned English on purpose. A named cell that reads the English source in a non-English
+       pack is therefore a finding unless it is declared debt with a reason in the record below. */
+    if (code !== 'en') {
+      for (const [key, value] of Object.entries(pack)) {
+        if (!carries(key).length) continue;
+        if (typeof value !== 'string' || value.trim() !== key.trim()) continue;
+        namedEnglish.push({ product, locale: code, key });
+      }
+    }
     /* --fix only rewrites JSON packs: a LUCID pack is a script with a header comment, and a writer that
        re-serialises it would take the comment with it. Its findings are reported, not repaired. */
     if (fix && changed && json) fs.writeFileSync(file, JSON.stringify(pack, null, /^\{\n/.test(fs.readFileSync(file, 'utf8')) ? 1 : 0) + '\n');
@@ -111,5 +124,30 @@ console.log(`  ${recased.length} value(s) keep the name but not its capitals (se
 console.log(`  ${phBad.length} of ${phCells} cell(s) carry a different set of placeholders than their English key`);
 for (const x of phBad.slice(0, 20)) console.log(`  ${x.product}/${x.locale} placeholders want [${x.want}] have [${x.have}]: "${x.key.slice(0, 36)}" -> "${String(x.value).slice(0, 36)}"`);
 for (const x of changed.slice(0, 20)) console.log(`  ${x.product}/${x.locale} lost ${x.lost.join(",")}: "${x.key.slice(0, 36)}" -> "${String(x.value).slice(0, 36)}"`);
-if (outFile) fs.writeFileSync(outFile, JSON.stringify({ tokens, findings }, null, 1));
-process.exit((changed.length || phBad.length) && !fix ? 1 : 0);
+/* The debt record. A declared cell names its reason, and the recorded count is the ceiling: the number may
+   only shrink, so a run that grows it fails instead of quietly absorbing new English into the total. */
+const debtPath = 'tools/release/i18n-named-english-debt.json';
+let debt = { baseline: 0, cells: {} };
+try { debt = JSON.parse(fs.readFileSync(debtPath, 'utf8')); } catch (e) { debt = { baseline: 0, cells: {} }; }
+const id = (x) => x.product + '/' + x.locale + '|' + x.key;
+const declared = namedEnglish.filter((x) => debt.cells && debt.cells[id(x)]);
+const undeclared = namedEnglish.filter((x) => !(debt.cells && debt.cells[id(x)]));
+const stale = Object.keys(debt.cells || {}).filter((k) => !namedEnglish.some((x) => id(x) === k));
+console.log(`  ${namedEnglish.length} named cell(s) read the English source in a non-English pack: `
+  + `${declared.length} declared debt, ${undeclared.length} undeclared (recorded ceiling ${debt.baseline})`);
+for (const x of undeclared.slice(0, 20)) console.log(`  ${x.product}/${x.locale} English, undeclared: "${x.key.slice(0, 46)}"`);
+if (stale.length) console.log(`  ${stale.length} declared cell(s) no longer read English and should come out of the record: ${stale.slice(0, 3).join(' , ')}`);
+if (outFile) fs.writeFileSync(outFile, JSON.stringify({ tokens, findings, namedEnglish }, null, 1));
+/* Cells that are translated but read short because the name could not carry its case ending. They are not
+   English and they are not finished either, so they are counted here rather than folded into either
+   number: a native hand has to write the sentence, and until it does the count says so. */
+let pending = 0;
+try {
+  const q = JSON.parse(fs.readFileSync('tools/release/i18n_native_review_queue.json', 'utf8'));
+  pending = (q.queue || []).filter((e) => e.status === 'awaiting-native-check').length;
+} catch (e) { pending = 0; }
+console.log(`  ${pending} cell(s) wait on a native hand (queue status awaiting-native-check) - translated, but not finished`);
+
+const debtGrew = declared.length > (debt.baseline || 0);
+const bad = changed.length || phBad.length || undeclared.length || debtGrew;
+process.exit(bad && !fix ? 1 : 0);

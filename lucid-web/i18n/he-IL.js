@@ -244,7 +244,7 @@ window.LUCIDTR["he-IL"] = {
  "/undo — take the last change back": "/undo — בטל את השינוי האחרון",
  "/save — save to this device": "/save — שמור במכשיר הזה",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "כל דבר אחר הוא הוראה: הוא חוזר כקובץ שלם, עם diff וביטול.",
- "No project open. Start one in Code Canvas.": "אין פרויקט פתוח. התחל אחד ב Code Canvas.",
+ "No project open. Start one in Code Canvas.": "אין פרויקט פתוח. התחל אחד בתוך Code Canvas.",
  "lines": "שורות",
  "Name a file: /open index.html": "ציין קובץ: /open index.html",
  "cut here, the file is longer": "נחתך כאן, הקובץ ארוך יותר",
