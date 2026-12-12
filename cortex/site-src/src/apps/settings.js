@@ -117,6 +117,8 @@ export function renderSettings(body) {
       <h3>${t('Desktop installer')}</h3>
       <p class="muted small">${t('Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.')}</p>
       <a class="ghost" id="st-desk" href="https://datum-dl.pages.dev/latest/cortex/windows" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">${t('Download for Windows')}</a>
+      <h3>${t('Update & Package Manager')}</h3>
+      <button class="ghost" id="st-updates">${t('Open')} · ${t('Update & Package Manager')}</button>
       <h3>${t('Favorite apps')}</h3>
       <div class="fav-edit">
         ${Object.entries(window.__omni.APPS).map(([id, a]) => `
@@ -219,6 +221,8 @@ export function renderSettings(body) {
       const sel = [...body.querySelectorAll('[data-fav]:checked')].map(x => x.dataset.fav);
       store.set('favApps', sel.length ? sel : ['browser']);
     });
+    const up = body.querySelector('#st-updates');
+    if (up) up.onclick = () => window.__omni.openAddress('cortex://app/packages');
     body.querySelector('#st-install').onclick = async () => {
       const p = window.__omni.installPrompt;
       if (!p) return;
