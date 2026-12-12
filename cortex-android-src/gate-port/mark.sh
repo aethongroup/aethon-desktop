@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the launcher icon and the opening-screen mark from the store's own mark.
 #
-#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp] [launcher-source] [max-tones]
+#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp] [cover-dp] [launcher-source] [max-tones]
 #
 # The store serves one mark file. Everything in the APK that shows that mark is
 # made from it here, so the app cannot open on, or sit on his home screen with,
@@ -10,7 +10,13 @@
 #   mipmap-<d>/ic_launcher.png   48/72/96/144/192 px, from the launcher source
 #                                (5th argument, defaults to the mark): the home-screen
 #                                icon may carry its own background, so a plate is allowed there
-#   drawable-<d>/splash_mark.png <dp> of ink, full bleed
+#   drawable-<d>/splash_mark.png <cover-dp> of ink, full bleed. This is the cover the app puts
+#                                under itself on Android 11 and older, drawn 1:1 in pixels, so its
+#                                ink is the size a person sees. Android 12+ draws the canvas below
+#                                and the system scales it down (measured 0.871 on the API 33 gate),
+#                                so the same on-screen ink is 83 dp in the canvas and 72.3 dp in
+#                                the cover. One number for both pops 32 px at the hand-over, which
+#                                is the defect the fifth argument exists to prevent.
 #   drawable-<d>/splash_icon.png <canvas-dp> canvas, <dp> of ink centred
 #
 # Every output is checked here, not assumed: the size, a transparent corner (the
@@ -20,7 +26,7 @@
 set -euo pipefail
 
 MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the mark was not measured"; exit 3; }
-src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; icon=${5:-$src}
+src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; cover_dp=${5:-$dp}; icon=${6:-$src}
 # How many flat tones the mark is allowed to have. One, everywhere, unless a product says otherwise
 # in the call that builds it - and the exception is named in that call with its reason, not turned
 # into a default. The one-tone rule came from a two-tone mark whose recoloured outline read as a
@@ -29,7 +35,7 @@ src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; icon
 # CORTEX is the exception: its mark is the three-leaf symbol the site and the PWA icon draw, in
 # #10B981, #0F8F65 and #FFD86B, and it is meant to be three flat tones. The build passes 3 for it
 # (see .github/workflows/cortex-android-build.yml). Every other product stays at 1.
-max_tones=${6:-1}
+max_tones=${7:-1}
 case "$max_tones" in
   ''|*[!0-9]*) echo "FAIL: max-tones must be a number, got '$max_tones'"; exit 1 ;;
 esac
@@ -129,6 +135,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   d=${pair%%:*}; s=${pair##*:}
   lapx=$(awk -v s="$s" 'BEGIN{printf "%d", 48*s}')
   inkpx=$(awk -v s="$s" -v dp="$dp" 'BEGIN{printf "%d", dp*s + 0.5}')
+  covpx=$(awk -v s="$s" -v dp="$cover_dp" 'BEGIN{printf "%d", dp*s + 0.5}')
   cvpx=$(awk -v s="$s" -v c="$canvas_dp" 'BEGIN{printf "%d", c*s + 0.5}')
 
   mkdir -p "$res/mipmap-$d" "$res/drawable-$d"
@@ -140,13 +147,13 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   fi
 
   p="$res/drawable-$d/splash_mark.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
-  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d" "$max_tones"
+  "$MAGICK" "$tmp/ink.png" -resize "${covpx}x${covpx}" -background none -gravity center -extent "${covpx}x${covpx}" "PNG32:$p"
+  dims "$p" "splash_mark $d" "$covpx" "$covpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d" "$max_tones"
 
   p="$res/drawable-$d/splash_icon.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
   dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d" "$max_tones"
-  echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
+  echo "  $d: launcher ${lapx}px, cover ${covpx}px of ink, canvas ${cvpx}px with ${inkpx}px of ink"
 done
 
 if [ "$icon" = "none" ]; then

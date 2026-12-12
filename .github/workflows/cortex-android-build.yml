@@ -246,7 +246,7 @@ jobs:
           # mark the site and the PWA icon draw: #10B981, #0F8F65 and #FFD86B. Before this the app
           # opened on a brown stack of bars that appears nowhere else in the product.
           bash cortex-android-src/gate-port/mark.sh \
-            cortex-android-src/design/mark-512.png "$RES" 83 288 none 3
+            cortex-android-src/design/mark-512.png "$RES" 83 288 72.3 none 3
 
       - name: Stamp the version
         run: |
@@ -308,7 +308,7 @@ jobs:
           # cuts a strip from the mark and requires its own verdict to PASS that, then plates the same
           # mark and requires its own verdict to FAIL it. Same rule EON and LUCID are held to.
           command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          bash tools/splash/splash-check.sh --selftest cortex-android-src/design/mark-512.png 83 288
+          bash tools/splash/splash-check.sh --selftest cortex-android-src/design/mark-512.png 83 288 72.3
 
       - name: The opening mark in the APK is the mark the cut wrote, at every density
         shell: bash
@@ -332,7 +332,7 @@ jobs:
           # design/mark-512.png: rendered from the site's own icon.svg, and pinned by md5 in the step
           # above (b268c4a51f3a68bf769bf63366753631). That pin is the anchor, and a mark from another
           # product cannot pass through it.
-          bash tools/splash/splash-check.sh "$APK" cortex-android-src/design/mark-512.png 83 288
+          bash tools/splash/splash-check.sh "$APK" cortex-android-src/design/mark-512.png 83 288 72.3
 
       - name: Read the APK back
         run: |
