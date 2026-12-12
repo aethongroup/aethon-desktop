@@ -31,7 +31,13 @@ VN=${VN:-$(cat ../VERSION | sed 's/^v//')}
 # versionCode is the same number in a form the installer compares: 0.1.7 -> 1007, so an update can
 # never install over a newer build because a date was mistaken for an order
 if [ -z "${VC:-}" ] && [ -f ../VERSION-ORDER ]; then
-  VC=$(awk -F. '{printf "%d%03d%03d", $1, $2, $3}' ../VERSION-ORDER)
+  # 0.1.7 -> 1007, and it refuses rather than wrapping: a minor or patch past 999 would make the
+  # installer's number smaller than an older build's, and an "update" that installs backwards is
+  # worse than a release that stops and says so.
+  VC=$(awk -F. '{
+    if ($2 > 999 || $3 > 999) { print "FAIL: " $0 " cannot become a versionCode: minor and patch must stay under 1000" > "/dev/stderr"; exit 1 }
+    printf "%d%03d%03d", $1, $2, $3
+  }' ../VERSION-ORDER) || { echo "FAIL: VERSION-ORDER cannot be turned into a versionCode"; exit 1; }
 fi
 VC=${VC:-$(date +%y%m%d)}
 # the version is the content id (a hash), so the shape is hex or dotted digits, never empty
