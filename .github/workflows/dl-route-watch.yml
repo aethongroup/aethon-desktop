@@ -210,6 +210,14 @@ jobs:
 
           check_route() {
             path="$1"; want="$2"
+            # One request per route, one route at a time, and a 429 is a stop signal rather than a retry.
+            # Measured 2026-12-12: a lane's own 52 requests to /version and /latest in twenty seconds got
+            # the host throttling, and every download link in the product was down for as long as the burst
+            # lasted. A throttle says nothing about the route, so it is never written as a route failure.
+            if [ -e /tmp/route-stop ]; then
+              echo "$path not attempted: an earlier route answered 429, and a throttle is a stop signal" >> /tmp/route-throttled.txt
+              return 0
+            fi
             # The byte count and the content type are read from this one GET, not from a HEAD header.
             # A 200 with no content-length (chunked, or a header a proxy dropped) used to become 0 through
             # a default and was then compared, so a file with no stated length read as "zero bytes" - a
@@ -219,6 +227,11 @@ jobs:
             code=${out%% *}; rest=${out#* }
             got=${rest%% *}; rest=${rest#* }
             size=${rest%% *}; ct=${rest#* }
+            if [ "$code" = "429" ]; then
+              echo "$path answered 429 (the host is throttling this run), so whether it serves its asset was not measured" >> /tmp/route-throttled.txt
+              : > /tmp/route-stop
+              return 0
+            fi
             if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
@@ -256,16 +269,25 @@ jobs:
           }
           export -f check_route
           export SITE
-          # Parallel, because this is one request per route and there are more than forty of them.
+          # One at a time. This used to run eight at once, which is a burst against a host every lane
+          # shares - the same host whose throttle took every download link down for a few minutes on
+          # 2026-12-12. A proof that reads each route once, slowly, costs a couple of minutes and cannot
+          # be the thing that breaks the product it is measuring.
           while read -r p w; do printf '%s\0%s\0' "$p" "$w"; done < /tmp/rules.txt \
-            | xargs -0 -n2 -P8 bash -c 'check_route "$0" "$1"'
+            | xargs -0 -n2 -P1 bash -c 'check_route "$0" "$1"'
           OK=$(wc -l < /tmp/route-checked.txt 2>/dev/null || echo 0)
           BAD=$(wc -l < /tmp/route-failures.txt 2>/dev/null || echo 0)
-          echo "routes that answered correctly: $OK, routes that did not: $BAD"
+          THR=$(wc -l < /tmp/route-throttled.txt 2>/dev/null || echo 0)
+          echo "routes that answered correctly: $OK, routes that did not: $BAD, routes not measured because of a throttle: $THR"
           if [ "$BAD" != "0" ]; then
-            echo "FAIL: $BAD of $((OK+BAD)) download routes are not serving their release asset:"
+            echo "FAIL: $BAD of $((OK+BAD+THR)) download routes are not serving their release asset:"
             cat /tmp/route-failures.txt
             exit 1
+          fi
+          if [ "$THR" != "0" ]; then
+            echo "COULD-NOT-MEASURE: $THR of $((OK+BAD+THR)) route(s) were not judged because the host answered 429. The throttle is the finding, not the routes: a run that could not read must not borrow a route's failure or a pass."
+            head -5 /tmp/route-throttled.txt
+            exit 3
           fi
 
       - name: The deployed router is the router in this repo, and every release classifies
