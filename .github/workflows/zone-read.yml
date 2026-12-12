@@ -1,0 +1,49 @@
+name: zone-read
+# Reads one Cloudflare zone and its DNS records. Read-only. It exists because a domain that answers
+# 523 (Cloudflare cannot reach the origin) hides its origin behind the proxy, so the only place to see
+# what a record points at is the API. Two kinds of answer, and they must never share a sentence:
+#   exit 1  COULD-NOT-READ - the token is missing or the call failed. Nothing is known about the zone.
+#   exit 0  a verdict, including NO-ZONE, which is an answer about the account, not a failure.
+on:
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: Zone name to read, e.g. getdatum.com
+        required: true
+        default: getdatum.com
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: read the zone and every record in it
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ZONE: ${{ inputs.zone }}
+        run: |
+          set -u
+          if [ -z "${CF_API_TOKEN:-}" ]; then
+            echo "COULD-NOT-READ: CF_API_TOKEN is not readable in this run, so no zone was read."
+            exit 1
+          fi
+          api() { curl -sS -H "Authorization: Bearer $CF_API_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          resp=$(api "https://api.cloudflare.com/client/v4/zones?name=${ZONE}")
+          echo "zones call:"
+          echo "$resp" | jq -c '{success, errors, result: ((.result // []) | map({id, name, status, account: .account.name, ns: .name_servers}))}' || echo "COULD-NOT-READ: the zones call did not return JSON: $resp"
+          if [ "$(echo "$resp" | jq -r '.success' 2>/dev/null)" != "true" ]; then
+            echo "COULD-NOT-READ: the zones call did not succeed, so the token's scope is unknown and the zone was not read."
+            exit 1
+          fi
+          zid=$(echo "$resp" | jq -r '.result[0].id // empty')
+          if [ -z "$zid" ]; then
+            echo "NO-ZONE: this token's account holds no zone named ${ZONE}."
+            exit 0
+          fi
+          echo "zone id: $zid"
+          recs=$(api "https://api.cloudflare.com/client/v4/zones/${zid}/dns_records?per_page=100")
+          echo "$recs" | jq -r '(.result // []) | .[] | "\(.type)\t\(.name)\t\(.content)\tproxied=\(.proxied)\tttl=\(.ttl)"' || echo "COULD-NOT-READ: the dns_records call did not return JSON: $recs"
+          echo "record count: $(echo "$recs" | jq -r '(.result // []) | length')"
+          echo "--- the origin a 523 hides is the content of the proxied record above:"
+          echo "--- zone-level 301/redirect and SSL mode:"
+          api "https://api.cloudflare.com/client/v4/zones/${zid}/settings/ssl" | jq -c '{ssl: .result.value}'
