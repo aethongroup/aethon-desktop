@@ -284,7 +284,17 @@ jobs:
             echo "COULD-NOT-RUN: this run's own start could not be read, so the wait would have no bound and the job clock would cut it off mid-line."
             exit 3
           fi
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --since "$RUN_START" --job-budget-seconds 2400 --siblings lucid-build-mac.yml,lucid-build-linux.yml || exit 1
+          # The wait's own code, carried through instead of flattened. A 3 from it is "could not measure":
+          # nothing failed, another platform's asset was not in the draft yet. Flattening that to 1 is how a
+          # red stops meaning anything - the reader cannot tell a broken leg from a slow one, and the next
+          # person to see it treats both as the same news. The release stays a draft on all three endings.
+          rc=0
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --since "$RUN_START" --job-budget-seconds 2400 --siblings lucid-build-mac.yml,lucid-build-linux.yml || rc=$?
+          case "$rc" in
+            0) echo "every platform's asset is in $TAG; this leg publishes" ;;
+            3) echo "COULD NOT MEASURE: the wait stopped without a verdict - nothing failed, an asset was still missing from $TAG. The release stays a draft."; exit 3 ;;
+            *) echo "FAIL: the wait ended $rc - a sibling leg concluded failure, or the wait could not read $TAG. The release stays a draft."; exit 1 ;;
+          esac
           # "Tested" without the machine is the claim tools/release/windows-images.md exists to stop: the
           # same installer passes on one Windows image and dies with 0xC0000005 on another. So the body
           # names the image this leg ran on, read from the runner itself and not from a label anyone typed.
