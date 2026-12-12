@@ -41,6 +41,9 @@ for (const [code, keys] of Object.entries(cells)) {
     const rec = prov[code][k];
     if (!rec) continue;
     rec.back_translation = out[pack[k]] || null;
+    /* A note from an earlier attempt is cleared the moment a value arrives: a record that says both "here is
+       the back-translation" and "this could not be measured" is read as whichever line the reader wants. */
+    if (rec.back_translation) delete rec.back_translation_note;
     rec.back_translation_model = model;
     rec.back_translation_at = new Date().toISOString().slice(0,10);
     if (!rec.back_translation) rec.back_translation_note = 'back-translation attempted ' + new Date().toISOString().slice(0,10) + ' and not made: the translation worker did not answer (' + (err || 'empty') + ')';
