@@ -691,7 +691,15 @@ jobs:
           else
             # Draft, not published. Nothing a stranger can download, and nothing an installed app is
             # offered, until the updater proof has passed and the release gate promotes it.
-            gh release create "$TAG" --repo ${{ github.repository }} --draft \
+            #
+            # --target is not decoration. Without it gh creates a draft whose tag is a placeholder -
+            # run 48928791740's own log shows "releases/tag/untagged-5987f63ffc0af1ef31c2" - and a draft
+            # with a placeholder tag is a release nothing can find by name. That run then failed in
+            # publish-release-asset.sh with "no release carries the tag orion-android-v0.5.2 ... so there
+            # is nothing to publish onto": this job had created its own release, and could not see it.
+            # With --target the tag exists from the first second, the asset has somewhere to land, and
+            # the updater proof still runs before anything is promoted out of draft.
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -1121,6 +1129,14 @@ jobs:
     needs: [android, updater]
     if: always()
     runs-on: ubuntu-latest
+    # This job's last step dispatches downloads-page.yml, so it needs actions: write and nothing else
+    # here does. It was actions: read at the file level, which is right for the jobs that only read this
+    # run's own job list - and it is why the dispatch answered "HTTP 403: Resource not accessible by
+    # integration" on runs 48911928535 and 48928791740. The grant is scoped to this job because the
+    # permission belongs to the one function that needs it, not to the workflow.
+    permissions:
+      contents: write
+      actions: write
     steps:
       # The last step in this job runs tools/release/feed-diff.mjs, and a job's workspace starts empty: with
       # no checkout the file is not there and the shell says "No such file or directory". The step is gated on
