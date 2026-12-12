@@ -1,0 +1,70 @@
+/* FERRY by DATUM - candidate HOME screens.
+ *
+ * Three structures, not three skins. Each one answers "what does a person need when this opens" with a
+ * different first thing: A pairs first and becomes a board once a device is known, B is the record of
+ * what has moved, C is a workspace that puts the device beside the work.
+ *
+ * Nothing here applies unless the address asks for a home (?home=A|B|C), and it reuses the same
+ * variables the page already reads, so a home is a structure rather than a new palette.
+ */
+
+.hm { display: block; }
+.hm * { box-sizing: border-box; }
+
+/* ---------- A: pair first, then a board ---------- */
+.hmA-pair { display: grid; gap: 18px; justify-items: center; text-align: center; padding: 8px 0 4px; }
+.hmA-addr { font-size: 30px; font-weight: 650; letter-spacing: -.4px; word-break: break-all; }
+.hmA-qr { width: 148px; height: 148px; padding: 10px; border-radius: var(--r-md);
+  background: var(--glass); border: 1px solid var(--glass-line); }
+.hmA-qr svg, .hmA-qr canvas { width: 100%; height: 100%; display: block; }
+.hmA-line { color: var(--ink-dim); font-size: 13.5px; max-width: 34ch; line-height: 1.5; }
+.hmA-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.hmA-board { display: grid; gap: 12px; }
+.hmA-peer { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-dim); }
+.hmA-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.hmA-chip { margin-inline-start: auto; font-family: var(--mono); font-size: 12.5px; color: var(--ink-dim);
+  background: var(--field); border: 1px solid var(--glass-line); border-radius: 999px; padding: 6px 12px; }
+
+/* ---------- shared pieces ---------- */
+.hm-card { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-lg);
+  padding: 14px 16px; box-shadow: var(--shadow); }
+.hm-h { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); margin: 0 0 8px; }
+.hm-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--glass-line); }
+.hm-row:first-of-type { border-top: 0; }
+.hm-name { font-size: 14px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-meta { font-size: 12px; color: var(--ink-faint); }
+.hm-bar { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 7px; }
+.hm-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.hm-tag { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft);
+  color: var(--accent-hi); border: 1px solid var(--accent-line); }
+.hm-empty { color: var(--ink-faint); font-size: 13px; padding: 8px 0; }
+.hm-btn { font: inherit; font-size: 13.5px; padding: 10px 16px; border-radius: var(--r-sm); cursor: pointer;
+  background: var(--accent); color: #04120f; border: 1px solid transparent; font-weight: 600; }
+.hm-btn.ghost { background: transparent; color: var(--ink); border-color: var(--glass-line); }
+
+/* ---------- B: the record of what moved ---------- */
+.hmB { display: grid; gap: 14px; }
+.hmB-top { display: flex; align-items: center; gap: 12px; }
+.hmB-top .hm-addr-mini { font-family: var(--mono); font-size: 13px; color: var(--ink-dim); }
+.hmB-fab { margin-inline-start: auto; }
+.hmB-group { margin-top: 4px; }
+.hmB-live { border-color: var(--accent-line); }
+.hmB-live .hm-bar > i { background: var(--accent-hi); }
+
+/* ---------- C: workspace ---------- */
+.hmC { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.hmC-side { display: grid; gap: 12px; }
+.hmC-drop { border: 1.5px dashed var(--glass-line); border-radius: var(--r-lg); padding: 26px 16px;
+  text-align: center; display: grid; gap: 10px; justify-items: center; }
+.hmC-drop b { font-size: 15px; }
+.hmC-tabs { display: flex; gap: 6px; }
+.hmC-tab { font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--ink-dim); border: 1px solid var(--glass-line); }
+.hmC-tab.is-on { background: var(--accent-soft); color: var(--accent-hi); border-color: var(--accent-line); }
+
+@media (min-width: 820px) {
+  .hmC { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+  .hmA-pair { grid-template-columns: auto 1fr; justify-items: start; text-align: start; align-items: center; gap: 24px; }
+  .hmA-pair .hmA-addr { font-size: 34px; }
+  .hmB { max-width: 760px; }
+}

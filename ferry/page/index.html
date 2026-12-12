@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="v997e7fc">
+<meta name="build" content="vf1aa837">
 <meta name="theme-color" content="#071018" id="metaTheme">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,6 +16,7 @@
 <!-- candidate looks, twenty numbered palettes over the same variables; a style applies only when the
      address asks for one, so the app's own look is untouched -->
 <link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="homes.css">
 <script>
 /* Runs before anything paints: the mode the person chose, never the default one first. */
 (function () {
@@ -82,7 +83,7 @@
     </div>
   </header>
 
-  <main class="main">
+  <main class="main" id="mainArea">
 
     <section class="card addr-card">
       <div class="addr-left">
@@ -155,6 +156,9 @@
 
   </main>
 
+  <!-- a candidate home draws here instead of the app's own main area; empty unless ?home= asks -->
+  <div id="homeHost" hidden></div>
+
   <footer class="foot">
     <span class="foot-links">
       <a href="privacy.html" target="_blank" rel="noopener" data-t="privacy">Privacy</a>
@@ -182,5 +186,6 @@
 
 <script src="qr.js"></script>
 <script src="ferry.js"></script>
+<script src="homes.js"></script>
 </body>
 </html>

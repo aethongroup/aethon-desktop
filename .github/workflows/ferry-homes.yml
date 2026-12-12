@@ -1,0 +1,69 @@
+name: FERRY home candidates
+# Three candidate home screens, photographed on a real emulator from ONE build.
+#
+# FERRY has no live web page for the styles lane to mirror, so the options have to come from the app
+# itself. Every look is a numbered palette in ferry/page/homes.css over the variables the page
+# already reads, and the activity loads the page with ?style=NN when the intent asks for it - so the
+# whole set is twenty screenshots of one APK rather than twenty builds. Nothing here publishes
+# anything, and with no style asked for the app's own look is exactly what it was.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ferry/page/homes.css'
+      - 'ferry/tools/release/home-shots.sh'
+      - '.github/workflows/ferry-homes.yml'
+permissions:
+  contents: read
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build one APK for all three homes
+        shell: bash
+        run: |
+          set -e
+          cd ferry/android
+          OUT=$(node ../../tools/release/resolve-version.mjs --product ferry --family ferry --file ../VERSION-ORDER)
+          VN=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')
+          VC=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')
+          # a throwaway key: these are frames for a person to choose from, not a build anyone installs
+          export KS="$RUNNER_TEMP/style.jks" KS_PASS_FILE="$RUNNER_TEMP/style-pass" FERRY_ALLOW_NEW_KEY=1
+          export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" VC="$VC" VN="$VN"
+          sh build.sh
+          ls -la FERRY-*.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and photograph the three homes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: |
+            adb install -r ferry/android/FERRY-*.apk
+            bash ferry/tools/release/home-shots.sh
+        env:
+          EV: ${{ github.workspace }}/ev
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-home-candidates
+          path: ev/
+          if-no-files-found: warn

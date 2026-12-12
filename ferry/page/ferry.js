@@ -1320,9 +1320,15 @@
    * what it was - this is a way to photograph options, not a theme system. */
   function applyCandidateStyle() {
     try {
-      var m = /[?&]style=([A-Za-z0-9_-]+)/.exec(String(location.search || ''));
-      if (!m) return;
-      document.documentElement.setAttribute('data-style', m[1]);
+      var q = String(location.search || '');
+      var m = /[?&]style=([A-Za-z0-9_-]+)/.exec(q);
+      if (m) document.documentElement.setAttribute('data-style', m[1]);
+      // the same address can ask for a mode and a language, so a frame of a candidate screen can be
+      // taken in both themes and both directions without anyone tapping through the app
+      var mo = /[?&]mode=(light|dark)/.exec(q);
+      if (mo) applyMode(mo[1]);
+      var lg = /[?&]lang=([A-Za-z-]+)/.exec(q);
+      if (lg) setLang(lg[1], function () {});
     } catch (e) {}
   }
 
@@ -1352,6 +1358,8 @@
           // controls are as soon as it has drawn them, and again once the layout has settled
           reportRects();
           setTimeout(reportRects, 1500);
+          // a candidate home, when the address asks for one; the app's own screen is untouched otherwise
+          try { if (window.FerryHomes && window.FerryHomes.run({ drawQR: drawQR })) { setTimeout(reportRects, 400); } } catch (e) {}
           // it checks on its own, quietly, so the row already knows the answer when he opens it
           setTimeout(function () { if (upd.state === 'idle') checkUpdate(); }, 4000);
         });

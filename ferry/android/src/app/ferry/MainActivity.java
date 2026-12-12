@@ -234,11 +234,17 @@ public class MainActivity extends Activity {
                  * unchanged; with one the page applies that numbered palette from themes.css. This
                  * is how twenty looks are photographed from one build instead of twenty builds. */
                 final String style = intentStyle();
+                final String params = intentParams();
                 runOnUiThread(new Runnable() {
                     public void run() {
                         String url = "http://127.0.0.1:" + p + "/";
                         if (style != null && style.length() > 0) {
                             url = url + "?style=" + android.net.Uri.encode(style);
+                        }
+                        if (params != null && params.length() > 0) {
+                            // a whole query string, for a frame that needs several options at once:
+                            //   -e params 'home=B&mode=dark&lang=ar&demo=1'
+                            url = url + (url.indexOf('?') >= 0 ? "&" : "?") + params;
                         }
                         android.util.Log.i("FERRY", "loading " + url);
                         web.loadUrl(url);
@@ -246,6 +252,14 @@ public class MainActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    /** A whole query string asked for on the intent, or null. */
+    private String intentParams() {
+        try {
+            android.content.Intent i = getIntent();
+            return i == null ? null : i.getStringExtra("params");
+        } catch (Throwable t) { return null; }
     }
 
     /** The style asked for on the intent that started this activity, or null. */
