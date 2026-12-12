@@ -61,14 +61,41 @@ jobs:
         shell: bash
         run: |
           set -e
+          SHA='${{ github.sha }}'
+          BEFORE='${{ github.event.before }}'
           # github.event.before is all zeroes on a branch's first push, where there is no base to diff
           # against; the whole tree is then the honest answer.
-          BEFORE='${{ github.event.before }}'
           if [ -z "$BEFORE" ] || printf '%s' "$BEFORE" | grep -qE '^0+$'; then
             echo "no base commit on this ref (${{ github.event_name }}), so every file is in scope"
             git ls-files > changed.txt
           else
-            git diff --name-only "$BEFORE" "${{ github.sha }}" > changed.txt || { echo "FAIL: could not diff $BEFORE..${{ github.sha }}"; exit 1; }
+            # A base this clone cannot read is a lint that could not read its input, not a finding about a
+            # workflow file. On 6ae5660 this step printed "FAIL: could not diff <before>..<sha>" and exited 1,
+            # which reads as a defect in the file it was checking and cost a hunt for a workflow that was fine.
+            # So: the recorded base, then the previous commit on this branch, then the whole tree - each a real
+            # answer, and the last one over-approximates the push without ever under-approximating it. Only when
+            # none of them can be produced is this a COULD-NOT-RUN, and it names every range it tried.
+            GOT=no; TRIED=""
+            for BASE in "$BEFORE" "$SHA~1"; do
+              if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null 2>&1; then
+                TRIED="$TRIED ${BASE}(no such commit in this clone)"; continue
+              fi
+              if git diff --name-only "$BASE" "$SHA" > changed.txt 2>/tmp/touched-diff.err; then
+                echo "diffed ${BASE}..${SHA}"
+                GOT=yes; break
+              fi
+              TRIED="$TRIED ${BASE}..${SHA}($(head -1 /tmp/touched-diff.err 2>/dev/null || true))"
+            done
+            if [ "$GOT" = no ]; then
+              if git ls-files > changed.txt; then
+                echo "no base this clone can read (tried:${TRIED}), so every file is in scope - more than this push touched, never less"
+              else
+                echo "COULD-NOT-RUN: the files this push touched could not be read, so nothing below measured anything"
+                echo "  every range tried:${TRIED}"
+                echo "  the event's base was $BEFORE and its commit is $SHA"
+                exit 3
+              fi
+            fi
           fi
           echo "changed files: $(wc -l < changed.txt)"
           cat changed.txt
