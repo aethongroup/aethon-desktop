@@ -1130,10 +1130,28 @@ echo "PASS: a version line is on screen: $LINE"
 # A line that reports a failed update check is a failed gate, not a passed one:
 # ORION 0.4.9 shipped with "ORION 0.4.9 · update check failed" and this gate called
 # it green. Match the failure itself, not the presence of a line.
+# A line that says the check failed is a fact about the pipe until we know what the host answered.
+# On 2026-12-12 the download host was rate-limiting the whole fleet, the app drew "update check
+# failed", and this row recorded a 429 as a broken app - the same mistake as calling a refused
+# socket a closed port. So ask the host once: a refusal is COULD-NOT-MEASURE, and every other row
+# in this gate (including the notification row) still runs. The row keeps its teeth for the case it
+# was written for, an app reporting a failure it cannot explain while the host answers fine.
+HOSTCHECK=0
 case "$LINE" in
   *"update check failed"*)
-    echo "FAIL: the version line reports a failed update check: $LINE"
-    exit 1
+    FEED="${LIST_URL:-https://aethon-dl.aethongroup.workers.dev/version/orion/}"
+    HOST=$(printf '%s' "$FEED" | sed -E 's#^(https?://[^/]+).*#\1#')
+    FCODE=$(curl -s -o /tmp/feed-probe.txt -w '%{http_code}' --max-time 20 "$FEED" 2>/dev/null || true)
+    echo "  the app reports its update check failed; $HOST answered ${FCODE:-nothing}"
+    case "${FCODE:-000}" in
+      429|5??|000)
+        echo "  COULD-NOT-MEASURE: $HOST answered ${FCODE:-nothing}, so the app's failed check is the host refusing it and not a verdict on the app. The manual-check row is skipped; every other row still runs"
+        NM=1
+        HOSTCHECK=1 ;;
+      *)
+        echo "FAIL: the version line reports a failed update check while $HOST answers $FCODE: $LINE"
+        exit 1 ;;
+    esac
     ;;
 esac
 # Can the tap be aimed? On run 48945800452 the node was found with the right text and bounds="[0,0][0,0]" - the
@@ -1142,7 +1160,9 @@ esac
 # position is a tap that cannot be aimed: that is NOT MEASURED, never a FAIL about the app, and the rows below
 # still run because this one says nothing either way.
 VX=${VL%% *}; VY=$(printf '%s' "${VL#* }" | cut -d'|' -f1)
-if [ "$VX" = 0 ] && [ "$VY" = 0 ]; then
+if [ "$HOSTCHECK" = 1 ]; then
+  : # the host refused the check a moment ago; tapping the line would only re-measure the refusal
+elif [ "$VX" = 0 ] && [ "$VY" = 0 ]; then
   echo "  NOT MEASURED: the accessibility dump gave the version line no bounds (bounds [0,0][0,0]), so the tap behind it cannot be aimed and the manual update check was not measured. The line itself is on screen, which the check above proved"
   NM=1
 else
