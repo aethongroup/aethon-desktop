@@ -1347,6 +1347,15 @@ async function handle(request, env) {
       //     desktop build was 87 MB of traffic on the path that runs with nobody awake.
       // The other half of this decision lives in datum-dl-check.py, which asserts both.
       //
+      // What the /gh hop costs is arithmetic, not measurement, and it is written here as arithmetic:
+      // about 1,150 extra requests a day against a free tier of 100,000, so about 1.15% - one request
+      // per download rather than per page view, which makes it scale with installs and not with
+      // traffic. Nobody has measured this Worker's daily request count. The credential this lane holds
+      // is a Pages token, and Workers analytics answers "authorization denied" to it on both
+      // workersInvocationsAdaptive and workersOverviewRequestsAdaptiveGroups. A token with Workers
+      // Analytics:Read on the account turns 1.15% into a measured figure; until one exists, this is
+      // the arithmetic and the missing check is named rather than assumed away.
+      //
       // The repo is taken from the product, not from the answer: the feed this handler reads carries
       // product, os, version, tag, file, url, size, published, sha256 and notes, and no repo at all. The
       // first version of this line required body.repo, so the condition was never true and every route
