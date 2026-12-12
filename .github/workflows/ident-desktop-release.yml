@@ -178,8 +178,12 @@ jobs:
           # on all three attempts). The value comes from the template this build resolves, not from a version
           # string: electron-builder 25.1.8 is installed into a scratch folder, its version is asserted, and the
           # guard classifies that exact file. A form nobody established is not a default to fall back on.
-          mkdir -p nsisprobe
-          (cd nsisprobe && npm install --no-save --no-audit --no-fund --ignore-scripts electron-builder@25.1.8 >/dev/null 2>&1)
+          # --prefix, not cd: a folder with no package.json makes npm walk up to the repository's own and install
+          # there, which is how run 48953912447 got an empty nsisprobe and a module-not-found instead of a form.
+          rm -rf nsisprobe && mkdir -p nsisprobe
+          npm install --prefix nsisprobe --no-save --no-audit --no-fund --ignore-scripts electron-builder@25.1.8 > nsisprobe-install.log 2>&1 || true
+          tail -20 nsisprobe-install.log
+          test -f nsisprobe/node_modules/electron-builder/package.json || { echo "FAIL: electron-builder did not install into nsisprobe; the log above says why"; exit 1; }
           EBV=$(node -p "require('./nsisprobe/node_modules/electron-builder/package.json').version")
           ABL=$(node -p "require('./nsisprobe/node_modules/app-builder-lib/package.json').version")
           echo "classified against electron-builder $EBV, app-builder-lib $ABL"
