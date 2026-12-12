@@ -8,6 +8,33 @@ const { Store } = require('./store');
 
 const MAX_RUNS = 1000;
 
+// Which nodes reach outside the app. Auto-resume must not repeat them: the process died mid-run, and resuming
+// a run whose completed steps already sent an email, posted a message or wrote to someone else's system runs
+// that effect a second time. The classification is deliberately conservative - logic, data and trigger nodes
+// are the only ones treated as safe, and anything a later connector adds is side-effecting until someone says
+// otherwise. A run a person has to resume costs a click; a run that repeats a send costs trust.
+const SAFE_PREFIXES = ['logic.', 'data.', 'trigger.'];
+function isSideEffecting(type) {
+  const t = String(type || '');
+  return !SAFE_PREFIXES.some((p) => t.startsWith(p));
+}
+
+/** Whether a run left behind by a crash may resume on its own, and why not when it may not. */
+function autoResumeDecision(run, workflow) {
+  if (!run || run.status !== 'interrupted') return { resume: false, why: 'not an interrupted run' };
+  if (run.resumedBy) return { resume: false, why: 'already resumed' };
+  if (!workflow || !workflow.graph) return { resume: false, why: 'the workflow is gone, so there is nothing to resume' };
+  const types = new Map((workflow.graph.nodes || []).map((n) => [n.id, n.type]));
+  const risky = (run.steps || [])
+    .filter((st) => st.status === 'ok' && isSideEffecting(types.get(st.nodeId)))
+    .map((st) => types.get(st.nodeId));
+  if (risky.length) {
+    return { resume: false, why: 'a completed step reached outside the app', nodes: [...new Set(risky)].slice(0, 5) };
+  }
+  return { resume: true, why: 'no completed step reached outside the app' };
+}
+
+
 class Engine {
   constructor(opts = {}) {
     this.store = opts.store || new Store(opts.file);
@@ -24,7 +51,19 @@ class Engine {
     this.store.data.audit = this.store.data.audit || [];
     for (const r of this.store.data.runs) if (r.status === 'running' || r.status === 'queued') { r.status = 'interrupted'; r.finishedAt = new Date().toISOString(); }
     this.store.save();
-    if (opts.autoResume) setImmediate(() => { for (const r of this.store.data.runs.filter((x) => x.status === 'interrupted' && !x.resumedBy)) { try { r.resumedBy = this.resumeRun(r.id).run.id; } catch { /* workflow deleted */ } } });
+    if (opts.autoResume) setImmediate(() => {
+      for (const r of this.store.data.runs.filter((x) => x.status === 'interrupted' && !x.resumedBy)) {
+        const d = autoResumeDecision(r, this.store.data.workflows[r.workflowId]);
+        if (!d.resume) {
+          // Left interrupted on purpose, with the reason on the run so the app can say it: finished steps are
+          // not repeated when a person presses Resume, and until then nothing is sent twice.
+          r.autoResumeSkipped = { why: d.why, ...(d.nodes ? { nodes: d.nodes } : {}), at: new Date().toISOString() };
+          continue;
+        }
+        try { r.resumedBy = this.resumeRun(r.id).run.id; } catch { /* workflow deleted between the check and here */ }
+      }
+      this.store.save();
+    });
   }
   validate(graph) { return validateGraph(graph, this.registry); }
 
@@ -318,4 +357,4 @@ class Engine {
 }
 
 function httpError(status, message, details) { const e = new Error(message); e.status = status; e.details = details; return e; }
-module.exports = { Engine, httpError };
+module.exports = { Engine, httpError, autoResumeDecision, isSideEffecting };

@@ -100,6 +100,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: A crash must not run a side-effecting workflow twice
+        # The cases for the auto-resume guard, run here because this is the lane that ships the engine: a run
+        # that already sent an email must not be resumed on its own after a crash, and the guard is only worth
+        # having if it is red on that case. The first case in the file is the defect itself.
+        shell: bash
+        run: node sentrix-desk-src/test-auto-resume.js
       - name: The version is one number and the tree already says it
         shell: bash
         run: |
