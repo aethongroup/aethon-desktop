@@ -1,0 +1,7 @@
+{
+  "name": "probe-bad",
+  "_comment": "Not a design either, and deliberately not legible: body text and the window are the same near-black, so a frame drawn with this is unreadable. It exists so the contrast check is proved to fire rather than assumed to.",
+  "text": "#FF101010",
+  "bgTop": "#FF101010",
+  "bgBottom": "#FF101010"
+}

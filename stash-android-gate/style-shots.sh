@@ -61,16 +61,23 @@ shot default || exit 0
 DEFAULT_SHA=$(sha256sum "$OUT/style-default.png" | cut -d' ' -f1)
 say "default frame: $DEFAULT_SHA"
 
-CAPTURED=0; UNPROVEN=0; UNCHANGED=0; TOTAL=0
+THEME=stash-android-src/app/src/com/aethon/stash/Theme.java
+CAPTURED=0; UNPROVEN=0; UNCHANGED=0; REJECTED=0; TOTAL=0
 for f in "$DIR"/*.json; do
   [ -f "$f" ] || continue
   TOTAL=$((TOTAL + 1))
   name=$(basename "$f" .json)
+  # Readability first, because a look that cannot be read is not a look: the pairs the tokens produce are
+  # measured in both modes before anything is photographed, and a set that takes any of them below its floor
+  # is photographed for the record but never counted as proven.
+  CONTRAST=$(python3 stash-android-gate/style-contrast.py "$THEME" "$f" 2>&1)
+  CRC=$?
+  say "--- $name"
+  printf '%s\n' "$CONTRAST" | grep -E 'PASS:|REJECTED:|COULD-NOT-MEASURE:' | sed 's/^/  /'
   if ! adb shell "run-as $PKG sh -c 'cat > files/style.json'" < "$f" >/dev/null 2>&1; then
     say "NOT MEASURED: '$name' could not be written into $PKG's files directory (run-as refused), so that look was not photographed"
     continue
   fi
-  say "--- $name"
   LINE=$(shot "$name" | tail -1)
   if [ -z "${LINE:-}" ]; then
     # The app never said it read a style. Either the build has no token layer or the file did not reach
@@ -87,6 +94,12 @@ for f in "$DIR"/*.json; do
        mv "$OUT/style-$name.png" "$OUT/style-UNPROVEN-$name.png" 2>/dev/null || true
        UNPROVEN=$((UNPROVEN + 1)); continue ;;
   esac
+  if [ "$CRC" -ne 0 ]; then
+    mv "$OUT/style-$name.png" "$OUT/style-CONTRAST-$name.png" 2>/dev/null || true
+    say "  kept as style-CONTRAST-$name.png: the tokens were applied and the screen is not readable"
+    REJECTED=$((REJECTED + 1))
+    continue
+  fi
   SHA=$(sha256sum "$OUT/style-$name.png" | cut -d' ' -f1)
   if [ "$SHA" = "$DEFAULT_SHA" ]; then
     say "NOT MEASURED: '$name' produced pixels identical to the default look ($SHA), so those tokens changed nothing on this screen"
@@ -98,6 +111,6 @@ for f in "$DIR"/*.json; do
 done
 adb shell "run-as $PKG rm -f files/style.json" >/dev/null 2>&1 || true
 
-say "=== style shots: $CAPTURED of $TOTAL token set(s) photographed and proven, $UNPROVEN unproven, $UNCHANGED unchanged, plus the default frame"
+say "=== style shots: $CAPTURED of $TOTAL token set(s) photographed and proven, $REJECTED rejected for contrast, $UNPROVEN unproven, $UNCHANGED unchanged, plus the default frame"
 say "=== frames are in ev/style-*.png; the private evidence step hands them over"
-[ "$UNPROVEN" -eq 0 ] && [ "$UNCHANGED" -eq 0 ]
+[ "$UNPROVEN" -eq 0 ] && [ "$UNCHANGED" -eq 0 ] && [ "$REJECTED" -eq 0 ]
