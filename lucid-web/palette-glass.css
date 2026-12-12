@@ -118,3 +118,15 @@ html[data-theme="light"][data-pal="glass"] .welcome .orb-hero{
 [data-pal="glass"] #lucidopen > div[style*="124, 92, 255"]{
   background:radial-gradient(circle,color-mix(in srgb,var(--accent2) 42%,transparent),transparent 68%) !important;
 }
+
+/* ---------- the one control the slot is showing ----------
+ * redesign.css paints the send button with a literal violet under .composer.has-text, and that selector is
+ * more specific than this palette's own .send-btn rule, so the moment there is text the single control a
+ * person presses was the only thing on the screen still wearing the product's violet while the call button
+ * beside it was coral. Restated here at the same specificity, so the control in the slot is the palette's
+ * accent in both themes and call and send are the same colour as each other. The recording state keeps its
+ * danger red: that is a state, not the palette. */
+[data-pal="glass"] .composer.has-text .send-btn{
+  background:linear-gradient(140deg,var(--accent2),var(--accent)) !important;
+  color:#fff !important;
+}
