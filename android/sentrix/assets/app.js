@@ -55,8 +55,8 @@ function draw(){
   applyDir();
   const head=$('headbox');if(head&&!$('langsel'))head.append(langPicker());
   const tag=$('tagline');if(tag)tag.textContent=T('Automation, on your device');
-  const nav=$('nav');nav.replaceChildren();
-  for(const t of ['Workflows','Runs','Approvals','Sync','Backup'])nav.append(btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':''));
+  const nav=$('nav');nav.replaceChildren();if(!tab)tab='Workflows';
+  for(const t of ['Workflows','Runs','Approvals','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
   if(!tab)tab='Workflows';
   const v=$('view');v.replaceChildren();
   notice(navigator.onLine?T('Local data ready. Server sync is optional.'):T('Offline · Workflows, runs and approvals stay on this device.'));
