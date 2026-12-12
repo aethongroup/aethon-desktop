@@ -374,8 +374,13 @@ jobs:
           # serves. Cutting it here, from that same file, is what makes the two the same picture by
           # construction rather than by anybody remembering to update both.
           curl -fsS --max-time 60 -o /tmp/lucid-icon-512.png https://lucid-aethon.pages.dev/icon-512.png
+          # The fifth argument is the cover ink, and it is not the canvas ink: Android 12+ scales the
+          # 288 dp canvas down by 0.871 on the way to the cover (measured on the API 33 gate), so a cover
+          # cut at the canvas ink lands 32 px large and pops on a real device. Without this argument the
+          # cut wrote the canvas ink into the cover AND the check measured the number the cut wrote, which
+          # is a check agreeing with a defect - CORTEX's row was green with the pop in it (fb492b6e).
           bash tools/splash/splash-mark.sh /tmp/lucid-icon-512.png \
-            lucid-android-src/android/app/src/main/res 106.5 288
+            lucid-android-src/android/app/src/main/res 106.5 288 72.3
 
       - name: Build the APK
         shell: bash
@@ -453,7 +458,7 @@ jobs:
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
           # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/lucid-icon-512.png 106.5 288
+          bash tools/splash/splash-check.sh --selftest /tmp/lucid-icon-512.png 106.5 288 72.3
 
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
@@ -467,7 +472,7 @@ jobs:
           # 324 px asset that was never the opening mark.
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=lucid-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/lucid-icon-512.png 106.5 288
+          SPLASH_RES=lucid-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/lucid-icon-512.png 106.5 288 72.3
 
       - name: Read the APK back with aapt2
         shell: bash
