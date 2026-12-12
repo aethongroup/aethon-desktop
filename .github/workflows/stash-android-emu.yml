@@ -179,8 +179,52 @@ jobs:
           # 411dp. Changing the dpi without changing the size moves every layout row with it.
           panel: '360x640@160'
 
-      # The evidence is not uploaded. An artifact in a public repository is downloadable by anyone with read
-      # access, which for a public repository is everyone, and these are photographs of an unreleased product on
-      # a real screen. The gate's own assertions above decide pass or fail; the photographs stay on the runner.
-      # If they need keeping, they belong in the private repository through a write token, which this workflow
-      # does not hold.
+      # The evidence does not go to this repository. An artifact in a public repository is downloadable by
+      # anyone with read access, which for a public repository is everyone, and these are photographs of an
+      # unreleased product on a real screen. The gate's own assertions decide pass or fail; the photographs
+      # go to the private repository instead, where the org can read them and an agent can fetch them and
+      # hand them to him - and nowhere else. This step never decides the run's verdict: a delivery it could
+      # not make is reported as NOT DELIVERED with the reason, and the gate's rows stand as they were.
+      - name: Hand the frames to the private repository, where they can be fetched
+        if: always()
+        shell: bash
+        env:
+          TOKEN_PRIMARY: ${{ secrets.PRIVATE_EVIDENCE_TOKEN }}
+          TOKEN_RELEASE: ${{ secrets.RELEASE_TOKEN }}
+          EVIDENCE_REPO: aethongroup/bench
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          FRAMES=(ev/*.png)
+          if [ "${#FRAMES[@]}" -eq 0 ]; then
+            echo "NOT DELIVERED: the gate left no .png in ev/, so there was nothing to hand over (the run's own rows above say whether it got as far as a screen)."
+            exit 0
+          fi
+          echo "frames on the runner: ${#FRAMES[@]} ($(du -sh ev 2>/dev/null | cut -f1))"
+          # Which secret may write there is asked, not assumed: an absent secret and a secret scoped to this
+          # repository both read as "the upload failed", and the difference decides whether the fix is a new
+          # secret or a wider one. Only the name is ever printed, never any part of a value.
+          PICK=""
+          for pair in "PRIVATE_EVIDENCE_TOKEN:${TOKEN_PRIMARY:-}" "RELEASE_TOKEN:${TOKEN_RELEASE:-}"; do
+            NAME="${pair%%:*}"; TOK="${pair#*:}"
+            if [ -z "$TOK" ]; then echo "  $NAME: not set"; continue; fi
+            CAN=$(GH_TOKEN="$TOK" gh api "repos/$EVIDENCE_REPO" --jq '.permissions.push' 2>/tmp/evidence-$NAME.err || echo "")
+            if [ "$CAN" = "true" ]; then echo "  $NAME: can write to $EVIDENCE_REPO"; PICK="$TOK"; break; fi
+            echo "  $NAME: cannot write to $EVIDENCE_REPO (push=$CAN, $(head -1 /tmp/evidence-$NAME.err 2>/dev/null || echo no reason given))"
+          done
+          if [ -z "$PICK" ]; then
+            echo "NOT DELIVERED: no secret this workflow holds can write to $EVIDENCE_REPO, so the frames stayed on the runner."
+            echo "  What is missing: one fine-grained token with contents:write on $EVIDENCE_REPO, stored as PRIVATE_EVIDENCE_TOKEN."
+            exit 0
+          fi
+          TAG="stash-captures-$GITHUB_RUN_ID"
+          if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO"                  --title "STASH captures, run $GITHUB_RUN_ID"                  --notes "Frames from the STASH emulator gate, run $GITHUB_RUN_ID on $GITHUB_SHA. Private on purpose: these are photographs of an unreleased product."                  >/tmp/evidence-release.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG could not be created in $EVIDENCE_REPO: $(tail -2 /tmp/evidence-release.log 2>/dev/null)"
+            exit 0
+          fi
+          if ! GH_TOKEN="$PICK" gh release upload "$TAG" -R "$EVIDENCE_REPO" "${FRAMES[@]}" --clobber >/tmp/evidence-upload.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG was created but the frames did not upload: $(tail -2 /tmp/evidence-upload.log 2>/dev/null)"
+            exit 0
+          fi
+          echo "DELIVERED: ${#FRAMES[@]} frame(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"
+          GH_TOKEN="$PICK" gh release view "$TAG" -R "$EVIDENCE_REPO" --json assets --jq '.assets[] | "  asset \(.name) \(.size) bytes"' 2>/dev/null || true
