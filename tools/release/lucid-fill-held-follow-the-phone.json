@@ -1,0 +1,700 @@
+{
+ "why": "Cells the fill refused to write for one string, \"Follow the phone\", on 2026-12-12. Nothing here was written: a held cell is the tool declining to put a value nobody proved into a pack. The reasons are the shape of the next round, not a bug list - 67 of 99 are the label rule (a two-sense-word source is not something the back-translation comparison can decide), 22 are the route itself refusing or erroring, 10 are two readers that could not agree.",
+ "key": "Follow the phone",
+ "asked_at": "2026-12-12",
+ "cells": [
+  {
+   "locale": "af-ZA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Volg die telefoon",
+   "back": null
+  },
+  {
+   "locale": "am-ET",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "ስልክ ይመልከቱ",
+   "back": null
+  },
+  {
+   "locale": "az-AZ",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Telefonu izləyin",
+   "back": null
+  },
+  {
+   "locale": "be-BY",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Спадзяюся на тэлефон",
+   "back": null
+  },
+  {
+   "locale": "bg-BG",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Следвайте телефона",
+   "back": null
+  },
+  {
+   "locale": "bn-BD",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "ফোন অনুসরণ",
+   "back": "Track Phone"
+  },
+  {
+   "locale": "bs-BA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Pratite telefon",
+   "back": null
+  },
+  {
+   "locale": "ca-ES",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Segueix el telèfon",
+   "back": null
+  },
+  {
+   "locale": "ceb-PH",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Tulo ka telepono",
+   "back": null
+  },
+  {
+   "locale": "cs-CZ",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Sledujte telefon",
+   "back": null
+  },
+  {
+   "locale": "cy-GB",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Ymchwiliad ffôn",
+   "back": null
+  },
+  {
+   "locale": "da-DK",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Følg telefonen",
+   "back": null
+  },
+  {
+   "locale": "de-DE",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Folge dem Telefon",
+   "back": null
+  },
+  {
+   "locale": "el-GR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Ακολουθήστε το τηλέφωνο",
+   "back": null
+  },
+  {
+   "locale": "eo",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "es-ES",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Siga el teléfono",
+   "back": null
+  },
+  {
+   "locale": "et-EE",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Jälgi telefoni",
+   "back": null
+  },
+  {
+   "locale": "eu-ES",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "fa-IR",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "تلفن را دنبال کنید",
+   "back": null
+  },
+  {
+   "locale": "fi-FI",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Seuraa puhelinta",
+   "back": null
+  },
+  {
+   "locale": "fil-PH",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "fr-FR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Suivez le téléphone",
+   "back": null
+  },
+  {
+   "locale": "fy-NL",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Folgje de telefoan",
+   "back": null
+  },
+  {
+   "locale": "ga-IE",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Tá tús telefón",
+   "back": null
+  },
+  {
+   "locale": "gl-ES",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Siga o teléfono",
+   "back": null
+  },
+  {
+   "locale": "gu-IN",
+   "state": "unproven",
+   "why": "one-reader-only",
+   "offered": "ફોન પર ક્લિક કરો",
+   "back": "Tap on phone"
+  },
+  {
+   "locale": "ha-NG",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Tuntubewa ta Phone",
+   "back": null
+  },
+  {
+   "locale": "haw-US",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "he-IL",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "עקוב אחר הטלפון",
+   "back": null
+  },
+  {
+   "locale": "hr-HR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Slijedite telefon",
+   "back": null
+  },
+  {
+   "locale": "ht-HT",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Retounen nan telefòn",
+   "back": null
+  },
+  {
+   "locale": "hu-HU",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Kövesse a telefont",
+   "back": null
+  },
+  {
+   "locale": "hy-AM",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Հետեւեք հեռախոսը",
+   "back": null
+  },
+  {
+   "locale": "id-ID",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Ikuti telepon",
+   "back": null
+  },
+  {
+   "locale": "ig-NG",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Pịa na ekwentị",
+   "back": null
+  },
+  {
+   "locale": "is-IS",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Fylgdu símanum",
+   "back": null
+  },
+  {
+   "locale": "it-IT",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Segui il telefono",
+   "back": null
+  },
+  {
+   "locale": "ja-JP",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "電話をフォロー",
+   "back": null
+  },
+  {
+   "locale": "jv-ID",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Iku telpon",
+   "back": null
+  },
+  {
+   "locale": "ka-GE",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "kk-KZ",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Телефонды қабылдау",
+   "back": null
+  },
+  {
+   "locale": "km-KH",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "បន្ទាប់ពីទូរស័ព្ទ",
+   "back": "After Call"
+  },
+  {
+   "locale": "kn-IN",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "ko-KR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "핸드폰 따르기",
+   "back": null
+  },
+  {
+   "locale": "ku-TR",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "ky-KG",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "la",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "lb-LU",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Folgt dem Telefon",
+   "back": null
+  },
+  {
+   "locale": "lo-LA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "ຂໍຂອບໃຈ",
+   "back": null
+  },
+  {
+   "locale": "lt-LT",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Sekite telefoną",
+   "back": null
+  },
+  {
+   "locale": "lv-LV",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Sekojiet tālrunim",
+   "back": null
+  },
+  {
+   "locale": "mg-MG",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Araho ny antso",
+   "back": null
+  },
+  {
+   "locale": "mk-MK",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Следете го телефонот",
+   "back": null
+  },
+  {
+   "locale": "ml-IN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "ഫോൺ പിന്തുടരുക",
+   "back": null
+  },
+  {
+   "locale": "mn-MN",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Гар утас",
+   "back": null
+  },
+  {
+   "locale": "mr-IN",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "फोनचा पालन करा",
+   "back": null
+  },
+  {
+   "locale": "ms-MY",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Mengikuti Telefon",
+   "back": null
+  },
+  {
+   "locale": "mt-MT",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "my-MM",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "nb-NO",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "ne-NP",
+   "state": "unproven",
+   "why": "instruct-silent",
+   "offered": "फोनको पालन",
+   "back": null
+  },
+  {
+   "locale": "nl-NL",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Volg de telefoon",
+   "back": null
+  },
+  {
+   "locale": "ny-MW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "pa-IN",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "ਫੋਨ ਪਾਲਣਾ",
+   "back": "Phone Maintenance"
+  },
+  {
+   "locale": "pl-PL",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Śledź telefon",
+   "back": null
+  },
+  {
+   "locale": "ps-AF",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "د تلیفون څارنه",
+   "back": null
+  },
+  {
+   "locale": "pt-BR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Siga o telefone",
+   "back": null
+  },
+  {
+   "locale": "pt-PT",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Siga o telefone",
+   "back": null
+  },
+  {
+   "locale": "ro-RO",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Urmărește telefonul",
+   "back": null
+  },
+  {
+   "locale": "ru-RU",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Следите за телефоном",
+   "back": null
+  },
+  {
+   "locale": "rw-RW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "sd-PK",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "فون تي هلڻ",
+   "back": null
+  },
+  {
+   "locale": "si-LK",
+   "state": "unproven",
+   "why": "readers-disagree",
+   "offered": "දුරකථනය අනුගමනය",
+   "back": "Track Phone"
+  },
+  {
+   "locale": "sk-SK",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Sledujte telefón",
+   "back": null
+  },
+  {
+   "locale": "sl-SI",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Sledite telefonu",
+   "back": null
+  },
+  {
+   "locale": "sm-WS",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "sn-ZW",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "so-SO",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Nala soo xiriir",
+   "back": null
+  },
+  {
+   "locale": "sq-AL",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Ndiqni telefonin",
+   "back": null
+  },
+  {
+   "locale": "sr-RS",
+   "state": "refused",
+   "why": "wrong_script",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "su-ID",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Nurutkeun telepon",
+   "back": null
+  },
+  {
+   "locale": "sv-SE",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Följ telefonen",
+   "back": null
+  },
+  {
+   "locale": "sw-KE",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "kufuata kwa simu",
+   "back": null
+  },
+  {
+   "locale": "ta-IN",
+   "state": "refused",
+   "why": "untranslated_fragment",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "te-IN",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "tg-TJ",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "th-TH",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "ติดตามโทรศัพท์",
+   "back": null
+  },
+  {
+   "locale": "tk-TM",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "tr-TR",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Telefonu takip edin",
+   "back": null
+  },
+  {
+   "locale": "ug-CN",
+   "state": "refused",
+   "why": "model_error",
+   "offered": null,
+   "back": null
+  },
+  {
+   "locale": "uk-UA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Слідкуйте за телефоном",
+   "back": null
+  },
+  {
+   "locale": "uz-UZ",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Telefonda o‘z",
+   "back": null
+  },
+  {
+   "locale": "vi-VN",
+   "state": "unproven",
+   "why": "partial-overlap",
+   "offered": "Theo dõi điện thoại",
+   "back": "Track Phone"
+  },
+  {
+   "locale": "xh-ZA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Qhagamshelana neTelephone",
+   "back": null
+  },
+  {
+   "locale": "yi",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "ענטפער צו הטלפון",
+   "back": null
+  },
+  {
+   "locale": "yo-NG",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Tẹle awọn foonu",
+   "back": null
+  },
+  {
+   "locale": "zh-CN",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "跟踪电话",
+   "back": null
+  },
+  {
+   "locale": "zh-TW",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "跟踪电话",
+   "back": null
+  },
+  {
+   "locale": "zu-ZA",
+   "state": "skipped",
+   "why": "short-label",
+   "offered": "Qhagamshelana neTelephone",
+   "back": null
+  }
+ ]
+}
