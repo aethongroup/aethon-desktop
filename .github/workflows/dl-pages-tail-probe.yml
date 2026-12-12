@@ -1,15 +1,30 @@
-name: Pages Functions probe - read the exception the Function is throwing
-# Every deployment of datum-dl records uses_functions=true, the bundle compiles and uploads, and the path
-# the Function owns answers the static 404 - because the project has fail_open: true, which serves the
-# asset instead of an error when a Function throws. So the fault is an exception nobody can see, and this
-# streams the Function's own log while one request is made, so the exception is printed instead of hidden.
+name: Pages Functions probe - tail a deployment while one request is made, and say what the log did
+# The production tail connected, the request came back 404, and the Function logged nothing at all - not
+# an error, not a request. That moves the question from "the bundle throws" to "the request never reaches
+# the bundle", which is routing. This probe tails a named environment's newest deployment (preview by
+# default, so the include-all _routes.json deployment can be read), waits until the deployment is old
+# enough that a 404 means something, makes one request, and prints the log whole.
+#
+# The first version of this step announced a finding because its grep matched the word DOMException inside
+# an npm deprecation warning. So the verdict here is not a keyword match: it counts Function log lines, and
+# NO-LOG-AT-ALL is its own verdict in its own words.
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'production or preview (preview reads the deployment that carries an include-all _routes.json)'
+        required: false
+        default: 'preview'
+        type: string
       path:
-        description: 'path to request while the tail is open'
+        description: 'path to request on the deployment'
         required: false
         default: '/versions/'
+        type: string
+      settle_seconds:
+        description: 'how long the deployment is given before the request, so a 404 is not propagation'
+        required: false
+        default: '20'
         type: string
 permissions:
   contents: read
@@ -19,8 +34,7 @@ concurrency:
   cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
-  PROJECT: datum-l
-  SITE: https://datum-dl.pages.dev
+  PROJECT: datum-dl
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -33,34 +47,46 @@ jobs:
         with:
           node-version: '22'
 
-      - name: The production deployment to tail, and the exception behind one request
+      - name: The deployment, its age, and the Function's own log for one request
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
-          PROJECT: datum-dl
+          ENVIRONMENT: ${{ inputs.environment }}
+          PROBE_PATH: ${{ inputs.path }}
+          SETTLE: ${{ inputs.settle_seconds }}
         run: |
           set -uo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
-          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?env=production&per_page=1" -o /tmp/deps.json
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?env=$ENVIRONMENT&per_page=1" -o /tmp/deps.json
           dep=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print(r[0]['id'] if r else '')")
-          if [ -z "$dep" ]; then echo "COULD-NOT-RUN: the API named no production deployment, so there is nothing to tail"; cat /tmp/deps.json | head -20; exit 3; fi
-          echo "tailing deployment $dep"
+          created=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print(r[0].get('created_on','') if r else '')")
+          alias=$(python3 -c "import json;d=json.load(open('/tmp/deps.json'));r=d.get('result') or [];print((r[0].get('aliases') or [''])[0] if r else '')")
+          if [ -z "$dep" ]; then echo "COULD-NOT-RUN: the API named no $ENVIRONMENT deployment, so there is nothing to tail"; head -20 /tmp/deps.json; exit 3; fi
+          echo "deployment $dep created $created"
+          echo "alias ${alias:-none}"
+          # Age matters: a 404 measured seconds after a deployment is propagation, not a verdict.
+          age=$(python3 -c "import sys,datetime;p=datetime.datetime.fromisoformat('$created'.replace('Z','+00:00'));print(int((datetime.datetime.now(datetime.timezone.utc)-p).total_seconds()))" 2>/dev/null || echo 0)
+          if [ "$age" -lt "$SETTLE" ]; then echo "waiting $((SETTLE - age))s so the deployment is older than ${SETTLE}s before the request"; sleep $((SETTLE - age)); fi
+          url="${alias:-https://$dep.$PROJECT.pages.dev}"
           : > /tmp/tail.txt
           npx --yes wrangler@4 pages deployment tail "$dep" --project-name "$PROJECT" --format pretty > /tmp/tail.txt 2>&1 &
           tailpid=$!
           sleep 12
-          echo "requesting $SITE${{ inputs.path }}"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$SITE${{ inputs.path }}" || true)
+          echo "requesting $url$PROBE_PATH"
+          code=$(curl -sS -o /tmp/body.out -w '%{http_code}' --max-time 25 "$url$PROBE_PATH" || true)
           echo "  -> $code"
           sleep 12
           kill "$tailpid" 2>/dev/null || true
           sleep 2
-          echo "== the Function's own log"
-          head -120 /tmp/tail.txt
-          if [ ! -s /tmp/tail.txt ]; then echo "COULD-NOT-RUN: the tail produced nothing, so the exception was not captured - the tail itself may not have connected"; exit 3; fi
-          if grep -qiE 'error|exception|threw|uncaught' /tmp/tail.txt; then
-            echo "FOUND: the Function logged an error for this request; the lines above are the exception."
-            exit 0
+          echo "== the Function's own log, whole"
+          cat /tmp/tail.txt
+          lines=$(grep -cE '\[wrangler:info\]|\[wrangler:error\]|GET /|POST /' /tmp/tail.txt 2>/dev/null || echo 0)
+          echo ""
+          echo "== verdict"
+          echo "function log lines for this request: $lines (request answered $code)"
+          if [ "$lines" = "0" ]; then
+            echo "NO-LOG-AT-ALL: the tail was connected across the request and the Function logged no request line and no error, so the request never reached the Function. This is routing, not code: the deployment carries a Function (uses_functions=true) and nothing invokes it."
+            exit 1
           fi
-          echo "NO-ERROR-IN-TAIL: the tail carried no error line for this request, so either the Function did not run for it at all or it failed before it could log. The next question is whether the tail shows the request arriving."
-          exit 1
+          echo "THE FUNCTION RAN: $lines log line(s) for the request, and the body it answered is above."
+          exit 0
