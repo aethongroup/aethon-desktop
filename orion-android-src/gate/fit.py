@@ -110,9 +110,17 @@ else:
         bad.append('at scroll top the first row is not wholly inside the grid box (%r)'
                    % (d.get('firstRowWhole'),))
     judged = d.get('top_judged') or 0
-    if judged < 8:
-        bad.append('only %s tile(s) were wholly inside the grid box at scroll top, so the '
-                   'probe did not measure a resting launcher' % (judged,))
+    # The floor is what this grid actually carries, capped at eight. #homegrid is the desktop icon
+    # grid and it carries the pinned set - five at desktop width, because pins() drops System Monitor
+    # below 430 px - so a flat floor of eight demanded tiles the desktop never has. On run 48911928535
+    # that failed a correct page at 1280x747 and 1440x841, where all five tiles were wholly inside a
+    # grid that does not scroll (clientHeight 595 = scrollHeight 595): a launcher's floor applied to a
+    # desktop grid, the same fault this file already had once at the #homegrid tile count.
+    floor = min(8, d.get('tiles') or 0)
+    if judged < floor:
+        bad.append('only %s of the %s tile(s) this grid carries were wholly inside the grid box at '
+                   'scroll top, so the probe did not measure a resting launcher'
+                   % (judged, d.get('tiles')))
     if d.get('top_partialN'):
         bad.append('%d tile(s) with the icon or label cut at the grid edge: %s'
                    % (d['top_partialN'], '; '.join(d.get('top_partial') or [])))
