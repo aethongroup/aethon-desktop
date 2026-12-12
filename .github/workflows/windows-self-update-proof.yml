@@ -97,6 +97,18 @@ jobs:
           if (-not $r.Found) { throw ("no install found for {0} - looked at {1}" -f "${{ inputs.label }}", ($r.Looked -join ', ')) }
           Write-Host ("installed: " + $r.Exe)
           Write-Host ("layout: {0}; packaged version: '{1}'; agrees with the exe: {2}" -f $r.Layout, $r.PackagedVersion, $r.Agree)
+          # What the packaged app calls itself, and so which directory it will write to. An app whose
+          # package.json carries no productName writes to whatever the runtime defaults to - IDENT's
+          # published build made a directory called Mozilla - and that is a fleet defect, not a curiosity.
+          $env:READ_IDENTITY = '1'
+          $idJson = (& node tools/release/read-installed-version.mjs $r.Dir 2>&1 | Out-String).Trim()
+          $env:READ_IDENTITY = '0'
+          Write-Host ("packaged identity: {0}" -f $idJson)
+          try {
+            $id = $idJson | ConvertFrom-Json
+            $expectDir = if ($id.productName) { $id.productName } elseif ($id.name) { $id.name } else { '(none - the runtime default)' }
+            Write-Host ("userData directory this build will use: '{0}' (appId '{1}')" -f $expectDir, $id.appId)
+          } catch { Write-Host 'packaged identity: could not be read' }
           if ($r.Agree -eq $false) { throw "the exe says '$($r.FileVersion)' and the packaged app says '$($r.PackagedVersion)' - two numbers that disagree" }
           $v = $r.FileVersion
           if (-not $v) { throw "the installed exe carries no FileVersion resource, so there is no version to compare - could-not-measure" }

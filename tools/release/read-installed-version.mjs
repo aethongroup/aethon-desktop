@@ -36,6 +36,30 @@ if (existsSync(archive)) {
   }
 }
 
+/* The identity the app will use for its own data directory. Electron names userData after productName,
+   falling back to name, and falling back again to the runtime's own default when neither is there - which
+   is how an app ends up writing to a directory called Mozilla. Printed, never assumed. */
+function identityOf(pkg) {
+  const build = (pkg && pkg.build) || {};
+  return { name: (pkg && pkg.name) || '', productName: (pkg && pkg.productName) || '', appId: build.appId || '', version: (pkg && pkg.version) || '' };
+}
+
+if (process.env.READ_IDENTITY === '1') {
+  // identity mode: print JSON for the packaged app, whatever the layout
+  let id = null;
+  if (existsSync(archive)) {
+    // An asar keeps package.json inside the archive; the version reader already parses that header, but it
+    // prints only the version. Until something reads a whole entry back out, the identity of a packed app
+    // is reported as unknown rather than guessed from the unpacked sibling it does not have.
+    id = null;
+  } else if (existsSync(unpacked)) {
+    try { id = identityOf(JSON.parse(readFileSync(unpacked, 'utf8'))); } catch (e) { id = null; }
+  }
+  if (!id) fail('no packaged package.json to read an identity from under ' + dir);
+  console.log(JSON.stringify(id));
+  process.exit(0);
+}
+
 if (existsSync(unpacked)) {
   try {
     const pkg = JSON.parse(readFileSync(unpacked, 'utf8'));
