@@ -263,7 +263,11 @@ jobs:
           want=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$file")
           case "$path_only" in
             *"$want") echo "the chain ends on ${file}, the file the feed names, so the edge is fresh" ;;
-            *) echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither the tag ${row_tag:-<none>} nor the file ${file}"; exit 1 ;;
+            *)
+              # A row with no tag is compared by file name, so the message says there was no tag rather
+              # than substituting a placeholder for it: a placeholder is a value, and this is an absence.
+              if [ -n "$row_tag" ]; then tag_phrase="the tag $row_tag"; else tag_phrase="no tag (the feed names none for this row)"; fi
+              echo "FAIL: the chain from /latest/${p}/${os} ends at ${url:-<no url>}, which carries neither ${tag_phrase} nor the file ${file}"; exit 1 ;;
           esac
 
       - name: What do the two hosts actually answer on /latest? (read-only, reports only)
@@ -301,8 +305,15 @@ jobs:
         if: always()
         env:
           SITE: https://datum-dl.pages.dev
+          # The tolerance is passed by the workflow that owns the decision, not defaulted in the step: a
+          # step that invents "45 minutes is probably fine" is a step whose verdict nobody chose.
+          TOLERANCE_MIN: '45'
         run: |
           set -euo pipefail
+          if [ -z "${TOLERANCE_MIN:-}" ]; then
+            echo "COULD-NOT-RUN: TOLERANCE_MIN is not set, so how long a release may take to reach the edge was not known and the live feed was not judged. Nothing was measured."
+            exit 3
+          fi
           test -f downloads/versions.json || { echo "FAIL: this run generated no feed, so whether the live feed is behind was not measured"; exit 1; }
           rel_at=$(jq -r '[.products | to_entries[] | .value.platforms | to_entries[]
                           | select(.value.published != null and .value.file != null) | .value.published]
@@ -315,11 +326,11 @@ jobs:
           echo "$out"
           case "$out" in
             *behind=true*)
-              if [ "$age" -le "${TOLERANCE_MIN:-45}" ]; then
-                echo "the live feed is behind, and the newest release is ${age} minute(s) old - inside the ${TOLERANCE_MIN:-45}-minute window a release has to reach the edge, so this is not judged yet"
+              if [ "$age" -le "$TOLERANCE_MIN" ]; then
+                echo "the live feed is behind, and the newest release is ${age} minute(s) old - inside the $TOLERANCE_MIN-minute window a release has to reach the edge, so this is not judged yet"
                 exit 0
               fi
-              echo "FAIL: this job ended with the live feed still behind the release feed, and the newest release is ${age} minute(s) old, past the ${TOLERANCE_MIN:-45}-minute window. The line above names the row that is stale, so this is not a slow deploy."
+              echo "FAIL: this job ended with the live feed still behind the release feed, and the newest release is ${age} minute(s) old, past the $TOLERANCE_MIN-minute window. The line above names the row that is stale, so this is not a slow deploy."
               exit 1 ;;
           esac
           echo "the live feed names every published build at the end of this job"

@@ -210,16 +210,24 @@ jobs:
 
           check_route() {
             path="$1"; want="$2"
-            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
-            code=${out%% *}; got=${out#* }
+            # The byte count and the content type are read from this one GET, not from a HEAD header.
+            # A 200 with no content-length (chunked, or a header a proxy dropped) used to become 0 through
+            # a default and was then compared, so a file with no stated length read as "zero bytes" - a
+            # read that produced nothing and a read that answered, the same answer. curl already
+            # downloads the body here, so its own count is the measurement.
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url} %{size_download} %{content_type}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000   ")
+            code=${out%% *}; rest=${out#* }
+            got=${rest%% *}; rest=${rest#* }
+            size=${rest%% *}; ct=${rest#* }
             if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$(tagfile "$got")" = "$(tagfile "$want")" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
             fi
             if [ "$code" = "200" ]; then
-              h=$(curl -sS -I --max-time 20 "$SITE$path" 2>/dev/null | tr -d '\r')
-              ct=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-type:"{print $2; exit}')
-              len=$(printf '%s\n' "$h" | awk 'tolower($1)=="content-length:"{print $2; exit}')
+              if [ -z "$size" ]; then
+                echo "$path answered 200 and curl reported no byte count, so whether it is the file was not measured (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+                return 0
+              fi
               # A 200 is the mirror streaming the file. The old rule was "over a megabyte", which
               # assumes every installer is large: FERRY's APK is 254 KB and answers 200 with
               # application/vnd.android.package-archive, so it was called "too small to be the
@@ -229,17 +237,17 @@ jobs:
               case "$ct" in
                 text/html*|"") : ;;
                 application/vnd.android.package-archive|application/octet-stream|application/zip|application/x-msdownload|application/x-apple-diskimage|application/vnd.debian.binary-package)
-                  if [ "${len:-0}" -gt 0 ] 2>/dev/null; then
+                  if [ "$size" -gt 0 ]; then
                     echo "ok $path" >> /tmp/route-checked.txt
                     return 0
                   fi ;;
                 *)
-                  if [ "${len:-0}" -gt 1000000 ] 2>/dev/null; then
+                  if [ "$size" -gt 1000000 ]; then
                     echo "ok $path" >> /tmp/route-checked.txt
                     return 0
                   fi ;;
               esac
-              echo "$path answered 200 ${ct:-no content-type} ${len:-no length} - a page, an empty body, or a size too small for a type that says nothing (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
+              echo "$path answered 200 ${ct:-no content-type} ${size} bytes - a page, an empty body, or a size too small for a type that says nothing (expected 302 $want, or the file itself)" >> /tmp/route-failures.txt
               return 0
             fi
             # Name the route, what it answered, and what it should have answered. A bare red run

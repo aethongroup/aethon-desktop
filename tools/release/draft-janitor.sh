@@ -199,7 +199,9 @@ while IFS=$'\t' read -r id tag created nassets target assets; do
   # rule that did not fire from a rule that fired and was overruled.
   why="no published release of $pfx is higher than $myver"
   [ -z "$runid" ] && why="$why; no run found for its commit, so whether it was cancelled is unknown"
-  [ -n "$runid" ] && [ "$concl" != "cancelled" ] && [ "$concl" != "failure" ] && why="$why; its run $runid concluded ${concl:-unknown}, not cancelled"
+  # A run whose conclusion could not be read is not a run that concluded "unknown": the listing said
+  # nothing, and saying so is the difference between an absence and a state.
+  [ -n "$runid" ] && [ "$concl" != "cancelled" ] && [ "$concl" != "failure" ] && { if [ -n "$concl" ]; then why="$why; its run $runid concluded $concl, not cancelled"; else why="$why; its run $runid carried no conclusion in the listing, so whether it was cancelled is unknown"; fi; }
   [ -n "$expected" ] && [ "$nassets" -ge "$expected" ] && why="$why; its assets are complete ($nassets of $expected), so it is a build, not a fragment"
   [ -z "$expected" ] && why="$why; $pfx has no published release to measure an expected asset set against"
   [ -z "$later_fail" ] && why="$why; no later run of this product has failed, so nothing is wedged on it"

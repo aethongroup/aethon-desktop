@@ -10,7 +10,37 @@
 # So the publish path asks explicitly. It fails loudly: a release that flips public and then
 # cannot ask for the rebuild must say so in the run rather than exit green and leave the feed a
 # version behind. The daily cron stays as the backstop.
+#
+# Inputs, all required when a caller names what it published (refused with COULD-NOT-RUN, exit 3,
+# before anything is dispatched):
+#   FEED_TAG                                ask the document whether it carries this tag
+#   FEED_BASE                               the document host, e.g. https://datum-dl.pages.dev
+#   FEED_PRODUCT FEED_OS FEED_VERSION       ask the router whether the route answers this version
+#   FEED_ROUTE_BASE                         the host the router answers on, e.g.
+#                                           https://aethon-dl.aethongroup.workers.dev
 set -euo pipefail
+
+# Which feed to ask is never guessed, and the two hosts are not the same object: the document host
+# (datum-dl.pages.dev) serves a snapshot frozen at the last regeneration, while the route host
+# (aethon-dl.aethongroup.workers.dev) resolves live against the releases. A default here is how a check
+# measures production without anyone choosing it, which is why gate-common/release-notes.sh refuses a
+# missing FEED_BASE rather than falling back. Refused before the dispatch, so a caller that cannot say
+# which feed it means does not leave a rebuild running behind its own red.
+have_target=0
+if [ -n "${FEED_TAG:-}" ] || { [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; }; then
+  have_target=1
+  if [ -z "${FEED_BASE:-}" ]; then
+    echo "COULD-NOT-RUN: FEED_BASE is not set, so which feed to ask about this release was not named. Nothing was dispatched and nothing was measured."
+    echo "      Pass the document host, for example FEED_BASE=https://datum-dl.pages.dev."
+    exit 3
+  fi
+fi
+if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ] && [ -z "${FEED_ROUTE_BASE:-}" ]; then
+  echo "COULD-NOT-RUN: FEED_ROUTE_BASE is not set, so which host's /version/$FEED_PRODUCT/$FEED_OS to ask was not named. Nothing was dispatched and nothing was measured."
+  echo "      Pass the host the router answers on, for example FEED_ROUTE_BASE=https://aethon-dl.aethongroup.workers.dev."
+  exit 3
+fi
+
 : "${GH_TOKEN:?ask-feed-rebuild.sh needs GH_TOKEN}"
 : "${GITHUB_REPOSITORY:?ask-feed-rebuild.sh needs GITHUB_REPOSITORY}"
 if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
@@ -54,10 +84,6 @@ fi
 # (Said by the APK lane, and it is the sentence this step was missing.) When the caller names the release,
 # the run is not waited on at all: a run that was cancelled cannot be the thing being waited for, and the
 # 1500-second wait on one is what turned ORION 0.5.4's publish red while the feed was catching up.
-have_target=0
-if [ -n "${FEED_TAG:-}" ] || { [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; }; then
-  have_target=1
-fi
 if [ "$have_target" = 1 ]; then
   echo "feed rebuild requested: $run_url"
   echo "not waiting on that run: this waits for the feed to carry the release, below. The run id is how it was dispatched, not what is being waited for."
@@ -119,7 +145,6 @@ fi
 # release at all? It is the right question for a release that publishes several platforms at once, where
 # naming one product/os would under-report the others.
 if [ -n "${FEED_TAG:-}" ]; then
-  : "${FEED_BASE:=https://datum-dl.pages.dev}"
   deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
@@ -156,7 +181,6 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -z "${FEED_VERSION:-
   exit 1
 fi
 if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
-  : "${FEED_BASE:=https://aethon-dl.aethongroup.workers.dev}"
   # Fifteen minutes: the route has been converging in about six, and the sweep lane is removing the
   # window that caused the lag in the first place. A ceiling that a healthy route can reach is a false
   # red; one that a broken route can never reach is not a guard.
@@ -164,7 +188,7 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   last=""
   while :; do
     # no-fail: an unreachable feed is the loop's normal state; the wait retries to its deadline and then reports NOT MEASURED with what it last saw.
-    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
+    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
     got=$(printf '%s' "$last" | jq -r '.version // empty' 2>/dev/null)
     url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)
     sha=$(printf '%s' "$last" | jq -r '.sha256 // empty' 2>/dev/null)
@@ -180,7 +204,7 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
          && [ "$(printf '%s\n%s\n' "$got" "$FEED_VERSION" | sort -V | tail -1)" = "$FEED_VERSION" ]; then
         echo "FAIL: NO-ANSWER-YET - the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
         echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
-        echo "      Re-run downloads-page.yml, then check $FEED_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        echo "      Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
       else
         echo "FAIL: WRONG-ANSWER - the route answers $FEED_PRODUCT/$FEED_OS $(printf '%s' "$got" | head -c 40), and this publish released $FEED_VERSION"
         echo "      with a url and a sha256 expected alongside it. That is a broken pointer, not a slow one: the version the route names is not the one released,"

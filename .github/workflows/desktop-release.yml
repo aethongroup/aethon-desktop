@@ -1008,6 +1008,9 @@ jobs:
           # 0.5.4's publish red while the feed was catching up. The tag is the subject; the run is how the
           # rebuild was asked for. See the header of ask-feed-rebuild.sh.
           FEED_TAG: ${{ env.TAG }}
+          # The script refuses to guess which feed to ask: the document host and the route host are
+          # different objects, and a default is how a check measures production by accident.
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards, for each platform
