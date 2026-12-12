@@ -64,20 +64,25 @@ function Get-AppLayout {
   return 'none'
 }
 
+# A version is the whole string, not its leading numbers. The first version of this compared only the
+# numeric run, and on 2026-12-12 that made CORTEX 5.87.1-r29 and 5.87.1-r35 compare EQUAL - a proof of
+# "the app came back newer" passed on a machine where nothing had updated, which is the one lie this file
+# exists to prevent. Trailing ".0" segments are the only difference forgiven, because a Windows file
+# version pads them; a revision suffix is identity, not padding.
 function Normalize-Version([string]$s) {
-  if (-not $s) { return @() }
-  $m = [regex]::Match($s, '^\s*v?(\d+(?:\.\d+)*)')
-  if (-not $m.Success) { return @() }
-  return @($m.Groups[1].Value.Split('.') | ForEach-Object { [int]$_ })
+  if (-not $s) { return '' }
+  $t = $s.Trim().ToLower()
+  $t = $t -replace '^v', ''
+  $t = $t -replace '\s+', ''
+  while ($t -match '\.0$') { $t = $t -replace '\.0$', '' }
+  return $t
 }
 
 function Test-VersionSame([string]$a, [string]$b) {
   $na = Normalize-Version $a
   $nb = Normalize-Version $b
-  if ($na.Count -eq 0 -or $nb.Count -eq 0) { return $false }
-  $n = [Math]::Min($na.Count, $nb.Count)
-  for ($i = 0; $i -lt $n; $i++) { if ($na[$i] -ne $nb[$i]) { return $false } }
-  return $true
+  if (-not $na -or -not $nb) { return $false }
+  return ($na -eq $nb)
 }
 
 function Resolve-Install {
