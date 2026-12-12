@@ -608,6 +608,20 @@ jobs:
           fi
           echo "signature ok: $GOT, the certificate on his phone"
 
+      - name: The version inside the APK is the version this build is cut as
+        # An artifact built on 12 December at versionName 1.10.20 from payload lucide-payload-v893 carried a
+        # web tree that still said 1.10.19: the build id was the site's and the release would have said
+        # 1.10.20, while the app's own tree said 1.10.19. That is the version-in-five-places defect, and
+        # nobody reading the release would have seen it. The versionCode refusal next to this one exists for
+        # the same reason - a build should refuse a combination that cannot be right instead of leaving it to
+        # a person to notice afterwards.
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          python3 tools/release/apk-version-agrees.py --selftest
+          python3 tools/release/apk-version-agrees.py --apk "$APK" --version "${{ inputs.version }}"
+
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
