@@ -460,9 +460,14 @@ say "a file shared into FERRY from another app"
 # shape another app actually sends - a content/file stream with a type - and the proof is that the
 # file is in the share list afterwards, which is where a received file goes.
 adb shell screencap -p /sdcard/shared-in.png >/dev/null 2>&1 || bad "could not make a file to share"
+# the app reads a file:// path from the share sheet on this API level, and that needs the storage
+# permission it declares for exactly this. Granting it here is what the person does once, on the phone.
+adb shell pm grant app.ferry android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 adb shell am force-stop app.ferry >/dev/null 2>&1 || true
 sleep 1
-adb shell am start -a android.intent.action.SEND -t image/png \
+# the component is named so the share cannot land in a chooser instead of in FERRY; that is the one
+# thing the first version of this check got wrong and it looked exactly like a handler that does nothing
+adb shell am start -a android.intent.action.SEND -t image/png -n app.ferry/.MainActivity \
   --eu android.intent.extra.STREAM file:///sdcard/shared-in.png > "$EV/share-in-start.txt" 2>&1 || true
 allow_prompt
 wait_page || true
@@ -481,9 +486,15 @@ else
   curl -s -m 10 "http://127.0.0.1:$PORT_TCP/api/share" > "$EV/share-in-list.json" 2>&1 || true
 fi
 echo "share list after the share: $(head -c 300 "$EV/share-in-list.json")"
-grep -q 'shared-in.png' "$EV/share-in-list.json" \
-  && echo "the file another app shared is in FERRY's share list" \
-  || bad "a file shared into FERRY from the share sheet did not arrive in the share list"
+if grep -q 'shared-in.png' "$EV/share-in-list.json"; then
+  echo "the file another app shared is in FERRY's share list"
+else
+  # say which half failed: the app's own log line proves the intent arrived and the copy ran
+  adb logcat -d -s FERRY:* > "$EV/share-in-logcat.txt" 2>/dev/null || true
+  grep -q "shared in:" "$EV/share-in-logcat.txt" \
+    && bad "FERRY copied the shared file but the share list does not show it, so the list or the read-back is wrong" \
+    || bad "a file shared into FERRY from the share sheet did not arrive: no copy was logged either, so the intent did not reach the handler (see share-in-logcat.txt and share-in-start.txt)"
+fi
 adb shell ls -l /sdcard/shared-in.png >/dev/null 2>&1 || true
 
 say "the folder picker, end to end"

@@ -661,11 +661,11 @@ public final class FerryEngine {
     /** The last two hundred lines of the log, as JSON. No log yet is an empty list, not an error. */
     private String transfersJson() {
         StringBuilder sb = new StringBuilder("{\"transfers\":[");
-        BufferedReader r = null;
+        java.io.BufferedReader r = null;
         try {
             if (logFile.exists()) {
                 java.util.ArrayDeque<String> keep = new java.util.ArrayDeque<String>();
-                r = new BufferedReader(new InputStreamReader(new FileInputStream(logFile), "UTF-8"));
+                r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(logFile), "UTF-8"));
                 String line;
                 while ((line = r.readLine()) != null) {
                     line = line.trim();
