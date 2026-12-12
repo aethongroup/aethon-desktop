@@ -18,6 +18,9 @@
 # rectangle. If the language control cannot be found at 360x640 - a desktop-shaped UI on a small phone -
 # the panel is widened to 1280x800 and the run says which size its frames came from.
 set -uo pipefail
+# Where the script stopped, if it stops without saying why: run 49027207646 died 3.6 s after tapping the
+# language chip with no message at all, so the next reader gets the line number and the status.
+trap 'rc=$?; [ "$rc" -eq 0 ] || echo "=== lang-shots stopped at line $LINENO with status $rc"' EXIT
 
 APK=${1:-android/app/build/outputs/apk/debug/app-debug.apk}
 OUT=${OUT:-ev}
@@ -34,8 +37,11 @@ shot() { # $1 = label
   say "frame $1: $s bytes"
 }
 dump() { # $1 = label
-  adb shell uiautomator dump /sdcard/ui-lang.xml >/dev/null 2>&1
-  adb pull /sdcard/ui-lang.xml "$OUT/ui-$1.xml" >/dev/null 2>&1
+  # A dump that hangs is a screen the harness cannot read: uiautomator waits for an idle state, and a
+  # window that keeps drawing never gives it one. Bounded here so the run says "no dump" instead of
+  # dying with nothing in the log.
+  timeout 25 adb shell uiautomator dump /sdcard/ui-lang.xml >/dev/null 2>&1 || true
+  timeout 15 adb pull /sdcard/ui-lang.xml "$OUT/ui-$1.xml" >/dev/null 2>&1 || true
   [ -s "$OUT/ui-$1.xml" ]
 }
 app_in_front() {
@@ -102,6 +108,7 @@ say "the control reads \"${EN_LANG:-not found}\" in the first frame"
 
 REACHED=no
 if find_control 02-lang-popup; then
+  say "  the control was tapped; reading the list it opened"
   sleep 2
   dump 02-lang-popup-open
   if tap_text "$OUT/ui-02-lang-popup-open.xml" "العربية" >/dev/null 2>&1; then
@@ -123,6 +130,7 @@ if [ "$REACHED" != yes ]; then
   app_in_front || exit 0
   shot 04-title-en-wide || exit 0
   if find_control 05-lang-popup-wide; then
+    say "  the control was tapped at the wider panel; reading the list it opened"
     sleep 2
     dump 05-lang-popup-open-wide
     if tap_text "$OUT/ui-05-lang-popup-open-wide.xml" "العربية" >/dev/null 2>&1; then

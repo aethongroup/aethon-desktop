@@ -159,6 +159,29 @@ jobs:
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 
+      - name: The downloads repository can be written before anything is published
+        # His download page points at aethongroup/redline-downloads, so a release that lands only in this
+        # repository is a file nobody is sent to. The token is asked for its permission first: if it cannot
+        # write there, this run stops before publishing anywhere, rather than leaving a release behind that
+        # his page does not point at.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DOWNLOADS_REPO: aethongroup/redline-downloads
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "FAIL: RELEASE_TOKEN is not set, so the file could not reach $DOWNLOADS_REPO and nothing is published anywhere"
+            exit 1
+          fi
+          CAN=$(gh api "repos/$DOWNLOADS_REPO" --jq '.permissions.push' 2>/tmp/dl-probe.err || echo "")
+          if [ "$CAN" != "true" ]; then
+            echo "FAIL: RELEASE_TOKEN cannot write to $DOWNLOADS_REPO (push=$CAN, $(head -1 /tmp/dl-probe.err 2>/dev/null || echo no reason given)). Nothing is published: his page points at that repository, not at this one."
+            exit 1
+          fi
+          echo "PASS: RELEASE_TOKEN can write to $DOWNLOADS_REPO, so the file will reach the place his page points at"
+
       - name: Publish the audited file
         if: inputs.publish == 'true'
         shell: bash
@@ -173,6 +196,40 @@ jobs:
             --title "REDLINE Android ${{ inputs.version }}" \
             --notes "Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
           echo "published $TAG"
+
+      - name: The same bytes reach the downloads repository
+        # One address for downloads: the release here carries the audit and the source commit, and the same
+        # file goes to the repository the download page points at, under the name its cards and the app's own
+        # updater feed expect. Byte for byte, and read back afterwards.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DOWNLOADS_REPO: aethongroup/redline-downloads
+        run: |
+          set -euo pipefail
+          TAG="v${{ inputs.version }}"
+          test -s "$APK" || { echo "FAIL: nothing audited, so nothing to mirror"; exit 1; }
+          cp "$APK" /tmp/REDLINE-android.apk
+          WANT=$(sha256sum /tmp/REDLINE-android.apk | cut -d' ' -f1)
+          ( cd /tmp && sha256sum REDLINE-android.apk > REDLINE-android.apk.sha256 )
+          NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt").
+          Android only: the desktop packages are built by this product's own workflow, which cannot run while that
+          repository's private minutes are refused, so this release carries no Windows, macOS or Linux file."
+          if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber /tmp/REDLINE-android.apk /tmp/REDLINE-android.apk.sha256
+          else
+            gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" /tmp/REDLINE-android.apk /tmp/REDLINE-android.apk.sha256
+          fi
+          GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq '.assets[] | select(.name=="REDLINE-android.apk") | .size')
+          GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern REDLINE-android.apk -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)
+          echo "mirrored: $GOT bytes, read back sha256 ${GOT_SHA}"
+          if [ "$GOT_SHA" != "$WANT" ]; then
+            echo "FAIL: the file in $DOWNLOADS_REPO is $GOT_SHA and the audited file is $WANT - the download page would serve a different build"
+            exit 1
+          fi
+          echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG (REDLINE-android.apk, $WANT)"
+
 
       - name: Keep the audit output
         if: always()
