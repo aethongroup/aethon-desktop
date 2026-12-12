@@ -12,6 +12,12 @@ name: FERRY background check
 # A and B are different questions and only one of them is a pass.
 
 on:
+  # workflow_dispatch only becomes available once the file is on the default branch, so the check
+  # also runs when its own inputs change - which is the only time its numbers can change anyway
+  push:
+    paths:
+      - 'ferry/tools/release/background-check.sh'
+      - '.github/workflows/ferry-background-check.yml'
   workflow_dispatch:
     inputs:
       apk_url:
@@ -38,12 +44,14 @@ jobs:
         run: |
           set -e
           mkdir -p ev
-          curl -sSL -o /tmp/ferry.apk "${{ inputs.apk_url }}"
+          URL="${{ inputs.apk_url || 'https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v95474c9/FERRY-95474c9.apk' }}"
+          WANT="${{ inputs.apk_sha256 || '55950f46235252862f34ca25772ef652f85447c21d26f3b37c73b47fa187938a' }}"
+          curl -sSL -o /tmp/ferry.apk "$URL"
           ls -la /tmp/ferry.apk
           GOT=$(sha256sum /tmp/ferry.apk | cut -d' ' -f1)
           echo "downloaded sha256: $GOT"
-          echo "expected   sha256: ${{ inputs.apk_sha256 }}"
-          test "$GOT" = "${{ inputs.apk_sha256 }}" || { echo "FAIL: the published asset is not the digest this check names"; exit 1; }
+          echo "expected   sha256: $WANT"
+          test "$GOT" = "$WANT" || { echo "FAIL: the published asset is not the digest this check names"; exit 1; }
           echo "PASS: the file under test is the published asset"
 
       - name: Enable KVM
