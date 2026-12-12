@@ -51,6 +51,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: The tag reader and the verdict, before anything is measured
+        # A check that cannot read a tag reports disagreement on every row, which is what this one did for
+        # a whole release window on 2026-12-12 (run 48982892277: forty rows, forty DISAGREE, all of them
+        # agreeing). The fixtures run first, so a reader that stops recognising a door is visible here
+        # rather than as a red window.
+        run: |
+          set -euo pipefail
+          node tools/release/tag-from-url.mjs --self-test
+          node tools/release/latest-version-window.mjs --self-test
       - name: The two routes agree on the tag and on the bytes, at every step
         shell: bash
         run: |

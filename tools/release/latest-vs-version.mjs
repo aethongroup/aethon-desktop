@@ -16,30 +16,17 @@
  *   node tools/release/latest-vs-version.mjs --base https://datum-dl.pages.dev
  *   node tools/release/latest-vs-version.mjs --self-test
  */
+import { tagFromUrl, doorOf } from './tag-from-url.mjs';
+
 const arg = (n, d) => {
   const i = process.argv.indexOf('--' + n);
   return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d;
 };
 
-/* The tag is the second-to-last path segment in both shapes the edge answers:
- *   /gh/<owner>/<repo>/<tag>/<file>        and   /releases/download/<tag>/<file>
- * A query string is not part of the path, and a file name is not a tag - comparing the file name is how
- * a check reports disagreement everywhere, which is the same failure in the other direction. */
-export function tagFromUrl(url) {
-  if (!url) return '';
-  /* The pathname, not the raw string: split on '/' an absolute URL yields the scheme and the host as
-     its first two segments, so a check written against the raw string never sees 'latest' first and
-     reads the product name as a tag. Found by the fixture below, which is why the fixture exists. */
-  let path;
-  try { path = new URL(String(url)).pathname; } catch (e) { path = String(url).split('?')[0].split('#')[0]; }
-  const parts = path.split('/').filter(Boolean);
-  if (parts.length < 2) return '';
-  /* A route that answered without hopping carries no tag, and its second-to-last segment is a product
-     name - 'orion' out of /latest/orion/windows. Inventing a tag there is how a check reports
-     disagreement on every row, so the route shape refuses rather than guesses. */
-  if (parts[0] === 'latest' || parts[0] === 'dl') return '';
-  return parts[parts.length - 2];
-}
+/* The tag reader is shared: tools/release/tag-from-url.mjs. Two readers of the same address is how the
+ * window check spent the 2026-12-12 release comparing a tag against a URL and calling forty agreeing rows
+ * disagreements. The fixtures below still drive this file's own use of it. */
+export { tagFromUrl, doorOf };
 
 /* Rows in, verdicts out, as a function so the self-test drives the same code the live run does. */
 export function compare(rows) {
