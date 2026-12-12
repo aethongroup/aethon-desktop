@@ -598,6 +598,9 @@
       // able to tell that Arabic is what happened. On 2026-12-12 it pressed a row it believed was
       // Arabic, the app came up in Spanish, and the step still read "pressing Arabic applied a language".
       out.langcode = String(state.lang || '');
+      // which candidate look is on the page, if any - empty when the address asked for none, which
+      // is the state a person's own build is always in
+      out.style = String(document.documentElement.getAttribute('data-style') || '');
       window.FerryNative.mark(JSON.stringify(out));
     } catch (e) {}
   }
