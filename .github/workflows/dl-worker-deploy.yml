@@ -35,6 +35,16 @@ on:
 # The same group the push deploy uses, so a hand dispatch cannot race a push deploy of the same worker.
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
+# The two workflows that deploy this Worker must declare the same thing, and this one declared nothing:
+# it inherited the repository default, which is `write` today. On 2026-12-12 that default flipped to read
+# for another repository in this account and its publish was 403'd on a read it should have been allowed -
+# the same trigger is sitting here, and it would break this file while its sibling kept working.
+# What this workflow actually needs: contents: read for the release feed, and actions: write because it
+# dispatches downloads-page.yml and then reads the run it created. Nothing here writes to the repository.
+permissions:
+  contents: read
+  actions: write
+
 concurrency:
   # Keyed on the worker, and shared with dl-worker-push-deploy.yml, so no two deploys of aethon-dl can run at
   # once - a hand dispatch, a cron run and a push deploy all queue behind each other. The comment above used
