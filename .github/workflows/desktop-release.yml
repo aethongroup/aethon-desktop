@@ -66,11 +66,11 @@ on:
         default: ''
         type: string
       icon:
-        description: 'Path to the icon this package builds from. One file cannot serve every platform: assemble.mjs copies the input byte for byte into build/icon.png, so an .ico passed here is an ICO wearing a .png name and the macOS leg refuses it with "image ... must be at least 512x512". Pass the .ico here (Windows wants it) and the PNG through icon_mac.'
+        description: 'PNG at 512 or larger. Every platform build names this file, and the app itself loads it - main.js sets the window icon from __dirname/icon.png and splash.html shows it with a relative img src - so it has to be a real PNG. An .ico here is an ICO wearing a .png name and both the window and the installer lose their mark.'
         required: true
         type: string
-      icon_mac:
-        description: 'PNG at 512 or larger, used by the macOS leg only. Empty means use icon, which is right when icon is already a PNG at 512 or larger.'
+      icon_win:
+        description: 'Optional .ico for the Windows installer resource only. Empty means the Windows installer is built from icon. The .ico cannot be the value of icon: the app and the mac and linux builds all read that file as a PNG.'
         required: false
         default: ''
         type: string
@@ -129,9 +129,10 @@ on:
       version: { required: true, type: string }
       expected_shell: { required: false, type: string, default: '' }
       icon: { required: true, type: string }
-      # The macOS leg builds from a PNG at 512 or larger and Windows from the .ico; assemble.mjs copies
-      # whichever it is given into build/icon.png, so one input cannot serve both. Empty means use icon.
-      icon_mac: { required: false, type: string, default: '' }
+      # The Windows installer's own icon resource. The .ico cannot go in `icon`: the app loads that
+      # file as a PNG (window icon, splash) and so do the mac and linux builds. Empty means build the
+      # Windows installer from `icon`.
+      icon_win: { required: false, type: string, default: '' }
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
@@ -163,7 +164,7 @@ env:
   VERSION: ${{ inputs.version }}
   EXPECTED_SHELL: ${{ inputs.expected_shell }}
   ICON: ${{ inputs.icon }}
-  ICON_MAC: ${{ inputs.icon_mac }}
+  ICON_WIN: ${{ inputs.icon_win }}
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
@@ -493,9 +494,14 @@ jobs:
             || DEPLOYED_AT=unknown
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
           echo "package records its origin as ${FETCHED_FROM:-$SITE}"
+          # The Windows installer can carry its own .ico. An array, so an empty ICON_WIN adds no
+          # argument at all and a path with a space stays one argument.
+          WIN_ICON_ARG=()
+          if [ -n "${ICON_WIN:-}" ]; then WIN_ICON_ARG=(--win-icon "$ICON_WIN"); fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" \
+            "${WIN_ICON_ARG[@]}"
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -690,10 +696,10 @@ jobs:
           # The macOS leg needs a PNG at 512 or larger, and the input icon is copied byte for byte into
           # build/icon.png: an .ico there is refused by electron-builder with "must be at least 512x512".
           # Refuse it here, at the top of the leg, naming the input that carries it.
-          python3 tools/release/mac-icon-check.py "${ICON_MAC:-$ICON}"
+          python3 tools/release/mac-icon-check.py "$ICON"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "${ICON_MAC:-$ICON}" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT"
       - name: Build the macOS images
         run: |
           set -e

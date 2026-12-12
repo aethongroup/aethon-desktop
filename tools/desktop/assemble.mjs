@@ -6,7 +6,7 @@
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'fs';
-import { join } from 'path';
+import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 
@@ -16,7 +16,9 @@ import { spawnSync } from 'child_process';
 if (process.argv.includes('--self-test')) {
   const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
   let fails = 0;
-  const pass = (what) => console.log(`PASS self-test: ${what}`);
+  let refusals = 0;
+  let controls = 0;
+  const pass = (what) => { controls += 1; console.log(`PASS self-test: ${what}`); };
   const bad = (what, why) => { console.log(`SELF-TEST FAIL: ${what} - ${why}`); fails += 1; };
   const tree = (name, opts = {}) => {
     const d = join(root, name);
@@ -41,11 +43,34 @@ if (process.argv.includes('--self-test')) {
     return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
   };
   const expectFail = (what, r, needle) => {
+    refusals += 1;
     if (r.code === 0) return bad(what, 'it exited 0');
     if (!r.out.includes(needle)) return bad(what, `it failed without saying "${needle}": ${r.out.trim().split('\n')[0]}`);
-    pass(what);
+    // Not through pass(): that counts controls, and a refusal that fired as expected is not one.
+    console.log(`PASS self-test: ${what}`);
   };
 
+  // 0a. --win-icon given something that is not an .ico is refused by name
+  {
+    const d = tree('win-icon-not-ico');
+    const r = run(d, ['--win-icon', join(d, 'icon.png')]);
+    expectFail('a --win-icon that is not an .ico is refused', r, 'is not an .ico');
+  }
+  // 0b. --win-icon given an .ico lands in build/icon.ico and is named in build.win.icon, while the
+  //     PNG the app itself loads stays a PNG
+  {
+    const d = tree('win-icon-ok');
+    writeFileSync(join(d, 'mark.ico'), 'not-really-an-ico');
+    const r = run(d, ['--win-icon', join(d, 'mark.ico')]);
+    if (r.code !== 0) bad('--win-icon places the .ico', `it exited ${r.code}: ${r.out.trim().split('\n')[0]}`);
+    else if (!existsSync(join(d, 'out', 'build', 'icon.ico'))) bad('--win-icon places the .ico', 'there is no build/icon.ico in the package');
+    else {
+      const pkg = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8'));
+      if (!pkg.build.win || pkg.build.win.icon !== 'build/icon.ico') bad('--win-icon places the .ico', `build.win.icon is ${JSON.stringify(pkg.build.win && pkg.build.win.icon)}`);
+      else if (readFileSync(join(d, 'out', 'icon.png'), 'utf8') !== 'not-really-a-png') bad('--win-icon places the .ico', 'the app icon.png was overwritten');
+      else pass('--win-icon places the .ico and leaves the app PNG alone');
+    }
+  }
   // 1. a required argument missing
   {
     const d = tree('missing-arg');
@@ -109,7 +134,8 @@ if (process.argv.includes('--self-test')) {
 
   rmSync(root, { recursive: true, force: true });
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
-  console.log('self-test: 7 refusals and 1 control, all as expected');
+  // Counted from the cases that ran, not typed: the number in this line was 7 while there were 9.
+  console.log(`self-test: ${refusals} refusals and ${controls} controls, all as expected`);
   process.exit(0);
 }
 
@@ -187,6 +213,24 @@ if (!existsSync(icon)) {
   console.error(`FAIL: no icon at ${icon}`);
   process.exit(1);
 }
+// The Windows installer's own icon resource, and only that. --icon stays a PNG because the app itself
+// needs one: main.js loads __dirname/icon.png for the window icon and splash.html shows it with a
+// relative <img src>, so an .ico there is an ICO wearing a .png name and both the window and the
+// splash lose their mark. electron-builder then reads the same file as a PNG for the exe and refuses
+// it - "image ... must be at least 256x256" on ORION 0.5.4, 12 December, after the linux leg had built.
+// An .ico given here is copied to build/icon.ico and named in build.win.icon, so the Setup.exe carries
+// the sizes the file actually has instead of whatever electron-builder derives from a single PNG.
+const winIcon = arg('win-icon', false) || '';
+if (winIcon) {
+  if (!existsSync(winIcon)) {
+    console.error(`FAIL: no Windows icon at ${winIcon}`);
+    process.exit(1);
+  }
+  if (extname(winIcon).toLowerCase() !== '.ico') {
+    console.error(`FAIL: --win-icon ${winIcon} is not an .ico, so it would be an image wearing the wrong name in the installer's resources. Pass the .ico through --win-icon and the PNG through --icon.`);
+    process.exit(1);
+  }
+}
 
 mkdirSync(join(out, 'build'), { recursive: true });
 // The NSIS include that makes a silent install say when it could not write where it was told. It is copied
@@ -249,6 +293,11 @@ try {
 // the path has no backslashes. Set as a value here, the serializer owns the escaping and there is no
 // platform on which a path can be a syntax error.
 pkgJson.build.nsis = { ...(pkgJson.build.nsis || {}), include: 'build/installer-check.nsh' };
+if (winIcon) {
+  // Named relative to the project, like the nsis include above, for the same reason: an absolute path
+  // spliced into JSON text is a Windows escape sequence waiting to fail.
+  pkgJson.build.win = { ...(pkgJson.build.win || {}), icon: 'build/icon.ico' };
+}
 if (pkgJson.author && !pkgJson.author.email) {
   // No address published, so no address written. electron-builder needs one for a .deb unless
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
@@ -303,6 +352,7 @@ writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
 
 copyFileSync(icon, join(out, 'icon.png'));
 copyFileSync(icon, join(out, 'build', 'icon.png'));
+if (winIcon) copyFileSync(winIcon, join(out, 'build', 'icon.ico'));
 
 const files = readFileSync(join(out, 'renderer', 'index.html'), 'utf8');
 const meta = /<meta name="build" content="([^"]*)"/.exec(files);
