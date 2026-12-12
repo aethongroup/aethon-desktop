@@ -1,0 +1,179 @@
+name: REDLINE language frames - the title bar in English and in Arabic
+
+# Why this lives here: REDLINE's UI is the same web surface its desktop app draws, and its language select is
+# filled from window.odLangs(), which only exists when the app's own bridge does. A bare browser render leaves
+# the select empty - that is the defect the placement lane already hit - so the app in a real WebView is the
+# only place the control works, and this is the instrument that puts it on an emulator and photographs the
+# title bar in both languages.
+#
+# What it measures: a DEBUG build from the private source at a named commit. It is not a shipped artifact and
+# every frame from it is labelled that way. REDLINE's release workflow (redline-android-release.yml) has never
+# run, so there is no shipped Android artifact to photograph at all - that is a shipping gap, not a
+# measurement one, and this workflow does not close it by publishing something to get a picture.
+#
+# Nothing is injected and nothing in the app is changed: both frames are the app drawing its own UI, with the
+# language chosen through the app's own control.
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'owner/name of the private repository that holds REDLINE'
+        required: true
+        default: 'aethongroup/overdrive'
+      token_secret:
+        description: 'Name of the stored secret used to read that repository'
+        required: true
+        default: 'FORGE_ORG_READ_TOKEN'
+      ref:
+        description: 'Branch or commit in that repository to build'
+        required: true
+        default: 'main'
+      panel:
+        description: >
+          The panel the frames are taken at, WIDTHxHEIGHT@DPI. 360x640@160 is a real phone width in dp and the
+          same frame size as the other products' captures. The script widens to 1280x800 itself when the
+          desktop-shaped UI puts the language control out of reach, and says which size its frames came from.
+        required: true
+        default: '360x640@160'
+      api_level:
+        description: 'Android API level. 30 as asked: REDLINE is measured on 30, not on the shared default of 33.'
+        required: true
+        default: '30'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: redline-lang-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lang:
+    name: Build the debug APK and photograph the title bar in both languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: This repository, for the emulator action and the gate script
+        uses: actions/checkout@v4
+
+      - name: REDLINE's source, read with the stored token
+        id: source
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets[inputs.token_secret] }}
+          path: redline
+
+      # A checkout that fails still leaves a .git directory behind with no commits in it, so the test is
+      # whether HEAD resolves - not whether the directory exists. A run that cannot read the source says so in
+      # one line instead of spending twenty minutes failing inside Gradle.
+      - name: Prove the source arrived, and name the commit it is
+        shell: bash
+        run: |
+          set -e
+          echo "the stored secret ${{ inputs.token_secret }} against ${{ inputs.repository }}@${{ inputs.ref }}: ${{ steps.source.outcome }}"
+          if [ ! -d redline/.git ] || ! git -C redline rev-parse --verify -q HEAD >/dev/null 2>&1; then
+            echo "FAIL: nothing was checked out of ${{ inputs.repository }}@${{ inputs.ref }}, so there is no source to build."
+            echo "      The token ${{ inputs.token_secret }} needs read access to that repository, or the ref does not exist."
+            exit 1
+          fi
+          # The sha only: this log is public and that commit message belongs to a private repository.
+          # Read into a variable and written out rather than piped into tee: under set -e the pipeline would
+          # report tee's status, so a git that could not read the commit would still leave a green step.
+          SHA=$(git -C redline log -1 --format='source commit %H')
+          [ -n "$SHA" ] || { echo "FAIL: the source is here and its HEAD cannot be read, so the build cannot be named"; exit 1; }
+          printf '%s\n' "$SHA" > source-sha.txt
+          printf '%s\n' "$SHA"
+          for f in android/settings.gradle.kts android/app/build.gradle.kts; do
+            [ -f "redline/$f" ] || { echo "FAIL: $f is not in the checked-out source, so this build would fail later for a reason that is here."; exit 1; }
+          done
+          echo "PASS: the source is here and it carries the Android tree"
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      # The runner image leaves too little free disk for the emulator's own userdata partition ("Not enough
+      # space to create userdata partition", seen on the safe-area run of 8 Dec), so the toolchains this job
+      # does not use go first.
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/local/lib/node_modules /opt/microsoft
+          sudo apt-get clean
+          df -h / | tail -1
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
+
+      - name: Build the debug APK
+        working-directory: redline/android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Name the APK this run built
+        shell: bash
+        run: |
+          set -e
+          APK=redline/android/app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then
+            echo "FAIL: assembleDebug succeeded but left no APK at $APK"
+            find redline/android/app/build -name '*.apk' -printf '%p %s bytes\n' 2>/dev/null | head
+            exit 1
+          fi
+          echo "APK: $APK $(stat -c %s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+          echo "     (a debug build, signed by the Android plugin's own debug key: no release keystore is read)"
+          echo "     (labelled a debug build from $(cat source-sha.txt) - not a shipped artifact)"
+
+      - name: Install it, and photograph the title bar in English and in Arabic
+        uses: ./.github/actions/android-emu
+        with:
+          # One line: the emulator runner runs each line of a script as its own shell.
+          script: bash redline-android-gate/lang-shots.sh redline/android/app/build/outputs/apk/debug/app-debug.apk
+          api-level: ${{ inputs.api_level }}
+          panel: ${{ inputs.panel }}
+
+      # The frames do not go to this repository: an artifact in a public repository is downloadable by anyone.
+      # They go to the private one, where the org can read them and an agent can fetch them and hand them over.
+      # This step never decides the run's verdict; a delivery it could not make is reported as NOT DELIVERED.
+      - name: Hand the frames to the private repository, where they can be fetched
+        if: always()
+        shell: bash
+        env:
+          TOKEN_PRIMARY: ${{ secrets.PRIVATE_EVIDENCE_TOKEN }}
+          TOKEN_RELEASE: ${{ secrets.RELEASE_TOKEN }}
+          EVIDENCE_REPO: aethongroup/bench
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          FRAMES=(ev/*.png)
+          if [ "${#FRAMES[@]}" -eq 0 ]; then
+            echo "NOT DELIVERED: the run left no .png in ev/, so there was nothing to hand over (the rows above say how far it got)."
+            exit 0
+          fi
+          echo "frames on the runner: ${#FRAMES[@]}"
+          PICK=""
+          for pair in "PRIVATE_EVIDENCE_TOKEN:${TOKEN_PRIMARY:-}" "RELEASE_TOKEN:${TOKEN_RELEASE:-}"; do
+            NAME="${pair%%:*}"; TOK="${pair#*:}"
+            if [ -z "$TOK" ]; then echo "  $NAME: not set"; continue; fi
+            CAN=$(GH_TOKEN="$TOK" gh api "repos/$EVIDENCE_REPO" --jq '.permissions.push' 2>/tmp/evidence-$NAME.err || echo "")
+            if [ "$CAN" = "true" ]; then echo "  $NAME: can write to $EVIDENCE_REPO"; PICK="$TOK"; break; fi
+            echo "  $NAME: cannot write to $EVIDENCE_REPO (push=$CAN, $(head -1 /tmp/evidence-$NAME.err 2>/dev/null || echo no reason given))"
+          done
+          if [ -z "$PICK" ]; then
+            echo "NOT DELIVERED: no secret this workflow holds can write to $EVIDENCE_REPO, so the frames stayed on the runner."
+            echo "  What is missing: one fine-grained token with contents:write on $EVIDENCE_REPO, stored as PRIVATE_EVIDENCE_TOKEN."
+            exit 0
+          fi
+          TAG="redline-lang-$GITHUB_RUN_ID"
+          if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO" \
+                 --title "REDLINE language frames, run $GITHUB_RUN_ID" \
+                 --notes "Frames from the REDLINE language run, $GITHUB_RUN_ID on $GITHUB_SHA. A DEBUG build from $(cat source-sha.txt 2>/dev/null || echo 'the source commit named above'), not a shipped artifact. Private on purpose." \
+                 >/tmp/evidence-release.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG could not be created in $EVIDENCE_REPO: $(tail -2 /tmp/evidence-release.log 2>/dev/null)"
+            exit 0
+          fi
+          if ! GH_TOKEN="$PICK" gh release upload "$TAG" -R "$EVIDENCE_REPO" "${FRAMES[@]}" --clobber >/tmp/evidence-upload.log 2>&1; then
+            echo "NOT DELIVERED: the release $TAG was created but the frames did not upload: $(tail -2 /tmp/evidence-upload.log 2>/dev/null)"
+            exit 0
+          fi
+          echo "DELIVERED: ${#FRAMES[@]} frame(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"

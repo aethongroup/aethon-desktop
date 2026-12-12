@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# lang-shots.sh - the REDLINE title bar in English and in Arabic, from the app's own language control.
+#
+# Why this exists: REDLINE's UI is the same web surface the desktop app draws, and its language select is
+# filled from window.odLangs(), which is only there when the app's own bridge is. A bare browser render
+# leaves it empty, so the app in a real WebView is the only place the control works - and a lane that
+# needs the title bar measured in both languages cannot get it any other way.
+#
+# What it does, in this order: installs the APK, launches the app, photographs the title bar in whatever
+# language it starts in (English on this image), taps the app's own select, chooses العربية in the native
+# popup that a WebView <select> opens, waits for the page to reload, and photographs the title bar again.
+# Nothing is injected and nothing is changed in the app: both frames are the app drawing its own UI.
+#
+#   bash redline-android-gate/lang-shots.sh [APK path]
+#
+# The viewport is read from the dump as the WebView node's bounds, not assumed from the panel: the app
+# draws inside that rectangle and a number quoted from the screen size instead would be a different
+# rectangle. If the language control cannot be found at 360x640 - a desktop-shaped UI on a small phone -
+# the panel is widened to 1280x800 and the run says which size its frames came from.
+set -uo pipefail
+
+APK=${1:-android/app/build/outputs/apk/debug/app-debug.apk}
+OUT=${OUT:-ev}
+PKG=group.aethon.overdrive
+ACT=$PKG/.MainActivity
+mkdir -p "$OUT"
+
+say() { printf '%s\n' "$*"; }
+shot() { # $1 = label
+  adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  local s
+  s=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0)
+  if [ "${s:-0}" -lt 1000 ]; then say "NOT MEASURED: the frame $1 came back $s bytes, so there is no picture of that screen"; return 1; fi
+  say "frame $1: $s bytes"
+}
+dump() { # $1 = label
+  adb shell uiautomator dump /sdcard/ui-lang.xml >/dev/null 2>&1
+  adb pull /sdcard/ui-lang.xml "$OUT/ui-$1.xml" >/dev/null 2>&1
+  [ -s "$OUT/ui-$1.xml" ]
+}
+app_in_front() {
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$f" in
+    *group.aethon.overdrive*) return 0 ;;
+  esac
+  say "NOT MEASURED: the app is not the window in front ($f), so nothing here is a picture of it"
+  return 1
+}
+tap_text() { # $1 = dump, $2 = exact text -> taps its centre; says why when it cannot
+  local c
+  c=$(python3 - "$1" "$2" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    print('nodump 0'); sys.exit(0)
+want = want.strip().lower()
+for m in re.finditer(r'<node\b[^>]*>', s):
+    n = m.group(0)
+    t = re.search(r'text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and b and t.group(1).strip().lower() == want:
+        print((int(b.group(1))+int(b.group(3)))//2, (int(b.group(2))+int(b.group(4)))//2); sys.exit(0)
+print('notfound', len(re.findall(r'<node\b', s)))
+PY
+)
+  set -- $c
+  if [ "${1:-}" = "notfound" ]; then say "  no node on this screen reads \"$2\" ($3 node(s) searched)"; return 1; fi
+  if [ "${1:-}" = "nodump" ]; then say "  the dump did not land, so nothing could be tapped"; return 1; fi
+  adb shell input tap "$1" "$2" >/dev/null 2>&1
+  return 0
+}
+
+say "=== REDLINE language frames: $APK"
+[ -f "$APK" ] || { say "NOT MEASURED: no APK at $APK, so nothing was installed"; exit 0; }
+say "apk: $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || { say "NOT MEASURED: the APK would not install: $(tail -2 "$OUT/install.txt" | tr '\n' ' ')"; exit 0; }
+say "installed: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName) / $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode)"
+
+launch() { adb shell am force-stop "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$ACT" >/dev/null 2>&1; sleep 8; }
+
+# The app's own language control, found by what it reads: a WebView <select> shows its current value as
+# text, and on this image that is "English". Nothing here knows where the title bar puts it.
+find_control() {
+  local label="$1"
+  dump "$label" || { say "NOT MEASURED: no dump of the app's screen landed, so the language control could not be looked for"; return 1; }
+  for t in "English" "الإنجليزية"; do
+    if tap_text "$OUT/ui-$label.xml" "$t" >/dev/null 2>&1; then say "  tapped the language control (\"$t\")"; return 0; fi
+  done
+  say "  the screen carries no node reading English, so the language control is not on it"
+  say "  texts on the screen: $(grep -o 'text="[^"]*"' "$OUT/ui-$label.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -20 | tr '\n' '|' | cut -c1-400)"
+  return 1
+}
+
+launch
+app_in_front || exit 0
+shot 01-title-en || exit 0
+EN_LANG=$(grep -o 'text="[^"]*"' "$OUT/ui-01-title-en.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'english|العربية' | head -1)
+say "the control reads \"${EN_LANG:-not found}\" in the first frame"
+
+REACHED=no
+if find_control 02-lang-popup; then
+  sleep 2
+  dump 02-lang-popup-open
+  if tap_text "$OUT/ui-02-lang-popup-open.xml" "العربية" >/dev/null 2>&1; then
+    say "  chose العربية in the popup"
+    sleep 10
+    if app_in_front && shot 03-title-ar; then REACHED=yes; fi
+  else
+    say "  the popup carried no node reading العربية (texts: $(grep -o 'text="[^"]*"' "$OUT/ui-02-lang-popup-open.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -15 | tr '\n' '|' | cut -c1-300))"
+  fi
+fi
+
+# A desktop-shaped UI on a small phone is its own finding, and the answer is a wider panel rather than a
+# different measurement: the same app, the same control, a screen it fits on.
+if [ "$REACHED" != yes ]; then
+  say "=== the language control was not reachable at this panel ($(adb shell wm size | tr -d '\r' | tail -1)); widening to 1280x800 at 160dpi and asking again"
+  adb shell wm size 1280x800 >/dev/null 2>&1; adb shell wm density 160 >/dev/null 2>&1
+  say "=== panel now: $(adb shell wm size | tr -d '\r' | tail -1) / $(adb shell wm density | tr -d '\r' | tail -1)"
+  launch
+  app_in_front || exit 0
+  shot 04-title-en-wide || exit 0
+  if find_control 05-lang-popup-wide; then
+    sleep 2
+    dump 05-lang-popup-open-wide
+    if tap_text "$OUT/ui-05-lang-popup-open-wide.xml" "العربية" >/dev/null 2>&1; then
+      say "  chose العربية in the popup"
+      sleep 10
+      if app_in_front && shot 06-title-ar-wide; then REACHED=yes; fi
+    else
+      say "  the popup carried no node reading العربية (texts: $(grep -o 'text="[^"]*"' "$OUT/ui-05-lang-popup-open-wide.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -15 | tr '\n' '|' | cut -c1-300))"
+    fi
+  fi
+fi
+
+# The viewport is the WebView's own rectangle, read from the dump rather than computed from the panel.
+VB=$(python3 - "$OUT" <<'PY'
+import glob, re, sys
+out = sys.argv[1]
+best = None
+for f in sorted(glob.glob(out + '/ui-*.xml')):
+    try:
+        s = open(f, encoding='utf-8', errors='replace').read()
+    except OSError:
+        continue
+    for m in re.finditer(r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+        x1, y1, x2, y2 = (int(g) for g in m.groups())
+        best = (x2 - x1, y2 - y1, f.split('/')[-1])
+print('%dx%d in %s' % best if best else 'no WebView node in any dump')
+PY
+)
+say "=== viewport (WebView bounds): $VB"
+say "=== panel: $(adb shell wm size | tr -d '\r' | tail -1) / $(adb shell wm density | tr -d '\r' | tail -1)"
+say "=== version: $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName) $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode)"
+say "=== build id the app shows: $(cat "$OUT"/ui-0*.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -iE 'build|v[0-9]+\.[0-9]+' | head -3 | tr '\n' '|' | cut -c1-200)"
+say "=== language frames: english and arabic reached = $REACHED"
+[ "$REACHED" = yes ]
