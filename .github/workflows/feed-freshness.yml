@@ -287,3 +287,39 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/release/edge-route-audit.mjs --feed downloads
+      - name: The live feed is not behind when this job ends
+        # The dispatch step above can end green without publishing anything: when a regeneration is
+        # already queued or running it prints "skip" and exits 0. That skip is right about content - the
+        # queued run carries the newer releases - but it leaves a green that means "someone else is on
+        # it", which reads exactly like "nothing to do". Measured 2026-12-12: the live feed was behind
+        # from 11:56Z and ticks in that window ended green for that reason.
+        #
+        # So the job ends by asking the question again, of the live feed, and this is the only step whose
+        # green means the fact rather than the action taken. The same tolerance the edge check above uses
+        # applies: a release younger than the publish-to-pointer window may legitimately still be in the
+        # queue, and a check that reds on every release is the noise that hid the real alarm this morning.
+        if: always()
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -euo pipefail
+          test -f downloads/versions.json || { echo "FAIL: this run generated no feed, so whether the live feed is behind was not measured"; exit 1; }
+          rel_at=$(jq -r '[.products | to_entries[] | .value.platforms | to_entries[]
+                          | select(.value.published != null and .value.file != null) | .value.published]
+                         | sort | .[-1] // empty' downloads/versions.json)
+          test -n "$rel_at" || { echo "FAIL: the generated feed carries no published row, so there is no age to judge against"; exit 1; }
+          age=$(python3 -c "import sys,datetime; p=lambda s: datetime.datetime.fromisoformat(s.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-p(sys.argv[1])).total_seconds()//60))" "$rel_at")
+          echo "the newest release in the generated feed was published ${rel_at} (${age} minute(s) ago)"
+          curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/after.json || echo "the live feed could not be fetched at the end of this run, so the verdict below asks for a publish rather than claiming either answer"
+          out=$(node tools/release/feed-behind.mjs --live /tmp/after.json --want downloads/versions.json) || { echo "FAIL: the live feed could not be compared at the end of this run"; exit 1; }
+          echo "$out"
+          case "$out" in
+            *behind=true*)
+              if [ "$age" -le "${TOLERANCE_MIN:-45}" ]; then
+                echo "the live feed is behind, and the newest release is ${age} minute(s) old - inside the ${TOLERANCE_MIN:-45}-minute window a release has to reach the edge, so this is not judged yet"
+                exit 0
+              fi
+              echo "FAIL: this job ended with the live feed still behind the release feed, and the newest release is ${age} minute(s) old, past the ${TOLERANCE_MIN:-45}-minute window. The line above names the row that is stale, so this is not a slow deploy."
+              exit 1 ;;
+          esac
+          echo "the live feed names every published build at the end of this job"
