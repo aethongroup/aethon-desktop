@@ -993,8 +993,10 @@ const PROXY_OF = new Map();
    refuses it by name. The asset path says which repo, tag and file it is, so the door address is
    derived from the url, with the map of resolved rows asked first. */
 const doorFromUrl = (u) => {
-  const known = PROXY_OF.get(u);
-  if (known) return known;
+  /* No PROXY_OF lookup here, and that is the whole point of this function: PROXY_OF maps a row to the
+     router's door for the link check to fetch through, so asking it first made every link on the page
+     the router's address while the published row already named the DATUM one. Measured 2026-12-12: the
+     page still printed 59 aethon-dl links from a generation whose tree carried the change. */
   const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''));
   if (!m) return u || '';
   return PUBLIC_DOOR + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
