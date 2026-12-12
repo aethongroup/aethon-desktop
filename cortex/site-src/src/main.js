@@ -225,6 +225,11 @@ async function boot() {
    paint, so it is set once at start and again on every language change rather than being captured. */
 function setAccountStrings() {
   try { window.DATUM_ACCOUNT_STRINGS = { account: t('Account'), signIn: t('Sign in') }; } catch (e) {}
+  /* The component paints once on its own, before this bundle has run, so setting the words is not
+     enough: it has to be asked to paint again or the control keeps the fallback it painted first.
+     Measured on the served page before this line: the global read {account:"الحساب"} while the button
+     still said aria-label="Sign in". refresh() is the component's own re-paint, not a private poke. */
+  try { if (window.DatumAccount && window.DatumAccount.refresh) window.DatumAccount.refresh(); } catch (e) {}
 }
 setAccountStrings();
 
