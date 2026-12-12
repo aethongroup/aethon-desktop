@@ -245,6 +245,39 @@ send_message() {
     return 1
   fi
   note "tapping the send button at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
+  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
+  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
+  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
+  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what
+  # is actually under the point: the send control is the only accent-filled thing in the composer row.
+  adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
+  python3 - "$OUT/_send-point.png" "$xy" "${DENS:-160}" <<'PY'
+import sys
+from PIL import Image
+path, xy, dens = sys.argv[1], sys.argv[2], int(sys.argv[3])
+x, y = (int(v) for v in xy.split())
+im = Image.open(path).convert('RGB')
+W, H = im.size
+r = int(12 * dens / 160)
+acc = tot = 0
+for dy in range(-r, r + 1):
+    for dx in range(-r, r + 1):
+        if dx * dx + dy * dy > r * r: continue
+        px, py = x + dx, y + dy
+        if not (0 <= px < W and 0 <= py < H): continue
+        rr, gg, bb = im.getpixel((px, py))
+        tot += 1
+        if bb - rr > 25 and bb > 60 and bb > gg + 25: acc += 1
+share = acc / tot if tot else 0
+print(f"  the point {x},{y} is {share*100:.0f}% accent fill within {r}px")
+if share < 0.30:
+    print(f"FAIL: the send button is not where composer-rect.json records it at this width: only {share*100:.0f}% of the {2*r}px around {x},{y} is the accent-filled send control, so this tap would hit whatever is there instead (a layout change, or a stale rect). Re-measure it with the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and update composer-rect.json.")
+    sys.exit(1)
+PY
+  if [ $? -ne 0 ]; then
+    fail "the send button is not under the recorded point at ${CSSW} CSS px, so the gate did not tap: the rect is stale or the layout moved"
+    return 1
+  fi
   adb_t exec-out screencap > "$before" 2>/dev/null
   adb_t shell input tap $xy
   sleep 6

@@ -1,35 +1,45 @@
 {
-  "_about": "The composer and send-button rects in CSS px, read from the app's own DOM by the QA probe at each viewport width the gate drives: composer = document.getElementById('composer').getBoundingClientRect(), send = document.getElementById('sendBtn').getBoundingClientRect(). Both were measured with the keyboard down and something in the field, because a focused field lifts the bar with the keyboard and an empty composer leaves the send button at 0x0 (measured that way on run 47989604256). The gate converts them with the device's real density and taps the centre of each element, and a width with no rect fails the gate loudly instead of tapping a guess. Regenerate from probe-*.jsonl when the shell changes.",
-  "412": {
-    "top": 605,
-    "bottom": 666,
-    "w": 384,
-    "vh": 732,
-    "measured": "probe-full.jsonl run 47990411405: css_width 412, innerHeight 732 (= the whole 1080x1920 at 420dpi screen), keyboard down, field holding text",
-    "send": {
-      "top": 612,
-      "bottom": 658,
-      "left": 343,
-      "right": 389,
-      "w": 46,
-      "display": "grid",
-      "visibility": "visible"
-    }
-  },
-  "360": {
-    "top": 672,
-    "bottom": 734,
-    "w": 332,
-    "vh": 800,
-    "measured": "probe-360.jsonl run 47990411405: css_width 360, innerHeight 800, keyboard down, field holding text",
-    "send": {
-      "top": 680,
-      "bottom": 726,
-      "left": 291,
-      "right": 337,
-      "w": 46,
-      "display": "grid",
-      "visibility": "visible"
-    }
+ "_about": "The composer and send-button rects in CSS px, read from the app's own DOM by the QA probe at each viewport width the gate drives: composer = document.getElementById('composer').getBoundingClientRect(), send = document.getElementById('sendBtn').getBoundingClientRect(). Both were measured with the keyboard down and something in the field, because a focused field lifts the bar with the keyboard and an empty composer leaves the send button at 0x0 (measured that way on run 47989604256). The gate converts them with the device's real density and taps the centre of each element, and a width with no rect fails the gate loudly instead of tapping a guess. Regenerate from probe-*.jsonl when the shell changes.",
+ "412": {
+  "top": 605,
+  "bottom": 666,
+  "w": 384,
+  "vh": 732,
+  "measured": "probe-full.jsonl run 47990411405; the SEND rect here is DERIVED, not measured - see send.derivation",
+  "send": {
+   "top": 615,
+   "bottom": 654,
+   "left": 309,
+   "right": 348,
+   "w": 40,
+   "display": "grid",
+   "visibility": "visible",
+   "centre": [
+    321,
+    634
+   ],
+   "derivation": "derived on 2026-12-12 from the measured 360 layout: the send centre sits 76 px left of the composer bar's right edge and the bar is inset 15 px from the screen edge, so at 412 the centre is 412-15-76 = 321. NOT measured on a device. The gate's accent check at the tap point is what proves it on the next run, and if this is wrong the gate refuses instead of tapping."
   }
+ },
+ "360": {
+  "top": 672,
+  "bottom": 734,
+  "w": 332,
+  "vh": 800,
+  "measured": "probe-360.jsonl run 47990411405 for the composer; the SEND rect re-measured 2026-12-12 from run 48921212192's screenshot 14-360-after-send.png, by the pixel bbox of the accent-filled send control (x 250-289, y 682-721), because the recorded 291-337 was the voice-call button after the composer gained one",
+  "send": {
+   "top": 682,
+   "bottom": 721,
+   "left": 250,
+   "right": 289,
+   "w": 40,
+   "display": "grid",
+   "visibility": "visible",
+   "centre": [
+    269,
+    701
+   ],
+   "note": "the voice-call button sits at x 301-345 in the same row; a tap at the old centre 314 lands on it"
+  }
+ }
 }
