@@ -35,6 +35,7 @@
   "/playlists/*",
   "/robots.txt",
   "/sw.js",
+  "/theme/*",
   "/version.json",
   "/wall-blur.png"
  ]
