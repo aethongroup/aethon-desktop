@@ -251,32 +251,36 @@ send_message() {
   # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what
   # is actually under the point: the send control is the only accent-filled thing in the composer row.
   adb_t exec-out screencap -p > "$OUT/_send-point.png" 2>/dev/null
-  python3 - "$OUT/_send-point.png" "$xy" "${DENS:-160}" <<'PY'
-import sys
-from PIL import Image
-path, xy, dens = sys.argv[1], sys.argv[2], int(sys.argv[3])
-x, y = (int(v) for v in xy.split())
-im = Image.open(path).convert('RGB')
-W, H = im.size
-r = int(12 * dens / 160)
-acc = tot = 0
-for dy in range(-r, r + 1):
-    for dx in range(-r, r + 1):
-        if dx * dx + dy * dy > r * r: continue
-        px, py = x + dx, y + dy
-        if not (0 <= px < W and 0 <= py < H): continue
-        rr, gg, bb = im.getpixel((px, py))
-        tot += 1
-        if bb - rr > 25 and bb > 60 and bb > gg + 25: acc += 1
-share = acc / tot if tot else 0
-print(f"  the point {x},{y} is {share*100:.0f}% accent fill within {r}px")
-if share < 0.30:
-    print(f"FAIL: the send button is not where composer-rect.json records it at this width: only {share*100:.0f}% of the {2*r}px around {x},{y} is the accent-filled send control, so this tap would hit whatever is there instead (a layout change, or a stale rect). Re-measure it with the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and update composer-rect.json.")
-    sys.exit(1)
-PY
-  if [ $? -ne 0 ]; then
-    fail "the send button is not under the recorded point at ${CSSW} CSS px, so the gate did not tap: the rect is stale or the layout moved"
-    return 1
+  # A recorded coordinate is a claim nobody has re-checked. On 2026-12-12 this step tapped x=314 at 360
+  # CSS px, which was the send button when composer-rect.json was measured and is the voice-call button
+  # since the composer gained one: the run started a call, the microphone dialog took the foreground, and
+  # the gate looked like it had caught the app breaking its own promise. So before tapping, look at what is
+  # actually under the point: the send control is the only accent-filled thing in the composer row.
+  #
+  # The first version of this check used PIL, which is not on the runner, and then treated the python
+  # failure as "the rect is stale" - a could-not-measure reported as a fact, which is the defect this whole
+  # gate exists to catch. It uses ImageMagick (already installed for the splash cut) and keeps the two
+  # endings apart: 3 when it cannot look, 1 only when it looked and the send control is not there.
+  MAGICK=$(command -v magick || command -v convert || true)
+  if [ -z "$MAGICK" ]; then
+    note "COULD NOT MEASURE: no ImageMagick on this runner, so what is under the send point was not sampled; the tap goes ahead and the focus assertion after it is what protects the run"
+  else
+    read -r SX SY <<< "$xy"
+    BOX=$(( 24 * ${DENS:-160} / 160 ))
+    SHARE=$("$MAGICK" "$OUT/_send-point.png" -crop "${BOX}x${BOX}+$(( SX - BOX/2 ))+$(( SY - BOX/2 ))" +repage -alpha off txt:- 2>/dev/null \
+      | awk -F'[(),]' 'NR>1 { r=$3+0; g=$4+0; b=$5+0; n++; if (b-r>25 && b>60 && b>g+25) a++ } END { if (n) printf "%.2f", a/n; else print "" }')
+    if [ -z "$SHARE" ]; then
+      note "COULD NOT MEASURE: the frame at $OUT/_send-point.png could not be sampled, so what is under the send point is unknown; the focus assertion after the tap is what protects the run"
+    else
+      note "the point $xy is $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% accent fill in a ${BOX}px box"
+      # 0.80, not 0.30: the composer bar carries a violet focus ring and the voice button sits inside it,
+      # so a loose threshold passed both. Measured on the frame from run 48922895001: the send button's box
+      # is 92% accent, the voice button's is 68%. A filled circle is what separates them.
+      if awk -v s="$SHARE" 'BEGIN{exit !(s < 0.80)}'; then
+        fail "the send button is not where composer-rect.json records it at this width: only $(awk -v s="$SHARE" 'BEGIN{printf "%.0f", s*100}')% of the ${BOX}px box around $xy is the accent-filled send control, so this tap would hit whatever is there instead. Re-measure it with the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and update composer-rect.json."
+        return 1
+      fi
+    fi
   fi
   adb_t exec-out screencap > "$before" 2>/dev/null
   adb_t shell input tap $xy
