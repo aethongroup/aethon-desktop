@@ -70,8 +70,11 @@ cat "$tmp"/page*.json | jq -s 'add' > "$tmp/all.json" || { echo "COULD-NOT-RUN: 
 gh api "repos/$REPO/actions/runs?per_page=100" > "$tmp/runs.json" 2>/dev/null || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
 jq -e 'type == "object"' "$tmp/runs.json" >/dev/null 2>&1 || echo '{"workflow_runs":[]}' > "$tmp/runs.json"
 
-ver() { printf '%s' "$1" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p'; }
-prefix() { printf '%s' "$1" | sed 's/-v[0-9][0-9.]*$//'; }
+# A tag's version is the first -v<digits.dots> in it, not the one at the end: lucid-android-v1.9.95-panel
+# and -v1.9.94-diag carry versions and used to be reported as carrying none, which reads like a finding
+# and is really the parser stopping at the suffix.
+ver() { printf '%s' "$1" | sed -n 's/.*-v\([0-9][0-9.]*\).*/\1/p' | head -1; }
+prefix() { printf '%s' "$1" | sed 's/-v[0-9][0-9.]*.*//'; }
 vcmp() { # prints -1, 0 or 1 comparing dotted versions
   python3 - "$1" "$2" <<'PY'
 import sys
@@ -85,6 +88,21 @@ a,b=parts(sys.argv[1]),parts(sys.argv[2])
 n=max(len(a),len(b)); a+= [0]*(n-len(a)); b+= [0]*(n-len(b))
 print(-1 if a<b else (1 if a>b else 0))
 PY
+}
+
+# What a set of assets can actually be installed on. A count is not this: a draft with a windows
+# installer and a linux package, superseded by a release with a windows installer and a mac image,
+# has the same count and has lost the linux package for ever. Only the platform sets decide.
+platforms() {
+  printf '%s\n' "$1" | tr ',' '\n' | sed 's/^ *//' | while read -r f; do
+    case "$f" in
+      *.exe|*.zip|*.msi) echo windows ;;
+      *.deb|*.AppImage|*.rpm|*.tar.gz) echo linux ;;
+      *.dmg|*.pkg) echo mac ;;
+      *.apk|*.aab) echo android ;;
+      *) : ;;
+    esac
+  done | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
 echo "draft-janitor: $REPO, $(jq '[.[] | select(.draft)] | length' "$tmp/all.json") draft(s) of $(jq 'length' "$tmp/all.json") releases"
@@ -110,7 +128,20 @@ while IFS=$'\t' read -r id tag created nassets target assets; do
   if [ -n "$sup" ] && [ "$sup" != "null" ]; then
     # Expected asset shapes, from the successor's own published assets: the version is normalised out.
     expected=$(jq -r --arg t "$sup" '.[] | select(.tag_name == $t) | [.assets[].name] | length' "$tmp/all.json")
-    printf 'DELETE  %-34s id=%s  assets=%s  superseded by %s (%s asset(s))\n' "$tag" "$id" "$nassets" "$sup" "$expected"
+    sup_assets=$(jq -r --arg t "$sup" '.[] | select(.tag_name == $t) | [.assets[].name] | join(",")' "$tmp/all.json")
+    mine_plat=$(platforms "$assets")
+    sup_plat=$(platforms "$sup_assets")
+    lost=""
+    for pl in $mine_plat; do
+      case " $sup_plat " in *" $pl "*) ;; *) lost="$lost $pl" ;; esac
+    done
+    if [ -n "$lost" ]; then
+      printf 'KEPT    %-34s id=%s  assets=%s  reason: superseded by %s, but this draft carries a platform the successor does not (%s), so deleting it would lose it for ever\n' \
+        "$tag" "$id" "$nassets" "$sup" "$(echo "$lost" | sed 's/^ *//')"
+      continue
+    fi
+    printf 'DELETE  %-34s id=%s  assets=%s  superseded by %s (%s asset(s); platforms here: %s, there: %s)\n' \
+      "$tag" "$id" "$nassets" "$sup" "$expected" "${mine_plat:-none}" "${sup_plat:-none}"
     if [ "$DO_DELETE" = yes ]; then
       if gh api -X DELETE "repos/$REPO/releases/$id" 2>"$tmp/delerr"; then
         echo "        deleted $tag ($id)"
