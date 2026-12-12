@@ -24,5 +24,12 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: Compare what each route serves with the newest tag
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The script refuses to guess the router, and this workflow never named it: run 48930242066
+          # spent nine seconds and printed one line - "neither DATUM_DL_BASE nor DL_WORKER_HOST is set
+          # - refusing to guess the Worker host" - which is the whole reason the check now says that
+          # instead of comparing routes against a host it made up. Same variable the route watch uses.
+          DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
+          # The release token, not GITHUB_TOKEN: the tag lookup reads a private repository, and a
+          # scoped token there is a refusal, not an empty tag list.
+          GH_TOKEN: ${{ secrets.GH_DL_TOKEN }}
         run: python3 .github/scripts/route-vs-tag-check.py
