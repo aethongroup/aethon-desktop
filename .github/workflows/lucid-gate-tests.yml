@@ -80,3 +80,8 @@ jobs:
       # red here rather than on his phone.
       - name: "The chat's device sentence: the one task, a refusal in words, or the model"
         run: node tools/release/lucid-control-selftest.mjs --plant
+      # A provider's reason reached his chat as "(Technical details: aborted)" on the word "اهلا".
+      # The check reads every string the page can put in front of him, so the next such path - not
+      # just the one he happened to hit - is caught here, and it plants one to prove it can see it.
+      - name: "No technical string can reach a message he reads"
+        run: node tools/release/lucid-no-tech-in-chat.mjs --fault

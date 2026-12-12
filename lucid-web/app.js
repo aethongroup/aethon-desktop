@@ -1442,9 +1442,21 @@ async function* callProvider(provider, model, messages, signal) {
 
 let currentAbort = null;
 let generating = false;
+/* Technical detail lives here, never in the conversation: the last 40 events, readable from the
+   console as __lucidDiag(). Nothing renders this. A provider's own words are for us, not for him. */
+const DIAG = [];
+function diag(kind, detail) {
+  try {
+    DIAG.push({ at: new Date().toISOString(), kind: String(kind), detail: String(detail == null ? '' : detail).slice(0, 400) });
+    if (DIAG.length > 40) DIAG.shift();
+    console.warn('[lucid]', kind, detail);
+  } catch (e) {}
+}
+try { window.__lucidDiag = () => DIAG.slice(); } catch (e) {}
 
 async function sendMessage(text, attachments) {
   if (generating) return;
+  stopWanted = false;
   const c = activeChat() || newChat();
   text = (text || '').trim();
   if (!text && (!attachments || !attachments.length)) return;
@@ -1524,9 +1536,18 @@ async function sendMessage(text, attachments) {
       if (acc.trim()) { used = step; break; }
       throw new Error('empty');
     } catch (e) {
-      if (e.name === 'AbortError') { err = 'aborted'; break; }
+      /* Three different things used to share one exit. His own stop is not a failure. An abort he did
+         not ask for is a dropped connection, and the next step in the chain may still answer it, so it
+         goes on rather than ending the turn. Anything else is a provider refusal: recorded, and the
+         chain moves on. None of the three puts a string in front of him. */
+      if (e.name === 'AbortError') {
+        if (stopWanted) { err = 'stopped'; break; }
+        diag('abort', 'abort the user did not ask for: ' + (e.message || 'aborted'));
+        err = 'abort'; continue;
+      }
       if (e.name === 'StallError') { stalled = true; err = 'stalled'; break; }
-      err = e.message || String(e);
+      diag('provider', String((e && e.message) || e));
+      err = 'failed';
     }
   }
   currentAbort = null; generating = false; setSendState(false);
@@ -1549,11 +1570,12 @@ async function sendMessage(text, attachments) {
     aiMsg.provider = (used && used.provider) || 'lucid';
     aiMsg.model = (used && used.model) || 'lucid';
   } else if (!acc.trim()) {
-    aiMsg.error = true;
+    /* What the provider actually said is in __lucidDiag, not here. He gets a sentence he can act on,
+       and the failure never tells him to go and configure a key - that is our job, not his. */
+    aiMsg.error = err !== 'stopped';
     if (stalled) { aiMsg.stalled = true; aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
-    else aiMsg.content = isAr()
-      ? t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' })
-      : t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' });
+    else if (err === 'stopped') aiMsg.content = t('Stopped.');
+    else { diag('chat-failed', err || 'unknown'); aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
   } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {
     /* A search turn that comes back as one vague word is not an answer: it is the model handing the
        job back. Say that plainly and ask, instead of printing the word and letting the result chips
@@ -1597,7 +1619,10 @@ function setSendState(on) {
   $('#sendIco').innerHTML = on ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>' : '<svg class=\"ic\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 19V6m0 0l-6 6m6-6l6 6\"/></svg>';
 }
 
-function stopGen() { if (currentAbort) currentAbort.abort(); }
+/* A stop is his action, not a fault. The flag is what lets the failure path tell the two apart, so
+   pressing the square never comes back as an error bubble with a reason string in it. */
+let stopWanted = false;
+function stopGen() { stopWanted = true; if (currentAbort) currentAbort.abort(); }
 
 async function regenerate(msgId) {
   const c = activeChat(); if (!c || generating) return;
@@ -3309,7 +3334,10 @@ async function tmEdit(instruction) {
   } catch (e) {
     tmSetBusy(false);
     block.className = 'tm-b tm-err';
-    block.textContent = (e && e.name === 'AbortError') ? t('Stopped before the file came back.') : t('Could not get the edit: {error}', { error: e.message || e });
+    /* The terminal is a surface he reads too, so the same rule holds here: the reason goes to the log
+       and he gets a sentence. */
+    if (e && e.name === 'AbortError') block.textContent = t('Stopped before the file came back.');
+    else { diag('tm-edit', String((e && e.message) || e)); block.textContent = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
   }
 }
 
@@ -3334,7 +3362,7 @@ function tmDiff() {
 
 function tmSave() {
   try { cvSave(); tmBlock('out', t('Saved to this device.')); }
-  catch (e) { tmBlock('err', t('Could not save: {error}', { error: e.message || e })); }
+  catch (e) { diag('tm-save', String((e && e.message) || e)); tmBlock('err', t('Could not save the file')); }
 }
 
 })();
