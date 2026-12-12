@@ -62,7 +62,10 @@ jobs:
             tag_prefix: cortex-android-v
             workflow: cortex-android-build.yml
           - product: lucid
-            auto: false
+            # auto is on: the drift is closed by a build from the newest payload, which the control gate then
+            # publishes. An unattended dispatch cannot publish an APK that failed its gate - the build leaves a
+            # draft and lucid-control-gate.yml is what undrafts it (line 160 of that file).
+            auto: true
             site: https://lucid-aethon.pages.dev
             tag_prefix: lucid-android-v
             workflow: lucid-build-android.yml

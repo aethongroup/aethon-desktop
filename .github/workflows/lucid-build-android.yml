@@ -643,7 +643,12 @@ jobs:
             # The tag is created AT THE COMMIT THIS APK WAS BUILT FROM. Without --target GitHub tags the
             # default branch head at that moment, which is how 1.9.95's tag came to name a commit that did
             # not contain the code in its own APK.
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner."
+            # The record names the web build this APK packages, so "the app says 1.10.19 and the site says
+            # 1.10.18" is answerable from the release page without downloading anything: the Android version
+            # may run ahead of the site, the packaged web build may not.
+            PKG_BUILD=$(unzip -p "$GITHUB_WORKSPACE"/LUCID-*.apk assets/public/version.json 2>/dev/null | jq -r '.build // ""' 2>/dev/null || true)
+            test -n "$PKG_BUILD" || { echo "FAIL: the APK carries no assets/public/version.json build, so the release record cannot say which web build it packages"; exit 1; }
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
           # containment. A tag that names a later commit labels a range, and a range cannot prove what was
