@@ -18,6 +18,16 @@
 //   version/<product>/<os>.json     the same body /version/<product>/<os> returns
 //   versions.json                   every product at once
 //
+//
+// DO NOT RUN THIS BY HAND AGAINST THE SHARED API QUOTA. Every run reads the releases API, and that
+// quota is one bucket for the whole account: on 2026-12-12 a spent bucket made every queued generation
+// die, three deploys failed with no FAIL line of their own, and the page served a day-old build for an
+// hour while five runs queued behind a 403. Local runs are for the self-test (--self-test, no API) and
+// for a fixture with --out into a scratch directory when the quota is known healthy. The deploy gates
+// (check-built-not-served, assert-feed-newest) need the same bucket, so a hand run can take them down.
+// A run that cannot read the releases says COULD-NOT-RUN and names the reset time; that is the signal
+// to wait, not to retry.
+//
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--no-check-links]
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing

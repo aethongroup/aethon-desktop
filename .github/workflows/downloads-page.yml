@@ -344,7 +344,21 @@ jobs:
           # here.
           rc=0
           node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --edge-from-worker --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
-          grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
+          # A run that cannot say what it failed on is its own defect. When the releases API cannot be
+          # read - the account's quota is one bucket shared by every workflow in a release wave - the
+          # generator says COULD-NOT-RUN and names the reset time, and that line has to survive into this
+          # step's verdict instead of being replaced by "did not report". On 2026-12-12 three runs died
+          # with the generator's summary as their last line and no reason anywhere.
+          if grep -q "COULD-NOT-RUN" /tmp/gen.txt; then
+            echo "FAIL: $(grep -m1 'COULD-NOT-RUN' /tmp/gen.txt)"
+            echo "FAIL: nothing was generated, so this run says nothing about any release - wait for the reset time above, do not retry into a spent quota"
+            exit 3
+          fi
+          grep -q "platform(s) resolved" /tmp/gen.txt || {
+            echo "FAIL: the generator did not report. Its last lines were:"
+            tail -5 /tmp/gen.txt
+            exit 1
+          }
           if [ "$rc" != "0" ]; then
             Q=$(jq -c '[.rows[] | {key, verdict, detail, kept}]' quarantine.json 2>/dev/null || echo '')
             if [ -z "$Q" ] || [ "$Q" = "[]" ]; then
