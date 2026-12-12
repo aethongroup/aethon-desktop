@@ -21,6 +21,7 @@
     "productName": "LUCID",
     "files": [
       "main.js",
+      "updatelog.cjs",
       "preload.js",
       "www/**/*",
       "package.json",
