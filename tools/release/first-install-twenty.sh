@@ -69,7 +69,11 @@ for apk in "$APK_STORE" "$APK_FULL"; do
     else
       rc=$?
       failed=$((failed + 1))
-      echo "  attempt $n: FAIL (exit $rc) - $(echo "$out" | tail -2 | tr '\n' ' ')"
+      echo "  attempt $n: FAIL (exit $rc)"
+      # The whole attempt, not its last two lines: the lines that decide which side is wrong -
+      # "launchable activity:", "foreground:", "Status: ok" - are exactly the ones a tail cuts.
+      printf '%s\n' "$out" | sed 's/^/    /'
+      [ "$n" = 1 ] && printf '%s\n' "$out" > "${EV:-.}/attempt-1-$(basename "$apk").log" 2>/dev/null || true
     fi
   done
 done
