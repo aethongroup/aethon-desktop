@@ -18,14 +18,20 @@ on:
         required: false
         default: ''
       version:
-        description: versionName the APK must carry
-        required: true
-        default: '5.16.21'
+        description: >
+          Optional second opinion. The tree's cortex-android-src/app/build.gradle is the source of
+          record; leave this empty and the build uses the tree. A value here that disagrees with the
+          tree is refused, naming both numbers - a version in a file that nothing reads is worse than
+          no version there, because the next person trusts it.
+        required: false
+        default: ''
         type: string
       version_code:
-        description: versionCode the APK must carry (above the installed 50)
-        required: true
-        default: '51621'
+        description: >
+          Optional second opinion on versionCode, same rule: empty follows the tree, a value that
+          disagrees is refused.
+        required: false
+        default: ''
         type: string
       site:
         description: URL of the live site to package
