@@ -108,6 +108,30 @@ would have redded a healthy static site on every run.
 | datum-legal | datum-legal.pages.dev | none found | n/a | n/a |
 | datum-dl | datum-dl.pages.dev | none found | n/a | n/a |
 | omniverse | omniverse-6av.pages.dev | unreachable from the machine that probed it | unknown | unknown |
+| ASTRA | astra-0705b83f.pages.dev | none: no Functions deployed - /api/health and the four data routes answer the site's own shell at 200 text/html | n/a | n/a |
+
+ASTRA's row is a live fail-open, recorded here so it is measured on every run instead of being found
+by whoever happens to open the site. Measured 2026-12-12: the astra-0705b83f project reports
+`uses_functions` false; its five deployments are ad_hoc direct uploads with no commit hash on any of
+them (29 Nov and 6 Dec); its tree carries no `functions/` and no `_worker.js`; and all five routes the
+app calls - `/api/health`, `/api/celestrak?group=stations`, `/api/celestrak?group=visual`,
+`/api/nasa?service=apod`, `/api/nasa?service=neo` - answer that 629-byte shell with `200 text/html`.
+A status-code check calls every one of them healthy.
+
+The shape is EON's: the deployment's own `/docs/SETUP.txt` says the deploy is
+`wrangler pages deploy dist --project-name <name>`, and Pages takes `functions/` from the working
+directory, not from the directory being uploaded, so a build that emits `dist/` ships static files and
+no API unless whoever runs it stands in the right directory. There is no deploy path in the
+repository for ASTRA at all - no directory, no workflow, and no reference to the host - so the fix is
+a deploy path first and a Functions tree behind it, not a flag on an existing one.
+
+Two things the next person inherits rather than re-decides. The app's own wording is wrong in the
+same place: a JSON parse that fails on an HTML body is "no API here", a JSON body with an error is the
+API's answer, and a status code alone is never the answer - and the label lives in a `js/c-*.js`
+chunk, not in `main.js`. And the staging host stays reachable while it has nothing behind it: it
+carries `noindex,nofollow`, a staging banner, no mention on datumhq, and no API to expose. If ASTRA
+ever gets its Functions and real keys, the staging host gets Cloudflare Access or comes off the public
+alias in the same change.
 
 `aethongroup.pages.dev` is a 301 to datumhq.
 
