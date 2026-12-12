@@ -62,6 +62,11 @@ STUB
   fi
   run "certificate matches the published one" 0 clean aaaa aaaa
   run "certificate differs from the published one" 1 clean bbbb aaaa
+  # The fixture that would have caught 0.1.5: the same digest, but with the trailing whitespace
+  # apksigner can leave on its line. The comparison trims, so this must pass - and a real mismatch
+  # above must still fail. Without both, the fix could be "always pass" and nothing would notice.
+  run "a matching certificate with trailing whitespace on the tool's line" 0 clean "aaaa " aaaa
+  run "a mismatched certificate with trailing whitespace on the tool's line" 1 clean "bbbb " aaaa
   # The shape that broke it: the newer apksigner prints "V3.0 Signer: certificate SHA-256 digest:", and
   # the reader matched only "Signer #1 ...". A matching certificate has to pass in that shape too.
   run "a matching certificate in the newer apksigner shape" 0 modern aaaa aaaa
