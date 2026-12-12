@@ -40,8 +40,11 @@ had measured:
   without a line of its own - which read as a broken renderer. The activity declares `sensorLandscape`, so
   the page laid out at 800x360 and there was never a portrait line to judge: a landscape reading on a build
   that locks the activity sideways is a FAIL naming the declaration, and only a landscape reading on a build
-  that allows portrait stays NOT MEASURED (the display may still be turning). `python3 manifest-orientation.py
-  --self-test` plants a landscape lock, an allowing value and an absent attribute.
+  that allows portrait stays NOT MEASURED (the display may still be turning), and a manifest that declares
+  nothing follows the device, which is a measured absence and not a failed read: `--self-test` plants a
+  landscape lock, an allowing value, an absent attribute, a dump that is not a manifest and a value nobody
+  can name. `python3 manifest-orientation.py
+  --self-test` runs them.
 
 Under `set -e`, a verdict is captured with `out=$(cmd) || rc=$?`: `out=$(cmd)` alone ends the script when
 the command exits 3, before `$?` is read, so the check dies in exactly the case it exists for

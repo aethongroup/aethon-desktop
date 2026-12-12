@@ -61,9 +61,10 @@ ATTRIBUTE = re.compile(r'screenOrientation(?:\(0x[0-9a-fA-F]+\))?\s*=\s*(0x[0-9a
 def parse_dump(text):
     """The declared orientation as an int, or None when the dump carries no screenOrientation.
 
-    None is not a value: the caller refuses with COULD-NOT-RUN, because a manifest that declares nothing
-    is a manifest that says nothing about this question, and Android's default for an undeclared activity
-    is unspecified - which allows portrait but proves nothing about the build under test."""
+    None is not a value, and it is not a failure either: an activity that declares nothing follows the
+    device, which allows portrait. Which of the two it is depends on whether a manifest was read at all,
+    so the caller checks that separately - a dump that is not a manifest is COULD-NOT-RUN, a manifest
+    without the attribute is a measured absence."""
     if not text:
         return None
     m = ATTRIBUTE.search(text)
@@ -74,6 +75,28 @@ def parse_dump(text):
         return int(raw, 16) if raw.lower().startswith('0x') else int(raw)
     except ValueError:
         return None
+
+
+# aapt2 prints "E: manifest (line=2)" as the root of a dump it read. Without that line the text is not a
+# manifest dump at all - an error, an empty read, a path that resolved to something else - and a manifest
+# without the attribute is a different fact: it declares nothing, so it follows the device.
+IS_MANIFEST = re.compile(r'^\s*E: manifest\b', re.M)
+
+
+def verdict_from_dump(text):
+    """(exit_code, message) from aapt2's dump. The one place the three endings are decided, so the
+    self-test drives exactly what the run drives."""
+    if not text or not IS_MANIFEST.search(text):
+        return 3, ("COULD-NOT-RUN: what arrived is not an AndroidManifest dump, so the built manifest's "
+                   "orientation was not read")
+    value = parse_dump(text)
+    if value is None:
+        return 0, "absent (no screenOrientation attribute) allows-portrait"
+    name, verdict = classify(value)
+    if name is None:
+        return 3, (f"COULD-NOT-RUN: the built manifest declares screenOrientation=0x{value:x}, which is not a "
+                   f"value this tool can name, so what it allows was not measured")
+    return 0, f"0x{value:x} {name} {verdict}"
 
 
 def classify(value):
@@ -114,18 +137,13 @@ def read_apk(apk):
         return 3, (f"COULD-NOT-RUN: aapt2 exited {dump.returncode} reading {apk}, so nothing was read: "
                    f"{(dump.stderr or dump.stdout or '').strip().splitlines()[:1]}")
     value = parse_dump(dump.stdout)
-    if value is None:
-        return 3, (f"COULD-NOT-RUN: the built manifest in {apk} declares no screenOrientation, so whether "
-                   f"the app can draw upright was not read")
-    name, verdict = classify(value)
-    if name is None:
-        return 3, (f"COULD-NOT-RUN: the built manifest declares screenOrientation=0x{value:x}, which is not a "
-                   f"value this tool can name, so what it allows was not measured")
-    return 0, f"0x{value:x} {name} {verdict}"
+    code, msg = verdict_from_dump(dump.stdout)
+    return code, msg
 
 
 def self_test():
-    """Every case drives parse_dump and classify, the two functions the run uses."""
+    """Every case drives verdict_from_dump, the function read_apk calls, so a case cannot pass while the
+    run takes a different road."""
     bad = 0
     # The shape aapt2 prints, wrapped as the dump wraps it.
     def dump(v):
@@ -138,36 +156,42 @@ def self_test():
                 "      A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f0e0000\n")
 
     cases = [
-        # (label, dump text, want value, want verdict)
-        ("the ORION build tonight (sensorLandscape)", dump(6), 6, 'landscape-forced'),
-        ("plain landscape", dump(0), 0, 'landscape-forced'),
-        ("reverse landscape", dump(8), 8, 'landscape-forced'),
-        ("user landscape", dump(11), 11, 'landscape-forced'),
-        ("portrait", dump(1), 1, 'portrait-forced'),
-        ("sensor, which may be either", dump(4), 4, 'allows-portrait'),
-        ("fullSensor", dump(10), 10, 'allows-portrait'),
-        ("unspecified", dump(5), 5, 'allows-portrait'),
-        ("decimal rather than hex", dump(6).replace('=0x6', '=6'), 6, 'landscape-forced'),
-        ("no attribute at all", "E: manifest (line=2)\n  E: activity (line=21)\n", None, None),
-        ("empty dump", "", None, None),
-        ("a resource id that looks like a value", dump(6).replace('=0x6', '=@0x7f'), None, None),
+        # (label, dump text, want code, text the message must carry)
+        ("the ORION build before dc7f143ee (sensorLandscape)", dump(6), 0, 'sensorLandscape landscape-forced'),
+        ("plain landscape", dump(0), 0, 'landscape landscape-forced'),
+        ("reverse landscape", dump(8), 0, 'reverseLandscape landscape-forced'),
+        ("user landscape", dump(11), 0, 'userLandscape landscape-forced'),
+        ("portrait", dump(1), 0, 'portrait portrait-forced'),
+        ("sensor, which may be either", dump(4), 0, 'sensor allows-portrait'),
+        ("fullSensor", dump(10), 0, 'fullSensor allows-portrait'),
+        ("unspecified", dump(5), 0, 'unspecified allows-portrait'),
+        ("decimal rather than hex", dump(6).replace('=0x6', '=6'), 0, 'sensorLandscape landscape-forced'),
+        # dc7f143ee removed the attribute: a measured absence, which follows the device and allows portrait.
+        ("no attribute at all (the build after dc7f143ee)",
+         "E: manifest (line=2)\n  E: application (line=14)\n    E: activity (line=21)\n",
+         0, 'absent'),
+        ("a value nobody here can name", dump(0x10), 3, 'not a value this tool can name'),
+        ("a resource id that is not a value", dump(6).replace('=0x6', '=@0x7f'), 0, 'absent'),
+        ("empty read", "", 3, 'not an AndroidManifest dump'),
+        ("an error message instead of a dump", "ERROR: dump failed because the APK is not readable\n", 3,
+         'not an AndroidManifest dump'),
     ]
-    for label, text, want_value, want_verdict in cases:
-        value = parse_dump(text)
-        name, verdict = classify(value) if value is not None else (None, None)
-        if value != want_value or verdict != want_verdict:
-            print(f"FAIL self-test/{label}: read {value!r} -> {verdict!r}, expected {want_value!r} -> "
-                  f"{want_verdict!r}")
+    for label, text, want_code, must in cases:
+        code, msg = verdict_from_dump(text)
+        if code != want_code:
+            print(f"FAIL self-test/{label}: returned {code}, expected {want_code} ({msg})")
             bad = 1
-            continue
-        if value is None and verdict is not None:
-            print(f"FAIL self-test/{label}: an absent declaration produced a verdict")
+        elif must not in msg:
+            print(f"FAIL self-test/{label}: the message does not name {must!r} ({msg})")
             bad = 1
-            continue
-        print(f"PASS self-test/{label} -> {value!r} {verdict!r}")
+        elif code == 3 and not msg.startswith('COULD-NOT-RUN'):
+            print(f"FAIL self-test/{label}: exited 3 without saying COULD-NOT-RUN ({msg})")
+            bad = 1
+        else:
+            print(f"PASS self-test/{label} -> {code} {msg}")
 
     # An unknown number is not a pass in either direction: it must be unnamed so the caller refuses.
-    for value in (99, 0x10):
+    for value in (99, 0x10, 0x20):
         name, verdict = classify(value)
         if name is not None or verdict is not None:
             print(f"FAIL self-test/value {value}: classified as {name!r}/{verdict!r}; an unknown value must "
@@ -177,9 +201,10 @@ def self_test():
             print(f"PASS self-test/value {value} is unnamed -> the caller refuses")
     if bad:
         return 1
-    print("manifest-orientation self-test: the activity's declared orientation is read from the dump aapt2 "
-          "prints, a landscape lock and an allowing declaration are told apart, and an absent or unknown "
-          "value is never a pass")
+    print("manifest-orientation self-test: the declared orientation is read from the dump aapt2 prints, a "
+          "landscape lock, a portrait lock and an allowing declaration are told apart, an absent attribute "
+          "is a measured absence that follows the device, and a dump that is not a manifest, or a value "
+          "nobody can name, is never a pass")
     return 0
 
 
