@@ -131,6 +131,21 @@ jobs:
         run: |
           set -e
           OLD=613fff8
+          # A shallow checkout carries the last 50 commits, and the build he installed is older than
+          # that. The bare worktree add failed with exit 128 and took the gate down above the
+          # emulator, so the device proof never ran and the frame that answers "clipped or missing"
+          # was never taken. Ask for that one commit by name instead of deepening the whole history,
+          # and if it is genuinely unreachable say so and let the device proof run without it.
+          if git cat-file -e "$OLD^{commit}" 2>/dev/null; then
+            echo "the 2026-12-11 build $OLD is already in this checkout"
+          elif git fetch --no-tags --depth 1 origin "$OLD"; then
+            echo "fetched the 2026-12-11 build $OLD by name"
+          else
+            echo "COULD-NOT-RUN: the 2026-12-11 build $OLD is not reachable from this checkout, so the"
+            echo "comparison frame is not taken. The device proof below still runs and still proves"
+            echo "the product; only the before/after frame is missing."
+            exit 0
+          fi
           git worktree add -f /tmp/old "$OLD"
           cd /tmp/old/ferry/android
           export JAVA_HOME="$JAVA_HOME"
