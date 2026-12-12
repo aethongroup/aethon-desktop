@@ -23,7 +23,10 @@ on:
       build_artifact:
         description: Artifact name the CI build uploaded
         required: false
-        default: 'stash-test-apk'
+        # stash-build.yml uploads the APK as "stash-apk" (its own line 228). This default said
+        # "stash-test-apk", an artifact no run has ever produced, so every build_run_id dispatch would
+        # have died at gh run download with a name that looked like the build's fault.
+        default: 'stash-apk'
         type: string
       want_sha256:
         description: sha256 the APK must have (a prefix is enough, e.g. 90168440). Empty measures whatever the asset is, and says so.
@@ -170,6 +173,11 @@ jobs:
         with:
           script: bash stash-android-gate/run.sh
           api-level: '33'
+          # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
+          # Al-Mahdi's capture.sh both set wm size 360x640) and 360dp wide at the same time, so a frame
+          # from here can be put beside theirs and shows a real phone's layout rather than the AVD's
+          # 411dp. Changing the dpi without changing the size moves every layout row with it.
+          panel: '360x640@160'
 
       # The evidence is not uploaded. An artifact in a public repository is downloadable by anyone with read
       # access, which for a public repository is everyone, and these are photographs of an unreleased product on
