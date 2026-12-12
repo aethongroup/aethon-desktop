@@ -318,7 +318,11 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   .folder-chip{margin-inline-end:6px}
   .topbar .top-actions{gap:10px}
   .topbar .acct-mount{margin-inline-start:12px}
-  .composer .icon-btn{border:1px solid rgba(20,20,40,.09) !important;background:rgba(255,255,255,.62) !important}
-  .composer .icon-btn:hover{border-color:rgba(20,20,40,.16) !important}
-  html[data-theme="dark"] .composer .icon-btn{border-color:rgba(255,255,255,.13) !important;background:rgba(255,255,255,.07) !important}
+  /* Inside a light pill a control has to be a step DARKER than the pill, not lighter: white on white is a
+     ring you have to look for, which is the defect this was meant to fix. Measured at 390 in the light
+     theme, which is the one he opens. */
+  .composer .icon-btn{border:1px solid rgba(20,20,40,.16) !important;background:rgba(20,20,40,.055) !important}
+  .composer .icon-btn:hover{border-color:rgba(20,20,40,.26) !important;background:rgba(20,20,40,.085) !important}
+  html[data-theme="dark"] .composer .icon-btn{border-color:rgba(255,255,255,.20) !important;background:rgba(255,255,255,.10) !important}
+  html[data-theme="dark"] .composer .icon-btn:hover{border-color:rgba(255,255,255,.30) !important;background:rgba(255,255,255,.15) !important}
 }
