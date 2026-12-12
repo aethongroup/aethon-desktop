@@ -138,10 +138,53 @@ async function serveDownload(request, product, os, url) {
   return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers: h });
 }
 
+/* /gh/<owner>/<repo>/<tag>/<file> is the router's own asset shape, and the page this Worker serves
+ * printed it as an aethon-dl.aethongroup.workers.dev address on every row. He noticed exactly that on
+ * a link he was sent (2026-12-12, "دا لسة رابط aethon"): the company has been DATUM since 5 December
+ * and a public download URL is the most visible place the old name can survive. So the same path is
+ * served here, on datum-dl.pages.dev, by streaming the router's answer through: the bytes, the tag and
+ * the file are the router's, and only the address a person sees is ours.
+ *
+ * It is a proxy, not an open one: only our own owner is carried, the shape is fixed to four segments,
+ * and anything else falls through to the static site the way it always did.
+ */
+const GH = /^\/gh\/(aethongroup)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._+-]+)$/;
+
+async function serveGh(request, path, url) {
+  const range = request.headers.get('range');
+  const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+  const headers = { 'user-agent': 'datum-dl-mirror' };
+  if (range) headers.range = range;
+  const asset = await fetch(WORKER + path + url.search, { method, redirect: 'follow', headers });
+  if (!asset.ok && asset.status !== 206) {
+    return new Response(`no file at ${path}: the router answered ${asset.status}\n`, {
+      status: asset.status === 404 ? 404 : 502,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+  const h = new Headers();
+  /* The router already decided the content type, the length, the range and the saved name; a proxy
+     that recomputes them is a second opinion about a file it never looked at. */
+  for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'content-disposition']) {
+    const v = asset.headers.get(k);
+    if (v) h.set(k, v);
+  }
+  if (!h.has('content-type')) h.set('content-type', 'application/octet-stream');
+  if (!h.has('content-disposition')) {
+    const name = path.split('/').pop();
+    h.set('content-disposition', `attachment; filename="${String(name).replace(/[^A-Za-z0-9._+-]/g, '')}"`);
+  }
+  h.set('cache-control', 'no-store');
+  return new Response(method === 'HEAD' ? null : asset.body, { status: asset.status, headers: h });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    const gh = path.match(GH);
+    if (gh) return serveGh(request, path, url);
 
     const iso = path.match(ISO_PART);
     if (iso) return serveIsoPart(request, iso[1]);
