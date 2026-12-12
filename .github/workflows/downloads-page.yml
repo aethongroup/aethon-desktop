@@ -934,7 +934,12 @@ jobs:
           # answered '200 ', not a redirect to the Worker": the check was still asserting the redirect
           # that had just been removed on purpose. A check pinned to a mechanism goes red on a correct
           # change, and a red that means "we improved this" trains everyone to ignore the colour.
-          WORKER_HOST="${DL_WORKER_HOST:-https://aethon-dl.aethongroup.workers.dev}"
+          # The Worker host comes from the job env, never from a literal: the lint that reads this
+          # file refuses a hard-coded host, and a fallback default is the same literal with a
+          # conditional in front of it. A job without the variable cannot compare anything, so it
+          # says so instead of quietly reading a host nobody configured.
+          WORKER_HOST="${DL_WORKER_HOST:-}"
+          test -n "$WORKER_HOST" || { echo "FAIL: DL_WORKER_HOST is not set on this job, so the Worker's own answer cannot be read and the mirror's body has nothing to be compared against"; exit 1; }
           WORKER_BODY=$(curl -sS --max-time 20 "$WORKER_HOST/version/cortex")
           test -n "$WORKER_BODY" || { echo "FAIL: the Worker answered nothing for /version/cortex, so there is no fact to compare the mirror against"; exit 1; }
           LIVE_CODE=""
