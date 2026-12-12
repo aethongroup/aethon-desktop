@@ -11,14 +11,6 @@
       "job": "apk"
     },
     {
-      "workflow": "forge-v101.yml",
-      "job": "publish"
-    },
-    {
-      "workflow": "forge-v102.yml",
-      "job": "publish"
-    },
-    {
       "workflow": "ident-android.yml",
       "job": "build"
     },
