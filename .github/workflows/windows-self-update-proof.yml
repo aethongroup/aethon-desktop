@@ -36,8 +36,13 @@ concurrency:
   # sets kept running, which is how the runner pool reached 227 in progress and 53 queued. A build or
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.label }}
+  cancel-in-progress: false
+  # 2026-12-12, after a batch: this workflow is dispatched by hand, one run per product, and a cancelled
+  # proof is a product whose evidence silently never existed. Nine dispatched together came back as seven
+  # "completed / cancelled" and one real run, because every dispatch on the same ref shared one group.
+  # Grouping by the product label keeps one product's run from cancelling another's, and cancel-in-progress
+  # is off because a second run for the same product is a re-measurement, not a duplicate to throw away.
 jobs:
   update:
     runs-on: windows-2022
