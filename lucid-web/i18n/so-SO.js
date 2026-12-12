@@ -252,7 +252,7 @@ window.LUCIDTR["so-SO"] = {
  "Run this project in a sandbox? It cannot read your files or reach the network.": "Ku socodsii mashruucan sanduuq ciid ah? Ma akhrin karo faylashaada ama ma gaadhi karto shabakada",
  "Cancelled. Nothing ran.": "Waa la joojiyay Wax orday ma jirin.",
  "Could not read the project.": "Ma akhrin kari waayay mashruuca",
- "The project is empty. Open Code Canvas and write something first.": "Mashruucu waa faaruq. Fur Koodhka Canvas oo marka hore wax qor.",
+ "The project is empty. Open Code Canvas and write something first.": "Mashruucu waa faaruq. Fur Code Canvas oo marka hore wax qor.",
  "Running in the sandbox. Output appears below; Stop is next to the input.": "Ku dhex ordaya sanduuqa ciidda. Wax soo saarka ayaa hoos ka muuqda; Joogsigu wuxuu ku xigaa gelinta",
  "Stopped.": "Joogsaday",
  "Undo": "Ka noqo",
