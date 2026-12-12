@@ -13,7 +13,12 @@ ARGS=(--apk older.apk --out "$OUT" --settle "$SETTLE")
 IFS=',' read -r -a LIST <<< "$TAPS"
 for t in "${LIST[@]:-}"; do
   t="$(printf '%s' "$t" | sed 's/^ *//; s/ *$//')"
-  [ -n "$t" ] && ARGS+=(--tap-text "$t")
+  if [ -n "$t" ]; then
+    case "$t" in
+      xy:*) ARGS+=(--tap-xy "${t#xy:}") ;;
+      *) ARGS+=(--tap-text "$t") ;;
+    esac
+  fi
 done
 
 bash tools/release/in-app-update-discover.sh "${ARGS[@]}" 2>&1 | tee "$OUT/discover.log"

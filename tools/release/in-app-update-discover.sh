@@ -17,6 +17,7 @@ while [ $# -gt 0 ]; do
     --out) OUT="$2"; shift 2 ;;
     --settle) SETTLE="$2"; shift 2 ;;
     --tap-text) TAPS+=("$2"); shift 2 ;;
+    --tap-xy) TAPS+=("xy:$2"); shift 2 ;;
     *) echo "unknown argument: $1"; exit 3 ;;
   esac
 done
@@ -73,6 +74,18 @@ snap "opened"
 # so it prints what happened rather than asserting an outcome.
 for want in "${TAPS[@]:-}"; do
   [ -n "$want" ] || continue
+  # A WebView exposes one opaque node and no text (Al-Hayat's tree is a single android.webkit.WebView with
+  # NAF=true), so a text tap cannot work there at all. The coordinates then come from the screenshot, and
+  # they are given in device pixels - the screenshot is scaled, the tap is not.
+  case "$want" in
+    xy:*)
+      coords="${want#xy:}"
+      echo "--- tap at device coordinates $coords"
+      $ADB shell input tap $coords
+      sleep "$SETTLE"
+      snap "after-xy-$(echo "$coords" | tr ',' '-')"
+      continue ;;
+  esac
   $ADB shell uiautomator dump /sdcard/ui-cur.xml >/dev/null 2>&1
   $ADB pull /sdcard/ui-cur.xml "$OUT/_cur.xml" >/dev/null 2>&1 || true
   BOUNDS=$(python3 - "$OUT/_cur.xml" "$want" <<'PY'
