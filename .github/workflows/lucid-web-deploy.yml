@@ -12,17 +12,52 @@ on:
   # assert something specific still dispatches, with expect_present and expect_absent required.
   push:
     branches: [main]
-    # No path filter. A push that changes the site deploys the site; a push that only moves the version
-    # label does not, and that decision is made inside the workflow by a step that says what it decided.
+    # A push that can change the site deploys the site. The filter is derived from what this workflow
+    # reads, not from what it is about: the site tree, the desk package whose version feeds the build id,
+    # every tool it calls, and its own file - so a change that adds a call site re-triggers the deploy,
+    # because the change that adds it edits this file and this file is in the list.
     #
-    # Why not a filter: 291a3913 put `paths-ignore` beside `paths`, which GitHub does not allow on one
-    # event, so the workflow file became invalid and every push started a run that died before a step
-    # (48710335641, 48710382448). The fix listed the site's 48 files by hand, which is a list nobody can
-    # check and would have been wrong within a week - the failure being a deploy that silently does not
-    # happen. A filter cannot tell "only the label moved" from "nothing that matters moved" either. So
-    # the trigger fires on every push and the `scope` job below compares the commit the live site says
-    # it is serving (version.json, stamped by the deploy) with this one. The skip is a line in the run,
-    # not an absence - and when the site cannot name its commit the job deploys and says why.
+    # On 2026-12-12 this workflow had no filter at all, which was the wrong half of a right decision. The
+    # right half: 291a3913 put `paths-ignore` beside `paths`, which GitHub does not allow on one event, so
+    # the file became invalid and every push started a run that died before a step (48710335641,
+    # 48710382448) - and the repair listed the site's 48 files by hand, a list nobody can check and one
+    # that goes stale silently. A hand list is the mistake; a filter derived from the reads is not.
+    #
+    # Measured before this filter: a commit touching only forge-android-src/AndroidManifest.xml (0a8c7ba82)
+    # started this deploy, and a LUCID deploy asks the router and dispatches feed-freshness.yml - so one
+    # lane's one-line change queued a site deploy, a router ask and a feed rebuild that nothing needed,
+    # on a fleet already saturated. Same for d93068b18 (an ORION gate script) and c67c283a4 (an Al-Hayat
+    # workflow file).
+    #
+    # The scope job below still decides whether to deploy: a push that only moves the version label does
+    # reach here, and the job compares the commit the live site says it is serving with this one.
+    paths:
+      - 'lucid-web/**'
+      - 'lucid-desk-src/package.json'
+      - 'tests/build-id-invariant.mjs'
+      - 'tests/lucid-tts-stream-gate.mjs'
+      - 'tools/i18n/gen-folder-seeds.mjs'
+      - 'tools/release/ask-router-deploy.sh'
+      - 'tools/release/assert-pages-api.sh'
+      - 'tools/release/build-id.py'
+      - 'tools/release/products.json'
+      - 'tools/release/build-stamp-gate.mjs'
+      - 'tools/release/check-deploy.mjs'
+      - 'tools/release/deploy-version-has-release.sh'
+      - 'tools/release/lucid-chat-chain.mjs'
+      - 'tools/release/lucid-pack-align.mjs'
+      - 'tools/release/lucid-stamp.mjs'
+      - 'tools/release/lucid-union-keys-gate.mjs'
+      - 'tools/release/lucid-union-literal-gate.mjs'
+      - 'tools/release/pack-parse-gate.mjs'
+      - 'tools/release/pages-routes.sh'
+      - 'tools/release/publish-log-gate.sh'
+      - 'tools/release/publish-web-release.mjs'
+      - 'tools/release/refuse-backwards-deploy.mjs'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/version-has-release.sh'
+      - 'tools/site-gate.py'
+      - '.github/workflows/lucid-web-deploy.yml'
   workflow_dispatch:
     inputs:
       expect_absent:
