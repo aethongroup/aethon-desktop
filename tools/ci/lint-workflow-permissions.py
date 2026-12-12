@@ -37,6 +37,20 @@ def workflows(root):
     return [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(('.yml', '.yaml'))]
 
 
+SCOPES = re.compile(r'^  ([a-z-]+):', re.M)
+
+
+def duplicate_scopes(text):
+    """A scope named twice in one permissions block makes the workflow invalid, and GitHub rejects it at
+    startup with no jobs and no log. That is how lucid-desktop died on 2026-12-12 for two minutes after
+    a scope was added without reading the block it was added to."""
+    m = re.search(r'^permissions:\n((?:[ \t].*\n|\s*\n)+)', text, re.M)
+    if not m:
+        return []
+    seen = SCOPES.findall(m.group(1))
+    return sorted({x for x in seen if seen.count(x) > 1})
+
+
 def check(root):
     files = workflows(root)
     if not files:
@@ -49,6 +63,12 @@ def check(root):
         if not TOP.search(text):
             print(f'FAIL: {rel} declares no permissions, so it runs with whatever the repository default '
                   f'grants. Say what it needs: `permissions: contents: read` for a workflow that only reads.')
+            bad += 1
+            continue
+        dup = duplicate_scopes(text)
+        if dup:
+            print(f'FAIL: {rel} names {", ".join(dup)} twice in its permissions block, which makes the '
+                  f'workflow invalid: GitHub rejects it at startup with no jobs and no log.')
             bad += 1
             continue
         m = WRITE_ALL.search(text)
@@ -93,6 +113,21 @@ jobs:
 """
 
 
+DUP = """name: fixture
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+  actions: write
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
+"""
+
+
 def self_test():
     import contextlib
     import io
@@ -120,11 +155,13 @@ def self_test():
              'FAIL: .github/workflows/fixture.yml declares no permissions')
     run_case('a workflow with a narrow block passes', NARROW, 0, '0 without a usable declaration')
     run_case('write-all goes red wherever it appears', ALL, 1, 'grants write-all')
+    run_case('a scope named twice goes red', DUP, 1, 'names actions twice')
     if bad:
         print(f'SELF-TEST FAILED: {bad} of {n} cases did not behave')
         return 1
     print(f'SELF-TEST PASS: {n} cases - a workflow with no permissions block is red and says what to add, '
-          f'a workflow with a narrow block passes, and write-all is red wherever it appears')
+          f'a workflow with a narrow block passes, write-all is red wherever it appears, and a scope named '
+          f'twice is red because GitHub rejects that file at startup')
     return 0
 
 
