@@ -713,6 +713,45 @@ jobs:
           echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
           exit 1
 
+      - name: A build asked to publish must have published, and a tag must have a release
+        # The defect this closes is run 48911928535: dispatched publish=true, prove_update_from=0.5.1, the
+        # build ran, and the APK came out debug-signed because no keystore reached the step - so the
+        # publish step's own condition (signed == 'release' && PUBLISH == 'true') was false and it
+        # skipped. A skipped step is neither green nor red, so the run went red on the updater job
+        # instead and nothing anywhere said "0.5.2 was never published". This judges the outcome, from
+        # the API, after everything above it passed - the only way a skipped step can be seen at all.
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          SIGNED='${{ steps.build.outputs.signed }}'
+          REL=no; TAG_EXISTS=no
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && REL=yes
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1 && TAG_EXISTS=yes
+          echo "this build: version=$VERSION publish=${PUBLISH:-false} signed=$SIGNED tag=$TAG tag_exists=$TAG_EXISTS release_exists=$REL"
+          if [ "$TAG_EXISTS" = yes ] && [ "$REL" = no ]; then
+            echo "FAIL: tag $TAG exists and no release carries it, so the tag promises a download that does not exist"
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ] && [ "$REL" = no ]; then
+            if [ "$SIGNED" != "release" ]; then
+              echo "FAIL: this build was dispatched with publish=true and its APK is signed '$SIGNED', so the publish step was excluded by its own condition and no release was made."
+              echo "      A $SIGNED-signed APK cannot install over a release-signed ORION, so this is the one skip that must never be quiet."
+              echo "      ORION's keystore belongs in the signing environment as ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS and ORION_KEY_PASSWORD."
+            else
+              echo "FAIL: publish=true, the APK was release-signed, and no release exists for $TAG - the publish step skipped or died without failing the job"
+            fi
+            exit 1
+          fi
+          if [ "${PUBLISH:-false}" = "true" ]; then
+            echo "PASS: publish was asked for, and $TAG is a release with its bytes verified"
+          else
+            echo "PASS: this build was not asked to publish, and it made no tag and no release"
+          fi
+
       - name: Upload the fit frames, so a layout verdict can be looked at and not only read
         # The gate's own artifact excludes every image, so a row that says the grid's last tile cannot
         # be brought into view arrives as text with no picture. On 2026-12-10 the same failure was read
