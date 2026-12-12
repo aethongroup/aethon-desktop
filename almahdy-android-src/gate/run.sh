@@ -2576,12 +2576,19 @@ sort -u /tmp/almahdy-cam-focus.txt | head -6 || true
 # Did the press reach the page, and what did it hit? Two candidates that one red row
 # could not tell apart on 48773937545: the tap landed somewhere else, or the page's
 # own handler did not open the chooser.
-if grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
+# Run 48971380223's first leg proved no tap reaches the WebView (its control tap was
+# could-not-measure) and these two rows still printed FAIL, which blames the app for an
+# input the box never delivered. When the control tap did not pass, they are not judged.
+if [ "${CTRL_TAP_OK:-0}" != "1" ]; then
+  row COULD-NOT-MEASURE "$(inp "page click log:refused")" "the control tap proved no tap reaches this WebView on this box, so the camera's tap and chooser are not judged in this run"
+elif grep -q "probe=click tag=" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "page click log:read")" "the tap reached the page: $(grep -o 'probe=click tag=.*' /tmp/almahdy-cam-log2.txt | tail -1)"
 else
   fail "the tap never reached the page: no click was logged after it"
 fi
-if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+if [ "${CTRL_TAP_OK:-0}" != "1" ]; then
+  :
+elif grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
   row PASS "$(inp "camera log:read")" "the camera input reached the wrapper with capture=true"
 else
   fail "the camera input never reached onShowFileChooser with capture enabled"
@@ -2630,9 +2637,14 @@ else
     fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
     CAM_RED=1
   fi
-  if ! grep -q "camera=result ok uri=" /tmp/almahdy-cam-log2.txt; then
-    fail "the camera app never handed a photo back to the wrapper"
-    CAM_RED=1
+  # The photo is not judged here. Run 48971380223's camera came back 72 s after the launch,
+  # past this 45 s window, and this row printed "never handed a photo back" while a later row
+  # in the same run printed "the photo came back through the file-chooser callback". The
+  # callback row judges the return; this one only notes what it had when it looked.
+  if grep -q "camera=result ok uri=" /tmp/almahdy-cam-log2.txt; then
+    echo "the photo was already back when the poll looked"
+  else
+    echo "NOTE: the photo had not come back within the poll window; the callback row below judges it after the full wait"
   fi
   # The file picker is also "not our app", so name the camera itself.
   if grep -q "camera=none installed\|camera=launch failed\|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
