@@ -133,6 +133,19 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # row is named for; the node count answers "did anything draw", which is the failure that signature was
 # there to catch (a blank page under a correct URL).
 route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+# A gesture written in one screen's pixels is a gesture that stops working the moment the panel
+# changes. 540,1400 was the centre of a 1080x1920 pixel_2; on the 720x1280 panel this workflow runs it
+# was already off the bottom of the screen and clamped to the edge, and on the 540x960 panel it is off
+# two edges. These read the size the guest actually has and express the same gesture as a fraction of
+# it, so a panel change is one variable and the gesture is not a second one.
+screen_size() { adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+swipe_frac() {  # <x%> <y1%> <y2%> <ms>
+  local size W H x y1 y2
+  size=$(screen_size); W=${size%x*}; H=${size#*x}
+  case "${W:-}" in ''|*[!0-9]*) echo "    no swipe: the guest did not report its size ($(screen_size))" >&2; return 1 ;; esac
+  x=$(( W * $1 / 100 )); y1=$(( H * $2 / 100 )); y2=$(( H * $3 / 100 ))
+  adb shell input swipe "$x" "$y1" "$x" "$y2" "${4:-300}" >/dev/null 2>&1 || true
+}
 nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
 # Android's own "isn't responding" dialog is not the app's page, and its "Close app" button is not a way
 # into it. On 10 Dec the audio row's card chooser tapped "Close app" as if it were a story card and killed
@@ -378,7 +391,7 @@ if [ -z "$AUDIO" ]; then
       echo "    look $look: no story card on the glass ($N text node(s)); scrolling down to the stories list (scroll $SCROLLS of $MAX_SCROLLS)"
       # A gentler swipe than a full page: the section heading has to come into view and stay there, and
       # a fling that carries the list past the heading leaves the row looking at cards it cannot anchor.
-      adb shell input swipe 540 1400 540 800 400 >/dev/null 2>&1 || true
+      swipe_frac 50 73 42 400
       sleep 3
     else
       echo "    look $look: no story card on the glass after $SCROLLS scroll(s) ($N text node(s) on the screen)"
@@ -950,7 +963,7 @@ core_close() {  # sets CLOSE_HOW; 0 when the app is gone, 1 when it could not be
   adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
   sleep 3
   dump_ui ev/recents.xml
-  adb shell input swipe 540 1100 540 200 300 >/dev/null 2>&1 || true
+  swipe_frac 50 57 10 300
   sleep 3
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   if [ -z "$pid" ]; then CLOSE_HOW="swiped out of recents; the process is gone"; return 0; fi
@@ -1036,6 +1049,16 @@ print("title=%r hash=%r heading=%r visible=%s" % (d.get("title",""), d.get("hash
   # control", which was a statement about the reader. The page is asked first and presses its own
   # control; the tree is the fallback and says when it is the one answering.
   local i
+  # The story screen's own rows, saved while the page is on it. The split row reads these instead of a
+  # screen dump: the reference is span.ayah-ref ("سُورَةُ البَقَرَةِ · ٢:٣٠") and the player bar draws its
+  # duration in the same shape, which is how 48969843009 read a home card's "Listen · 37:45" as verse
+  # 37:45. The page names each row's verse from its own index and says whether the row carries a tag.
+  local ss ssrc
+  ss=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" story-split 2>/dev/null); ssrc=$?
+  case $ss in
+    *'"rows"'*) printf '%s' "$ss" > "ev/core-$label-split.json"; echo "    the page named its verse rows: $(printf '%s' "$ss" | cut -c1-200)" ;;
+    *) echo "    the page could not name its verse rows (page-probe exit $ssrc: $(printf '%s' "$ss" | cut -c1-140))" ;;
+  esac
   if [ "$audio" = yes ]; then
     PL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); PLRC=$?
     case $PL in
@@ -1096,9 +1119,16 @@ echo "--- the split on the glass: does a story screen say which of its verses st
 # verse reference above it in the dump, and the story is identified from the package's own story data, so a
 # tag on a verse the package carries and a verse it does not carry without a tag are both red.
 SPLIT_PAGE_NM=0
-for d in ev/core-story-story.xml ev/core-audio-story.xml; do
+# The page's own rows first. A screen dump cannot tell a verse reference from the player bar's duration:
+# 48969843009 read a home card's "Listen · 37:45" as verse 37:45 and refused the screen as "not the
+# opening of any story". Where the page answered, its answer is the input; the dumps stay as the fallback
+# and the row names which one it read.
+SPLIT_INPUTS=""
+for j in ev/core-story-split.json ev/core-audio-split.json; do [ -s "$j" ] && SPLIT_INPUTS="$SPLIT_INPUTS $j"; done
+if [ -n "$SPLIT_INPUTS" ]; then echo "  read from the page's own rows:$SPLIT_INPUTS"; else SPLIT_INPUTS=" ev/core-story-story.xml ev/core-audio-story.xml"; echo "  the page named no rows, so the story dumps are the input:$SPLIT_INPUTS"; fi
+for d in $SPLIT_INPUTS; do
   if [ ! -s "$d" ]; then
-    echo "  $(basename "$d"): NOT MEASURED - the core loop never wrote this dump, so no story screen was read"
+    echo "  $(basename "$d"): NOT MEASURED - the core loop never wrote this screen, so no story screen was read"
     SPLIT_PAGE_NM=$((SPLIT_PAGE_NM + 1))
     continue
   fi
@@ -1166,8 +1196,8 @@ scroll_top() {
   # line says so with the code.
   pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "window.scrollTo(0,0), (window.scrollY||0)" 2>/dev/null); STRC=$?
   if [ "$STRC" != 0 ] || [ -z "$pj" ] || [ "${pj#*__error}" != "$pj" ]; then
-    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
-    adb shell input swipe 540 400 540 1600 200 >/dev/null 2>&1 || true
+    swipe_frac 50 21 83 200
+    swipe_frac 50 21 83 200
     echo "    scroll to top: by swipe - the page could not be asked (page-probe exit $STRC)"
   else
     echo "    scroll to top: by the page (scrollY now $(printf '%s' "$pj" | tr -d '"'))"

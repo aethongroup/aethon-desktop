@@ -222,7 +222,11 @@ OPEN_SURAH = r"""
   const sample = all.filter(e => txt(e)).slice(0, 10).map(e => ({ t: txt(e).slice(0, 30), r: route(e).slice(0, 40) }));
   const before = location.hash || '';
   const rules = [
-    ['a control whose route is a surah', all.find(e => /(^|\/)q(u)?\/\d+|surah|\/s\/\d+/.test(route(e)))],
+    // The NUR lane read this off the live build: each row is button.q-row with data-go="#/q/N", and the
+    // index draws its 114 rows about 67 ms after the tile is pressed - so the row is named by its class
+    // first, and the generic route rules stay as the fallback for a page that renames it.
+    ['a q-row button carrying a surah route', document.querySelector('button.q-row[data-go]')],
+    ['a control whose route is a surah', all.find(e => /(^|\/)q(u)?\/\d+|surah/.test(route(e)))],
     ['the first row whose text starts with a surah number', all.find(e => /^[0-9\u0660-\u0669]{1,3}[\s.\u060c\-\u2013]/.test(txt(e)) && txt(e).length > 2)],
     ['the first row named a surah', all.find(e => /سُورَة|سورة|Surah/i.test(txt(e)))],
     ['the first control after the index heading', all.filter(e => txt(e)).find(e => txt(e).length > 3 && !/^(القرآن|المصحف|بحث|Search)/.test(txt(e)))]
@@ -235,6 +239,50 @@ OPEN_SURAH = r"""
              hash_before: before, hash_after: location.hash || '' };
   }
   return { opened: false, why: 'no control on the index could be named as a surah row', visible: sample };
+})()
+"""
+
+# What a story screen draws, read from the elements rather than from a screen dump.
+#
+# The NUR lane read this off the live v238 build: each row is .ayah, its play button carries data-i, the
+# reference is span.ayah-ref ("سُورَةُ البَقَرَةِ · ٢:٣٠") and the stream tag is button.mini-tag.js-stream,
+# inserted straight after the play button. The player bar draws its own duration in the same "· mm:ss"
+# shape as a reference, which is how 48969843009 read 37:45 as verse 37:45 and refused the screen - and
+# the row it refused was the home page's own featured card, "Listen · 37:45".
+#
+# So the verse comes from the page's own index: window.MK_INDEX.stories[<the story in the hash>].scenes[]
+# .ayahs[] in row order, indexed by data-i. The reference text is kept as a fallback and the answer says
+# which one named the verse, so a row can never quietly pair a tag with the wrong verse.
+STORY_SPLIT = r"""
+(() => {
+  const vis = e => e.offsetParent !== null;
+  const toAscii = s => (s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
+  const rows = Array.from(document.querySelectorAll('.ayah')).filter(vis);
+  const id = ((location.hash || '').match(/#\/s\/([^\/?]+)/) || [])[1] || '';
+  let ayahs = null, storyName = '';
+  try {
+    const idx = (window.MK_INDEX && window.MK_INDEX.stories) || [];
+    const st = idx.find(s => String(s.id || s.slug || '') === id);
+    if (st) {
+      storyName = st.title || st.name || id;
+      ayahs = [];
+      (st.scenes || []).forEach(sc => (sc.ayahs || []).forEach(a => ayahs.push(a)));
+    }
+  } catch (e) { ayahs = null; }
+  const out = rows.map((el, n) => {
+    const play = el.querySelector('button.js-play');
+    const i = play && play.dataset && play.dataset.i != null ? parseInt(play.dataset.i, 10) : NaN;
+    const refEl = el.querySelector('span.ayah-ref');
+    const refText = refEl ? (refEl.innerText || '').trim() : '';
+    const m = toAscii(refText).match(/([0-9]{1,3})\s*:\s*([0-9]{1,3})/);
+    let k = m ? +m[1] : null, a = m ? +m[2] : null, by = m ? 'span.ayah-ref' : null;
+    if (ayahs && !isNaN(i) && ayahs[i] && ayahs[i].k) {
+      k = +ayahs[i].k; a = +ayahs[i].a; by = 'window.MK_INDEX';
+    }
+    const tag = !!el.querySelector('button.js-stream, .js-stream, button.mini-tag');
+    return { n: n, i: isNaN(i) ? null : i, k: k, a: a, by: by, tag: tag, ref: refText.slice(0, 40) };
+  });
+  return { rows: out, count: out.length, hash: location.hash || '', story: storyName };
 })()
 """
 
@@ -362,7 +410,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -370,7 +418,7 @@ def main():
         return COULD_NOT_ASK
     page = Page(ws)
     cmd = args[0]
-    if cmd in ("home", "open-story", "open-quran", "open-surah"):
+    if cmd in ("home", "open-story", "open-quran", "open-surah", "story-split"):
         line, cards = wait_for_paint()
         if not cards:
             print("COULD-NOT-ASK: the page never said it painted (no probe home-painted line with cards above zero within 90s), so asking it for a card would have produced an answer about a page that had not drawn yet")
@@ -382,6 +430,8 @@ def main():
         out = page.ev(OPEN_STORY)
     elif cmd == "open-quran":
         out = page.ev(OPEN_QURAN)
+    elif cmd == "story-split":
+        out = page.ev(STORY_SPLIT)
     elif cmd == "open-surah":
         out = page.ev(OPEN_SURAH)
     elif cmd == "read":

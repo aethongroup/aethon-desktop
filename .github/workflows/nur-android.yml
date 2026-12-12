@@ -909,7 +909,7 @@ jobs:
           # so guest RAM is not the budget that ran out. Tile count scales with pixels drawn: a 720x1280
           # panel at 280dpi is the same 411dp as pixel_2's 1080x1920 at 420dpi, so every layout row measures
           # the same layout while the compositor draws 2.25 times fewer pixels. One variable, this dispatch.
-          panel: '720x1280@280'
+          panel: '540x960@210'
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
