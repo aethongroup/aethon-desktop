@@ -31,3 +31,7 @@ had measured:
   its own fault - a crash, a native crash, an ANR, an initialization failure - is a FAIL, because filing a
   crash as "not measured" would hide the defect this gate exists to catch. The question is asked before
   each landscape size and on the way out through the EXIT trap, so a row written later cannot forget it.
+
+Under `set -e`, a verdict is captured with `out=$(cmd) || rc=$?`: `out=$(cmd)` alone ends the script when
+the command exits 3, before `$?` is read, so the check dies in exactly the case it exists for
+(`gate-common/gate-rules.md` rule 2).
