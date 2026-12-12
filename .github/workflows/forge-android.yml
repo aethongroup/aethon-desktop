@@ -469,7 +469,12 @@ jobs:
           test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
+          # --removals points at the expected list, which is where the guard's own message says a
+          # deliberate removal belongs. Without it the guard can only ever refuse: it has a place to
+          # read a decision from and was not being given it, so a permission the product decided to drop
+          # blocked every android cut (run 48923347835, POST_NOTIFICATIONS, recorded in that file).
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
+            --removals .github/android-permissions/forge.txt \
             --label "FORGE $VERSION" $ALLOW
 
       - name: Install, open and measure the running app
