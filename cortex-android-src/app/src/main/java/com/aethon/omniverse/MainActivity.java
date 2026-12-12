@@ -208,15 +208,15 @@ public class MainActivity extends Activity {
                 this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long requestId) {
-                        if (MainActivity.this.drawsAtPageReady >= 0
-                                && MainActivity.this.drawCount <= MainActivity.this.drawsAtPageReady) {
-                            /* The compositor answered about a state from before the page's paint. Not
-                               the reveal: the next real draw goes through onDraw and arrives there. */
-                            android.util.Log.i("CORTEX", "visual-state callback completed on a frame older than the page's paint; asking the compositor again");
-                            MainActivity.this.askAgain();
-                            return;
-                        }
-                        onWebDrawn("drawn");
+                        /* One rule decides this, and it is this one. The callback is posted after the
+                           page's paint signal, and it completes only for a frame the compositor
+                           committed after that post - so every completion is a presented frame newer
+                           than the paint. The draw counter is a second way of saying the same thing,
+                           and the CORTEX lane's counter is now logged here and decides nothing: two
+                           rules on one reveal is a build where the counter says presented and the
+                           callback says not yet, and the verdict depends on which line runs last. */
+                        android.util.Log.i("CORTEX", "the compositor presented a frame (draws=" + MainActivity.this.drawCount + ", at the page's paint=" + MainActivity.this.drawsAtPageReady + ")");
+                        onWebDrawn("presented");
                     }
                 });
             } catch (Throwable t) {
