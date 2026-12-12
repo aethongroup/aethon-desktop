@@ -479,7 +479,11 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
     }
     if (back == null) why = "back_translation_failed";
     else if (!senseKept(input, back)) {
-      if (shortLabel(input, out)) shortLabelBack = back;
+      /* A short label whose sense did not survive is refused like any other drift, and the candidate
+         travels in `candidate` rather than in `out`. Until 2026-12-12 this set a note and returned the
+         value anyway: a caller that reads `out` wrote a label nobody had proved, with this route's own
+         back-check standing over it as if it had. A label is the cell a person reads first. */
+      if (shortLabel(input, out)) { shortLabelBack = back; why = "short_label_drift"; }
       else why = "back_translation_drift";
     }
   }
@@ -503,21 +507,24 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
               const b2 = await instructRaw(env, modelId, instruction(target, source), cand, maxTokens);
               back2 = b2 == null ? null : cleanInstruct(b2);
             } catch (e) { back2 = null; }
-            ok = back2 != null && (senseKept(input, back2) || shortLabel(input, cand));
-            if (ok && back2 != null && !senseKept(input, back2)) shortLabelBack = back2;
+            ok = back2 != null && senseKept(input, back2);
+            if (back2 != null && !senseKept(input, back2) && shortLabel(input, cand)) shortLabelBack = back2;
           }
           if (ok) { out = cand; raw = cand; why = null; repaired = true; if (back2) back = back2; }
         }
       }
     } catch (e) {}
   }
+  /* What the model offered is kept when the answer is refused, so a person can read the label that was
+     rejected without asking the model again. It is never written by a caller that reads `out`. */
+  const candidate = why && out ? out : null;
   if (why) out = null;
   try {
-    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, repaired, short_label: shortLabelBack, rejected: why }), {
+    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, repaired, short_label: shortLabelBack, candidate, rejected: why }), {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
     }));
   } catch (e) {}
-  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, repaired: repaired || undefined, short_label: shortLabelBack || undefined, rejected: why || undefined };
+  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, repaired: repaired || undefined, short_label: shortLabelBack || undefined, candidate: candidate || undefined, rejected: why || undefined };
 }
 
 async function pool(items, limit, fn) {

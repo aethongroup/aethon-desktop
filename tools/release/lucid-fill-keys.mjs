@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import { resolveRoute } from './i18n_route.mjs';
+import { verdict } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -31,6 +32,10 @@ const ONLY = (opt('locales', '') || '').split(',').map(x => x.trim()).filter(Boo
 const CODE_MAP = Object.fromEntries((opt('code-map', '') || '').split(',').filter(Boolean)
   .map(pair => { const [from, to] = pair.split(':'); return [from.trim(), to.trim()]; }));
 const DRY = has('dry-run');
+/* Cells this run refused to write, with the reason. A held cell is not a failure of the run: it is the
+   run declining to put a value nobody read into a pack. It is listed so it goes back in the queue
+   instead of being rediscovered. */
+const HELD = [];
 const REPAIR = has('repair-names');
 /* A cell whose name cannot be restored is not left holding a translated product name: the English source
    is the honest value, and the rule is that a wrong string is worse than an English one. */
@@ -171,6 +176,11 @@ for (const f of files) {
   const got = new Map();
   for (const res of (j.results || [])) {
     const out = res && res.out ? String(res.out).trim() : '';
+    /* The route says out loud when it refused a cell or when it flagged a short label. Both are held:
+       a short label whose back-translation drifted is the cell a person reads first, and until
+       2026-12-12 this loop wrote it anyway because only `out` was read. */
+    if (res && res.rejected) { HELD.push({ code, key: String(res.in), value: out, state: 'refused', why: String(res.rejected) }); continue; }
+    if (res && res.short_label) { HELD.push({ code, key: String(res.in), value: out, state: 'short-label', why: 'the route flagged short_label' }); continue; }
     if (!out) continue;
     if (out === res.in) continue;
     const pat = SCRIPTS[code.split('-')[0]];
@@ -178,6 +188,32 @@ for (const f of files) {
     const lost = lostName(res.in, out);
     if (lost) { console.log('brand  ' + code.padEnd(6) + 'kept English: the reply dropped the name ' + JSON.stringify(lost)); continue; }
     got.set(res.in, out);
+  }
+  /* Proof before writing. An answer from the route is an answer, not evidence: every value is asked back
+     to English and compared with the key it answers, using the worker's own comparison, and a value that
+     does not come back carrying the source's sense is held rather than written. This tool had no prover
+     until 2026-12-12 and wrote 102 cells on the m2m route that nobody had proved; 13 of them said
+     something else entirely. A cell the comparison cannot decide (a short label, a string too long for a
+     back-check) is unproven, and unproven is held. */
+  if (got.size) {
+    const vals = [...got.values()];
+    const backs = new Map();
+    try {
+      const br = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
+        method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
+        body: JSON.stringify({ source: target, target: 'en', strings: vals }),
+      });
+      if (br.ok) for (const res of ((await br.json()).results || [])) backs.set(String(res.in), res);
+      else console.log('hold   ' + code + ': no back-translation (http ' + br.status + ')');
+    } catch (e) { console.log('hold   ' + code + ': no back-translation (' + String(e.message).slice(0, 40) + ')'); }
+    for (const [k, v] of [...got]) {
+      const b = backs.get(v);
+      const ver = verdict(k, code, { out: v }, b ? { out: b.out, rejected: b.rejected, message: b.message } : null);
+      if (ver.state === 'proven') continue;
+      got.delete(k);
+      HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (b && b.out) || null });
+    }
+    if (!got.size) { console.log('held   ' + code + ': ' + missing.length + ' cell(s) written by nobody - not one survived a back-translation'); continue; }
   }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
   if (REPAIR) {
@@ -199,3 +235,10 @@ for (const f of files) {
   console.log('ok   ' + code.padEnd(6) + got.size + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70));
 }
 console.log('filled ' + done + ' values across ' + calls + ' locale request(s)');
+if (HELD.length) {
+  const by = new Map();
+  for (const h of HELD) by.set(h.state, (by.get(h.state) || 0) + 1);
+  console.log('held ' + HELD.length + ' cell(s), not written: ' + [...by].map(([k, n]) => k + ' ' + n).join(', '));
+  const f = opt('held-file', '');
+  if (f) { fs.writeFileSync(f, JSON.stringify(HELD, null, 1)); console.log('held cells -> ' + f); }
+}
