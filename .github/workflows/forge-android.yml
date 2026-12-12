@@ -604,10 +604,21 @@ jobs:
           # versionCode derived from the version name and floored per package, read from the APK itself.
           python3 tools/check-versioncode.py --apk "$APK"
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
-          gh release create "$TAG" "$APK" "$APK.sha256" \
+          # Draft, then upload, then publish: a release must not exist while any of its assets is still
+          # being written. forge-mac-v1.0.39 was public 26 seconds before its dmgs finished uploading.
+          gh release create "$TAG" --draft \
             --title "FORGE Android $VERSION" \
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from payload $PAYLOAD_TAG (web asset sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+          gh release upload "$TAG" "$APK" "$APK.sha256"
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
+          GOT=$(gh release view "$TAG" --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of 2 expected"
+          if [ "$GOT" != "2" ]; then
+            echo "FAIL: $TAG has $GOT non-empty assets and 2 were expected, so it stays a draft."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false
+          echo "published $TAG with both assets written"
 
 
       - name: The download route serves the APK this run published

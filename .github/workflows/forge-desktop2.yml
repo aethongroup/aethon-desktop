@@ -534,7 +534,20 @@ jobs:
           test -n "$(ls out/*.exe 2>/dev/null)" || { echo "the release would have no Windows installer"; exit 1; }
           test -n "$(ls out/*.AppImage 2>/dev/null)" || { echo "the release would have no AppImage"; exit 1; }
           test -n "$(ls out/*.deb 2>/dev/null)" || { echo "the release would have no .deb"; exit 1; }
-          gh release create "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.18."
+          # Draft, then upload, then publish. forge-mac-v1.0.39 went public at 15:08:51Z and its dmgs
+          # finished writing at 15:09:17, so for 26 seconds a public release was still being written. A
+          # release must not exist while any of its assets is still being written.
+          gh release create "forge-desktop-v$VER" --draft --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.18."
+          gh release upload "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --clobber
+          WANT=$(ls out/* | wc -l | tr -d ' ')
+          GOT=$(gh release view "forge-desktop-v$VER" --repo ${{ github.repository }} --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of $WANT expected"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: forge-desktop-v$VER has $GOT non-empty assets and $WANT were expected, so it stays a draft."
+            exit 1
+          fi
+          gh release edit "forge-desktop-v$VER" --draft=false --repo ${{ github.repository }}
+          echo "published forge-desktop-v$VER with all $WANT assets written"
 
       - name: Ask the download feed to rebuild
         shell: bash

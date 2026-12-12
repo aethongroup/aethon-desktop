@@ -216,7 +216,12 @@ jobs:
           TAG="${FORGE_TAG:?the version was not resolved earlier in this run}"
           bash tools/release/release-exists.sh "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+            # Draft first: a published release exists for every reader the moment it is created, and the
+            # 1.0.39 cut proved what that costs - forge-mac-v1.0.39 was public at 15:08:51Z with zero
+            # assets, and its dmgs finished uploading at 15:09:16 and 15:09:17. Nothing re-wrote them
+            # afterwards and the bytes are final, but for 26 seconds a public release was still being
+            # written. A release must not exist while any of its assets is still being written.
+            gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
           fi
@@ -224,6 +229,17 @@ jobs:
           # publish different bytes under this tag is refused and told to cut a new version.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
+          # Nothing goes public until every asset is written and non-empty. The expected set is named, so a
+          # missing or zero-byte asset keeps the release a draft instead of publishing a hole.
+          WANT=$(ls work/dist/*.dmg | wc -l | tr -d ' '); WANT=$((WANT + 1))
+          GOT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.size > 0)] | length')
+          echo "assets written: $GOT of $WANT expected (dmgs plus the sha256 file)"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: $TAG has $GOT non-empty assets and $WANT were expected, so it stays a draft. A published release is not the place to finish an upload."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+          echo "published $TAG with all $WANT assets written"
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash
         env:
