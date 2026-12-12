@@ -92,7 +92,9 @@ jobs:
           set -euo pipefail
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
           # taken from a default that cannot know it. Nothing is built if this refuses.
-          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$WANTED"
+          # The guard asks whether the dispatch means the product's own number, and the store build is the one that
+          # carries it: the channel number is derived one patch above it, further down this step.
+          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$STORE_VN"
           # The product's number is one number, and it lives in the desktop tree. A dispatch that types a
           # different versionName is how 2.2.31, 2.2.24 and 2.2.16 existed at once: the counter that was
           # ahead was the hand-typed one. Refusing here means the Android build cannot disagree with the
@@ -108,6 +110,8 @@ jobs:
           # Written down in tools/release/RELEASE-NUMBERS.md. Do not re-derive it anywhere else.
           CHANNEL_VN=$(python3 -c 'import sys; a, b, c = sys.argv[1].split("."); print("%s.%s.%d" % (a, b, int(c) + 1))' "$PRODUCT_VN")
           [ -z "$GIVEN_FULL_VN" ] || { echo "FAIL: vn_full was given as '$GIVEN_FULL_VN', but the channel build's versionName is derived from the product's number: $PRODUCT_VN -> $CHANNEL_VN. Leave the input empty."; exit 1; }
+          # From here on the channel number is the derived one; nothing downstream reads a typed value.
+          WANTED="$CHANNEL_VN"
           [ "$STORE_VN" = "$PRODUCT_VN" ] || {
             echo "FAIL: this dispatch says the store versionName is $STORE_VN and IDENT's own number is $PRODUCT_VN (from $(jq -r '.ident.version_from' tools/release/products.json))."
             echo "      The store build carries the product's number: bump the tree, commit it, then release - a versionName cannot be walked back once it ships."
