@@ -8,6 +8,10 @@
 
   <!-- the engine listens on the hotspot interface and the page is loaded from 127.0.0.1 -->
   <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- the camera is used for one thing: reading the other device's code when that button is
+       pressed. It is asked for at that moment, never at start. -->
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <!-- ACCESS_NETWORK_STATE was declared and never used: nothing in the app asks the system about the
        network, it listens on its own sockets. A permission nobody uses is a promise to nobody. -->
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>

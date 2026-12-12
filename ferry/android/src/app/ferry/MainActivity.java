@@ -40,6 +40,7 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
 
     private static final int PICK_SHARE = 41;
+    private android.webkit.PermissionRequest pendingCamera;
     private static final int PICK_TREE = 42;
     private WebView web;
     /* the updater answers from a worker thread, so every message to the page goes through the
@@ -106,6 +107,32 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setBackgroundColor(getResources().getColor(R.color.ferry_bg));
+        /* The scan button is the only thing in FERRY that wants a camera, and the page asks for it
+         * only when that button is pressed. A WebView refuses getUserMedia unless the app answers
+         * this request itself, and the answer has to be a real grant with the app holding CAMERA -
+         * so this grants video capture and nothing else, asks for the runtime permission if it is
+         * missing, and denies anything else the page might ask for. */
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        boolean video = false;
+                        for (String r : request.getResources()) {
+                            if ("android.webkit.resource.VIDEO_CAPTURE".equals(r)) video = true;
+                        }
+                        if (!video) { try { request.deny(); } catch (Throwable t) {} return; }
+                        if (Build.VERSION.SDK_INT >= 23
+                                && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            pendingCamera = request;
+                            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 9);
+                            return;
+                        }
+                        try { request.grant(new String[]{"android.webkit.resource.VIDEO_CAPTURE"}); } catch (Throwable t) {}
+                    }
+                });
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -389,6 +416,22 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == 9) {
+            // the camera answer, passed on to the page's own request: the scan button waits on it
+            android.util.Log.i("FERRY", "camera answer: "
+                    + (results != null && results.length > 0 ? results[0] : -1));
+            if (pendingCamera != null) {
+                try {
+                    if (results != null && results.length > 0
+                            && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        pendingCamera.grant(new String[]{"android.webkit.resource.VIDEO_CAPTURE"});
+                    } else {
+                        pendingCamera.deny();
+                    }
+                } catch (Throwable t) {}
+                pendingCamera = null;
+            }
+        }
         if (code == 7) {
             android.util.Log.i("FERRY", "notification permission answer: "
                     + (results != null && results.length > 0 ? results[0] : -1));

@@ -969,3 +969,10 @@ html.theme-light .seg-btn.is-on { color: #032a24; }
 .tr-list { flex: 0 1 auto; }
 /* station's actions belong at the bottom of the screen, not under the second card */
 .dr-station .dr-acts { margin-top: auto; }
+
+/* the scanner: a full-screen sheet with the camera in it, closed by the button or the backdrop */
+.scan-ov { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 20px; }
+.scan-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
+.scan-box video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 18px; background: #000; }
+.scan-note { color: #eaf6f7; font-size: 13px; text-align: center; }
+.scan-close { background: rgba(255,255,255,.12); color: #eaf6f7; border-color: transparent; }

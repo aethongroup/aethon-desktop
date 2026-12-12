@@ -98,6 +98,78 @@
     var q = document.getElementById('btnQr'); if (q) q.click();
   }
 
+  /* The camera button, for real.
+   *
+   * The decoder is the platform's own - BarcodeDetector, which is native in Chrome and in Android's
+   * WebView - rather than a decoder written here and shipped: a hand-rolled one that misreads a code
+   * once is worse than none. Where the platform has no BarcodeDetector the button says so and does
+   * nothing, which is the honest thing for a control that cannot work, and where the camera is
+   * refused the same sentence appears with the reason.
+   *
+   * The camera is opened only when this is pressed, and the stream is stopped the moment the sheet
+   * closes: a scan is a deliberate act, not something the app does in the background. */
+  function canScan() {
+    try { return !!(window.BarcodeDetector && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+    catch (e) { return false; }
+  }
+
+  function scanQR() {
+    var A_ = A();
+    if (!canScan()) { if (A_.toast) A_.toast(T('noScanner')); return; }
+    var overlay = el('div', 'scan-ov');
+    var box = el('div', 'scan-box');
+    var video = document.createElement('video');
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    box.appendChild(video);
+    var note = el('div', 'scan-note', T('scanHint'));
+    box.appendChild(note);
+    var close = el('button', 'dr-btn dr-btn-ghost scan-close', T('cancel'));
+    close.type = 'button';
+    box.appendChild(close);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    var stream = null, stopped = false, detector = null;
+    function stop() {
+      stopped = true;
+      try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      try { overlay.parentNode && overlay.parentNode.removeChild(overlay); } catch (e) {}
+    }
+    close.addEventListener('click', stop);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) stop(); });
+
+    try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      return video.play();
+    }).then(function () {
+      function tick() {
+        if (stopped) return;
+        detector.detect(video).then(function (codes) {
+          if (stopped) return;
+          if (codes && codes.length) {
+            var text = (codes[0].rawValue || '').trim();
+            stop();
+            if (/^https?:\/\//i.test(text)) {
+              // a FERRY address is the other device's server: open it and the transfer list is there
+              if (A_.toast) A_.toast(text);
+              try { location.href = text; } catch (e) {}
+            } else if (A_.toast) {
+              A_.toast(T('notACode'));
+            }
+            return;
+          }
+          setTimeout(tick, 250);
+        }).catch(function () { if (!stopped) setTimeout(tick, 400); });
+      }
+      tick();
+    }).catch(function () {
+      note.textContent = T('noCamera');
+    });
+  }
+
   /* ---------------------------------------------------------------- radar */
   function renderRadar(host) {
     var it = live(), pct = pctOf(it), last = lastRow();
@@ -185,7 +257,9 @@
 
     var acts = el('div', 'dr-acts');
     acts.appendChild(primary(T('chooseFiles'), function () { press('btnFiles'); }));
-    acts.appendChild(secondary(T('showQr'), showCode));
+    // the sheet's second button here is the camera; where there is no decoder the button is the
+    // one that can actually do something, and it says which it is
+    acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
     wrap.appendChild(acts);
     host.appendChild(wrap);
 
@@ -256,7 +330,7 @@
 
     var acts = el('div', 'dr-acts dr-acts-stack');
     acts.appendChild(primary(T('startTransfer'), function () { press('btnFiles'); }));
-    acts.appendChild(secondary(T('showQr'), showCode));
+    acts.appendChild(canScan() ? secondary(T('scanTitle'), scanQR) : secondary(T('showMine'), showCode));
     wrap.appendChild(acts);
     host.appendChild(wrap);
   }
