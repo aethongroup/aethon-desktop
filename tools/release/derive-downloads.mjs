@@ -581,11 +581,31 @@ if (process.argv.includes('--self-test')) {
   // tree with no /latest rule stops, and says which read failed; a probe does not stop, because it
   // throws its generation away; a tree that wrote the family goes on.
   const stopCases = [
-    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'] }, true, 'anonymous 403'],
+    // Changed on 2026-12-12: an unreadable visibility is no longer a reason to refuse the table. The rows
+    // it affects say UNKNOWN and are written; every row that was measured is written as before. What
+    // still stops is the other empty-family state - every repo answered, and the answer was "not
+    // reachable without our token" - because that is a decision, not a failed read.
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'] }, false, null],
+    [{ writesServedTree: true, latestRules: 0, visibilityUnknown: ['aethongroup/aethon-desktop (anonymous 403, token 403)'], writesRouterTable: true }, true, 'router'],
     [{ writesServedTree: true, latestRules: 0, visibilityUnknown: [] }, true, 'every repo answered'],
     [{ writesServedTree: true, latestRules: 94, visibilityUnknown: [] }, false, null],
     [{ writesServedTree: false, latestRules: 0, visibilityUnknown: ['x (anonymous 403)'] }, false, null],
   ];
+  // The three states of one repo's visibility, driven directly: a fresh read, a cached answer standing in
+  // for a read that failed, and nothing at all. The last one is the state that must reach the row as
+  // UNKNOWN, so it is asserted here rather than inferred from the row writer.
+  const visAnswerCases = [
+    [{ known: true, public: true, how: 'anonymous' }, { public: false, at: 't' }, 'read', true],
+    [{ known: false, how: 'anonymous 403, token 403' }, { public: true, how: 'anonymous', at: '2026-12-12T07:00:00Z' }, 'cache', true],
+    [{ known: false, how: 'anonymous 403, token 403' }, undefined, 'unknown', false],
+    [{ known: false, how: 'network error boom' }, { at: 'no public field' }, 'unknown', false],
+  ];
+  for (const [fresh, cached, wantSource, wantPublic] of visAnswerCases) {
+    const got = visibilityAnswer(fresh, cached);
+    if (got.source !== wantSource || got.public !== wantPublic) {
+      failures.push(`visibilityAnswer(${JSON.stringify(fresh)}, ${JSON.stringify(cached)}) read as ${JSON.stringify(got)}, wanted source=${wantSource} public=${wantPublic}`);
+    }
+  }
   for (const [args, wantStop, needle] of stopCases) {
     const got = familyRefusal(args);
     const stops = got !== null;
@@ -623,7 +643,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a declared reason beats a row the resolver still finds, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
   process.exit(0);
 }
 
@@ -2189,6 +2209,78 @@ if (staleHeld.length) {
   console.log(`held markers dropped because the release contradicts them: ${staleHeld.length} (${named}) - the platform published into the release that still said it did not`);
 }
 
+const repoPublic = {};
+const visibilityUnknown = [];
+const visibilityUnknownRepos = new Set();
+const visibilityUnknownReason = {};
+// The read costs two API calls a repo, and this account's API budget is shared with every other gate that
+// reads it. On 2026-12-11 both reads answered 403 and the publisher stopped; over the 24 hours to
+// 2026-12-12T07:40Z, 65 of that day's downloads-page failures were this generator refusing to write a
+// table. So an answer is kept in the file the caller points VISIBILITY_CACHE at, and reused only when a
+// fresh read fails: a cached answer is still an answer, and it carries the time it was read so nobody has
+// to guess how old it is. A repo with neither a fresh nor a cached answer no longer takes the whole table
+// down with it - its rows say UNKNOWN and every row that was measured is written as before. The
+// assertion is unchanged: an UNKNOWN row still gets no /latest rule, and now it also cannot claim one.
+const VISIBILITY_CACHE = process.env.VISIBILITY_CACHE || '';
+function readVisibilityCache() {
+  if (!VISIBILITY_CACHE) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(VISIBILITY_CACHE, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+}
+function writeVisibilityCache(cache) {
+  if (!VISIBILITY_CACHE) return;
+  try {
+    mkdirSync(dirname(VISIBILITY_CACHE), { recursive: true });
+    writeFileSync(VISIBILITY_CACHE, JSON.stringify(cache, null, 1) + '\n');
+  } catch (e) {
+    console.log(`visibility: the cache at ${VISIBILITY_CACHE} could not be written (${String((e && e.message) || e).slice(0, 80)}); the answers this run read are still used`);
+  }
+}
+// The three states one repo can be in, decided here so the self-test drives the decision rather than the
+// read: a fresh answer, a cached answer standing in for a failed read, or nothing at all.
+export function visibilityAnswer(fresh, cached) {
+  if (fresh && fresh.known) return { public: fresh.public, how: fresh.how, source: 'read' };
+  if (cached && typeof cached.public === 'boolean') return { public: cached.public, how: `cached answer read at ${cached.at} (${cached.how})`, source: 'cache' };
+  return { public: false, how: fresh ? fresh.how : 'nothing', source: 'unknown' };
+}
+const visibilityCache = readVisibilityCache();
+let visibilityCacheDirty = false;
+for (const repo of repos) {
+  const fresh = await readVisibility(repo);
+  const answer = visibilityAnswer(fresh, visibilityCache[repo]);
+  repoPublic[repo] = answer.public;
+  if (answer.source === 'read') {
+    visibilityCache[repo] = { public: answer.public, how: answer.how, at: new Date().toISOString() };
+    visibilityCacheDirty = true;
+    if (!answer.public) console.log(`visibility: ${repo} is not reachable without our token (${answer.how}), so no /latest rule names it`);
+    else if (answer.how !== 'anonymous') console.log(`visibility: ${repo} is public (${answer.how})`);
+    continue;
+  }
+  if (answer.source === 'cache') {
+    console.log(`visibility: ${repo} could not be read (${fresh.how}); ${answer.how} says ${answer.public ? 'public' : 'not reachable without our token'}, so its rows are written on that answer`);
+    continue;
+  }
+  visibilityUnknown.push(`${repo} (${fresh.how})`);
+  visibilityUnknownRepos.add(repo);
+  visibilityUnknownReason[repo] = fresh.how;
+  console.log(`visibility: ${repo} could not be read (${fresh.how}) and no cached answer exists, so its rows say UNKNOWN and no /latest rule is written for it`);
+}
+if (visibilityCacheDirty) writeVisibilityCache(visibilityCache);
+const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
+console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
+// The row says it, not only the log. A consumer reading versions.json sees which rows rest on an
+// unreadable visibility answer, why, and that they claim nothing about the repo - rather than a table
+// that was never written, which told a reader nothing about any row.
+for (const product of Object.keys(all)) {
+  const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+  if (!visibilityUnknownRepos.has(repo)) continue;
+  for (const os of Object.keys(all[product].platforms || {})) {
+    all[product].platforms[os].visibility = 'unknown';
+    all[product].platforms[os].visibilityReason = `the visibility of ${repo} could not be read (${visibilityUnknownReason[repo]}) and no cached answer exists, so this row does not claim the repo is public`;
+  }
+}
 const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
 const duplicateBody = {
   generated,
@@ -2268,21 +2360,6 @@ export async function readVisibility(repo, ask = askGitHubVisibility) {
   return { known: false, public: false, how: `anonymous ${anon ? anon.status : 'nothing'}, token ${authed ? authed.status : 'nothing'}` };
 }
 
-const repoPublic = {};
-const visibilityUnknown = [];
-for (const repo of repos) {
-  const v = await readVisibility(repo);
-  repoPublic[repo] = v.public;
-  if (!v.known) {
-    visibilityUnknown.push(`${repo} (${v.how})`);
-    console.log(`visibility: ${repo} could not be read (${v.how}), so that is not an answer and no /latest rule is written for it`);
-    continue;
-  }
-  if (!v.public) console.log(`visibility: ${repo} is not reachable without our token (${v.how}), so no /latest rule names it`);
-  else if (v.how !== 'anonymous') console.log(`visibility: ${repo} is public (${v.how})`);
-}
-const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
-console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
 // The destination of a /latest rule, or null when this repo must not be named directly.
 const latestRuleTarget = (repo, r) => (repoPublic[repo] ? githubTarget(repo, r.tag, r.file) : null);
 // A static rule answers before the Worker does, so it carries the same binding: repo, tag, file. Two
@@ -2505,14 +2582,29 @@ const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
 // The decision itself, so the self-test can assert the stop rather than only the read: a run that
 // writes a tree somebody serves, with rows in the feed and no /latest rule in that tree, is a page
 // whose /latest routes are 404s. Returns the reason it must stop, or null when it may go on.
-export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown = [] }) {
+export function familyRefusal({ writesServedTree, latestRules, visibilityUnknown = [], writesRouterTable = false }) {
   if (!writesServedTree || latestRules > 0) return null;
-  return visibilityUnknown.length
-    ? `the visibility of ${visibilityUnknown.join(', ')} could not be read, and a failed read is not the same answer as private`
-    : 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
+  // A failed visibility read is no longer a reason to refuse the page's table. It used to be, and on
+  // 2026-12-11 both reads answered 403 and the publisher stopped with every row unwritten - which told a
+  // reader nothing about any of them. Now each affected row carries `visibility: "unknown"` and the
+  // reason, so the page is generated from the rows that were measured and no row claims a repo it could
+  // not check.
+  //
+  // The router's own table is the exception, and the reason is not symmetry. That file is the routes:
+  // its /latest lines are what the Worker answers, so a repo missing from it is a 404 for every app that
+  // asks, and a rule written for a repo nobody could read is either that 404 or a file the row had no
+  // right to name. A page can be written with rows marked UNKNOWN because the mirror's /latest splat
+  // redirects to the Worker, whose table is still the last good one; a router table cannot, because it
+  // has nothing behind it.
+  if (visibilityUnknown.length) {
+    return writesRouterTable
+      ? `the router's own /latest table would be empty: the visibility of ${visibilityUnknown.join(', ')} could not be read, and a rule for a repo nobody could read is a route that answers 404 or a file it should not name`
+      : null;
+  }
+  return 'every repo answered that it is not reachable without our token, so the family is empty by that answer: if that is not the intent, this page should not offer those products';
 }
 
-const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown });
+const refusal = familyRefusal({ writesServedTree: WRITES_SERVED_TREE, latestRules: latestInFeed.length, visibilityUnknown, writesRouterTable: Boolean(ASSETS_OUT) });
 if (refusal) {
   console.error('FAIL: this generation resolved rows for the feed but wrote no /latest rule, so the tree it would serve answers every /latest route, and every legacy route that redirects onto one, with a 404.');
   console.error('  ' + refusal);

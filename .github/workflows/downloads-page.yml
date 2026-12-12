@@ -164,10 +164,19 @@ jobs:
             echo "behind=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: The visibility answers an earlier run already read
+        if: steps.sweep.outputs.behind != 'false'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/visibility.json
+          key: visibility-${{ github.run_id }}
+          restore-keys: |
+            visibility-
       - name: Generate the feed without touching a single download link
         if: steps.sweep.outputs.behind != 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
@@ -284,11 +293,24 @@ jobs:
         # different asset must each stop the run rather than write a rule the two layers disagree about.
         run: node tools/release/derive-downloads.mjs --self-test
 
+      # The visibility read costs two API calls a repo and this account has no card behind it, so the
+      # budget is whatever GitHub gives it. A failed read is no longer a reason to refuse the table - the
+      # rows it affects say UNKNOWN - but an answer read an hour ago is still an answer, and this keeps the
+      # last one where the next run can find it. Rolling key: every run restores the newest saved cache and
+      # saves its own, so the file tracks the most recent successful read rather than a fixed day.
+      - name: The visibility answers an earlier run already read
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/visibility.json
+          key: visibility-${{ github.run_id }}
+          restore-keys: |
+            visibility-
       - name: Generate the page and the feeds from the release feed
         id: gen
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FEED_LINK_FAULT: ${{ inputs.link_fault }}
+          VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row
