@@ -823,7 +823,14 @@ jobs:
         shell: bash
         run: |
           set -e
-          N=$(ls ev/fit-*.png 2>/dev/null | wc -l || true)
+          # The frames the fit judgement is made from are the bare-*.png captures - one per viewport per theme,
+          # taken by the gate with bridges.py shot and read beside the fit JSON by contrast.py. The glob here was
+          # ev/fit-*.png, and the gate has never written a file by that name: the fit reading is fit-<size>-<theme>.json
+          # and the picture is bare-<size>-<theme>.png, so this step counted zero on every run that reached it,
+          # including the runs where five fit readings and their frames were on disk (48948169549: "comparing:
+          # ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json ev/fit-844x390.json ev/fit-800x360.json").
+          # A red nobody can clear is a red nobody reads.
+          N=$(ls ev/bare-*.png ev/fit-*.png 2>/dev/null | wc -l || true)
           echo "fit frames on disk: $N"
           if [ "$N" -eq 0 ]; then
             echo "FAIL: the layout proof produced no fit frames, so the rows it reported cannot be looked at."
