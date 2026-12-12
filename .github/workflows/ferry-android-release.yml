@@ -84,7 +84,8 @@ jobs:
           # takes its version from ferry/VERSION, which it also holds the page's stamp against. A workflow that
           # looked for app/build.gradle would fail on its first step for a reason that has nothing to do with the
           # product.
-          test -x ferry/android/build.sh || { echo "FAIL: no executable ferry/android/build.sh in this tree"; exit 1; }
+          # -f, not -x: the file's mode in git is not the question, and the build runs it through bash anyway.
+          test -f ferry/android/build.sh || { echo "FAIL: no ferry/android/build.sh in this tree"; exit 1; }
           test -s ferry/VERSION || { echo "FAIL: no ferry/VERSION, so the build cannot name what it is building"; exit 1; }
           echo "VERSION says $(cat ferry/VERSION)"
 
