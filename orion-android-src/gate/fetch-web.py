@@ -94,7 +94,22 @@ def fetch_bytes(name):
         return body
 
 
+# Documentation is not a payload file, and this is a rule rather than a tidy-up of one tree: every
+# product's site carries design notes next to its code, and shipping them into an artifact has now
+# cost two readings. On 12 December ORION 0.5.4's mac leg refused with "carries more than one build
+# stamp" because BUILD-NOTES.md explains the build stamp with a literal ellipsis as its value, and
+# the stamp reader - correctly - could not resolve the package to one stamp. A build note is not
+# something the app loads; it is something a person reads in the repository.
+DOC_SUFFIXES = ('.md', '.markdown', '.rst')
+
+
+def is_documentation(path):
+    return path.lower().endswith(DOC_SUFFIXES)
+
+
 def excluded(path):
+    if is_documentation(path):
+        return True
     return any(path == k or path.startswith(k) for k in EXCLUDE)
 
 
@@ -254,6 +269,11 @@ if bad:
     sys.exit(1)
 if EXCLUDE:
     print('left out on purpose: ' + ', '.join('%s (%s)' % (k, v) for k, v in EXCLUDE.items()))
+_docs = sorted(n for n in SERVED_FILES if is_documentation(n))
+if _docs:
+    print('left out on purpose: %d documentation file(s) - a build note is not a payload file, and one '
+          'of them cost a release when the stamp reader found its example value: %s'
+          % (len(_docs), ', '.join(_docs[:8])))
 
 # Every name the bundle now carries. The page-driven pass below uses this to tell "already packed"
 # from "the page wants something the manifest does not name".

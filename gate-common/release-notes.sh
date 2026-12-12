@@ -106,11 +106,28 @@ stamp_of() (
   fi
   # Same reason as sitehits: no match is "this file carries no build stamp", which the case below says in
   # words, and not a grep status deciding the sentence.
-  out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+  # Which file, not just which value. The byte scan below sees one archive and can only print values,
+  # so on 12 December ORION 0.5.4 refused with two stamps and no way to say where either came from -
+  # the answer was a documentation line in renderer/BUILD-NOTES.md, and finding it took unpacking the
+  # dmg by hand. The structured scan prints path<TAB>value; the byte scan stays for archives it cannot
+  # parse (the self-test's planted debs are not real asars). Neither decides anything: the case below
+  # still requires exactly one distinct value, and still refuses anything else.
+  pairs=''
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  if command -v node >/dev/null 2>&1 && [ -f "$here/../tools/release/asar-stamp.mjs" ]; then
+    pairs=$(node "$here/../tools/release/asar-stamp.mjs" "$asar" 2>/dev/null) || pairs=''
+  fi
+  if [ -n "$pairs" ]; then
+    out=$(printf '%s\n' "$pairs" | cut -f2 | sort -u)
+  else
+    out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+  fi
   case "$(printf '%s\n' "$out" | grep -c . || true)" in
     1) printf '%s\n' "$out" ;;
     0) echo "no build stamp inside $file's page" >&2; return 1 ;;
-    *) echo "$file carries more than one build stamp:" >&2; printf '%s\n' "$out" >&2; return 1 ;;
+    *) echo "$file carries more than one build stamp:" >&2
+       if [ -n "$pairs" ]; then printf '%s\n' "$pairs" | sed 's/\t/  in  /' >&2; else printf '%s\n' "$out" >&2; fi
+       return 1 ;;
   esac
 )
 
