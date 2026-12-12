@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Turn a gate's exit code into a step conclusion, once, for every deploy path.
+#
+# The contract every gate in this repo follows is 0 pass, 1 fail, 3 could not measure. GitHub's runner
+# knows only one thing: a non-zero exit is a red step. So a gate that honestly says "I could not see"
+# arrives at the runner as a failure and blames a deploy for the account's state. On 2026-12-12 that
+# red a CORTEX deploy whose bundle had shipped and whose assets had read back, because every Function
+# on the account was answering the site's HTML 404 - the gate said CANNOT MEASURE in as many words and
+# then exited 3, and the run went red anyway.
+#
+# This is the only place that translates, so four deploy paths cannot each get it wrong in their own way:
+#
+#   0  -> the step passes.
+#   1  -> the step fails.
+#   3  -> the step passes, and the sentence the gate itself printed becomes a warning annotation, so the
+#         log still says what could not be seen and why. Not a summary of it: the gate's own line.
+#   *  -> the step fails, with the code in the message. An exit code nobody planned for is a defect in
+#         the tooling, not a result, and it must never pass quietly through a helper that knows three
+#         numbers.
+#
+# Usage: tools/release/gate-exit.sh "<label>" <code> [<log file the gate wrote>]
+#   The log file is required for 3, because that is where the sentence lives.
+set -uo pipefail
+
+if [ "${1:-}" = "--self-test" ]; then
+  T=$(mktemp -d); F=0
+  ok()  { echo "PASS self-test: $*"; }
+  bad() { echo "SELF-TEST FAIL: $*"; F=$((F+1)); }
+  want() { # <wanted exit> <label> <must appear in output> -- args...
+    w=$1; l=$2; must=$3; shift 4
+    out=$(bash "$0" "$@" 2>&1); got=$?
+    if [ "$got" != "$w" ]; then bad "$l wanted exit $w, got $got"; return; fi
+    case "$out" in *"$must"*) ok "$l (exit $got)";; *) bad "$l exited $w but never printed '$must': $out";; esac
+  }
+  printf 'some gate chatter\nNOT VERIFIED: the bundle shipped and the endpoint did not answer as data\n' > "$T/nv.txt"
+  printf 'CANNOT MEASURE: the output file is gone, so nothing here knows what shipped\n' > "$T/cm.txt"
+  want 0 "a pass passes"                       "gate:"                     -- "a gate" 0
+  want 1 "a failure fails"                     "reported a failure"        -- "a gate" 1
+  want 0 "could-not-measure is green"          "::warning title="          -- "a gate" 3 "$T/nv.txt"
+  want 0 "and carries the gate's own sentence" "the bundle shipped and the endpoint did not answer as data" -- "a gate" 3 "$T/nv.txt"
+  want 0 "CANNOT MEASURE is carried too"       "the output file is gone"   -- "a gate" 3 "$T/cm.txt"
+  want 1 "3 with no log cannot carry a sentence" "needs the gate's log"    -- "a gate" 3
+  want 1 "an unplanned code fails loudly"      "exited 2"                  -- "a gate" 2 "$T/nv.txt"
+  want 1 "an empty label is refused"           "needs a label"             -- "" 0
+  rm -rf "$T"
+  if [ "$F" = "0" ]; then echo "selftest passed: 8 cases, none of them needing the network"; exit 0; fi
+  echo "SELF-TEST FAIL: $F case(s)"; exit 1
+fi
+
+LABEL=${1:-}; CODE=${2:-}; LOG=${3:-}
+[ -n "$LABEL" ] || { echo "FAIL: gate-exit.sh needs a label for the gate it is grading, so the annotation can say which one could not measure"; exit 1; }
+[ -n "$CODE" ]  || { echo "FAIL: gate-exit.sh needs the gate's exit code; with none there is nothing to translate and guessing would be the bug this exists to stop"; exit 1; }
+
+case "$CODE" in
+  0)
+    echo "gate: $LABEL passed"
+    exit 0 ;;
+  1)
+    echo "FAIL: $LABEL reported a failure (exit 1)"
+    exit 1 ;;
+  3)
+    if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
+      echo "FAIL: $LABEL exited 3 (could not measure) and gate-exit.sh needs the gate's log to carry its own sentence into the annotation; without it the green step would say nothing about what could not be seen. Pass the log path as the third argument."
+      exit 1
+    fi
+    SENT=$(grep -E '^(NOT VERIFIED|CANNOT MEASURE)' "$LOG" | tail -1)
+    [ -n "$SENT" ] || SENT=$(grep -v '^[[:space:]]*$' "$LOG" | tail -1)
+    [ -n "$SENT" ] || SENT="the gate exited 3 and wrote no line explaining what it could not measure"
+    ESC=$(printf '%s' "$SENT" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+    echo "::warning title=NOT VERIFIED - $LABEL::$ESC"
+    echo "NOT VERIFIED: $LABEL could not measure what it exists to measure (exit 3). This step is green because that is not a verdict on what it graded, and the line above is the gate's own account of what it could not see."
+    exit 0 ;;
+  *)
+    echo "FAIL: $LABEL exited $CODE, which is not 0 (pass), 1 (fail) or 3 (could not measure). An exit code nobody planned for is a defect in the tooling, not a result - grading it either way here would be a guess, so this fails with the code named."
+    exit 1 ;;
+esac

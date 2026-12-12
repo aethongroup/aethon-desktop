@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
-  || { echo "FAIL: this gate cannot measure anything without gh"; exit 3; }
+  || { echo "CANNOT MEASURE: this gate cannot measure anything without gh, and that is not a verdict on the deploy"; exit 3; }
 # Deploy PRISM's web build and publish the file the download router reads, in one command.
 #
 # Why this exists: prism/web answered 404 for a whole release cycle because publishing
@@ -45,7 +45,12 @@ deploy_step() {
   # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
   # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
   printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
-  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health
+  set +e
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health 2>&1 | tee /tmp/prism-readback.txt
+  RB=${PIPESTATUS[0]}
+  set -e
+  # 0/1/3 in, one step conclusion out, in one place for every deploy path.
+  bash tools/release/gate-exit.sh "PRISM's /api/health read-back" "$RB" /tmp/prism-readback.txt
 }
 
 # The two cases, run before anything is built: a wrangler that fails, and a deploy whose bundle shipped

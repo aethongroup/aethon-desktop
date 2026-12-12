@@ -294,8 +294,12 @@ jobs:
           # This project has no functions tree and no _worker.js - datum-policies reports uses_functions
           # false - so there is no API to ask and its own pages are the thing that must answer. The
           # verdict lives in deploy-readback.sh so the four deploy paths cannot drift apart.
+          set +e
           bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no \
-            --probe / --probe /prism/ --probe /lucid/ --probe /eon/
+            --probe / --probe /prism/ --probe /lucid/ --probe /eon/ 2>&1 | tee /tmp/readback-policies.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment's four static pages" "$RB" /tmp/readback-policies.txt
 
       - name: Read all four URLs back
         if: ${{ inputs.dry_run != 'true' }}
