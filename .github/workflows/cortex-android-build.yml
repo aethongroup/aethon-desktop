@@ -20,12 +20,12 @@ on:
       version:
         description: versionName the APK must carry
         required: true
-        default: '5.16.5'
+        default: '5.16.21'
         type: string
       version_code:
         description: versionCode the APK must carry (above the installed 50)
         required: true
-        default: '53'
+        default: '51621'
         type: string
       site:
         description: URL of the live site to package
