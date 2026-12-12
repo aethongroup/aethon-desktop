@@ -827,8 +827,9 @@ jobs:
   # the deploy order follows arrival order and the last deploy of a burst is the newest generation.
   deploy:
     needs: [decide, page]
-    # The second disjunct is the restore path and is false on every run that does not name one.
-    if: (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes' || inputs.restore_from_run != '') && inputs.skip_deploy != 'true'
+    # !cancelled() so a skipped page job does not skip this one by itself, and the restore disjunct is
+    # false on every run that does not name a run: a normal run takes the path it always took.
+    if: ${{ !cancelled() && inputs.skip_deploy != 'true' && (inputs.restore_from_run != '' || (needs.page.result == 'success' && needs.page.outputs.deployed == 'yes')) }}
     concurrency:
       group: edge-deploy
       cancel-in-progress: false

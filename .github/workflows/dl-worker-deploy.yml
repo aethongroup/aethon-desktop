@@ -256,6 +256,13 @@ jobs:
           fi
           printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
           echo "GH_TOKEN was set on the worker (the value is not printed anywhere); reading a route back"
+          # A 429 is not a verdict about the secret, and it is not a red this step may own. Measured
+          # 2026-12-12: the secret uploaded successfully, the read-back got the host's HTML throttle page
+          # five times, and the step said "the secret was set but the route that needs it never answered
+          # 200" - naming the secret when the secret was fine, and its red skipped steps 8 to 14, which
+          # were the only things that would have measured the deploy. So a throttle is COULD-NOT-MEASURE
+          # with a backoff, and the verification below still runs: it is what actually proves the deploy.
+          throttled=0
           for i in 1 2 3 4 5; do
             CODE=$(curl -s -o /tmp/proof.json -w '%{http_code}' "${{ vars.DL_WORKER_HOST }}/version/ident/android?refresh=1" || true)
             echo "  /version/ident/android?refresh=1 -> HTTP $CODE"
@@ -264,8 +271,18 @@ jobs:
               echo "PASS: a route that needs the worker's GitHub token answered, so the secret is in force"
               exit 0
             fi
+            if [ "$CODE" = "429" ]; then
+              throttled=$((throttled + 1))
+              echo "  the host is throttling this run (429); backing off rather than calling the secret unproven"
+              sleep $((10 * i))
+              continue
+            fi
             sleep 10
           done
+          if [ "$throttled" != "0" ]; then
+            echo "COULD-NOT-MEASURE: the secret was set, and the route that reads it could not be asked because the host answered 429 $throttled time(s). Whether the token is in force was not measured - the steps below read the routes and the bytes and are the proof of this deploy, so they run."
+            exit 0
+          fi
           echo "FAIL: the secret was set but the route that needs it never answered 200 - a set nobody read back is not a set"
           exit 1
 
