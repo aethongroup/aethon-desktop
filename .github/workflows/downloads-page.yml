@@ -786,6 +786,20 @@ jobs:
             exit 1
           fi
           grep -qi 'max-age=60' <<< "$CC" || echo "NOTE: /version/cortex carries '$CC', not max-age=60 - the Worker answers these in 60 seconds, and the two must not disagree about how old an answer may be"
+          # A browser checks CORS on the hop itself, not on the answer behind it, so a 302 with no
+          # allowance fails the fetch before any JSON is read. curl follows the hop and reads the
+          # Worker's own header, which is exactly why the missing one here survived a deploy on
+          # 2026-12-12 and was found from a browser on another origin instead. Read the 302's headers.
+          # The first read after a deploy is the previous deployment's headers, so this waits for the
+          # new one rather than judging it by the old one's answer - the same reason the loop above exists.
+          ACAO=""
+          for i in $(seq 1 12); do
+            ACAO=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^access-control-allow-origin:' || true)
+            grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" && break
+            echo "access-control-allow-origin not yet the new one ($i): $ACAO"; sleep 5
+          done
+          grep -qi 'access-control-allow-origin:[[:space:]]*\*' <<< "$ACAO" || { echo "FAIL: the mirror's /version redirect carries no access-control-allow-origin ('$ACAO'), so a browser on any other origin cannot read this route at all"; exit 1; }
+          echo "/version redirect carries the CORS allowance: $ACAO"
 
           # A product with no build has to answer a JSON body that says so. The body, not the status
           # code: /version/orion-sim/windows answered 404 with content-type application/json and an

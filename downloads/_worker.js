@@ -68,7 +68,12 @@ async function serveIsoPart(request, part) {
 /* A redirect that carries no lifetime is a redirect every client pays for again on the next check.
    The rules this replaced answered with `public, max-age=60`, and the deploy proof reads that header
    back - losing it in the move to a worker would have been a silent cost, not a visible break. */
-const REDIRECT_HEADERS = { 'cache-control': 'public, max-age=60' };
+/* A browser checks CORS on the redirect itself, not on the answer it points at: a 302 that carries no
+   allowance fails the fetch before the JSON at the other end is read. Measured 2026-12-12 from a page
+   on another origin - /version and /sha256 here both threw "Failed to fetch" while the Worker's own
+   /version answered 200 with `access-control-allow-origin: *`. curl followed the hop, read the final
+   header and called the route healthy, which is how this survived the deploy that added the redirect. */
+const REDIRECT_HEADERS = { 'cache-control': 'public, max-age=60', 'access-control-allow-origin': '*' };
 const passThrough = (path, url) => new Response(null, {
   status: 302, headers: { ...REDIRECT_HEADERS, location: WORKER + path + url.search },
 });

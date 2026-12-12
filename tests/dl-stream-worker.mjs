@@ -72,9 +72,13 @@ ok(r.status === 502, 'an asset that 404s is reported as unreadable, not passed o
 r = await call('/version/lucid/windows');
 ok(r.status === 302 && r.headers.get('location') === 'https://aethon-dl.aethongroup.workers.dev/version/lucid/windows', '/version still redirects to the Worker');
 ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the /version redirect carries a cache lifetime, or every check pays for it again');
+ok(r.headers.get('access-control-allow-origin') === '*', 'the /version redirect carries the CORS allowance the Worker answer carries, because a browser checks the hop and not the answer behind it');
 r = await call('/latest/orion/android');
 ok(r.status === 302 && r.headers.get('location').endsWith('/latest/orion/android'), '/latest still redirects to the Worker');
 ok(/max-age=[1-9]/.test(r.headers.get('cache-control') || ''), 'the /latest redirect carries a cache lifetime too');
+ok(r.headers.get('access-control-allow-origin') === '*', 'the /latest redirect carries the allowance too');
+r = await call('/sha256/lucid/windows');
+ok(r.status === 302 && r.headers.get('access-control-allow-origin') === '*', '/sha256 is a machine route as well, so its redirect carries the allowance');
 r = await call('/dl/lucid');
 ok(r.status === 302 && r.headers.get('location') === 'https://aethon-dl.aethongroup.workers.dev/version/lucid', '/dl/<product> answers the Worker rollup, not a static copy');
 r = await call('/dl/version/lucid/windows');
