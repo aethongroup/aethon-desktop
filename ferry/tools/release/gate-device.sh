@@ -20,6 +20,7 @@
 # non-zero on the checks that must hold.
 
 set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
 EV=${EV:-ev}
 APK=${APK:-$(ls ferry/android/FERRY-*.apk 2>/dev/null | head -1)}
 OLDAPK=${OLDAPK:-/tmp/old-ferry.apk}
@@ -208,6 +209,78 @@ sleep 1
 shot access-sheet-scrolled
 adb shell dumpsys window | grep -a mCurrentFocus > "$EV/sheet-focus.txt" 2>&1 || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- 3b. a folder, end to end
+# The folder button walks a tree the system granted, which is a path no browser test can reach and
+# no reading of the code can prove. The files are put on the device first, then the picker is
+# driven the way a person drives it: Downloads, the folder, Use this folder, Allow.
+say "the folder picker, end to end"
+adb shell mkdir -p /sdcard/Download/ferry-gate/sub >/dev/null 2>&1 || true
+head -c 4096 /dev/urandom > /tmp/fa.bin
+head -c 8192 /dev/urandom > /tmp/fb.bin
+head -c 2048 /dev/urandom > /tmp/fc.bin
+adb push /tmp/fa.bin /sdcard/Download/ferry-gate/a.bin >/dev/null 2>&1 || bad "could not put a.bin on the device"
+adb push /tmp/fb.bin /sdcard/Download/ferry-gate/b.bin >/dev/null 2>&1 || bad "could not put b.bin on the device"
+adb push /tmp/fc.bin /sdcard/Download/ferry-gate/sub/c.bin >/dev/null 2>&1 || bad "could not put sub/c.bin on the device"
+adb shell ls -R /sdcard/Download/ferry-gate > "$EV/folder-on-device.txt" 2>&1 || true
+cat "$EV/folder-on-device.txt"
+
+# tap_text <text> [tries] - the system picker is a normal app, so its buttons are in the tree
+tap_text() {
+  local want="$1" tries="${2:-12}" i line
+  for i in $(seq 1 "$tries"); do
+    adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui2.xml "$EV/ui-picker.xml" >/dev/null 2>&1 || true
+    line=$(python3 "$HERE/find-node.py" "$EV/ui-picker.xml" "$want")
+    if [ -n "$line" ]; then
+      set -- $line
+      echo "tapping '$want' at $1,$2"
+      adb shell input tap "$1" "$2"
+      sleep 2
+      return 0
+    fi
+    sleep 1
+  done
+  echo "no '$want' on screen"
+  return 1
+}
+
+# the folder button, from the frame taken above
+adb shell input tap 465 613
+sleep 4
+shot folder-picker-open
+if tap_text "downloads" 8; then
+  sleep 3
+  shot folder-picker-downloads
+  if tap_text "ferry-gate" 10; then
+    sleep 3
+    shot folder-picker-inside
+    tap_text "use this folder" 10 || true
+    sleep 3
+    shot folder-picker-confirm
+    tap_text "allow" 10 || true
+    sleep 8
+    shot folder-offered
+    PORT0=$(engine_port)
+    if [ -n "${PORT0:-}" ]; then
+      adb forward "tcp:$((PORT_TCP + 1))" "tcp:$PORT0" >/dev/null 2>&1 || true
+      curl -s -m 15 "http://127.0.0.1:$((PORT_TCP + 1))/api/share" > "$EV/folder-share.json" || true
+      echo "share now: $(head -c 500 "$EV/folder-share.json")"
+      grep -q "a.bin" "$EV/folder-share.json" && echo "the folder's files are offered" || bad "the folder's files are not in /api/share"
+      grep -q "c.bin" "$EV/folder-share.json" && echo "the nested file kept its place" || bad "the nested file is missing from the offer"
+    else
+      bad "no engine port for the folder check"
+    fi
+  else
+    bad "could not open the ferry-gate folder in the picker"
+  fi
+else
+  bad "could not reach Downloads in the picker"
+fi
+# the tab that lists what this device offers
+adb shell input tap 360 457
+sleep 2
+shot folder-from-device-tab
 
 # ---------------------------------------------------------------- 4. a real transfer
 say "a real transfer: $BIG_MB MiB from the other machine into the phone"
