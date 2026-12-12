@@ -111,6 +111,19 @@ jobs:
           # what FERRY does need: the hotspot's foreground service, and reading a picked file
           grep -q "android.permission.FOREGROUND_SERVICE" ev/manifest-permissions.txt || { echo "FAIL: no FOREGROUND_SERVICE"; exit 1; }
           grep -q "android.permission.READ_EXTERNAL_STORAGE" ev/manifest-permissions.txt || { echo "FAIL: no READ_EXTERNAL_STORAGE"; exit 1; }
+          # The version the APK carries is the ordered one, resolved through the same code path the
+          # build used. A hash here is the defect that made the update row unable to compare: the
+          # router would publish it, the row would read it, and neither side could say which build
+          # is newer. The page's own build stamp stays the hash; this is the version a person sees.
+          VN=$(node tools/release/resolve-version.mjs --product ferry --family ferry-android --file ferry/VERSION-ORDER | sed -n 's/^version=//p')
+          VC=$(node tools/release/resolve-version.mjs --product ferry --family ferry-android --file ferry/VERSION-ORDER | sed -n 's/^versionCode=//p')
+          GOTVN=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" ev/manifest-badging.txt | head -1)
+          GOTVC=$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" ev/manifest-badging.txt | head -1)
+          echo "the APK carries versionName=$GOTVN versionCode=$GOTVC; VERSION-ORDER says $VN ($VC)"
+          test -n "$GOTVN" || { echo "FAIL: the APK names no version"; exit 1; }
+          test "$GOTVN" = "$VN" || { echo "FAIL: the APK carries $GOTVN, VERSION-ORDER says $VN"; exit 1; }
+          test "$GOTVC" = "$VC" || { echo "FAIL: the APK carries versionCode $GOTVC, VERSION-ORDER derives $VC"; exit 1; }
+          printf '%s\n' "$GOTVN" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "FAIL: $GOTVN is not an ordered version, so no update check can compare it"; exit 1; }
           echo "PASS: the built manifest declares the foreground service and storage read, and nothing that acts while the app is closed"
 
       - name: Build the APK he installed on 2026-12-11 at 16:19, for the comparison frame
