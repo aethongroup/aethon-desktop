@@ -20,7 +20,18 @@ import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const has = (k) => args.includes('--' + k);
-const CELLS = JSON.parse(fs.readFileSync(opt('cells-file'), 'utf8'));
+const CELLS_FILE = opt('cells-file');
+if (!CELLS_FILE) {
+  /* Misused, not broken. A raw ERR_INVALID_ARG_TYPE stack reads as the second one and sends the reader
+     looking for a bug in a tool that only wanted an argument. */
+  console.error('usage: node tools/release/i18n_repair_unproven.mjs --cells-file cells.json [--write] [--json out.json]');
+  console.error('  cells.json is [{"locale":"az-AZ","key":"Could not check for updates.","value":"..."}]');
+  process.exit(2);
+}
+let CELLS;
+try { CELLS = JSON.parse(fs.readFileSync(CELLS_FILE, 'utf8')); }
+catch (e) { console.error(`FAIL [i18n_repair_unproven]: ${CELLS_FILE} could not be read as JSON: ${e.message}`); process.exit(2); }
+if (!Array.isArray(CELLS)) { console.error(`FAIL [i18n_repair_unproven]: ${CELLS_FILE} must hold a JSON array of cells`); process.exit(2); }
 const WRITE = has('write');
 const OUT = opt('json', '');
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';

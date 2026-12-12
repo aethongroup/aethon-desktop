@@ -18,6 +18,21 @@ import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+
+/* An unknown flag is refused rather than ignored. This tool read `--selftest` as a normal run and printed
+   a result table, which is the whole defect class of this lane in one line: a check that looks like it ran
+   and measured nothing. A person who believes they proved something is worse off than one who was told no.
+   There is no self-test in this tool; the comparison it uses is self-tested where it lives. */
+const KNOWN = new Set(['--from-commits', '--json', '--selftest']);
+for (const a of args) {
+  if (a.startsWith('--') && !KNOWN.has(a)) { console.error(`FAIL [i18n_prove_written]: unknown flag ${a}. Known: ${[...KNOWN].join(' ')}`); process.exit(2); }
+}
+if (args.includes('--selftest')) {
+  console.error('COULD NOT MEASURE [i18n_prove_written]: this tool has no self-test, so --selftest proved nothing.');
+  console.error('  The comparison it uses is self-tested by: node tools/release/i18n_roundtrip_prover.mjs --selftest');
+  console.error('  Refusing rather than running a read that would look like a proof.');
+  process.exit(3);
+}
 const COMMITS = (opt('from-commits', '') || '').split(',').map(s => s.trim()).filter(Boolean);
 const OUT = opt('json', '');
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
