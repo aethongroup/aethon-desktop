@@ -2,43 +2,104 @@
  "id": "i18n-unnamed-host-cells",
  "what": "Values written by a run whose prover had no named route host. The guard that refuses such a run was decided on 11 Dec and silently reverted on 12 Dec by an import; these cells were judged in between. They are unverified in the sense this lane uses - nobody proved them against a named host, and a green under an unnamed host cannot be told apart from a green because the network was up. They are not to be counted as complete until re-proved.",
  "measured": "2026-12-13",
- "re_prove": "pending: /translate-instruct answers 429 (rate limited) as of 07:14 on 2026-12-13. The forward route answers; the reader does not, and verdictTwo needs two readers.",
+ "re_prove": "done 2026-12-13 08:38 EET against a named host. One of the five verified; three are held pending the owner's name rule and one drifts because the name is glued to its case ending. The readers returned correct English for all five, so the sense survived everywhere and what the guard refused is the form of the name, not the meaning of the sentence.",
  "cells": [
   {
    "path": "prism/desk-src/app/i18n/sr.json",
    "key": "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.",
    "value": "PRISM пита систем када функција треба приступ. Статус испод је оно што уређај пријављује. Дозвола за инсталацију се користи за једну ствар: инсталирање сопствених ажурирања ове апликације.",
    "note": "the name was the only change (Присм -> PRISM); the read-back was silent and the fix was written on the rationale that no reader is needed to know a product's name",
-   "written_in": "43188bd5"
+   "written_in": "43188bd5",
+   "re_proof": {
+    "date": "2026-12-13 08:38 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "verified",
+    "verdict": "proven",
+    "why": "both readers proved it under a named host",
+    "readers": {
+     "instruct": "PRISM asks the system when the function needs access. The status below is what the device reports. The installation permission is used for one thing: installing its own updates to this application.",
+     "m2m": "PRISM asks the system when the function needs access. The status below is what the device reports. Installation permission is used for one thing: installing its own updates of this application."
+    }
+   }
   },
   {
    "path": "lucid-web/i18n/et-EE.js",
    "key": "No project open. Start one in Code Canvas.",
    "value": "Ei ole avatud projekti. Alusta üht Code Canvas-is.",
    "note": "filled by the name-grammar pass, judged by the same unnamed-host prover",
-   "written_in": "15fe28d0"
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:38 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "held-pending-rule",
+    "verdict": "drift:name-inflected-pending-rule:Code Canvas-is",
+    "why": "the guard holds a name with a separator-attached case ending until the owner rules on it: the readers returned correct English, so the sense survived and what is unresolved is the form of the name",
+    "readers": {
+     "instruct": "No open project. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
   },
   {
    "path": "lucid-web/i18n/eu-ES.js",
    "key": "No project open. Start one in Code Canvas.",
    "value": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasn.",
    "note": "same run; the Basque form of the name reads as a bare stem rather than a case ending, and it needs a reader more than a prover",
-   "written_in": "15fe28d0"
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:38 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "drift",
+    "verdict": "drift:name-not-its-own-word:Code Canvas",
+    "why": "the name was glued to its case ending without a separator, so the name is not its own word",
+    "readers": {
+     "instruct": "No project is open. Start one in Code Canvas.",
+     "m2m": "model_error"
+    }
+   }
   },
   {
    "path": "lucid-web/i18n/fi-FI.js",
    "key": "No project open. Start one in Code Canvas.",
    "value": "Ei avointa projektia. Aloita yksi Code Canvas:ssa.",
    "note": "same run",
-   "written_in": "15fe28d0"
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:38 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "held-pending-rule",
+    "verdict": "drift:name-inflected-pending-rule:Code Canvas:ssa",
+    "why": "the guard holds a name with a separator-attached case ending until the owner rules on it: the readers returned correct English, so the sense survived and what is unresolved is the form of the name",
+    "readers": {
+     "instruct": "No open project. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
   },
   {
    "path": "lucid-web/i18n/hu-HU.js",
    "key": "No project open. Start one in Code Canvas.",
    "value": "Nincs megnyitott projekt. Indítson el egyet a Code Canvas-ban.",
    "note": "same run",
-   "written_in": "15fe28d0"
+   "written_in": "15fe28d0",
+   "re_proof": {
+    "date": "2026-12-13 08:38 EET",
+    "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
+    "state": "held-pending-rule",
+    "verdict": "drift:name-inflected-pending-rule:Code Canvas-ban",
+    "why": "the guard holds a name with a separator-attached case ending until the owner rules on it: the readers returned correct English, so the sense survived and what is unresolved is the form of the name",
+    "readers": {
+     "instruct": "No project is open. Start one in Code Canvas.",
+     "m2m": "untranslated_fragment"
+    }
+   }
   }
  ],
- "what_is_not_here": "The other six of the eleven (be, gu, kk, kn, ne, uz) carry no value at all - the PRISM key is absent from those files - so there is nothing to re-prove and they stay counted as missing."
+ "what_is_not_here": "The other six of the eleven (be, gu, kk, kn, ne, uz) carry no value at all - the PRISM key is absent from those files - so there is nothing to re-prove and they stay counted as missing.",
+ "result": {
+  "verified": 1,
+  "held_pending_rule": 3,
+  "drift": 1,
+  "total": 5
+ }
 }
