@@ -219,6 +219,29 @@ jobs:
             : > /tmp/files.txt
           fi
 
+          # The step's own verdict line, verbatim, for the case where the check names no file. A gate that refuses
+          # without naming a path still says why it refused, in its own words, and that sentence is the whole value:
+          # "that is not a verdict on the app" cannot be reproduced by a summary of it. This is the gap the ORION
+          # lane hit on 2026-13-12 - a build failed, the receipt named the job, and the reason sat in a log that
+          # expires and that no lane could read without a browser.
+          #
+          # Copied, never summarised, and capped at ten lines: a receipt is a pointer with the reason attached, not
+          # a copy of the log. The grep takes the last marker on the line because a raw job log prefixes every line
+          # with an ISO timestamp, and the marker is what a reader needs to see first.
+          if [ "$LOGS_READ" -gt 0 ]; then
+            # Three filters, each for a way this quoted the wrong thing when it was first run against a real log:
+            # the ANSI colour a step's output carries, the echoed source of the step itself (a run prints the script
+            # before running it, so the first "FAIL:" in any log is the echo of an `echo`), and the ISO timestamp
+            # every line is prefixed with. What is left is what the check printed when it refused.
+            sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' /tmp/failed.log \
+              | grep -aE '(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)[: ]' \
+              | grep -av 'echo "' \
+              | sed -E 's/^.*(FAIL|COULD-NOT-RUN|CANNOT MEASURE|COULD NOT LOOK)/\1/' \
+              | awk '!seen[$0]++' | head -10 > /tmp/verdict.txt || true
+          else
+            : > /tmp/verdict.txt
+          fi
+
           # The tag's existing issues, read once, so each file's lookup is local and a run cannot race itself.
           # Listed, not searched: an issue created seconds ago is not in the search index yet, and the first version of
           # this used --search, so two runs a minute apart filed the same three receipts twice. A listing has no index to
@@ -291,6 +314,19 @@ jobs:
                   echo
                   echo "This check named no file, so this issue is keyed on the check. A check that names the file it"
                   echo "refuses gives its receipt an owner; that is the better shape and the one to move towards."
+                  echo
+                  echo "## What the step said"
+                  echo
+                  if [ -s /tmp/verdict.txt ]; then
+                    echo '```'
+                    cat /tmp/verdict.txt
+                    echo '```'
+                    echo
+                    echo "Copied from the failed job's log, not summarised: the sentence a gate writes when it refuses"
+                    echo "is the reason, and a paraphrase of it is a different sentence."
+                  else
+                    echo "The failed log carried no verdict line, so the reason is only in the run above."
+                  fi
                   echo
                   echo "It closes on the next green run of this gate."
                 } > /tmp/body.md
