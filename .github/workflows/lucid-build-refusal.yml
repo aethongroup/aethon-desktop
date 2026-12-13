@@ -76,21 +76,15 @@ jobs:
           echo "--- probe against the broken copy exited $RC"
           # The control: the same probe, same code, against a site where a provider answers. It must NOT
           # report PASS there, or the PASS above says nothing about the refusal path.
+          # Each exit code is read on the line after its own command. The first version of this block ran the
+          # second control between the first control's probe and its CRC=$?, so CRC captured an echo and the
+          # step failed with "the probe reported PASS against the live site" while the log right above it showed
+          # the live site failing both cases. Two controls, two codes, each read where it is produced.
           set +e
           node tools/release/build-refusal-probe.mjs --base https://lucid-aethon.pages.dev > /tmp/control.txt 2>&1
-          # The second control: the same copy under test, asked to prove a marker that is not its own. It must
-          # refuse to grade - exit 3 - or the marker check is decoration and the first control proves nothing.
-          set +e
+          CRC=$?
           node tools/release/build-refusal-probe.mjs --base "$SITE" --marker "not-this-run" > /tmp/marker-control.txt 2>&1
           MRC=$?
-          set -e
-          cat /tmp/marker-control.txt
-          if [ "$MRC" != 3 ]; then
-            echo "FAIL: with a marker that cannot match, the probe exited $MRC instead of 3 - it graded a surface it could not prove, so its PASS above means nothing"
-            exit 1
-          fi
-          echo "control: with a marker that cannot match the probe refuses to grade (exit 3), so a pass against the marked copy is that surface answering"
-          CRC=$?
           set -e
           cat /tmp/control.txt
           if [ "$CRC" = 0 ]; then
@@ -98,4 +92,10 @@ jobs:
             exit 1
           fi
           echo "control: against the live site the probe fails ($CRC), so a pass against the broken copy is the refusal path running"
+          cat /tmp/marker-control.txt
+          if [ "$MRC" != 3 ]; then
+            echo "FAIL: with a marker that cannot match, the probe exited $MRC instead of 3 - it graded a surface it could not prove, so its PASS above means nothing"
+            exit 1
+          fi
+          echo "control: with a marker that cannot match the probe refuses to grade (exit 3), so a pass against the marked copy is that surface answering"
           bash tools/release/gate-exit.sh "LUCID's build refusal" "$RC" /tmp/probe.txt
