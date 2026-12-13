@@ -111,6 +111,9 @@ jobs:
         shell: bash
         run: |
           set -e
+          # The runner image ships no ffmpeg, and the first version of this step died with exit 127 having
+          # measured nothing. Assert the binaries before doing real work, the way every other gate here does.
+          bash tools/ci/require-binaries.sh ffmpeg
           D=$(mktemp -d)
           F=""
           for i in $(seq 0 28); do F="${F}drawbox=x=$((i*14)):y=50:w=8:h=2:color=white:t=fill,"; done
