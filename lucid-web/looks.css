@@ -477,23 +477,28 @@ html[data-look="oneshift"] .welcome p{opacity:.72;max-width:34ch;margin-inline:a
 
 /* The prompts are chips, not rows: pills that wrap two per line, each with its small icon, centred.
    No chevron - a chip is a choice, not a row that navigates. */
-html[data-look="oneshift"] .welcome .suggest{display:flex !important;flex-wrap:wrap;justify-content:center;gap:8px;max-width:360px;margin-top:14px}
+/* Two per line, not "wrap wherever it fits": a flex wrap gave the longest label a line of its own, so the
+   sheet's 2+2+1 shape came out 1+2+2. A two-column grid makes every chip the same width and puts the odd
+   one in the first cell of its row, in both directions. */
+html[data-look="oneshift"] .welcome .suggest{display:grid !important;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:400px;margin-top:14px;justify-items:stretch}
 html[data-look="oneshift"] .welcome .suggest .sug{
   display:inline-flex !important;flex-direction:row !important;flex-wrap:nowrap !important;align-items:center;gap:7px;
-  width:auto !important;max-width:100%;
+  width:100% !important;max-width:100%;justify-content:center;min-width:0;
   border-radius:999px !important;
   border:1px solid var(--line2) !important;
   background:color-mix(in srgb,var(--panel) 55%,transparent) !important;
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   box-shadow:none !important;
-  padding:8px 13px !important;
-  font-size:12.5px;text-align:center;
+  padding:7px 9px !important;
+  font-size:11.5px;text-align:center;line-height:1.2;
 }
 html[data-look="oneshift"] .welcome .suggest .sug::after{display:none !important}
 html[data-look="oneshift"] .welcome .suggest .sug:hover{transform:none;border-color:color-mix(in srgb,var(--accent) 45%,var(--line2)) !important}
-html[data-look="oneshift"] .welcome .suggest .sug b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A chip that ends in an ellipsis is a chip that did not say what it was. Two columns at 390 leave ~170px a
+   chip, so the label wraps to a second line if it has to rather than being cut. */
+html[data-look="oneshift"] .welcome .suggest .sug b{font-weight:600;white-space:normal;overflow:visible;text-overflow:clip;min-width:0}
 html[data-look="oneshift"] .welcome .suggest .sug .s-ico{
-  display:inline-grid !important;place-items:center;width:16px;height:16px;flex:none;opacity:.7;
+  display:inline-grid !important;place-items:center;width:15px;height:15px;flex:none;opacity:.7;
   position:static !important;margin:0 2px 0 0;
   background:none !important;border:0 !important;box-shadow:none !important;
 }

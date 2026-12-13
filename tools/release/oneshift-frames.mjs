@@ -41,13 +41,19 @@ for (const theme of ['dark', 'light']) {
     /* The welcome pane scrolls itself; a capture has to start at its top or the sphere is photographed
        half above the fold, which is what the first three attempts did. */
     /* The app's update prompt is not part of the look and reads as a bug in a still: dismiss it. */
-    await ev("(() => { const ids = ['#otacard', '.otacard', '#updateBar', '#otaCard']; let n = 0; for (const s of ids) document.querySelectorAll(s).forEach(e => { e.remove(); n++; }); return n; })()");
+    /* The update prompt is not part of the look and reads as a bug in a still. It arrives asynchronously, so the
+       sweep runs here and again immediately before each shot: removing it once left a frame with a "Refresh"
+       bar across the bottom of the composer. */
+    const clearOta = "(() => { let n = 0; const ids = ['#otacard', '.otacard', '#updateBar', '#otaCard']; for (const s of ids) document.querySelectorAll(s).forEach(e => { e.remove(); n++; }); [...document.querySelectorAll('button')].forEach(b => { if (/^(Refresh|Update)$/.test((b.textContent || '').trim())) { const host = b.closest('section,aside,div[id],div[class*=ota],div[class*=update]'); if (host && host.parentNode) { host.remove(); n++; } } }); return n; })()";
+    await ev(clearOta);
     await sleep(700);
     await ev("(() => { const w = document.querySelector('.welcome'); if (w) w.scrollTop = 0; return true; })()");
     await sleep(120);
+    await ev(clearOta); await sleep(150);
     await shoot(`${theme}-${lang}-${orb.replace('px','')}-empty`);
     await ev(`(() => { const t = document.getElementById('input'); t.value = ${JSON.stringify(lang === 'ar' ? 'اشرح لي الذكاء الاصطناعي ببساطة' : 'Explain how a neural network learns')}; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     await sleep(500);
+    await ev(clearOta); await sleep(150);
     await shoot(`${theme}-${lang}-${orb.replace('px','')}-typed`);
   }
 }
