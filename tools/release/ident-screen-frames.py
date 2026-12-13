@@ -217,9 +217,12 @@ def add_template(query, name, outdir):
         tap(*box[0], settle=0.9)
         sh('adb shell input text "%s"' % query.replace(" ", "%s"))
         time.sleep(1.4)
-        # The IME is up; ESC closes it on this WebView without navigating back out of the app.
+        # The IME is up; ESC closes it on this WebView without navigating back out of the app. The list
+        # moves up when the keyboard goes away, so the dump that the tap is computed from is taken after
+        # the layout has settled - a tap computed from the keyboard-up layout landed on the card above
+        # the one it meant, and run 49146484986 added Webhook to Slack while asking for Lead router.
         sh("adb shell input keyevent 111", check=False)
-        time.sleep(0.8)
+        time.sleep(1.6)
         xml = dump()
     if not hits(xml, name):
         for _ in range(14):
@@ -239,6 +242,16 @@ def add_template(query, name, outdir):
     tap(*(below[0] if below else buttons[0]))
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
+    # The app says which template it added. Reading that back is the only way to know the tap landed on
+    # the card it meant, and a name that differs is a fact about this harness, not about the app.
+    added = None
+    for v in labels(xml):
+        if v.startswith("Added from the template library: "):
+            added = v.split(": ", 1)[1].strip()
+            break
+    if added and added != name:
+        fail("the tap meant %r and the app added %r, so the press landed on another card. That is this "
+             "harness, not the app: the list was read before it settled." % (name, added), outdir)
     # Read back what was actually added. On 2026-12-13 this step added "Webhook to Slack" while it
     # was asked for "Approval gate" - the tap landed on the neighbouring card - and the run only
     # found out three steps later, when a template that needs the server came back 'status: failed'.
