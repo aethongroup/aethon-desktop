@@ -78,6 +78,13 @@ jobs:
         run: python3 tools/ci/lint-gate-rules.py --self-test
       - name: Every lane README points at the shared list and carries no rule of its own
         run: python3 tools/ci/lint-gate-rules.py
+
+      - name: A workflow that runs a gate runs it through the adapter
+        # The contract is 0 pass, 1 fail, 3 could not measure, and the runner only knows non-zero. A gate
+        # that honestly says "I could not see" therefore arrives as a red step and blames whatever ran it -
+        # twice on 2026-12-13. The debt is declared in tools/ci/gates-without-adapter.txt and this fails any
+        # workflow that adds to it, or that leaves a line behind after paying it off.
+        run: python3 tools/ci/lint-gate-adapter.py
       - name: The publish script's page-sha rule still refuses what is not a sha256
         # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
         # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
