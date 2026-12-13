@@ -6,7 +6,7 @@ window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["it-IT"] = {
  "New chat": "Nuova chat",
  "All": "Tutti",
- "No chats yet. Start one.": "Ancora nessuna chat. Iniane una.",
+ "No chats yet. Start one.": "Ancora nessuna chat. Iniziane una.",
  "Offline: you can read your chats, but replies need internet.": "Offline: puoi leggere le tue chat, ma le risposte richiedono internet.",
  "Hi, I'm Lucid": "Ciao, sono LUCID",
  "Ask me anything: code, writing, analysis, translation. Or start here.": "Chiedimi qualsiasi cosa: codice, scrittura, analisi, traduzione. O inizia da qui.",
