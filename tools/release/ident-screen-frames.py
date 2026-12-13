@@ -200,22 +200,25 @@ def find_scroll(want, tries=8):
 
 
 def nav(name, outdir):
-    """Tap a nav button by its own text, or by its place in the row if the text is not exposed."""
+    """Tap a nav button by its own text. A tab that is not on the screen is a finding, not a coordinate.
+
+    This used to fall back to the button's place in a remembered row. On 2026-12-13 the console page
+    became the app's page, the app signed out renders eight tabs with no Settings, and the fallback
+    tapped the ninth place - Data - and saved the Data screen as settings.png. A guess dressed as a
+    measurement is worse than a refusal: it produces a frame that is labelled with something it is not.
+    """
     xml = dump()
     h = hits(xml, name)
     if h:
         USED[name] = "text"
         tap(*h[0])
         return dump()
-    tabs = ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit", "Data",
-            "Settings", "Sync", "Backup"]
-    if name not in tabs:
-        where = nearest_text(xml, (W // 2, int(H * 0.10)))
-        fail("no nav button called %r and it has no known position. What the nav area reads now: %r"
-             % (name, where), outdir)
-    USED[name] = "geometry"
-    tap(int(W * (tabs.index(name) + 0.5) / 10), int(H * 0.085))
-    return dump()
+    where = nearest_text(xml, (W // 2, int(H * 0.10)))
+    onscreen = [n for n in ("Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard",
+                            "Audit", "Data", "Settings", "Sync", "Backup") if hits(xml, n)]
+    fail("there is no %r tab on this screen, so nothing was tapped. The tabs that are here: %s. "
+         "Nearest text to where a tab row would be: %r"
+         % (name, ", ".join(onscreen) or "none", where), outdir)
 
 
 def add_template(query, name, outdir):
@@ -432,11 +435,18 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
     # the return trip starts from wherever the reload left the app, and it has to find Settings again
     # before the control it remembers can be tapped - run 49144035522 tapped the remembered point on a
     # screen that was no longer Settings and reported the language list as absent.
-    xml = nav(settings_label, outdir)
+    # The control is found where this build keeps it, not where the last build kept it. The old app
+    # offered the language in a Settings card; the console page keeps one in the header, on every screen,
+    # and has no Settings tab at all when signed out. So the screen is read first and the control is
+    # looked for where the person is; Settings is only visited when the control is not here and this
+    # build has such a tab.
+    xml = dump()
+    if not anchor and not hits(xml, current_label) and hits(xml, settings_label):
+        xml = nav(settings_label, outdir)
     if not xml:
-        sys.stderr.write("COULD NOT MEASURE: the Settings screen could not be read - uiautomator could not "
-                         "dump the window - so the language control was never looked for. That is this "
-                         "harness, not the app.\n")
+        sys.stderr.write("COULD NOT MEASURE: the screen could not be read - uiautomator could not dump the "
+                         "window - so the language control was never looked for. That is this harness, not "
+                         "the app.\n")
         raise SystemExit(3)
     if anchor:
         # The same control, at the same place. Once the app is in another language the control carries
@@ -547,9 +557,17 @@ def main():
     W, H = screen_size()
     print("screen %dx%d" % (W, H))
 
-    # 1. The app as it arrives, for the record.
+    # 1. The app as it arrives, for the record - the tabs this build actually renders. The console page
+    #    keeps Settings, Billing and Company login back until a person is signed in, so a signed-out run
+    #    photographs eight and says so by name rather than failing on the three it cannot reach.
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
+        if not hits(dump(), name):
+            print("not in this build signed out: %s (the tabs here are %s)"
+                  % (name, ", ".join(n for n in ["Workflows", "Templates", "Nodes", "Runs", "Approvals",
+                                                 "Dashboard", "Audit", "Data", "Settings", "Billing",
+                                                 "Company login"] if hits(dump(), n))))
+            continue
         nav(name, at_rest)
         capture(at_rest, name)
 

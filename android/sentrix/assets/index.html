@@ -1204,6 +1204,12 @@ window.sxUpdateBridge = function () {
   catch (e) { return null; }
 };
 if (window.sxUpdateBridge()) {
+  /* The answer the update check actually gives, in the log, so a device run can prove the bridge answers
+     with a version rather than only that the bridge exists. */
+  try {
+    var _c = window.sxUpdateBridge().check();
+    console.log('update-check answer: ' + _c);
+  } catch (e) { console.log('update-check failed: ' + (e && e.message)); }
   var _ota = document.createElement('script');
   _ota.src = 'ota.js';
   _ota.onerror = function () { window.sxOtaError = 'the update card did not load'; };
