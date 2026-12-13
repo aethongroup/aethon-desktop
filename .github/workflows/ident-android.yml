@@ -389,8 +389,21 @@ jobs:
           # The Worker answers first when it is up; the static feed is the fallback, because the
           # Worker daily allowance being spent must not read as "the route is broken".
           echo "GET $U/version/sentrix/android?refresh=1, falling back to https://datum-dl.pages.dev/version/sentrix/android"
-          curl -fsS "$U/version/sentrix/android?refresh=1" | tee apk/route.json \
-            || curl -fsS https://datum-dl.pages.dev/version/sentrix/android | tee apk/route.json
+          # A route that could not be read must never look like a route that is wrong. On 2026-12-13 this
+          # step exited 22 - curl's own code for an HTTP error - because the Worker's daily allowance was
+          # spent (429) and the static fallback answered 404, so the run ended red on a reading it never
+          # took. Both answers are named, and the exit is 3: could not measure.
+          rc1=0; rc2=0
+          set +e
+          curl -fsS "$U/version/sentrix/android?refresh=1" -o apk/route.json; rc1=$?
+          if [ "$rc1" != 0 ]; then
+            curl -fsS https://datum-dl.pages.dev/version/sentrix/android -o apk/route.json; rc2=$?
+          fi
+          set -e
+          if [ "$rc1" != 0 ] && [ "$rc2" != 0 ]; then
+            echo "COULD NOT MEASURE: the route could not be read from either host. $U answered curl exit $rc1 and https://datum-dl.pages.dev answered curl exit $rc2, so whether an existing install is offered the right build was not measured."
+            exit 3
+          fi
           echo
           python3 - <<'PY'
           import json, os, sys
