@@ -197,3 +197,7 @@ html[data-theme=dark]{--sg-dp-1:0 2px 4px rgba(0,0,0,.45);--sg-dp-2:0 1px 2px rg
  transform:translateY(1px)!important;box-shadow:var(--sg-dp-in)!important}
 button:disabled,button[aria-disabled=true]{box-shadow:none!important;transform:none!important}
 @media (prefers-reduced-motion:reduce){button:hover,button:active{transform:none!important}}
+
+/* ---------- placement: one height per row (no other change) ---------- */
+header#topbar #btnMore,header#topbar #btnRedo,header#topbar #btnUndo{height:40px!important}
+@media (min-width:481px){ #transportBtns #btnTpl,#transportBtns #btnLoop,#transportBtns #btnMark{height:39px!important} }
