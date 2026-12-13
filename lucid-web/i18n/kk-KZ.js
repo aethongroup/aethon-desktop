@@ -311,7 +311,7 @@ window.LUCIDTR["kk-KZ"] = {
  "Small offline games that run inside the app.": "Қолданба ішінде жұмыс істейтін шағын офлайн ойындар.",
  "The preview did not open. Try again.": "Алдын ала қарау ашылмады. Қайтадан байқап көріңіз.",
  "{n} chats": "{n} чат",
- "Attachments not ready": "Қосыمشалар дайын емес",
+ "Attachments not ready": "Қосымшалар дайын емес",
  "Audio saved ✓": "Аудио сақталды ✓",
  "Could not add the photo": "Фотосуретті қосу мүмкін емес",
  "Full backup exported ✓": "Толық сақтық көшірме экспортталды ✓",
