@@ -244,7 +244,6 @@ window.LUCIDTR["eu-ES"] = {
  "/undo — take the last change back": "/undo — azken aldaketa desegin",
  "/save — save to this device": "/save — gailu honetan gorde",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Beste edozer agindua da: fitxategi oso gisa itzultzen da, aldaketekin eta Desegin-ekin.",
- "No project open. Start one in Code Canvas.": "Ez dago proiekturik irekita. Hasi bat Kode-oihanean.",
  "lines": "lerro",
  "Name a file: /open index.html": "Izenda ezazu fitxategia: /open index.html",
  "cut here, the file is longer": "hemen moztuta, fitxategia luzeagoa da",
