@@ -315,9 +315,15 @@ jobs:
           TAG="${TAG:-ferry-android-v$VERSION}"
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' > "$GITHUB_WORKSPACE/release-id.txt"
-          test -s "$GITHUB_WORKSPACE/release-id.txt" || { echo "FAIL: $TAG has no release id, so its body cannot be updated"; exit 1; }
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$GITHUB_WORKSPACE/release-body.md"
+          # Resolved by listing, not by `gh release view "$TAG"`: the tag endpoint answers 404 for a DRAFT,
+          # and a draft is exactly what this job publishes onto before finalize makes it public. The first
+          # version of this step used the tag lookup for the read-back and reported "release not found"
+          # immediately after it had written the body to that same release (run 49122617419).
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,databaseId \
+            --jq "[.[] | select(.tagName == \"$TAG\")][0].databaseId" > "$GITHUB_WORKSPACE/release-id.txt"
+          REL_ID=$(cat "$GITHUB_WORKSPACE/release-id.txt")
+          test -n "$REL_ID" && [ "$REL_ID" != "null" ] || { echo "FAIL: no release carries the tag $TAG, so its body cannot be updated"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.body' > "$GITHUB_WORKSPACE/release-body.md"
           python3 - "$GITHUB_WORKSPACE/release-body.md" "$LINE" <<'PY'
           import sys
           path, line = sys.argv[1], sys.argv[2]
@@ -327,11 +333,11 @@ jobs:
           open(path, "w", encoding="utf-8").write("\n".join(kept + ["", line]) + "\n")
           print(f"release body: {len(kept)} line(s) kept, then the install line for this run")
           PY
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(cat "$GITHUB_WORKSPACE/release-id.txt")" \
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$REL_ID" \
             -f body="$(cat "$GITHUB_WORKSPACE/release-body.md")" > /dev/null
-          # Read it back from the API rather than trusting the write: a body that did not change looks
-          # exactly like one that did, and this is the line the release page is judged on.
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$GITHUB_WORKSPACE/release-body-after.md"
+          # Read it back by id rather than trusting the write: a body that did not change looks exactly like
+          # one that did, and this is the line the release page is judged on.
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.body' > "$GITHUB_WORKSPACE/release-body-after.md"
           grep -qF "installed: this publish installed these bytes" "$GITHUB_WORKSPACE/release-body-after.md" \
             || { echo "FAIL: $TAG's body does not carry the install line after the update"; exit 1; }
           echo "$TAG says where these bytes were installed: $RUN_URL"
