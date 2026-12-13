@@ -8,7 +8,7 @@
  *
  * Run: node tests/prism-update-check.mjs [main.js path]
  */
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, copyFileSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, copyFileSync, statSync, existsSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
@@ -57,8 +57,23 @@ const appDir = join(dir, 'app');
 mkdirSync(appDir, { recursive: true });
 for (const f of readdirSync(srcDir)) {
   const from = join(srcDir, f);
-  if (!/\.(m?js|json)$/.test(f) || !statSync(from).isFile()) continue;
+  /* .cjs was not in this pattern, so the copy silently left out the one shared module main.js requires
+   * as './updatelog.cjs' and the app failed to load in a directory the file had never reached. Measured
+   * 2026-12-13: PRISM 1.0.124's prepare step failed twice on it - once with the file missing from the
+   * tree, once with the file present and this copy still skipping it. The message blamed main.js. */
+  if (!/\.((c|m)?js|json)$/.test(f) || !statSync(from).isFile()) continue;
   copyFileSync(from, join(appDir, f));
+}
+/* And the copy has to be checked against what main.js asks for, because a copier that misses a file is
+ * invisible until the app cannot load: name the file here instead of letting require() blame the app. */
+const wanted = [...readFileSync(join(appDir, 'main.js'), 'utf8').matchAll(/require\(\s*['"](\.\/[^'"]+)['"]\s*\)/g)]
+  .map((m) => m[1].replace(/^\.\//, ''));
+/* Node's own resolution, and only the names this copier is supposed to satisfy: a nested path is not
+ * copied flat and is not what broke here. drive-auth resolves as drive-auth.js. */
+const resolvesIn = (f) => [f, `${f}.js`, `${f}.cjs`, `${f}.mjs`, `${f}.json`, join(f, 'index.js')].some((c) => existsSync(join(appDir, c)));
+const leftOut = wanted.filter((f) => !f.includes('/') && !resolvesIn(f));
+if (leftOut.length) {
+  fail(`the stub copy left out ${leftOut.length} file(s) main.js requires: ${leftOut.join(', ')}. That is a defect in this test's copier, not in main.js.`);
 }
 mkdirSync(join(dir, 'node_modules', 'electron'), { recursive: true });
 writeFileSync(join(dir, 'node_modules', 'electron', 'package.json'), '{"name":"electron","version":"0.0.0-stub","main":"index.js"}');
