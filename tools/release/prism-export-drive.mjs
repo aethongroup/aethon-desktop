@@ -170,7 +170,7 @@ if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
    to "Export ready 100%" and then found no file. The anchor is in the DOM as soon as the render finishes, so
    the bytes are fetched straight from it. */
 let got = null;
-for (let i = 0; i < 600; i++) {
+for (let i = 0; i < 240; i++) {
   const b64 = await evaluate(`(async () => {
     const toB64 = async (blob) => {
       const buf = new Uint8Array(await blob.arrayBuffer());
@@ -192,6 +192,23 @@ if (got) {
   writeFileSync(OUT, Buffer.from(got, 'base64'));
   const size = statSync(OUT).size;
   if (size > 0) finish(0, 'EXPORTED: ' + OUT + ' (' + size + ' bytes) from ' + URL_ + ', read from the file the app produced');
+}
+/* What the page looked like when four minutes produced no file: the dialog's own text, whether the seam is
+   there at all, and how many blob: anchors the document carries. A failure that names none of these leaves
+   the next reader to guess which of three different problems it was. */
+{
+  const diag = await evaluate(`(() => {
+    const d = document.getElementById('xmodal');
+    return JSON.stringify({
+      dialog: d ? (d.innerText || '').replace(/\n/g, ' | ').slice(0, 240) : '(no dialog element)',
+      seam: !!(window.__prismExport && window.__prismExport.blob),
+      seamSize: (window.__prismExport && window.__prismExport.blob && window.__prismExport.blob.size) || 0,
+      blobAnchors: document.querySelectorAll('a[href^="blob:"]').length,
+      hook: !!window.__prismBlobHook,
+      biggest: (window.__prismBlob && window.__prismBlob.size) || 0,
+    });
+  })()`);
+  finish(3, 'CANNOT MEASURE: no file could be read out of the page in four minutes. ' + diag);
 }
 
 /* Fallback: the browser's own download. The render is real work in the page, so the file is waited for rather
