@@ -119,11 +119,28 @@ jobs:
           #                           no rule at all.
           SPLAT=$(grep -cE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' /tmp/dl/_redirects || true)
           LATESTOWNRULES=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
-          DLRULES=$(grep -cE '^/dl/[a-z0-9-]+/[a-z-]+ https://' /tmp/dl/_redirects || true)
-          echo "rules derived from the release feed: latest splat $SPLAT, per-product /latest lines $LATESTOWNRULES, per-product /dl rules $DLRULES"
+          echo "rules derived from the release feed: latest splat $SPLAT, per-product /latest lines $LATESTOWNRULES"
           test "$SPLAT" -ge 1 || { echo "FAIL: the derived tree carries no /latest splat to the Worker, so this check has nothing to compare the site against"; exit 1; }
           test "$LATESTOWNRULES" -eq 0 || { echo "FAIL: $LATESTOWNRULES per-product /latest line(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
-          test "$DLRULES" -ge 40 || { echo "FAIL: only $DLRULES per-product /dl rule(s) name a release asset, and that is the shape a person's click uses"; exit 1; }
+          # The /dl shape is a list, not a count. Until 2026-12-13 this demanded at least forty per-product
+          # /dl rules. The shape decided that night holds exactly the paths in tools/release/held-dl-paths.mjs
+          # - the links a person was actually given - and every other /dl path falls through to the catch-all,
+          # which costs one Function invocation per click. A floor would let the family grow back to 39
+          # silently, so what this asserts instead is the list itself: every held path is a rule naming a
+          # release asset, and a /dl rule that is not in the list is a failure that names the path.
+          node tools/release/held-dl-paths.mjs > /tmp/held-dl.txt
+          test -s /tmp/held-dl.txt || { echo "FAIL: tools/release/held-dl-paths.mjs printed no held paths, so this check has nothing to compare the table against"; exit 1; }
+          HELD=$(wc -l < /tmp/held-dl.txt)
+          DLRULES=$(grep -cE '^/dl/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+ https://' /tmp/dl/_redirects || true)
+          echo "held /dl paths $HELD, /dl rules naming a release asset $DLRULES"
+          MISSING=""
+          while read -r held; do
+            grep -qE "^/dl/${held} https://" /tmp/dl/_redirects || MISSING="$MISSING $held"
+          done < /tmp/held-dl.txt
+          test -z "$MISSING" || { echo "FAIL: held /dl path(s) with no rule naming a release asset:$MISSING - a person was given those links and a click on one must not go to the Worker"; exit 1; }
+          grep -E '^/dl/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+ ' /tmp/dl/_redirects | awk '{print $1}' | sed 's|^/dl/||' | sort > /tmp/dl-rules-now.txt || true
+          EXTRA=$(comm -13 <(sort /tmp/held-dl.txt) /tmp/dl-rules-now.txt | tr '\n' ' ')
+          test -z "$EXTRA" || { echo "FAIL: /dl rule(s) in the table that are not in the held list:$EXTRA- add the path to tools/release/held-dl-paths.mjs deliberately, naming the person who was given the link, or take the rule out"; exit 1; }
 
       - name: Every route answers the redirect it is supposed to
         run: |

@@ -53,6 +53,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
+import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -111,9 +112,10 @@ const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
    catch-all, so a click on one never touches the Worker and cannot die with the allowance. Everything
    else under /dl is answered by the catch-all below, which costs one Function invocation per click and
    only for links nobody in the record was ever given. */
-const HELD_DL_PATHS = new Set([
-  'alhayat/android', 'cortex/android', 'lucid/android', 'orion/android', 'orion/windows', 'stash/android',
-]);
+/* One list, in one file, with the reason it is this short written beside it: tools/release/held-dl-paths.mjs.
+   The generator holds a rule for each path in it, the route watch fails on a /dl rule that is not in it,
+   and adding a path means editing that file and reading its comment. */
+const HELD_DL_PATHS = new Set(HELD_DL_LIST);
 
 const EMIT_LEGACY_ALIASES = false;
 const EMIT_ROLLUPS = false;
@@ -3799,15 +3801,19 @@ lines.push('/dl/versions.json /versions.json 302');
    so a held path is answered by its own rule and never by the Worker. What it costs: one Function
    invocation per click, for links only. */
 /* The ORION ISO is not a product build: it is one release with two parts, each under the 2 GiB a
-   release asset may be, and both links were handed to people. Held static for the same reason as the
-   six above, and written here - before the catch-all - so a click on either never reaches the Worker
-   and works when the allowance is spent. The cost, stated where it is paid: a rule cannot stream, so
-   for these two the address bar and the download manager name github.com. The Worker's own
-   /dl/orion-iso route streamed them from behind our own name; that is the trade being made. */
-for (const [isoPath, isoUrl] of [
-  ['orion-iso/part-1', 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001'],
-  ['orion-iso/part-2', 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002'],
-]) lines.push(`/dl/${isoPath} ${isoUrl} 302`);
+   release asset may be. Both paths are in the held list for the same reason as the six above, and they
+   are written here - before the catch-all - so a click on either never reaches the Worker. The cost,
+   stated where it is paid: a rule cannot stream, so for these two the address bar and the download
+   manager name github.com. The Worker's own /dl/orion-iso route streamed them from behind our own
+   name; that is the trade being made. Only the URLs live here; whether a path is held lives in the one
+   list. */
+const ISO_ASSETS = {
+  'orion-iso/part-1': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001',
+  'orion-iso/part-2': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002',
+};
+for (const [isoPath, isoUrl] of Object.entries(ISO_ASSETS)) {
+  if (HELD_DL_PATHS.has(isoPath)) lines.push(`/dl/${isoPath} ${isoUrl} 302`);
+}
 lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
