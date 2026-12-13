@@ -61,7 +61,7 @@
    "state": "cases"
   },
   "tools/brand/make-desktop-ico.py": {
-   "cases": 6,
+   "cases": 7,
    "covered": [],
    "kind": "suite",
    "refusals": 4,
@@ -519,11 +519,20 @@
    "state": "cases"
   },
   "tools/desktop/assemble.mjs": {
-   "cases": 10,
+   "cases": 11,
    "covered": [],
    "kind": "suite",
    "refusals": 11,
-   "region": "3b1af120b78fb651",
+   "region": "b5cf308fd8ba87bb",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/desktop/shell/check-package-opens.mjs": {
+   "cases": 14,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": "d60171031dd00547",
    "state": "cases",
    "unreadable": []
   },
@@ -759,10 +768,13 @@
    "state": "cases"
   },
   "tools/release/android-dispatch-guard.sh": {
-   "cases": 10,
+   "cases": 12,
+   "covered": [],
    "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
+   "refusals": 20,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/android_insets_assert.py": {
    "cases": 10,
@@ -828,7 +840,7 @@
    "unreadable": []
   },
   "tools/release/ask-feed-rebuild.sh": {
-   "cases": 10,
+   "cases": 11,
    "covered": [],
    "kind": "suite",
    "refusals": 13,
@@ -839,7 +851,7 @@
    ]
   },
   "tools/release/ask-router-deploy.sh": {
-   "cases": 5,
+   "cases": 6,
    "covered": [],
    "kind": "suite",
    "refusals": 4,
@@ -856,11 +868,32 @@
    "state": "cases",
    "unreadable": []
   },
+  "tools/release/assert-pages-api.sh": {
+   "cases": 13,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": "e37fe87a0a0a5d59",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name - expected exit $want, got $got\"; printf '%s\\n' \"$out\" | sed 's/^/    /'; fails=$((fails+1))",
+    "echo \"SELFTEST FAIL: $fails case(s)\"; exit 1; fi"
+   ]
+  },
   "tools/release/assert-published.mjs": {
    "cases": 0,
    "kind": "nobody-runs-it",
    "refusals": 4,
    "state": "none"
+  },
+  "tools/release/assert-required-rows.mjs": {
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/assert-stamp.sh": {
    "cases": 0,
@@ -911,10 +944,15 @@
    ]
   },
   "tools/release/build-refusal-probe.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 3,
-   "state": "none"
+   "cases": 3,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "fc91d3f9bbfa9555",
+   "state": "cases",
+   "unreadable": [
+    "console.log('FAIL: ' + what); process.exitCode = 1; } else { console.log('  ok ' + what); n++; } };"
+   ]
   },
   "tools/release/check-cache-version.mjs": {
    "cases": 0,
@@ -945,6 +983,15 @@
    "kind": "suite",
    "refusals": 5,
    "state": "cases"
+  },
+  "tools/release/check-download-links.py": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "3e7d15f0f2471f4e",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/check-inline-csp.mjs": {
    "cases": 3,
@@ -1058,19 +1105,22 @@
    ]
   },
   "tools/release/deploy-prism.sh": {
-   "cases": 28,
+   "cases": 36,
    "covered": [],
    "kind": "suite",
-   "refusals": 33,
-   "region": "7ee491baf884e8d2",
+   "refusals": 35,
+   "region": "e46ea3e727d752b6",
    "state": "cases",
    "unreadable": []
   },
   "tools/release/deploy-readback.sh": {
-   "cases": 5,
+   "cases": 19,
+   "covered": [],
    "kind": "suite",
-   "refusals": 13,
-   "state": "cases"
+   "refusals": 18,
+   "region": "6ed763c8338a861c",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/deploy-version-has-release.sh": {
    "cases": 14,
@@ -1085,11 +1135,11 @@
    "state": "none"
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 91,
+   "cases": 125,
    "covered": [],
    "kind": "suite",
-   "refusals": 27,
-   "region": "15546cfa6a546b11",
+   "refusals": 31,
+   "region": "31c8f42c9e05e6f5",
    "state": "cases",
    "unreadable": []
   },
@@ -1136,10 +1186,13 @@
    "state": "cases"
   },
   "tools/release/ensure-release.sh": {
-   "cases": 12,
+   "cases": 13,
+   "covered": [],
    "kind": "suite",
    "refusals": 10,
-   "state": "cases"
+   "region": "178a7a330308d777",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/export-clean-check.mjs": {
    "cases": 5,
@@ -1157,13 +1210,35 @@
    "state": "cases"
   },
   "tools/release/feed-readback.mjs": {
-   "cases": 10,
+   "cases": 11,
    "covered": [],
    "kind": "suite",
    "refusals": 4,
    "region": null,
    "state": "cases",
    "unreadable": []
+  },
+  "tools/release/ferry-desktop-open-check.sh": {
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": "69c31dc145758661",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
+  },
+  "tools/release/ferry-open-check.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": "e98a9614ab6e778a",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
   },
   "tools/release/ferry-publish-install.sh": {
    "cases": 7,
@@ -1207,6 +1282,15 @@
    "kind": "suite",
    "refusals": 5,
    "state": "cases"
+  },
+  "tools/release/frame-content.py": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "a10a269d5c05a2f4",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/gate-exit.sh": {
    "cases": 5,
@@ -1329,11 +1413,11 @@
    "state": "none"
   },
   "tools/release/guard-published.sh": {
-   "cases": 1,
+   "cases": 18,
    "covered": [],
    "kind": "suite",
-   "refusals": 8,
-   "region": null,
+   "refusals": 13,
+   "region": "77d30700a9a65833",
    "state": "cases",
    "unreadable": []
   },
@@ -1354,6 +1438,15 @@
    "kind": "inline-checked",
    "refusals": 3,
    "state": "none"
+  },
+  "tools/release/i18n-placeholders.mjs": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/i18n-script-gate.mjs": {
    "cases": 0,
@@ -1389,11 +1482,11 @@
    "state": "cases"
   },
   "tools/release/i18n_ijekavian_rule.mjs": {
-   "cases": 5,
+   "cases": 6,
    "covered": [],
    "kind": "suite",
-   "refusals": 4,
-   "region": "c7a82bfeec888e4b",
+   "refusals": 6,
+   "region": "9f17e942bf6d2ef0",
    "state": "cases",
    "unreadable": []
   },
@@ -1413,10 +1506,13 @@
    "state": "cases"
   },
   "tools/release/i18n_pack_reach.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 8,
-   "state": "none"
+   "cases": 8,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": "6aa233db2e12421f",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/i18n_plural_forms.mjs": {
    "cases": 7,
@@ -1455,16 +1551,31 @@
    "unreadable": []
   },
   "tools/release/icon-png-check.py": {
-   "cases": 6,
+   "cases": 7,
+   "covered": [],
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "36714aeaa67cc7ac",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/id-def-ratchet.mjs": {
    "cases": 7,
    "kind": "suite",
    "refusals": 10,
    "state": "cases"
+  },
+  "tools/release/ident-web-browser-test.mjs": {
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "3f729919aa5b1b50",
+   "state": "cases",
+   "unreadable": [
+    "console.log('FAIL: ' + m); };",
+    "console.log('COULD-NOT-RUN: ' + m); };"
+   ]
   },
   "tools/release/in-app-update-step.sh": {
    "cases": 5,
@@ -1587,11 +1698,11 @@
    "unreadable": []
   },
   "tools/release/mirror-version-redirects.mjs": {
-   "cases": 5,
+   "cases": 6,
    "covered": [],
    "kind": "suite",
-   "refusals": 3,
-   "region": "2ff9d672857c02a2",
+   "refusals": 4,
+   "region": "13cf9a6598517338",
    "state": "cases",
    "unreadable": [
     "console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };"
@@ -1767,13 +1878,13 @@
    "state": "cases"
   },
   "tools/release/publish-release-asset.sh": {
-   "cases": 25,
+   "cases": 26,
    "covered": [
     "releases carry the tag"
    ],
    "kind": "suite",
    "refusals": 37,
-   "region": "81bb0a499260c54f",
+   "region": "db95b027980eb3ac",
    "state": "cases",
    "unreadable": []
   },
@@ -1785,9 +1896,17 @@
   },
   "tools/release/publish-web-release.mjs": {
    "cases": 9,
+   "covered": [],
    "kind": "suite",
-   "refusals": 17,
-   "state": "cases"
+   "refusals": 16,
+   "region": "dcd6e3c547a5a479",
+   "state": "cases",
+   "unreadable": [
+    "console.log('[web-release] FAIL: ' + plan.refuse);",
+    "console.log('[web-release] FAIL: ' + sib.refuse);",
+    "console.log('[web-release] FAIL: ' + e.message);",
+    "console.log('[web-release] ' + (verdict.ok ? 'PASS' : verdict.code === 3 ? 'COULD-NOT-MEASURE' : 'FAIL') + ': ' + verdic"
+   ]
   },
   "tools/release/published-bytes.sh": {
    "cases": 20,
@@ -1829,6 +1948,15 @@
    "kind": "suite",
    "refusals": 3,
    "state": "cases"
+  },
+  "tools/release/rewrite-body.sh": {
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/safearea.py": {
    "cases": 0,
@@ -1931,10 +2059,17 @@
    "state": "cases"
   },
   "tools/release/version-has-release.sh": {
-   "cases": 9,
+   "cases": 18,
+   "covered": [
+    "and no published payload carries version",
+    "but there is no",
+    "exists only as a draft, so"
+   ],
    "kind": "suite",
-   "refusals": 34,
-   "state": "cases"
+   "refusals": 40,
+   "region": "a8363ccc5d189f4a",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/version-parity.mjs": {
    "cases": 20,

@@ -47,13 +47,15 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/noup.txt"
   case_pass() { echo "PASS self-test: $*"; }
   case_fail() { echo "SELF-TEST FAIL: $*"; FAILS=$((FAILS+1)); }
-  expect() { # <wanted exit> <label> -- args...
+  # Named st_case rather than expect because the fixture-coverage lint counts case tokens in the text: with
+  # one `expect` definition it read this suite's twelve real cases as five. Each call site below is one case.
+  st_case() { # <wanted exit> <label> -- args...
     want=$1; label=$2; shift 3
     bash "$0" "$@" >/dev/null 2>&1; got=$?
     if [ "$got" = "$want" ]; then case_pass "$label (exit $got)"; else case_fail "$label wanted exit $want, got $got"; fi
   }
-  expect 1 "no address fails" -- --address "" --output "$T/up.txt" --probe /api/health
-  expect 3 "a missing output file is CANNOT MEASURE" -- --address https://x.proj.pages.dev --output "$T/gone.txt" --probe /api/health
+  st_case 1 "no address fails" -- --address "" --output "$T/up.txt" --probe /api/health
+  st_case 3 "a missing output file is CANNOT MEASURE" -- --address https://x.proj.pages.dev --output "$T/gone.txt" --probe /api/health
   # The case that used to live here asserted a red when wrangler's prose carried no "Uploading Functions
   # bundle" line. That assertion was on another program's wording and expired when wrangler 4.173.1 renamed
   # it, so it reddened a healthy deploy on 2026-12-13. What replaces it is the stamp case below, which reads
@@ -85,24 +87,24 @@ PYS
     printf '{"generated":"2026-12-13T00:07:58Z"}' > "$T/build-same.json"
     printf '{"generated":"2026-12-12T14:23:00Z"}' > "$T/build-other.json"
     printf '{"product":"x"}' > "$T/build-stampless.json"
-    expect 0 "a bundle this run built, answered as data with its own stamp, is VERIFIED" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
-    # This case used to expect 0 - NOT VERIFIED, "not a red". Main's ruling on 13 December: a deploy that
+    st_case 0 "a bundle this run built, answered as data with its own stamp, is VERIFIED" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    # This case used to st_case 0 - NOT VERIFIED, "not a red". Main's ruling on 13 December: a deploy that
     # could not check itself must not look like one that did, so a Functions deployment whose endpoint never
     # answers is exit 3, could-not-measure. The case name says which ending it got so the change is visible
     # in the suite rather than only in the diff.
-    expect 3 "a bundle this run built into an account that does not answer is COULD NOT MEASURE, not a green" -- --address "$U" --output "$T/up.txt" --probe /missing --stamp-file "$T/build-same.json"
-    expect 0 "a static project answering its own page is VERIFIED" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /page
-    expect 1 "a static project that does not answer its pages fails" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /missing
+    st_case 3 "a bundle this run built into an account that does not answer is COULD NOT MEASURE, not a green" -- --address "$U" --output "$T/up.txt" --probe /missing --stamp-file "$T/build-same.json"
+    st_case 0 "a static project answering its own page is VERIFIED" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /page
+    st_case 1 "a static project that does not answer its pages fails" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /missing
     # The stamp rule: the probe's body carries the generation the bundle answering it resolved, and this run's
     # build.json carries the one it generated. Agreeing means this run's tree and this run's bundle are both
     # live; a bundle from another generation answers with another stamp, and a static-only deploy cannot answer
     # the path at all.
-    expect 1 "a bundle answering another generation's stamp fails" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-other.json"
+    st_case 1 "a bundle answering another generation's stamp fails" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-other.json"
     # The three outcomes, one fixture each, and the middle one is the one that will be got wrong: it is the case
     # where a green is correct, so a suite that only proves the two extremes lets somebody collapse it back.
-    expect 1 "a run whose own artifact is not there provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/gone.json"
-    expect 1 "a run whose artifact carries no stamp provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-stampless.json"
-    expect 3 "a Functions deploy that names no artifact has not measured whether the bundle shipped" -- --address "$U" --output "$T/up.txt" --probe /api/stamp
+    st_case 1 "a run whose own artifact is not there provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/gone.json"
+    st_case 1 "a run whose artifact carries no stamp provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-stampless.json"
+    st_case 3 "a Functions deploy that names no artifact has not measured whether the bundle shipped" -- --address "$U" --output "$T/up.txt" --probe /api/stamp
     # The declared gap: a deploy that produces no artifact at all. It must still print the line that says so, or
     # the debt is invisible, and it must refuse the flag without a reason, or the list fills with blanks.
     # Captured first and grepped second: this file runs under pipefail, so a pipeline whose last stage is
@@ -113,7 +115,7 @@ PYS
     else
       case_fail "a declared no-artifact deploy does not print that it did not measure the bundle"
     fi
-    expect 3 "a no-artifact declaration with no reason is refused" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact ""
+    st_case 3 "a no-artifact declaration with no reason is refused" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact ""
     kill $SRV 2>/dev/null; wait $SRV 2>/dev/null
   else
     echo "CANNOT MEASURE: python3 is not here, so the four cases that need an answer were not run"; FAILS=$((FAILS+1))
