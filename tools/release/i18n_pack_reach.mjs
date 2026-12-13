@@ -82,6 +82,11 @@ function cdp(ws) {
 /* The page's own text, with the invisible bidi marks a translated string may carry stripped, and
    collapsed so a value split across elements still matches. */
 const norm = (s) => String(s || '').replace(/[\u200e\u200f\u2066-\u2069\u00a0]/g, ' ').replace(/\s+/g, ' ').trim();
+/* Case-insensitive containment, because a page's own styling is not a translation failure. PRISM's home
+   screen renders its labels through CSS text-transform: uppercase, so innerText carries "PROJETS" while the
+   pack value is "Projets" - measured 2026-12-13, three probes on visible strings all read applied:false
+   against a page that was visibly French. The comparison is about the words, not the case they are drawn in. */
+const has = (hay, needle) => hay.toLowerCase().includes(needle.toLowerCase());
 
 /* A deployment cannot be measured before it exists, so this gate runs after a deploy, not before a push.
    Its targets are a list of products with one probe key each -- a key whose translation is on the first
@@ -202,7 +207,7 @@ async function main() {
   for (const [k, v] of Object.entries(pack || {})) {
     const key = norm(k); const val = norm(v);
     if (!val || val.length < 2 || val === key) continue;
-    if (body.includes(key) && !body.includes(val)) notApplied.push({ key, value: val });
+    if (has(body, key) && !has(body, val)) notApplied.push({ key, value: val });
   }
 
   /* no key: a rendered node that is neither a pack value nor one of the pack's own keys, and that
@@ -224,7 +229,7 @@ async function main() {
   const probeResults = PROBES.map((p) => {
     const key = norm(p);
     const val = pack ? norm(pack[p] || pack[key] || '') : '';
-    return { probe: p, packValue: val, applied: val ? body.includes(val) : null, invalid: !val };
+    return { probe: p, packValue: val, applied: val ? has(body, val) : null, invalid: !val };
   });
 
   console.log(JSON.stringify({

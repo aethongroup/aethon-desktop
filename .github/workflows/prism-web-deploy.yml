@@ -151,6 +151,24 @@ jobs:
             --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
             --document ''
 
+      - name: The page loads the pack for the language it offers
+        shell: bash
+        # A product can ship ninety-eight pack files that no code path reads. The served-i18n gate above
+        # counts files and keys; this reads the rendered page in a real browser, with the language chosen
+        # the way the picker chooses it, and requires three strings that have a pack value to be on the
+        # page in that language. i18n_pack_reach.mjs is the instrument; until now nothing ran it.
+        #
+        # The probes are strings on the first screen on purpose: the check reads innerText, so a probe on
+        # a panel that is not open reports a false red - measured 2026-12-13, "+ New project" read
+        # applied:false on a page that was visibly French, while "Projects", "Export" and "Media" read true.
+        # ?lang= is PRISM's own deep link and the same value the picker stores in prism-lang.
+        run: |
+          set -euo pipefail
+          node tools/release/i18n_pack_reach.mjs \
+            --url 'https://prism-axd.pages.dev/?lang=fr' --locale fr \
+            --pack https://prism-axd.pages.dev/i18n/fr.json --wait 6000 \
+            --probe 'Projects' --probe 'Export' --probe 'Media' | tee /tmp/reach.json
+
       - name: The published page is the page this release expects
         shell: bash
         env:
