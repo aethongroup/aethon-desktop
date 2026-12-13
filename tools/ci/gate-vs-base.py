@@ -319,6 +319,25 @@ def main(argv):
     # silence a clean base. The load failures are named here for the same reason the gates name theirs.
     LOAD_FAILURE = re.compile(r'COULD-NOT-RUN|NOT MEASURED|Cannot find module|No such file or directory|'
                               r"can't open file|ModuleNotFoundError|command not found", re.I)
+    # A base run that examined nothing is not a clean base. This is the wrapper's rule for every comparison, not just
+    # for a gate that fails to load: a gate that enumerates its input and finds none exits 0, which reads exactly like
+    # "the base had no findings", and every finding on the head then becomes "introduced". Measured 2026-12-13:
+    # lint-lost-reason printed "0 file(s) carry 0 line(s)" in the base tree and the wrapper reported 201 findings as
+    # introduced by a window in which 30 of the 31 files named had not changed.
+    #
+    # The pattern is deliberately about INPUTS - files, scripts, gates, sites, rows, suites - and never about findings.
+    # "0 findings" is a clean gate and a common way to say so; "0 files read" is a gate that measured nothing. Prose
+    # matching is a poor instrument and this is the narrowest form of it that catches the shape.
+    ZERO_INPUTS = re.compile(r'\b0\s+(file|files|script|scripts|gate|gates|site|sites|workflow|workflows|row|rows|'
+                             r'suite|suites|shell|shells)\b', re.I)
+    zero = [l for l in bout.splitlines() if ZERO_INPUTS.search(l)]
+    if brc == 0 and zero and not findings(bout):
+        print('COULD-NOT-RUN: %s exited 0 on the base %s having examined nothing, so whether this push introduced '
+              'the finding is unknown - a base that could not be measured is not a base that found nothing.'
+              % (label, base[:9]))
+        print('  the base run said: %s' % zero[0].strip()[:200])
+        return 3
+
     base_ids = findings(bout)
     # A line that parses as a finding is a finding, whatever words it quotes - and a base run that printed
     # findings measured something, so its exit 1 is a verdict about the base tree rather than a load failure.
@@ -495,6 +514,19 @@ def self_test():
             'echo "PASS: nothing to report"\n')
         os.chmod(os.path.join(tmp, 'gate-ls-files.sh'), 0o755)
         open(os.path.join(tmp, 'findings.txt'), 'w').write('tools/x.sh:4  per_page=NN reads part of a list\n')
+        # The generalisation: a base run that examined nothing is could-not-measure, whatever gate it is. The gate
+        # prints the zero-input line the real lint printed on 2026-12-13 and exits 0, which used to read as a clean base.
+        open(os.path.join(tmp, 'gate-zero-inputs.sh'), 'w').write(
+            '#!/bin/sh\n'
+            'if [ -f only-in-base.txt ]; then echo "probe: 0 file(s) carry 0 line(s)"; exit 0; fi\n'
+            'cat findings.txt; echo "FAIL: 1 finding"; exit 1\n')
+        os.chmod(os.path.join(tmp, 'gate-zero-inputs.sh'), 0o755)
+        r5 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                             os.path.join(tmp, 'gate-zero-inputs.sh')], env=env, cwd=tmp,
+                            capture_output=True, text=True)
+        if r5.returncode != 3:
+            problems.append('a base run that examined nothing: expected COULD-NOT-RUN exit 3, got %d\n%s'
+                            % (r5.returncode, r5.stdout))
         r4 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                              os.path.join(tmp, 'gate-ls-files.sh')], env=env, cwd=tmp,
                             capture_output=True, text=True)
