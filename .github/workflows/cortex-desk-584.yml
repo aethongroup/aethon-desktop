@@ -539,12 +539,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      # THE CHECKOUT GOES FIRST. actions/checkout cleans the workspace by default, so placed after the
+      # artifact download it deletes `win/` - and the publish step then died on `ls: cannot access 'win'`
+      # with exit 2, on a build that had taken twelve minutes and produced the installer.
+      # Measured 2026-12-13, run 49088151040. Same defect as prism-build-desktop.yml the same morning;
+      # the rule is in tools/release/gate-lessons.md: in a job that stages artifacts, the checkout goes
+      # first and the downloads go after it.
+      - uses: actions/checkout@v4
+        if: inputs.publish == 'true'
       - uses: actions/download-artifact@v4
         with:
           name: setup-CORTEX
           path: win
-      - uses: actions/checkout@v4
-        if: inputs.publish == 'true'
       - name: Publish the public release
         if: inputs.publish == 'true'
         env:
