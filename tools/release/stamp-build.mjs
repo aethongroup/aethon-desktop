@@ -160,12 +160,14 @@ function selfTest() {
     ['two authorities named at once refuse',
       { fromFlag: true, fromPath: 'p.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: true, acceptChange: false }, 1, /contradict each other/],
   ];
+  const authorityFailures = [];
   for (const [label, args, want, re] of authCases) {
     const got = versionAuthority(args);
-    if (got.code !== want) { console.log(`FAIL: ${label} returned ${got.code}, expected ${want} (${got.message})`); bad = 1; continue; }
-    if (!re.test(got.message)) { console.log(`FAIL: ${label} refused without naming what it saw (${got.message})`); bad = 1; continue; }
+    if (got.code !== want) { authorityFailures.push(`${label} returned ${got.code}, expected ${want} (${got.message})`); continue; }
+    if (!re.test(got.message)) { authorityFailures.push(`${label} refused without naming what it saw (${got.message})`); continue; }
     console.log(`PASS ${label} -> ${got.code}`);
   }
+  for (const f of authorityFailures) { console.log(`FAIL: ${f}`); bad = 1; }
   if (bad) return 1;
   console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 7 authority cases');
   return 0;
