@@ -29,6 +29,11 @@ on:
         description: versionCode the APK must carry (whole number, higher than the last published)
         required: true
         type: string
+      run_s:
+        description: "Measurement window in seconds for the verse-boundary row (default 34)"
+        required: false
+        default: '34'
+        type: string
       site:
         description: URL of the site to package
         required: true
@@ -894,6 +899,13 @@ jobs:
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
+        env:
+          # The measurement window for the verse-boundary row, as a knob and not a constant: a spike that
+          # sits on the boundary just before the window ends may be the harness reading its own device
+          # while the boundary settles, and the way to tell is to move the window and see whether the
+          # spike follows it. Default is the value the row has always used, so nothing changes unless a
+          # run asks.
+          RUN_S: ${{ inputs.run_s || '34' }}
         with:
           # One file, not two commands: the action runs each line of this input as its own sh -c, so a
           # second line would start without the gate's exit code. The wrapper runs the gate and then the
