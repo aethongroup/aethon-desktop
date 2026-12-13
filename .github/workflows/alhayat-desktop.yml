@@ -78,6 +78,16 @@ jobs:
     # No platform condition: this caller declares no `platforms` input, so a condition on one would read
     # an undefined property and this job would be skipped in every run - a check wired to nothing, which
     # is the failure it exists to catch. The linux leg always runs for this product.
+    #
+    # Ten minutes, measured rather than rounded. This job has no runs of its own yet, so the figures are
+    # from running its two steps here against the published 2.6.17 asset: unpacking the 75 MB deb and
+    # extracting app.asar 4.9 s, the digest comparison 0.24 s. On a runner, add the checkout, the
+    # artifact download and a cold `npx @electron/asar` fetch - call it two minutes. The ceiling that
+    # matters is inside the check itself: each url it fetches has --max-time 120, and there are two, so
+    # four minutes is the worst case it can spend before it says COULD-NOT-RUN. Ten is that plus room,
+    # and short enough that a hung fetch cannot hold a release open. Replace this with the job's own
+    # maximum plus headroom once it has run a few times.
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
