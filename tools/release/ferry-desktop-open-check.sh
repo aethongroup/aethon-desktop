@@ -169,6 +169,13 @@ if [ "$INSTALLED" = yes ]; then
     kill -KILL -- -"$APPJOB" 2>/dev/null || true
   fi
   wait "$APPJOB" 2>/dev/null || true
+  # An empty log is a fact worth printing, not a blank. On 2026-12-13 the linux leg said "installed: yes"
+  # and then nothing for ninety seconds: the app wrote zero bytes, and the verdict could only say it never
+  # started its engine. This says why it could not be seen, in the same breath.
+  if [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; then
+    echo "diagnostics: app.log $(stat -c%s "$EV/app.log" 2>/dev/null || echo 0) bytes; ${APP_CMD[0]} on PATH: $(command -v "${APP_CMD[0]}" || echo no); xvfb-run: $(command -v xvfb-run || echo no); app.rc: $(cat "$EV/app.rc" 2>/dev/null || echo 'not written')"
+    head -5 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
+  fi
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
   echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
