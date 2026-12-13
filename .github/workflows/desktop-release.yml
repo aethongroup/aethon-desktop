@@ -1193,7 +1193,12 @@ jobs:
           # allowance in the note rather than hiding it.
           SOURCE_DESC="${FETCHED_FROM:-$SITE}"
           if [ -z "$SOURCE_DESC" ]; then
-            SOURCE_DESC="committed:${PRODUCT} tree at commit $HEAD_SHA (no site: the page ships inside the package)"
+            # Computed here, not read from an earlier step. HEAD_SHA is set inside another step's shell, and a
+            # variable set in one step does not exist in another step's shell at all - it is not empty, it is
+            # absent - so the note read "at commit  (no site: ...)" with a hole where the commit should be. The
+            # guard below refused to ship that sentence, which is the behaviour to keep; computing it where it is
+            # used is what stops it recurring, because a value read at the moment of use cannot go stale.
+            SOURCE_DESC="committed:${PRODUCT} tree at commit $(git rev-parse HEAD) (no site: the page ships inside the package)"
             ALLOW_UNRECORDED_SITE=1
             echo "note: this product has no site, so the note names the committed tree at $HEAD_SHA"
           fi
