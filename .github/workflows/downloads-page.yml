@@ -442,16 +442,15 @@ jobs:
           # the assignment fail and the step exits before it can print why. That is how three runs today
           # ended on a success summary with no FAIL line: the page had moved to the DATUM host and this
           # line still counted the old one.
-          LINKS=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          # Counted on the shape a person is handed since 2026-12-13: the release asset itself. The
+          # DATUM-host count that stood here required every link to go through our own /gh/ route, which
+          # is the dependency that took every download down with the Workers allowance at 12:18Z.
+          ASSETS=$(grep -o 'https://github\.com/aethongroup/[^"]*releases/download/[^"]*' downloads/index.html | sort -u | wc -l || true)
+          DOOR=$(grep -o 'https://datum-dl\.pages\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
           OLD=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l || true)
-          echo "distinct download links on the page: $LINKS on datum-dl.pages.dev, $OLD on the router host"
-          test "$LINKS" -ge 20 || { echo "FAIL: only $LINKS links on the page point at the DATUM host, which is fewer than the fleet has platforms"; exit 1; }
+          echo "distinct download links on the page: $ASSETS release assets, $DOOR through the /gh/ door, $OLD on the router host"
+          test "$ASSETS" -ge 20 || { echo "FAIL: only $ASSETS links on the page name a release asset, which is fewer than the fleet has platforms - a page whose links all go through one metered host is the failure this shape exists to remove"; exit 1; }
           test "$OLD" -eq 0 || { echo "FAIL: $OLD download link(s) on the page still name the router host, so a person clicking one sees the old company name"; exit 1; }
-          # And every one of them is ours. A raw GitHub path on the page is a link that dies with the
-          # repo's visibility, which is exactly what 186 links already sitting in the user's chat are.
-          RAW=$(grep -c 'https://github\.com/[^"]*releases/download/' downloads/index.html || true)
-          echo "raw github download links on the page: $RAW"
-          test "$RAW" -eq 0 || { echo "FAIL: $RAW download link(s) still name github.com"; exit 1; }
 
       - name: Is this generation already what the site serves?
         # A publisher that regenerates what is already live has done nothing, and doing nothing costs a
