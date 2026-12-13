@@ -206,7 +206,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p downloads
-          cp mirror/_worker.js downloads/_worker.js
+          # 2026-12-13: no _worker.js. In advanced mode it made every request an invocation,
+          # including the ones whose answer was already a file in this directory - measured that
+          # morning, /version/prism/android.json answered the router's JSON 404 instead of the file.
+          # The generated _redirects now carries every route the Worker used to answer here, and the
+          # routes that genuinely need code (/gh, /artifacts) redirect to the Worker host.
           ls -l downloads/
 
       - name: Generate the feed without touching a single download link
@@ -356,7 +360,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p downloads
-          cp mirror/_worker.js downloads/_worker.js
+          # 2026-12-13: no _worker.js. In advanced mode it made every request an invocation,
+          # including the ones whose answer was already a file in this directory - measured that
+          # morning, /version/prism/android.json answered the router's JSON 404 instead of the file.
+          # The generated _redirects now carries every route the Worker used to answer here, and the
+          # routes that genuinely need code (/gh, /artifacts) redirect to the Worker host.
           ls -l downloads/
 
       - name: The router answers before anything is generated
@@ -940,10 +948,14 @@ jobs:
             || { echo "FAIL: the generated _redirects does not carry the /sha256 rule"; exit 1; }
           grep -qE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the generated _redirects does not carry the /latest splat, so the products the generator forgot would answer 404 again"; exit 1; }
-          # /dl has no rule: the worker answers it. A rule here would send the person to the release host,
-          # which is the thing a person asked us to stop doing.
-          if grep -qE '^/dl/' downloads/_redirects; then echo "FAIL: a /dl rule survived, and it would beat the worker that streams the file"; grep -m3 -E '^/dl/' downloads/_redirects; exit 1; fi
-          test -f downloads/_worker.js || { echo "FAIL: downloads/_worker.js is missing, so /dl would have neither a rule nor a worker"; exit 1; }
+          # /dl rules are the site's now. With no _worker.js, a /dl/<product>/<os> that has no rule
+          # answers the site's HTML 404, which reads to a person as a page rather than as a missing
+          # build - so the rules are required, not optional.
+          grep -qE '^/dl/[a-z0-9-]+/[a-z0-9-]+ https://' downloads/_redirects \
+            || { echo "FAIL: no /dl/<product>/<os> rule was written, so a download would land on the HTML 404"; exit 1; }
+          grep -qE '^/gh/\* https://aethon-dl\.aethongroup\.workers\.dev/gh/:splat 302$' downloads/_redirects \
+            || { echo "FAIL: the /gh redirect is missing, so every download link already in someone's hands would 404"; exit 1; }
+          if [ -f downloads/_worker.js ]; then echo "FAIL: a _worker.js is in the tree, so the Pages project would be in advanced mode again and every request an invocation"; exit 1; fi
           # The worker's own test, before the tree is handed to the deploy job: a worker that cannot
           # answer a file must not reach the edge, where the only proof left would be a person's click.
           node tests/dl-stream-worker.mjs
@@ -1018,7 +1030,6 @@ jobs:
           set -euo pipefail
           rm -rf downloads && mkdir -p downloads
           gh run download "${{ inputs.restore_from_run }}" --repo "$GITHUB_REPOSITORY" --name edge-tree --dir downloads
-          test -f downloads/_worker.js || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no _worker.js, and the Functions bundle is the thing being restored"; exit 1; }
           test -f downloads/build.json || { echo "FAIL: the tree from run ${{ inputs.restore_from_run }} carries no build.json, so which generation it is cannot be said"; exit 1; }
           echo "RESTORE: deploying the tree from run ${{ inputs.restore_from_run }}, build $(python3 -c "import json;print(json.load(open('downloads/build.json'))['commit'])")"
           live=$(curl -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
