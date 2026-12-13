@@ -96,8 +96,50 @@ function selftest() {
   if (hits('Ne mogu provjeriti ažuriranja.').length) bad.push('the ijekavian form must not be matched');
   for (const w of SHARED) if (ekSet.has(w)) bad.push('a form shared by both variants is in the ekavian list: ' + w + ' - it would be flagged in correct Croatian');
   if (hits('Vremena su ista, u vremenu i vremenom.').length) bad.push('a shared inflected form must not be flagged');
+  /* The rule's own text is a fixture too. "levo" sat inside this file's example string for an hour while the list
+     did not carry it, which is a rule that was never run against its own output. The detector is data rather than
+     intuition: a word that the Serbian packs use and the Croatian and Bosnian packs do not is an ekavian
+     candidate, and if this file uses one the list has to know it. */
+  try {
+    const words = (t) => new Set((String(t).toLowerCase().match(/[\p{L}]+/gu) || []));
+    const read = (file, ext) => {
+      if (!fs.existsSync(file)) return new Set();
+      const t = fs.readFileSync(file, 'utf8');
+      if (ext === '.json') return words(Object.values(JSON.parse(t)).filter((v) => typeof v === 'string').join(' '));
+      const m = /window\.LUCIDTR\s*\[[^\]]*\]\s*=/.exec(t);
+      if (m) {
+        const a = t.indexOf('{', m.index + m[0].length); let d = 0, e = -1, q = false, es = false;
+        for (let i = a; i < t.length; i++) { const c = t[i]; if (q) { if (es) es = false; else if (c === '\\') es = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === '{') d++; else if (c === '}') { d--; if (!d) { e = i; break; } } }
+        return words(Object.values(JSON.parse(t.slice(a, e + 1))).filter((v) => typeof v === 'string').join(' '));
+      }
+      const arr = /window\.LUCID_PACK\s*=\s*(\[[\s\S]*?\])\s*;?\s*$/.exec(t.trim());
+      return arr ? words(JSON.parse(arr[1]).filter((v) => typeof v === 'string').join(' ')) : new Set();
+    };
+    const sr = new Set([...read('lucid-web/i18n/sr-RS.js', '.js'), ...read('lucid-web/l/sr-RS.js', '.js'), ...read('prism/desk-src/app/i18n/sr.json', '.json'), ...read('forge-site/i18n/sr.json', '.json')]);
+    const hrb = new Set([...read('lucid-web/i18n/hr-HR.js', '.js'), ...read('lucid-web/l/hr-HR.js', '.js'), ...read('lucid-web/i18n/bs-BA.js', '.js'), ...read('lucid-web/l/bs-BA.js', '.js'), ...read('prism/desk-src/app/i18n/hr.json', '.json'), ...read('prism/desk-src/app/i18n/bs.json', '.json'), ...read('forge-site/i18n/hr.json', '.json'), ...read('forge-site/i18n/bs.json', '.json')]);
+    const own = words(fs.readFileSync(new URL(import.meta.url), 'utf8'));
+    /* A word is a candidate only if an alternation of it exists on the other side: replacing an "e" with "ije" or
+       "je", or one of those with "e", has to land on a word the Croatian and Bosnian packs actually use. That is
+       the signature of the reflex. Without it the check reports ordinary English ("nothing", "try", "check")
+       that happens to appear in a Serbian pack, and a check that noisy gets switched off. */
+    const variants = (w) => {
+      const out = new Set();
+      for (let i = 0; i < w.length; i++) {
+        if (w[i] === 'e') out.add(w.slice(0, i) + 'ije' + w.slice(i + 1));
+        if (w[i] === 'e') out.add(w.slice(0, i) + 'je' + w.slice(i + 1));
+      }
+      for (const pair of [['ije', 'e'], ['je', 'e'], ['e', 'ije'], ['e', 'je']]) {
+        let idx = w.indexOf(pair[0]);
+        while (idx >= 0) { out.add(w.slice(0, idx) + pair[1] + w.slice(idx + pair[0].length)); idx = w.indexOf(pair[0], idx + 1); }
+      }
+      return [...out];
+    };
+    const candidates = [...own].filter((w) => w.length > 2 && sr.has(w) && !hrb.has(w) && !ekSet.has(w) && !SHARED.includes(w) && variants(w).some((v) => hrb.has(v)));
+    const unlisted = candidates;
+    if (unlisted.length) bad.push('this file uses ' + unlisted.length + ' word(s) that pair with a Croatian or Bosnian word by the reflex, and the ekavian list does not carry: ' + unlisted.join(', ') + ' - the rule cannot see them in a pack either');
+  } catch (e) { bad.push('the self-scan could not run: ' + e.message); }
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
-  console.log('self-test passed: "proveriti" is matched and "provjeriti" is not, and none of the forms that are the same word in both variants is in the list');
+  console.log('self-test passed: "proveriti" is matched and "provjeriti" is not, none of the forms that are the same word in both variants is in the list, and this file uses no word that only the Serbian packs have without the list carrying it');
   return 0;
 }
 
