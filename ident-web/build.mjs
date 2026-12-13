@@ -262,14 +262,34 @@ if (check) {
     problems.push(`${name}: in the tree but not produced by this build and not part of the host surface - say what it is or remove it`);
   }
   if (problems.length) {
-    console.log('[ident-web] FAIL: the committed tree is not what the console at HEAD produces:');
-    for (const p of problems) console.log('  - ' + p);
-    console.log('[ident-web] run: node ident-web/build.mjs');
+    /* Two different failures wear this message, and they have different remedies. A file this script
+       generates is fixed by running it; version.json is not one of those - the stamp has one writer,
+       tools/release/stamp-build.mjs - so "run node ident-web/build.mjs" against a stamp problem is an
+       instruction that cannot clear its own red. Measured 2026-12-13: version.json said 2.2.38 while
+       sentrix-desk-src says 2.2.40, and running the build changed nothing. */
+    const stamp = problems.filter((x) => /^version\.json\b/.test(x));
+    const content = problems.filter((x) => !/^version\.json\b/.test(x));
+    if (content.length) {
+      console.log('[ident-web] FAIL: the committed tree is not what the console at HEAD produces:');
+      for (const p of content) console.log('  - ' + p);
+      console.log('[ident-web] run: node ident-web/build.mjs');
+    }
+    if (stamp.length) {
+      console.log('[ident-web] FAIL: the tree carries a stamp problem, which this build does not write:');
+      for (const p of stamp) console.log('  - ' + p);
+      console.log('[ident-web] run: node tools/release/stamp-build.mjs --src ident-web --product ident, and if the number it writes is not the one sentrix-desk-src carries, settle which source of the product number is right before re-stamping');
+    }
     process.exit(1);
   }
   if (stampProblem) {
+    /* This branch used to print `problems` - the content list, which is empty here - so the one line that
+       explained the failure was never shown, and the remedy below it said to run this script, which does not
+       write version.json at all. Measured 2026-12-13: version.json said 2.2.38 while sentrix-desk-src says
+       2.2.40, and following the printed instruction changed nothing. A red whose own remedy cannot clear it
+       is worse than a red with no remedy. */
     console.log('[ident-web] FAIL: the tree carries a stamp problem:');
-    for (const p of problems) console.log('  - ' + p);
+    console.log('  - ' + stampProblem);
+    console.log('[ident-web] this build does not write version.json, so running it cannot fix this: the stamp has one writer, tools/release/stamp-build.mjs. Re-stamp the tree, or settle which source of the product number is the right one.');
     process.exit(1);
   }
   console.log(`[ident-web] the tree matches the console at HEAD: ${files.size} generated files, build ${build}, version ${productVersion}`);
