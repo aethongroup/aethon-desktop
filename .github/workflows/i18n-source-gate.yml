@@ -34,6 +34,8 @@ on:
       - 'tools/translation-worker/worker.js'
       - 'tools/translation-worker/test-invariant-names.mjs'
       - 'tools/release/i18n-invariant-tokens.json'
+      - 'tools/release/i18n-placeholders.mjs'
+      - 'sentrix-desk-src/src/ui/i18n-all.json'
       - '.github/workflows/i18n-source-gate.yml'
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
@@ -49,6 +51,7 @@ on:
       - 'eon-android-src/www/i18n/**'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
+      - 'tools/release/i18n-placeholders.mjs'
       - '.github/workflows/i18n-source-gate.yml'
 
 
@@ -100,6 +103,22 @@ jobs:
         # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
         # arrive at the runner as a green step.
         run: node tools/release/i18n-script-gate.mjs --gate
+      - name: No pack carries a placeholder its English string does not
+        # FERRY's fill turned "{when}" into "{متى}" and the page printed the stray token to the reader. The same
+        # defect was in the tree 70 times in SENTRIX's console packs, in 48 languages, and in no product was the
+        # other direction checked at all: a brace token the English string never had. The rule is one file
+        # (tools/release/i18n-placeholders.mjs) and it runs here for every surface this repository holds.
+        #
+        # Measured 2026-12-13 with it: 104 LUCID packs, 103 CORTEX site and 103 CORTEX desk, 96 PRISM, 97 EON web
+        # and 97 EON android, 96 SENTRIX console languages - 0 stray placeholders after SENTRIX's 70 were
+        # restored. FORGE's packs live in aethongroup/forge, so its gate runs there; a surface that is named and
+        # not found exits 3 rather than passing, which is why this step names the seven and not "all".
+        run: node tools/release/i18n-placeholders.mjs --surface lucid-web,cortex-site,cortex-desk,prism,eon-web,eon-android,sentrix-console
+      - name: The placeholder rule still refuses what it exists for
+        # Ten cases, three of them the shapes the rule must NOT refuse: a plural family in the value, a count
+        # carried by a plural reference, and a translated double-brace token (SENTRIX's "{{шаблони}}"). A rule
+        # that cannot be shown failing, and cannot be shown staying quiet on correct work, is decoration.
+        run: node tools/release/i18n-placeholders.mjs --self-test
       - name: The translation worker's prompt names the same invariant products as the repo
         # A Worker cannot read tools/release/i18n-invariant-tokens.json at runtime, so its prompt carries a copy.
         # On 2026-12-11 that copy was an older, shorter list with no "Code Canvas", and 205 values in 71 packs
