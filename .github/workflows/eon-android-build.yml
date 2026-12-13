@@ -451,9 +451,14 @@ jobs:
           # build that packaged a stale or wrong www fails rather than a build
           # that moved with the app. (This line used to pin 0.78 and failed the
           # 1.12.10 build for carrying 0.83, the tree's real version.)
-          TREEVER=$(grep -o "VER='[0-9.]*'" eon-android-src/www/eon.js | head -1)
+          # The web build id is a content fingerprint now, not a counter: eon.js carries VER='450380cd',
+          # which the numeric pattern this line used to hold matched nothing on. Under `set -e` a grep that
+          # matches nothing kills the step with no message at all - the 1.12.22 build died here, after the
+          # identity line, saying nothing. So the pattern accepts any value and the test below does the
+          # naming, because a check that cannot say why it failed is the fault this step exists to refuse.
+          TREEVER=$(grep -o "VER='[^']*'" eon-android-src/www/eon.js | head -1 || true)
           test -n "$TREEVER" || { echo "FAIL: the tree's eon.js carries no VER"; exit 1; }
-          unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
+          unzip -p "$APK" assets/public/eon.js | grep -o "VER='[^']*'" | head -1 | tee /tmp/webver.txt || true
           grep -qx "$TREEVER" /tmp/webver.txt || { echo "FAIL: the packaged web app ($(cat /tmp/webver.txt)) is not the tree's ($TREEVER)"; exit 1; }
           echo "packaged web app: $TREEVER, the tree's own"
           # The packs are what has actually been going wrong. A translation fix moves no marker, no build
