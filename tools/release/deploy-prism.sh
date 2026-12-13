@@ -58,7 +58,8 @@ deploy_step() {
   # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
   printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
   set +e
-  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health 2>&1 | tee /tmp/prism-readback.txt
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health \
+    --no-artifact "PRISM's build produces no build.json carrying a generated stamp, so whether this run's bundle shipped is measured only by the endpoint answering as data. Declared 2026-12-13; it leaves this list when the build writes a stamp." 2>&1 | tee /tmp/prism-readback.txt
   RB=${PIPESTATUS[0]}
   set -e
   # 0/1/3 in, one step conclusion out, in one place for every deploy path.

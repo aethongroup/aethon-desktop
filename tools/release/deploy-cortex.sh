@@ -225,7 +225,7 @@ echo "== 3b/8 the deployment this run made says what it published"
 # provably did not ship. The address and the captured output are this script's to supply, and both are
 # checked above rather than left to be discovered inside the read-back.
 RB=0
-bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health || RB=$?
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
 # Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
 # a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
 # ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
