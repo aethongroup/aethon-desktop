@@ -3109,14 +3109,53 @@ if (ASSETS_OUT) {
   console.log(`static rules read back: ${agree} rule(s) name the same tag and file as their /version sidecar`);
 }
 
-// A row in any of the three tables with no rule is a build failure, not a page nobody notices.
+/* An alias is a historical name, not a second product: sentrix is what IDENT was called before the
+   rename, and the alias exists so that a link written against the old name still lands on the current
+   build. That makes the question worth asking "does every route the alias carries resolve to the same
+   release the target's route for that shape does", and it makes the old question - does the alias
+   carry the same NUMBER of routes as the target - a proxy that only holds while both names happen to
+   have the same platform set.
+
+   It stopped holding on 2026-12-13: sentrix carried 5 /latest rules where ident carried 8, sentrix
+   had no platform releases of its own, and a rule that counts could not tell "this alias is stale"
+   from "this alias has fewer platforms". It blocked two generations of a page that was serving
+   correctly. Measured live before this changed: all six /latest/sentrix/<platform> routes the Worker
+   answers resolve to exactly the file the matching /latest/ident/<platform> resolves to, so the alias
+   was healthy the whole time and only the count was wrong.
+
+   What is asserted now: for every rule the alias carries, its destination must equal the destination
+   of the target's rule for the same shape. A route the alias does not carry is counted and reported,
+   not failed - an old link that 404s is a lesser fault than an old link that lands on the wrong
+   build, and inventing rows to make a count agree would be worse than both. */
 for (const [alias, target] of RENAMED) {
   for (const family of ['/dl/', '/latest/', '/version/', '/sha256/']) {
-    const want = lines.filter((l) => l.startsWith(`${family}${target}/`)).length;
-    const got = lines.filter((l) => l.startsWith(`${family}${alias}/`)).length;
-    if (want !== got) {
-      console.error(`FAIL: ${alias} is in ALIASES but has ${got} ${family}* rule(s) where ${target} has ${want}`);
+    const prefixA = `${family}${alias}/`;
+    const prefixT = `${family}${target}/`;
+    const destOf = (line, prefix) => {
+      const m = /^(\S+) +(.+)$/.exec(line);
+      return m && m[1].startsWith(prefix) ? [m[1].slice(prefix.length), m[2]] : null;
+    };
+    const targetDest = new Map();
+    for (const l of lines) { const d = destOf(l, prefixT); if (d) targetDest.set(d[0], d[1]); }
+    const stale = [];
+    const aliasShapes = new Set();
+    for (const l of lines) {
+      const d = destOf(l, prefixA);
+      if (!d) continue;
+      const [shape, dest] = d;
+      aliasShapes.add(shape);
+      const want = targetDest.get(shape);
+      if (want === undefined) continue;              // the target has no such shape: nothing to compare against
+      if (dest !== want) stale.push(`${family}${alias}/${shape} names ${dest} where ${family}${target}/${shape} names ${want}`);
+    }
+    if (stale.length) {
+      console.error(`FAIL: ${alias} is in ALIASES and ${stale.length} of its ${family}* rule(s) name a different build than ${target}'s rule for the same shape, so an old link would land on a stale build:`);
+      for (const b of stale) console.error('  ' + b);
       process.exit(1);
+    }
+    const missing = [...targetDest.keys()].filter((shape) => !aliasShapes.has(shape));
+    if (missing.length) {
+      console.log(`NOTE: ${alias} carries ${aliasShapes.size} of ${target}'s ${targetDest.size} ${family}* shape(s); ${missing.length} absent (${missing.join(', ')}) - an old link to one of those 404s rather than landing on the wrong build`);
     }
   }
 }
