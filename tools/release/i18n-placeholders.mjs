@@ -168,6 +168,7 @@ function runSurface(name, root) {
   const dir = at(s.packs);
   if (!fs.existsSync(dir)) return { name, status: 'no packs at ' + s.packs };
   const isJs = fs.readdirSync(dir).some((f) => f.endsWith('.js'));
+  const found = fs.readdirSync(dir).filter((f) => f.endsWith(isJs ? '.js' : '.json')).length;
   const packs = isJs ? readJsPacks(dir) : readJsonPacks(dir);
   let en;
   if (s.en) { const f = at(s.en); if (!fs.existsSync(f)) return { name, status: 'no English source at ' + s.en }; en = JSON.parse(fs.readFileSync(f, 'utf8')); }
@@ -187,7 +188,7 @@ function runSurface(name, root) {
     if (p.length) { problems += p.length; bad.push(code + ' ' + p.length); }
   }
   if (!read) return { name, status: 'no pack could be read' };
-  return { name, status: problems ? 'findings' : 'clean', packsRead: read, sourceKeys: Object.keys(en).length, problems, packs: bad };
+  return { name, status: problems ? 'findings' : 'clean', packsRead: read, filesFound: found, sourceKeys: Object.keys(en).length, problems, packs: bad };
 }
 
 // Imported by a product's own gate, this file must only lend the rule, not run a check of its own argv.
@@ -237,7 +238,7 @@ if (surfaceArg) {
     const r = runSurface(n, root);
     if (/^no |unknown/.test(r.status)) { console.log(`COULD-NOT-RUN ${n}: ${r.status}`); unread++; continue; }
     if (r.problems) { findings += r.problems; console.log(`FAIL ${n}: ${r.problems} value(s) in ${r.packs.length} pack(s) - ${r.packs.slice(0, 6).join(', ')}${r.packs.length > 6 ? ' ...' : ''}`); }
-    else console.log(`ok   ${n}: ${r.packsRead ?? r.languages} pack(s), source ${r.sourceKeys ?? 'own keys'}, no stray placeholder`);
+    else console.log(`ok   ${n}: read ${r.packsRead ?? r.languages} of ${r.filesFound ?? r.languages} pack file(s), source ${r.sourceKeys ?? 'own keys'}, no stray placeholder`);
   }
   if (unread) console.log(`${unread} surface(s) could not be read, so this run does not clear them`);
   if (findings) process.exit(1);
