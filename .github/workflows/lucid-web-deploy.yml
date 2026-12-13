@@ -160,32 +160,14 @@ jobs:
             # release, and a push that never touched the site at all.
             SERVED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | sed '/^$/d' || true)
             if [ -n "$SERVED" ] && [ "$SERVED" = "lucid-web/version.json" ]; then
-              # A label-only push deploys when an installable Android release at that version is published.
-              # That is the property version-has-release.sh enforces, and it is the same check the deploy
-              # job runs before it uploads - so asking it here cannot let through a label the deploy would
-              # refuse, and not asking it is what stalled the 1.10.19 cut: something published sat behind
-              # the label, the label named it, and this job skipped the deploy that would have made the
-              # site serve it, so no leg could build (the legs compare the payload's build to the live
-              # site by identity).
-              # Exit 0 changed meaning on 13 December: a payload at the version used to satisfy this check
-              # and no longer does. A payload says the bytes were packed; a release says a person can
-              # download them. So 1.10.19, which used to exit 0 with "payload yes, android no", now exits 1
-              # - the label would be advertising an Android build nobody can install. Only an Android
-              # release carrying an APK, or a version with nothing advertised at all, gets past this.
-              V=$(git show "${{ github.sha }}:lucid-web/version.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
-              if [ -z "$V" ]; then
-                no "only the version label moved and no version could be read out of this tree's version.json, so nothing was compared and this does not deploy"
-                exit 0
-              fi
-              set +e
-              OUT=$(bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}" 2>&1); VRC=$?
-              set -e
-              printf '%s\n' "$OUT"
-              case "$VRC" in
-                0) yes "only the version label moved, and $V has a published Android release carrying an APK, so the site may advertise it" ;;
-                3) no "only the version label moved, and whether $V has anything published behind it could not be read, so this does not deploy a label nothing measured" ;;
-                *) no "only the version label moved, and $V has nothing published behind it yet; the label lands with its release rather than advertising a build nobody has" ;;
-              esac
+              # A label-only push DEPLOYS. It used to wait for an installable Android release at that
+              # version, and that requirement is what deadlocked the 1.10.32 cut: the APK's freshness gate
+              # refuses a payload whose web build is not the one the live site serves, so the site had to
+              # serve the new tree before the APK could be cut - and this branch would not let it. The chain
+              # is deploy, then payload, then APK. A label running ahead of an installable build is held by
+              # the feed, which keeps serving the previous APK until the new release exists, so nobody is
+              # promised a build they cannot download. Do not restore this check.
+              echo "only the version label moved: deploying, because the chain is deploy, then payload, then APK, and the feed holds the previous APK until the new release exists"
             else
               no "nothing the site serves changed; the push touched only: $(printf '%s' "$CHANGED" | tr '\n' ' ' | cut -c1-300)"
             fi
@@ -332,30 +314,16 @@ jobs:
           if [ "${PREVIEW:-0}" = "1" ]; then
             echo "PREVIEW: not requiring a published build for $V - a preview publishes nothing and its label is not a claim to anyone. Production runs still require it."
           else
-            # THE CHAIN IS PAYLOAD, THEN APK, THEN THIS DEPLOY. A push that bumps the label starts this run
-            # before the APK exists, so reding on the first read makes every deploy in that window a red for
-            # a state that is simply not finished yet. This waits for the release the chain is cutting,
-            # bounded, asking GitHub only - never a deployed URL - and if it never lands it exits 3: the
-            # deploy was not measured, and the control gate dispatches it when the release is published.
-            WAIT_MIN=${APK_WAIT_MINUTES:-35}
-            ok=0
-            for i in $(seq 1 "$WAIT_MIN"); do
-              rc=0
-              bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}" || rc=$?
-              case "$rc" in
-                0) ok=1; break ;;
-                3) echo "COULD NOT MEASURE: the release list could not be read, so whether a build carries $V is unknown. This is not a verdict on the deploy."
-                   exit 3 ;;
-                *) echo "read $i of $WAIT_MIN: no published build carries $V yet - the chain is payload, then APK, then this deploy. Waiting 60 s." ;;
-              esac
-              sleep 60
-            done
-            if [ "$ok" != 1 ]; then
-              echo "COULD NOT MEASURE: no published build carries $V after $WAIT_MIN minutes, so this label still runs ahead of anything installable and this deploy was not measured. The control gate dispatches the deploy when the APK is published."
-              exit 3
-            fi
-            echo "a published build carries $V, so the label no longer runs ahead"
-          fi
+            # THE CHAIN IS THIS DEPLOY, THEN THE PAYLOAD, THEN THE APK.
+            # This requirement - that a published build must already carry this version before the site may
+            # serve it - made the chain impossible to walk. The APK's own freshness gate refuses a payload
+            # whose web build is not the one the live site serves, so the APK could not be cut until the site
+            # had deployed, and this step would not let the site deploy until the APK existed. Both guards
+            # were doing their job and together they deadlocked 1.10.32 on 2026-12-13.
+            # What the requirement protected against - a site advertising a version whose APK does not exist -
+            # is held by the feed instead: it keeps serving the previous APK until the new release exists, so
+            # nobody is promised a build they cannot download. Do not restore this ordering.
+            echo "the chain is deploy, then payload, then APK: this deploy is the first step, not the last"
 
       - name: version.json names the commit this deploy ships
         # The scope job decides whether a push deploys by comparing the commit the live site says it

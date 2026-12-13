@@ -207,10 +207,13 @@ jobs:
           fi
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
-      - name: The site may carry this label now that a build is installable behind it
-        # The chain is payload, then APK, then the site. This is the third step, and it is here rather than on
-        # the push that bumped the label: a deploy started by that push finds no installable build, so it can
-        # only wait or go red. Dispatching it now means the site starts when the thing it advertises exists.
+      - name: The site, again, in case the label landed after this build
+        # The chain is now deploy, then payload, then APK - the reverse of what it was this morning, and the
+        # reason is in lucid-web-deploy.yml: the APK's freshness gate refuses a payload whose web build is not
+        # what the live site serves, so the site has to serve the new tree before the APK is cut. This step is
+        # therefore a catch-up, not the first step: a deploy on the push that bumped the label already ran. A
+        # second dispatch is idempotent - it re-uploads the same tree - and it covers the case where the label
+        # was bumped after this gate started.
         if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
         shell: bash
         env:
