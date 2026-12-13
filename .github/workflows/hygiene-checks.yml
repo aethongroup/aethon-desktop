@@ -223,9 +223,22 @@ jobs:
           set -e
           # Scoped to the files this push touched, which is the question a push can answer. A file this
           # push did not touch is the sweep's business, and the sweep runs every night.
-          mapfile -t FILES < <(grep -E '\.(yml|yaml|sh)$' changed.txt || true)
+          mapfile -t CAND < <(grep -E '\.(yml|yaml|sh)$' changed.txt || true)
+          # A DELETION IS NOT A FILE TO LINT. git diff lists a path a push removed exactly like one it edited,
+          # and handing a removed path to a lint that reads files makes the lint report could-not-run - which
+          # then reads as a defect in the files it was checking. Measured on 7a3a230, 13 December: six changed
+          # paths, three of them workflow files that push deleted, and the step went red with "not one file
+          # could be read" over a push that was fine. So the paths that are gone are named and skipped, and the
+          # count is printed, because a silent skip is how a lint stops covering something without saying so.
+          FILES=(); GONE=0
+          for f in "${CAND[@]}"; do
+            if [ -f "$f" ]; then FILES+=("$f"); else GONE=$((GONE+1)); echo "  $f was changed by this push and is not in the tree now, so there is nothing to read in it"; fi
+          done
+          if [ "$GONE" -gt 0 ]; then
+            echo "$GONE of ${#CAND[@]} changed workflow or shell path(s) are deletions, not files this lint can read"
+          fi
           if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "this push touched no workflow or shell file, so there is nothing here for this lint to read"
+            echo "this push touched no workflow or shell file that still exists, so there is nothing here for this lint to read"
             exit 0
           fi
           python3 tools/ci/lint-continuation-comments.py "${FILES[@]}"

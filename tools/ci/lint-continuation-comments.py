@@ -223,8 +223,20 @@ def main(argv):
         hits.extend(h)
         notes.extend(n)
     if read == 0:
-        print("COULD-NOT-RUN: not one file could be read")
+        # Name what could not be read. On 7a3a230 this printed the sentence above and nothing else: the step
+        # had handed it six paths, three of them deleted by that very push, and the run read as a defect in
+        # the files it was checking. A could-not-run that does not say what it could not find is the same dead
+        # end as a pass, so every unreadable path is named, and the reason comes from scan() with it.
+        print(f"COULD-NOT-RUN: not one of {len(files)} file(s) could be read")
+        for line in hits[:40]:
+            print("  " + line)
+        if len(hits) > 40:
+            print(f"  ... and {len(hits) - 40} more")
         return 3
+    if read < len(files):
+        # Some were read and some were not: the verdict is about the ones that were, and the ones that were not
+        # are named rather than folded into a count.
+        print(f"note: {len(files) - read} of {len(files)} file(s) could not be read and were not judged")
     for n in notes:
         print("note: " + n)
     for h in hits:
