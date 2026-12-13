@@ -54,6 +54,12 @@ if (added.length) console.log(`   new since the snapshot: ${added.join(", ")}`);
 const webExempt = req.web_exempt || {};
 let failed = false;
 if (req.web_everywhere) {
+  /* What the promise actually covers, said out loud: an exemption is a decision with a reason, and a
+     reader of a green run has to be able to see how many products the promise was applied to. */
+  const exempted = Object.keys(feed.products || {}).filter((p) => p in webExempt);
+  if (exempted.length) {
+    console.log(`web rows: ${Object.keys(feed.products || {}).length - exempted.length} of ${Object.keys(feed.products || {}).length} product(s) are held to the promise; ${exempted.length} carry no web build by design, each with its reason in dl-required-rows.json: ${exempted.join(", ")}`);
+  }
   const noWeb = Object.keys(feed.products || {}).filter(
     (p) => !have.has(`${p}/web`) && !(p in webExempt)
   );
