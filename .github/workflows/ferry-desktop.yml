@@ -91,10 +91,12 @@ jobs:
       app_id: com.datum.ferry
       # FERRY fetches nothing: its page is in this tree. The empty site is deliberate and the
       # fetcher ignores it; the shared workflow only probes a site when a fetch fails.
-      # FERRY has no site: its page is committed and copied in. The address it reports is the
-      # committed tree, which its fetcher writes into the payload, so the package can say where it
-      # came from like every other product's can.
-      site: 'committed:ferry/page'
+      # FERRY fetches no site: its page is committed and copied in. This stays empty because the
+      # lane treats `site` as a URL, not a label - with a label here the release gate asks
+      # committed:ferry/page/version.json for a version and fails closed. The package still records
+      # where its page came from (the fetcher writes committed:ferry/page into the payload); what
+      # cannot be done from this tree is make an empty site pass a check that expects an address.
+      site: ''
       tag: ferry-v${{ inputs.version }}
       version: ${{ inputs.version }}
       source_ref: ${{ inputs.ref }}
