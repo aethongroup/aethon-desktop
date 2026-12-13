@@ -575,8 +575,47 @@ jobs:
             echo "FAIL: forge-desktop-v$VER has $GOT non-empty assets and $WANT were expected, so it stays a draft."
             exit 1
           fi
-          gh release edit "forge-desktop-v$VER" --draft=false --repo ${{ github.repository }}
-          echo "published forge-desktop-v$VER with all $WANT assets written"
+          echo "$WANT assets written; the release stays a draft until its body says what they are"
+
+      - name: Say in the release body what these bytes are and where they came from
+        # This path uploads with --clobber, so a body written by an earlier run would survive a replacement and
+        # keep describing bytes that are no longer in the release. Same shape as REDLINE's mirror step
+        # (71d9ce06) and NUR's publisher (864eae78): both lines are rewritten after the upload, the whole body is
+        # read back from the API, and exactly one of each is required - an edit that only reads back its own
+        # fragment cannot notice what it removed. The release goes public at the end of this step, not before.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          TAG="forge-desktop-v$VER"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          PROBE=$(grep -E '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf | head -1)
+          test -n "$PROBE" || { echo "FAIL: the probe line is not in probe/probe.lf, so the body cannot say these bytes were installed"; exit 1; }
+          SRC_LINE="Built from aethongroup/aethon-desktop at ${SRC_SHA:0:7}, wrapping the aethonforge.pages.dev page this build fetched; the .deb says version $VER and this release is named $VER."
+          LINE="installed: the twenty-first-install probe ran on these bytes before they were uploaded ($PROBE) - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/body.md
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body, so what these bytes are cannot be written into it"; exit 1; }
+          python3 - /tmp/body.md "$SRC_LINE" "$LINE" <<'PY'
+          import sys
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines()
+                  if not l.startswith("Built from ") and not l.startswith("installed:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          echo "body after the write: ${READ:-0} install line(s), ${SRC:-0} provenance line(s)"
+          [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "${SRC_SHA:0:7}" || { echo "FAIL: the body of $TAG does not name ${SRC_SHA:0:7}, which is the commit these bytes were built from"; exit 1; }
+          gh release edit "$TAG" --draft=false --repo "${{ github.repository }}"
+          echo "published $TAG: assets written, and a body naming the commit they came from"
 
       - name: Ask the download feed to rebuild
         shell: bash
