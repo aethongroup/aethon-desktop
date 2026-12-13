@@ -1,0 +1,242 @@
+{
+ "why": "The two strings keeping the served gate open, filled in every pack short of them and nothing else. Arabic is hand-written; am-ET is untouched. A sample of the fills is read back by the second reader, and the record says whether that held.",
+ "measured": "2026-12-13",
+ "write": true,
+ "counts": {
+  "excluded": 1,
+  "complete": 2,
+  "held": 21,
+  "filled": 1
+ },
+ "sample": {
+  "checked": 0,
+  "held_up": 0,
+  "details": []
+ },
+ "coverage": {
+  "packs_filled": 1,
+  "packs_in_sample": 0,
+  "cells_sample_checked": 0,
+  "cells_machine_verified_by_one_model": 0,
+  "cells_hand_written": 1
+ },
+ "cells": [
+  {
+   "code": "am-ET",
+   "state": "excluded",
+   "why": "unoffered until the user answers"
+  },
+  {
+   "code": "ar-EG",
+   "state": "complete"
+  },
+  {
+   "code": "ar-SA",
+   "state": "complete"
+  },
+  {
+   "code": "af-ZA",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "ar",
+   "state": "filled",
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [
+    "Could not check for updates."
+   ],
+   "values": [
+    [
+     "Could not check for updates.",
+     "تعذّر التحقق من التحديثات."
+    ]
+   ]
+  },
+  {
+   "code": "az-AZ",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "be-BY",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "bg-BG",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "bn-BD",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "bs-BA",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "ca-ES",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "ceb-PH",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "cs-CZ",
+   "state": "held",
+   "why": "read-back:back-translation lost follow",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "cy-GB",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "da-DK",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "de-DE",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "el-GR",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "eo",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "es-ES",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "et-EE",
+   "state": "held",
+   "why": "read-back:back-translation lost follow",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "eu-ES",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "fa-IR",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "fi-FI",
+   "state": "held",
+   "why": "read-back:back-translation lost follow",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "fil-PH",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ]
+  },
+  {
+   "code": "fr-FR",
+   "state": "held",
+   "why": "no-read-back",
+   "missing": [
+    "Follow the phone"
+   ]
+  }
+ ]
+}

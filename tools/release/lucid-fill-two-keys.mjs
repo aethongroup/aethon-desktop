@@ -26,6 +26,9 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const WRITE = argv.includes('--write');
 const SAMPLE = Number(opt('--sample', '20'));
+/* The read-back costs about 21 neurons a cell, so a run is bounded by the hour's pacing cap, not by how many
+   packs are short. --limit is how many packs this run attempts. */
+const LIMIT = Number(opt('--limit', '9999'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
@@ -71,6 +74,30 @@ function addKey(text, key, value) {
   return map && map[key] === value ? next : null;
 }
 
+/* These two strings are short enough that the prover skips them by design ("short-label",
+   "too-short-to-backcheck"), so a single m2m answer had nothing standing behind it - and the first run
+   showed what that costs: Belarusian came back "Не магу паглядзець на апублікаванне." ("I cannot look at the
+   publication") for "Could not check for updates.".
+ *
+   What does work: the m2m value is long enough to be read back, so the instruct reader back-translates it
+   and the result is compared with the English source on content words and polarity. "I could not check for
+   updates." passes; "I cannot look at the publication" does not, because neither "check" nor "update" is in
+   it. That is a real check on a real answer rather than a skip dressed as one. */
+const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'for', 'in', 'on', 'at', 'is', 'are', 'was', 'were', 'be', 'been', 'it', 'this', 'that', 'and', 'or', 'if', 'you', 'your', 'we', 'our', 'i', 'my', 'me', 'do', 'does', 'did', 'not', 'no', 'with', 'from', 'as', 'by', 'can', 'could', 'cannot', 'should', 'would', 'will', 'have', 'has', 'had', 'up', 'out', 'so', 'there', 'they', 'them']);
+const words = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+const stem = (w) => w.replace(/(ing|ed|es|s)$/, '');
+function shortCheck(source, back) {
+  const want = words(source).filter((w) => !STOP.has(w)).map(stem);
+  const have = new Set(words(back).map(stem));
+  const missing = want.filter((w) => !have.has(w));
+  const srcNeg = /\b(not|cannot|can't|couldn't|unable|fail)/i.test(source);
+  const backNeg = /\b(not|cannot|can't|couldn't|unable|fail)/i.test(back);
+  if (missing.length) return { ok: false, why: 'back-translation lost ' + missing.join(',') };
+  if (srcNeg && !backNeg) return { ok: false, why: 'the negation did not survive' };
+  if (!srcNeg && backNeg) return { ok: false, why: 'a negation appeared that the source does not have' };
+  return { ok: true };
+}
+
 const codes = fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && !['en.js', 'folder-seeds.js'].includes(f)).map((f) => f.replace('.js', '')).sort();
 const rows = [];
 const targets = [];
@@ -84,10 +111,10 @@ for (const code of codes) {
   if (!missing.length) { rows.push({ code, state: 'complete' }); continue; }
   targets.push({ code, file, missing });
 }
-console.log(`two-key fill: ${targets.length} pack(s) short, ${targets.reduce((n, t) => n + t.missing.length, 0)} cell(s)`);
+console.log(`two-key fill: ${targets.length} pack(s) short, ${targets.slice(0, LIMIT).length} attempted this run, ${targets.reduce((n, t) => n + t.missing.length, 0)} cell(s)`);
 
 let rateLimited = false;
-for (const t of targets) {
+for (const t of targets.slice(0, LIMIT)) {
   const hand = HAND[t.code] || {};
   const fromHand = t.missing.filter((k) => hand[k]);
   const fromRoute = t.missing.filter((k) => !hand[k]);
@@ -99,13 +126,21 @@ for (const t of targets) {
     if (fw && fw.error) { if (fw.error === 'rate_limited') rateLimited = true; rows.push({ code: t.code, state: 'held', why: fw.error, missing: t.missing }); continue; }
     const res = (fw && fw.results) || [];
     if (res.length !== fromRoute.length) { rows.push({ code: t.code, state: 'held', why: 'answer-count', missing: t.missing }); continue; }
-    let bad = false;
-    fromRoute.forEach((k, i) => {
+    let bad = null;
+    for (let i = 0; i < fromRoute.length; i++) {
+      const k = fromRoute[i];
       const out = res[i] && res[i].out ? String(res[i].out).trim() : '';
-      if (!out || (res[i] && res[i].rejected)) bad = true;
+      if (!out || (res[i] && res[i].rejected)) { bad = 'empty-answer'; break; }
+      /* Read it back before it is written. A short string the prover skips is exactly where a wrong value
+         would sit unexamined, so the read-back is the check that stands in for the skip. */
+      const bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [out], model: 'llama', max_tokens: 512 });
+      const bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null;
+      if (!bir) { bad = 'no-read-back'; break; }
+      const v = shortCheck(k, bir);
+      if (!v.ok) { bad = 'read-back:' + v.why; break; }
       values[k] = out;
-    });
-    if (bad) { rows.push({ code: t.code, state: 'held', why: 'empty-answer', missing: t.missing }); continue; }
+    }
+    if (bad) { rows.push({ code: t.code, state: 'held', why: bad, missing: t.missing }); continue; }
   }
   let text = fs.readFileSync(t.file, 'utf8');
   let ok = true;
