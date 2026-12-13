@@ -264,7 +264,11 @@ jobs:
           sha=$(sha256sum /tmp/live-recorded.mjs | cut -d' ' -f1)
           echo "live script after this deploy: $bytes bytes, sha256 $sha"
           cd ident-console
-          python3 - "$bytes" "$sha" "${{ github.run_id }}" <<'PYREC'
+          # `set -e` aborted the script on the recorder's own exit code, so the rc handling below never
+          # ran and a record that already matched production came back as "Process completed with exit
+          # code 3". The recorder is captured rather than fatal, and its 3 still means "nothing to record".
+          rc=0
+          python3 - "$bytes" "$sha" "${{ github.run_id }}" <<'PYREC' || rc=$?
           import json,sys,datetime
           b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
           d=json.load(open('provenance.json'))
@@ -279,7 +283,6 @@ jobs:
           d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded at upload time by deploy run %s' % run})
           open('provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
           PYREC
-          rc=$?
           if [ "$rc" = "3" ]; then echo "nothing to record"; exit 0; fi
           [ "$rc" = "0" ] || { echo "FAIL: the record could not be written"; exit 1; }
           cd ..
