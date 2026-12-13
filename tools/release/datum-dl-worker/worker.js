@@ -1696,7 +1696,19 @@ async function handle(request, env) {
         var fromRow = resolved.headers.get("cache-control");
         if (fromRow) rowCache = fromRow;
       } catch (e) { /* a response without headers keeps the row's default */ }
-      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : rowCache, "x-dl-source": reader };
+      /* Freshness is explicit on every /latest answer, and it differs by host on purpose.
+
+         The Pages host is the one a person taps a link on, and it carries a short max-age taken from the
+         row's own header, so a newer build is at most that far behind.
+
+         The router hostname is what API clients address. It answers no-store: a redirect that names a
+         versioned file is heuristically cacheable when no policy arrives, and a cached one keeps pointing
+         at that build after the next release. Written here on 2026-12-13 even though it is not yet
+         observable - that hostname currently returns 3xx with no headers at all, while the Pages host
+         returns the same answer with cache-control and CORS intact, so the loss is in front of the script.
+         The day that is found, this line is already right. */
+      var routerHost = /\.workers\.dev$/.test(url.hostname);
+      var headers = { ...REDIRECT_CORS, location: latestTarget + (url.search || ""), "cache-control": (refresh || routerHost) ? "no-store" : rowCache, "x-dl-source": reader };
       return new Response(null, { status: 302, headers: headers });
     }
 
