@@ -159,6 +159,23 @@ jobs:
           WEBV=$(grep -oE 'const C = "[^"]+"' /tmp/p/www/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the payload has no sw.js cache version to compare the site against"; exit 1; }
           node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-198-linux
+          path: |
+            work/dist/*.AppImage
+            work/dist/*.deb
+            ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
+            ev-dots
+          compression-level: 0
+
+          retention-days: 3
+
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:
@@ -208,6 +225,29 @@ jobs:
             *) printf '%s\n\n%s\n' "$_body" "$_prov" | gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file - >/dev/null && echo "provenance recorded: $_prov" ;;
           esac
           echo "$TAG is published"
+          echo "SHIPPED: $TAG is public, published by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. This is the last step of this job: nothing after it can turn it red." >> "$GITHUB_STEP_SUMMARY"
+
+  linux-feed:
+    # The feed and the route are checked HERE, after the publish job, and not in it. A release that is
+    # public cannot be made un-public by a red step, so a step that can still fail must not live in the
+    # job that publishes: on 1.10.26 all three legs published a complete set and then went red on
+    # "Ask the download feed to rebuild", and a red run stopped telling anyone whether anything had
+    # shipped. Now the build job ends at the publish step - green there means shipped - and this job
+    # owns the part that can still be behind: the page and the routes catching up to the release.
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the release tools from main
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          git checkout origin/main -- tools gate-common
+          ls -l tools/release/
       - name: Ask the download feed to rebuild
         shell: bash
         env:
@@ -260,19 +300,3 @@ jobs:
           # the new version; a red everyone learns to ignore is how a real one gets missed.
           FEED_REBUILD_WAIT: '0'
         run: bash tools/release/ask-feed-rebuild.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lucid-198-linux
-          path: |
-            work/dist/*.AppImage
-            work/dist/*.deb
-            ev
-            !ev/**/*.png
-            !ev/**/*.jpg
-            !ev/**/*.jpeg
-            !ev/**/*.mp4
-            ev-dots
-          compression-level: 0
-
-          retention-days: 3
