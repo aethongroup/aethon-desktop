@@ -1,0 +1,141 @@
+name: IDENT web release (the file behind ident/web)
+# The router resolves ident/web by the tag prefix ident-web-v (worker.js: ident.web = ["ident-web-v",
+# "sentrix-web-v"]), and until this workflow existed no release under either prefix had ever been
+# published - so the download page could not carry a web row for IDENT and dl-route-watch stayed red on
+# it. The tree it publishes is ident-web/, which is derived from the console the Worker serves; the zip
+# is only published when its index.html is byte-identical to the page the live Worker answers, because a
+# zip of a page that has drifted from the live one installs something nobody has looked at.
+#
+# The live host is a Worker, not a Pages project, so it can answer 429 / Cloudflare 1027 when the daily
+# allowance is spent. That is COULD-NOT-MEASURE and this workflow exits 3 on it: a comparison that could
+# not run must never publish a zip nobody compared, and must never read as a pass.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Web build the live site is serving (for example v5b6bcb4)
+        required: true
+        type: string
+      source_commit:
+        description: The commit that deployed that build - live /version.json's source_commit
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: ident-web-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LIVE: https://sentrix.aethongroup.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_commit }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The tree is what this console produces
+        run: node ident-web/build.mjs --check
+
+      - name: The live page answers, or this run says it could not measure
+        id: live
+        shell: bash
+        run: |
+          set -uo pipefail
+          code=$(curl -sS -o /tmp/live.html -w '%{http_code}' --max-time 30 "$LIVE/" || echo 000)
+          echo "live $code"
+          case "$code" in
+            200) echo "ok=$code" >> "$GITHUB_OUTPUT"; sha256sum /tmp/live.html | cut -d' ' -f1 > /tmp/live.sha; cat /tmp/live.sha ;;
+            429|1027|000)
+              echo "COULD-NOT-MEASURE: $LIVE answered ${code}, which is the Worker's daily allowance or no answer at all - not a verdict about the page. Nothing is published: a zip nobody compared to the live page must not be released."
+              exit 3 ;;
+            *)
+              echo "FAIL: $LIVE answered ${code}, so the page this zip would have to match could not be read"
+              exit 1 ;;
+          esac
+
+      - name: Build the zip from the tree, at the build the site serves
+        id: zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          B="${{ inputs.build }}"
+          rm -rf /tmp/out && mkdir -p /tmp/out
+          cp -a ident-web/. /tmp/out/
+          rm -f /tmp/out/README.md /tmp/out/build.mjs
+          ( cd /tmp/out && zip -qry "/tmp/ident-$B-web.zip" . )
+          ls -l "/tmp/ident-$B-web.zip"
+          echo "zip files: $(unzip -l "/tmp/ident-$B-web.zip" | tail -1)"
+
+      - name: The zip must be the page the site is serving
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
+          unzip -q -o "/tmp/ident-${{ inputs.build }}-web.zip" -d /tmp/zipcheck
+          WANT=$(sha256sum /tmp/zipcheck/index.html | cut -d' ' -f1)
+          LIVE=$(cat /tmp/live.sha)
+          echo "live index sha $LIVE; zip index sha $WANT"
+          test "$LIVE" = "$WANT" || { echo "FAIL: the zip's index.html is not byte-identical to the page the live Worker serves"; exit 1; }
+
+      - name: Publish through the shared publisher, which proves it through the router
+        # One publisher for every product, because a per-product publish is how LUCID and PRISM each
+        # shipped the same bug inside one hour: the site deployed, no <product>-web-v* release existed,
+        # and the route answered 404 while a good zip sat in a payload release one tag over. EON's web zip
+        # is produced by this same script from aethongroup/eon's site-deploy workflow, which is what
+        # answered the question of who makes eon-web-*: nobody by hand, one shared publisher.
+        #
+        # --server none because IDENT's page and its host are one artifact: the console the Worker serves
+        # is the tree, so there is no second hash to name. The tag becomes ident-web-v<build>-snone.
+        #
+        # The script verifies through the Worker's own routes and exits 3 when it cannot see them, which
+        # is what a 429 from the daily allowance produces. That is the honest outcome: a publish the
+        # router cannot see is not a publish, and tonight it cannot be seen until 02:00.
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          B="${{ inputs.build }}"
+          node tools/release/publish-web-release.mjs --product ident --build "$B" --server none --zip "/tmp/ident-$B-web.zip"
+          rc=$?
+          case "$rc" in
+            0) echo "PASS: ident/web publishes $B and the router resolves it" ;;
+            3) echo "COULD-NOT-MEASURE: the publisher could not verify through the router (exit 3), so ident/web was not proved. Nothing here says it failed."; exit 3 ;;
+            *) echo "FAIL: the publisher exited $rc"; exit 1 ;;
+          esac
+
+      - name: The feed is told to regenerate, and the route is read until it points at this build
+        if: always() && steps.zip.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          B="${{ inputs.build }}"; TAG="ident-web-$B"
+          gh workflow run feed-freshness.yml --repo ${{ github.repository }} \
+            || echo "note: the feed workflow refused the dispatch; the cron in feed-freshness.yml is the backstop"
+          ask_code=0
+          ask_out=$(bash tools/release/ask-router-deploy.sh 2>&1) || ask_code=$?
+          [ -n "$ask_out" ] && printf '%s\n' "$ask_out"
+          case "$ask_code" in
+            0) ;;
+            3) echo "FAIL: could not measure the router dispatch - ask-router-deploy.sh exited 3"; exit 1 ;;
+            *) echo "FAIL: the router dispatch failed - ask-router-deploy.sh exited $ask_code"; exit 1 ;;
+          esac
+          WAITED=0; LOC=""
+          while [ "$WAITED" -lt 1200 ]; do
+            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "${{ vars.DL_WORKER_HOST }}/latest/ident/web?refresh=1&cb=$WAITED" || true)
+            case "$LOC" in *"/$TAG/"*) echo "PASS: /latest/ident/web points at $TAG after waiting ${WAITED}s ($LOC)"; exit 0;; esac
+            echo "  ${WAITED}s: /latest/ident/web still points at ${LOC:-nothing}, waiting for $TAG"
+            sleep 15; WAITED=$((WAITED + 15))
+          done
+          echo "FAIL: /latest/ident/web does not point at $TAG after waiting ${WAITED}s; the last redirect was ${LOC:-none}"
+          exit 1

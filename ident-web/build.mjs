@@ -91,9 +91,21 @@ function declaration(text, name, what) {
   return value;
 }
 
+/* Where the manifest and the icons live moved: the split that produced src/ put the manifest in
+   065-MANIFEST.mjs (it was 113-MANIFEST.mjs) and the icons at the END of 063-console_default.mjs as a
+   second top-level declaration (they were 111-ICONS.mjs). This script kept reading the old names and
+   died on ENOENT, which is why the --check that is supposed to make a stale tree a red run had never
+   run green either. The icons are sliced out rather than the whole file evaluated, because 063 is not
+   valid JS on its own: the console literal in it has no closing backtick. */
+function declarationFrom(text, marker, name, what) {
+  const at = text.indexOf(marker);
+  if (at < 0) throw new Error(`${name}: no "${marker}" declaration, so ${what} cannot be read`);
+  return declaration(text.slice(at), name, what);
+}
+
 const page = templateLiteral(src('063-console_default.mjs'), '063-console_default.mjs');
-const manifest = declaration(src('113-MANIFEST.mjs'), '113-MANIFEST.mjs', 'MANIFEST');
-const icons = declaration(src('111-ICONS.mjs'), '111-ICONS.mjs', 'ICONS');
+const manifest = declaration(src('065-MANIFEST.mjs'), '065-MANIFEST.mjs', 'MANIFEST');
+const icons = declarationFrom(src('063-console_default.mjs'), 'var ICONS', '063-console_default.mjs', 'ICONS');
 
 /* --- the product's number, and this tree's stamp ---------------------------- */
 

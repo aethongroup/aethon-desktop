@@ -80,6 +80,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The web tree is what this console produces
+        # ident-web/ is derived from this console, and its own --check is the only thing that notices a
+        # page change that never reached the tree - the copy that is not deployed is always the one that
+        # looks right. Nothing ran that check until 2026-12-13: the script had been broken against a
+        # renamed console file since the split, so its green had never existed and its red could not fire.
+        run: node ident-web/build.mjs --check
       - name: The version map cannot be older than the file it names
         # /dl/versions printed 2.2.24 on 2026-12-12 while /dl/windows served 2.2.32, because it read
         # datum-dl's /versions - a static copy the edge was answering with age 11125 - instead of the route
