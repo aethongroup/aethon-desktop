@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+/* A pack that was complete and is now short by 24 is a different event from a pack that was never complete.
+ *
+ * Only the first means something changed, and only the first is worth waking someone for. This keeps one
+ * number per pack - how many keys it carries - and reports the packs whose number fell since the last run, so
+ * a drop is visible by name instead of being averaged into a "101 packs short" that reads the same every day.
+ *
+ * A drop is not automatically wrong: 9e9424ba deleted five obsolete keys from the source on purpose, and every
+ * pack that followed the source lost five. The report says which packs fell and by how much; whether that was
+ * intended is a question for the commit that did it, which the reader can look up.
+ *
+ *   node tools/release/i18n_pack_counts.mjs            # compare with the record, print the movement
+ *   node tools/release/i18n_pack_counts.mjs --write    # record today's counts
+ */
+import fs from 'node:fs';
+
+const REC = 'tools/release/i18n-pack-counts.json';
+const WRITE = process.argv.includes('--write');
+const DIR = 'lucid-web/i18n';
+
+function parsePack(text) {
+  const a = /window\.[A-Za-z_$][\w$]*\s*\[\s*["'][^"']+["']\s*\]\s*=/.exec(text);
+  const st = a ? text.indexOf('{', a.index + a[0].length) : -1;
+  if (st < 0) return null;
+  let e = -1, d = 0, q = false, es = false;
+  for (let i = st; i < text.length; i++) { const c = text[i]; if (q) { if (es) es = false; else if (c === '\\') es = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === '{') d++; else if (c === '}') { d--; if (d === 0) { e = i; break; } } }
+  try { return JSON.parse(text.slice(st, e + 1)); } catch (err) { return null; }
+}
+
+const counts = {};
+for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.js') && !['en.js', 'folder-seeds.js'].includes(f))) {
+  const map = parsePack(fs.readFileSync(DIR + '/' + f, 'utf8'));
+  if (map) counts[f.replace(/\.js$/, '')] = Object.keys(map).length;
+}
+
+const prior = fs.existsSync(REC) ? JSON.parse(fs.readFileSync(REC, 'utf8')).packs || {} : null;
+if (!prior) {
+  if (WRITE) {
+    fs.writeFileSync(REC, JSON.stringify({ why: 'Key count per pack, so a pack that went backwards is a named event rather than part of a total. A drop is not automatically wrong: a commit that deletes obsolete keys from the source takes them out of every pack on purpose.', measured: new Date().toISOString().slice(0, 10), packs: counts }, null, 1) + '\n');
+    console.log(`recorded ${Object.keys(counts).length} pack(s) for the first time`);
+  } else {
+    console.log('no record yet: run with --write to start one');
+  }
+  process.exit(0);
+}
+
+const fell = [], rose = [], added = [], gone = [];
+for (const [code, n] of Object.entries(counts)) {
+  if (!(code in prior)) { added.push(code); continue; }
+  if (n < prior[code]) fell.push({ code, from: prior[code], to: n });
+  else if (n > prior[code]) rose.push({ code, from: prior[code], to: n });
+}
+for (const code of Object.keys(prior)) if (!(code in counts)) gone.push(code);
+
+console.log(`packs: ${Object.keys(counts).length}; fell ${fell.length}, rose ${rose.length}, new ${added.length}, gone ${gone.length}`);
+for (const f of fell) console.log(`  FELL   ${f.code}  ${f.from} -> ${f.to}  (-${f.from - f.to})`);
+for (const r of rose.slice(0, 10)) console.log(`  rose   ${r.code}  ${r.from} -> ${r.to}`);
+if (added.length) console.log(`  new    ${added.join(' ')}`);
+if (gone.length) console.log(`  gone   ${gone.join(' ')}`);
+
+if (WRITE) {
+  fs.writeFileSync(REC, JSON.stringify({ why: 'Key count per pack, so a pack that went backwards is a named event rather than part of a total. A drop is not automatically wrong: a commit that deletes obsolete keys from the source takes them out of every pack on purpose.', measured: new Date().toISOString().slice(0, 10), packs: counts }, null, 1) + '\n');
+  console.log('record updated');
+}
+process.exit(fell.length ? 1 : 0);
