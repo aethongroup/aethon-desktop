@@ -91,7 +91,10 @@ jobs:
       app_id: com.datum.ferry
       # FERRY fetches nothing: its page is in this tree. The empty site is deliberate and the
       # fetcher ignores it; the shared workflow only probes a site when a fetch fails.
-      site: ''
+      # FERRY has no site: its page is committed and copied in. The address it reports is the
+      # committed tree, which its fetcher writes into the payload, so the package can say where it
+      # came from like every other product's can.
+      site: 'committed:ferry/page'
       tag: ferry-v${{ inputs.version }}
       version: ${{ inputs.version }}
       source_ref: ${{ inputs.ref }}
