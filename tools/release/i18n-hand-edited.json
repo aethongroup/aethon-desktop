@@ -1091,9 +1091,9 @@
    "product": "the site (datumhq)",
    "what": "169 dictionary fixes",
    "count": 169,
-   "status": "count only, not in this repository",
-   "evidence": "the datumhq i18n census carried in the lane's own tarball (build 20261209T021152Z-1a2c5c903820) records machine 661, hand 0, so the 169 fixes are later than that census or live in the datumhq repository rather than here.",
-   "missing": "the 169 rows: locale, key, before, after. Needs the datumhq repository and the commit that made them."
+   "status": "count only, no list in either repository that holds the site",
+   "evidence": "Checked, not assumed: aethongroup/datumhq cloned at a164b69, 616 commits, 98 packs. No commit in it changes about 169 pack values (the nearest in-place pack commits are 8c71a77 at 78/78 lines, 3250554 at 515/514, dfe977d at 450/639), tools/i18n-overrides.json holds 9 entries at most in any of its three commits, and neither repository's commit messages contain the number 169 at all. The census tarball this lane holds (build 20261209T021152Z-1a2c5c903820) records machine 661, hand 0. In aethon-desktop the site arrived as one import at 9b8034b2 and site.html has no other commit, so nothing there holds a dictionary pass either.",
+   "missing": "the 169 rows: locale, key, before, after. They are not in aethon-desktop, not in datumhq, and not in the census record. Recovering them needs the lane report or patch that made the fixes, not a repository."
   }
  ],
  "not_edits": {
@@ -1110,5 +1110,9 @@
    "PRISM provenance, source=recase": 2,
    "PRISM provenance, source=hand (listed as cells)": 6
   }
+ },
+ "corrections": {
+  "read_is_not_zero": "35 of the cells in this file are recorded as read by someone who reads the language, all in PRISM, in the four languages its provenance names (de, es, fr, ja). An earlier count in this lane said zero reviewed. That was wrong, and the wrong number is recorded here rather than quietly replaced.",
+  "read_is_not_a_native_review": "The provenance records the words 'read in fr/de/ja/es'. It does not say whether the reader is a native speaker of those languages, and no native review of any of these cells is recorded anywhere in this tree. So 35 read and 0 native-reviewed are both true, and neither sentence may be used in place of the other."
  }
 }
