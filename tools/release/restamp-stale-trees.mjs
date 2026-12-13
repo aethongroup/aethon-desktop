@@ -33,6 +33,7 @@ const restamped = [];
 const blocked = [];
 const skipped = [];
 const clean = [];
+const undeclared = [];
 
 /* Which descriptor covers this product's tree. products.json names the tree twice: web.dir is the served
  * directory, and web.build.served lists the roots the id is derived from. Either can name a tree the
@@ -49,7 +50,18 @@ function treeKeyFor(web) {
 for (const [name, spec] of Object.entries(products)) {
   if (name.startsWith('_') || !spec || typeof spec !== 'object') continue;
   const web = spec.web || {};
-  if (!(web.build && web.build.stamped_in_tree)) continue;
+  /* Which products this tool manages is declared in products.json, not listed here - but the declaration is
+   * opt-in, and an absent one used to mean "not managed" in silence. That is how ident-web stayed stale: it
+   * declares a content-addressed id and its tree is in the descriptor table, and nothing re-stamped it in the
+   * commit that moved its bytes because web.build.stamped_in_tree was never written beside it. A product that
+   * is in every other sense covered is now SAID to be uncovered, so the next product does not depend on
+   * someone remembering. It is reported and does not fail: turning a hook into a blocker for two other lanes'
+   * commits is a decision for those lanes, not a side effect of a report. */
+  if (!(web.build && web.build.stamped_in_tree)) {
+    const add = (web.build && web.build.content_addressed) && treeKeyFor(web);
+    if (add) undeclared.push(`${name}: declares a content-addressed id and its tree ${add} is in the descriptor table, but web.build.stamped_in_tree is not declared beside it, so nothing re-stamps it in the commit that moves its bytes - declare it true (this tool re-stamps) or false (something else does)`);
+    continue;
+  }
 
   const treeKey = treeKeyFor(web);
   if (!treeKey) { skipped.push(`${name}: no descriptor in web-tree-stamp.mjs covers its tree, so this tool does not manage it`); continue; }
@@ -94,6 +106,7 @@ for (const [name, spec] of Object.entries(products)) {
   }
 }
 
+for (const u of undeclared) console.error('restamp: uncovered - ' + u);
 if (restamped.length) console.error(`restamp: re-stamped ${restamped.join(', ')}`);
 if (clean.length) console.error(`restamp: already agrees - ${clean.join(', ')}`);
 for (const k of skipped) console.error('restamp: not managed here - ' + k);
@@ -102,4 +115,4 @@ if (blocked.length) {
   console.error('restamp: nothing was guessed. Fix the tree by hand or fix products.json, then run this again.');
   process.exit(1);
 }
-console.error(checkOnly ? 'restamp: every stamped tree agrees with its own bytes' : 'restamp: every stamped tree agrees with its own bytes');
+console.error('restamp: every tree this tool manages agrees with its own bytes' + (undeclared.length ? `, and ${undeclared.length} product(s) above are not managed here at all` : ''));
