@@ -39,3 +39,28 @@ Items 1, 2 and 9 must stay on a host that runs code - the Worker host
 or nothing. Item 7 is a file that already exists. Nothing in the list requires the Pages project to
 run a Worker, which is the whole point: the Pages project can go back to being a static site with
 `_redirects`, and the meter stops paying for page views.
+
+## The rule for a bare product path, held rather than remembered
+
+`/dl/<product>` has no platform in it, and a static rule cannot read a user agent. The rule that
+survives the data changing under it:
+
+- **A product with exactly one published build redirects straight to that build.** One answer, no
+  hop, nothing to choose.
+- **A product with more than one build redirects to the download page**, which asks the person
+  which one they want. The page is the only honest answer when the request does not say.
+
+Do not point a bare product at `/latest/<product>` on the Worker: measured on a preview deployment
+on 2026-12-13, that route answers **400 `os_required`** rather than reading the user agent, so the
+person lands on a JSON error.
+
+This has to be a rule about the count, not a list of products, because the counts change: on
+2026-12-13 `almahdy`, `stash` and `cortex-full` had one build each and the other twelve had six or
+seven. A hand-kept list of which products are "single build" would be wrong within a week.
+
+## What a `_redirects` 404 does not do
+
+A rule with status 404 serves the **project's `404.html`**, not the target named in the rule - the
+status wins and the body is the site's page. So a JSON body cannot be served on a 404 from
+`_redirects`. Anything that must answer JSON on a missing thing has to be answered by a host that
+runs code; the rules here redirect those paths to the Worker instead.
