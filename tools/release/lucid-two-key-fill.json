@@ -3,43 +3,41 @@
  "measured": "2026-12-13",
  "write": true,
  "counts": {
+  "complete": 30,
   "excluded": 1,
-  "complete": 20,
-  "held": 16,
-  "filled": 10
+  "held": 24,
+  "filled": 2
  },
  "sample": {
-  "checked": 3,
-  "held_up": 1,
+  "checked": 2,
+  "held_up": 2,
   "details": [
    {
-    "code": "hu-HU",
+    "code": "gl-ES",
     "key": "Could not check for updates.",
-    "value": "Nem tudtam ellenőrizni a frissítéseket.",
+    "value": "Non podo comprobar as actualizacións.",
     "verdict": "proven"
    },
    {
-    "code": "da-DK",
+    "code": "hr-HR",
     "key": "Could not check for updates.",
-    "value": "Kan ikke tjekke for opdateringer.",
-    "verdict": "unproven:instruct-silent"
-   },
-   {
-    "code": "fi-FI",
-    "key": "Could not check for updates.",
-    "value": "En pystynyt tarkistamaan päivityksiä.",
-    "verdict": "unproven:instruct-silent"
+    "value": "Ne mogu provjeriti ažuriranje.",
+    "verdict": "proven"
    }
   ]
  },
  "coverage": {
-  "packs_filled": 10,
-  "packs_in_sample": 3,
-  "cells_sample_checked": 3,
-  "cells_machine_verified_by_one_model": 7,
+  "packs_filled": 2,
+  "packs_in_sample": 2,
+  "cells_sample_checked": 2,
+  "cells_machine_verified_by_one_model": 0,
   "cells_hand_written": 0
  },
  "cells": [
+  {
+   "code": "af-ZA",
+   "state": "complete"
+  },
   {
    "code": "am-ET",
    "state": "excluded",
@@ -58,7 +56,27 @@
    "state": "complete"
   },
   {
+   "code": "az-AZ",
+   "state": "complete"
+  },
+  {
+   "code": "bg-BG",
+   "state": "complete"
+  },
+  {
+   "code": "bs-BA",
+   "state": "complete"
+  },
+  {
+   "code": "ca-ES",
+   "state": "complete"
+  },
+  {
    "code": "cs-CZ",
+   "state": "complete"
+  },
+  {
+   "code": "da-DK",
    "state": "complete"
   },
   {
@@ -74,11 +92,27 @@
    "state": "complete"
   },
   {
+   "code": "et-EE",
+   "state": "complete"
+  },
+  {
+   "code": "fi-FI",
+   "state": "complete"
+  },
+  {
    "code": "fr-FR",
    "state": "complete"
   },
   {
+   "code": "he-IL",
+   "state": "complete"
+  },
+  {
    "code": "hi-IN",
+   "state": "complete"
+  },
+  {
+   "code": "hu-HU",
    "state": "complete"
   },
   {
@@ -226,20 +260,6 @@
    ]
   },
   {
-   "code": "hu-HU",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Nem tudtam ellenőrizni a frissítéseket."
-    ]
-   ]
-  },
-  {
    "code": "sv-SE",
    "state": "held",
    "why": "no-read-back:empty",
@@ -251,76 +271,6 @@
      "key": "Could not check for updates.",
      "why": "no-read-back:empty"
     }
-   ]
-  },
-  {
-   "code": "da-DK",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Kan ikke tjekke for opdateringer."
-    ]
-   ]
-  },
-  {
-   "code": "fi-FI",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "En pystynyt tarkistamaan päivityksiä."
-    ]
-   ]
-  },
-  {
-   "code": "he-IL",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "לא יכולתי לבדוק את העדכונים."
-    ]
-   ]
-  },
-  {
-   "code": "af-ZA",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Ek kon nie vir updates kyk nie."
-    ]
-   ]
-  },
-  {
-   "code": "az-AZ",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Güncellemələrə baxmaq mümkün deyil."
-    ]
    ]
   },
   {
@@ -338,20 +288,6 @@
    ]
   },
   {
-   "code": "bg-BG",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Не можах да проверя за актуализации."
-    ]
-   ]
-  },
-  {
    "code": "bn-BD",
    "state": "held",
    "why": "read-back:back-translation lost check",
@@ -365,34 +301,6 @@
      "value": "আপডেট খুঁজে পাওয়া যায়নি।",
      "back": "No updates found."
     }
-   ]
-  },
-  {
-   "code": "bs-BA",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Ne mogu proveriti za ažuriranje."
-    ]
-   ]
-  },
-  {
-   "code": "ca-ES",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "No puc comprovar les actualitzacions."
-    ]
    ]
   },
   {
@@ -440,20 +348,6 @@
    ]
   },
   {
-   "code": "et-EE",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Ma ei suutnud värskendusi kontrollida."
-    ]
-   ]
-  },
-  {
    "code": "eu-ES",
    "state": "held",
    "why": "empty-answer",
@@ -470,28 +364,176 @@
   {
    "code": "fil-PH",
    "state": "held",
-   "why": "no-read-back:rate_limited",
+   "why": "read-back:back-translation lost check,updat",
    "missing": [
     "Could not check for updates."
    ],
    "held": [
     {
      "key": "Could not check for updates.",
-     "why": "no-read-back:rate_limited"
+     "why": "read-back:back-translation lost check,updat",
+     "value": "Hindi ko alam kung ano ang update.",
+     "back": "I do not know what the update is."
     }
    ]
   },
   {
    "code": "fy-NL",
    "state": "held",
-   "why": "no-read-back:rate_limited",
+   "why": "no-read-back:empty",
    "missing": [
     "Could not check for updates."
    ],
    "held": [
     {
      "key": "Could not check for updates.",
-     "why": "no-read-back:rate_limited"
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ga-IE",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "gl-ES",
+   "state": "filled",
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Non podo comprobar as actualizacións."
+    ]
+   ]
+  },
+  {
+   "code": "gu-IN",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "કાયદાકીય સુવિધાઓ માટે કાયદાકીય સુવિધાઓ",
+     "back": "Legal Features for Legal Facilities"
+    }
+   ]
+  },
+  {
+   "code": "ha-NG",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "haw-US",
+   "state": "held",
+   "why": "empty-answer",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "empty-answer"
+    }
+   ]
+  },
+  {
+   "code": "hr-HR",
+   "state": "filled",
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Ne mogu provjeriti ažuriranje."
+    ]
+   ]
+  },
+  {
+   "code": "ht-HT",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "hy-AM",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ig-NG",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check",
+     "value": "Ọ dịghị ike ịzụta maka updates.",
+     "back": "Unable to purchase for updates."
+    }
+   ]
+  },
+  {
+   "code": "is-IS",
+   "state": "held",
+   "why": "read-back:back-translation lost check",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check",
+     "value": "Getur ekki athugað uppfærslur.",
+     "back": "Unable to detect updates."
     }
    ]
   }
