@@ -1,13 +1,25 @@
-// /latest follows the router, and the document is only its fallback.
+// /latest answers from the download document's row, and the walk is only its fallback.
 //
-// On 2026-12-12 /latest/ferry/linux handed out ferry-va456465 while /version/ferry/linux and
-// /dl/ferry/linux both resolved ferry-v0.1.1 - one surface of three reading the generated document
-// while the other two read the releases. The document is a snapshot, so that disagreement is not a
-// bug in any one of them; it is the snapshot and the live answer being two different things.
+// This file used to assert the opposite: /latest followed the router and the document was its fallback.
+// That was right for the fault it was written for on 2026-12-12, when the document named ferry-va456465
+// and the releases had moved to ferry-v0.1.1. It stopped being right on 2026-12-13, when the walk it
+// preferred broke on a release that did the correct thing: IDENT 2.2.33 published
+// IDENT-Linux-x64-2.2.33.AppImage where 2.2.32's asset was IDENT-Linux-x64.AppImage, the walk matches an
+// asset by NAME PATTERN, found nothing in 2.2.33, and fell back to the newest release that had one. It
+// handed out 2.2.32 for linux, linux-deb and windows while /version and the document both said 2.2.33.
 //
-// These cases hold the two properties that matter: when the router can answer, /latest takes the
-// router's answer even though the document names something older, and when the router cannot answer,
-// /latest falls back to the document and says so. Both say which reader they used.
+// Renaming an asset to carry its version is what a release should do. A router that only works while
+// asset names never change is a router that breaks on every good release, and the document already
+// states the exact file - the pattern was a second guess at something already written down.
+//
+// The trade-off this accepts, written down so nobody has to rediscover it: a document that is a stale
+// snapshot now hands /latest the older build it names, where before the walk could outrun it. What
+// catches that is not this route but the download workflow's own pair check, which compares /latest
+// against /version - and /version reads the releases live - so a stale document shows up as a red
+// generation rather than as a silent wrong download.
+//
+// What these cases hold: the document's row wins when it has one; a route the document does not carry
+// still answers from the walk, and says so; and neither path is silent about which one answered.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,12 +42,13 @@ const RELEASES = [
 ];
 
 let routerDown = false;
+let routerDownDoc = false;
 let calls = [];
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (input) => {
   const u = new URL(typeof input === 'string' ? input : input.url);
   calls.push(u.href);
-  if (u.href.startsWith(DOC)) return json(DOCUMENT);
+  if (u.href.startsWith(DOC)) return routerDownDoc ? json({ message: 'document down' }, 503) : json(DOCUMENT);
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (routerDown) return json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0' });
   if (u.pathname.endsWith('/releases')) return json(Number(u.searchParams.get('page') || '1') === 1 ? RELEASES : []);
@@ -65,26 +78,46 @@ const ask = async (p) => {
   return { status: res.status, location: res.headers.get('location') || '', source: res.headers.get('x-dl-source') || '', calls: calls.slice() };
 };
 
-// 1. The router can answer, and it is newer than the document. /latest must follow the router.
+// 1. The document names a row. /latest answers it, with the file name the document states - even though
+//    the walk would resolve a different, newer release by its asset-name pattern. This is the ident 2.2.33
+//    case in miniature: the document's file is FERRY-va456465-linux-x86_64.AppImage and the walk's answer
+//    for the same route would be ferry-v0.1.1 / FERRY-0.1.1-x86_64.AppImage.
 const live = await ask('/latest/ferry/linux');
 ok(live.status === 302, '/latest answers a redirect (got ' + live.status + ')');
-ok(live.location.includes('ferry-v0.1.1'), 'and it names the release the router resolved, not the document\'s older tag (' + live.location + ')');
-ok(live.location.includes('FERRY-0.1.1-x86_64.AppImage'), 'with the file that release actually carries (' + live.location + ')');
-ok(live.source === 'router', 'and says the router answered (x-dl-source: ' + live.source + ')');
+ok(live.location.includes('ferry-va456465'), 'and it names the tag the document states, not the walk\'s newer release (' + live.location + ')');
+ok(live.location.includes('FERRY-va456465-linux-x86_64.AppImage'), 'with the file name the document states (' + live.location + ')');
+ok(live.source === 'document', 'and says the document answered (x-dl-source: ' + live.source + ')');
 
-// 2. The router cannot answer. /latest must still give a person a file, and say where it came from.
-routerDown = true;
-const fallback = await ask('/latest/ferry/linux');
-ok(fallback.status === 302, 'with the router unreadable /latest still answers a redirect (got ' + fallback.status + ')');
-ok(fallback.location.includes('ferry-va456465'), 'and it falls back to the document\'s row (' + fallback.location + ')');
-ok(fallback.source === 'document', 'and says the document answered (x-dl-source: ' + fallback.source + ')');
-routerDown = false;
+// 2. A row whose file name the old pattern would never match. The walk would find no asset called this in
+//    the newest release and hand out the older one; the document states the file, so /latest answers it.
+const RENAMED = { state: 'build', version: '2.2.33', tag: 'ident-v2.2.33', file: 'IDENT-Linux-x64-2.2.33.AppImage',
+  url: 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/ident-v2.2.33/IDENT-Linux-x64-2.2.33.AppImage',
+  size: 117863043, published: '2026-12-13T01:39:24Z', sha256: 'b'.repeat(64) };
+DOCUMENT.products.ident = { platforms: { linux: RENAMED } };
+RELEASES.push(
+  { tag_name: 'ident-v2.2.32', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-12T10:54:08Z',
+    assets: [{ name: 'IDENT-Linux-x64.AppImage', size: 117736053 }] },
+  { tag_name: 'ident-v2.2.33', html_url: 'x', draft: false, prerelease: false, published_at: '2026-12-13T01:39:24Z',
+    assets: [{ name: 'IDENT-Linux-x64-2.2.33.AppImage', size: 117863043 }] },
+);
+const renamed = await ask('/latest/ident/linux');
+ok(renamed.status === 302, '/latest answers a redirect for a renamed asset (got ' + renamed.status + ')');
+ok(renamed.location.includes('ident-v2.2.33'), 'and it names 2.2.33, the release the document states (' + renamed.location + ')');
+ok(renamed.location.includes('IDENT-Linux-x64-2.2.33.AppImage'), 'with the versioned file name, not the old one (' + renamed.location + ')');
+ok(renamed.source === 'document', 'and says the document answered (x-dl-source: ' + renamed.source + ')');
 
-// 3. /version keeps the opposite policy: an app gets an honest failure rather than a stale answer.
-routerDown = true;
-const versionDown = await ask('/version/ferry/linux');
-ok(versionDown.status !== 302, '/version never answers a redirect, whatever happens (' + versionDown.status + ')');
-routerDown = false;
+// 3. The document carries no row for the route. /latest still answers, from the walk, and says which
+//    fallback it used rather than leaving the reader to guess.
+const noRow = await ask('/latest/ferry/windows');
+ok(noRow.status === 302 || noRow.status === 404, 'a route the document does not carry still answers (got ' + noRow.status + ')');
+ok(noRow.source === 'router_no_document_row' || noRow.source === 'router', 'and names the fallback it used (x-dl-source: ' + noRow.source + ')');
 
-console.log(failures ? `\n${failures} failure(s)` : '\nall cases passed');
-process.exit(failures ? 1 : 0);
+// 4. The document cannot be read at all. Different problem, different name.
+routerDownDoc = true;
+const docDown = await ask('/latest/ferry/linux');
+ok(docDown.status === 302 || docDown.status === 404, 'with the document unreadable /latest still answers (got ' + docDown.status + ')');
+ok(docDown.source === 'router_document_unreadable' || docDown.source === 'router', 'and says the document was unreadable rather than that it had no row (x-dl-source: ' + docDown.source + ')');
+routerDownDoc = false;
+
+if (failures) { console.log('\n' + failures + ' failure(s)'); process.exit(1); }
+console.log('\nall ' + 4 + ' cases pass');

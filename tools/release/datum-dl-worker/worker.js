@@ -1570,13 +1570,49 @@ async function handle(request, env) {
          newest one we know, rather than an error page. /version is the opposite by design: an app gets an
          honest failure rather than a wrong answer. */
       var isLatest = /^\/latest\//.test(path);
-      var resolved = isLatest
-        ? await describe(product2, os2, env, origin, refresh, undefined, true)
-        : await describe(product2, os2, env, origin, refresh);
+      /* /latest answers from the download document's own row, because that row names the exact file.
+
+         It used to resolve through the walk, which matches an asset by its NAME PATTERN. That works only
+         while a product never renames its assets, and on 2026-12-13 IDENT did exactly that: 2.2.33
+         published IDENT-Linux-x64-2.2.33.AppImage and IDENT-Setup-2.2.33.exe where 2.2.32's were
+         IDENT-Linux-x64.AppImage and IDENT-Setup.exe. The walk found no matching name in 2.2.33, fell
+         back to the newest release that had one, and handed out 2.2.32 for linux, linux-deb and windows
+         while /version and the document both said 2.2.33 - a person downloading got the previous build.
+
+         Renaming an asset to carry its version is what a release should do; a router that breaks on it
+         is the thing that is wrong. The document already states the file, so the pattern was a second
+         guess at something already written down. The walk stays for the routes the document does not
+         carry, and when it answers, x-dl-source says which of the two happened - never a silent
+         fallback, because "no row" and "could not read the rows" are different problems. */
       var reader = 'router';
-      if (isLatest && resolved.status !== 200) {
+      var resolved;
+      if (isLatest) {
+        var docRead = await documentRows(env, refresh);
+        var docRow = docRead.ok ? rowFromDocument(docRead.doc, canonical(product2), os2, repoFor(product2)) : null;
+        if (docRow) {
+          resolved = jsonOut(docRow, 200);
+          reader = 'document';
+        } else {
+          resolved = await describe(product2, os2, env, origin, refresh, undefined, true);
+          reader = docRead.ok ? 'router_no_document_row' : 'router_document_unreadable';
+        }
+      } else {
+        resolved = await describe(product2, os2, env, origin, refresh);
+      }
+      if (isLatest && reader !== 'document' && resolved.status !== 200) {
         var fromDocument = await describe(product2, os2, env, origin, refresh);
         if (fromDocument.status === 200) { resolved = fromDocument; reader = 'document'; }
+        /* A fallback that failed still has to say which fallback it was: "the document had no row for
+           this route" and "the document could not be read" are different problems, and an error that
+           names neither sends the next reader to the wrong place. The header goes on the failure as
+           well as on the redirect. */
+        if (reader !== 'document') {
+          try {
+            var h2 = new Headers(resolved.headers);
+            h2.set('x-dl-source', reader);
+            resolved = new Response(resolved.body, { status: resolved.status, headers: h2 });
+          } catch (e) { /* a response that cannot be rebuilt keeps its own headers */ }
+        }
         /* Both readers blind is the one case that stays an honest failure: the router could not ask and
            the document has nothing to hand out, so a redirect would point at nothing. The router's own
            failure is returned rather than the document's, because "could not ask" is the truer sentence

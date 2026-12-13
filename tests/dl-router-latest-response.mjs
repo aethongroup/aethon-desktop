@@ -5,6 +5,14 @@ const load = async (path) => {
   s += '\nexport function inject(d, r, w) { describe=d; readLastGood=r; writeLastGood=w; }\n';
   return import('data:text/javascript;base64,'+Buffer.from(s).toString('base64'));
 };
+/* The document read is stubbed to an EMPTY document, so every case below still exercises the injected
+   describe() exactly as it did before /latest started answering from the document's row. Without this
+   the route would reach the real datum-dl document over the network and answer a redirect from it, which
+   is a test passing for a reason nobody wrote down. The last case then gives the document a row on
+   purpose and asserts that it wins. */
+let documentRowsForTest = { products: {} };
+globalThis.fetch = async () => new Response(JSON.stringify(documentRowsForTest), { status: 200, headers: { 'content-type': 'application/json' } });
+
 const saved = {tag:'ident-android-v2.2.29',file:'IDENT-Android-2.2.29.apk',url:'https://example.invalid/unbound.apk',version:'2.2.29'};
 /* Defaulted, because a test that only runs when someone remembers an argument is a test that does not
    run: `node tests/dl-router-latest-response.mjs` died on ERR_INVALID_ARG_TYPE reading undefined, which
@@ -25,4 +33,12 @@ const c=await invoke(404,{error:'not_available'},saved); assert.equal(c.r.status
 const d=await invoke(502,{error:'lookup_failed'},{url:saved.url,file:saved.file}); assert.equal(d.r.status,502); assert.equal(d.r.headers.get('location'),null);
 const e=await invoke(200,{url:saved.url,file:saved.file,version:saved.version},null); assert.equal(e.r.status,502); assert.equal(e.write,0); assert.equal(e.r.headers.get('location'),null);
 const f=await invoke(200,saved,null); assert.equal(f.r.status,302); assert.equal(f.write,1); assert.equal(f.r.headers.get('x-dl-stale'),null); assert.match(f.r.headers.get('location'),/ident-android-v2\.2\.29\/IDENT-Android-2\.2\.29\.apk$/);
-console.log('PASS: 8 cases (cold failure, 3 warm failures, definitive absence, unbound stale and fresh records, valid fresh redirect)');
+/* 9. The document carries a row: /latest answers it, and says so, without consulting the injected
+   describe at all. This is the policy change of 2026-12-13 - the document states the exact file, so it
+   wins over a walk that matches assets by name pattern. */
+documentRowsForTest = { products: { ident: { platforms: { android: { state: 'build', version: '2.2.33', tag: 'ident-android-v2.2.33', file: 'IDENT-Android-2.2.33.apk', size: 1408956 } } } } };
+const g = await invoke(502, { error: 'lookup_failed' }, null);
+assert.equal(g.r.status, 302, 'the document row answers even when the walk fails');
+assert.match(g.r.headers.get('location'), /ident-android-v2\.2\.33\/IDENT-Android-2\.2\.33\.apk$/);
+assert.equal(g.r.headers.get('x-dl-source'), 'document');
+console.log('PASS: 9 cases (cold failure, 3 warm failures, definitive absence, unbound stale and fresh records, valid fresh redirect, and the document row winning)');
