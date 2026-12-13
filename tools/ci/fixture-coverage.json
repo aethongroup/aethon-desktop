@@ -181,10 +181,13 @@
    "state": "cases"
   },
   "tools/ci/install-pre-push-hook.sh": {
-   "cases": 3,
+   "cases": 9,
+   "covered": [],
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 12,
+   "region": "8ab18cbb3afddf8a",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-absent-input.py": {
    "cases": 7,
@@ -488,6 +491,15 @@
    "kind": "suite",
    "refusals": 10,
    "region": "ca324a836be292b5",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/ci/setup-clone.sh": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "2302c689cacb0f50",
    "state": "cases",
    "unreadable": []
   },
@@ -1219,11 +1231,11 @@
    "unreadable": []
   },
   "tools/release/ferry-desktop-open-check.sh": {
-   "cases": 6,
+   "cases": 7,
    "covered": [],
    "kind": "suite",
-   "refusals": 10,
-   "region": "69c31dc145758661",
+   "refusals": 11,
+   "region": "007244b171905f12",
    "state": "cases",
    "unreadable": [
     "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
@@ -1261,10 +1273,13 @@
    "unreadable": []
   },
   "tools/release/first-install-twenty.sh": {
-   "cases": 4,
+   "cases": 6,
+   "covered": [],
    "kind": "suite",
-   "refusals": 4,
-   "state": "cases"
+   "refusals": 8,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/fleet-sweep.mjs": {
    "cases": 4,
@@ -1284,7 +1299,7 @@
    "state": "cases"
   },
   "tools/release/frame-content.py": {
-   "cases": 7,
+   "cases": 8,
    "covered": [],
    "kind": "suite",
    "refusals": 5,

@@ -89,6 +89,12 @@ rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --
 # bytes already there. Both states are planted, with a sidecar that lies in each.
 rule "publish-release-asset.sh self-test" bash tools/release/publish-release-asset.sh --self-test
 rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
+# The two hooks a clone installs are themselves gates, so their refusals are proved here: a refusal nobody
+# has seen fire may not work. setup-clone.sh covers not-a-clone, a missing program and a clone where git
+# runs no hooks; install-pre-push-hook.sh covers a foreign hook in the way, a missing restamp tool, that
+# same no-hooks clone, and the positive case where both hooks land.
+rule "setup-clone.sh self-test" bash tools/ci/setup-clone.sh --self-test
+rule "install-pre-push-hook.sh self-test" bash tools/ci/install-pre-push-hook.sh --self-test
 rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
 # A caller that throws away a script's exit 3 turns could-not-measure into a failure one line later.
 rule "flattened-exit self-test" python3 tools/ci/lint-flattened-exit.py --self-test
