@@ -87,6 +87,13 @@ jobs:
       version_order_file: ferry/VERSION-ORDER
       version_order_family: ferry
       icon: ferry/desktop/build/icon.png
+      # FERRY runs its own engine on this machine: a computer on the hotspot is one of the devices it moves
+      # files between, so the desktop app serves the page from the engine's own origin the way the phone does.
+      engine: ferry/engine
+      engine_entry: node/ferry-server.js
+      # The engine keeps its data beside itself by default, and a packaged app's resources directory is
+      # read-only on macOS. The shell hands it a writable directory under userData instead.
+      engine_data_env: FERRY_DATA=ferry
       fetcher: ferry/tools/release/fetch-page.py
       background: '#071018'
       publish: ${{ inputs.publish }}
