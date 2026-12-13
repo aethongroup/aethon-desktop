@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# The Linux package a person downloads, installed and opened. Not a rebuild of it.
+#
+# ferry-desktop.yml builds the .deb and the AppImage and uploads them; nothing has ever installed or opened
+# either. This is that statement: fetch the published file, hold it to the sha256 the release publishes
+# beside it, install it, run it, ask its own engine what it is, and photograph the window it draws - then
+# check the frame carries the page's own content rather than being a surface that merely is not blank.
+#
+# The verdict is a function of the facts this script measures, so the endings can be proved without a
+# display:
+#   0 it installed, ran, answered on its own engine and painted its page
+#   1 one of those is false, and the line names which
+#   3 the instrument could not see it - no frame, no readable image - which is not a verdict
+set -uo pipefail
+
+verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content>
+  local sha="$1" installed="$2" engine="$3" info="$4" window="$5" frame="$6" content="$7"
+  if [ "$sha" != "yes" ]; then
+    echo "FAIL: the download is not the file the release names, so what would install is not what was published"
+    return 1
+  fi
+  if [ "$installed" != "yes" ]; then
+    echo "FAIL: the published package did not install"
+    return 1
+  fi
+  if [ "$engine" != "yes" ]; then
+    echo "FAIL: it installed but never started its engine, so nothing of the app came up"
+    return 1
+  fi
+  if [ "$info" != "yes" ]; then
+    echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
+    return 1
+  fi
+  if [ "$window" != "yes" ]; then
+    echo "FAIL: the app is running but no window titled FERRY by DATUM exists"
+    return 1
+  fi
+  if [ "$frame" != "yes" ]; then
+    echo "COULD-NOT-RUN: no frame of the window was captured, so what is on it was not measured"
+    return 3
+  fi
+  if [ "$content" != "yes" ]; then
+    echo "FAIL: the window was captured but it does not carry the page's own content, so it is a surface and not the app"
+    return 1
+  fi
+  echo "PASS: the published package installed, ran, its engine answered, its window exists and the frame carries the page"
+  return 0
+}
+
+self_test() {
+  local ok=0 total=0
+  case_run() {  # <name> <want> <sha> <installed> <engine> <info> <window> <frame> <content>
+    local name="$1" want="$2" got
+    verdict "$3" "$4" "$5" "$6" "$7" "$8" "$9" >/dev/null 2>&1
+    got=$?
+    total=$((total+1))
+    if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
+    else echo "FAIL self-test: $name: exit $got, wanted $want"; fi
+  }
+  case_run "installed, running, answering, window up and painted" 0 yes yes yes yes yes yes yes
+  case_run "the download is not the published file"               1 no  no  no  no  no  no  no
+  case_run "the package did not install"                          1 yes no  no  no  no  no  no
+  case_run "it installed but never started its engine"            1 yes yes no  no  no  no  no
+  case_run "the engine started but did not answer"                1 yes yes yes no  no  no  no
+  case_run "no window titled FERRY by DATUM"                      1 yes yes yes yes no  no  no
+  case_run "no frame was captured"                                3 yes yes yes yes yes no  no
+  case_run "the frame is a surface, not the page"                 1 yes yes yes yes yes yes no
+  echo "self-test: $ok/$total"
+  [ "$ok" = "$total" ]
+}
+
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
+
+KIND=${KIND:-deb}
+URL=${URL:-}
+WANT=${WANT:-}
+EV=${EV:-$PWD/ev}
+SHOT=${SHOT:-$EV/frame.png}
+mkdir -p "$EV" "$(dirname "$SHOT")"
+
+SHA=no
+INSTALLED=no
+ENGINE=no
+INFO=no
+WINDOW=no
+FRAME=no
+CONTENT=no
+
+# 1. the published file, held to the hash the release publishes beside it
+[ -n "$URL" ] || { echo "COULD-NOT-RUN: no URL was given, so there is nothing to install"; exit 3; }
+FILE="$EV/$(basename "${URL%%\?*}")"
+CODE=$(curl -sSL -o "$FILE" -w '%{http_code}' "$URL" || true)
+echo "download: HTTP $CODE, $(stat -c%s "$FILE" 2>/dev/null || echo 0) bytes from $URL"
+if [ "$CODE" = "200" ]; then
+  GOT=$(sha256sum "$FILE" | cut -d' ' -f1)
+  echo "download sha256: $GOT"
+  if [ -z "$WANT" ]; then
+    echo "no sha256 was given, so this run measures whatever the link served and does not hold it to the release"
+    SHA=yes
+  else
+    case "$GOT" in "$WANT"*) SHA=yes; echo "PASS: the bytes are the ones the release names ($WANT)" ;; esac
+  fi
+fi
+
+# 2. install it the way a person does, and run it under a display that exists
+APP_CMD=()
+if [ "$SHA" = yes ]; then
+  case "$KIND" in
+    deb)
+      sudo apt-get update -qq || true
+      if sudo apt-get install -y -qq "$FILE"; then INSTALLED=yes; APP_CMD=(ferry); fi
+      ;;
+    appimage)
+      if chmod +x "$FILE"; then INSTALLED=yes; APP_CMD=("$FILE" --appimage-extract-and-run); fi
+      ;;
+    *) echo "FAIL: KIND is '$KIND', and this knows deb and appimage"; exit 1 ;;
+  esac
+fi
+echo "installed: $INSTALLED (kind $KIND)"
+
+if [ "$INSTALLED" = yes ]; then
+  export FERRY_SHOT="$SHOT" FERRY_DATA="$EV/data" ELECTRON_ENABLE_LOGGING=1
+  # xvfb is the display: these runners have no screen, and an Electron app with no display never draws.
+  ( xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+      > "$EV/app.log" 2>&1; echo $? > "$EV/app.rc" ) &
+  APPJOB=$!
+  # The engine says which port it took, and the app quits itself a few seconds after it photographs the
+  # window, so every read below happens while it is still alive.
+  for i in $(seq 1 60); do
+    PORT=$(grep -o 'on [0-9.]*:[0-9]*' "$EV/app.log" 2>/dev/null | tail -1 | grep -o '[0-9]*$' || true)
+    if [ -n "$PORT" ]; then
+      ENGINE=yes
+      if curl -s --max-time 2 "http://127.0.0.1:$PORT/api/info" > "$EV/info.json" 2>/dev/null && [ -s "$EV/info.json" ]; then INFO=yes; fi
+    fi
+    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name 'FERRY by DATUM' 2>/dev/null | head -1)" ]; then WINDOW=yes; fi
+    if [ -s "$SHOT" ]; then FRAME=yes; fi
+    if [ "$FRAME" = yes ] && [ "$INFO" = yes ] && [ "$WINDOW" = yes ]; then break; fi
+    kill -0 "$APPJOB" 2>/dev/null || break
+    sleep 1
+  done
+  wait "$APPJOB" 2>/dev/null || true
+  echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
+  [ -s "$SHOT" ] && FRAME=yes
+  echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
+  if [ "$FRAME" = yes ]; then
+    # The frame is the evidence, and its own content decides: a splash and a blank surface both fail here.
+    if python3 tools/release/frame-content.py --frame "$SHOT" > "$EV/frame-content.txt" 2>&1; then CONTENT=yes; fi
+    tail -2 "$EV/frame-content.txt"
+  fi
+fi
+
+verdict "$SHA" "$INSTALLED" "$ENGINE" "$INFO" "$WINDOW" "$FRAME" "$CONTENT"

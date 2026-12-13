@@ -1,0 +1,123 @@
+name: FERRY desktop open check - the published packages, installed and opened
+# The .deb, the AppImage and the .exe the release serves, installed and opened on the system each was built
+# for. ferry-desktop.yml builds them; nothing had ever installed or opened any of them, and the existing
+# Windows check proves an installer it builds from the tree rather than the file a person downloads.
+#
+# Each job fetches the published URL with no token, holds it to the sha256 the release publishes beside it,
+# installs it, runs it, asks its own engine what it is, photographs the window, and checks the frame carries
+# the page's own content. A frame that is merely not blank is not evidence: FERRY's splash is a wordmark on
+# a dark field and passes that test, which is how the Android check photographed one and said PASS.
+on:
+  workflow_dispatch:
+    inputs:
+      linux_url:
+        description: 'URL of the published Linux .deb'
+        required: true
+        type: string
+      linux_sha256:
+        description: 'sha256 the .deb must have (a prefix is enough)'
+        required: true
+        type: string
+      appimage_url:
+        description: 'URL of the published AppImage'
+        required: true
+        type: string
+      appimage_sha256:
+        description: 'sha256 the AppImage must have (a prefix is enough)'
+        required: true
+        type: string
+      windows_url:
+        description: 'URL of the published Windows installer'
+        required: true
+        type: string
+      windows_sha256:
+        description: 'sha256 the installer must have (a prefix is enough)'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The checks' own cases, before they are trusted to judge a download
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-desktop-open-check.sh --self-test
+          python3 tools/release/frame-content.py --self-test
+
+      - name: The tools the check reads a window with
+        shell: bash
+        run: |
+          set -e
+          # xvfb is the display: these runners have no screen, and an Electron app with no display never
+          # draws. xdotool is how the window is seen to exist. Pillow reads the frame's pixels.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
+            || python3 -m pip install --quiet pillow
+
+      - name: The published .deb, installed and opened
+        shell: bash
+        env:
+          KIND: deb
+          URL: ${{ inputs.linux_url }}
+          WANT: ${{ inputs.linux_sha256 }}
+          EV: ${{ github.workspace }}/ev/deb
+          SHOT: ${{ github.workspace }}/ev/deb/frame.png
+        run: bash tools/release/ferry-desktop-open-check.sh
+
+      - name: The published AppImage, opened
+        shell: bash
+        env:
+          KIND: appimage
+          URL: ${{ inputs.appimage_url }}
+          WANT: ${{ inputs.appimage_sha256 }}
+          EV: ${{ github.workspace }}/ev/appimage
+          SHOT: ${{ github.workspace }}/ev/appimage/frame.png
+        run: bash tools/release/ferry-desktop-open-check.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-linux-open-check
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The check's own cases, before it is trusted to judge a download
+        shell: pwsh
+        run: |
+          ./tools/release/ferry-desktop-open-check.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { throw "the self-test failed with $LASTEXITCODE" }
+          python -m pip install --quiet pillow
+          python tools/release/frame-content.py --self-test
+          if ($LASTEXITCODE -ne 0) { throw "the frame-content self-test failed with $LASTEXITCODE" }
+
+      - name: The published installer, installed and opened
+        shell: pwsh
+        env:
+          URL: ${{ inputs.windows_url }}
+          WANT: ${{ inputs.windows_sha256 }}
+          EV: ${{ github.workspace }}/ev/windows
+        run: |
+          ./tools/release/ferry-desktop-open-check.ps1 -Url $env:URL -Want $env:WANT -Ev $env:EV
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-windows-open-check
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
