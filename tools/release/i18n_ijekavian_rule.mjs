@@ -15,13 +15,21 @@
  *   - it says nothing about whether a value is good Croatian, Bosnian or Serbian. Right language, wrong sentence
  *     is still possible, and that is what a native pass is for.
  *
- *   node tools/release/i18n_ijekavian_rule.mjs [--json] [--gate] [--max-report N]
+ *   node tools/release/i18n_ijekavian_rule.mjs [--json] [--gate] [--max-report N] [--allow-missing <kind,...>]
  *   node tools/release/i18n_ijekavian_rule.mjs --selftest
+ *
+ * A surface whose directory does not exist prints COULD NOT RUN and makes --gate exit 3, because a surface that
+ * never ran contributes a zero a reader mistakes for clean. --allow-missing names the ones a partial checkout
+ * genuinely cannot carry, and prints each skip out loud. FORGE's packs live in aethongroup/forge now; point
+ * FORGE_I18N_DIR at that checkout (or run from one where forge/public/i18n exists) instead of relying on the
+ * deleted forge-site mirror.
  *
  * Exit: 0 report mode or --gate with nothing found; 1 --gate with an ekavian form in hr or bs; 3 could not measure.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 /* Unambiguously ekavian forms only. Each one is a word that Croatian and Bosnian do not write. */
 const EKAVIAN = [
@@ -66,12 +74,19 @@ const SHARED = ['vremena', 'vremenu', 'vremenom', 'vremenima'];
 const ekSet = new Set(EKAVIAN);
 const wordRe = /[\p{L}]+/gu;
 
+/* Each surface names every path it may live at, first one that exists wins, plus an environment variable that
+   overrides them. FORGE's site left this repository for aethongroup/forge, and this surface went on reading
+   forge-site/i18n - the mirror that left with it - so after that it printed "not present" and contributed
+   nothing, which a reader takes for clean. A surface that cannot find its packs now says COULD NOT RUN and the
+   run exits 3 unless the caller names it with --allow-missing and says out loud what it skipped. */
 const SURFACES = [
-  { kind: 'lucid source', dir: 'lucid-web/i18n', ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
-  { kind: 'lucid shipped', dir: 'lucid-web/l', ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
-  { kind: 'prism', dir: 'prism/desk-src/app/i18n', ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
-  { kind: 'forge site', dir: 'forge-site/i18n', ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
+  { kind: 'lucid source', dirs: ['lucid-web/i18n'], ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
+  { kind: 'lucid shipped', dirs: ['lucid-web/l'], ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
+  { kind: 'prism', dirs: ['prism/desk-src/app/i18n'], ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
+  { kind: 'forge site', env: 'FORGE_I18N_DIR', dirs: ['forge/public/i18n', '../forge/public/i18n', '../forge-src/public/i18n', 'forge-site/i18n'], ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
 ];
+const surfaceDir = (s) => (s.env && process.env[s.env] ? process.env[s.env] : (s.dirs || [s.dir]).find((d) => fs.existsSync(d)) || null);
+const surfaceTried = (s) => (s.env && process.env[s.env] ? [process.env[s.env] + ' (from ' + s.env + ')'] : (s.dirs || [s.dir]));
 const MUST = new Set(['hr', 'bs']);
 
 function entriesOf(file, ext) {
@@ -140,6 +155,25 @@ function selftest() {
     const unlisted = candidates;
     if (unlisted.length) bad.push('this file uses ' + unlisted.length + ' word(s) that pair with a Croatian or Bosnian word by the reflex, and the ekavian list does not carry: ' + unlisted.join(', ') + ' - the rule cannot see them in a pack either');
   } catch (e) { bad.push('the self-scan could not run: ' + e.message); }
+  /* The fixture for the failure this file had: a surface whose path does not exist. Run the rule itself in an
+     empty directory, where every surface is missing, and require exit 3 with COULD NOT RUN rather than a clean
+     zero. Then the other direction, so a zero cannot come from a rule that stopped matching either: a tree with
+     one pack carrying an ekavian form must exit 1. */
+  try {
+    const self = new URL(import.meta.url).pathname;
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ijekavian-missing-'));
+    const a = spawnSync(process.execPath, [self, '--gate'], { cwd: empty, encoding: 'utf8' });
+    if (a.status !== 3 || !/COULD NOT RUN/.test(String(a.stdout) + String(a.stderr))) bad.push('a run whose surfaces are all missing must exit 3 and say COULD NOT RUN, not report a clean zero (got exit ' + a.status + ')');
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'ijekavian-hit-'));
+    const packDir = path.join(tree, 'prism/desk-src/app/i18n');
+    fs.mkdirSync(packDir, { recursive: true });
+    fs.writeFileSync(path.join(packDir, 'hr.json'), JSON.stringify({ 'a': 'Ne mogu provjeriti ažuriranja.' }));
+    fs.writeFileSync(path.join(packDir, 'bs.json'), JSON.stringify({ 'a': 'Ne mogu proveriti ažuriranja.' }));
+    const b = spawnSync(process.execPath, [self, '--gate', '--allow-missing', 'lucid source,lucid shipped,forge site'], { cwd: tree, encoding: 'utf8' });
+    if (b.status !== 1) bad.push('a pack carrying an ekavian form must exit 1 with the other surfaces skipped out loud (got exit ' + b.status + ')');
+    const c = spawnSync(process.execPath, [self, '--gate'], { cwd: tree, encoding: 'utf8' });
+    if (c.status !== 3) bad.push('a run that leaves a surface unaccounted for must exit 3 even when another surface found a hit (got exit ' + c.status + ')');
+  } catch (e) { bad.push('the missing-surface fixture could not run: ' + e.message); }
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
   console.log('self-test passed: "proveriti" is matched and "provjeriti" is not, none of the forms that are the same word in both variants is in the list, and this file uses no word that only the Serbian packs have without the list carrying it');
   return 0;
@@ -160,11 +194,13 @@ for (let i = 0; i < argv.length; i++) if (argv[i] === '--extra' && argv[i + 1]) 
 const findings = [];
 const perSurface = {};
 let judged = 0, valuesRead = 0, srEkavian = 0;
+const missing = [];
 for (const s of SURFACES) {
-  if (!fs.existsSync(s.dir)) { perSurface[s.kind] = 'not present'; continue; }
-  perSurface[s.kind] = { locales: 0, values: 0, flagged: 0 };
+  const dir = surfaceDir(s);
+  if (!dir) { missing.push({ kind: s.kind, tried: surfaceTried(s) }); perSurface[s.kind] = 'COULD NOT RUN'; continue; }
+  perSurface[s.kind] = { dir, locales: 0, values: 0, flagged: 0 };
   for (const [name, lang] of Object.entries(s.locales)) {
-    const file = path.join(s.dir, name + s.ext);
+    const file = path.join(dir, name + s.ext);
     if (!fs.existsSync(file)) continue;
     const entries = entriesOf(file, s.ext);
     if (!entries) { console.error('FAIL [ijekavian rule]: ' + file + ' does not parse'); process.exit(3); }
@@ -192,6 +228,20 @@ for (const file of EXTRA) {
     if (!lang || MUST.has(lang)) { findings.push({ surface: 'extra', locale: file, key, value, words: hit }); perSurface['extra ' + file].flagged++; }
     else srEkavian++;
   }
+}
+/* A surface that could not find its packs measured nothing. Saying so out loud is the whole point: a zero
+   from a surface that never ran is the "clean because it measured nothing" failure this rule exists to catch,
+   and it has already happened here once. The caller may skip one deliberately with --allow-missing <kind>. */
+const allowMissing = [];
+for (let i = 0; i < argv.length; i++) if (argv[i] === '--allow-missing' && argv[i + 1]) allowMissing.push(...argv[i + 1].split(','));
+for (const m of missing) {
+  const skipped = allowMissing.includes(m.kind);
+  console.log((skipped ? 'SKIPPED OUT LOUD ' : 'COULD NOT RUN ') + m.kind + ': none of ' + m.tried.join(', ') + ' exists' + (skipped ? ' - named in --allow-missing, so this surface measured nothing and is not counted' : ' - this surface measured nothing'));
+}
+const unallowed = missing.filter((m) => !allowMissing.includes(m.kind));
+if (unallowed.length && argv.includes('--gate')) {
+  console.error('COULD-NOT-RUN: ' + unallowed.length + ' surface(s) could not find their packs, so this run cannot say the packs are clean: ' + unallowed.map((m) => m.kind).join(', '));
+  process.exit(3);
 }
 if (!valuesRead) { console.error('COULD-NOT-RUN: no pack was read, so a zero here would mean nothing'); process.exit(3); }
 const byLocale = {};
