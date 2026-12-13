@@ -67,6 +67,18 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: EON's web tree, from the repository that owns it
+        # EON's web build lives in aethongroup/eon, not here, and from 11 to 13 December the fleet check
+        # printed "not tested here" for it and the job stayed green - a product that claims a
+        # content-addressed id and that nothing measured. The claim is only worth having if something asks,
+        # so the owning repository is checked out and its tree handed to the check. The repository is
+        # public, so this needs no secret beyond the run's own token; nothing here writes to it.
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/eon
+          path: .trees/eon
+          fetch-depth: 1
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -75,7 +87,10 @@ jobs:
       - name: LUCID's id is a function of its content
         run: node tests/build-id-invariant.mjs --dir lucid-web
       - name: Every product that claims a content id has one
-        run: node tests/build-id-fleet.mjs
+        # --tree because a product whose tree is in another repository is only measurable when that
+        # repository is here. Without it the check now exits 3 naming the product instead of printing a
+        # line of prose and passing, so a broken checkout step above is a red and not a quiet exclusion.
+        run: node tests/build-id-fleet.mjs --tree eon=.trees/eon
       - name: A tree that must carry its id actually carries the id it derives
         # The two checks above test the id's PROPERTIES. Neither asks whether a tree's own stamp is that
         # tree's own id, and on 10 Dec that gap cost a release: 3c630f5e changed 96 locale packs and left

@@ -27,3 +27,4 @@ nur-desktop/nur-files.json
 # generation from the previous morning over a fresh one. A directory that does not exist in a checkout
 # cannot be deployed by accident; the workflow creates it and copies the mirror worker into it.
 downloads/
+/.trees/

@@ -13,6 +13,13 @@
  *
  *   node tests/build-id-fleet.mjs            every product
  *   node tests/build-id-fleet.mjs --product lucid
+ *   node tests/build-id-fleet.mjs --tree eon=../eon
+ *
+ * A product whose web tree lives in another repository (products.json web.build.owner) is only measurable
+ * when that repository is checked out somewhere this run can see, so --tree names the product and the
+ * directory. Without it such a product is not silently skipped: if it claims a content-addressed id, this
+ * exits 3 saying which product and which tree went unmeasured. EON was that product from 11 to 13 December
+ * - the check printed "not tested here" and the workflow stayed green, which is a product nobody watches.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, cpSync, rmSync, readFileSync, appendFileSync, statSync, readdirSync, existsSync } from 'node:fs';
@@ -25,6 +32,16 @@ const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };
 const products = JSON.parse(readFileSync(join(root, 'tools/release/products.json'), 'utf8'));
 const only = opt('product');
+/* product=dir, repeatable. A tree that is not in this checkout is supplied by the caller, which is the
+   workflow's cross-repository checkout; the path is the checkout root of that product's own repository. */
+const suppliedTrees = new Map();
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] !== '--tree') continue;
+  const v = argv[i + 1] || '';
+  const eq = v.indexOf('=');
+  if (eq < 1 || eq === v.length - 1) { console.error(`COULD-NOT-RUN: --tree wants product=dir, got '${v}'`); process.exit(3); }
+  suppliedTrees.set(v.slice(0, eq), resolve(v.slice(eq + 1)));
+}
 
 const idOf = (p, dir) => execFileSync('python3', [join(root, 'tools/release/build-id.py'), p, dir === 'URL' ? '' : dir], { encoding: 'utf8' }).trim();
 const idFromFile = (p, file) => execFileSync('python3', [join(root, 'tools/release/build-id.py'), p, file], { encoding: 'utf8' }).trim();
@@ -69,8 +86,17 @@ for (const [name, spec] of Object.entries(products)) {
      other than this one. A tree that is supposed to be here and is not is still a failure. */
   const owner = String((spec.web && spec.web.build && spec.web.build.owner) || spec.owner || '');
   const elsewhere = owner && owner !== 'aethongroup/aethon-desktop';
-  if (!existsSync(src) && elsewhere) {
-    rows.push({ product: name, id: '', idempotent: 'not run', moves: 'not run', away: `the tree ${web.dir} lives in ${owner}, which is not in this checkout`, why: '' });
+  const supplied = suppliedTrees.get(name) || null;
+  if (supplied && !existsSync(supplied)) {
+    rows.push({ product: name, id: '', idempotent: 'not run', moves: 'not run', unmeasured: `--tree named ${supplied} for ${name} and there is nothing there`, why: '' });
+    continue;
+  }
+  if (!existsSync(src) && elsewhere && !supplied) {
+    /* Not tested, and whether that is acceptable depends on what the product claims. A product that does
+       not claim a content-addressed id loses nothing here; one that does is a claim this run did not test,
+       and a check that reports that as a line of prose is a check that quietly excludes a product. */
+    const claims = !!(spec.web && spec.web.build && spec.web.build.content_addressed);
+    rows.push({ product: name, id: '', idempotent: 'not run', moves: 'not run', away: `the tree ${web.dir} lives in ${owner}, which is not in this checkout`, unmeasured: claims ? `it claims a content-addressed id and nothing tested that claim; pass --tree ${name}=<checkout of ${owner}>` : '', why: '' });
     continue;
   }
   const work = mkdtempSync(join(tmpdir(), `fleet-id-${name}-`));
@@ -80,7 +106,12 @@ for (const [name, spec] of Object.entries(products)) {
        to ask and the derivation refuses - which is the fix working, not a broken check. A work tree also
        keeps each product's real layout (LUCID reads ../lucid-desk-src/package.json, the others
        ../package.json), because it is the repository at HEAD, checked out somewhere else. */
-    execFileSync('git', ['-C', root, 'worktree', 'add', '--detach', work, 'HEAD'], { stdio: 'pipe' });
+    /* Which repository this tree belongs to. In this checkout it is this one; a supplied tree is its own
+       repository, and a work tree of the wrong repository is a measurement of the wrong commit. */
+    const repoRoot = supplied
+      ? execFileSync('git', ['-C', supplied, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+      : root;
+    execFileSync('git', ['-C', repoRoot, 'worktree', 'add', '--detach', work, 'HEAD'], { stdio: 'pipe' });
     const tree = join(work, web.dir);
     /* The work tree must be clean before anything is stamped. A fresh work tree at HEAD is clean by
        construction, but saying so is what keeps this check about the commit rather than about the machine:
@@ -123,7 +154,7 @@ for (const [name, spec] of Object.entries(products)) {
   } catch (e) {
     row.why = String(e.message || e).split('\n')[0];
   } finally {
-    try { execFileSync('git', ['-C', root, 'worktree', 'remove', '--force', work], { stdio: 'pipe' }); } catch (e) {}
+    try { execFileSync('git', ['-C', (supplied || root), 'worktree', 'remove', '--force', work], { stdio: 'pipe' }); } catch (e) {}
     rmSync(work, { recursive: true, force: true });
   }
   rows.push(row);
@@ -132,11 +163,17 @@ for (const [name, spec] of Object.entries(products)) {
 /* products.json says which products claim a content-addressed id. The others are reported, not failed:
    a product whose id is typed into sw.js fails this check by construction, and a check that is red for a
    known reason every day stops being read. Flipping web.build.content_addressed is the migration. */
-let failed = 0, typed = 0, away = 0;
+let failed = 0, typed = 0, away = 0, unmeasured = 0;
 for (const r of rows) {
   if (r.away) {
     away++;
     console.log(`away  ${r.product.padEnd(10)} id ${''.padEnd(12)} not tested here: ${r.away}`);
+    if (r.unmeasured) { unmeasured++; console.log(`      UNMEASURED: ${r.unmeasured}`); }
+    continue;
+  }
+  if (r.unmeasured) {
+    unmeasured++;
+    console.log(`COULD-NOT-MEASURE  ${r.product.padEnd(10)} ${r.unmeasured}`);
     continue;
   }
   const claims = !!(products[r.product]?.web?.build?.content_addressed);
@@ -149,4 +186,7 @@ for (const r of rows) {
 if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
 if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
 if (failed) console.log(`${failed} product(s) claim a content-addressed id and do not have one`);
-process.exit(failed ? 1 : 0);
+if (unmeasured) console.log(`${unmeasured} product(s) claim a content-addressed id and were NOT MEASURED: a skip is not a pass, because a product nothing measures passes forever. Supply the tree with --tree <product>=<dir> (the workflow checks the owning repository out).`);
+/* 1 is a finding about a product; 3 is a run that could not measure one. Different numbers because they
+   route differently: a red goes to the product's lane, a 3 goes to whoever broke the checkout. */
+process.exit(failed ? 1 : (unmeasured ? 3 : 0));
