@@ -55,6 +55,7 @@ ptr_code=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("v
 ptr_sha=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("sha256",""))' "$tmpd/pointer.json" 2>/dev/null) || ptr_sha=""
 ptr_size=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("size",""))' "$tmpd/pointer.json" 2>/dev/null) || ptr_size=""
 ptr_apk=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("apk",""))' "$tmpd/pointer.json" 2>/dev/null) || ptr_apk=""
+ptr_stamp=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("pageStamp",""))' "$tmpd/pointer.json" 2>/dev/null) || ptr_stamp=""
 
 [ -n "$lane_version" ] && [ -n "$lane_sha" ] && [ -n "$lane_url" ] \
   || unmeasured "the release lane ($LANE_URL)" "its body names no version, sha256 or asset"
@@ -73,6 +74,12 @@ PY
 bad=0
 say() { echo "  $*"; }
 [ "$ptr_name" = "$lane_version" ] || { say "MISMATCH versionName: the pointer says $ptr_name, the lane published $lane_version"; bad=1; }
+# The page stamp is what the update sheet compares with the page's own meta build before it trusts the
+# download. A pointer without it cannot prove anything, so the sheet shows "a build that includes them is
+# being built now; until it lands, open the courses in the web app" on every install - the pointer's
+# silence rendered as a fact about the build. That shipped once; this is the check that notices.
+[ -n "$ptr_stamp" ] || { say "MISSING pageStamp: the pointer names no page stamp, so the update sheet cannot prove the download is current and tells every install to leave the app"; bad=1; }
+[ -z "$ptr_stamp" ] || [ "$ptr_stamp" = "$lane_version" ] || { say "MISMATCH pageStamp: the pointer says $ptr_stamp, the build published is $lane_version"; bad=1; }
 [ "$ptr_sha" = "$lane_sha" ] || { say "MISMATCH sha256: the pointer says $ptr_sha, the lane published $lane_sha"; bad=1; }
 [ "$ptr_size" = "$lane_size" ] || { say "MISMATCH size: the pointer says $ptr_size, the lane published $lane_size"; bad=1; }
 if [ -n "$want_code" ] && [ "$ptr_code" != "$want_code" ]; then
@@ -97,5 +104,5 @@ gotn=$(wc -c < "$tmpd/apk" | tr -d ' ')
 [ "$got" = "$ptr_sha" ] || { echo "POINTER NAMES BYTES IT DOES NOT SERVE: it promises $ptr_sha and $ptr_apk hashes to $got"; exit 1; }
 [ "$gotn" = "$ptr_size" ] || { echo "POINTER NAMES A SIZE IT DOES NOT SERVE: it promises $ptr_size bytes and $ptr_apk is $gotn"; exit 1; }
 
-echo "POINTER OK: $ptr_name (versionCode $ptr_code) is what the lane published, and the asset it names is $gotn bytes hashing to $got"
+echo "POINTER OK: $ptr_name (versionCode $ptr_code, pageStamp $ptr_stamp) is what the lane published, and the asset it names is $gotn bytes hashing to $got"
 echo "  an installed build at the previous version compares $((ptr_code - 1))-or-older with $ptr_code and is offered this update"
