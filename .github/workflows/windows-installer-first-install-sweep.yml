@@ -69,7 +69,10 @@ jobs:
     # The image is an input, not a label: the installer crashes on win25 and not on win22, so a rate without
     # the image beside it is a rate about an unknown population. The job prints which image it got.
     runs-on: ${{ inputs.image || 'windows-2022' }}
-    timeout-minutes: 180
+    # Measured 2026-12-13: 14 completed runs, maximum 35 minutes, median 4. 180 was a round number chosen to
+    # be safe, and a timeout that no run can reach catches nothing - which is how two runs hung for two hours
+    # that morning with nothing alerting. 45 is still generous against a 35 and is a number that would fire.
+    timeout-minutes: 45
     steps:
       # This job read each installed version with tools/release/read-asar-version.mjs and never checked the
       # repo out, so the reader was never in the workspace: every asar-packed install had no version at all,

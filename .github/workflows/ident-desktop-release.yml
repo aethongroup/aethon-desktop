@@ -87,7 +87,10 @@ jobs:
     runs-on: windows-latest
     env:
       PYTHONUTF8: '1'
-    timeout-minutes: 150
+    # Measured 2026-12-13: 20 completed runs, maximum 26 minutes, median 6. 150 was a round number chosen to be
+    # safe, and a timeout no run can reach catches nothing. 40 keeps 14 minutes of headroom over the worst run
+    # observed and is a number that would fire on a hang.
+    timeout-minutes: 40
     steps:
       - name: The Worker host is configured
         shell: bash
