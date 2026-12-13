@@ -1033,9 +1033,17 @@ function classifyRefusal(status, getHeader) {
   if (status >= 500) return 'the server: ' + status + ', which is not about this run';
   return 'HTTP ' + status;
 }
-async function feed(repo) {
+async function feed(repo, stopBefore = null) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
+  //
+  // And stop as soon as a page is older than the previous generation: on 2026-12-13 the whole history
+  // was 11 pages of 100, read on every invocation of every workflow, and 12 of the ~15 GitHub API
+  // requests a run made were that list - against a 1,000-per-hour-per-repository budget for
+  // GITHUB_TOKEN that a burst of runs exhausts. A family with nothing newer than the previous
+  // generation is carried forward from that feed instead of being re-derived from a page that no
+  // longer reaches back to it (the obvious stop rule - stop once every family's tag has been seen -
+  // does not work: it needed all 11 pages and still had two families unseen).
   const CAP = 50;
   const all = [];
   for (let page = 1; page <= CAP; page++) {
@@ -1080,6 +1088,16 @@ async function feed(repo) {
     const batch = await res.json();
     all.push(...batch);
     if (batch.length < 100) break;
+    if (stopBefore) {
+      const oldest = batch.reduce((m, r) => {
+        const t = Date.parse(r.created_at || r.published_at || 0);
+        return Number.isFinite(t) ? Math.min(m, t) : m;
+      }, Infinity);
+      if (Number.isFinite(oldest) && oldest < stopBefore) {
+        console.log(`release list for ${repo}: stopped at page ${page} of ${CAP} - its oldest release is ${new Date(oldest).toISOString()}, before the previous generation at ${new Date(stopBefore).toISOString()}, so anything published since is already in the pages read`);
+        break;
+      }
+    }
     if (page === CAP) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
   }
   return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
@@ -1091,8 +1109,27 @@ async function feed(repo) {
 
 const repos = new Set([REPO_DEFAULT]);
 for (const p of Object.values(PRODUCTS)) if (p.repo) repos.add(p.repo);
+const FEED_CONFIG = join(HERE, 'previous-feed.json');
+const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || committedFeed()));
+const NO_PREVIOUS = process.argv.includes('--no-previous');
+// Read every page of the release list even when the previous generation says where to stop. This exists
+// to prove the stop rule changes nothing: run the generator both ways on the same data and compare the
+// feeds. It is not for publishing.
+const FULL_RELEASE_LIST = process.argv.includes('--full-release-list');
+
+// The previous generation decides how much of the release list this run has to read, so it is loaded
+// before the list rather than after it. Anything published since that generation is on the pages read
+// below; anything older is already in that feed, row for row.
+//
+// THE ASSUMPTION, and the one thing that would break this silently: the releases list is ordered by
+// creation date, so a release published with an OLD creation date would sit past the stop and be missed
+// by a run that stopped early. Nothing in this repository does that today (every tag is cut at the
+// moment it is published), and a release published that way would be caught by the link check and the
+// family-not-seen carry-forward below rather than published as fresh.
+const previousFeed = await loadPrevious();
+const STOP_BEFORE = FULL_RELEASE_LIST ? null : (previousFeed && previousFeed.generated ? Date.parse(previousFeed.generated) : null);
 const feeds = {};
-for (const repo of repos) feeds[repo] = await feed(repo);
+for (const repo of repos) feeds[repo] = await feed(repo, STOP_BEFORE);
 
 // A desktop release that no router family claims is a public package with no route: the feed cannot serve
 // it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
@@ -1320,9 +1357,6 @@ for (const product of Object.keys(PRODUCTS)) {
 // not against a plan file or a remembered version - but the host that answers it is an input, not a
 // fact this file knows. It is named once in tools/release/previous-feed.json, a caller can override
 // it, and a run that cannot name one stops instead of going green having compared nothing.
-const FEED_CONFIG = join(HERE, 'previous-feed.json');
-const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || committedFeed()));
-const NO_PREVIOUS = process.argv.includes('--no-previous');
 
 function committedFeed() {
   try { return JSON.parse(readFileSync(FEED_CONFIG, 'utf8')).url || ''; }
@@ -1353,7 +1387,8 @@ async function loadPrevious() {
   }
 }
 
-const previousFeed = await loadPrevious();
+// previousFeed was loaded above, before the release list was read, because it decides how much of that
+// list to read. Nothing about it changed in between.
 const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
 /* A declared reason wins over a resolved row, and it has to happen here: everything downstream reads
    `resolved` - the link check, the page, the checksum table and the _redirects rules - so marking a
@@ -2168,7 +2203,35 @@ for (const product of Object.keys(PRODUCTS)) {
     // sha256 and no fetch behind it, which is exactly what four runs went red on. If it fires, the row is
     // marked owed a check rather than published as if the check had read it.
     const late = !resolved[product][os];
-    const r = resolved[product][os] || resolveOne(product, os);
+    let r = resolved[product][os] || resolveOne(product, os);
+    // A family with nothing newer than the previous generation is not re-derived from a list that no
+    // longer reaches back to it: the row the live feed already carries is carried forward verbatim, and
+    // the run says so. This is what makes the shorter release read safe, and it is the reason the
+    // obvious stop rule was not enough - a family that has not published in a month has its newest
+    // release older than anything the stop lets this run read, so without this its row would be
+    // withheld and the page would lose a build that is still there.
+    //
+    // Only when this run stopped early: a full read (a first generation, or --full-release-list) behaves
+    // exactly as it always has, so nothing about a release that was deleted or made a draft changes on
+    // the path that reads everything.
+    //
+    // Carried only when the row's own release is not in what was read: a family that IS in the list and
+    // was refused stays refused, because that refusal is a measurement and this is an absence. The cost
+    // of the rule is that a release deleted since the previous generation is carried for as long as the
+    // read stops before it - the row keeps pointing at an asset that is gone, and the link check is what
+    // finds it: a 404 at the row's URL quarantines the row with a reason rather than publishing it as
+    // fresh. Losing the row instead would take a live build off the page on every run that stopped early.
+    // And never over a declared withdrawal: a cell the availability table says has no build is a
+    // decision about what the page offers, and carrying a row into it would be the page contradicting
+    // its own reason (and the availability check refuses a cell with both).
+    const declaredHere = (AVAILABILITY[product] || {})[os];
+    const carryRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
+      && previousFeed.products[product].platforms) || {})[os] || null;
+    const readTags = new Set(((feeds[(PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT]) || []).map((rel) => rel.tag_name));
+    if (STOP_BEFORE && !r.ok && !declaredHere && carryRow && carryRow.version && carryRow.tag && !readTags.has(carryRow.tag)) {
+      r = Object.assign({ ok: true, carriedForward: true }, carryRow);
+      console.log(`${product}/${os}: the release this row names (${carryRow.tag}) was not in the pages read this run, so the row the live feed already carries is carried forward unchanged`);
+    }
     resolved[product][os] = r;
     if (late) console.log(`LATE-RESOLVE ${product}/${os}: resolved after the link check, so its bytes were never fetched; the row carries checkOwed`);
     const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
