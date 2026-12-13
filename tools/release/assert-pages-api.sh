@@ -26,6 +26,8 @@ trap 'rm -f "$hdr" "$body"' EXIT
 # decided against. What this gate cares about is unchanged: the path ends somewhere that answers data,
 # not the shell page. On 2026-12-11 a 302 with a 78-byte text/plain body was reported as "the API path
 # did not return JSON", which named a content problem where the answer was a deliberate redirect.
+# One probe, so a throttle can be retried without a second copy of this block drifting from the first.
+probe() {
 res=$(curl -sS -L --max-redirs 5 -D "$hdr" -o "$body" -w '%{http_code} %{num_redirects} %{url_effective}' --retry 3 --retry-all-errors "$URL" 2>/dev/null) || res="000 0 $URL"
 code=$(printf '%s' "$res" | cut -d' ' -f1)
 hops=$(printf '%s' "$res" | cut -d' ' -f2)
@@ -42,6 +44,26 @@ bytes=$(stat -c%s "$body" 2>/dev/null || echo 0)
 head512=$(head -c 512 "$body" 2>/dev/null | tr -d '\000' || true)
 if [ "${hops:-0}" -gt 0 ]; then echo "  $URL -> $code after $hops redirect(s), landing on ${final:-?}"; else echo "  $URL -> $code"; fi
 echo "    content-type '${ctype:-none}', $bytes bytes"
+}
+
+probe
+# A throttle is not a verdict. On 2026-12-13 run 49107684772 this gate read the Worker host's 429
+# page - HTML, because Cloudflare throttles the client and sends its own page - as "the API path
+# answered with HTML, which is the shell page standing in for data", and redded a deploy that was
+# fine. Cloudflare throttles per client, so the retry is short and the last word is
+# COULD-NOT-MEASURE (3), not FAIL (1): nothing about the deployment was measured here.
+if [ "$code" = "429" ]; then
+  for attempt in 1 2 3; do
+    sleep $((attempt * 5))
+    echo "  retry $attempt: 429 is a throttle, not an answer about the deploy"
+    probe
+    [ "$code" = "429" ] || break
+  done
+fi
+if [ "$code" = "429" ]; then
+  echo "CANNOT MEASURE: $URL answered 429 on four attempts, so whether this deployment serves data at that path was not measured. Cloudflare throttles the Worker host per client and answers with an HTML page; calling that the shell page would blame the deploy for the throttle."
+  exit 3
+fi
 
 fail() { echo "FAIL: $1"; exit 1; }
 [ "$code" = "000" ] && fail "the site did not answer at all, so nothing about its API was measured"
