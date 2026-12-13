@@ -2234,7 +2234,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
   // missing file. If the row answers 200 at the other URL, the mapping is the defect and this says so on
   // its own line instead of blaming a product - and both shapes have to be exercised every run, or the
   // one that is not used is the one that breaks unnoticed.
-  let proxyRows = 0, directRows = 0, mappingChecked = 0;
+  let proxyRows = 0, directRows = 0, mappingChecked = 0, proxySkipped = '';
   async function statusOf(target) {
     const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
     return res.status;
@@ -2251,11 +2251,14 @@ if (CHECK_LINKS || SAMPLE > 0) {
     const [product, os, url, row] = rows[i];
     if (sampleIdx && !sampleIdx.has(i)) continue;
     checked++;
-    const useProxy = i === 0;
+    let useProxy = i === 0;
     // Row 0 goes through the router even though the row names github: the proxy is still the thing a
     // person's download used to go through, and a probe that stops looking at it is how it breaks
     // unnoticed. Every other row is fetched from github, whose quota is not the one being spent.
-    const target = useProxy ? (PROXY_OF.get(url) || url) : directUrl(url);
+    // Since 2026-12-13 that probe cannot cost the run: the page's links and the /dl rules name the
+    // release asset, so a router that is out of allowance says nothing about whether a file is there.
+    // A throttle on row 0 therefore re-asks github directly, and the run says so on its own line.
+    let target = useProxy ? (PROXY_OF.get(url) || url) : directUrl(url);
     const injected = (FAULT === 'mismatch' || FAULT === 'missing') && i === 0;
     if (useProxy) proxyRows++; else directRows++;
     let verdict = null, detail = '', gotSha = '', gotLen = 0;
@@ -2297,6 +2300,14 @@ if (CHECK_LINKS || SAMPLE > 0) {
       if (status === 200) { verdict = 'ok'; break; }
       let transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
       detail = err !== '' ? err : `HTTP ${status}`;
+      if (useProxy && transient && !injected) {
+        // The router is the fallback now, not the road: a throttle, an edge error or a 1027 is the
+        // account's allowance and claims nothing about this file. Ask the asset itself and record that
+        // the proxy shape went unproved this run rather than reading its answer as a bad row.
+        proxyRows--; directRows++; proxySkipped = detail; useProxy = false; target = directUrl(url);
+        console.log(`link check: row 0 answered ${detail} through the router, so this run asks github.com directly for it - the proxy shape is unproved this run, not the file`);
+        continue;
+      }
       if (!transient && status === 404 && !injected) {
         const other = useProxy ? directUrl(url) : url;
         if (other && other !== target) {
@@ -2374,9 +2385,16 @@ if (CHECK_LINKS || SAMPLE > 0) {
   console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
   // Both shapes, every run. A check that only ever used one of them cannot see the other break, and that
   // is the whole of 2026-12-10.
-  if (!sampleIdx && (proxyRows === 0 || directRows === 0)) {
-    console.error(`FAIL: the link check exercised ${proxyRows} row(s) through the router and ${directRows} through github.com directly. Both shapes have to be proved every run, or a broken mapping hides behind the one that was used.`);
+  // The direct shape is the one a person's download now uses, so it must be proved every run. The proxy
+  // shape is a measurement of a fallback: when the router is out of allowance it cannot be taken, and a
+  // run that refuses to publish a working page because a metered fallback is throttled is the dependency
+  // this change exists to remove. COULD-NOT-MEASURE is printed, and the run carries on.
+  if (!sampleIdx && directRows === 0) {
+    console.error(`FAIL: the link check fetched ${directRows} row(s) from github.com directly, so the shape every download on the page now uses was never proved this run.`);
     process.exit(1);
+  }
+  if (!sampleIdx && proxyRows === 0) {
+    console.log(`COULD-NOT-MEASURE: no row was fetched through the router this run (row 0 answered ${proxySkipped || 'nothing'}), so the proxy shape is unproved. That is the router's allowance, not a file, and every row above was read from github.com directly.`);
   }
   if (sampleIdx) {
     // A sample proves the sampled rows, not both shapes: it is one asset. Saying which shape it used is

@@ -363,7 +363,9 @@ jobs:
         # One request to avoid sixty and a deploy. On 2026-12-12 the account's Workers quota was spent and
         # every publisher run still fetched all 59 rows through the router and hashed 3.13 GB to find out
         # what one request would have said. A throttle is not a verdict about a file, so a 429, a 1027 or
-        # an edge error here stops the job as COULD-NOT-RUN and claims nothing about any link. A 404 is
+        # an edge error here is printed as COULD-NOT-MEASURE and claims nothing about any link. It stopped
+        # the job until 2026-12-13; it does not any more, because the page's links and the /dl rules name the
+        # release asset directly, so the router's allowance cannot decide whether a download works. A 404 is
         # deliberately NOT that: a 404 names the probe route (a product can be renamed) and says nothing
         # about the account, so generation carries on and the link check speaks for the rows.
         env:
@@ -382,12 +384,10 @@ jobs:
             404)
               echo "the probe route answered 404, which names the route and not the account, so generation continues and the link check speaks for the rows" ;;
             429|408|425|500|502|503|504|520|521|522|523|524|000)
-              echo "COULD-NOT-RUN: the router answered $code, so this run cannot check anything. That is the account's Workers quota or the edge answering for it, not the files, and no link is claimed wrong or missing."
-              head -c 300 /tmp/probe-body || true
-              exit 3 ;;
+              echo "COULD-NOT-MEASURE: the router answered $code, which is the account's Workers allowance or the edge answering for it, not a file. Since 2026-12-13 no download on the page and no /dl rule goes through the router - both name the release asset - so this is not a reason to refuse the generation. The run continues, every row is read from github.com, and the link check prints its own COULD-NOT-MEASURE for the proxy shape."
+              head -c 300 /tmp/probe-body || true ;;
             *)
-              echo "COULD-NOT-RUN: the router answered $code, which this step does not know how to read, so nothing is claimed about any file."
-              exit 3 ;;
+              echo "COULD-NOT-MEASURE: the router answered $code, which this step does not know how to read. Nothing is claimed about the router, and the generation continues on the asset links it actually publishes." ;;
           esac
 
       - name: Generate the page and the feeds from the release feed
@@ -539,14 +539,15 @@ jobs:
           if-no-files-found: warn
 
       - name: Every download link on the page and in the rules is ours
-        # Two shapes of link and two different answers, decided on 2026-12-11:
-        #   * a link a person is handed - the page's own anchors and the /dl/<product>/<os> rules -
-        #     must go through our Worker's /gh/ route;
-        #   * a /latest/<product>/<os> rule names the GitHub release asset directly, because the
-        #     Worker's own /latest route already answers with a 302 to that same asset. That is not a
-        #     loosening: it is the static rule agreeing with the Worker instead of contradicting it.
-        # The second is allowed only where it is proved, one rule at a time, by asking the Worker what
-        # its /latest route answers right now and comparing. A rule that drifts from the Worker fails.
+        # Decided 2026-12-13, and it reverses the 9 Dec rule: a link a person is handed - the page's
+        # anchors and the /dl/<product>/<os> rules - names the GitHub release asset directly. The
+        # Worker was the only road to every file, so when the account's allowance ran out at 12:18Z
+        # every download on the site died while the files were untouched. The /gh/ door is kept for a
+        # row whose repository is not public, where a direct URL answers 404 without a token.
+        #
+        # What makes a direct link safe here is that it is proved against the generation's own feed:
+        # every anchor and every rule must name the asset that feed names for that product and platform.
+        # A rule that drifts from the feed fails, and the check asks the Worker nothing.
         #
         # This step used to forbid any github.com link at all, from the 9 Dec decision that the bytes
         # go through the Worker. On 10 Dec 16:46Z the generator was changed (69c5bb1a) so the /latest
@@ -557,7 +558,10 @@ jobs:
         # github.com anchor in the page before it was wired in here.
         run: |
           set -euo pipefail
-          grep -q 'datum-dl\.pages\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
+          # The page's anchors name the release asset itself since 2026-12-13, so what this greps for is
+          # that shape, and the script below requires each one to be the asset the feed names for that
+          # product and platform - the same bytes, not merely a URL that looks like a download.
+          grep -q 'github\.com/aethongroup/[^"]*/releases/download/' downloads/index.html || { echo "FAIL: the page carries no release-asset download link, so a person has nothing to click that does not depend on the router"; exit 1; }
           python3 tools/release/check-download-links.py downloads
 
       - name: The feed URL rule, proved on planted shapes before it judges a real one
@@ -762,7 +766,11 @@ jobs:
             # the redirect and judge what arrives: the final answer must be 200 and the bytes must
             # hash, which is the guarantee the mirror exists for. A 404, an HTML error page or a
             # truncated file still stops the step, named by its final code.
-            code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$WORKER/gh/aethongroup/aethon-desktop/$spec") || code=000
+            # The bytes come from the release asset itself since 2026-12-13: the router's /gh/ route is
+          # the one thing here that a spent Workers allowance can take away, and these four files are
+          # what every other workflow fetches to build. Same tag, same file, no metered host in between.
+          KIT_URL="https://github.com/aethongroup/aethon-desktop/releases/download/$spec"
+          code=$(curl -sSL -o /tmp/kit.bin -w '%{http_code}' "$KIT_URL") || code=000
             # A throttle is not a verdict about the file. On 2026-12-12 the account's Workers daily
             # quota was spent and the router answered 429; this step read that as "it was not mirrored",
             # a sentence about the file when the truth was a sentence about the account. The two answers
@@ -771,7 +779,7 @@ jobs:
             case "$code" in
               200) ;;
               408|425|429|500|502|503|504|520|521|522|523|524|000)
-                echo "COULD-NOT-RUN: $spec ended at HTTP $code after following the worker's redirect. That names the router or the account, not the file, so this run does not claim the file is wrong or missing."
+                echo "COULD-NOT-RUN: $spec ended at HTTP $code at the release asset. That names the host, not the file, so this run does not claim the file is wrong or missing."
                 head -c 200 /tmp/kit.bin || true
                 unmeasured="$unmeasured $spec($code)"
                 continue ;;
