@@ -1060,6 +1060,31 @@ window.SX_ENGINE=(function(){
   var store={load:function(){return window.SX_LOCAL.load();},save:function(d){return window.SX_LOCAL.save(d);}};
   try{return new window.LocalEngine(store);}catch(e){return null;}
 })();
+/* Run here, or say at the press why it cannot be run here. The refusal is the important half: a person
+   pressing Run on a workflow the device cannot finish should learn which step stopped it before a run
+   row exists, not after one appears and fails. */
+window.sxRunHere=async function(w,out){
+  var d=window.sxDeviceLabel?window.sxDeviceLabel(w):null;
+  if(!d||!d.ok){out.textContent='Not run: '+(d?d.text:'the engine is not loaded')+'. Nothing was started.';return;}
+  var graph=(w&&w.graph)||null;
+  if(!graph||!graph.nodes||!graph.nodes.length){out.textContent='Not run: the steps of this workflow were not read from the server, so this device has nothing to run. Nothing was started.';return;}
+  // The engine keeps its own copy of the store, so a workflow it has not seen is put where it looks:
+  // pushing into a separately loaded copy and saving it leaves the engine's data untouched, which is
+  // how the first press of this said "Workflow missing" about a row on the screen.
+  var e=window.SX_ENGINE;
+  e.data.workflows=e.data.workflows||[];
+  if(!e.data.workflows.some(function(x){return x.id===w.id;})){
+    e.data.workflows.push({id:w.id,name:w.name,version:w.version||1,graph:JSON.parse(JSON.stringify(graph))});
+    e.save();
+  }
+  out.textContent='Running on this device...';
+  try{
+    var r=await e.run(w.id,{});
+    out.textContent='Ran on this device: '+r.status+', '+(r.steps?r.steps.length:0)+' step(s). The run is in Data and in a backup.';
+  }catch(e){
+    out.textContent='Stopped: '+((e&&e.message)||e)+'. The run row is in Data with the step it stopped on.';
+  }
+};
 window.sxDeviceLabel=function(w){
   var e=window.SX_ENGINE;
   if(!e||typeof e.supports!=='function')return null;
@@ -1203,7 +1228,11 @@ async function loadList(){try{const{workflows:every}=await api('GET','/api/workf
  if(all.length>3||QF){const si=el('input',{placeholder:'Search workflows',value:QF,style:'margin-bottom:8px'});si.oninput=()=>{QF=si.value;const p=si.selectionStart;loadList().then(()=>{const n=$('#list input');if(n){n.focus();n.setSelectionRange(p,p)}})};l.prepend(si)}
  const workflows=all.filter(w=>(!TAGF||(w.tags||[]).includes(TAGF))&&(!ql||ql.split(/\s+/).every(t=>hay(w).includes(t))));if(all.length&&!workflows.length)l.append(el('div',{class:'mut'},'No workflows match.'));
  for(const w of workflows)l.append(el('div',{class:'wf'+(cur===w.id?' sel':''),onclick:()=>open(w.id)},el('b',{},w.name),' ',el('span',{class:'pill '+(w.active?'ok':'skipped')},w.active?'active':'off'),el('div',{class:'mut'},w.nodes+' nodes, v'+w.version),
-  (function(){const d=window.sxDeviceLabel?window.sxDeviceLabel(w):null;return d?el('div',{class:'mut',style:'font-size:12px'},d.text):'';})(),w.lastRun?el('div',{class:'mut'},'Last run: ',el('span',{class:'pill '+w.lastRun.status},w.lastRun.status),w.lastRun.at?' '+ago(w.lastRun.at):'',w.failed24h?el('span',{class:'pill failed',style:'margin-inline-start:6px'},w.failed24h+' failed in 24h'):''):'',(w.tags||[]).length?el('div',{class:'row'},...w.tags.map(t=>el('span',{class:'pill'},t))):''));guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
+  (function(){const d=window.sxDeviceLabel?window.sxDeviceLabel(w):null;if(!d)return '';
+    const out=el('div',{class:'mut',style:'font-size:12px'});
+    const b=el('button',{class:'g',style:'padding:3px 10px;min-height:0;font-size:12px'},'Run on this device');
+    b.onclick=function(ev){ev.stopPropagation();window.sxRunHere(w,out);};
+    return el('div',{},el('div',{class:'mut',style:'font-size:12px'},d.text),el('div',{style:'margin-top:4px'},b),out);})(),w.lastRun?el('div',{class:'mut'},'Last run: ',el('span',{class:'pill '+w.lastRun.status},w.lastRun.status),w.lastRun.at?' '+ago(w.lastRun.at):'',w.failed24h?el('span',{class:'pill failed',style:'margin-inline-start:6px'},w.failed24h+' failed in 24h'):''):'',(w.tags||[]).length?el('div',{class:'row'},...w.tags.map(t=>el('span',{class:'pill'},t))):''));guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function guide(){const d=$('#detail');if(cur||!d||d.dataset.open)return;d.classList.remove('mut');
  const go=n=>()=>{tab=n;show()};
