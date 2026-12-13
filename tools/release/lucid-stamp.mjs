@@ -83,6 +83,11 @@ if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
    again two hours later in the other direction, 1.10.30 against 1.10.29, and this time it would have
    served the Basque fix under the older label - newer bytes than the APK that carries the same number.
    A check that rewrites the value it then compares cannot see the disagreement.
+   This guard was written at 04:00 and lost to a `git reset --hard` during a release chain before it was
+   committed, and at 06:42 the deploy it would have refused ran: 6171ae83 served the Basque fix under the
+   1.10.29 label, newer bytes than the APK that carries that number. A guard that exists only in a working
+   tree is not a guard. Commit it before the tree is used for anything else - a release chain is exactly
+   when a reset eats one, and the window it costs is the window nobody is watching.
    So: refuse, name both files and both numbers, and say which one is the authority. The repair is to make
    them agree - the payload cut bumps the package, which is the designed way - never to let one overwrite
    the other silently. --allow-version-divergence exists for a deliberate stamp of a tree whose label is
