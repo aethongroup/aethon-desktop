@@ -45,9 +45,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out the site whose pins move
+        # aethongroup/site-datum, not datumhq. Measured 2026-12-13 23:19: the Pages project datumhq has
+        # source: null, so Cloudflare names no repo, and the only link from the live host to a repo is the
+        # deployment record's commit_hash 7d324a152250. That commit answers 200 in aethongroup/site-datum
+        # and 422 in aethongroup/datumhq, and the served page is byte for byte that commit's index.html at
+        # 205,595. datumhq has carried nothing but "pins: follow the releases that published" since the two
+        # branches parted at 84d2119, so every pin this workflow moved landed where no deploy reads it -
+        # which is why the pins-author gate in the deploying tree could only ever name a datum agent.
         uses: actions/checkout@v4
         with:
-          repository: aethongroup/datumhq
+          repository: aethongroup/site-datum
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
           fetch-depth: 0
