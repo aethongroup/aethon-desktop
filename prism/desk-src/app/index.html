@@ -4958,6 +4958,15 @@ function shellSave(blob,name,mime){
    this reason, and every other save path still used the anchor. Where the bridge exists they all use
    it now; in a browser nothing changes. */
 function saveBlobToDevice(blob,name,mime){
+  /* Test seam, and nothing else. tools/release/prism-export-drive.mjs drives this export in a headless
+     browser and reads the file the app produced from here, because a headless browser's download shelf does
+     not carry it. It assigns and returns: it changes nothing about what is saved, when, or how. It is
+     reachable only on a page loaded with ?prism-export-test=1, which the app itself never sets, so a normal
+     load cannot reach it. The check that reads it is tools/release/export-clean-check.mjs, run by
+     .github/workflows/prism-export-clean.yml. */
+  if(new URLSearchParams(location.search).has("prism-export-test")){
+    try{window.__prismExport={blob:blob,name:name,mime:mime};}catch(e){}
+  }
   if(window.PrismNative&&window.PrismNative.saveBegin){
     return shellSave(blob,name,mime||blob.type||"application/octet-stream")
       .catch(function(e){

@@ -112,7 +112,10 @@ const HOOK = `(() => {
   URL.createObjectURL = (b) => { try { if (!window.__prismBlob || (b && b.size > window.__prismBlob.size)) window.__prismBlob = b; } catch (e) {} return o(b); };
 })();`;
 try { await send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK }); } catch { /* older chrome */ }
-await send('Page.navigate', { url: URL_ });
+/* The seam: the app assigns the file it produced to window.__prismExport when the page is loaded with
+   ?prism-export-test=1 (prism/desk-src/app/index.html, in saveBlobToDevice). A normal load never sets it. */
+const TEST_URL = (() => { const u = new URL(URL_); u.searchParams.set('prism-export-test', '1'); return u.href; })();
+await send('Page.navigate', { url: TEST_URL });
 await sleep(WAIT);
 const title = await evaluate('document.title');
 if (!title) finish(3, 'COULD-NOT-RUN: ' + URL_ + ' did not render a page, so nothing was exported');
@@ -212,6 +215,8 @@ const b64 = await evaluate(`(async () => {
      the one place the finished file is reachable without depending on how the URL was created - a build that
      keeps its own reference to createObjectURL (so a hook on URL.createObjectURL never sees it) still shows
      the anchor. Measured 2026-12-13: the hook alone read nothing while the dialog said the file was ready. */
+  const seam = window.__prismExport && window.__prismExport.blob;
+  if (seam && typeof seam.arrayBuffer === 'function') { try { return await toB64(seam); } catch (e) {} }
   const a = [...document.querySelectorAll('a[href^="blob:"],a[href^="data:"]')].pop();
   if (a) {
     try { return await toB64(await (await fetch(a.href)).blob()); } catch (e) {}
