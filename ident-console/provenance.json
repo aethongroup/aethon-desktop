@@ -148,12 +148,18 @@
    "bytes": 1372505,
    "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
    "note": "recorded at upload time by deploy run 49043859283"
+  },
+  {
+   "at": "2026-12-13T01:06:46Z",
+   "bytes": 397116,
+   "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
+   "note": "the aurora cleanup: the duplicate 120s/150s drift declarations and the 132-302-132 keyframe removed, leaving one 240s/240s/300s drift. Deployed as version 08b6a4bf from the cleaned worker; main still does not build this page."
   }
  ],
  "page": {
-  "bytes": 397676,
-  "sha256": "af22fda3c0aa32bb74e119672ced5bff5fee3a9bc86c902356ead4f6ae6b7f2d",
-  "fetched_at": "2026-12-13T00:11:21Z",
-  "fetched_by": "read from https://sentrix.aethongroup.workers.dev/ after the 23:23 deployment (version 417339ff, source api) was restored at 00:10:33Z; this is the page a person receives"
+  "bytes": 397116,
+  "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
+  "fetched_at": "2026-12-13T01:06:46Z",
+  "fetched_by": "read from https://sentrix.aethongroup.workers.dev/ after the aurora cleanup was deployed as version 08b6a4bf at 03:06Z; the served page, not the uploaded script"
  }
 }
