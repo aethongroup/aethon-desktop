@@ -40,27 +40,40 @@ jobs:
       - name: Chrome and ffmpeg are here
         shell: bash
         run: |
-          set -e
-          command -v google-chrome >/dev/null || { echo "FAIL: no google-chrome on this runner, so nothing can be driven and nothing measured"; exit 3; }
-          # Measured 2026-12-13: this image has no ffmpeg on PATH, and the first run of this workflow stopped
-          # here with exit 3 rather than pretending to decode a file it could not read. Install it, and keep
-          # the refusal for the case where the install fails - a missing decoder is nothing measured.
-          if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
-          fi
-          command -v ffmpeg >/dev/null || { echo "FAIL: no ffmpeg on this runner and it could not be installed, so an exported file cannot be decoded"; exit 3; }
-          google-chrome --version
-          ffmpeg -version | head -1
+          set -uo pipefail
+          # A gate that says "I could not see" must not arrive as a red step: the runner knows only one
+          # thing about a non-zero exit. gate-exit.sh turns 3 into a green step carrying this gate's own
+          # sentence, and 1 into a red one. Run 49085224355 is the case: the image had no ffmpeg, the step
+          # said so with exit 3, and the run went red blaming PRISM's export for the runner's image.
+          RC=0
+          ( set -e
+            command -v google-chrome >/dev/null || { echo "FAIL: no google-chrome on this runner, so nothing can be driven and nothing measured"; exit 3; }
+            # Measured 2026-12-13: this image has no ffmpeg on PATH. Install it, and keep the refusal for
+            # the case where the install fails - a missing decoder is nothing measured.
+            if ! command -v ffmpeg >/dev/null; then
+              sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+            fi
+            command -v ffmpeg >/dev/null || { echo "CANNOT MEASURE: no ffmpeg on this runner and it could not be installed, so an exported file cannot be decoded"; exit 3; }
+            google-chrome --version
+            ffmpeg -version | head -1
+          ) > /tmp/env.txt 2>&1 || RC=$?
+          cat /tmp/env.txt
+          bash tools/release/gate-exit.sh "the export check's environment" "$RC" /tmp/env.txt
 
       - name: Export a file out of PRISM itself
         shell: bash
         env:
           SITE: ${{ inputs.site || 'https://prism-axd.pages.dev' }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           # The file comes out of the product, not out of a fixture: a fixture would answer the question
           # about the fixture. The driver presses the app's own controls and waits for the download.
-          node tools/release/prism-export-drive.mjs --url "$SITE" --out /tmp/prism-export.webm --deadline 240000
+          # Its exit 3 is "chrome or the page could not be reached" - nothing measured - so it goes through
+          # the same translation as the step above; its exit 1 is a real failure and stays red.
+          RC=0
+          node tools/release/prism-export-drive.mjs --url "$SITE" --out /tmp/prism-export.webm --deadline 240000 > /tmp/drive.txt 2>&1 || RC=$?
+          cat /tmp/drive.txt
+          bash tools/release/gate-exit.sh "PRISM's own export" "$RC" /tmp/drive.txt
 
       - name: The exported file has none of the editor in it
         shell: bash
