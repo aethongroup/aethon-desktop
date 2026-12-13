@@ -35,6 +35,9 @@ import { tmpdir } from 'node:os';
 export const TREES = {
   'cortex/site-src': { page: 'public/index.html', sw: 'public/sw.js', cachePrefix: 'cortex-', version: 'public/version.json', manifest: 'public/manifest-files.json' },
   'lucid-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
+  // IDENT's tree: generated from ident-console/src by ident-web/build.mjs, so the page and the console the
+  // Worker serves are one source; its cache name is ident-<build> and the page's meta carries the same id.
+  'ident-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
   'forge-site': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
   // EON's cache name is eon-<build>-<fingerprint>, so the build is not what remains after the prefix: it is
   // the first segment after it. Without cacheBuild this descriptor compared 'eon-0.90-36611659' against a
