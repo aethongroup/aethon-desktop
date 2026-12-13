@@ -86,6 +86,28 @@ if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec
 
 /* The rule the version check applies, in one function so --self-test drives the same code the run does: a
  * fixture for a rule the production path never calls is not a fixture for the production path. */
+/* Who owns the number, in one function for the same reason versionVerdict is one: the run and the
+ * fixtures must drive the same code. A stamp that preserves whatever it finds cannot notice that the thing
+ * it preserves is behind - on 2026-12-13 the desk source said 2.2.40 while ident-web's stamp said 2.2.38,
+ * and the tool wrote 2.2.38. So the caller names the authority, or says the tree is the only place the
+ * number lives, and saying neither is a refusal rather than a silent preserve. */
+export function versionAuthority({ fromFlag, fromPath, authorityVersion, existingVersion, treeIsAuthority, acceptChange }) {
+  if (fromFlag && treeIsAuthority) {
+    return { code: 1, message: 'FAIL [stamp-build]: --version-from and --version-authority-is-this-tree contradict each other; name one authority, not two' };
+  }
+  if (!fromFlag && !treeIsAuthority) {
+    return { code: 1, message: `FAIL [stamp-build]: no version authority was named. This tool used to preserve whatever version.json already carried${existingVersion ? ` (${existingVersion} here)` : ''}, which cannot notice that the number is behind its own product. Pass --version-from <package.json> for a product whose number has an authority, or --version-authority-is-this-tree for a tree that is the only place the number lives. Nothing was written.` };
+  }
+  if (treeIsAuthority) return { code: 0, message: 'the tree is the only place this number lives; preserving it' };
+  if (!authorityVersion) {
+    return { code: 1, message: `FAIL [stamp-build]: --version-from ${fromPath} carries no version field, so there is no authority to take the number from` };
+  }
+  if (existingVersion && existingVersion !== authorityVersion && !acceptChange) {
+    return { code: 1, message: `FAIL [stamp-build]: the stamp says ${existingVersion} and the authority ${fromPath} says ${authorityVersion}. That is a change of the advertised number, so it is refused rather than written: pass --accept-version-change once you mean it, or fix whichever of the two is wrong. Nothing was written.` };
+  }
+  return { code: 0, message: existingVersion && existingVersion !== authorityVersion ? `the stamp said ${existingVersion} and the authority ${fromPath} says ${authorityVersion}; writing the authority's number` : `the number comes from ${fromPath}: ${authorityVersion}` };
+}
+
 export function versionVerdict(treeVersion, servedVersion, versionPath) {
   const semver = (v) => (/^\d+\.\d+\.\d+$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
   const served = semver(servedVersion);
@@ -119,8 +141,33 @@ function selfTest() {
     if (want === 1 && !/backwards|not x\.y\.z/.test(got.message)) { console.log(`FAIL: ${label} refused without saying why (${got.message})`); bad = 1; continue; }
     console.log(`PASS ${label} -> ${got.code}`);
   }
+  /* The authority fixtures. The first is the defect itself: on 2026-12-13 the tree's stamp said 2.2.38,
+   * the desk source said 2.2.40, and the tool preserved 2.2.38 because nobody had told it who owned the
+   * number. A run that names no authority now refuses instead of preserving. */
+  const authCases = [
+    ['no authority named refuses and names the number it would have preserved',
+      { fromFlag: false, fromPath: null, authorityVersion: null, existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /no version authority was named.*2\.2\.38/],
+    ['the tree as the only authority preserves, when it is said out loud',
+      { fromFlag: false, fromPath: null, authorityVersion: null, existingVersion: '2.2.38', treeIsAuthority: true, acceptChange: false }, 0, /preserving/],
+    ['an authority that disagrees with the stamp refuses and names both',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /stamp says 2\.2\.38.*sentrix-desk-src\/package\.json says 2\.2\.40/],
+    ['the same disagreement is written once the change is accepted',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: true }, 0, /writing the authority's number/],
+    ['an authority that agrees writes quietly',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: false, acceptChange: false }, 0, /the number comes from/],
+    ['an authority with no number refuses rather than writing null',
+      { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: null, existingVersion: '2.2.40', treeIsAuthority: false, acceptChange: false }, 1, /carries no version field/],
+    ['two authorities named at once refuse',
+      { fromFlag: true, fromPath: 'p.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: true, acceptChange: false }, 1, /contradict each other/],
+  ];
+  for (const [label, args, want, re] of authCases) {
+    const got = versionAuthority(args);
+    if (got.code !== want) { console.log(`FAIL: ${label} returned ${got.code}, expected ${want} (${got.message})`); bad = 1; continue; }
+    if (!re.test(got.message)) { console.log(`FAIL: ${label} refused without naming what it saw (${got.message})`); bad = 1; continue; }
+    console.log(`PASS ${label} -> ${got.code}`);
+  }
   if (bad) return 1;
-  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, and a version that cannot be ordered refuses');
+  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 7 authority cases');
   return 0;
 }
 
@@ -144,16 +191,19 @@ try {
  * thing it preserves is behind. So a caller can name the source, and the number it writes is that
  * one - still refusing to move backwards when --served-version says what the site serves. */
 const versionFrom = opt('--version-from');
+const treeIsAuthority = argv.includes('--version-authority-is-this-tree');
+const acceptChange = argv.includes('--accept-version-change');
+let authorityVersion = null;
 if (versionFrom) {
-  let srcVersion = null;
-  try { srcVersion = JSON.parse(fs.readFileSync(versionFrom, 'utf8')).version || null; }
-  catch (e) { console.error(`FAIL: --version-from ${versionFrom} could not be read (${e.code || e.message}), so there is no authority to take the number from`); process.exit(1); }
-  if (!srcVersion) { console.error(`FAIL: --version-from ${versionFrom} carries no version field`); process.exit(1); }
-  if (productVersion && productVersion !== srcVersion) {
-    console.log(`the tree carries ${productVersion} and ${versionFrom} says ${srcVersion}; the authority wins and this writes ${srcVersion}`);
-  }
-  productVersion = srcVersion;
+  try { authorityVersion = JSON.parse(fs.readFileSync(versionFrom, 'utf8')).version || null; }
+  catch (e) { console.error(`FAIL [stamp-build]: --version-from ${versionFrom} could not be read (${e.code || e.message}), so there is no authority to take the number from. Nothing was written.`); process.exit(1); }
 }
+/* Decided before anything is written: a refusal that comes after the page has been rewritten says
+ * "nothing was written" over a tree that has already changed, and this file's history has one of those. */
+const authority = versionAuthority({ fromFlag: !!versionFrom, fromPath: versionFrom, authorityVersion, existingVersion: productVersion, treeIsAuthority, acceptChange });
+if (authority.code !== 0) { console.error(authority.message); process.exit(1); }
+console.log(authority.message);
+if (versionFrom && authorityVersion) productVersion = authorityVersion;
 
 /* The version this tool preserves is the one already in the tree, and a tree can be behind the site it
  * deploys to. On 12 Dec LUCID's tree carried 1.10.17 while the site served 1.10.18, so a person following a
