@@ -109,11 +109,21 @@ jobs:
           #
           # So the count carries `|| true` and prints its own failure, and the assertion is the fact the
           # tree has to have: the /latest splat to the Worker, and no per-product rule that would beat it.
+          # The shape, decided 2026-12-13 and the same in the generator, the mirror script and here:
+          #   /dl/<product>/<os>      one per-product rule naming the release asset - a person's click is
+          #                           one hop to the file, with no Function in the path.
+          #   /latest/<product>/<os>  one splat to the Worker. Request-time /latest would put the Worker
+          #                           back in the path of every download click, so the splat keeps a single
+          #                           entry, and a per-product line would beat it.
+          #   /version and /sha256    documents at their own extensionless paths - files the host serves,
+          #                           no rule at all.
           SPLAT=$(grep -cE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' /tmp/dl/_redirects || true)
-          PERPRODUCT=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
-          echo "rules derived from the release feed: latest splat $SPLAT, per-product lines $PERPRODUCT"
+          LATESTOWNRULES=$(grep -cE '^/latest/[a-z0-9-]+/[a-z-]+ ' /tmp/dl/_redirects || true)
+          DLRULES=$(grep -cE '^/dl/[a-z0-9-]+/[a-z-]+ https://' /tmp/dl/_redirects || true)
+          echo "rules derived from the release feed: latest splat $SPLAT, per-product /latest lines $LATESTOWNRULES, per-product /dl rules $DLRULES"
           test "$SPLAT" -ge 1 || { echo "FAIL: the derived tree carries no /latest splat to the Worker, so this check has nothing to compare the site against"; exit 1; }
-          test "$PERPRODUCT" -eq 0 || { echo "FAIL: $PERPRODUCT per-product rule(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
+          test "$LATESTOWNRULES" -eq 0 || { echo "FAIL: $LATESTOWNRULES per-product /latest line(s) survived in the derived tree, and a per-product line beats the splat on the host that serves it"; exit 1; }
+          test "$DLRULES" -ge 40 || { echo "FAIL: only $DLRULES per-product /dl rule(s) name a release asset, and that is the shape a person's click uses"; exit 1; }
 
       - name: Every route answers the redirect it is supposed to
         run: |

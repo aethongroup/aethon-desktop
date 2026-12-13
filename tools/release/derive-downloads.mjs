@@ -3321,6 +3321,25 @@ for (const product of allKeys()) {
     for (const shape of LEGACY_SHAPES) lines.push(`${shape(product, shapeOs)} /latest/${target}/${os} 301`);
   }
 }
+/* THE SHAPE OF THE DOWNLOAD SITE, decided 2026-12-13 after a day in which four files each described a
+   different one and the published table disagreed with the tree it came from. Read this before changing
+   any of them; the generator, tools/release/mirror-version-redirects.mjs, downloads-page.yml and
+   dl-route-watch.yml all assert it.
+
+     /dl/<product>/<os>       one rule per row, naming the release asset. A person's click is one hop to
+                              the file. This is the only family that must be a rule per row.
+     /latest/<product>/<os>   ONE splat to the Worker, written by the mirror script. Request-time /latest
+                              would put the Worker back in the path of every download click, so it stays a
+                              single entry - and a per-product line would beat the splat, which is why the
+                              mirror script drops them and the watch refuses to see one.
+     /version/<product>/<os>  a DOCUMENT at its own extensionless path, served as a file with its type in
+     /sha256/<product>/<os>   _headers. No rule: the host serves a file at its path, so an update check
+                              costs neither a rule nor a Function. The .json and .txt twins stay, because
+                              they are what /versions.json and the mirror's own readers name.
+
+   Two consequences worth keeping: the table is ordered critical-first, because a table that is cut loses
+   its tail and the head is what every client uses; and a rule that answers a document is a 302 rather
+   than a 200 rewrite, because a rewrite is a hop the host can serve directly. */
 lines.push('/index.html / 301');
 // A redirect, not a 200 rewrite. The rewrite answered /versions by serving versions.json from the edge under
 // the requesting path, which is a second cache entry for one document - and on 2026-12-12 it was served with
