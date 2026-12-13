@@ -919,7 +919,11 @@ jobs:
       - name: Publish the APK to its release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN, not the run's own token. gh release create reads the tag before it creates
+          # anything, and github.token is refused on that read - so the command stops before creating and
+          # the failure reads like a publish failure when it is a token-scope failure. It also means the
+          # release is created by a token whose events the feed router can see.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="almahdy-android-v$VERSION"
@@ -998,7 +1002,8 @@ jobs:
       - name: Ask the download feed to rebuild
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The run's own token, and it has to be: this step dispatches a workflow and creates nothing.
+          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches a feed rebuild, writes no release
           VERSION: ${{ inputs.version }}
         run: |
           bash tools/release/ask-feed-rebuild.sh
@@ -1009,7 +1014,8 @@ jobs:
       - name: Verify the published bytes
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Reads the published release back. Nothing here creates or uploads.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # release-guard-ok: reads the release back, writes nothing
         run: |
           # The rule lives in tools/release/published-bytes.sh. This row compared a SIZE, and a size
           # cannot tell one build from another: the same length with different bytes passed it. The
