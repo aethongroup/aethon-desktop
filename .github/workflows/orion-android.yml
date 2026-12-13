@@ -713,13 +713,16 @@ jobs:
             # Draft, not published. Nothing a stranger can download, and nothing an installed app is
             # offered, until the updater proof has passed and the release gate promotes it.
             #
-            # --target is not decoration. Without it gh creates a draft whose tag is a placeholder -
-            # run 48928791740's own log shows "releases/tag/untagged-5987f63ffc0af1ef31c2" - and a draft
-            # with a placeholder tag is a release nothing can find by name. That run then failed in
-            # publish-release-asset.sh with "no release carries the tag orion-android-v0.5.2 ... so there
-            # is nothing to publish onto": this job had created its own release, and could not see it.
-            # With --target the tag exists from the first second, the asset has somewhere to land, and
-            # the updater proof still runs before anything is promoted out of draft.
+            # --target is kept because it creates the ref, not because the draft needs it. This comment
+            # used to say that without it gh creates a draft whose tag is a placeholder, citing run
+            # 48928791740's log line "releases/tag/untagged-5987f63ffc0af1ef31c2". Measured 2026-12-13 on
+            # gh 2.104.0, that reading was wrong: with the tag present, absent, with --verify-tag and with
+            # --target, the release was recorded with the tag that was asked for every time, and
+            # `gh release view <tag>` found it every time. The untagged-<hash> string is what gh PRINTS and
+            # an alias path that answers for the draft; it is not the release's tag. What actually made
+            # the release invisible to that run was GET /releases/tags/<tag>, which answers 404 for a
+            # draft while the same release answers under its alias. The fix is by-id resolution, which
+            # publish-release-asset.sh already does.
             gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi

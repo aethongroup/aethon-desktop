@@ -960,8 +960,13 @@ jobs:
           cd "$GITHUB_WORKSPACE/assets"
           echo "collected from the legs:"
           ls -l
-          # The tag has to exist before the draft does: GitHub records a draft created for a tag that
-          # does not exist yet under untagged-<sha>, and then nothing can find the release by its tag.
+          # The tag is pushed before the draft so the ref exists for anything that reads tags, not because
+          # the draft needs it. Measured 2026-12-13 against gh 2.104.0: a draft created for a tag that does
+          # not exist is still recorded with that tag_name, and `gh release view <tag>` finds it. What gh
+          # PRINTS is an untagged-<hash> URL, and that string also answers as an alias path - it is not the
+          # release's tag. The thing that made a draft look unfindable was GET /releases/tags/<tag>, which
+          # answers 404 for a draft while the same release comes back fine under the alias. Resolve a draft
+          # by id (gh release view --json databaseId), never through the tag endpoint.
           git tag "$TAG" >/dev/null 2>&1 || true
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
             || echo "note: the tag push said no - it may already exist, which is the case this is for"
