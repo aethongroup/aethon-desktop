@@ -37,7 +37,12 @@ const PRIORITY = ['es-ES', 'fr-FR', 'de-DE', 'it-IT', 'pt-BR', 'ru-RU', 'tr-TR',
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
-const KEYS = ['Could not check for updates.', 'Follow the phone'];
+const ALL_KEYS = ['Could not check for updates.', 'Follow the phone'];
+/* --keys narrows the run to one string. They behave completely differently: the first verifies and the second
+   cannot be read back at all, so a run that carries both spends a call per pack on a string that will always
+   be held. */
+const KEYS = (opt('--keys', '') || '').split('|').map((k) => k.trim()).filter(Boolean);
+if (!KEYS.length) KEYS.push(...ALL_KEYS);
 const EXCLUDE = /^(am-ET)$/;
 /* Hand-written, not machine. Egyptian and Saudi packs already carry the first string; plain ar does not. */
 const HAND = {
