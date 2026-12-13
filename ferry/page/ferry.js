@@ -1309,7 +1309,12 @@
     getJSON('/api/share', function (err, data) {
       var files = (!err && data && data.files) || [];
       renderList($('shareList'), $('shareEmpty'), files, 'share');
-      $('shareCount').textContent = files.length ? String(files.length) : '';
+      // The count is drawn by the direction that shows this list, from the same response. There is no
+      // #shareCount in the page: the element went with the two-pane layout the three directions replaced,
+      // and this line kept writing to it - which is what threw "Cannot set properties of null (setting
+      // 'textContent')" at ferry.js:1312 on every boot, on the phone as well as on the desktop, since the
+      // directions landed. Removing the write is the fix; guarding it would have left a page calling an
+      // element it does not have and hiding the fact.
       var pick = $('btnSharePick');
       if (pick) pick.hidden = !(window.FerryNative && window.FerryNative.pickShare);
     });
@@ -1319,7 +1324,7 @@
     getJSON('/api/inbox', function (err, data) {
       var files = (!err && data && data.files) || [];
       renderList($('inboxList'), $('inboxEmpty'), files, 'inbox');
-      $('inboxCount').textContent = files.length ? String(files.length) : '';
+      // Same as #shareCount above: no such element exists, and the direction draws its own count.
     });
   }
 
