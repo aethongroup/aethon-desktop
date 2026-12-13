@@ -1,0 +1,73 @@
+name: IDENT screen frames
+
+# Captures what the published package actually shows, on a device, per screen.
+# The build gate proves the app opens and stays in front; it does not prove the screens are there.
+# This installs a published APK the way a user installs it, taps the app's own navigation by the
+# text it renders, and uploads one frame per screen, in light and in dark.
+#
+# It builds nothing and publishes nothing: an input names the release to photograph.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag holding the APK to photograph (for example ident-android-v2.2.37)"
+        required: true
+      asset:
+        description: "Asset name inside that release (blank = the first .apk)"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          if [ -n "$ASSET" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir apk
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          fi
+          ls -l apk
+          test -n "$(ls apk/*.apk 2>/dev/null)" || { echo "FAIL: no APK in $TAG"; exit 1; }
+
+      - name: Enable KVM for the device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Photograph every screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          script: |
+            set -e
+            APK=$(ls apk/*.apk | head -1)
+            python3 tools/release/ident-screen-frames.py "$APK" frames
+            ls -l frames
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ident-screen-frames
+          path: frames/
+          if-no-files-found: error
