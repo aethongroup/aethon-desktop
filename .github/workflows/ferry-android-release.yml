@@ -319,8 +319,11 @@ jobs:
           # and a draft is exactly what this job publishes onto before finalize makes it public. The first
           # version of this step used the tag lookup for the read-back and reported "release not found"
           # immediately after it had written the body to that same release (run 49122617419).
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,databaseId \
-            --jq "[.[] | select(.tagName == \"$TAG\")][0].databaseId" > "$GITHUB_WORKSPACE/release-id.txt"
+          # By id, from the API listing: `gh release list --json databaseId` is not a field it offers (the
+          # run answered with the list of fields it does have), and the tag endpoint answers 404 for a draft.
+          # The listing carries drafts for a token with write access, which is what this job has.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1 > "$GITHUB_WORKSPACE/release-id.txt"
           REL_ID=$(cat "$GITHUB_WORKSPACE/release-id.txt")
           test -n "$REL_ID" && [ "$REL_ID" != "null" ] || { echo "FAIL: no release carries the tag $TAG, so its body cannot be updated"; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.body' > "$GITHUB_WORKSPACE/release-body.md"
