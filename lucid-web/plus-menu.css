@@ -1,0 +1,27 @@
+/* One plus in the composer, and the three actions inside it.
+   Icons are one weight and one colour: the crop he sent showed a purple paperclip between two grey ones,
+   which is the inconsistency he was pointing at, so every glyph here inherits the row's colour. */
+#webChip, #attachBtn, .nb-open{
+  position:absolute !important;width:1px;height:1px;opacity:0 !important;pointer-events:none !important;
+  margin:0 !important;padding:0 !important;border:0 !important;overflow:hidden !important;
+}
+.plus-btn{flex:none}
+.plus-menu{
+  position:absolute;bottom:calc(100% + 10px);inset-inline-start:0;z-index:100003;
+  min-width:212px;display:flex;flex-direction:column;gap:2px;padding:6px;
+  border-radius:16px;border:1px solid var(--line2);
+  background:color-mix(in srgb,var(--bg2) 86%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.1);backdrop-filter:blur(20px) saturate(1.1);
+  box-shadow:0 18px 44px rgba(0,0,0,.42);
+}
+.plus-menu[hidden]{display:none}
+.plus-item{
+  display:flex;align-items:center;gap:10px;width:100%;
+  padding:10px 11px;border:0;border-radius:11px;background:none;
+  color:var(--txt);font:inherit;font-size:13.5px;text-align:start;cursor:pointer;
+}
+.plus-item:hover,.plus-item:focus-visible{background:color-mix(in srgb,var(--panel) 70%,transparent);outline:none}
+.plus-item .ic{flex:none;color:currentColor;opacity:.86}
+.plus-item span{flex:1 1 auto}
+/* The composer is the positioning context for the menu. */
+.composer{position:relative}
