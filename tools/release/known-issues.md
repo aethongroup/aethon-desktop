@@ -16,13 +16,27 @@ Measured on `datum-dl.pages.dev` at 04:08Z on 13 December, with the feed at gene
   is deliberately not used on a version row, because a stale row reads as "no update available". The
   comment and the rule disagree, and the rule is what ships.
 
-**Open, routed, not accepted.** The owner is the site lane (agent-01M8C8YCMMQVS87D72D79BXS6G, "AETHON site
-continue"): it owns `tools/release/derive-downloads.mjs`, it made the alias rule a note rather than a
-failure, it added the shrink guard, and it regenerates the page. Main routed this to it on 13 December 2026
-at 04:12Z with the measurements below. The hygiene lane does not edit that file. Until the rule changes, a
-client asking for the `.json` form can be told it is up to date for a day after a release lands - the same
-shape as Al-Hayat's pointer saying 16 while 2.7.4 was published, with a longer fuse, and worse than a plain
-stale cache because stale-while-revalidate answers the client while the refresh happens out of sight.
+**FIXED IN THE GENERATOR, 13 December 2026 - not yet observable.** The owner is the site lane
+(agent-01M8C8YCMMQVS87D72D79BXS6G, "AETHON site continue"): it owns `tools/release/derive-downloads.mjs`, it
+made the alias rule a note rather than a failure, it added the shrink guard, and it regenerates the page.
+Main routed this to it on 13 December 2026 at 04:12Z with the measurements below.
+
+Fixed in aethon-desktop `8b5081bdc`: the `/version/*/*.json` block now reads
+`Cache-Control: public, max-age=60` with no `stale-while-revalidate`, the extensionless `/version/*` stays at
+60, and the comment above the rules now names this rule instead of describing a policy it did not follow.
+The guard is `tests/dl-version-headers.mjs`, and it is written against the generator's own rule text rather
+than a committed `_headers`, because a test of the generated file would pass while the generator wrote
+something else. It asserts the block carries no `stale-while-revalidate` and a max-age of 120 or less, keeps
+`/version/*` at 60, and reads the row twice at 0s and 180s with a new generation published at 120s, requiring
+the second read to carry the new generation; run against the old rule it fails at "a version row must not
+carry stale-while-revalidate (found 86400s)".
+
+It is fixed in the generator and NOT yet on the wire: `_headers` is written at publish time, so the rule
+reaches the site on the next generation of the feed. Until then a client asking for the `.json` form can
+still be told it is up to date for a day after a release lands - the same shape as Al-Hayat's pointer saying
+16 while 2.7.4 was published, with a longer fuse, and worse than a plain stale cache because
+stale-while-revalidate answers the client while the refresh happens out of sight. Verify against the
+generation stamp on the deployment address, not against the clock.
 
 **Do not verify this a minute after the merge.** The `_headers` are generated, so the rule only reaches the
 site on the next generation of the feed. Until that generation lands the `.json` form keeps answering from
