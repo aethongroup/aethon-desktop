@@ -56,11 +56,70 @@ function draw(){
   const head=$('headbox');if(head&&!$('langsel'))head.append(langPicker());
   const tag=$('tagline');if(tag)tag.textContent=T('Automation, on your device');
   const nav=$('nav');nav.replaceChildren();if(!tab)tab='Workflows';
-  for(const t of ['Workflows','Runs','Approvals','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
+  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
   if(!tab)tab='Workflows';
   const v=$('view');v.replaceChildren();
   notice(navigator.onLine?T('Local data ready. Server sync is optional.'):T('Offline · Workflows, runs and approvals stay on this device.'));
-  if(tab==='Workflows')workflows(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+}
+/* The two reference screens the console had and the app did not: the template library and the node
+   reference. Both read window.SXCATALOG, which is bundled in the package (catalog.js) - until today
+   that file shipped and nothing loaded it, so the data was on the phone and unreachable. Every string
+   here goes through T() like the rest of the app, and the node descriptions are the catalog's own,
+   which carry a hand-written Arabic line per node rather than a translation made at runtime. */
+function catalog(){const c=window.SXCATALOG;return c&&Array.isArray(c.templates)&&Array.isArray(c.nodes)?c:null;}
+function templates(v){
+  const cat=catalog();
+  v.append(node('h2',T('Template library')));
+  if(!cat){v.append(node('p',T('The template library is not in this package.')));return;}
+  const search=node('input');search.type='search';search.placeholder=T('Search templates');search.setAttribute('aria-label',T('Search templates'));
+  const list=node('div');
+  const render=()=>{
+    const q=String(search.value||'').trim().toLowerCase();
+    list.replaceChildren();
+    const rows=cat.templates.filter(t=>!q||[t.name,t.category,t.description].some(x=>String(x||'').toLowerCase().includes(q)));
+    if(!rows.length){list.append(node('p',T('No templates match.')));return;}
+    for(const t of rows){
+      const c=card(),r=node('div',undefined,'row');
+      r.append(node('strong',T(t.name)),node('span',T(t.category),'badge'));
+      c.append(r,node('p',T(t.description)));
+      if(t.needs&&t.needs.length)c.append(node('p',T('Needs: {x}',{x:t.needs.join(', ')})));
+      c.append(node('p',t.runnable?T('Runs on this device'):T('Needs the server')));
+      c.append(btn(T('Use this template'),()=>{
+        const g=JSON.parse(JSON.stringify(t.graph||{nodes:[],edges:[]}));
+        engine.put({name:T(t.name),graph:g});tab='Workflows';editId=null;draw();
+        notice(T('Added from the template library: {x}',{x:T(t.name)}));
+      }));
+      list.append(c);
+    }
+  };
+  search.oninput=render;
+  v.append(search,list);
+  render();
+  v.append(node('footer',T('Templates are bundled with the app, so this screen works with no connection. A template that needs the server can be saved here and run once the server is connected.')));
+}
+function nodesView(v){
+  const cat=catalog();
+  v.append(node('h2',T('Node reference')));
+  if(!cat){v.append(node('p',T('The node reference is not in this package.')));return;}
+  const search=node('input');search.type='search';search.placeholder=T('Search nodes');search.setAttribute('aria-label',T('Search nodes'));
+  const list=node('div');
+  const render=()=>{
+    const q=String(search.value||'').trim().toLowerCase();
+    list.replaceChildren();
+    const rows=cat.nodes.filter(n=>!q||String(n.type||'').toLowerCase().includes(q)||String(n.en||'').toLowerCase().includes(q)||String(n.ar||'').includes(q));
+    if(!rows.length){list.append(node('p',T('No nodes match.')));return;}
+    for(const n of rows){
+      const c=card();
+      c.append(node('strong',n.type),node('p',LANG==='ar'&&n.ar?n.ar:(n.en||'')));
+      if(n.out)c.append(node('p',T('Gives the next node: ')+n.out));
+      list.append(c);
+    }
+  };
+  search.oninput=render;
+  v.append(search,list);
+  render();
+  v.append(node('footer',T('{n} node types, read from the app itself with no connection.',{n:cat.nodes.length})));
 }
 function workflows(v){
   v.append(node('h2',T('Your workflows')),btn(T('Create workflow'),()=>editor(v,null)));
