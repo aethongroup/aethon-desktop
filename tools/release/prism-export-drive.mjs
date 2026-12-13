@@ -146,11 +146,18 @@ if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
 let downloadPressed = false;
 for (let i = 0; i < 600; i++) {
   const pressed2 = await evaluate(`(() => {
-    const scope = document.getElementById('xmodal') || document;
-    const b = [...scope.querySelectorAll('button,[role=button]')]
-      .find((x) => /^download\b/i.test((x.textContent || '').trim()));
-    if (!b) return false;
-    b.click();
+    /* Measured 2026-12-13 on a runner: the dialog read "Export ready | 100% | DOWNLOAD WEBM (1 KB) | x" and
+       this selector found nothing, because the DOWNLOAD is not a <button> inside #xmodal. So the whole
+       document is searched for anything that behaves like a link or a button and whose text starts with
+       DOWNLOAD, the deepest such element wins (a wrapper's text contains the label too), and an anchor
+       carrying the download attribute is the last resort. */
+    const cands = [...document.querySelectorAll('a,button,[role=button]')]
+      .filter((x) => /^download\b/i.test((x.textContent || '').trim()))
+      .sort((a, b) => a.children.length - b.children.length);
+    let el = cands[0];
+    if (!el) el = document.querySelector('a[download]');
+    if (!el) return false;
+    el.click();
     return true;
   })()`);
   if (pressed2) { downloadPressed = true; break; }
