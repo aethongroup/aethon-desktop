@@ -330,5 +330,6 @@ window.LUCIDTR["eu-ES"] = {
  "Restored — reloading": "Berreskuratuta — birkargatzen",
  "Save audio": "Gorde audioa",
  "Saved to codes": "Kodeetan gordeta",
- "code": "code"
+ "code": "code",
+ "No project open. Start one in Code Canvas.": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasn."
 };
