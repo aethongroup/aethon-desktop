@@ -39,6 +39,19 @@ self_test() {
   run "no APK_FULL"                   3 APK_STORE="$dir/a.apk" ATTEMPTS=1
   run "ATTEMPTS is not a number"      3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=lots
   run "an APK path that is not there" 3 APK_STORE="$dir/missing.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1
+  run "no proof script beside this one" 3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 \
+      PROOF="$dir/missing-proof"
+  # A manifest that runs and names nothing is the case where the package name cannot be read: it must say
+  # so and stop, rather than measure an install of the empty string.
+  printf '#!/bin/bash\nexit 0\n' > "$dir/quiet-manifest"; chmod +x "$dir/quiet-manifest"
+  run "a manifest that names no package" 3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 \
+      MANIFEST="$dir/quiet-manifest"
+  # No adb at all: the first thing this script needs, and the one that must not turn into a failure of the
+  # package. Run with an empty PATH and the shell by its own absolute path.
+  local rc=0
+  env PATH="/nonexistent" "$BASH" "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 3 ]; then echo "PASS self-test: no adb on the machine exits 3"
+  else echo "SELF-TEST FAIL: no adb on the machine exited $rc, wanted 3; said: $(head -1 "$dir/out")"; bad=1; fi
 
   # The counting rule. A stub proof and a stub manifest, because the question is what the script decides
   # from an exit code and a log line, not what a device does. The stub kills the first STUB_KILLS attempts
