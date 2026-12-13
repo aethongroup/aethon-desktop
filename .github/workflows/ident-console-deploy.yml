@@ -21,6 +21,12 @@ on:
     paths:
       - 'ident-console/**'
       - '.github/workflows/ident-console-deploy.yml'
+    # The provenance record lives under ident-console/** and is written by this workflow itself. Without
+    # this exclusion a record correction is a push that deploys: measured 2026-12-13, a commit that only
+    # corrected provenance.json started a deploy that replaced the look the user was looking at with one
+    # nobody had chosen. A record write must never deploy anything.
+    paths-ignore:
+      - 'ident-console/provenance.json'
   workflow_dispatch:
     inputs:
       expect_sha:
@@ -308,6 +314,21 @@ jobs:
           fi
           curl -sS -m 30 -o /dev/null -w 'the install page: http %{http_code}\n' "$SITE/get"
           curl -sS -m 30 "$SITE/dl/versions"; echo
+
+      - name: The record names the page this run serves
+        shell: bash
+        env:
+          SITE: ${{ env.SITE }}
+        run: |
+          set -euo pipefail
+          # The script digest cannot answer "what does a person receive": /workers/scripts/<name> returns the
+          # most recently UPLOADED script, not the deployed version, and on 2026-12-13 it reported one build
+          # while the page served another. So the record carries the page too, read over HTTPS.
+          curl -sS -m 30 "$SITE/" -o /tmp/served-page.html
+          node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
+          git add ident-console/provenance.json
+          git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
 
       - name: The record names the bytes this run deployed
         shell: bash

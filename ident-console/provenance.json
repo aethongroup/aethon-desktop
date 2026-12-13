@@ -149,5 +149,11 @@
    "sha256": "c023dbd5f04b3722186821beadec7768fbd5b6746cea81fbd964d3017f1451ba",
    "note": "recorded at upload time by deploy run 49043859283"
   }
- ]
+ ],
+ "page": {
+  "bytes": 397676,
+  "sha256": "af22fda3c0aa32bb74e119672ced5bff5fee3a9bc86c902356ead4f6ae6b7f2d",
+  "fetched_at": "2026-12-13T00:11:21Z",
+  "fetched_by": "read from https://sentrix.aethongroup.workers.dev/ after the 23:23 deployment (version 417339ff, source api) was restored at 00:10:33Z; this is the page a person receives"
+ }
 }
