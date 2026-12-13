@@ -270,7 +270,12 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: false
-          script: bash tools/release/first-install-twenty.sh
+          # The number the verdict cannot give: how long the app takes to become the window on screen,
+          # measured on one install before the twenty. It reports and does not decide, so a slow boot
+          # is a measurement here and still a failure in the probe below.
+          script: |
+            bash tools/release/ident-start-timing.sh "$APK_FULL" app.sentrix 120 || true
+            bash tools/release/first-install-twenty.sh
 
       - name: Publish the store build
         shell: bash
