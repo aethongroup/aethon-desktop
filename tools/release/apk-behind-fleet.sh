@@ -53,9 +53,9 @@ if [ "$SELFTEST" = 1 ]; then
   printf '%s' '{"product":"x","build":"vAAAA","version":"1.0.0"}' > "$ST/site-instep.json"
   printf '%s' '{"product":"x","build":"vCCCC","version":"1.0.2"}' > "$ST/site-behind.json"
   PASSED=0; FAILED=0
-  case_run() { # <name> <want_rc> <want_word> <sites file>
+  case_run() { # <name> <want_rc> <want_word> <sites file> [extra flags...]
     local out rc
-    out=$(bash "$0" --sites "$4" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+    out=$(bash "$0" --sites "$4" --apk-dir "$ST/apks" --dir "$ST/run" "${@:5}" 2>&1); rc=$?
     if [ "$rc" = "$2" ] && printf '%s' "$out" | grep -qE "$3"; then
       PASSED=$((PASSED+1)); echo "selftest ok: $1"
     else
@@ -75,6 +75,11 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
   case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
+
+  # A filter that matches nothing. The keys in the sites file are families (prism-android), not product
+  # names (prism), and a caller who passes the product name gets zero rows: that must be COULD-NOT-RUN with
+  # the key named, not a pass over nothing.
+  case_run "a --only key that matches no family is COULD-NOT-RUN, not a pass" 3 "matched no family" "$ST/s1.tsv" --only no-such-family
 
   # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
   # The copy sits beside this file, not in the fixture directory: the script finds its reader with
@@ -98,7 +103,7 @@ if [ "$SELFTEST" = 1 ]; then
   echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
 fi
 
-BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0
+BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0; MATCHED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
 TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
@@ -110,6 +115,10 @@ while IFS=$'\t' read -r family site label; do
   site=$(printf '%s' "$site" | tr -d ' ')
   label=$(printf '%s' "$label" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
   [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
+  # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
+  # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
+  # this counter both printed the same PASS over zero rows.
+  MATCHED=$((MATCHED+1))
   if [ "$site" = "-" ]; then
     echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything"
     NOTMEASURED=$((NOTMEASURED+1)); continue
@@ -164,6 +173,14 @@ done < "$SITES"
 
 echo
 echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured"
+# A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
+# measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
+# product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
+# the third time tonight an empty measurement has been reported as a green verdict.
+if [ -n "$ONLY" ] && [ "$MATCHED" -eq 0 ]; then
+  echo "COULD-NOT-RUN: --only '$ONLY' matched no family in $SITES, so nothing was measured. The keys are the first column, for example prism-android, lucid-android, eon-windows."
+  exit 3
+fi
 if [ "$BEHIND" -gt 0 ]; then
   echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
   exit 1
