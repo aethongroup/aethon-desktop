@@ -119,6 +119,15 @@ jobs:
           # was a release behind while being perfectly consistent with the feed it actually served.
           # Freshness is its own step now, judged on its own clock.
           curl -fsS --max-time 20 "$SITE/versions.json" -o /tmp/site-feed.json
+          # A watch that builds its coverage out of the document it audits cannot report the document
+          # shrinking: a row that disappears takes its own check with it and the run still prints green over
+          # whatever is left. So the pairs the feed carried on 2026-12-13 are asserted first, from the list in
+          # tools/release/dl-required-rows.json, and one rule in that file is a promise rather than a snapshot -
+          # every product installs from the browser. The verdict is read below, after the routes are checked,
+          # so a missing row does not blind the coverage it would otherwise be reported alongside.
+          ROWS_RC=0
+          node tools/release/assert-required-rows.mjs /tmp/site-feed.json || ROWS_RC=$?
+          echo "required-rows: exit $ROWS_RC (0 every row still there, 1 a row is gone or the web rule broke, 3 could not measure)"
           python3 - <<'PY'
           import json, re
           d = json.load(open('/tmp/site-feed.json'))
@@ -173,6 +182,7 @@ jobs:
               print('skipped %d row(s) whose url is not our /gh door: %s' % (len(skipped), '; '.join(skipped[:3])))
           PY
           RULES=$(wc -l < /tmp/rules.txt)
+          test "$ROWS_RC" = 0 || { echo "FAIL: the required-row assertion did not pass (exit $ROWS_RC, printed above), so this run covered fewer rows than the feed carried on 2026-12-13 and its greens do not speak for the ones that went missing"; exit 1; }
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           # Three answers are all correct, and only three.
