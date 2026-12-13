@@ -42,6 +42,18 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      why:
+        # The marker. A cron tick carries no inputs at all; anything that dispatches this run says what it is, and
+        # run-name puts that word in the run's display_title, which the runs API returns. Without it a dispatched
+        # run and a fired tick are the same row, and an alarm that cannot tell them apart reports a fallback as
+        # health - the defect this whole morning is about, rebuilt with better intentions.
+        description: Why this was dispatched, when something other than the cron started it
+        required: false
+        default: ''
+        type: string
+
+run-name: "${{ inputs.why != '' && format('dispatched: {0}', inputs.why) || github.workflow }}"
 
 concurrency:
   group: hygiene-full-${{ github.ref }}

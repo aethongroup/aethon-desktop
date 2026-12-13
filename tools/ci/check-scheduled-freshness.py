@@ -159,7 +159,14 @@ def verdict(workflow, cron, runs, now, owner=''):
     if interval is None:
         return 3, (f"COULD-NOT-RUN: the cron {cron!r} on {workflow} could not be turned into a cadence, so "
                    f"whether it has run lately was not measured")
-    slack = max(interval * 0.5, 0.5)
+    # The allowance is not the cadence. Measured 2026-12-13 with the API's own event filter: a 30-minute cron whose
+    # newest scheduled run was 2.3h old, a daily cron 25h old, hourly crons 1.6h old - GitHub's scheduler in this
+    # repository is contended and lands scheduled runs hours late, routinely. An alarm whose allowance is 1.5x the
+    # cadence is therefore red permanently, and a permanently red alarm is one nobody reads - which is the failure
+    # this check exists to end, wearing its own badge. So the allowance is what the work needs to know, not what the
+    # cron asked for: three times the cadence, and never less than three hours. A cadence is not a promise about when
+    # a run happens; the question here is only whether the thing has stopped.
+    slack = max(interval * 2.0, 3.0)
     allowed = interval + slack
     no_verdict = ('cancelled', 'skipped', '', None)
     verdicts = [r for r in runs if (r.get('conclusion') or '') not in no_verdict]
