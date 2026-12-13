@@ -49372,5 +49372,3805 @@
    "route": "roundtrip-drift",
    "source": "fallback"
   }
+ },
+ "ar": {
+  "— Author": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "“A great quote goes here.”": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{d} is being used by another app. Close it and try again.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{n} beat markers added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{n} captions added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{n} clips deleted": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "{n} clips duplicated": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "+ Cue": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "+ New project": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "+ Track": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "<b>Add media</b>: open the Media tab and import videos, photos or audio.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "⏺  Record": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "◆ Keyframe at playhead": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "◐  Light / dark": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "♪ Detach audio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "✏ Design": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "✦ Sticker": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "❄ Freeze frame": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "3-2-1 countdown": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "3s countdown": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "A Product of DATUM Technology Group": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "About & shortcuts": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "About and shortcuts": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Accent": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Accent 2": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add captions": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add design layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add lines": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add reminder": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add sample clip": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add scene": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Add source": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Added to media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Added to timeline": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Added to your media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Adjust": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Alignment": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "All files access": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Allow PRISM to install updates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "ALLOWED": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ambient": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Analyzing beats…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Animate": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Appearance": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Arabic title": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Arrow": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "As typed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "ASK": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Audio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Audio detached": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Audio only, no video (WAV)": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Audio skipped (unsupported)": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Audio source": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Aurora": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Auto captions": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Auto captions are not available right now. Your audio and captions were not changed.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "B&W": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Back": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Back online": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Background": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Balanced": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Battery (run in background)": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Beat markers": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Best quality": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Blend": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Blend mode": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Block": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "BLOCKED": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Blur": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Blur fill": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Blur up": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Boing": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bold": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bold title": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Border": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bottom": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bounce in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Boxed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bright": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Brightness": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Broadcast": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Brush": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Brush color": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Brush opacity": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Brush size": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Bubble": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "by DATUM": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Camera": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Camera + mic": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cancel": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cancelled": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cancelled. Your captions were not changed.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Canvas background": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Canvas size": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Caption studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Caption text": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Captions": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Captions added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Case": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Center": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "CHECK": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Check for updates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Checking for updates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Chill": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Chime": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Chipmunk": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Choose a file": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Choose photo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Chroma key": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cinema": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cinematic": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Circle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Clear paint": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Click": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Clip split": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Close": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Close the broadcast": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Close the creator studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Close the photo studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Coin": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cold": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Color": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Colour": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Colours": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Comic": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Connect Google Drive": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Connected": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Contacts": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Continue with email": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Continue with GitHub": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Continue with Google": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Contrast": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Copy": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Copy FX": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Corner cut": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Corners": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Could not add": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Could not reach the update list": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Could not read this subtitle file": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Could not save the file. Tap to try again.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Could not start: permission denied or not supported": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Creator studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "cue": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "cues": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Curve": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Cut video, add text and shapes, export. All on this device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Dark": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Darken": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Date · Place": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "DATUM account": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "DATUM PRESENTS": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Deep": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Default colour": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Delete": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Delete clip": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Delete cue": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Delete layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Delete this project? Its media files stay on this device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Design layer added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Difference": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ding": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Disconnect": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Discount offer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Display over other apps": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Done": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download all": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download app": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download GIF": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download MP4": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download PNG": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Download WebM": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Drag on preview to move the selected layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Drag on the canvas to paint. The eraser removes parts of the selected layer.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Drag to move the selected layer. Tap a layer to select it.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Draw layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Drawing": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Dreamy": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Duck other audio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Due": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Duplicate": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Duration": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ease in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ease in-out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ease out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Echo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Edge softness": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Edit": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Effects": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Effects copied": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Effects pasted onto clip": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Emoji": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Encoding": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "End card": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Enter a part length in minutes": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Epic": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Eraser": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Error": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Event invitation": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Event name": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export .srt": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export failed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export options": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export project": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Export ready": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Exported": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fade": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fade in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fade out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fade up": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Faded": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fast to slow": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fill": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Filled": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Filter": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fit": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Flip": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Flip horizontal": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Flip vertical": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Float": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Folder": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Follow for more": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Font": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Format": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Frame frozen": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Frame rate": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Free": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Full": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Fullscreen preview": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Generate music loop": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "GIF has no sound; first 10 seconds only": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Glad you are here": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Glitch": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Go!": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Gold": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Gold script": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Google blocked the connection": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Google Drive": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Gradient": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Grayscale": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Grid": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Heart": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Heartbeat": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Hide": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Horn": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Hue": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "ⓘ  About & shortcuts": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ice": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Image / logo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Impact": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Import": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Import .srt": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Import subtitles": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Import videos / photos": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "In-point": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Install app": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Intro animation": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Invert": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Iris": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Jazz": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Jump to this cue": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ken Burns": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Keyframe easing": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Keyframe removed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Keyframe set": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "keys": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Laser": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Last project restored": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Later": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Layers, masks, filters, text. Real photo editing on your device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Left": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Letter spacing": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Licences": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Lighten": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Line": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Line height": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Line strength": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Linear": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Lo-Fi": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Location": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Lock": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Long projects take a while: frames render one by one on your phone.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Loop": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Lower third": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Lowers other audio while this clip plays": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Main point goes here": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Marker": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Mask": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Media replaced": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Microphone": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Microphone unavailable": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Middle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Minimal": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "minutes": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Mixing audio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "More": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Motion preset": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Move": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Move clip to another track": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Move the playhead, change a value, tap ◆ to set a keyframe. Values animate between keyframes.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "MP4 encoder not supported here, using WebM fallback": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Multi-select": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Multi-select on: tap clips to add or remove them": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Multiply": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Music": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Music loop added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Mute": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "N/A": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Navigation": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Neon": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "New": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "NEW": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "New folder name": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "New project created": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "New text": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No {d} was found on this device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No audio in clips": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No captions yet. Add a cue at the playhead, or paste your script.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No clear beats found": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No media yet. Import videos or photos from your phone, or add a sample clip.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No projects yet. Your work saves here on this device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No speech was found in this audio, so nothing was added.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "No text clips to export": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "None": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Normal": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Not connected": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "not saved": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Nothing scheduled yet.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Nothing to add": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Notification": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Notification access": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Notifications": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Nudge": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Nudge clip (Shift 1 s, Ctrl shorten / lengthen)": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Off": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Offline mode: work is saved on this device": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Offline: your work stays saved on this device": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "OK": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "On-device stats: only what this app tracked on this device. No account, no upload.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "One account for every DATUM app. Optional.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "One style writes to every caption on the timeline. Tap a cue to jump to it.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Online": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Only $99": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Opacity": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Open": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Open in Drive": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Open settings": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "OR": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Or from your media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Outline": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Outline width": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Overlay": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paint": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paint mode: drag on the preview to draw": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pan down": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pan left": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pan right": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pan up": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Panel": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paste FX": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paste script": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paste SRT subtitles (timings kept) or one line per caption (lines start at the playhead).": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pause": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Paused": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Photo exports": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Photo slideshow": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Photo studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Photo tools": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pick a file from this device and PRISM will upload it into its folder in your Drive.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pill": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Play": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Play / Pause": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pop": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Position": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Position presets": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Position X": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Position Y": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Posted": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Posts marked": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Prepare export": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Preparing the audio…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Preparing…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Preset": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Presets": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM | DATUM Technology Group": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM could not read audio from this file. Try a video or an audio file.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM will create a folder called {f} in your Drive.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Product name": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Product promotion": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Project duplicated": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Project name": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Project opened": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Project saved on this device": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Project templates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Projects": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Publish": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Pulse": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Quality": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Quick tip": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Quote card": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Recent activity": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reconnect": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Record": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Record mix": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Recording voiceover… tap 🎙 to stop": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Recording…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Recordings": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rectangle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Redo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reels intro": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reminder title": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rendering frames": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rendering part": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Replace": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reset": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reset FX": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Resolution": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Resume": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Retro": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Retry": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reverse": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Reversed: video and export audio run backwards; live preview shows frames only, muted": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Right": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Ripple delete": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Riser": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Robot": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rotate": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rotation": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Rounded": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "SALE": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saturation": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Save JPG to media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Save PNG and add to timeline": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Save PNG frame": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Save PNG to media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "saved": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saved on this device. Tap a project to open it.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saved to {p}": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saved to Drive": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saved to media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Saving…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Scale": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Scene": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Schedule": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Screen": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Screen + camera bubble": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Screen capture": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Screen recording needs screen access that Android only gives to a native recorder.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Search": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Seconds per line": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Select a clip first": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Select a cue first": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Select clip & move playhead": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Send a file": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sending to: {f} in your Drive": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sepia": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shadow": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shadow blur": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shake": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shape": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Share": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shop now": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Show / hide layer": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Show the whole timeline": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shown once per device.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Shutter": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sign in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sign out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Size": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slide from bottom": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slide from left": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slide from right": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slide from top": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slide in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slideshow from photos": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slow to fast": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Slow-mo middle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Small file": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Snare": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Something went wrong. Your project is safe.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sound effect added": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sound effects": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Speech bubble": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Speed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Speed ramp": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Spin": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Spin in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Split": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Split all": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Split and export each part": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Split at playhead": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Split into parts": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Square 1:1": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Star": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Start": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Start preview": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stats": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Step 1": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Step 2": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Step 3": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sticker": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stickers": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stop and add to media": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stop preview": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stop recording": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Stop the recording first": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Storage & files": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Story announcement": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Subscribe": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Subtitle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Subtitle here": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Sunset": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Swipe": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Swipe up": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "T Text": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Tap a file to add it at the playhead.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Temperature": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Templates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Text": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Text content": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "text on background": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "text on panel": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Text templates": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Text track": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Thanks for watching": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "That audio is {d} minutes long. Auto captions handle up to {m} minutes, so nothing was sent.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "The connection did not finish. Try again.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "The download did not match its checksum, so it was deleted": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "The transcriber failed on this audio. Your captions were not changed.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "This page cannot ask for access here. Open PRISM from its https link or the installed app.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "This panel": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "This project has no audio yet. Import a video or an audio file first.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "This template needs an empty timeline": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "TikTok hook": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Timeline is empty. Add media first.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Tint": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Title intro": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Tolerance": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Top": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "total": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Track": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Track is locked": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Transcribe": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Transcribing part {n} of {t}… {s}s": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Transform": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Transition in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Transition out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Triangle": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Trim the start (Shift 1 s)": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Try a sample photo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Try again": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Tutorial steps": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Typewriter": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Undo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Undo / Redo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Undo stroke": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Untitled Project": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Up to {m} minutes of audio per run, about 35 seconds per 2 minutes. Nothing is uploaded until you press Transcribe.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Up to 50% off": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Upbeat": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Update available": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Update downloaded and verified": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Update now": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Upload failed": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Uploading {p}%": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Uploads": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "UPPERCASE": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Usage access": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Vertical 9:16": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Vertical story": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Video": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Video & Design Studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Video exports": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Vignette": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Vivid": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Voice": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Voiceover": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Volume": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Wait for it…": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Warm": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Waveform zoom": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Weight": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Welcome": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Welcome back": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Welcome to PRISM": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Whoosh": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Wide 16:9": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Wipe": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Wobble": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "You are invited": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "You are on the latest version ({v})": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "You enter your password on the secure DATUM page, never inside this app.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Your Drive connection expired. Reconnect to finish this upload.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Your title": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "YouTube Short": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Zap": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Zoom": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Zoom in": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Zoom out": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "العربية": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Allow": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Settings": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Permissions": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Refresh": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Test": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Photo": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  },
+  "Studio": {
+   "source": "machine",
+   "route": "translate.googleapis.com",
+   "at": "2026-12-13",
+   "note": "machine Arabic, written after the owner said translate; reviewed false"
+  }
  }
 }
