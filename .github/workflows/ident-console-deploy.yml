@@ -285,17 +285,21 @@ jobs:
             cd ..
             if node tools/release/console-drift.mjs --write /tmp/live-after-rollback.mjs; then
               rb=$(stat -c%s /tmp/live-after-rollback.mjs); rs=$(sha256sum /tmp/live-after-rollback.mjs | cut -d' ' -f1)
-              python3 - "$rb" "$rs" "${{ github.run_id }}" <<'PYRB'
-              import json,sys,datetime
-              b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
-              d=json.load(open('ident-console/provenance.json'))
-              d['worker']['bytes']=b; d['worker']['sha256']=s
-              d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-              d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml after run %s rolled back; this is the script production serves' % run
-              d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded after rollback by deploy run %s' % run})
-              open('ident-console/provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
-              print('record re-written after rollback: %d / %s' % (b,s))
-              PYRB
+              # The heredoc body and its terminator sit at the block's own indentation (ten spaces),
+              # because that is what becomes column zero in the generated script. Run 49035220405 died
+              # on a terminator indented deeper: 'wanted PYRB', then 'unexpected end of file', exit 2,
+              # and the record was never corrected after the rollback.
+          python3 - "$rb" "$rs" "${{ github.run_id }}" <<'PYRB'
+          import json,sys,datetime
+          b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
+          d=json.load(open('ident-console/provenance.json'))
+          d['worker']['bytes']=b; d['worker']['sha256']=s
+          d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml after run %s rolled back; this is the script production serves' % run
+          d['history'].append({'at':d['worker']['fetched_at'],'bytes':b,'sha256':s,'note':'recorded after rollback by deploy run %s' % run})
+          open('ident-console/provenance.json','w').write(json.dumps(d,indent=1,ensure_ascii=False)+'\n')
+          print('record re-written after rollback: %d / %s' % (b,s))
+          PYRB
               git add ident-console/provenance.json
               git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record follows the rollback back to what production serves" || true
               for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || true
