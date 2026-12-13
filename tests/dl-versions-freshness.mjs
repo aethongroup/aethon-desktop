@@ -39,7 +39,18 @@ const routes = (map) => (url) => {
 // Fixed clock inside the payload's own window, so the cases do not depend on when they run.
 const at = (iso) => class extends Date { constructor(...a) { super(...(a.length ? a : [iso])); } static now() { return Date.parse(iso); } };
 
-const SRC = ['ident-console/src/145-hubPlatforms.mjs', 'ident-console/src/146-hubVersion.mjs'].map(read);
+// The file that carries this decision, found by what it defines rather than by its number. The console
+// source was re-split on 2026-12-13 and both functions moved into 079-hubPlatforms.mjs, which left this
+// test naming two files that no longer existed - a red that said "missing file", not "the map is wrong".
+const SRC = fs.readdirSync('ident-console/src')
+  .filter((f) => f.endsWith('.mjs'))
+  .sort()
+  .filter((f) => /function hubPlatforms\b|function hubVersion\b/.test(read('ident-console/src/' + f)))
+  .map((f) => read('ident-console/src/' + f));
+if (!SRC.length) {
+  console.error('FAIL: no file in ident-console/src defines hubPlatforms or hubVersion, so the decision under test is not there to run');
+  process.exit(1);
+}
 const load = (fetchImpl, now) => wrap(SRC)(() => {}, () => {}, fetchImpl, at(now));
 
 let bad = 0;
