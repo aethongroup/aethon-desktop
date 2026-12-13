@@ -810,6 +810,24 @@ jobs:
         # gate. It compares what the site serves, which is the half the tree-side check in the push path
         # cannot see.
         run: node tools/release/build-stamp-gate.mjs --base https://lucid-aethon.pages.dev
+      - name: Every entry in the service worker's precache list answers 2xx, and the check can see a redirect
+        # cache.addAll() rejects on any entry that does not come back as a usable response, and one
+        # redirecting path fails the whole install: the worker never activates and the previous worker keeps
+        # serving and writing its own cache. Every deploy looked correct on the server and nothing was ever
+        # evicted in a browser. tools/sw-precache-check.mjs existed and ran in its own workflow; this is the
+        # deploy checking its own output, which is where a precache list is decided.
+        # The script carries its own planted control: Pages answers /index.html with a 308, and it fails if
+        # it cannot see that redirect - so a pass here means the scanner works as well as that the list is
+        # clean, rather than a check that would pass on a broken fetch.
+        shell: bash
+        run: |
+          set +e
+          node tools/sw-precache-check.mjs "$SITE/" > /tmp/precache.txt 2>&1
+          RC=$?
+          cat /tmp/precache.txt
+          set -e
+          bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
+
       - name: The site read back, including its backend
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go
