@@ -138,6 +138,16 @@ if [ "$INSTALLED" = yes ]; then
     kill -0 "$APPJOB" 2>/dev/null || break
     sleep 1
   done
+  # The poll above is bounded at 60 seconds; this wait was not. When the window never appears the app keeps
+  # running, `wait` blocks, and the job sits until its 40-minute timeout - so a check that cannot see the
+  # window reports nothing at all instead of COULD-NOT-RUN. Measured on 2026-12-13: the Linux deb and
+  # AppImage jobs were still in progress sixteen minutes in, with the release public the whole time.
+  for i in $(seq 1 30); do kill -0 "$APPJOB" 2>/dev/null || break; sleep 1; done
+  if kill -0 "$APPJOB" 2>/dev/null; then
+    echo "note: the app was still running 30s after the poll ended, so it was stopped rather than waited on"
+    pkill -f "$(basename "${APP_CMD[0]:-ferry}")" 2>/dev/null || true
+    sleep 1
+  fi
   wait "$APPJOB" 2>/dev/null || true
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
