@@ -164,6 +164,11 @@ jobs:
         # ?lang= is PRISM's own deep link and the same value the picker stores in prism-lang.
         run: |
           set -euo pipefail
+          # The instrument's own fixture first: a pack can reach the app through a keyed runtime object
+          # (window.LUCIDTR["ja"] = {...}) rather than a flat map, and a reader that only knows one shape
+          # reports clean while the other is broken. This proves the reader knows both, and it fails if the
+          # unwrapping is deleted.
+          node tools/release/i18n_pack_reach.mjs --self-test
           node tools/release/i18n_pack_reach.mjs \
             --url 'https://prism-axd.pages.dev/?lang=fr' --locale fr \
             --pack https://prism-axd.pages.dev/i18n/fr.json --wait 6000 \
