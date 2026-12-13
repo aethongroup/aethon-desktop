@@ -1145,8 +1145,15 @@ jobs:
       # This is the only place a release is created, so a release either does not exist or carries all
       # three platforms: the half-made draft that a cancelled run used to leave behind cannot be made.
       - name: Collect every leg's assets
+        # pattern: release-* and not "everything in the run". Without it this merges every artifact any step
+        # uploaded - FERRY's pre-publish open-check uploads its frames under deb/ and appimage/, those directories
+        # appeared inside the assets dir, `set -- *` picked them up, and publish-release-asset.sh refused with
+        # "[publish-asset]: appimage does not exist" because its [ -f "$f" ] test fails on a directory. Nothing
+        # reached the release and the lane published by hand. The defect only shows on a run that happened to
+        # attach something else, which is why it survived until a run had frames on it.
         uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: ${{ github.workspace }}/assets
           merge-multiple: true
         continue-on-error: true   # a platform this run did not build has no artifact, and that is checked below
