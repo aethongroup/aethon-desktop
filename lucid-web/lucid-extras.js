@@ -274,7 +274,12 @@
   /* The Android route is off until a build passes its control gate; lucid-web/_worker.js says the same
      thing in DL_OS. A card that leads to a 404 is its own defect, so the card is hidden and the sheet
      does not offer Android either. Both come back in the same change that turns the route on. */
-  var OFF = ['android'];
+  /* Nothing is off. Android used to be, on the reasoning that the Play Store carried it - but this page is the
+     store, he has no computer, and his instruction was that every program installs from the browser on Android,
+     Windows and iPhone without Play or the App Store. A page that hides its install button on the only device he
+     owns is the store not working for the person it is for. The Android button points at the same /dl route as
+     everything else and starts the APK download; it does not send anyone to Play. */
+  var OFF = [];
   var ALL = [['Android', 'android'], ['Windows', 'windows'], ['macOS (Apple silicon)', 'mac'], ['macOS (Intel)', 'mac-intel'], ['Linux AppImage', 'linux'], ['Linux .deb', 'linux-deb']];
   var sheet = null;
   function tt(s) { try { return window.trText ? window.trText(s) : s; } catch (e) { return s; } }
