@@ -77,7 +77,14 @@ const ask = async (p) => {
 const one = await ask('/version/cortex/mac');
 ok(one.status === 200, 'a product the document carries answers 200 (got ' + one.status + ')');
 ok(one.calls[0] === DOC, 'and the first read is the document itself (made ' + one.calls.length + ': ' + one.calls.join(', ') + ')');
-ok(one.calls.length <= 3 && !one.calls.some((u) => u.includes('/releases')), 'and it never walks the release feed (made ' + one.calls.length + ' calls)');
+/* The property is "no walk of the release feed", and that is what is asserted. The count bound used to
+   be 3, which was right when this route read the document and one matching-refs page; it now also asks
+   newestTagFor whether the document is behind, and that is one matching-refs read per prefix per family
+   - measured on 2026-12-13: the document, then cortex-desktop-v and omniverse-v twice each, five calls
+   and no /releases. A bound that had not moved with the design turned a healthy route into a red suite
+   and blocked the router deploy, which is how a stale number hides a green. */
+ok(!one.calls.some((u) => u.includes('/releases')), 'and it never walks the release feed (made ' + one.calls.length + ' calls: ' + one.calls.join(', ') + ')');
+ok(one.calls.length <= 1 + 2 * 2, 'and it stays inside one document read plus one matching-refs read per prefix per family (made ' + one.calls.length + ')');
 ok(one.json && one.json.source === 'document', 'and says which reader answered (got ' + (one.json && one.json.source) + ')');
 
 // 2. The answer IS the document's row. This is the property that stops the feed and the route from
