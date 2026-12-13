@@ -112,6 +112,13 @@ shot qa-01-launch
 python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-full.jsonl"
 grep -q '"ok": false' "$OUT/probe-full.jsonl" && fail "a probe in the full pass reported ok:false"
 shot qa-02-after-probe
+# The origin the WebView presents and the sign-in sheet, in its own pass so a sheet that refuses before
+# anything is typed is its own finding rather than a line in a larger probe. Both print the origin they
+# saw, because the defect was the gap between the page's origin and the Bridge's.
+echo "=== 4b. the origin the WebView presents, and the sign-in sheet"; elapsed
+MODE=auth python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-auth.jsonl"
+grep -q '"ok": false' "$OUT/probe-auth.jsonl" && fail "the sign-in sheet refuses before anything is typed, or the sheet could not be opened"
+shot qa-02c-auth
 # and again with nothing focused, so the composer's ring can be told from a stuck one
 "$ADB" exec-out screencap -p > "$OUT/qa-02b-composer-blurred.png" 2>/dev/null; echo "  shot qa-02b-composer-blurred.png"
 # The composer's weight in both themes at this one width, focused and blurred, with the computed style
