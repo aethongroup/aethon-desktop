@@ -3,33 +3,19 @@
  "measured": "2026-12-13",
  "write": true,
  "counts": {
-  "complete": 30,
+  "complete": 32,
   "excluded": 1,
-  "held": 24,
-  "filled": 2
+  "held": 26
  },
  "sample": {
-  "checked": 2,
-  "held_up": 2,
-  "details": [
-   {
-    "code": "gl-ES",
-    "key": "Could not check for updates.",
-    "value": "Non podo comprobar as actualizacións.",
-    "verdict": "proven"
-   },
-   {
-    "code": "hr-HR",
-    "key": "Could not check for updates.",
-    "value": "Ne mogu provjeriti ažuriranje.",
-    "verdict": "proven"
-   }
-  ]
+  "checked": 0,
+  "held_up": 0,
+  "details": []
  },
  "coverage": {
-  "packs_filled": 2,
-  "packs_in_sample": 2,
-  "cells_sample_checked": 2,
+  "packs_filled": 0,
+  "packs_in_sample": 0,
+  "cells_sample_checked": 0,
   "cells_machine_verified_by_one_model": 0,
   "cells_hand_written": 0
  },
@@ -104,11 +90,19 @@
    "state": "complete"
   },
   {
+   "code": "gl-ES",
+   "state": "complete"
+  },
+  {
    "code": "he-IL",
    "state": "complete"
   },
   {
    "code": "hi-IN",
+   "state": "complete"
+  },
+  {
+   "code": "hr-HR",
    "state": "complete"
   },
   {
@@ -406,20 +400,6 @@
    ]
   },
   {
-   "code": "gl-ES",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Non podo comprobar as actualizacións."
-    ]
-   ]
-  },
-  {
    "code": "gu-IN",
    "state": "held",
    "why": "read-back:back-translation lost check,updat",
@@ -461,20 +441,6 @@
      "key": "Could not check for updates.",
      "why": "empty-answer"
     }
-   ]
-  },
-  {
-   "code": "hr-HR",
-   "state": "filled",
-   "filled": [
-    "Could not check for updates."
-   ],
-   "hand": [],
-   "values": [
-    [
-     "Could not check for updates.",
-     "Ne mogu provjeriti ažuriranje."
-    ]
    ]
   },
   {
@@ -534,6 +500,36 @@
      "why": "read-back:back-translation lost check",
      "value": "Getur ekki athugað uppfærslur.",
      "back": "Unable to detect updates."
+    }
+   ]
+  },
+  {
+   "code": "jv-ID",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "Aku ora bisa nindakake update.",
+     "back": "I am unable to perform the update."
+    }
+   ]
+  },
+  {
+   "code": "ka-GE",
+   "state": "held",
+   "why": "no-read-back:empty",
+   "missing": [
+    "Could not check for updates."
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
     }
    ]
   }

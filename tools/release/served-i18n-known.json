@@ -135,6 +135,12 @@
    "gate_target": "read X verified, Y unverified, Z missing; the target is Y and Z both zero, and Y reaches zero only through the hand pass",
    "constraint": "an unverified value is never counted as complete; if it is, the number stops meaning anything",
    "status_now": "not implemented. The fill still writes only what the read-back verifies, so every value in a pack today is verified and the 14 read-back-refused locales are missing, not unverified."
+  },
+  "fill_ceiling": {
+   "measured": "2026-12-13, after three batches",
+   "carrying": "32 of 104 locales carry \"Could not check for updates.\", every one read back before it was written",
+   "stopped_because": "a whole batch of 26 attempted packs wrote nothing: 15 where the route answers 200 with translated 0 for the read-back, 5+3 where the read-back lost content words, 3 where m2m answered nothing. That is the coverage ceiling, not a bad hour.",
+   "remaining": "71 locales. They join \"Follow the phone\" in the hand pass; no further fill batches are scheduled for these two strings."
   }
  },
  "wrong_script_fixed": {
