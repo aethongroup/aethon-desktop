@@ -57,6 +57,20 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
+      # The tooling comes from the commit THIS workflow runs from, not from the tree it builds.
+      # The tree is checked out at ${{ inputs.source_sha }} on purpose - that is the code being built - but a
+      # tools/ script added after that commit is simply absent from it, and a job that runs an older
+      # copy of a gate reports old logic as current. NUR's publish died with exit 127 on exactly this
+      # on 2026-12-13, and it read as a dead emulator the first time. What is built stays at ${{ inputs.source_sha }};
+      # what checks it comes from here.
+      - name: The tooling this lane carries, which the build tree may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release/ || { echo "FAIL: tools/release/ did not arrive from $GITHUB_SHA, so every gate below would run whatever the build tree happens to carry"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being built stays as checked out"
       - name: The tree is the sha this run names, and that sha is on the app branch
         shell: bash
         run: |

@@ -145,6 +145,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.pin.outputs.sha }}
+      # The tooling comes from the commit THIS workflow runs from, not from the pinned tree it builds.
+      # The tree is checked out at the pinned SHA on purpose - that is the code being deployed - but a
+      # tools/ script added after that commit is absent from it, and a job that runs an older copy of a
+      # gate reports old logic as current. NUR's publish died with exit 127 on exactly this on
+      # 2026-12-13. What is deployed stays at the pin; what checks it comes from here.
+      - name: The tooling this lane carries, which the pinned tree may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release || { echo "FAIL: tools/release did not arrive from $GITHUB_SHA, so every gate below would run whatever the pinned tree carries"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being deployed stays at the pin"
       - name: The tree is the commit the pin job chose
         shell: bash
         run: |
@@ -206,6 +219,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.pin.outputs.sha }}
+      # The tooling comes from the commit THIS workflow runs from, not from the pinned tree it builds.
+      # The tree is checked out at the pinned SHA on purpose - that is the code being deployed - but a
+      # tools/ script added after that commit is absent from it, and a job that runs an older copy of a
+      # gate reports old logic as current. NUR's publish died with exit 127 on exactly this on
+      # 2026-12-13. What is deployed stays at the pin; what checks it comes from here.
+      - name: The tooling this lane carries, which the pinned tree may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -d tools/release || { echo "FAIL: tools/release did not arrive from $GITHUB_SHA, so every gate below would run whatever the pinned tree carries"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the tree being deployed stays at the pin"
       - name: The tree is the commit the pin job chose
         shell: bash
         run: |
