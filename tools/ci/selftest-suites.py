@@ -90,11 +90,16 @@ def nocase(root=None):
     files = doc.get('files')
     if not isinstance(files, dict):
         return None
+    # The record's own classification, not a predicate recomputed here. `state: none` is the record saying a gate
+    # has no case; refusals>0 and cases==0 is a different question that answers 66 where the record says 48,
+    # because the record also carries the files whose cases run inline in a workflow or through a runner. I
+    # reported 95 by measuring the tree myself with neither of those credit maps, which is the same defect as the
+    # assertion pattern: the thing measuring was wrong. The record is the authority for its own number.
     out = []
     for path, v in files.items():
         if not isinstance(v, dict):
             continue
-        if int(v.get('refusals') or 0) > 0 and int(v.get('cases') or 0) == 0:
+        if v.get('state') == 'none':
             out.append(path if path.startswith('tools/') else 'tools/' + path)
     return sorted(out)
 
@@ -256,7 +261,8 @@ def self_test():
         os.makedirs(os.path.join(tmp, 'tools', 'ci'))
         def cov(pairs):
             with open(os.path.join(tmp, 'tools', 'ci', 'fixture-coverage.json'), 'w', encoding='utf-8') as fh:
-                json.dump({'files': {k: {'refusals': r, 'cases': c} for k, (r, c) in pairs.items()}}, fh)
+                json.dump({'files': {k: {'refusals': r, 'cases': c, 'state': 'none' if c == 0 else 'cases'}
+                                     for k, (r, c) in pairs.items()}}, fh)
         global ROOT
         real_root = ROOT
         ROOT = tmp
