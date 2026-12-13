@@ -970,6 +970,24 @@ if (process.argv.includes('--self-test')) {
     if (alone.duplicate_names.installer.length !== 2 || alone.carried.installer !== 0) {
       failures.push('a run with no previous report did not fall back to its own pages: ' + JSON.stringify(alone.carried));
     }
+
+    // A disagreement note is carried only when the edge did not answer for that route. The case that
+    // matters is the second one: if the edge answered, the note must be re-measured or dropped, and a
+    // carried note must never be able to sit on top of a real resolution.
+    const noted = { disagreement: { worker_tag: 'w', feed_tag: 'f', first_seen: '2026-12-13T14:35:33.000Z', seen_count: 1 } };
+    const unread = new Set();
+    const answered = new Set(['/latest/forge/windows']);
+    if (!carryDisagreement(noted, {}, '/latest/forge/windows', unread)) {
+      failures.push('a note whose route the edge never answered for was not carried, so a spent allowance deletes the note');
+    }
+    if (carryDisagreement(noted, {}, '/latest/forge/windows', answered)) {
+      failures.push('a note was carried for a route the edge DID answer, so a real resolution can hide behind a carried note');
+    }
+    if (carryDisagreement(null, {}, '/latest/forge/windows', unread)) failures.push('a row with no previous note was treated as carried');
+    if (carryDisagreement({}, {}, '/latest/forge/windows', unread)) failures.push('a previous row with no note was treated as carried');
+    if (carryDisagreement(noted, { disagreement: { fresh: true } }, '/latest/forge/windows', unread)) {
+      failures.push('a fresh note this generation was overwritten by a carried one');
+    }
   }
 
   if (failures.length) {
@@ -2722,11 +2740,29 @@ if (availabilityGaps.length) {
 // the line it prints is the record. The freshness cron is the one caller that does: its generation
 // is a staleness probe that is never deployed (it dispatches downloads-page.yml instead), and it
 // cannot afford --check-links 96 times a day.
+/* Whether a disagreement note the previous feed carries is CARRIED onto this generation or dropped as
+   resolved. Two facts decide it and only two: the previous row had a note, and the edge did not answer for
+   that route this generation. If the edge answered, the note is re-measured or dropped - so a carried note
+   can never sit on top of a real resolution. Exported so the self-test can fire both directions.
+   2026-12-13: the account's Workers allowance was spent, every edge read answered 429, and the four FORGE
+   notes vanished from the generation. The dropped-field guard refused - correctly, a row written then
+   claims less than the row it replaces - and the refusal held the whole site's deploy: no new feed, so
+   FERRY 0.1.6 and NUR 0.1.7 never reached it and the built-not-served gate then refused the page. A guard
+   coupled to a source it does not need turns that source's outage into the site's outage. */
+export function carryDisagreement(prevRow, nextRow, route, answeredRoutes) {
+  if (!prevRow || !prevRow.disagreement || !nextRow) return false;
+  if (nextRow.disagreement) return false;
+  return !answeredRoutes.has(route);
+}
 const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
 const droppedFields = [];
 /* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
    rather than on this generation's. */
 const carriedNotes = [];
+/* Notes carried more than three generations. A warning, never a refusal: the note is truthful for as long
+   as it says when it was measured, and refusing on age would take the site down for a reason nobody reading
+   the page could act on. */
+const carriedLong = [];
 // Held markers this generation dropped because the release contradicts them. Same idea as the fields above
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
@@ -2770,15 +2806,21 @@ if (previousFeed && previousFeed.products) {
            feed itself so a person reading the row can see it is an earlier measurement and when it was
            taken. The moment the edge answers for that route again this branch cannot fire: the route is in
            edgeAnsweredRoutes, so the note is re-measured or dropped as resolved. */
-        if (field === 'disagreement' && prevRow && prevRow.disagreement && nextRow
-            && !edgeAnsweredRoutes.has(`/latest/${product}/${os}`)) {
+        if (field === 'disagreement' && carryDisagreement(prevRow, nextRow, `/latest/${product}/${os}`, edgeAnsweredRoutes)) {
+          const carriedCount = (Number(prevRow.disagreement.carried_count) || 0) + 1;
           nextRow.disagreement = {
             ...prevRow.disagreement,
             carried_forward: true,
+            carried_count: carriedCount,
             carried_at: generated,
             carried_reason: `The edge did not answer for /latest/${product}/${os} this generation, so this note is the last measurement taken rather than a fresh one. Nothing here says the two layers agree now.`,
           };
           carriedNotes.push(`${product}/${os}`);
+          /* Not a refusal and not a field change: a note carried a long time is a measurement problem
+             somebody should see, and a line in the log is the right size of signal for it. */
+          if (carriedCount > 3) {
+            carriedLong.push(`${product}/${os}: carried ${carriedCount} generations, last measured ${prevRow.disagreement.carried_at || 'unknown'}, and the edge has not answered for /latest/${product}/${os} since`);
+          }
           continue;
         }
         // `assetChanged` is a note about the move between two feeds, not a fact about the row. It is
@@ -2896,6 +2938,10 @@ if (carriedNotes.length) {
      same fact in the place whoever runs the deploy is looking. */
   console.log(`disagreement notes carried forward because the edge did not answer this generation: ${carriedNotes.length}`);
   for (const d of carriedNotes) console.log('  ' + d);
+}
+if (carriedLong.length) {
+  console.log(`WARNING: ${carriedLong.length} note(s) carried more than three generations - a measurement problem, not a verdict:`);
+  for (const d of carriedLong) console.log('  ' + d);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
