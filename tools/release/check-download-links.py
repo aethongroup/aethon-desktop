@@ -63,8 +63,40 @@ def shape(url):
     return p.netloc.lower(), urllib.parse.unquote(p.path).rstrip('/')
 
 
+# A part is an opaque multi-gigabyte blob: nobody eyeballs it, so its identity is the only thing that can
+# be checked and this is where it is checked. Size and digest are declared in tools/release/iso-parts.mjs
+# and verified against the release at generation time; what this file adds is that the /dl rule a person's
+# click uses names the same URL the record does, and that the record carries a usable identity at all.
+HEX64 = re.compile(r'^[0-9a-f]{64}$')
+
+
+def part_problems(parts, rows):
+    """What is wrong with the parts map itself, independent of any rule."""
+    out = []
+    for path, part in sorted((parts or {}).items()):
+        if path.count('/') != 1:
+            out.append((path, '', 'a part key must be <product>/<part>, and this one is not'))
+            continue
+        product = path.split('/')[0]
+        if (product, '') in rows or any(k[0] == product for k in rows):
+            out.append((path, '', 'the product half of this part key is also a product in the feed, so a part '
+                                  'and a product have bled into each other - a part must never become a page card'))
+        url = (part or {}).get('url') or ''
+        size = (part or {}).get('size')
+        digest = ((part or {}).get('sha256') or '').lower()
+        if not url:
+            out.append((path, '', 'this part carries no url, so the rule that names it points at nothing'))
+        if not isinstance(size, int) or size <= 0:
+            out.append((path, '', 'this part carries no positive integer size, so a person has no way to tell a '
+                                  'complete download from a truncated one'))
+        if not HEX64.match(digest):
+            out.append((path, '', 'this part carries no 64-hex sha256, and a part nobody can eyeball is identified '
+                                  'by its digest or not at all'))
+    return out
+
+
 def load_feed(out):
-    """(product, platform) -> the url the feed names, and the set of every url it names."""
+    """(product, platform) -> the url the feed names, the set of every url it names, the document, the parts."""
     rows, urls = {}, {}
     try:
         d = json.load(open(out + '/versions.json', encoding='utf8'))
@@ -87,15 +119,22 @@ def load_feed(out):
             rows[(product, os_name)] = (url, asset)
             urls[shape(url)] = (product, os_name)
             urls[shape(asset)] = (product, os_name)
-    return rows, urls, d
+    parts = d.get('parts') or {}
+    for path, part in parts.items():
+        u = (part or {}).get('url') or ''
+        if u:
+            urls[shape(u)] = ('part', path)
+    return rows, urls, d, parts
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'downloads'
-    rows, urls, d = load_feed(out)
+def main(out=None):
+    out = out or (sys.argv[1] if len(sys.argv) > 1 else 'downloads')
+    rows, urls, d, part_map = load_feed(out)
     if rows is None:
         return 1
     bad, direct, doors = [], [], 0
+    for path, url, why in part_problems(part_map, rows):
+        bad.append((path, url, why))
     router_rules = []
     update_rules = []
 
@@ -155,6 +194,15 @@ def main():
                                        'nor /dl/<product>/<os>'))
                 continue
             product, os_name = m.group(1), m.group(2)
+            part = (part_map or {}).get('%s/%s' % (product, os_name))
+            if part is not None:
+                if shape(part.get('url') or '') == shape(dst):
+                    direct.append((src, dst, ('part', '%s/%s' % (product, os_name))))
+                else:
+                    bad.append((src, dst, 'this rule names %s while the part record for %s/%s names %s - a person '
+                                           'would get a different file than the one the record identifies'
+                                % (dst, product, os_name, part.get('url'))))
+                continue
             key, named = feed_row(rows, product, os_name)
             if not named:
                 bad.append((src, dst, 'the feed carries no %s row for %s, so this rule points at an asset '
@@ -240,5 +288,71 @@ def main():
     return 0
 
 
+def self_test():
+    """Each refusal, fired. A part is an opaque blob, so a check on it that has never been seen failing is
+    the shape this whole file exists to prevent: it reads as verified and verifies nothing."""
+    import contextlib
+    import io
+    import tempfile
+
+    asset = 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-desktop-v1.0.0/EON-Setup.exe'
+    part_url = 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001'
+    good_part = {'repo': 'aethongroup/orion-os', 'tag': 'orion-v0.9.0-b158', 'file': 'orion-os-0.9-amd64.iso.7z.001',
+                 'url': part_url, 'size': 1408237568, 'sha256': 'a56e121cc6468a7aca2e84ac33fd7cc298f227d027b0ed74c13f5aff7f12189f'}
+    failures = 0
+
+    def tree(part=None, part_rule=part_url, drop_part=False):
+        d = tempfile.mkdtemp()
+        feed = {'generated': 'x', 'products': {'eon': {'platforms': {'windows': {'url': asset}}}}, 'parts': {}}
+        if not drop_part:
+            feed['parts']['orion-iso/part-1'] = dict(part or good_part)
+        open(d + '/versions.json', 'w').write(json.dumps(feed))
+        open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/eon/windows %s 302\n/dl/orion-iso/part-1 %s 302\n'
+                                            % (asset, part_rule))
+        open(d + '/index.html', 'w').write('<a href="%s">EON</a>' % asset)
+        # The tree also has to answer the two document shapes this file expects of any generation: the
+        # aggregate /versions rule and one /version document per product in the feed. Without them the
+        # clean case fails for a reason that has nothing to do with parts.
+        import os
+        os.makedirs(d + '/version', exist_ok=True)
+        open(d + '/version/eon.json', 'w').write('{"product":"eon"}')
+        return d
+
+    def run(d):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(d)
+        return rc, buf.getvalue()
+
+    def case(name, d, expect_rc, expect_text):
+        nonlocal failures
+        rc, text = run(d)
+        if rc == expect_rc and expect_text in text:
+            print('  ok ' + name)
+        else:
+            print('  FAIL ' + name + ' (rc=%s, wanted %s, and %r in the output)' % (rc, expect_rc, expect_text))
+            failures += 1
+
+    case('a part whose rule names the record url passes', tree(), 0, 'every download link is the release asset')
+    bad_size = dict(good_part); bad_size['size'] = 0
+    case('a part with no usable size is refused', tree(part=bad_size), 1, 'no positive integer size')
+    bad_sha = dict(good_part); bad_sha['sha256'] = 'not-a-digest'
+    case('a part with no usable sha256 is refused', tree(part=bad_sha), 1, 'no 64-hex sha256')
+    case('a /dl rule naming a part the record does not carry is refused', tree(drop_part=True), 1,
+         'the feed carries no part-1 row for orion-iso')
+    moved = 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002'
+    case('a part whose url moved is refused', tree(part_rule=moved), 1, 'while the part record for orion-iso/part-1 names')
+    bleed = {'generated': 'x', 'products': {'orion-iso': {'platforms': {'part-1': {'url': part_url}}}}, 'parts': {'orion-iso/part-1': dict(good_part)}}
+    d = tempfile.mkdtemp()
+    open(d + '/versions.json', 'w').write(json.dumps(bleed))
+    open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/orion-iso/part-1 %s 302\n' % part_url)
+    open(d + '/index.html', 'w').write('<a href="%s">x</a>' % part_url)
+    case('a part key that is also a product key is refused', d, 1, 'have bled into each other')
+    print('\nself-test: %d failure(s)' % failures)
+    return 1 if failures else 0
+
+
 if __name__ == '__main__':
+    if '--self-test' in sys.argv:
+        sys.exit(self_test())
     sys.exit(main())

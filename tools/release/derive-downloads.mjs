@@ -54,6 +54,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSy
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { HELD_DL_PATHS as HELD_DL_LIST } from './held-dl-paths.mjs';
+import { ISO_PARTS, partUrl } from './iso-parts.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -3131,7 +3132,41 @@ const duplicateBody = {
   newest,
   duplicate_names: carried.duplicate_names
 };
-const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n';
+/* A part is an opaque multi-gigabyte blob nobody can eyeball, so identity is the only thing that can be
+   checked and it is checked here, against the release itself: the size the API reports and the digest the
+   release publishes. A moved, replaced or re-uploaded part refuses the generation instead of publishing a
+   link that still resolves and hands over something else. */
+async function verifiedParts() {
+  const out = {};
+  const apiHeaders = { accept: 'application/vnd.github+json', 'user-agent': 'datum-dl-generator' };
+  if (token) apiHeaders.authorization = 'Bearer ' + token;
+  for (const part of ISO_PARTS) {
+    const relUrl = `https://api.github.com/repos/${part.repo}/releases/tags/${encodeURIComponent(part.tag)}`;
+    let rel = null;
+    try {
+      const res = await fetch(relUrl, { headers: apiHeaders });
+      if (res.ok) rel = await res.json();
+    } catch (e) { rel = null; }
+    if (!rel) throw new Error('refusing to publish ' + part.path + ': ' + relUrl + ' did not answer, so the asset it names cannot be verified');
+    const asset = (rel.assets || []).find((a) => a.name === part.file);
+    if (!asset) throw new Error('refusing to publish ' + part.path + ': release ' + part.tag + ' carries no asset named ' + part.file);
+    if (asset.size !== part.size) throw new Error('refusing to publish ' + part.path + ': the release reports ' + asset.size + ' bytes and iso-parts.mjs declares ' + part.size + ', so the asset moved or was replaced');
+    const sums = (rel.assets || []).find((a) => /^SHA256SUMS/.test(a.name));
+    if (!sums) throw new Error('refusing to publish ' + part.path + ': release ' + part.tag + ' publishes no SHA256SUMS asset, so there is no digest to verify the part against');
+    const sumsRes = await fetch(sums.browser_download_url, { headers: { 'user-agent': 'datum-dl-generator' } });
+    if (!sumsRes.ok) throw new Error('refusing to publish ' + part.path + ': the release SHA256SUMS asset answered ' + sumsRes.status + ', so the digest could not be read');
+    const line = (await sumsRes.text()).split('\n').find((l) => l.trim().endsWith(part.file));
+    if (!line) throw new Error('refusing to publish ' + part.path + ': ' + sums.name + ' carries no line for ' + part.file);
+    const digest = line.trim().split(/\s+/)[0].toLowerCase();
+    if (digest !== part.sha256.toLowerCase()) throw new Error('refusing to publish ' + part.path + ': the release publishes ' + digest + ' and iso-parts.mjs declares ' + part.sha256 + ', so the bytes are not the ones this record describes');
+    out[part.path] = {
+      repo: part.repo, tag: part.tag, file: part.file, url: partUrl(part), size: part.size, sha256: part.sha256,
+    };
+  }
+  return out;
+}
+const parts = await verifiedParts();
+const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n';
 writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
 console.log(summaryLine(dupes, carried.carried));
 
@@ -3800,19 +3835,24 @@ lines.push('/dl/versions.json /versions.json 302');
 /* The catch-all for every /dl path that is not one of the six held ones. It sits after them in the file,
    so a held path is answered by its own rule and never by the Worker. What it costs: one Function
    invocation per click, for links only. */
-/* The ORION ISO is not a product build: it is one release with two parts, each under the 2 GiB a
-   release asset may be. Both paths are in the held list for the same reason as the six above, and they
-   are written here - before the catch-all - so a click on either never reaches the Worker. The cost,
-   stated where it is paid: a rule cannot stream, so for these two the address bar and the download
-   manager name github.com. The Worker's own /dl/orion-iso route streamed them from behind our own
-   name; that is the trade being made. Only the URLs live here; whether a path is held lives in the one
-   list. */
-const ISO_ASSETS = {
-  'orion-iso/part-1': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001',
-  'orion-iso/part-2': 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002',
-};
-for (const [isoPath, isoUrl] of Object.entries(ISO_ASSETS)) {
-  if (HELD_DL_PATHS.has(isoPath)) lines.push(`/dl/${isoPath} ${isoUrl} 302`);
+/* The ORION ISO is not a product build: it is one release with two parts, declared in
+   tools/release/iso-parts.mjs and verified against the release before anything is written. Both paths
+   are in the held list for the same reason as the six above, and they are written here - before the
+   catch-all - so a click on either never reaches the Worker. The cost, stated where it is paid: a rule
+   cannot stream, so for these two the address bar and the download manager name github.com.
+   A part is not a product and must never become one: the separation is asserted below, because a part
+   in PRODUCTS would put an unpublished ISO on the page as a public download card. */
+for (const part of ISO_PARTS) {
+  if (HELD_DL_PATHS.has(part.path)) lines.push(`/dl/${part.path} ${partUrl(part)} 302`);
+}
+for (const part of ISO_PARTS) {
+  if (!HELD_DL_PATHS.has(part.path)) throw new Error('refusing to write a feed for ' + part.path + ': it is declared as an ISO part and is not in the held list, so the rule a person needs would not exist');
+  const productKey = part.path.split('/')[0];
+  if (Object.prototype.hasOwnProperty.call(PRODUCTS, productKey)) throw new Error('refusing to write ' + part.path + ': ' + productKey + ' is a product key, so a part and a product have bled into each other and the ISO would be published as a download card');
+}
+for (const productKey of Object.keys(PRODUCTS)) {
+  if (productKey.includes('/')) throw new Error('refusing to write the feed: product key ' + productKey + ' names a part path, so a part and a product have bled into each other');
+  if (ISO_PARTS.some((p) => p.path === productKey)) throw new Error('refusing to write the feed: product key ' + productKey + ' is an ISO part, and a part must not be a product');
 }
 lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');

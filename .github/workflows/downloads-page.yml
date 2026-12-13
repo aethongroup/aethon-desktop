@@ -574,6 +574,12 @@ jobs:
           # day. The self-test plants a rule that names the door while the feed names the asset, and a
           # product with no document, and requires the gate to go red naming each.
           python3 tools/release/test-download-links.py
+          # The parts map, proved the same way. A part is an opaque multi-gigabyte blob, so its identity is
+          # the only thing that can be checked - and a check on it that has never been seen failing is the
+          # shape this whole file exists to prevent. Six cases: the clean tree passes, and a part with no
+          # usable size, a part with no usable sha256, a /dl rule naming a part the record does not carry, a
+          # part whose url moved, and a part key that is also a product key all go red.
+          python3 tools/release/check-download-links.py --self-test
           python3 tools/release/check-download-links.py downloads
 
       - name: The feed URL rule, proved on planted shapes before it judges a real one
