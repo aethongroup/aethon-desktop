@@ -14,7 +14,24 @@ Measured on `datum-dl.pages.dev` at 04:08Z on 13 December, with the feed at gene
   `.json` form of the same document may be answered from a copy up to a day old while the client
   revalidates behind the user's back. That rule sits directly under a comment saying stale-while-revalidate
   is deliberately not used on a version row, because a stale row reads as "no update available". The
-  comment and the rule disagree; the derive lane owns reconciling them.
+  comment and the rule disagree, and the rule is what ships.
+
+**Open, routed, not accepted.** `tools/release/derive-downloads.mjs` is the derive lane's file and the
+hygiene lane does not edit it. Main routed this to that lane's owner on 13 December 2026 at 04:12Z with the
+measurements below; the owner's name goes here when main has it. Until the rule changes, a client asking
+for the `.json` form can be told it is up to date for a day after a release lands - the same shape as
+Al-Hayat's pointer saying 16 while 2.7.4 was published, with a longer fuse, and worse than a plain stale
+cache because stale-while-revalidate answers the client while the refresh happens out of sight.
+
+What the fix has to satisfy, so it cannot be closed with a shorter number and no fixture:
+
+- no `stale-while-revalidate` on the `/version/*/*.json` rule, and a max-age short enough that an update
+  is offered within a minute or two rather than five;
+- a fixture that reads the `.json` form twice across the old window and requires the second read to be the
+  new generation - a fixture that only ever reads once proves nothing about a cache;
+- a check that the rule text for that path no longer carries `stale-while-revalidate`;
+- the extensionless `/version/<product>/<os>` max-age=60 stays as it is: the link gate settles 65 seconds
+  against it, and that number is measured and proved. Changing it breaks the gate silently.
 
 What that means for anything that reads `/version` and acts on it: the answer may be one generation
 behind, and on the `.json` form it may be a day behind. Ask the deployment address when the question is
