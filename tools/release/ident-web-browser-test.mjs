@@ -263,14 +263,40 @@ async function main() {
   return finish();
 }
 
+/* The verdict, as a value rather than three process.exit calls, so a case can fire it. A run that saw a
+   FAIL is 1; a run whose only problem is that something could not be measured is 3; a clean run is 0. The
+   order matters: one measured failure outranks any number of unmeasured steps, because a measured failure
+   is a finding and an unmeasured step is only a gap. */
+export function verdictOf(rows) {
+  const bad = rows.filter(([k]) => k === 'FAIL');
+  const unknown = rows.filter(([k]) => k === 'COULD-NOT-RUN');
+  if (bad.length) return 1;
+  if (unknown.length) return 3;
+  return 0;
+}
+
 function finish() {
   const bad = results.filter(([k]) => k === 'FAIL');
   const unknown = results.filter(([k]) => k === 'COULD-NOT-RUN');
   console.log('---');
   console.log(results.length + ' step(s): ' + (results.length - bad.length - unknown.length) + ' pass, ' + bad.length + ' fail, ' + unknown.length + ' could not run');
-  if (bad.length) process.exit(1);
-  if (unknown.length) process.exit(3);
-  process.exit(0);
+  process.exit(verdictOf(results));
+}
+
+/* This file had no self-test at all, which the coverage lint named: three refusals and no case that made any
+   of them fire. The cases below are the verdict itself - the part that decides whether a run of this browser
+   check is a pass, a finding or a gap. The browser work above cannot be fixtured without a browser, and
+   pretending otherwise would be a case that proves nothing; what can be proved is that the thing which turns
+   results into an exit code is not always saying "fine". */
+if (process.argv.includes('--self-test')) {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.log('FAIL: ' + what); process.exitCode = 1; } else { console.log('  ok ' + what); n++; } };
+  ok(verdictOf([['PASS', 'a'], ['PASS', 'b']]) === 0, 'a run whose every step passed is a pass');
+  ok(verdictOf([['PASS', 'a'], ['COULD-NOT-RUN', 'b']]) === 3, 'a run with an unmeasured step is COULD-NOT-RUN, not a pass');
+  ok(verdictOf([['PASS', 'a'], ['COULD-NOT-RUN', 'b'], ['FAIL', 'c']]) === 1, 'a run with a measured failure is a failure, whatever else could not be measured');
+  ok(verdictOf([]) === 0, 'no steps at all is a pass by this rule, which is why the caller has to say what it ran');
+  console.log('\nself-test: ' + n + ' case(s) passed');
+  process.exit(process.exitCode || 0);
 }
 
 main().catch((e) => { console.error('FAIL: ' + (e && e.stack || e)); process.exit(1); });
