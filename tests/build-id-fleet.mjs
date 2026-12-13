@@ -82,6 +82,11 @@ for (const [name, spec] of Object.entries(products)) {
        ../package.json), because it is the repository at HEAD, checked out somewhere else. */
     execFileSync('git', ['-C', root, 'worktree', 'add', '--detach', work, 'HEAD'], { stdio: 'pipe' });
     const tree = join(work, web.dir);
+    /* The work tree must be clean before anything is stamped. A fresh work tree at HEAD is clean by
+       construction, but saying so is what keeps this check about the commit rather than about the machine:
+       if a step ever leaves a file behind, the next measurement is of that file. */
+    const dirty = execFileSync('git', ['-C', work, 'status', '--porcelain'], { encoding: 'utf8' }).trim();
+    if (dirty) throw new Error(`the work tree at ${work} is not clean before stamping, so what this measures is the machine and not the commit: ${dirty.split('\n')[0]}`);
     const idFile = join(tree, web.build.file);
     /* A product whose id is content-addressed is asked for the derivation, not for whatever value its
        service worker happens to hold: the value in the file is what the stamp wrote, so reading it back
