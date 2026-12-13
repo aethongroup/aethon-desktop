@@ -189,5 +189,9 @@ jobs:
           FEED_VERSION: ${{ inputs.version }}
           FEED_TAG: nur-android-v${{ inputs.version }}
         run: |
+          # Named on the variable the host comes from, not on the alias it is copied into: the lint that
+          # reads this file looks for a refusal mentioning DL_WORKER_HOST, and a guard on the alias is
+          # invisible to it. Same refusal, in the place it can be seen.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
           : "${FEED_ROUTE_BASE:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
           bash tools/release/ask-feed-rebuild.sh
