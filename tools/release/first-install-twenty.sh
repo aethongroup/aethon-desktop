@@ -56,6 +56,7 @@ done
 sleep 5
 
 failed=0
+unmeasured=0
 for apk in "$APK_STORE" "$APK_FULL"; do
   [ -f "$apk" ] || cannot "no APK at $apk"
   pkg=$(python3 "$HERE/apk-manifest.py" "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
@@ -68,8 +69,11 @@ for apk in "$APK_STORE" "$APK_FULL"; do
       echo "  attempt $n: PASS - $(echo "$out" | tail -1)"
     else
       rc=$?
-      failed=$((failed + 1))
-      echo "  attempt $n: FAIL (exit $rc)"
+      # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
+      # (see apk-install-proof.sh's exit-record branch) exits 3, and counting it as a failure is how forty
+      # device kills read as a broken app on 2026-12-13. Counted apart, and reported apart, below.
+      if [ "$rc" = 3 ]; then unmeasured=$((unmeasured + 1)); else failed=$((failed + 1)); fi
+      echo "  attempt $n: $([ "$rc" = 3 ] && echo "COULD NOT MEASURE" || echo FAIL) (exit $rc)"
       # The whole attempt, not its last two lines: the lines that decide which side is wrong -
       # "launchable activity:", "foreground:", "Status: ok" - are exactly the ones a tail cuts.
       printf '%s\n' "$out" | sed 's/^/    /'
@@ -80,6 +84,10 @@ done
 
 if [ "$failed" -gt 0 ]; then
   echo "FAIL: $failed first install(s) out of $((ATTEMPTS * 2)) did not install, start or stay in front"
+  [ "$unmeasured" -gt 0 ] && echo "      and $unmeasured more could not be measured (the device, not the app)"
   exit 1
+fi
+if [ "$unmeasured" -gt 0 ]; then
+  cannot "$unmeasured of $((ATTEMPTS * 2)) first installs could not be measured - the device killed the app from outside. Nothing about the app was measured, so this is not a pass and not a red."
 fi
 echo "PASS: $((ATTEMPTS * 2)) true first installs, every one installed, opened and was the window on screen"

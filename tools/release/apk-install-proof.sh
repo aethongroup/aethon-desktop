@@ -115,6 +115,29 @@ proof() {
       $ADB logcat -b crash -d -v brief 2>/dev/null | tail -20 | sed 's/^/    crash| /'
       $ADB shell dumpsys activity exit-info "$pkg" 2>/dev/null | tr -d '\r' | tail -20 | sed 's/^/    exit| /'
     fi
+    # A kill from outside is not a verdict on the app. Measured 2026-12-13, run 49095431478: the app
+    # completed its launch (Status: ok, LaunchState: COLD, TotalTime 2911) and was then killed with
+    # reason=12 (DEPENDENCY DIED) in the same window that carries "Process com.google.android.gms.ui ...
+    # has died". Forty identical first-install failures were that, and this gate read every one of them
+    # as the app not being what a person sees. The step had been green on the same emulator image two
+    # hours earlier (run 48961742988 got past it to the next step), which is what rules out a check that
+    # has never worked.
+    #
+    # So the exit record decides the reading: a process killed with reason=12 while a system process died
+    # beside it is could-not-measure, and it names both. The true reds stay red - an app that exits on its
+    # own (any other reason), a Java crash, or a process still alive that never became the focused window
+    # all still fail below.
+    if [ -z "$pid" ]; then
+      local exitrec dead
+      exitrec=$($ADB shell dumpsys activity exit-info "$pkg" 2>/dev/null | tr -d '\r' | grep -E "process=$pkg .*reason=" | tail -1)
+      if echo "$exitrec" | grep -qE 'reason=12 '; then
+        dead=$(echo "$alog" | grep -oE 'Process [A-Za-z0-9_.]+ .*has died' | head -1)
+        echo "  exit record: ${exitrec:-<none>}"
+        echo "  the app did not exit by itself: Android killed it with reason=12 (DEPENDENCY DIED)"
+        echo "  the dependency that died: ${dead:-<not in this window>}"
+        cannot "$pkg was killed from outside (reason=12 DEPENDENCY DIED after ${dead:-an unnamed system process} died). That is the device, not the app, so nothing was measured about $pkg"
+      fi
+    fi
     fail "$pkg started but is not the window on screen - the app is not what the person sees"
   fi
 
@@ -294,6 +317,48 @@ esac'
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Error: Activity not started" ;;
            dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+         esac ;;
+esac'
+  # Measured 2026-12-13 (run 49095431478): the app completed its launch and Android killed it with
+  # reason=12 DEPENDENCY DIED beside a dying Play Services UI process. That is the device, so it must read
+  # as could-not-measure and not as a red on the app.
+  run "killed from outside: a system process died and took the app with it" 3 'case "$1" in
+  install) echo "Success" ;;
+  logcat) case "$2" in
+            -b) : ;;
+            *) echo "I/ActivityManager: Process com.google.android.gms.ui (pid 4692) has died: fg  SVC" ;;
+          esac ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok"; echo "LaunchState: COLD"; echo "TotalTime: 2911" ;;
+           pidof) : ;;
+           dumpsys) case "$3" in
+                      window) echo "  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}" ;;
+                      activity) case "$4" in
+                                  exit-info) echo "exit| process=app.sentrix reason=12 (DEPENDENCY DIED) subreason=0 (UNKNOWN) status=0" ;;
+                                  *) echo "  topResumedActivity=ActivityRecord{launcher}" ;;
+                                esac ;;
+                    esac ;;
+         esac ;;
+esac'
+  # And the true red has to stay red: the same shape with the app gone for a reason of its own is a failure.
+  run "the app exited by itself: still a failure" 1 'case "$1" in
+  install) echo "Success" ;;
+  logcat) case "$2" in
+            -b) : ;;
+            *) echo "I/ActivityManager: Process app.sentrix (pid 4700) has died: fg  TOP" ;;
+          esac ;;
+  shell) case "$2" in
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok" ;;
+           pidof) : ;;
+           dumpsys) case "$3" in
+                      window) echo "  mCurrentFocus=Window{2 u0 com.android.launcher3/.Launcher}" ;;
+                      activity) case "$4" in
+                                  exit-info) echo "exit| process=app.sentrix reason=4 (APP CRASH(NATIVE)) subreason=0 (UNKNOWN) status=0" ;;
+                                  *) echo "  topResumedActivity=ActivityRecord{launcher}" ;;
+                                esac ;;
+                    esac ;;
          esac ;;
 esac'
   # The signing proof's case: the image ships versionCode 20, the artifact under test is 18, and `install -r`
