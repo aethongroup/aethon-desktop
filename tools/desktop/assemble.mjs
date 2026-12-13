@@ -66,6 +66,24 @@ if (process.argv.includes('--self-test')) {
     const r = run(d, ['--win-icon', join(d, 'icon.png')]);
     expectFail('a --win-icon that is not an .ico is refused', r, 'is not an .ico');
   }
+  // 0a-engine. The three engine refusals, each fired rather than counted. They were added to the file without
+  //     cases, which the coverage gate reported as 11 refusals against 14 - a rule nobody had watched fail.
+  {
+    const d = tree('engine-without-entry');
+    expectFail('--engine without --engine-entry is refused', run(d, ['--engine', join(d, 'renderer')]),
+      'FAIL: --engine was given without --engine-entry');
+  }
+  {
+    const d = tree('engine-entry-without-engine');
+    expectFail('--engine-entry without --engine is refused', run(d, ['--engine-entry', 'engine.js']),
+      'FAIL: --engine-entry was given without --engine');
+  }
+  {
+    const d = tree('engine-data-env-shape');
+    expectFail('an --engine-data-env that is not VAR=subdir is refused',
+      run(d, ['--engine', join(d, 'renderer'), '--engine-entry', 'engine.js', '--engine-data-env', 'nope']),
+      'FAIL: --engine-data-env is');
+  }
   // 0b. --win-icon given an .ico lands in build/icon.ico and is named in build.win.icon, while the
   //     PNG the app itself loads stays a PNG
   {

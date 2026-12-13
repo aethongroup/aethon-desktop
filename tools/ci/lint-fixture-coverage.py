@@ -50,7 +50,8 @@ VERDICT_LINE = re.compile(r'(?:line|why|message|detail|reason)\s*:\s*[`\'"][^`\'
 # defect as a refusal nobody has watched fire, one layer down: the thing measuring was wrong, not the thing
 # measured. The spellings below are the ones the tree actually uses, taken from the files, not invented here.
 ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
-                    r'self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok)', re.I)
+                    r'self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok|'
+                    r'expectFail|expectPass)', re.I)
 # A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
@@ -567,7 +568,8 @@ def self_test():
     # And the two words the deploy scripts use for the same thing. Both directions: a case recorded by calling
     # st_case counts, and a line that mentions neither does not.
     for spelling in ('st_case "a wrangler that exits non-zero refuses"', 'st_bad "no address wanted exit 1"',
-                     'ap_case "an API that cannot be reached"', 'st_ok "a case that passed"'):
+                     'ap_case "an API that cannot be reached"', 'st_ok "a case that passed"',
+                     'expectFail("a refusal is refused", r, "FAIL")', 'expectPass("a good tree assembles", r)'):
         if not ASSERT.search(spelling):
             problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
     if ASSERT.search('echo "this line records no case at all"'):
