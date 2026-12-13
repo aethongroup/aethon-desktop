@@ -80,7 +80,7 @@ for (const [name, spec] of Object.entries(products)) {
   if (carried !== derived) {
     console.log(`${name}: FAIL - ${idFile} carries ${carried}, but the tree's own bytes derive ${derived}.`);
     console.log(`       ${name}: the tree was changed and never restamped, so a deploy refuses at step 1 and a payload refuses to pack.`);
-    console.log(`       ${name}: fix with  node tools/release/stamp-build.mjs --src ${dir}  and commit the stamp.`);
+    console.log(`       ${name}: fix with  node tools/release/stamp-build.mjs --src ${dir} --version-from <the package.json that owns its number>  (or --version-authority-is-this-tree when the tree is the only place the number lives) and commit the stamp.`);
     failed++;
     continue;
   }
