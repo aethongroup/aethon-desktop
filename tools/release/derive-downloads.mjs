@@ -3703,6 +3703,29 @@ if (ASSETS_OUT) {
    door is still there for a repository that is not public, where a direct URL answers 404 - that choice
    is made where the rule is written, not by rewriting the target afterwards. */
 const doorLine = (line) => line;
+/* ROUTES THAT NEED CODE, AND THE TWO THAT NEED AN ANSWER (2026-12-13).
+   The Pages project is going back to being a static site: `_worker.js` in advanced mode made every
+   request an invocation, including the ones whose answer was already a file on disk (measured that
+   morning: /version/prism/android.json answered the router's JSON 404, not the file). The rules below
+   keep every published URL working once the Worker is no longer in front of this directory.
+
+   /gh and /artifacts genuinely need code - a download streams bytes with range support, and a repo we
+   do not own is a 302 to GitHub. They redirect to the Worker host so every /gh link already in
+   someone's hands keeps working. /dl does NOT come through here: it names the release asset directly,
+   because the door is the Worker and the Worker is what this change removes from the download path.
+
+   /latest/<product> and /sha256/<product> with no platform used to be answered by the Worker reading
+   the user agent. No shipped client asks for them - every updater in the repo calls
+   /version/<product>/<os>, checked by grep on 2026-12-13 - so they redirect to the Worker host, which
+   answers JSON. A `404` rule cannot: measured on a preview deployment, a 404 rule serves the project's
+   404.html and not its target, so a caller expecting a document would get a page. */
+lines.push('/versions/ /versions.json 200');
+lines.push('/dl/versions /versions.json 200');
+lines.push('/dl/versions.json /versions.json 200');
+lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
+lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
+lines.push('/gh/* https://aethon-dl.aethongroup.workers.dev/gh/:splat 302');
+lines.push('/artifacts/* https://aethon-dl.aethongroup.workers.dev/artifacts/:splat 302');
 writeFileSync(join(OUT, '_redirects'), lines.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
