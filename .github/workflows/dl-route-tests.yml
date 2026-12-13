@@ -90,3 +90,11 @@ jobs:
       # one subrequest, and the same row /versions.json carries.
       - name: /version reads the document, and costs one subrequest
         run: node tests/dl-version-from-document.mjs
+      # No shipped app may name the Worker host. The Worker answered 429 to every path twice this week
+      # and every updater went dark with it, and an address compiled into an app cannot be changed from
+      # the field: ORION was reading it while the comment above the constant said Pages. The rule has a
+      # control - the step runs the scanner's own fixtures first, so a scanner that cannot fail is a red.
+      - name: No updater names the Worker host
+        run: |
+          node tests/updaters-never-name-the-worker.mjs --self-test
+          node tests/updaters-never-name-the-worker.mjs

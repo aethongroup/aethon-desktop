@@ -39,7 +39,13 @@ final class Updater {
     private static final String TAG = "EON-UPDATE";
     // The router answers one flat row per product and platform: product, os, version, tag, repo, file, url,
     // sha256. Asking for the row directly is the whole lookup - there is no tree to walk.
-    private static final String VERSIONS = "https://aethon-dl.aethongroup.workers.dev/version/eon/android";
+    // 2026-12-13: this named the Worker host. The Worker is a routing layer that has been rate-limited
+    // and allowance-limited twice this week - it answered 429 to every path, including its own root - and
+    // an address compiled into a shipped app is the worst thing to point at one, because the app cannot
+    // change it from the field. datum-dl.pages.dev answers the same flat row as a static route and costs
+    // no Worker requests. An installed build keeps the old address until it updates itself, so the Worker
+    // route has to keep answering until the field has moved; do not remove it early.
+    private static final String VERSIONS = "https://datum-dl.pages.dev/version/eon/android";
 
     /**
      * The address the check asks, which a proof may point elsewhere.

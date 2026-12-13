@@ -1340,9 +1340,23 @@ jobs:
           for alias in versions build; do
             if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
             loc=$(curl -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            # The shape test, and a second, separate one: where the Location points. A body that differs
+            # and a redirect that leaves the host are different failures, and the guard names each as
+            # itself rather than reporting one in the other's words. curl -L would follow either, so the
+            # host is checked before it is handed the URL.
             case "$loc" in
               ""|*"/$twin") ;;
               *) echo "FAIL: /$alias redirects to $loc, not /$twin, so it answers some other document"; exit 1 ;;
+            esac
+            case "$loc" in
+              "") ;;
+              http://*|https://*)
+                case "$loc" in
+                  "$SITE"/*) ;;
+                  *) echo "FAIL: /$alias redirects to $loc, which leaves $SITE; a client must not be sent off this host to read its own update document"; exit 1 ;;
+                esac ;;
+              /*) ;;
+              *) echo "FAIL: /$alias redirects to '$loc', which is neither a path on this host nor an absolute URL"; exit 1 ;;
             esac
             code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
             test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }

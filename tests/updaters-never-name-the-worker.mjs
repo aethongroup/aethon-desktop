@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+/*
+ * No shipped app may name the Worker host.
+ *
+ * Why this exists, in one paragraph with the evidence: aethon-dl.aethongroup.workers.dev is a routing
+ * layer, and it has been rate-limited and allowance-limited twice this week - on 2026-12-12 and again on
+ * 2026-12-13 it answered 429 "error code: 1027" to every path, including its own root, and every updater
+ * in the family went dark at once. An address compiled into a shipped app is the worst thing to point at
+ * something with that history, because the app cannot change it from the field: it keeps asking the old
+ * address until it installs a build it fetched from the old address. On 2026-12-13 ORION's updater named
+ * the Worker while the comment directly above the constant said the list was served from Pages - the
+ * address had simply never moved - and every installed ORION was reading a host that refused it.
+ *
+ * datum-dl.pages.dev answers the same rows (/version/<product>/<os>, /sha256/<product>/<os>) as static
+ * routes and costs no Worker requests. That is the address every updater asks.
+ *
+ * What counts as an updater source: anything under a top-level dir ending in "-src", under any dir named
+ * "desk-src", or under lucid-island, eon-web or cortex - the trees whose contents ship inside a product.
+ * A file that is itself Worker code (_worker.js and friends) is skipped: it runs ON the Worker, so naming
+ * the Worker is what it is for.
+ *
+ *   node tests/updaters-never-name-the-worker.mjs            scan the tree
+ *   node tests/updaters-never-name-the-worker.mjs --self-test prove the scanner can fail
+ *
+ * A rule without a control is a convention. --self-test feeds the scanner a fixture that names the host
+ * and requires it to be caught, a fixture that does not and requires it to pass, and a Worker file that
+ * names the host and requires it to be ignored.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, basename } from 'node:path';
+
+const HOST = 'aethon-dl.aethongroup.workers.dev';
+
+/* Files that may not name the host yet, each with the reason it is still there and who owns it. Printed
+   on every run, never silent: an exception nobody sees is the same as no rule. */
+const KNOWN = [
+  {
+    path: 'nur-android-src/app/src/main/java/com/aethon/nur/Updater.java',
+    why: 'the nur lane owns this tree; the same one-line host move is owed there and this scanner will keep naming it until that lane makes it',
+  },
+];
+
+const ROOTS = (dir) => readdirSync(dir)
+  .filter((n) => !n.startsWith('.') && n !== 'node_modules')
+  .filter((n) => {
+    if (!statSync(join(dir, n)).isDirectory()) return false;
+    return /-src$/.test(n) || n === 'lucid-island' || n === 'eon-web' || n === 'cortex';
+  });
+
+const isWorkerFile = (p) => /(^|\/)_?worker(\.[a-z]+)?$|_worker\.(js|mjs|ts)$/i.test(p);
+
+function walk(dir, out = []) {
+  for (const n of readdirSync(dir)) {
+    if (n === 'node_modules' || n.startsWith('.git')) continue;
+    const p = join(dir, n);
+    const st = statSync(p);
+    if (st.isDirectory()) walk(p, out);
+    else if (/\.(js|mjs|cjs|ts|tsx|java|kt|gradle|json|xml|swift|cs|py|html)$/.test(n)) out.push(p);
+  }
+  return out;
+}
+
+/* The scanner itself, over a list of {path, text}. Returns hits as {path, line, text}. */
+export function scan(files) {
+  const hits = [];
+  for (const f of files) {
+    if (isWorkerFile(f.path)) continue;
+    const lines = f.text.split('\n');
+    lines.forEach((line, i) => {
+      if (line.includes(HOST)) hits.push({ path: f.path, line: i + 1, text: line.trim() });
+    });
+  }
+  return hits;
+}
+
+function selfTest() {
+  let failed = 0;
+  const say = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if (!ok) failed++; };
+
+  const naming = scan([{ path: 'demo-src/Updater.java', text: `String V = "https://${HOST}/version/x/android";` }]);
+  say(naming.length === 1 && naming[0].line === 1, 'a shipped source that names the host is caught, with its line');
+
+  const clean = scan([{ path: 'demo-src/Updater.java', text: 'String V = "https://datum-dl.pages.dev/version/x/android";' }]);
+  say(clean.length === 0, 'a shipped source on the Pages route passes');
+
+  const worker = scan([{ path: 'mirror/_worker.js', text: `const WORKER = 'https://${HOST}';` }]);
+  say(worker.length === 0, 'Worker code that names the Worker is ignored, because it runs there');
+
+  const known = scan([{ path: KNOWN[0].path, text: `"https://${HOST}/version/nur/android"` }]);
+  say(known.length === 1, 'the known exception is still detected by the scanner (the exception is applied by the caller, not by hiding the hit)');
+
+  const mixed = scan([
+    { path: 'a-src/x.js', text: 'ok\nfine\n"' + HOST + '"' },
+    { path: 'b-src/y.java', text: 'clean' },
+  ]);
+  say(mixed.length === 1 && mixed[0].line === 3 && mixed[0].path === 'a-src/x.js', 'a hit is reported at the right file and line among several');
+
+  console.log(failed ? `SELFTEST FAILED: ${failed} case(s)` : 'selftest passed: 5 cases, no network');
+  process.exit(failed ? 1 : 0);
+}
+
+if (process.argv.includes('--self-test')) selfTest();
+
+const cwd = process.cwd();
+const files = [];
+for (const root of ROOTS(cwd)) for (const p of walk(join(cwd, root))) files.push({ path: relative(cwd, p), text: readFileSync(p, 'utf8') });
+
+const hits = scan(files);
+const knownPaths = new Set(KNOWN.map((k) => k.path));
+const unexpected = hits.filter((h) => !knownPaths.has(h.path));
+const stillKnown = KNOWN.filter((k) => hits.some((h) => h.path === k.path));
+
+console.log(`scanned ${files.length} file(s) in ${ROOTS(cwd).length} shipped source tree(s) for ${HOST}`);
+for (const k of KNOWN) {
+  console.log(`  known exception: ${k.path}${stillKnown.includes(k) ? '' : ' (no longer names the host - remove the exception)'} - ${k.why}`);
+}
+for (const h of hits) console.log(`  ${knownPaths.has(h.path) ? 'known' : 'FAIL'} ${h.path}:${h.line} ${h.text.slice(0, 120)}`);
+
+if (unexpected.length) {
+  console.error(`FAIL: ${unexpected.length} shipped source(s) name the Worker host. A compiled-in address a product cannot change must not point at a routing layer that has answered 429 to every path twice this week; use https://datum-dl.pages.dev, which serves the same rows as static routes. Installed builds keep the old address until they update, so leave the Worker route answering - this rule is about new builds.`);
+  process.exit(1);
+}
+console.log(`PASS: no shipped source names the Worker host${stillKnown.length ? ` (${stillKnown.length} known exception(s) named above)` : ''}`);

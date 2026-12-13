@@ -22,8 +22,12 @@ android {
         // the proof unrunnable. A build with -PfeedBase=http://10.0.2.2:8799 is a proof build; every shipped
         // APK names production. buildConfigField lives on defaultConfig, not on the android extension -
         // putting it there evaluates and fails before a single source file is compiled.
+        // 2026-12-13: the default was the Worker host. A shipped app cannot change a compiled-in address,
+        // and the Worker has answered 429 to every path twice this week; datum-dl.pages.dev serves the same
+        // rows as static routes. Installed builds keep the old address until they update, so the Worker
+        // route must keep answering until the field has moved.
         buildConfigField "String", "FEED_BASE",
-                "\"${project.findProperty('feedBase') ?: 'https://aethon-dl.aethongroup.workers.dev'}\""
+                "\"${project.findProperty('feedBase') ?: 'https://datum-dl.pages.dev'}\""
     }
 
     // Two editions from one source. plain is what everyone installs from a
@@ -48,7 +52,7 @@ android {
 
     // Said out loud in every build log, including the release's, so which host this APK would ask is a
     // fact in the record rather than something a reader has to unzip the APK to find.
-    println "cortex updater feed base: ${project.findProperty('feedBase') ?: 'https://aethon-dl.aethongroup.workers.dev'}"
+    println "cortex updater feed base: ${project.findProperty('feedBase') ?: 'https://datum-dl.pages.dev'}"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
