@@ -42,6 +42,13 @@ jobs:
     timeout-minutes: 20
     env:
       VERSION: ${{ inputs.version }}
+      # The Worker host, at job level, the way ident-android.yml declares it - that workflow has carried
+      # it here since the feed route was written, and this one never did. The last step guards on
+      # DL_WORKER_HOST by name before it will ask the feed, and the name was only ever set as
+      # FEED_ROUTE_BASE, so the guard fired on a variable that was never in the environment: run
+      # 49124647908 published the release and then died with "DL_WORKER_HOST is not set" on the last
+      # line of the job. The guard is right to be strict; what was missing was the declaration.
+      DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
     steps:
       - name: Take the build run's own commit, so the tools are the ones that built the APK
         shell: bash
