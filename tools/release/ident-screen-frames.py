@@ -362,7 +362,7 @@ def pick_template(names, needle, outdir):
     fail("this package's template library carries nothing matching %r, so no template was added. "
          "The library it does carry: %s" % (needle, ", ".join(sorted(names)[:14])), outdir)
 
-def set_language(current_label, wanted_labels, outdir, why, anchor=None):
+def set_language(current_label, wanted_labels, outdir, why, anchor=None, settings_label="Settings"):
     """Pick a language in the app's own control on Settings, the way a person does.
 
     The app reads localStorage 'sx-app-lang' at boot and offers the choice in Settings, so this taps the
@@ -371,7 +371,11 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None):
     landed on the header picker and changed nothing must not be reported as a language change, and a
     language list that never opened is the harness, not the app.
     """
-    xml = nav("Settings", outdir)
+    # The screen is reached by the word the app uses for it now. Switching language reloads the page, so
+    # the return trip starts from wherever the reload left the app, and it has to find Settings again
+    # before the control it remembers can be tapped - run 49144035522 tapped the remembered point on a
+    # screen that was no longer Settings and reported the language list as absent.
+    xml = nav(settings_label, outdir)
     if not xml:
         sys.stderr.write("COULD NOT MEASURE: the Settings screen could not be read - uiautomator could not "
                          "dump the window - so the language control was never looked for. That is this "
@@ -508,7 +512,8 @@ def main():
                  "Data", "Settings"]:
         nav(arabic.get(name, name), at_rest_ar)
         capture(at_rest_ar, name)
-    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en", anchor=lang_anchor)
+    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en", anchor=lang_anchor,
+                 settings_label=arabic.get("Settings", "Settings"))
 
     # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
     #    approval template is run, taken to a decision, and run again so that a decision is really
