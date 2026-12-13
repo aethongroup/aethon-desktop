@@ -13,6 +13,13 @@ Three buckets, and every discovered script is in exactly one:
   unread    in neither of the above. Carried as a count and printed, never silent: without this bucket a subset start
             makes the other sixty invisible, and an invisible majority is how 77 became 77
 
+A fifth number, from the fixture-coverage record rather than from discovery:
+
+  nocase    a gate file with refusals and no self-test case at all. That is not "unread": the file is fully
+            classified, it is a gate with no proof. One number doing both jobs is how a count stops being read,
+            so this one is separate, carries each file with its owner, and fails the run when a file appears
+            that the record does not name.
+
 Four controls, all of them the shape this tree settled on tonight:
 
   - green at the declared counts
@@ -69,6 +76,29 @@ def command(path):
     return ['bash', path, MARKER]
 
 
+COVERAGE = os.path.join(ROOT, 'tools', 'ci', 'fixture-coverage.json')
+
+
+def nocase(root=None):
+    """Gates with refusals and no self-test case, from the fixture-coverage record. None if it cannot be read."""
+    root = root or ROOT
+    try:
+        with open(os.path.join(root, 'tools', 'ci', 'fixture-coverage.json'), encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    files = doc.get('files')
+    if not isinstance(files, dict):
+        return None
+    out = []
+    for path, v in files.items():
+        if not isinstance(v, dict):
+            continue
+        if int(v.get('refusals') or 0) > 0 and int(v.get('cases') or 0) == 0:
+            out.append(path if path.startswith('tools/') else 'tools/' + path)
+    return sorted(out)
+
+
 def load_record(path=RECORD):
     try:
         with open(path, encoding='utf-8') as fh:
@@ -114,6 +144,21 @@ def verdict(found, record, timeout, runner=run_suite):
     runs, skip, unread, vanished = classify(found, record)
     lines = []
     problems = []
+    declared = record.get('nocase') or {}
+    named = set(declared.get('named') or [])
+    owners = declared.get('owners') or {}
+    actual_nocase = nocase()
+    if actual_nocase is None:
+        problems.append('tools/ci/fixture-coverage.json could not be read, so which gates have refusals and no '
+                        'case is unknown and that number is not being measured')
+    else:
+        for path in actual_nocase:
+            if path not in named:
+                problems.append('%s has refusals and no self-test case and is not in the record - a gate with no '
+                                'proof is a finding, and the count may only fall' % path)
+        for path in sorted(named - set(actual_nocase)):
+            problems.append('%s is in the record as a gate with no case and now has one - drop it in the same '
+                            'commit that adds the case, or the number stops falling for a reason' % path)
     if vanished:
         problems.append('the record names %d script(s) that are no longer in the tree, so it overstates what exists: %s'
                         % (len(vanished), ', '.join(vanished[:4])))
@@ -134,8 +179,9 @@ def verdict(found, record, timeout, runner=run_suite):
             failed.append((path, said))
         elif code == 3:
             couldnot.append((path, said))
-    lines.append('selftest-suites: found %d, runs %d, skip %d with a reason, unread %d'
-                 % (len(found), len(runs), len(skip), len(unread)))
+    lines.append('selftest-suites: found %d, runs %d, skip %d with a reason, unread %d, nocase %d'
+                 % (len(found), len(runs), len(skip), len(unread),
+                    0 if actual_nocase is None else len(actual_nocase)))
     lines.append('  ran %d of %d: %d passed, %d failed, %d could not run'
                  % (len(runs), len(found), len(runs) - len(failed) - len(couldnot), len(failed), len(couldnot)))
     for path, said in failed:
@@ -147,6 +193,9 @@ def verdict(found, record, timeout, runner=run_suite):
     if unread:
         lines.append('  unread %d: %s%s' % (len(unread), ', '.join(unread[:5]),
                                            ' ...' if len(unread) > 5 else ''))
+    for path in (actual_nocase or []):
+        if path not in named:
+            lines.append('  nocase %s (owner: %s)' % (path, owners.get(path, 'not named')))
     for p in problems:
         lines.append('  FAIL %s' % p)
     if failed or problems:
@@ -176,7 +225,10 @@ def write_record(found):
 def self_test():
     """The four controls and the summary line, driven through verdict() - the function the run calls."""
     bad = 0
-    ok = {'runs': ['a.sh'], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1}
+    # The baseline declares today's gates-with-no-case, so the controls below are about the bucket's rules and
+    # not about the tree's current debt.
+    ok = {'runs': ['a.sh'], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1,
+          'nocase': {'named': nocase() or []}}
 
     def check(label, found, record, want, must, runner=None):
         nonlocal bad
@@ -195,14 +247,56 @@ def self_test():
     check('a suite that could not run', ['a.sh', 'b.sh', 'c.sh'], ok, 3, 'COULD-NOT-RUN a.sh',
           runner=lambda p, t: (3, 'needs a device'))
     check('zero suites is printed, never silent',
-          ['b.sh', 'c.sh'], {'runs': [], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1}, 0, 'ran 0 of 2')
+          ['b.sh', 'c.sh'], {'runs': [], 'skip': {'b.sh': 'needs an emulator'}, 'unread': 1,
+                             'nocase': {'named': nocase() or []}}, 0, 'ran 0 of 2')
+    # The nocase number, driven through the same function the run uses.
+    import shutil as _sh
+    tmp = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(tmp, 'tools', 'ci'))
+        def cov(pairs):
+            with open(os.path.join(tmp, 'tools', 'ci', 'fixture-coverage.json'), 'w', encoding='utf-8') as fh:
+                json.dump({'files': {k: {'refusals': r, 'cases': c} for k, (r, c) in pairs.items()}}, fh)
+        global ROOT
+        real_root = ROOT
+        ROOT = tmp
+        try:
+            cov({'a.sh': (2, 0)})
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+                                            'nocase': {'named': ['tools/a.sh'], 'owners': {'tools/a.sh': 'lane A'}}},
+                                 5, lambda p, t: (0, ''))
+            if code != 0 or 'nocase 1' not in '\n'.join(text):
+                bad += 1; print('  WRONG a declared gate with no case: wanted green and nocase 1, got %d' % code)
+            cov({'a.sh': (2, 0), 'b.sh': (1, 0)})
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+                                            'nocase': {'named': ['tools/a.sh'], 'owners': {}}}, 5,
+                                 lambda p, t: (0, ''))
+            if code != 1 or 'is not in the record' not in '\n'.join(text):
+                bad += 1; print('  WRONG a gate with no case that the record does not name: wanted red naming it')
+            cov({'a.sh': (2, 3)})
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+                                            'nocase': {'named': ['tools/a.sh'], 'owners': {}}}, 5,
+                                 lambda p, t: (0, ''))
+            if code != 1 or 'now has one' not in '\n'.join(text):
+                bad += 1; print('  WRONG a declared gate that gained a case: wanted red asking for the record to move')
+            os.remove(os.path.join(tmp, 'tools', 'ci', 'fixture-coverage.json'))
+            code, text = verdict(['x.sh'], {'runs': ['x.sh'], 'skip': {}, 'unread': 0,
+                                            'nocase': {'named': []}}, 5, lambda p, t: (0, ''))
+            if code != 1 or 'could not be read' not in '\n'.join(text):
+                bad += 1; print('  WRONG a missing coverage record: wanted red saying the number was not measured')
+        finally:
+            ROOT = real_root
+    finally:
+        _sh.rmtree(tmp, ignore_errors=True)
     if bad:
         print('SELF-TEST FAIL')
         return 1
     print('SELF-TEST PASS: the declared sets are green and the counts are printed on the green line; a script in no '
           'bucket, a declared script that has gone, and an unread count that fell without the record moving are all '
-          'findings; a failing suite is exit 1 naming it, a suite that could not run is exit 3 naming it; and a run '
-          'that executed nothing says so in numbers rather than reading as a pass')
+          'findings; a failing suite is exit 1 naming it, a suite that could not run is exit 3 naming it; a run '
+          'that executed nothing says so in numbers rather than reading as a pass; and the gates with no case are '
+          'their own number - declared with an owner, red when one arrives unnamed, red when one gains a case and '
+          'the record does not move, and red when the coverage record itself cannot be read')
     return 0
 
 
