@@ -46,7 +46,8 @@ while [ "$n" -lt "$MAX" ]; do
   [ "$rc" -eq 3 ] || break
   if [ "$n" -lt "$MAX" ]; then
     echo "RETRY: drive $n could not measure (exit 3), so the same gate is driven again. The verdict will be drive $((n+1))'s, and this line is the record that a retry happened."
-    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- control gate: drive $n could not measure (exit 3) and was driven again; the verdict is drive $((n+1))'s." >> "$GITHUB_STEP_SUMMARY"
+    echo "::warning title=control gate retried::drive $n could not measure (exit 3) and was driven again; the verdict is drive $((n+1))'s. A gate that needed two drives is telling you something about its own reliability."
+    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- control gate: drive $n could not measure (exit 3) and was driven again; the verdict is drive $((n+1))'s. A gate that needed two drives is telling you something about its own reliability." >> "$GITHUB_STEP_SUMMARY"
   fi
 done
 
@@ -59,15 +60,22 @@ echo "GATE_EXIT=$rc" >> "${GITHUB_ENV:-/dev/null}"
 echo "GATE_STATE=$STATE" >> "${GITHUB_ENV:-/dev/null}"
 echo "GATE_DRIVES=$n" >> "${GITHUB_ENV:-/dev/null}"
 
+# The state is written where a person sees it without opening the log, on every path. Exit 0 on a persistent
+# could-not-measure is only safe while whoever reads the run learns that nothing was measured - a green tick
+# with no words beside it is a false green waiting to be trusted.
+summary_line() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- control gate verdict: **$1** after $n drive(s) of at most $MAX${2:+ - $2}" >> "$GITHUB_STEP_SUMMARY"; }
 case "$STATE" in
   pass)
     echo "PASS after $n drive(s)."
+    summary_line PASS "the build under test passed and every leg that counts has a known-good"
     exit 0 ;;
   fail)
     echo "FAIL on drive $n of $MAX, and a failure is not driven again. Exit 1."
+    summary_line FAIL "a leg with a known-good failed; a failure is never driven again"
     exit 1 ;;
   could_not_run)
     echo "NOT MEASURED after $n drive(s): the gate could not measure, which is not the same statement as the build failing. Nothing publishes on this run - the publish step requires GATE_STATE=pass - and this run is not evidence against the build either."
-    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- control gate: NOT MEASURED after $n drive(s). This run is not a verdict on the build and publishes nothing." >> "$GITHUB_STEP_SUMMARY"
+    summary_line "NOT MEASURED" "this run is not a verdict on the build and publishes nothing"
+    echo "::warning title=control gate NOT MEASURED::the gate could not measure after $n drive(s). This run is not a verdict on the build and published nothing. Green here means \"not measured\", not \"verified\"."
     exit 0 ;;
 esac

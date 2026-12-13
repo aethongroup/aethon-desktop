@@ -62,6 +62,14 @@ g=$(fake twice 3 3); run "$g" twice
 run "$TMP/does-not-exist.sh" missing
 [ "$RC" = 3 ] && ok "a missing gate script exits 3" || no "a missing gate script exited $RC"
 
+# 6. The summary always says what happened, on every path - a green run that says nothing is a false green.
+for case_name in retry failcase first twice; do
+  grep -q "control gate verdict:" "$TMP/$case_name.summary" 2>/dev/null && ok "$case_name writes a verdict line to the summary" || no "$case_name wrote no verdict line to the summary"
+done
+grep -q "NOT MEASURED" "$TMP/twice.summary" 2>/dev/null && ok "the not-measured case says so in the summary" || no "the not-measured case does not say so in the summary"
+grep -q "was driven again" "$TMP/retry.summary" 2>/dev/null && ok "the retry case names the retry in the summary" || no "the retry case does not name the retry in the summary"
+grep -q "was driven again" "$TMP/failcase.summary" 2>/dev/null && no "the failure case claims a retry" || ok "the failure case claims no retry"
+
 echo
 echo "self-test: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
