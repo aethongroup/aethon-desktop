@@ -1,6 +1,6 @@
 {
  "note": "Jobs that had no timeout-minutes when this rule was written, on 2026-12-13. This list may only shrink: fix a job, remove its line here.",
- "count": 313,
+ "count": 307,
  "jobs": [
   "alhayat-desktop.yml::release",
   "almahdy-android.yml::publish",
@@ -110,12 +110,6 @@
   "omniverse-desktop2.yml::publish",
   "omniverse-desktop20.yml::mac",
   "omniverse-desktop20.yml::publish",
-  "omniverse-desktop21.yml::mac",
-  "omniverse-desktop21.yml::publish",
-  "omniverse-desktop22.yml::mac",
-  "omniverse-desktop22.yml::publish",
-  "omniverse-desktop23.yml::mac",
-  "omniverse-desktop23.yml::publish",
   "omniverse-desktop3.yml::installers",
   "omniverse-desktop3.yml::publish",
   "omniverse-desktop4.yml::installers",
