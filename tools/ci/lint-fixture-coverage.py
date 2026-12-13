@@ -20,6 +20,7 @@ about: a change that adds a refusal without adding a case.
 """
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -42,6 +43,17 @@ ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SEL
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
 SUITE = re.compile(r'--self-?test\b', re.I)
+# What the no-refusal-without-a-case rule guarantees now, and what it does not. A file that adds a refusal must
+# also change the part of itself that runs its cases: the record carries a hash of that part, so one new refusal
+# answered by a case that moved is credited instead of failed. That is not proof of dependence. It was measured
+# the other way on 2026-12-13: a refusal and an echo naming its sentence were added to tools/release/tag-exact.sh,
+# this lint credited it, and with the refusal removed the suite still passed - the case named the message and
+# depended on nothing. So the division of labour is written here rather than implied: this lint guarantees that
+# every new refusal comes with a case that moved and names it, and removing the rule and watching a case go red is
+# what proves dependence, which the lane does by hand and says in its commit. A credit is one refusal deep on
+# purpose - a record whose cases are stale would otherwise credit every later refusal that touches nothing - and
+# the note it prints asks for the record to be re-pointed with --write once the proof is in, so it cannot be reused.
+#
 # A file that is not a suite and should not be asked for a case. Recorded with its reason, printed on every
 # run: a runner executes other rules and has no cases of its own, and inventing a self-test for it would be a
 # count filled with theatre.
@@ -57,6 +69,74 @@ NON_SUITE = {
 # script. One workflow is one case however many lines it asserts: the case is the workflow, not its line count,
 # which is also what stops a chatty workflow from paying for a file's whole debt.
 WORKFLOW_SCRIPT = re.compile(r'(tools/[A-Za-z0-9_./-]+\.(?:sh|py|mjs))')
+
+# A case can cover a rule without the count moving: one assertion may name two refusals, and a lane that
+# strengthens an existing case instead of adding a second one keeps the case count flat while the rule count
+# rises. On 2026-12-13 that read as "a rule was added without a fixture" for tools/release/tag-exact.sh, whose
+# collision case did fail when the refusal was removed - a red on a compliant file.
+#
+# So the count is no longer the only question. Each refusal in the *body* of a file has a message; the words in
+# that message that do not depend on a variable are a fragment, and a case that asserts on the fragment names
+# the refusal. A refusal whose message yields no such fragment is unreadable and is reported as unreadable, not
+# as covered - a fragment list a person maintains would be the same object as a count a person maintains.
+#
+# What this guarantees, and what it does not: every refusal added after a file's record carries a fragment has
+# a case that names its message. It does NOT prove the case depends on the rule - only removing the rule and
+# watching a case go red proves that, which the lane does by hand for each new refusal and which the commit
+# message has to say. A lint cannot see dependence; it can see that somebody wrote a case about this sentence.
+REGION_START = [re.compile(r'^\s*if\s+.*SELFTEST.*=\s*yes', re.M),
+                re.compile(r'^\s*(?:async\s+)?function\s+self_?test', re.M),
+                re.compile(r'^\s*def\s+self_?test', re.M),
+                re.compile(r'^\s*if\s+.*--self-?test', re.M)]
+REFUSAL_SITE = re.compile(r'(?:echo|print|printf|console\.log|console\.error)\b[^\n]*?'
+                          r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK|COULD-NOT-MEASURE)')
+
+
+def case_region(text):
+    """The part of a file that runs its cases, or None. A refusal inside it is case machinery, not a rule."""
+    starts = [m.start() for rx in REGION_START for m in [rx.search(text)] if m]
+    return text[min(starts):] if starts else None
+
+
+def fragments_of(line):
+    """The words of a refusal's own message that do not depend on a variable: no variables, at least three."""
+    q = re.search(r'(["\'`])((?:(?!\1).)*)\1', line)
+    msg = q.group(2) if q else line
+    msg = re.sub(r'\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\d', '|', msg)
+    out = []
+    for part in msg.split('|'):
+        part = re.sub(r'^[^A-Za-z]+|[^A-Za-z.]+$', '', part).strip()
+        if len(part.split()) >= 3:
+            out.append(part)
+    return out
+
+
+def region_sha(text):
+    """A hash of the part of the file that runs its cases, so a strengthened case shows up as a change."""
+    region = case_region(text)
+    if region is None:
+        return None
+    body = '\n'.join(l.rstrip() for l in region.splitlines() if l.strip())
+    return hashlib.sha256(body.encode('utf-8')).hexdigest()[:16]
+
+
+def refusal_coverage(text):
+    """(fragments the cases name, refusals with no readable fragment) for the refusals in the body."""
+    region = case_region(text)
+    if region is None:
+        return [], []
+    assertable = '\n'.join(l for l in region.splitlines() if not l.lstrip().startswith(('#', '//')))
+    body = text[:text.index(region)] if region and region in text else text
+    covered, unreadable = [], []
+    for m in REFUSAL_SITE.finditer(body):
+        line = body[m.start():body.find('\n', m.start())]
+        frags = fragments_of(line)
+        hit = next((f for f in frags if f in assertable), None)
+        if hit:
+            covered.append(hit)
+        elif not frags:
+            unreadable.append(line.strip()[:120])
+    return covered, unreadable
 
 
 def workflow_credit(pairs):
@@ -96,6 +176,7 @@ def measure(path, credit=None):
         return None
     refusals = len(REFUSAL.findall(text))
     cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
+    covered, unreadable = refusal_coverage(text)
     if refusals < 3:
         return None
     if cases:
@@ -108,7 +189,8 @@ def measure(path, credit=None):
         state, kind = 'none', 'inline-checked'         # a workflow runs it, so its refusals run there
     else:
         state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
-    return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind}
+    return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind,
+                 'covered': sorted(set(covered)), 'unreadable': unreadable, 'region': region_sha(text)}
 
 
 def workflow_texts():
@@ -264,6 +346,9 @@ def main(argv):
             print('FAIL: %d new file(s) would enter the record without a case; nothing was written'
                   % len(added_without_case))
             return 1
+        for rel, cur in now.items():
+            cur.pop('unreadable', None)
+            cur['covered'] = cur.get('covered') or []
         json.dump({'note': 'refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; '
                            'a ratio that may only improve. Both numbers are counts of text, not proof of coverage: '
                            'a refusal in a shared helper is counted at the helper, and one assertion can exercise '
@@ -286,7 +371,7 @@ def main(argv):
               '--write once to record the debt, and never again to make a failure go away'
               % os.path.relpath(RECORD, ROOT))
         return 3
-    bad, improved = [], []
+    bad, improved, excused = [], [], []
     for rel, cur in sorted(now.items()):
         old = was.get(rel)
         if old is None:
@@ -299,10 +384,32 @@ def main(argv):
         # The rule: a new refusal needs a new case. One new case may cover one new rule, so the comparison is
         # against the growth, not against parity.
         if cur['refusals'] > old['refusals'] and cur['cases'] <= old['cases']:
-            bad.append('%s: %d refusal(s), was %d, and %d self-test case(s), was %d - a rule was added without a '
-                       'fixture that must fail it%s'
-                       % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases'],
-                          credit_note(rel, credit)))
+            # One assertion can name two refusals, so a lane can answer a new rule by strengthening an existing
+            # case: the rule count rises and the case count does not. The record carries a hash of the part of the
+            # file that runs its cases, so a case that changed is visible as a change. That is what this credits -
+            # the cases moved - and it is all a lint can see: whether they depend on the new rule is proved by
+            # removing the rule and watching a case go red, which the lane does by hand and says in its commit.
+            # Exactly one refusal more, and the cases changed: one new rule answered by a case that moved. The
+            # one-refusal bound is what stops the credit being reused - a record whose cases are stale would
+            # otherwise credit every later refusal that touches nothing.
+            moved = (old.get('region') and cur.get('region') and cur['region'] != old['region']
+                     and cur['refusals'] - old['refusals'] == 1)
+            if moved and not cur.get('unreadable'):
+                excused.append('%s: %d refusal(s), was %d, and %d case(s), was %d - the cases changed, and they '
+                               'name: %s%s'
+                               % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases'],
+                                  ', '.join(cur.get('covered') or []) or 'nothing this lint can read',
+                                  credit_note(rel, credit)))
+            elif moved:
+                bad.append('%s: %d refusal(s), was %d, and the cases changed, but %d refusal(s) in the body carry a '
+                           'message this lint cannot read mechanically, so no case can be credited for them: %s'
+                           % (rel, cur['refusals'], old['refusals'], len(cur.get('unreadable') or []),
+                              '; '.join(cur.get('unreadable') or [])))
+            else:
+                bad.append('%s: %d refusal(s), was %d, and %d self-test case(s), was %d - a rule was added without a '
+                           'fixture that must fail it%s'
+                           % (rel, cur['refusals'], old['refusals'], cur['cases'], old['cases'],
+                              credit_note(rel, credit)))
         elif cur['refusals'] < old['refusals'] or cur['cases'] > old['cases']:
             improved.append('%s: refusals %d -> %d, cases %d -> %d%s'
                             % (rel, old['refusals'], cur['refusals'], old['cases'], cur['cases'],
@@ -311,11 +418,24 @@ def main(argv):
         print('note: %s is gone from the tree; delete its record entry' % rel)
     for i in improved:
         print('improved: ' + i)
+    for e in excused:
+        print('credited: ' + e)
+    for e in excused:
+        print('note: %s was credited against the cases this record described. Re-record it once the case is proved '
+              'to depend on the rule - remove the rule, watch the case go red, put it back - so the credit cannot '
+              'be used twice.' % e.split(':')[0])
     for b in bad:
         print('FAIL: ' + b)
     if bad:
         print('FAIL: %d file(s) gained a rule without a fixture. Add the case that fails on the new refusal - a '
               'refusal nobody has seen fire is a refusal that may not work.' % len(bad))
+        print('  what this measured: the refusal count and the case count, and whether the part of the file that '
+              'runs its cases changed since the record. A file that adds a refusal and strengthens an existing '
+              'case is compliant and is credited above, as "credited:" - the case count does not move and the '
+              'cases do. A file that adds a refusal and touches nothing is not compliant, however many cases it '
+              'already had.')
+        print('  what this cannot see: whether the case depends on the rule. Removing the rule and watching a case '
+              'go red is the proof, and it is the lane\'s to run and to say in its commit.')
         return 1
     no_fixture = sum(1 for c in now.values() if c['cases'] == 0 and c.get('state', 'none') == 'none')
     unreadable = sorted(rel for rel, c in now.items() if c['cases'] == 0 and c.get('state') == 'unreadable')
@@ -380,6 +500,21 @@ def self_test():
              {'a.sh': {'refusals': 4, 'cases': 2}}, 1),
             ('a new file that brings a case passes', {'b.sh': {'refusals': 3, 'cases': 2}},
              {'a.sh': {'refusals': 4, 'cases': 2}}, 0),
+            # A refusal answered by strengthening an existing case: the counts move apart, the cases moved, and
+            # one refusal is credited. Two at once is not credited - the credit is one refusal deep - and a
+            # refusal whose body message cannot be read is never credited, because no case can name it.
+            ('a new refusal with a changed case region is credited',
+             {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r2', 'covered': ['x']}},
+             {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 0),
+            ('two new refusals with one changed case region still fail',
+             {'a.sh': {'refusals': 6, 'cases': 2, 'region': 'r2', 'covered': ['x']}},
+             {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
+            ('a new refusal with an unchanged case region fails',
+             {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r1', 'covered': ['x']}},
+             {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
+            ('an unreadable refusal is not credited even when the cases moved',
+             {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r2', 'unreadable': ['echo nope']}},
+             {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
         ]
         for name, now, was, want in cases:
             snapshot = lambda n=now: n
@@ -451,10 +586,11 @@ def self_test():
             print('  ' + p)
         return 1
     print('self-test: a refusal added without a case fails the check, the same refusal with a case passes, a '
-          'case added on its own passes, a file new to the record fails without a case and passes with one, a '
-          'case living in a workflow that exercises the script is counted and stops counting when it goes, '
-          'and a refresh moves exactly the entries that moved, printing which and why, and leaving the rest '
-          'alone')
+          'refusal answered by a case that moved is credited once and not twice, a refusal whose message cannot '
+          'be read is never credited, a case added on its own passes, a file new to the record fails without a '
+          'case and passes with one, a case living in a workflow that exercises the script is counted and stops '
+          'counting when it goes, and a refresh moves exactly the entries that moved, printing which and why, '
+          'and leaving the rest alone')
     return 0
 
 
