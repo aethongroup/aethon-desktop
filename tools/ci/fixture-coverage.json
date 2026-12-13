@@ -31,10 +31,13 @@
    "state": "cases"
   },
   "tools/android/apk-release-audit.sh": {
-   "cases": 4,
+   "cases": 8,
+   "covered": [],
    "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
+   "refusals": 13,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/android/eon-shade-proof.sh": {
    "cases": 5,
@@ -53,6 +56,15 @@
    "kind": "suite",
    "refusals": 4,
    "state": "cases"
+  },
+  "tools/brand/make-desktop-ico.py": {
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "dca4dc9be2861622",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/catalogue/check.mjs": {
    "cases": 3,
@@ -73,10 +85,13 @@
    "state": "cases"
   },
   "tools/ci/apk-install-evidence.py": {
-   "cases": 5,
+   "cases": 6,
+   "covered": [],
    "kind": "suite",
-   "refusals": 3,
-   "state": "cases"
+   "refusals": 6,
+   "region": "8943922b20ec8e8e",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/apk-permissions.py": {
    "cases": 1,
@@ -144,6 +159,15 @@
    "refusals": 3,
    "state": "not-a-suite"
   },
+  "tools/ci/generated-files.py": {
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 8,
+   "region": "bd7d326fdb546419",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/ci/install-apk.sh": {
    "cases": 5,
    "kind": "suite",
@@ -173,6 +197,15 @@
    "kind": "suite",
    "refusals": 12,
    "state": "cases"
+  },
+  "tools/ci/lint-commit-lands.py": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": "8acc353869cb4787",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-config-reads.py": {
    "cases": 5,
@@ -289,10 +322,15 @@
    "state": "cases"
   },
   "tools/ci/lint-red-says-why.py": {
-   "cases": 4,
+   "cases": 5,
+   "covered": [],
    "kind": "suite",
-   "refusals": 10,
-   "state": "cases"
+   "refusals": 14,
+   "region": "971d62dc245c7e89",
+   "state": "cases",
+   "unreadable": [
+    "console.log('FAIL: ...');"
+   ]
   },
   "tools/ci/lint-release-guard.py": {
    "cases": 5,
@@ -311,6 +349,15 @@
    "kind": "suite",
    "refusals": 7,
    "state": "cases"
+  },
+  "tools/ci/lint-step-token.py": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 3,
+   "region": "a9be30db886c6e2b",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-swallowed-failures.py": {
    "cases": 15,
@@ -354,6 +401,15 @@
    "refusals": 9,
    "state": "cases"
   },
+  "tools/ci/lint-workflow-permissions.py": {
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "4a702d2191a3eb4c",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/ci/lint-workflow-readers.py": {
    "cases": 8,
    "kind": "suite",
@@ -390,6 +446,15 @@
    "refusals": 10,
    "state": "cases"
   },
+  "tools/ci/site-deploy-promote-test.sh": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/ci/verdict-annotate.sh": {
    "cases": 7,
    "kind": "suite",
@@ -409,16 +474,28 @@
    "state": "cases"
   },
   "tools/desktop/assemble.mjs": {
-   "cases": 9,
+   "cases": 10,
+   "covered": [],
    "kind": "suite",
-   "refusals": 9,
-   "state": "cases"
+   "refusals": 11,
+   "region": "3b1af120b78fb651",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/desktop/splash-frames.mjs": {
    "cases": 4,
    "kind": "suite",
    "refusals": 12,
    "state": "cases"
+  },
+  "tools/device/alhayat_glass_run.sh": {
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/device/apk_smoke_run.sh": {
    "cases": 0,
@@ -553,10 +630,13 @@
    "state": "none"
   },
   "tools/i18n/gen-lang-names.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/i18n/names-intact.py": {
    "cases": 2,
@@ -589,10 +669,13 @@
    "state": "cases"
   },
   "tools/packs/packs.mjs": {
-   "cases": 2,
+   "cases": 3,
+   "covered": [],
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/ai-account-spend.mjs": {
    "cases": 0,
@@ -624,6 +707,15 @@
    "refusals": 3,
    "state": "none"
   },
+  "tools/release/apk-behind-fleet.sh": {
+   "cases": 10,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/apk-icon-pixels.py": {
    "cases": 0,
    "kind": "inline-checked",
@@ -631,10 +723,13 @@
    "state": "none"
   },
   "tools/release/apk-install-proof.sh": {
-   "cases": 7,
+   "cases": 14,
+   "covered": [],
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 15,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/apk-page-digest.sh": {
    "cases": 0,
@@ -648,11 +743,43 @@
    "refusals": 7,
    "state": "cases"
   },
-  "tools/release/ask-feed-rebuild.sh": {
-   "cases": 6,
+  "tools/release/apk-vs-site.py": {
+   "cases": 8,
+   "covered": [],
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 6,
+   "region": "631f8210d6bc36ba",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/ask-feed-rebuild.sh": {
+   "cases": 10,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 13,
+   "region": "d1946ce3e322315c",
+   "state": "cases",
+   "unreadable": [
+    "echo \"  ok $2\"; n=$((n+1)); else echo \"FAIL: $2 (got '$3')\"; fail=1; fi; }"
+   ]
+  },
+  "tools/release/ask-router-deploy.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "bd4cddf45122fbfa",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/assert-not-found-contract.mjs": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "c1e47d27875d07b9",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/assert-published.mjs": {
    "cases": 0,
@@ -727,10 +854,13 @@
    "state": "cases"
   },
   "tools/release/check-inline-csp.mjs": {
-   "cases": 2,
+   "cases": 3,
+   "covered": [],
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/check-package-matches-deployment.py": {
    "cases": 0,
@@ -774,6 +904,29 @@
    "refusals": 7,
    "state": "cases"
   },
+  "tools/release/console-page-digest.mjs": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 3,
+   "region": "dbb9bb13e5406d29",
+   "state": "cases",
+   "unreadable": [
+    "console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); };"
+   ]
+  },
+  "tools/release/console-record-drift.mjs": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "8ee1e86a69226ed3",
+   "state": "cases",
+   "unreadable": [
+    "console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${got.verdict}${ok ? '' : ' (wanted ' + want + ')'}`);",
+    "console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 1} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 1})`);"
+   ]
+  },
   "tools/release/cortex-open-proof.sh": {
    "cases": 27,
    "kind": "suite",
@@ -792,11 +945,27 @@
    "refusals": 10,
    "state": "cases"
   },
+  "tools/release/deploy-cortex.sh": {
+   "cases": 21,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 8,
+   "region": "3dad897a6a684e36",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL: $*\" ; exit 1; }",
+    "echo \"SELF-TEST FAIL: $name exited $rc, expected $want\"; printf '%s\\n' \"$out\" | tail -4; fails=$((fails + 1)); return",
+    "echo \"SELF-TEST FAIL: $fails of $cases case(s)\"; return 1; fi"
+   ]
+  },
   "tools/release/deploy-prism.sh": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 23,
-   "state": "none"
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 26,
+   "region": "05aef7aaed1e13aa",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/deploy-readback.sh": {
    "cases": 5,
@@ -817,16 +986,22 @@
    "state": "none"
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 66,
+   "cases": 75,
+   "covered": [],
    "kind": "suite",
-   "refusals": 24,
-   "state": "cases"
+   "refusals": 27,
+   "region": "5c26ed497b0fa412",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/dl-worker-drift.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 8,
-   "state": "none"
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 12,
+   "region": "592a18ef1f8d5e07",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/door-reconcile.mjs": {
    "cases": 1,
@@ -870,17 +1045,55 @@
    "refusals": 4,
    "state": "cases"
   },
+  "tools/release/feed-readback.mjs": {
+   "cases": 10,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/fetch_rules.py": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "77dfc8cb9cca0678",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/first-install-twenty.sh": {
    "cases": 4,
    "kind": "suite",
    "refusals": 4,
    "state": "cases"
   },
+  "tools/release/fleet-sweep.mjs": {
+   "cases": 4,
+   "covered": [
+    "COULD-NOT-RUN: the router"
+   ],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "0a3cae77e851e9b2",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/forge-desk-source-gate.mjs": {
    "cases": 2,
    "kind": "suite",
    "refusals": 5,
    "state": "cases"
+  },
+  "tools/release/gate-exit.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 8,
+   "region": "0f72c48b9998ed6d",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/gate/build-refapp.sh": {
    "cases": 0,
@@ -1086,11 +1299,42 @@
    "refusals": 10,
    "state": "cases"
   },
+  "tools/release/in-app-update-step.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "39bdd5e054ec3b86",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
+  },
   "tools/release/installer-sweep.sh": {
    "cases": 0,
    "kind": "inline-checked",
    "refusals": 10,
    "state": "none"
+  },
+  "tools/release/latest-version-window.mjs": {
+   "cases": 6,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 3,
+   "region": "cc4784902428c806",
+   "state": "cases",
+   "unreadable": [
+    "console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };"
+   ]
+  },
+  "tools/release/latest-version.sh": {
+   "cases": 8,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/launch_phases.py": {
    "cases": 4,
@@ -1116,6 +1360,15 @@
    "refusals": 5,
    "state": "cases"
   },
+  "tools/release/lucid-demote-guard-test.sh": {
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/lucid-stamp.mjs": {
    "cases": 0,
    "kind": "inline-checked",
@@ -1123,10 +1376,13 @@
    "state": "none"
   },
   "tools/release/lucid-web-version-guard.sh": {
-   "cases": 15,
+   "cases": 20,
+   "covered": [],
    "kind": "suite",
-   "refusals": 14,
-   "state": "cases"
+   "refusals": 20,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/mac-bundle-identity.sh": {
    "cases": 15,
@@ -1141,16 +1397,45 @@
    "state": "none"
   },
   "tools/release/mirror-live.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 5,
-   "state": "none"
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/mirror-version-redirects.mjs": {
-   "cases": 4,
+   "cases": 5,
+   "covered": [],
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "2ff9d672857c02a2",
+   "state": "cases",
+   "unreadable": [
+    "console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };"
+   ]
+  },
+  "tools/release/native-apps-row.sh": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": "eefb637a1cb19454",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/nsis-macro-check.mjs": {
+   "cases": 3,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 3,
+   "region": "cf7cb122779bebe7",
+   "state": "cases",
+   "unreadable": [
+    "console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${d ? '  :: ' + d : ''}`); if (!ok) bad++; };",
+    "console.log(bad ? `${bad} FAILED` : 'ALL PASSED');"
+   ]
   },
   "tools/release/nur-manifest-from-deploy.sh": {
    "cases": 1,
@@ -1178,9 +1463,12 @@
   },
   "tools/release/page-run-verdict.mjs": {
    "cases": 4,
+   "covered": [],
    "kind": "suite",
-   "refusals": 7,
-   "state": "cases"
+   "refusals": 5,
+   "region": "4ea7f965108a1178",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/pages-routes.sh": {
    "cases": 10,
@@ -1201,10 +1489,15 @@
    "state": "cases"
   },
   "tools/release/payload-identity.mjs": {
-   "cases": 2,
+   "cases": 3,
+   "covered": [],
    "kind": "suite",
    "refusals": 4,
-   "state": "cases"
+   "region": "c856cb9cd6b2ea4a",
+   "state": "cases",
+   "unreadable": [
+    "console.log((ok ? 'ok: ' : 'FAIL: ') + name + (ok ? '' : ` (wanted ${want}, got ${got}: ${r.bad.join('; ')})`));"
+   ]
   },
   "tools/release/payload-provenance.sh": {
    "cases": 27,
@@ -1237,10 +1530,13 @@
    "state": "none"
   },
   "tools/release/prism-packs-gate.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 10,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/provenance-step.sh": {
    "cases": 20,
@@ -1267,10 +1563,15 @@
    "state": "cases"
   },
   "tools/release/publish-release-asset.sh": {
-   "cases": 21,
+   "cases": 25,
+   "covered": [
+    "releases carry the tag"
+   ],
    "kind": "suite",
-   "refusals": 34,
-   "state": "cases"
+   "refusals": 37,
+   "region": "81bb0a499260c54f",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/publish-wait.sh": {
    "cases": 15,
@@ -1297,10 +1598,13 @@
    "state": "none"
   },
   "tools/release/release-exists.sh": {
-   "cases": 16,
+   "cases": 17,
+   "covered": [],
    "kind": "suite",
    "refusals": 8,
-   "state": "cases"
+   "region": "949ce63a12c7bd27",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/returning-user.mjs": {
    "cases": 1,
@@ -1333,17 +1637,24 @@
    "state": "cases"
   },
   "tools/release/stamp-id.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/tag-exact.sh": {
-   "cases": 7,
+   "cases": 9,
+   "covered": [
+    "already exists and names"
+   ],
    "kind": "suite",
-   "refusals": 11,
-   "region": "59ab602dd523bd50",
-   "state": "cases"
+   "refusals": 13,
+   "region": "0816359458f1abb5",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/tree-carries-its-id.mjs": {
    "cases": 0,
@@ -1364,10 +1675,15 @@
    "state": "none"
   },
   "tools/release/updater-host-check.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 11,
-   "state": "none"
+   "cases": 2,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": "a21241a620ef21d5",
+   "state": "cases",
+   "unreadable": [
+    "console.log((r.state === 'current' ? 'ok: ' : 'FAIL: ') + r.state + ' - ' + r.detail);"
+   ]
   },
   "tools/release/vendored-live-gate.sh": {
    "cases": 8,
@@ -1418,10 +1734,13 @@
    "state": "cases"
   },
   "tools/release/window-dots.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/window-title-rule.mjs": {
    "cases": 5,
