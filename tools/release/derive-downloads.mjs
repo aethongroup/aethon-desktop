@@ -2724,6 +2724,9 @@ if (availabilityGaps.length) {
 // cannot afford --check-links 96 times a day.
 const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
 const droppedFields = [];
+/* Notes carried forward unread, listed so the run log says which rows rest on an earlier measurement
+   rather than on this generation's. */
+const carriedNotes = [];
 // Held markers this generation dropped because the release contradicts them. Same idea as the fields above
 // whose absence is a state: listed here so the guard can tell a marker that stopped being true from one the
 // generator lost.
@@ -2731,6 +2734,11 @@ const droppedHeld = [];
 // Disagreement notes this generation dropped because the two layers now agree on the tag. Same idea as
 // droppedHeld: an absence that is a state, listed so the guard can tell it from a field the generator lost.
 const droppedResolved = [];
+/* Which /latest routes the edge actually answered for this generation. A route absent from this set was
+   not read - a 429 from a spent allowance, a timeout, a 5xx - and an absence of evidence is not evidence
+   that the two layers now agree. The guard below uses it to tell a note that was resolved from a note
+   that simply could not be re-measured. */
+const edgeAnsweredRoutes = new Set();
 if (previousFeed && previousFeed.products) {
   for (const [product, prevBody] of Object.entries(previousFeed.products)) {
     const nextBody = all[product];
@@ -2755,6 +2763,24 @@ if (previousFeed && previousFeed.products) {
         // note, and this guard stopped every downloads-page deploy in the org, twice in eight minutes.
         if (field === 'compare' && prevRow && nextRow && prevRow.version && nextRow.version
             && prevRow.version === nextRow.version) continue;
+        /* A disagreement note that vanished because the edge could not be READ is not a resolution. On
+           2026-12-13 the account's Workers allowance was spent, every edge read answered 429, and the four
+           FORGE notes disappeared from the generation - which the guard correctly refused, and which then
+           held the whole site's deploy for the rest of the day. The note is carried instead, marked in the
+           feed itself so a person reading the row can see it is an earlier measurement and when it was
+           taken. The moment the edge answers for that route again this branch cannot fire: the route is in
+           edgeAnsweredRoutes, so the note is re-measured or dropped as resolved. */
+        if (field === 'disagreement' && prevRow && prevRow.disagreement && nextRow
+            && !edgeAnsweredRoutes.has(`/latest/${product}/${os}`)) {
+          nextRow.disagreement = {
+            ...prevRow.disagreement,
+            carried_forward: true,
+            carried_at: generated,
+            carried_reason: `The edge did not answer for /latest/${product}/${os} this generation, so this note is the last measurement taken rather than a fresh one. Nothing here says the two layers agree now.`,
+          };
+          carriedNotes.push(`${product}/${os}`);
+          continue;
+        }
         // `assetChanged` is a note about the move between two feeds, not a fact about the row. It is
         // written only by the generation that first saw different bytes under the same tag, against a
         // previous row with a different sha256; the next generation compares against a row whose sha256
@@ -2863,6 +2889,13 @@ if (droppedHeld.length) {
 if (droppedResolved.length) {
   console.log(`disagreement notes dropped because the router now names the row's own tag: ${droppedResolved.length}`);
   for (const d of droppedResolved) console.log('  ' + d);
+}
+if (carriedNotes.length) {
+  /* Said out loud, in the run log, because a note resting on an earlier measurement is a fact a reader of
+     the feed is entitled to see: the row carries carried_forward and carried_at for that, and this is the
+     same fact in the place whoever runs the deploy is looking. */
+  console.log(`disagreement notes carried forward because the edge did not answer this generation: ${carriedNotes.length}`);
+  for (const d of carriedNotes) console.log('  ' + d);
 }
 
 // Written here rather than inside the loop above, so no feed row reaches the output directory
@@ -3639,6 +3672,8 @@ if (ASSETS_OUT) {
     rowFor,
     retryMs: Number(process.env.FEED_ROUTE_RETRY_MS !== undefined ? process.env.FEED_ROUTE_RETRY_MS : 20000) || 0
   });
+  for (const r of edge.rules || []) edgeAnsweredRoutes.add(String(r).split(' ')[0]);
+  for (const d of edge.disagreements || []) edgeAnsweredRoutes.add(d.route);
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
   /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
