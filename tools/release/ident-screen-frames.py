@@ -332,6 +332,27 @@ def set_language(current_label, wanted_labels, outdir, why):
                 found = h[0]
                 break
     if not found:
+        # The list opens scrolled to the language the app is in, and it is ordered by language name, so an
+        # entry that sorts above the current one starts off the top of it - العربية sits above English.
+        # Measured on run 49142805972: the popup carried English, eesti, eo, espanol ... gujarati and no
+        # Arabic at all, which is the list scrolled to its selected entry, not a list without Arabic.
+        # So the list itself is scrolled, down first and then up, before the entry is called absent.
+        for direction in (0.40, 0.62), (0.62, 0.40):
+            for _ in range(10):
+                sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * direction[0]),
+                                                              W // 2, int(H * direction[1])))
+                time.sleep(0.7)
+                xml = dump()
+                for label in wanted_labels:
+                    h = hits(xml, label)
+                    if h:
+                        found = h[0]
+                        break
+                if found:
+                    break
+            if found:
+                break
+    if not found:
         seen = ", ".join(sorted(set(labels(xml)))[:24]) if xml else "(the screen could not be read at all)"
         try:
             sh("adb exec-out screencap -p > %s/language-not-opened.png" % outdir, check=False)
