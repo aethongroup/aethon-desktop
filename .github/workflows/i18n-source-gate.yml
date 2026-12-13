@@ -31,6 +31,9 @@ on:
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
       - 'tools/release/i18n-script-gate.mjs'
+      - 'tools/translation-worker/worker.js'
+      - 'tools/translation-worker/test-invariant-names.mjs'
+      - 'tools/release/i18n-invariant-tokens.json'
       - '.github/workflows/i18n-source-gate.yml'
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
@@ -97,6 +100,32 @@ jobs:
         # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
         # arrive at the runner as a green step.
         run: node tools/release/i18n-script-gate.mjs --gate
+      - name: The translation worker's prompt names the same invariant products as the repo
+        # A Worker cannot read tools/release/i18n-invariant-tokens.json at runtime, so its prompt carries a copy.
+        # On 2026-12-11 that copy was an older, shorter list with no "Code Canvas", and 205 values in 71 packs
+        # came back with a translated product name: the prompt was asked to protect a name it had never been
+        # given. Two lists that are supposed to be one are a defect waiting for a fill.
+        run: node tools/translation-worker/test-invariant-names.mjs
+      - name: That comparison still catches a missing name
+        # --fault drops a name and exits 1 when the comparison catches it, and exits 1 with a different
+        # sentence when it does not. So the step asserts the exit code rather than reading the output: a
+        # comparison that cannot fail is the defect this whole workflow exists to catch.
+        shell: bash
+        run: |
+          set +e
+          node tools/translation-worker/test-invariant-names.mjs --fault > /tmp/invariant-fault.txt 2>&1
+          RC=$?
+          set -e
+          cat /tmp/invariant-fault.txt
+          if [ "$RC" != "1" ]; then
+            echo "FAIL: the invariant-name comparison did not catch a planted missing name (exit $RC), so its pass means nothing"
+            exit 1
+          fi
+          echo "the comparison still catches a planted missing name"
+          if grep -q 'so it proves nothing' /tmp/invariant-fault.txt; then
+            echo "FAIL: --fault removed a name and the comparison still passed"
+            exit 1
+          fi
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
