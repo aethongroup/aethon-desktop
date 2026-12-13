@@ -58,6 +58,13 @@ const BACKGROUND = CONFIG.background || '#05070f';
 // is then served from a privileged custom scheme instead. Empty, which is the default and every product
 // today, keeps loadFile and nothing about those packages changes.
 const SCHEME = String(CONFIG.serveScheme || '').trim().replace(/:$/, '');
+// A product that runs its own engine on this machine - FERRY does, because a computer on the hotspot is one
+// of the devices it moves files between - names it in app-config.json and ships it as extraResources. The
+// shell starts it in the main process and loads the page from the engine's own origin, which is the origin
+// the page was written for. Empty, which is every product that does not name one, and this file behaves
+// exactly as it did before: no require, no port, no different load path.
+const ENGINE = CONFIG.engine && CONFIG.engine.entry ? CONFIG.engine : null;
+let ENGINE_PORT = 0;
 const RENDERER = path.join(__dirname, 'renderer');
 if (SCHEME) {
   // registerSchemesAsPrivileged must run before the app is ready, which is why it is here and not
@@ -245,7 +252,12 @@ function create() {
       sandbox: false
     }
   });
-  if (SCHEME) {
+  if (ENGINE && ENGINE_PORT) {
+    // The page's own origin. FERRY's page fetches its engine's API; on file:// those calls have nowhere to go,
+    // which is what threw at ferry.js:1312 and 1322 in 0.1.6. Nothing in the page is patched: it is given the
+    // origin it was written for.
+    win.loadURL('http://127.0.0.1:' + ENGINE_PORT + '/');
+  } else if (SCHEME) {
     if (!global.__aethonSchemeInstalled) { global.__aethonSchemeInstalled = true; installScheme(); }
     win.loadURL(SCHEME + '://bundle/index.html');
   } else {
@@ -547,13 +559,45 @@ if (!lock) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => {
+  // Start the product's engine, when it named one, and hand back the port it listens on. Required in this
+  // process rather than spawned: it is a node server, this is a node process, and a second process would need
+  // a binary the package does not ship. The port is read from the server object the engine exports, not
+  // assumed.
+  async function startEngine() {
+    if (!ENGINE) return 0;
+    const dir = path.join(process.resourcesPath, ENGINE.dir || 'engine');
+    const entry = path.join(dir, ENGINE.entry);
+    if (ENGINE.dataEnv && ENGINE.dataEnv.name) {
+      // A packaged app's resources directory is read-only on macOS, so an engine that keeps its data beside
+      // itself breaks there and only there. The writable directory is the product's to name, not ours.
+      const target = path.join(app.getPath('userData'), ENGINE.dataEnv.subdir || 'data');
+      try { fs.mkdirSync(target, { recursive: true }); } catch (e) {}
+      if (!process.env[ENGINE.dataEnv.name]) process.env[ENGINE.dataEnv.name] = target;
+    }
+    if (!fs.existsSync(entry)) {
+      console.error('engine: ' + entry + ' is not in the package, so no engine was started and the page has no origin');
+      return 0;
+    }
+    let mod = null;
+    try { mod = require(entry); } catch (e) { console.error('engine: ' + entry + ' threw on load: ' + e.message); return 0; }
+    const srv = mod && (mod.server || mod.default || mod);
+    for (let i = 0; i < 150; i++) {
+      const a = srv && typeof srv.address === 'function' ? srv.address() : null;
+      if (a && a.port) { console.log('engine: listening on ' + a.port); return a.port; }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    console.error('engine: ' + entry + ' loaded but never reported a listening port');
+    return 0;
+  }
+
+  app.whenReady().then(async () => {
     /* The startup line. Every product must be able to say what it is, in a file, from the moment it runs -
        a build that cannot say its own version is a build nobody can prove updated, and proving an update
        then comes down to reading exit codes and guessing. One line, one path (the resolver knows the
        directory), three facts: what it is, which build, on what. Required of every cut. */
     ulog('start ' + PRODUCT + ' ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || (CONFIG && CONFIG.build) || 'unlabelled') + ' on ' + process.platform + '-' + process.arch + ' (electron ' + (process.versions.electron || '?') + ')');
     menu();
+    ENGINE_PORT = await startEngine();
     create();
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.
     setTimeout(() => { checkForUpdate({ quiet: true }).catch((e) => console.log('[update] ' + e.message)); }, 12000);
