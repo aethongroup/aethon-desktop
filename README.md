@@ -1,6 +1,17 @@
 # aethon-desktop
 Desktop apps for Sentrix and AETHON (Windows, macOS, Linux). Unsigned builds.
 
+## Before you change anything
+
+    bash tools/ci/setup-clone.sh
+
+Once per clone. It installs the two hooks this repository relies on: the **pre-commit** hook re-stamps a
+web tree in the commit that moves its bytes, and the **pre-push** hook runs the cheap consistency gates.
+Without them the same checks still run, but on the push - so the red lands on main where another lane has
+to read it. It also says whether this clone can run hooks at all: a sandbox that runs git with
+`core.hooksPath=/dev/null` gets exit 3 and the two commands to run by hand instead. `--check` reports
+without changing anything.
+
 **Reading a release?** Use the generated document (`https://datum-dl.pages.dev/versions.json`, whose own
 `staleAfter` is the deadline) or the route's answer (`/version/<product>/<os>`). If you genuinely have to
 call the releases API, go through `tools/release/gh-budget.mjs`: a release read outside it is a bug,
