@@ -98,6 +98,13 @@ echo "--- 3. download this surah through the app's own card, then play it with n
 # against the device's own screen. On 2026-12-13 this row read the rect at CSS (272,360) and tapped
 # (686,344): CSS numbers handed to `input tap`, which is what a device-pixel coordinate looks like when
 # nothing converted it. The button was where it had always been, and the row blamed the app.
+#
+# Read the ratio as viewport-to-screen, not as a density. This page is 390 CSS wide on a 1080-wide screen,
+# so the tap for a CSS (272,360) centre is (753,997) - about 2.77x, which is not a devicePixelRatio any
+# phone reports. On a WebView that fills the screen the two agree, and the printed line says both so the
+# number can be checked rather than trusted: css=272,360 scale=2.7692 (device 1080px / viewport 390css,
+# dpr 2.769). When they do not agree the measured ratio wins and the line says so, because a WebView can
+# be inset inside the screen it is drawn on and dpr alone would then be the guess.
 CTRL=$(pageprobe press-download) || CTRL="COULD-NOT-ASK"
 printf '%s' "$CTRL" > "$OUT/download-control.json"
 echo "  download control: $CTRL"
