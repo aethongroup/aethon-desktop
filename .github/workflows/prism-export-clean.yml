@@ -42,7 +42,13 @@ jobs:
         run: |
           set -e
           command -v google-chrome >/dev/null || { echo "FAIL: no google-chrome on this runner, so nothing can be driven and nothing measured"; exit 3; }
-          command -v ffmpeg >/dev/null || { echo "FAIL: no ffmpeg on this runner, so an exported file cannot be decoded"; exit 3; }
+          # Measured 2026-12-13: this image has no ffmpeg on PATH, and the first run of this workflow stopped
+          # here with exit 3 rather than pretending to decode a file it could not read. Install it, and keep
+          # the refusal for the case where the install fails - a missing decoder is nothing measured.
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          fi
+          command -v ffmpeg >/dev/null || { echo "FAIL: no ffmpeg on this runner and it could not be installed, so an exported file cannot be decoded"; exit 3; }
           google-chrome --version
           ffmpeg -version | head -1
 
