@@ -324,6 +324,7 @@ jobs:
             # is held by the feed instead: it keeps serving the previous APK until the new release exists, so
             # nobody is promised a build they cannot download. Do not restore this ordering.
             echo "the chain is deploy, then payload, then APK: this deploy is the first step, not the last"
+          fi
 
       - name: version.json names the commit this deploy ships
         # The scope job decides whether a push deploys by comparing the commit the live site says it
