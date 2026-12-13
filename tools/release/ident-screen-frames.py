@@ -91,6 +91,23 @@ def labels(xml):
     return out
 
 
+def nearest_text(xml, point):
+    """What the screen says at the place a control was expected.
+
+    A failure that names only what was on the screen still leaves the reader guessing what the control
+    they wanted is called now. This names the thing at that place, which is one line and ends it.
+    """
+    best = None
+    for d in nodes(xml):
+        t = (d.get("text") or "").strip()
+        if not t:
+            continue
+        dist = (d["cx"] - point[0]) ** 2 + (d["cy"] - point[1]) ** 2
+        if best is None or dist < best[0]:
+            best = (dist, t)
+    return best[1] if best else None
+
+
 def screen_size():
     out = sh("adb shell wm size")
     m = re.search(r"(\d+)x(\d+)", out)
@@ -184,7 +201,9 @@ def nav(name, outdir):
     tabs = ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit", "Data",
             "Settings", "Sync", "Backup"]
     if name not in tabs:
-        fail("no nav button called %r and it has no known position" % name, outdir)
+        where = nearest_text(xml, (W // 2, int(H * 0.10)))
+        fail("no nav button called %r and it has no known position. What the nav area reads now: %r"
+             % (name, where), outdir)
     USED[name] = "geometry"
     tap(int(W * (tabs.index(name) + 0.5) / 10), int(H * 0.085))
     return dump()
@@ -308,6 +327,33 @@ def catalog_templates(apk):
     return names, "read by pattern, not by running the file"
 
 
+def read_i18n(apk, code):
+    """The words this package uses in one language, read out of its own assets/i18n.js.
+
+    The Arabic pass navigated by English names and photographed whatever was left on the screen: nine
+    frames of one screen, because a tab called "Workflows" does not exist in an Arabic page. The
+    translations ship inside the APK, so the package is asked what it calls its own tabs.
+    """
+    import json as _json
+    import zipfile
+    try:
+        with zipfile.ZipFile(apk) as z:
+            src = z.read("assets/i18n.js").decode("utf-8", "replace")
+    except Exception as e:
+        return None, "assets/i18n.js could not be read out of the APK: %s" % e
+    i = src.find("DICT")
+    if i < 0:
+        return None, "assets/i18n.js carries no DICT"
+    j = src.find("{", i)
+    try:
+        d, _ = _json.JSONDecoder().raw_decode(src, j)
+    except Exception as e:
+        return None, "the DICT in assets/i18n.js could not be parsed: %s" % e
+    if code not in d:
+        return None, "the DICT carries no %r (it carries %d languages)" % (code, len(d))
+    return d[code], ""
+
+
 def pick_template(names, needle, outdir):
     """The package's own name for the template this run means, or a failure that names the library."""
     for n in names:
@@ -316,7 +362,7 @@ def pick_template(names, needle, outdir):
     fail("this package's template library carries nothing matching %r, so no template was added. "
          "The library it does carry: %s" % (needle, ", ".join(sorted(names)[:14])), outdir)
 
-def set_language(current_label, wanted_labels, outdir, why):
+def set_language(current_label, wanted_labels, outdir, why, anchor=None):
     """Pick a language in the app's own control on Settings, the way a person does.
 
     The app reads localStorage 'sx-app-lang' at boot and offers the choice in Settings, so this taps the
@@ -331,10 +377,19 @@ def set_language(current_label, wanted_labels, outdir, why):
                          "dump the window - so the language control was never looked for. That is this "
                          "harness, not the app.\n")
         raise SystemExit(3)
-    opts = hits(xml, current_label)
-    if not opts:
-        fail("no control on Settings carries %r, so the language could not be changed" % current_label, outdir)
-    target = sorted(opts, key=lambda p: -p[1])[0]
+    if anchor:
+        # The same control, at the same place. Once the app is in another language the control carries
+        # another word, and matching on the word is what broke the return trip on run 49143375277:
+        # "no control on Settings carries 'العربية'" on a screen where that control was sitting in front
+        # of the camera. A control is identified by what it is, not by the word on it.
+        target = anchor
+    else:
+        opts = hits(xml, current_label)
+        if not opts:
+            where = nearest_text(xml, (W // 2, int(H * 0.55)))
+            fail("no control on Settings carries %r, so the language could not be changed. The control "
+                 "nearest where the language card sits reads %r" % (current_label, where), outdir)
+        target = sorted(opts, key=lambda p: -p[1])[0]
     tap(*target, settle=1.5)
     xml = dump()
     found = None
@@ -396,7 +451,7 @@ def set_language(current_label, wanted_labels, outdir, why):
         fail("the app was asked for English through its own control and %d Arabic label(s) are still on the "
              "screen, so the language did not change back" % arabic, outdir)
     print("language now %s (%d Arabic label(s) on the screen)" % (why, arabic))
-    return xml
+    return target
 
 def main():
     global W, H
@@ -442,12 +497,18 @@ def main():
     #     from the page, then switched back so the driving below still matches its English labels.
     at_rest_ar = os.path.join(outdir, "at-rest-ar")
     os.makedirs(at_rest_ar, exist_ok=True)
-    set_language("English", ["العربية", "Arabic"], at_rest_ar, "ar")
+    arabic, why_ar = read_i18n(apk, "ar")
+    if not arabic:
+        sys.stderr.write("COULD NOT MEASURE: the Arabic labels this package uses could not be read (%s), so "
+                         "the Arabic screens were not photographed. That is this harness, not the app.\n"
+                         % why_ar)
+        raise SystemExit(3)
+    lang_anchor = set_language("English", ["العربية", "Arabic"], at_rest_ar, "ar")
     for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
                  "Data", "Settings"]:
-        nav(name, at_rest_ar)
+        nav(arabic.get(name, name), at_rest_ar)
         capture(at_rest_ar, name)
-    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en")
+    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en", anchor=lang_anchor)
 
     # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
     #    approval template is run, taken to a decision, and run again so that a decision is really
