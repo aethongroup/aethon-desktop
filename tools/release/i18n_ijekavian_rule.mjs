@@ -53,6 +53,8 @@ const EKAVIAN = [
   /* The same alternation in verbs the interface uses constantly: promeni/promijeni, pomeri/pomjeri. */
   'promeni', 'promenite', 'promenimo', 'promenio', 'promenila', 'promenili', 'promena', 'promene', 'promenu', 'promenom',
   'pomeri', 'pomerite', 'pomerimo', 'pomerio', 'pomerila', 'pomeranje', 'pomeranja', 'pomeranjem',
+  /* "levo" turned up inside one of this rule's own example strings while the list did not carry it. */
+  'levo', 'leva', 'levi', 'levom', 'levim', 'nalevo', 'ulevo',
 ];
 /* Words that are the same in both variants and must never be flagged, kept as a fixture so a later loosening of
    the matching (a stem rule, a prefix rule) fails a test rather than flagging correct Croatian. */
@@ -149,6 +151,12 @@ const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i
 const maxReport = Number(opt('max-report', 40));
 const asJson = argv.includes('--json');
 
+/* A pack outside the four surfaces - another repository's shipped file - can be judged with --extra, and a run
+   that reads nothing refuses rather than reporting zero. The rule printed "0 findings" against aethongroup/forge
+   on 2026-12-13 because none of its hard-coded surfaces exist in that repo, which is the same "clean because it
+   measured nothing" failure this lane keeps finding. */
+const EXTRA = [];
+for (let i = 0; i < argv.length; i++) if (argv[i] === '--extra' && argv[i + 1]) EXTRA.push(argv[i + 1]);
 const findings = [];
 const perSurface = {};
 let judged = 0, valuesRead = 0, srEkavian = 0;
@@ -170,6 +178,21 @@ for (const s of SURFACES) {
     }
   }
 }
+for (const file of EXTRA) {
+  const ext = file.endsWith('.json') ? '.json' : '.js';
+  const entries = entriesOf(file, ext);
+  if (!entries) { console.error('FAIL [ijekavian rule]: ' + file + ' does not parse'); process.exit(3); }
+  const lang = /(?:^|[\/.-])(hr|bs)(?:[.-]|$)/.exec(file) ? /(?:^|[\/.-])(hr|bs)(?:[.-]|$)/.exec(file)[1] : null;
+  perSurface['extra ' + file] = { locales: 1, values: 0, flagged: 0 };
+  for (const [key, value] of entries) {
+    valuesRead++; perSurface['extra ' + file].values++;
+    const hit = (value.match(wordRe) || []).filter((w) => ekSet.has(w.toLowerCase()));
+    if (!hit.length) continue;
+    if (!lang || MUST.has(lang)) { findings.push({ surface: 'extra', locale: file, key, value, words: hit }); perSurface['extra ' + file].flagged++; }
+    else srEkavian++;
+  }
+}
+if (!valuesRead) { console.error('COULD-NOT-RUN: no pack was read, so a zero here would mean nothing'); process.exit(3); }
 const byLocale = {};
 for (const f of findings) byLocale[f.surface + ' ' + f.locale] = (byLocale[f.surface + ' ' + f.locale] || 0) + 1;
 if (asJson) console.log(JSON.stringify({ judged, valuesRead, findings: findings.length, byLocale, srEkavianFormsCounted: srEkavian, perSurface, list: findings }, null, 2));
