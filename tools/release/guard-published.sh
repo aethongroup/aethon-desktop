@@ -22,6 +22,62 @@ LABEL=${2:-artifact}
 # cannot be unpacked into a comparable tree - its app lives in an NSIS blob ($R0) that 7z's NSIS handler
 # extracts only partially - so the question publish time can actually answer is "are these the bytes the
 # build produced". The package's contents are proven by the build job, which installs it.
+# --- the decisions, as values, so a case can fire them -------------------------------------------
+# Each of these was an inline case statement, which meant the refusal could only be reached by making the
+# network answer a particular way. They are named functions now, and --self-test plants the input that
+# must trip each one.
+http_verdict() { # code -> download | could-not-run | red
+  case "$1" in
+    2*) echo download ;;
+    429|5*|000) echo could-not-run ;;
+    *) echo red ;;
+  esac
+}
+bytes_verdict() { # wanted-digest got-digest -> pass | fail
+  if [ "$1" = "$2" ]; then echo pass; else echo fail; fi
+}
+asar_verdict() { # log-file -> could-not-run | fail
+  if grep -qiE '429|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|network|registry' "$1"; then
+    echo could-not-run
+  else
+    echo fail
+  fi
+}
+unpack_kind() { # file name -> appimage | exe | deb | unknown
+  case "$1" in
+    *.AppImage) echo appimage ;;
+    *.exe) echo exe ;;
+    *.deb) echo deb ;;
+    *) echo unknown ;;
+  esac
+}
+if [ "${1:-}" = "--self-test" ]; then
+  failed=0
+  st_case() { # name expected actual
+    if [ "$2" = "$3" ]; then echo "  ok $1"; else echo "FAIL $1 -> $3, wanted $2"; failed=$((failed+1)); fi
+  }
+  st_case "a 200 is a download" download "$(http_verdict 200)"
+  st_case "a 3xx that survived curl -L is a red, not a download: the file is not where the record says" red "$(http_verdict 302)"
+  st_case "a 429 is COULD-NOT-RUN, not a verdict about the artifact" could-not-run "$(http_verdict 429)"
+  st_case "a 503 is COULD-NOT-RUN" could-not-run "$(http_verdict 503)"
+  st_case "no connection is COULD-NOT-RUN" could-not-run "$(http_verdict 000)"
+  st_case "a 404 is a red: the asset is not where the record says" red "$(http_verdict 404)"
+  st_case "identical bytes pass" pass "$(bytes_verdict aaa aaa)"  # noqa: case
+  st_case "different bytes fail" fail "$(bytes_verdict aaa bbb)"
+  TMPLOG=$(mktemp); printf 'npm ERR! 429 Too Many Requests\n' > "$TMPLOG"
+  st_case "a registry 429 is COULD-NOT-RUN, not an unreadable package" could-not-run "$(asar_verdict "$TMPLOG")"
+  printf 'Error: Cannot find module electron\n' > "$TMPLOG"
+  st_case "an extractor that ran and failed is a red" fail "$(asar_verdict "$TMPLOG")"
+  rm -f "$TMPLOG"
+  st_case "an AppImage is unpacked by running it" appimage "$(unpack_kind X.AppImage)"
+  st_case "an .exe is compared by bytes" exe "$(unpack_kind X.exe)"
+  st_case "a .deb is unpacked with ar" deb "$(unpack_kind X.deb)"
+  st_case "an unknown format is a refusal naming the name" unknown "$(unpack_kind X.zip)"
+  if [ "$failed" -gt 0 ]; then echo "self-test FAILED: $failed case(s)"; exit 1; fi
+  echo "self-test: every verdict fired - 200 is a download and a surviving 3xx is not, 429/503/000 could-not-run, 404 red, identical and different bytes, a registry 429 versus a real extractor failure, and the four unpack shapes"
+  exit 0
+fi
+
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=${W:-/tmp/guardpub/$LABEL}
 rm -rf "$W" && mkdir -p "$W/dl"
@@ -40,9 +96,9 @@ echo "== $LABEL: $NAME"
 # connection is COULD-NOT-RUN (exit 3) with the reason, and any other status is the host saying the asset
 # is not published where the record says it is, which is a real red.
 code=$(curl -sSL --retry 4 --retry-all-errors --retry-delay 5 -o "$W/dl/$NAME" -w '%{http_code}' "$URL") || code=000
-case "$code" in
-  2*) ;;
-  429|5*|000)
+case "$(http_verdict "$code")" in
+  download) ;;
+  could-not-run)
     echo "COULD-NOT-RUN: could not fetch $URL - the host answered $code after four retries."
     echo "  That is the network or the origin, not a verdict about $LABEL."
     exit 3 ;;
