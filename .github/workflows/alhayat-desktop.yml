@@ -75,7 +75,9 @@ jobs:
     # The linux asset is the one read because all three legs assemble from the same fetched page, so the
     # payload question has one answer per release, not three.
     needs: release
-    if: inputs.platforms == 'all' || inputs.platforms == 'linux'
+    # No platform condition: this caller declares no `platforms` input, so a condition on one would read
+    # an undefined property and this job would be skipped in every run - a check wired to nothing, which
+    # is the failure it exists to catch. The linux leg always runs for this product.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
