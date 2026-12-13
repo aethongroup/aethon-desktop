@@ -16,12 +16,18 @@ Measured on `datum-dl.pages.dev` at 04:08Z on 13 December, with the feed at gene
   is deliberately not used on a version row, because a stale row reads as "no update available". The
   comment and the rule disagree, and the rule is what ships.
 
-**Open, routed, not accepted.** `tools/release/derive-downloads.mjs` is the derive lane's file and the
-hygiene lane does not edit it. Main routed this to that lane's owner on 13 December 2026 at 04:12Z with the
-measurements below; the owner's name goes here when main has it. Until the rule changes, a client asking
-for the `.json` form can be told it is up to date for a day after a release lands - the same shape as
-Al-Hayat's pointer saying 16 while 2.7.4 was published, with a longer fuse, and worse than a plain stale
-cache because stale-while-revalidate answers the client while the refresh happens out of sight.
+**Open, routed, not accepted.** The owner is the site lane (agent-01M8C8YCMMQVS87D72D79BXS6G, "AETHON site
+continue"): it owns `tools/release/derive-downloads.mjs`, it made the alias rule a note rather than a
+failure, it added the shrink guard, and it regenerates the page. Main routed this to it on 13 December 2026
+at 04:12Z with the measurements below. The hygiene lane does not edit that file. Until the rule changes, a
+client asking for the `.json` form can be told it is up to date for a day after a release lands - the same
+shape as Al-Hayat's pointer saying 16 while 2.7.4 was published, with a longer fuse, and worse than a plain
+stale cache because stale-while-revalidate answers the client while the refresh happens out of sight.
+
+**Do not verify this a minute after the merge.** The `_headers` are generated, so the rule only reaches the
+site on the next generation of the feed. Until that generation lands the `.json` form keeps answering from
+a copy up to a day old, and a measurement taken in between finds the old header and looks like a fix that
+did not work. Verify against the generation stamp on the deployment address, not against the clock.
 
 What the fix has to satisfy, so it cannot be closed with a shorter number and no fixture:
 
