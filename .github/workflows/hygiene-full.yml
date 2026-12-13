@@ -67,12 +67,10 @@ jobs:
     # concurrency - the first version of this file had the call and the run failed at startup, before any job
     # started, which is the one failure that looks like nothing happened. This is where the guarantee belongs
     # now: the call is one job, and nothing that runs on a push can enter this group.
-    concurrency:
-      group: workflow-hygiene-sweep-${{ github.ref }}
-      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
+      issues: write
     uses: ./.github/workflows/workflow-hygiene.yml
 
   record:
