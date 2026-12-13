@@ -39,7 +39,12 @@ case "$NAME" in
     RES="$W/squashfs-root/resources"
     ;;
   *.exe)
-    7z x -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
+    # -tNsis is not optional on Linux. p7zip 16.02 given a bare `7z x` reads an NSIS installer as
+    # `Type = PE` and extracts NOTHING, exit 0 - so the guard found no resources directory in a package
+    # that was byte-identical to the one the build had just passed (sha256 98cf3018... on run 49089482890,
+    # measured 2026-12-13). With `-tNsis` the same file extracts $PLUGINSDIR, $R0 and resources. Windows
+    # 7-Zip detects NSIS by itself, which is why the build-time guard passed the identical bytes.
+    7z x -tNsis -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
     # `|| true` on the three find-driven lookups here: find exits 1 when the path it was given is gone,
     # and under set -e with pipefail that killed the unpack before the test below could say the archive
     # carried no resources directory.
