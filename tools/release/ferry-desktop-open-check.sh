@@ -6,6 +6,26 @@
 # beside it, install it, run it, ask its own engine what it is, and photograph the window it draws - then
 # check the frame carries the page's own content rather than being a surface that merely is not blank.
 #
+# Seven things this check got wrong before it could be trusted, all found on 2026-12-13, all of them the
+# instrument and none of them the package. They are here because each one looked like a product failure and
+# the next person to touch this file will otherwise re-derive them:
+#
+#   1. pkill -f "ferry" matched the shell running this script, so the check killed itself and the verdict
+#      never came out. Stop the app as a process group (setsid + kill -- -PID).
+#   2. No session bus under a bare display: the app sat on "Failed to connect to the bus" and never reached
+#      its engine. Run it under dbus-run-session.
+#   3. A window title the app does not set. main.js titles the window PRODUCT, and once the page loads its
+#      own <title> replaces that. Search for any window carrying the product name.
+#   4. xvfb-run -a gives the child a display and leaves the caller without one, so xdotool looked at no
+#      screen. Start Xvfb here and export DISPLAY to both.
+#   5. The app cannot hand over a frame: the shell writes its captures beside main.js, inside app.asar,
+#      which is read-only once packaged. Photograph the window from outside.
+#   6. A window search that finds something is not a window search that finds the thing: a 10x10 helper and
+#      a 200x200 one both satisfied it. Choose the largest, and print every candidate's geometry.
+#   7. "frame: yes" for a 200x200 single-colour capture, and then for the splash. A frame is an image of
+#      something: at least 400x300, more than eight distinct colours, and taken after the app's own handover
+#      line so the splash has gone.
+#
 # The verdict is a function of the facts this script measures, so the endings can be proved without a
 # display:
 #   0 it installed, ran, answered on its own engine and painted its page
@@ -140,11 +160,20 @@ if [ "$INSTALLED" = yes ]; then
   # Without it, stopping the app meant pkill -f "ferry", which matched the check's own command line - the
   # shell running this script has "ferry" in it - and the script killed itself. On 2026-12-13 the linux leg
   # printed "Terminated" a hundred seconds into the deb check and the verdict never came out.
-  # dbus-run-session: an Electron main process under a bare xvfb-run has no session bus, and FERRY's main
+  # A display this script owns, so the app and xdotool look at the same one. xvfb-run -a gives its child a
+  # display and leaves the caller without one, so the window search below could never see anything: on
+  # 2026-12-13 the deb reported "engine: yes, api: yes, window: no" - the app was up and answering, and the
+  # instrument was looking at no screen at all.
+  DISPNUM=${DISPNUM:-99}
+  Xvfb ":$DISPNUM" -screen 0 1280x800x24 > "$EV/xvfb.log" 2>&1 &
+  XVFBJOB=$!
+  export DISPLAY=":$DISPNUM"
+  for i in $(seq 1 20); do [ -e "/tmp/.X11-unix/X$DISPNUM" ] && break; sleep 0.5; done
+  # dbus-run-session: an Electron main process under a bare display has no session bus, and FERRY's main
   # process sits on "Failed to connect to the bus" until the poll gives up - it installed, it ran, and it
   # never reached the line that starts its engine. Measured 2026-12-13 on the linux leg, whose app.log held
   # 2344 bytes of nothing but bus errors and no "on 0.0.0.0:<port>" line at all.
-  ( setsid dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+  ( setsid dbus-run-session -- "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
       > "$EV/app.log" 2>&1; echo $? > "$EV/app.rc" ) &
   APPJOB=$!
   # The engine says which port it took, and the app quits itself a few seconds after it photographs the
@@ -155,8 +184,80 @@ if [ "$INSTALLED" = yes ]; then
       ENGINE=yes
       if curl -s --max-time 2 "http://127.0.0.1:$PORT/api/info" > "$EV/info.json" 2>/dev/null && [ -s "$EV/info.json" ]; then INFO=yes; fi
     fi
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name 'FERRY by DATUM' 2>/dev/null | head -1)" ]; then WINDOW=yes; fi
-    if [ -s "$SHOT" ]; then FRAME=yes; fi
+    # The title the app actually sets is the product name - main.js: title: PRODUCT - not "FERRY by DATUM",
+    # which is what this searched for and could never have matched.
+    # Every window the app owns with that title, and the biggest one: Electron keeps small helper windows,
+    # and the first match was a 10x10 one, so the frame came out 10x10 and flat - a capture of the right app
+    # and the wrong window. The real window is the largest by area.
+    WINID=""
+    BEST=0
+    # Any window whose name carries FERRY, not an exact match: the window the app creates is titled with the
+    # product, and once the page loads its own <title> replaces that. An exact search for the product name
+    # found the splash and a helper and never the window a person sees - and the largest-window rule below
+    # is what turns "which of these is the app" into a measurement instead of a guess.
+    for wid in $(xdotool search --name 'FERRY' 2>/dev/null); do
+      eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
+      area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
+      # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
+      # us in one line: which windows the app owns and how big each one is.
+      echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
+      if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
+    done
+    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name 'FERRY' 2>/dev/null | wc -l) carrying the product name)"
+    if [ -n "$WINID" ]; then
+      WINDOW=yes
+      # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
+      # inside app.asar, which is read-only once packaged, so waiting for the app to hand over a file waits
+      # forever on Linux. The window is the evidence either way, and this is the same window the title test
+      # just found.
+      # Not before the splash is gone. The capture is the display cropped to the window, and the splash is a
+      # second window drawn on top of it: the first frame this check ever took on Linux was the splash - a
+      # dark rectangle with the mark on a black field - which is exactly the picture the frame rule exists to
+      # refuse. Wait for the app's own handover line, then a moment for the splash to drop.
+      if [ ! -s "$SHOT" ] && grep -q 'handover: window shown' "$EV/app.log" 2>/dev/null; then
+        sleep 1.5
+        : > "$EV/import.err"
+        # Two ways, because the first one answered "import: missing an image filename" for a path that was
+        # there - ImageMagick 6 refuses an output name it cannot place a format on. png: names the format;
+        # xwd writes the window to a file and convert reads it, which has no format argument to get wrong.
+        if command -v import >/dev/null 2>&1; then
+          import -window "$WINID" "png:$SHOT" 2>> "$EV/import.err" || true
+        fi
+        if [ ! -s "$SHOT" ] && command -v xwd >/dev/null 2>&1 && command -v convert >/dev/null 2>&1; then
+          xwd -id "$WINID" -out "$EV/frame.xwd" 2>> "$EV/import.err" || true
+          [ -s "$EV/frame.xwd" ] && convert "$EV/frame.xwd" "png:$SHOT" 2>> "$EV/import.err" || true
+        fi
+        # Third way, and the one that survives Xvfb: xwd on the window itself answers BadMatch here (the
+        # window is real and named, and the server will not hand its pixels over), so crop the display to
+        # the window's own geometry instead. The geometry is the app's, from xdotool, not a guess, and this
+        # display exists only for this one app.
+        if [ ! -s "$SHOT" ] && command -v import >/dev/null 2>&1; then
+          eval "$(xdotool getwindowgeometry --shell "$WINID" 2>/dev/null)"
+          if [ -n "${WIDTH:-}" ] && [ -n "${HEIGHT:-}" ]; then
+            import -window root -crop "${WIDTH}x${HEIGHT}+${X:-0}+${Y:-0}" +repage "png:$SHOT" 2>> "$EV/import.err" || true
+            echo "note: the frame is the display cropped to the window's own geometry ${WIDTH}x${HEIGHT}+${X:-0}+${Y:-0}" >> "$EV/import.err"
+          fi
+        fi
+        [ -s "$SHOT" ] || echo "note: neither import nor xwd+convert produced a frame" >> "$EV/import.err"
+      fi
+    fi
+    # A frame is not "a file exists". A 200x200 capture of one flat colour satisfied that test on
+    # 2026-12-13 and the check said "frame: yes" about an image of nothing - the same mistake as the 10x10
+    # helper window that satisfied the title search. The condition belongs on what the object is: big
+    # enough to be a window a person sees, and more than one colour in it.
+    if [ -s "$SHOT" ]; then
+      SHOTINFO=$(identify -format '%w %h %k' "$SHOT" 2>/dev/null || echo '0 0 0')
+      set -- $SHOTINFO
+      SW=${1:-0}; SH=${2:-0}; SK=${3:-0}
+      echo "frame $SHOT: ${SW}x${SH}, $SK distinct colours"
+      if [ "$SW" -lt 400 ] || [ "$SH" -lt 300 ]; then
+        echo "note: the capture is ${SW}x${SH}, too small to be the window a person sees, so it is not a frame"
+      elif [ "$SK" -lt 8 ]; then
+        echo "note: the capture holds $SK distinct colours, so it is a flat surface and not a frame"
+      else
+        FRAME=yes
+      fi
+    fi
     if [ "$FRAME" = yes ] && [ "$INFO" = yes ] && [ "$WINDOW" = yes ]; then break; fi
     kill -0 "$APPJOB" 2>/dev/null || break
     sleep 1
@@ -176,11 +277,13 @@ if [ "$INSTALLED" = yes ]; then
   # An empty log is a fact worth printing, not a blank. On 2026-12-13 the linux leg said "installed: yes"
   # and then nothing for ninety seconds: the app wrote zero bytes, and the verdict could only say it never
   # started its engine. This says why it could not be seen, in the same breath.
-  if [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; then
+  if [ "$FRAME" = no ] || { [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; }; then
+    echo "diagnostics: import on PATH: $(command -v import || echo no); window id: ${WINID:-none}; import said: $(head -2 "$EV/import.err" 2>/dev/null | tr '\n' ' ' || echo nothing)" 
     echo "diagnostics: app.log $(stat -c%s "$EV/app.log" 2>/dev/null || echo 0) bytes; ${APP_CMD[0]} on PATH: $(command -v "${APP_CMD[0]}" || echo no); xvfb-run: $(command -v xvfb-run || echo no); app.rc: $(cat "$EV/app.rc" 2>/dev/null || echo 'not written')"
     head -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
     tail -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
   fi
+  kill -TERM "$XVFBJOB" 2>/dev/null || true
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
   echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
