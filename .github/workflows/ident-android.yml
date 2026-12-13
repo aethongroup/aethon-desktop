@@ -328,6 +328,14 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # The release is named, so the wait asks the question that matters - does the feed document
+          # carry this release - instead of waiting on a particular rebuild run. Waiting on the run is
+          # what this lane did at 12:00:25Z on 2.2.36: gh run watch returns at once on a queued run, the
+          # timeout branch fired one second later with a slash where a state belongs, and a release that
+          # had published cleanly was marked red for a rebuild that was still running. It is running now
+          # and will carry the release either way; the route is the outcome, not the run.
+          FEED_TAG: ${{ env.TAG_FULL }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: bash tools/release/ask-feed-rebuild.sh
 
       - name: The feed names the version the APK carries
