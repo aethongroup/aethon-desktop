@@ -151,13 +151,36 @@ else
     airplane on
     networks
     sleep 3
+    # The control the packaged app actually renders. The first version of this looked only for
+    # button/a/[role=button] whose text or aria-label matched play or استمع, and on 2026-12-13 the
+    # packaged app answered "none" - so nothing was pressed, the audio element that was already loaded
+    # (readyState 4, paused, currentTime 0) was read anyway, and the row concluded "the download stored
+    # nothing". That verdict was about the probe, not the product. The search is wider now: any element
+    # carrying a play word in its label, title, class or data attribute, and the player bar's own
+    # control by class, which is how the verse-continuity row finds it. If none of that exists the row
+    # fails loudly and says the app has no play control, which is a product finding and not a reading
+    # about the store.
     PLAY=$(probe "(function(){
-      var b=[].slice.call(document.querySelectorAll('button,a,[role=button]')).filter(function(e){return /استمع|play/i.test((e.textContent||'')+(e.getAttribute('aria-label')||''));})[0];
-      if(!b) return 'none'; var r=b.getBoundingClientRect(); b.click();
-      return JSON.stringify({x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2)});
+      var all=[].slice.call(document.querySelectorAll('button,a,[role=button],[data-action],[class*=play],[class*=listen],svg,[aria-label]'));
+      var words=/استمع|تشغيل|play|listen/i;
+      var hit=all.filter(function(e){
+        var t=(e.textContent||'')+' '+(e.getAttribute&&e.getAttribute('aria-label')||'')+' '+(e.getAttribute&&e.getAttribute('title')||'')+' '+(e.getAttribute&&e.getAttribute('data-action')||'')+' '+(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className||'');
+        return words.test(t)&&e.getBoundingClientRect().width>0;
+      })[0];
+      if(!hit) return 'none';
+      var r=hit.getBoundingClientRect();
+      hit.click();
+      return JSON.stringify({x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), tag:hit.tagName, label:((hit.getAttribute('aria-label')||hit.textContent||'')+'').trim().slice(0,40)});
     })()") || PLAY="COULD-NOT-ASK"
     note "play control: $PLAY"
+    case "$PLAY" in
+      none) fail "the packaged app renders no play control on this surah, so playback was never driven - that is a finding about the app, not about the download"; PLAYED=no-play-control; SKIP=1 ;;
+      COULD-NOT-ASK) cnr "the page could not be asked for a play control, so whether it has one was not measured" ;;
+    esac
     sleep 8
+    if [ "${SKIP:-0}" = 1 ]; then
+      echo "  the state of the player was not read: there was no control to press, so its state says nothing about the download"
+    else
     STATE=$(probe "(function(){
       var a=[].slice.call(document.querySelectorAll('audio'));
       return JSON.stringify(a.map(function(e){return {src:(e.currentSrc||e.src||'').split('/').slice(-2).join('/'), paused:e.paused, t:+e.currentTime.toFixed(2), rs:e.readyState};}));
@@ -176,6 +199,7 @@ print("playing" if ok else "not-playing")' 2>/dev/null || echo could-not-read)
       not-playing) fail "no verse played with the phone in flight mode: the download stored nothing the player uses, so 'Available offline' is a claim the package cannot keep" ;;
       *) cnr "whether a verse played could not be read from the page ($STATE)" ;;
     esac
+    fi
     fi
   fi
 fi
