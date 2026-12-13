@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["my"]={"Language":"ဘာသာစက
  "Calls left today: {n}": "ယနေ့တိုင်းတာခေါ်ဆိုမှုများ {n}",
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "ခေါ်ဆိုမှု ကန့်သတ်ချက်ကို စစ်ဆေး၍ မရနိုင်သောကြောင့် မည်သည့်အချက်မှ ပေးပို့မနိုင်ပါ။ တစ်ခုခု အချိန်တွင် ထပ်မံ၍ ကြိုးစားပါ။",
  "No iOS build yet - see all platforms": "iOS ဗားရှင်း မရှိသေး - ပလက်ဖောင်း အားလုံးကို ကြည့်ရန်"
-};
+,"EONP request refused: {0}":"EINP တောင်းဆိုချက်ကို ငြင်းပယ်ခဲ့သည်- {0}"};

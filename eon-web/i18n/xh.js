@@ -2,4 +2,4 @@ window.EONTR=window.EONTR||{};window.EONTR["xh"]={"Language":"Ulwimi","Search la
  "Calls left today: {n}": "Iingxowa ezidlulileyo namhlanje: {n}",
  "The call limit could not be checked, so nothing was sent. Try again in a moment.": "Ukungakhathalwa kwesilingo la mcango akukwazekiwe, kutheni akukho nto ayekwe ithunyelwa. Cinga kukhuthele kwiigqiba.",
  "No iOS build yet - see all platforms": "Akukho ibhildi ye-iOS kuphela - bona zonke iziplatform"
-};
+,"EONP request refused: {0}":"Isicelo se-EENP saliwe: {0}"};
