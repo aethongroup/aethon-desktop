@@ -84,7 +84,13 @@ function templates(v){
       r.append(node('strong',T(t.name)),node('span',T(t.category),'badge'));
       c.append(r,node('p',T(t.description)));
       if(t.needs&&t.needs.length)c.append(node('p',T('Needs: {x}',{x:t.needs.join(', ')})));
-      c.append(node('p',t.runnable?T('Runs on this device'):T('Needs the server')));
+      // Derived, never written down: a template runs here when every node it is built from is a
+      // type this engine can finish. The catalogue used to carry a hand-kept flag and three
+      // templates promised the device could run them when one could.
+      const here=(t.graph&&t.graph.nodes||[]).every(n=>engine.supports(n.type));
+      const missing=(t.graph&&t.graph.nodes||[]).filter(n=>!engine.supports(n.type)).map(n=>n.type);
+      c.append(node('p',here?T('Runs on this device'):T('Needs the server')));
+      if(!here&&missing.length)c.append(node('p',T('Needs the server for: {x}',{x:[...new Set(missing)].join(', ')}),'muted'));
       c.append(btn(T('Use this template'),()=>{
         const g=JSON.parse(JSON.stringify(t.graph||{nodes:[],edges:[]}));
         engine.put({name:T(t.name),graph:g});tab='Workflows';editId=null;draw();
