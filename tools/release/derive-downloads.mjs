@@ -553,7 +553,10 @@ if (process.argv.includes('--self-test')) {
   {
     const h = (map) => (k) => (k in map ? map[k] : null);
     const cases = [
-      [403, h({ 'x-ratelimit-remaining': '0' }), /the rate limit/, '403 with the quota spent'],
+      /* The message no longer calls this "the rate limit": a spent budget and a secondary burst limit
+         arrive with the same header and are fixed in different places, so it names the header and
+         says which of the two it could be. The self-test asserts that, not the old sentence. */
+      [403, h({ 'x-ratelimit-remaining': '0' }), /x-ratelimit-remaining=0[\s\S]*tells them apart/, '403 with x-ratelimit-remaining=0'],
       [403, h({ 'x-ratelimit-remaining': '4999' }), /a permission/, '403 with quota left'],
       [403, h({}), /a permission/, '403 with no rate-limit headers'],
       [401, h({}), /bad credentials/, '401'],
