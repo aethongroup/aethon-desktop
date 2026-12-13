@@ -169,8 +169,16 @@ if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
    button does not activate the anchor - which is why every earlier version of this driver drove the export
    to "Export ready 100%" and then found no file. The anchor is in the DOM as soon as the render finishes, so
    the bytes are fetched straight from it. */
+const t0 = Date.now();
 let got = null;
-for (let i = 0; i < 240; i++) {
+/* Four reads over four minutes, not one a second. A failing page does not get better because it was asked two
+   hundred times, and this loop only runs when something is already wrong - so the old shape spent the most
+   requests exactly when the account could least afford them (measured 2026-12-13, during the Cloudflare
+   request-quota emergency: the poll was the single worst spender in this file). Three gaps of 80 s, then the
+   diagnostic below says what the page looked like. */
+const READ_AT = [0, 80000, 160000, 240000];
+for (const at of READ_AT) {
+  if (at > 0) await sleep(at - (Date.now() - t0));
   const b64 = await evaluate(`(async () => {
     const toB64 = async (blob) => {
       const buf = new Uint8Array(await blob.arrayBuffer());
@@ -185,7 +193,6 @@ for (let i = 0; i < 240; i++) {
     return '';
   })()`);
   if (b64 && b64.length > 0) { got = b64; break; }
-  await sleep(1000);
 }
 if (got) {
   const { writeFileSync } = await import('node:fs');
