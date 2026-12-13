@@ -123,8 +123,8 @@ judge() {
     [ -n "$rel" ] && echo "      the release on that tag is $rel"
     echo "      A tag is not moved onto a later commit, and the bytes under a version people may have"
     echo "      downloaded are not replaced: two different builds under one version number is the"
-    echo "      hazard this refuses. Nothing is wrong with the credential and nothing was uploaded."
-    echo "      Fix: cut a new version from $want - that is a version decision, not a token one."
+    echo "      hazard this refuses. Nothing was uploaded."
+    echo "      Fix: cut a new version from $want - that is a version decision."
     return 1
   fi
   echo "PASS: tag $tag names $have, the commit the artifact was built from"
@@ -169,10 +169,27 @@ if [ "${SELFTEST:-no}" = yes ]; then
   # in the repository and not in the checkout.
   ( cd "$A" && git tag tag5 "$one" && git push -q origin tag5 && git tag -d tag5 >/dev/null )
   out=$(run "$A" tag5 "$two" yes); rc=$?
-  if [ $rc -eq 1 ] && printf '%s' "$out" | grep -q "already exists and names"; then
-    echo "ok    a tag on the remote at another commit is a collision, not a credential problem"
+  # What the case asserts, in full: the verdict is a refusal, the message says the tag already exists,
+  # it names BOTH commits - the one the tag carries and the one this artifact was built from - and it
+  # says nothing about the token. The last part is the defect itself: the old message sent a reader to
+  # check a credential for what was a version collision.
+  # The verdict line itself, not the whole output: the fix sentence below it names the built commit too,
+  # so a looser check would pass a message that names only one commit. This is the sentence a reader acts
+  # on, so this is the sentence the case holds to account.
+  first=$(printf '%s' "$out" | grep -m1 '^FAIL: tag ')
+  says_collision=no
+  if [ $rc -eq 1 ] \
+     && printf '%s' "$first" | grep -q "already exists and names" \
+     && printf '%s' "$first" | grep -q "$one" \
+     && printf '%s' "$first" | grep -q "$two" \
+     && ! printf '%s' "$out" | grep -qi "token"; then
+    says_collision=yes
+  fi
+  if [ "$says_collision" = yes ]; then
+    echo "ok    selftest: a tag on the remote at another commit is a collision that names both commits"
   else
-    echo "FAIL  a tag on the remote at another commit is a collision -> $rc $out"; failed=$((failed+1))
+    echo "FAIL  selftest: a tag on the remote at another commit is a collision naming both commits -> $rc $out"
+    failed=$((failed+1))
   fi
 
   out=$( ( cd "$B" && judge tag4 0123456789012345678901234567890123456789 no ) ); rc=$?
