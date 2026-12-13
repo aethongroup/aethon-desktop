@@ -206,6 +206,17 @@
     send.setAttribute('data-row', 'files');
     send.addEventListener('click', function () { press('btnFiles'); });
     acts.appendChild(send);
+    // The folder picker is a real capability of this app and this screen is the one a person lands
+    // on. It carried only files and the code, so on 2026-12-13 the gate could not press "folder"
+    // anywhere: the control still existed in index.html, inside the Send tab this screen replaces,
+    // and nothing on the screen in front of a person could reach it. homes.js:94-96 does it for the
+    // other look; this is the same button, pressed the same way, named in the page's own control
+    // report so the gate presses what a person sees.
+    var folder = el('button', 'ph-btn ph-btn-ghost', T('chooseFolder'));
+    folder.type = 'button';
+    folder.setAttribute('data-row', 'folder');
+    folder.addEventListener('click', function () { press('btnFolder'); });
+    acts.appendChild(folder);
     var qr = el('button', 'ph-btn ph-btn-ghost', T('showMine'));
     qr.type = 'button';
     qr.addEventListener('click', function () { press('btnQr'); });

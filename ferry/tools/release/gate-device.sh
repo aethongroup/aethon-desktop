@@ -46,6 +46,111 @@ shot() { # shot <name> -> $EV/<name>.png on the host
   echo "shot $1"
 }
 
+# The page reports where its own controls are, in device pixels, once at boot and again every time a
+# sheet opens. The gate presses what the page reported instead of coordinates read off an earlier
+# frame. The earlier version pressed fixed positions: the section switches the app to Arabic before
+# it presses the other rows, Arabic mirrors the header and re-wraps every row, and the run that came
+# back pressed the access icon four times, photographed the same sheet four times, and reported the
+# appearance, notifications, backup and update rows as working. A position read off a frame is
+# evidence about the frame it was read from, not about the screen in front of you.
+rows_now() {
+  adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
+  grep -o 'MARK {.*}' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
+  if [ ! -s "$EV/rows.json" ]; then
+    # No report at all is the instrument, never the product: nothing was looked at, so nothing can
+    # be said about what the screen carries.
+    unmeasured "the page reported no control positions at all, so no control could be looked for - the instrument, not the app"
+    return 1
+  fi
+  return 0
+}
+row_xy() {
+  # rows_now's own verdicts belong in the log, not in the value this function returns: captured
+  # inside $( ) they became the "coordinate" and the press went ahead with a sentence for an x.
+  rows_now >&2 || return 1
+  jq -r --arg n "$1" '.[$n] // empty | "\(.[0]) \(.[1])"' "$EV/rows.json" 2>/dev/null
+}
+# The two answers a missing control can have are not the same answer, and on 2026-12-13 this gate
+# printed one sentence for both: "the page did not report a control called folder". That reads as "the
+# app is broken", and it sent the fix to a build whose page was byte-identical to the tree. What the
+# page reported is the difference: if it named the controls of the screen in front and this one is not
+# among them, the screen really does not carry it; if it named nothing, nothing was seen. So say which
+# controls were there, and in what language, before saying what is missing.
+rows_report() {
+  jq -r 'keys_unsorted | map(select(. != "langcode" and . != "style")) | join(", ")' "$EV/rows.json" 2>/dev/null
+}
+tap_named() {
+  xy=$(row_xy "$1")
+  if [ -z "$xy" ]; then
+    seen=$(rows_report)
+    lc=$(jq -r '.langcode // "unknown"' "$EV/rows.json" 2>/dev/null)
+    echo "the page reported these controls: ${seen:-<none>} (app language: ${lc:-unknown})"
+    if [ -n "$seen" ]; then
+      bad "the page reported its screen and $1 is not on it - the controls it named are listed above, so the screen in front does not carry $1 and this is the app, not the instrument"
+    else
+      unmeasured "the page reported a control list with no controls in it, so whether $1 is on screen was not measured - the instrument, not the app"
+    fi
+    return 1
+  fi
+  echo "pressing $1 at $xy"
+  adb shell input tap $xy
+  return 0
+}
+
+# --self-test: the four answers this reporting can give, on purpose, with a stub adb and a written
+# rows.json. The fault it was changed for is one that only shows up when a control is missing: the
+# gate printed one sentence whether the screen did not carry it or the instrument saw nothing, and
+# the reader went to the build instead of the screen. Each case below asserts the sentence AND the
+# verdict, because a right sentence with the wrong exit code is still a wrong report.
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  mkdir -p "$st/bin" "$st/ev"
+  cat > "$st/bin/adb" <<'STUB'
+#!/usr/bin/env bash
+# A stub that answers logcat with whatever this test wrote, so rows_now reads the same input it reads
+# on the device instead of the test short-circuiting it.
+echo "adb $*" >> "$STUBLOG"
+case "$*" in *logcat*) cat "$STUBLOGCAT" 2>/dev/null || true ;; esac
+exit 0
+STUB
+  chmod +x "$st/bin/adb"
+  export PATH="$st/bin:$PATH" STUBLOG="$st/adb.log" STUBLOGCAT="$st/logcat.txt"
+  : > "$STUBLOG"
+  st_fail=0
+  st_case() { # <name> <rows.json content or '-' for absent> <control> <expect-in-output> <expect-fail> <expect-unmeasured> <expect-adb>
+    EV="$st/ev"; rm -f "$EV/rows.json" "$STUBLOGCAT"
+    [ "$2" = "-" ] || printf 'I/FERRY  (1): MARK %s\n' "$2" > "$STUBLOGCAT"
+    : > "$STUBLOG"
+    FAIL=0; UNMEASURED=0; UNMEASURED_WHY=""
+    # Run in this shell, not in $( ): the verdict flags are what the case asserts, and a subshell
+    # would keep them to itself and make every case look like a pass or a fail of the wrong kind.
+    tap_named "$3" > "$st/out.txt" 2>&1 || true
+    out=$(cat "$st/out.txt")
+    ok=1
+    printf '%s' "$out" | grep -qF -- "$4" || { echo "SELF-TEST $1: output does not carry: $4"; echo "  got: $out"; ok=0; }
+    [ "$FAIL" = "$5" ] || { echo "SELF-TEST $1: FAIL=$FAIL, wanted $5"; ok=0; }
+    [ "$UNMEASURED" = "$6" ] || { echo "SELF-TEST $1: UNMEASURED=$UNMEASURED, wanted $6"; ok=0; }
+    taps=$(grep -c 'input tap' "$STUBLOG" 2>/dev/null || true)
+    [ "${taps:-0}" = "$7" ] || { echo "SELF-TEST $1: $taps tap(s), wanted $7"; ok=0; }
+    if [ "$ok" = 1 ]; then echo "self-test $1: ok"; else st_fail=1; fi
+  }
+  # The screen reports its controls and this one is not among them: the app's screen, a FAIL, no tap.
+  st_case "absent-from-a-reported-screen" '{"files":[489,1030],"settings":[372,62],"langcode":"ar","style":""}' folder \
+    'folder is not on it' 1 0 0
+  # A report with nothing in it: nothing was seen, so it is the instrument and not a red about the app.
+  st_case "empty-report" '{"langcode":"ar","style":""}' folder \
+    'reported a control list with no controls in it' 0 1 0
+  # No report at all: also the instrument.
+  st_case "no-report" '-' folder \
+    'reported no control positions at all' 0 1 0
+  # Present: it presses the coordinate the page gave, and says so.
+  st_case "present" '{"folder":[120,1030],"files":[489,1030],"langcode":"en","style":""}' folder \
+    'pressing folder at 120 1030' 0 0 1
+  echo "SELF-TEST: $([ "$st_fail" = 0 ] && echo 'all four cases behaved' || echo 'FAILED')"
+  exit $st_fail
+fi
+
 wait_page() { # wait up to 40s for the WebView to report the page finished
   for i in $(seq 1 40); do
     if adb logcat -d -s FERRY:I | grep -q "page finished"; then echo "page finished after ${i}s"; return 0; fi
@@ -287,30 +392,6 @@ say "the settings surface"
 # between rows, that press closed the whole sheet instead of the one over it, and the next press
 # landed on the page behind and opened the system file picker - so the run photographed a picker and
 # called it the appearance row. Reopening from scratch costs a few seconds and removes the guess.
-# The page reports where its own controls are, in device pixels, once at boot and again every time a
-# sheet opens. The gate presses what the page reported instead of coordinates read off an earlier
-# frame. The earlier version pressed fixed positions: the section switches the app to Arabic before
-# it presses the other rows, Arabic mirrors the header and re-wraps every row, and the run that came
-# back pressed the access icon four times, photographed the same sheet four times, and reported the
-# appearance, notifications, backup and update rows as working. A position read off a frame is
-# evidence about the frame it was read from, not about the screen in front of you.
-rows_now() {
-  adb logcat -d -s FERRY:I > "$EV/logcat-rows.txt" 2>/dev/null || true
-  grep -o 'MARK {.*}' "$EV/logcat-rows.txt" 2>/dev/null | tail -1 | sed 's/^MARK //' > "$EV/rows.json" 2>/dev/null || true
-  if [ ! -s "$EV/rows.json" ]; then bad "the page reported no control positions, so nothing could be pressed by name"; return 1; fi
-  return 0
-}
-row_xy() {
-  rows_now || return 1
-  jq -r --arg n "$1" '.[$n] // empty | "\(.[0]) \(.[1])"' "$EV/rows.json" 2>/dev/null
-}
-tap_named() {
-  xy=$(row_xy "$1")
-  if [ -z "$xy" ]; then bad "the page did not report a control called $1, so it was never pressed"; return 1; fi
-  echo "pressing $1 at $xy"
-  adb shell input tap $xy
-  return 0
-}
 # Arabic sits somewhere in a 97-language list, so it is pressed only once the page says it is on
 # screen; until then the list is scrolled. Pressing a row that is scrolled out is pressing nothing.
 pick_arabic() {
@@ -527,7 +608,10 @@ grep -q "app.ferry" "$EV/folder-focus.txt" || bad "FERRY is not in front, so the
 # has, and reported a live screen as a stalled one three runs running. A position read off a frame
 # is evidence about that frame, not about the screen in front of you.
 if ! tap_named folder; then
-  bad "the page did not report the folder control, so the folder picker was never opened"
+  # tap_named has already said which of the two this is - the screen does not carry the control, or
+  # nothing was seen. Repeating it as "the page did not report the folder control" is what made a
+  # missing control read as a broken app on 2026-12-13, so the step stops here and says only that.
+  echo "the folder step stops here; the line above says whether the screen or the instrument was the reason"
 fi
 sleep 5
 shot folder-picker-open
