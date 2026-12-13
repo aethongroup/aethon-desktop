@@ -12,11 +12,20 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
 # site can serve the shell as application/json. It fails on a 5xx, on a text/html content-type, and on
 # a body whose opening bytes are an HTML document.
 #
-# usage: assert-pages-api.sh <base-url> <api-path> [--expect-json]
+# usage: assert-pages-api.sh <base-url> <api-path> [--expect-json] [--control <url>]
+#
+# --control names a Function on ANOTHER project that is known to be deployed and healthy. When the
+# path under test answers HTML or 404, the control is asked the same way. If the control answers HTML
+# too, the account's Functions are not running - Cloudflare's Error 1027, the plan's daily allowance
+# spent - and this deploy is not the thing that is broken. That case is CANNOT MEASURE (3) with the
+# sentence saying which it is, not a FAIL blaming a bundle that shipped.
 set -euo pipefail
 BASE=${1:?usage: assert-pages-api.sh <base-url> <api-path> [--expect-json]}
 APIPATH=${2:?usage: assert-pages-api.sh <base-url> <api-path> [--expect-json]}
 EXPECT_JSON=${3:-}
+CONTROL=""
+shift 3 2>/dev/null || true
+while [ $# -gt 0 ]; do case "$1" in --control) CONTROL=${2:-}; shift 2 ;; *) shift ;; esac; done
 URL="${BASE%/}/${APIPATH#/}"
 hdr=$(mktemp); body=$(mktemp)
 trap 'rm -f "$hdr" "$body"' EXIT
@@ -66,12 +75,26 @@ if [ "$code" = "429" ]; then
 fi
 
 fail() { echo "FAIL: $1"; exit 1; }
+# The account-wide check, asked only when the path under test did not answer as data.
+account_down() {
+  [ -n "$CONTROL" ] || return 1
+  local res code2 ctype2
+  res=$(curl -sS -L --max-redirs 5 -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$CONTROL" 2>/dev/null) || res="000 none"
+  code2=$(printf '%s' "$res" | cut -d' ' -f1)
+  ctype2=$(printf '%s' "$res" | cut -d' ' -f2)
+  echo "  control $CONTROL -> ${code2:-000} (${ctype2:-none})"
+  case "$ctype2" in *text/html*|*text/xhtml*)
+    echo "CANNOT MEASURE: $URL answered $code with $ctype and so did the control $CONTROL (${code2}, $ctype2). A Function on another project that is deployed and was healthy is answering HTML too, so the account's Functions are not running - Cloudflare's Error 1027, the plan allowance spent - and this deploy is not what is broken. Nothing about this deployment's API was measured."
+    exit 3 ;;
+  esac
+  return 1
+}
 [ "$code" = "000" ] && fail "the site did not answer at all, so nothing about its API was measured"
 case "$code" in
   5*) fail "the API path answered $code, so the site is up but the path behind it is not" ;;
-  404) fail "the API path answered 404 ($ctype). On a site whose Functions bundle should serve it, a 404 means the deploy carried no bundle or uploaded the wrong directory" ;;
+  404) account_down || fail "the API path answered 404 ($ctype). On a site whose Functions bundle should serve it, a 404 means the deploy carried no bundle or uploaded the wrong directory" ;;
 esac
-case "$ctype" in *text/html*|*text/xhtml*) fail "the API path answered with HTML ($ctype), which is the shell page standing in for data - the deploy carried no Functions bundle, or the wrong directory was uploaded" ;; esac
+case "$ctype" in *text/html*|*text/xhtml*) account_down || fail "the API path answered with HTML ($ctype), which is the shell page standing in for data - the deploy carried no Functions bundle, or the wrong directory was uploaded" ;; esac
 if printf '%s' "$head512" | grep -qiE '<!doctype[[:space:]]+html|<html[ >]'; then
   fail "the API path returned an HTML document (${ctype:-no content-type}), which is the shell page standing in for data"
 fi
