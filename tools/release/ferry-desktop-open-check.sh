@@ -185,6 +185,17 @@ if [ "$INSTALLED" = yes ]; then
           xwd -id "$WINID" -out "$EV/frame.xwd" 2>> "$EV/import.err" || true
           [ -s "$EV/frame.xwd" ] && convert "$EV/frame.xwd" "png:$SHOT" 2>> "$EV/import.err" || true
         fi
+        # Third way, and the one that survives Xvfb: xwd on the window itself answers BadMatch here (the
+        # window is real and named, and the server will not hand its pixels over), so crop the display to
+        # the window's own geometry instead. The geometry is the app's, from xdotool, not a guess, and this
+        # display exists only for this one app.
+        if [ ! -s "$SHOT" ] && command -v import >/dev/null 2>&1; then
+          eval "$(xdotool getwindowgeometry --shell "$WINID" 2>/dev/null)"
+          if [ -n "${WIDTH:-}" ] && [ -n "${HEIGHT:-}" ]; then
+            import -window root -crop "${WIDTH}x${HEIGHT}+${X:-0}+${Y:-0}" +repage "png:$SHOT" 2>> "$EV/import.err" || true
+            echo "note: the frame is the display cropped to the window's own geometry ${WIDTH}x${HEIGHT}+${X:-0}+${Y:-0}" >> "$EV/import.err"
+          fi
+        fi
         [ -s "$SHOT" ] || echo "note: neither import nor xwd+convert produced a frame" >> "$EV/import.err"
       fi
     fi
