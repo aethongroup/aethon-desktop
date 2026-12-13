@@ -269,7 +269,10 @@ jobs:
           b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
           d=json.load(open('provenance.json'))
           if d['worker']['bytes']==b and d['worker']['sha256']==s:
-              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
+              # A record that already matches what production serves is a measured match, not an
+              # unmeasured one: exit 3 means "could not measure" everywhere else in this repo, and
+              # leaving the step red on a match made a green deploy read as a failure.
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(0)
           d['worker']['bytes']=b; d['worker']['sha256']=s
           d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run %s; this is the script production serves' % run
