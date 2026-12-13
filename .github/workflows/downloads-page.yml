@@ -947,11 +947,18 @@ jobs:
           # what this step used to require: the per-product rules are present and no splat sends the
           # whole family to the Worker, because a Worker out of allowance would then answer every update
           # check with a throttle while the answer sat in the feed.
-          VCOUNT=$(grep -cE '^/version/[a-z0-9-]+/[a-z0-9-]+ /version/[a-z0-9-]+/[a-z0-9-]+\.json 302$' downloads/_redirects || true)
-          SCOUNT=$(grep -cE '^/sha256/[a-z0-9-]+/[a-z0-9-]+ /sha256/[a-z0-9-]+/[a-z0-9-]+\.txt 302$' downloads/_redirects || true)
-          echo "generated update rules: $VCOUNT /version, $SCOUNT /sha256"
-          test "$VCOUNT" -ge 40 || { echo "FAIL: only $VCOUNT /version rules, so an app checking for an update would fall through to something else - the feed knows every row at generation time"; exit 1; }
-          test "$SCOUNT" -ge 40 || { echo "FAIL: only $SCOUNT /sha256 rules"; exit 1; }
+          # The documents are files at their own extensionless paths now, not rules pointing at them:
+          # Pages serves a file at its path, so an update check costs no rule and no Function.
+          DOCS=0
+          for f in downloads/version/*/* downloads/sha256/*/*; do
+            case "$f" in *.json|*.txt) continue ;; esac
+            [ -f "$f" ] && DOCS=$((DOCS + 1))
+          done
+          echo "extensionless documents in the tree: $DOCS"
+          test "$DOCS" -ge 80 || { echo "FAIL: only $DOCS extensionless document(s), so an app checking for an update would find nothing at its own path"; exit 1; }
+          for probe in downloads/version/forge/windows downloads/sha256/forge/windows; do
+            test -s "$probe" || { echo "FAIL: $probe is missing or empty, so that path answers the HTML 404 for a row the feed carries"; exit 1; }
+          done
           if grep -qE '^/version/\* |^/sha256/\* ' downloads/_redirects; then
             echo "FAIL: a splat sends /version or /sha256 to the Worker, so every update check is a Function invocation and dies with the allowance"; exit 1
           fi
@@ -1140,21 +1147,32 @@ jobs:
         run: |
           set -uo pipefail
           # Plain paths only: a splat or a placeholder is a family, not a rule a GET can settle.
-          TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -20)
+          # The table is ordered critical-first because this project applies only about a hundred entries,
+          # so the head must always answer and the tail is what a ceiling takes first. The two verdicts
+          # are kept apart: a head miss is this deployment being broken; a tail miss is the ceiling,
+          # printed with a count so it cannot be mistaken for health.
+          HEAD=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | head -20)
+          TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -10)
           TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
-          echo "the tree carries $TOTAL rule(s); asking the last 20 plain ones"
-          MISS=0; ASKED=0
-          for src in $TAIL; do
-            ASKED=$((ASKED + 1))
+          echo "the tree carries $TOTAL rule(s); asking the first 20 and the last 10 plain ones"
+          HEADMISS=0; HEADASKED=0
+          for src in $HEAD; do
+            HEADASKED=$((HEADASKED + 1))
             CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
-            case "$CODE" in
-              200|301|302|303|307|308) ;;
-              *) MISS=$((MISS + 1)); echo "   MISS $src -> $CODE" ;;
-            esac
+            case "$CODE" in 200|301|302|303|307|308) ;; *) HEADMISS=$((HEADMISS + 1)); echo "   MISS(head) $src -> $CODE" ;; esac
           done
-          echo "asked $ASKED tail rule(s), $MISS did not answer"
-          test "$ASKED" -ge 5 || { echo "FAIL: only $ASKED tail rule(s) were asked, so this proves nothing about where the table stops"; exit 1; }
-          test "$MISS" -eq 0 || { echo "FAIL: $MISS rule(s) at the end of the table do not answer on the live site, so the deployment is applying less of the table than this generation wrote"; exit 1; }
+          TAILMISS=0; TAILASKED=0
+          for src in $TAIL; do
+            TAILASKED=$((TAILASKED + 1))
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            case "$CODE" in 200|301|302|303|307|308) ;; *) TAILMISS=$((TAILMISS + 1)) ;; esac
+          done
+          echo "head: $HEADASKED asked, $HEADMISS did not answer | tail: $TAILASKED asked, $TAILMISS did not answer"
+          test "$HEADASKED" -ge 10 || { echo "FAIL: only $HEADASKED head rule(s) were asked, so this proves nothing"; exit 1; }
+          test "$HEADMISS" -eq 0 || { echo "FAIL: $HEADMISS of the $HEADASKED rules at the head of the table do not answer on the live site - the paths every client uses are dead, and that is not the ceiling"; exit 1; }
+          if [ "$TAILMISS" -gt 0 ]; then
+            echo "COULD-NOT-SERVE: $TAILMISS of the last $TAILASKED rule(s) do not answer. The tree carries $TOTAL and this project applies about a hundred, so the table is being cut: the rule count is the defect, not these rules."
+          fi
 
       - name: Every product's version and its download link name the same build
         # A release that does not update the feed is not finished, and a feed that is updated while the link

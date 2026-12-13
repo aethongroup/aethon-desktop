@@ -50,7 +50,7 @@
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 //   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
@@ -3249,10 +3249,7 @@ for (const product of Object.keys(PRODUCTS)) {
        hundredth, so /versions, /build, /eon/windows and /ident/android answered the HTML 404 while the
        files they name were served. A 302 is a static rule, one hop, and every shipped client follows it -
        the same clients already follow the 302 that /dl answers with. */
-    lines.push(`/version/${product}/${os} /version/${product}/${os}.json 302`);
-    if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 302`);
   }
-  lines.push(`/version/${product} /version/${product}.json 302`);
   /* A caller who names a product and no platform is asking for that product's download. The bare
      /latest/<product> cannot answer that - it answers 400 os_required and does not read the user agent -
      so this lands on the one build when there is exactly one, and on the page that asks which otherwise.
@@ -3268,7 +3265,6 @@ for (const product of Object.keys(PRODUCTS)) {
      /version/orion-sim/windows still answered Pages' 404 page, because a rule is only written for a
      platform that resolves. The rule is a 200 onto our own file, not a redirect to anything older. */
   if (all[product] && all[product].no_builds) {
-    for (const os of PLATFORMS) lines.push(`/version/${product}/${os} /version/${product}/${os}.json 302`);
   }
 }
 
@@ -3294,10 +3290,7 @@ for (const [alias, target] of RENAMED) {
     lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
-    lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 302`);
-    if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 302`);
   }
-  lines.push(`/version/${alias} /version/${target}.json 302`);
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
     if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${alias} ${builds[0].url} 302`);
@@ -3315,8 +3308,6 @@ for (const product of allKeys()) {
     lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
-    lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 302`);
-    if (r.sha256) lines.push(`/sha256/${product}/${oldOs} /sha256/${target}/${os}.txt 302`);
   }
 }
 
@@ -3745,7 +3736,46 @@ lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:p
 lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
 lines.push('/gh/* https://aethon-dl.aethongroup.workers.dev/gh/:splat 302');
 lines.push('/artifacts/* https://aethon-dl.aethongroup.workers.dev/artifacts/:splat 302');
-writeFileSync(join(OUT, '_redirects'), lines.map(doorLine).join('\n') + '\n');
+/* The host serves a file at its own path, so a document a client asks for by name needs no rule at all:
+   the same bytes are written at the extensionless path beside the .json and the .txt, and Pages answers
+   them directly. That is 213 rules removed from a table that turned out to hold only about a hundred,
+   and it is a shorter road than a redirect to a document that was already there. */
+function writeExtensionlessSiblings() {
+  let n = 0, skipped = 0;
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) { walk(full); continue; }
+      const m = /\.(json|txt)$/.exec(entry.name);
+      if (!m) continue;
+      const target = full.slice(0, -m[0].length);
+      // version/<product>.json sits beside version/<product>/, which holds the per-platform documents.
+      // A file cannot take that name, so the product-level document keeps its rule and only the
+      // per-platform ones become files. The skip is counted, not silent.
+      if (existsSync(target) && statSync(target).isDirectory()) { skipped++; continue; }
+      writeFileSync(target, readFileSync(full));
+      n++;
+    }
+  };
+  walk(versionDir);
+  walk(shaDir);
+  if (skipped) console.log(`extensionless documents: ${skipped} skipped because a directory already holds that name`);
+  return n;
+}
+const siblings = writeExtensionlessSiblings();
+console.log(`extensionless documents: ${siblings} written beside their .json and .txt twins, so the host answers them without a rule`);
+
+/* The table holds about a hundred entries on this project - measured, not assumed: 99 applied and the
+   hundredth did not, on two deployments - and a table that stops partway drops its TAIL. So the rules
+   that must never be the ones dropped go first, and the per-product download rules follow. */
+const CRITICAL_FIRST = ['/latest/*', '/versions', '/versions/', '/build', '/build/', '/dl/versions',
+  '/dl/versions.json', '/gh/*', '/artifacts/*', '/latest/:product', '/sha256/:product'];
+const ordered = [
+  ...lines.filter((l) => CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
+  ...lines.filter((l) => !CRITICAL_FIRST.includes(String(l).trim().split(' ')[0])),
+];
+writeFileSync(join(OUT, '_redirects'), ordered.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
 // /latest is a redirect and nothing else: the Worker reads the feed, resolves the newest asset and
