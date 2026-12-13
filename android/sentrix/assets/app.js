@@ -56,11 +56,11 @@ function draw(){
   const head=$('headbox');if(head&&!$('langsel'))head.append(langPicker());
   const tag=$('tagline');if(tag)tag.textContent=T('Automation, on your device');
   const nav=$('nav');nav.replaceChildren();if(!tab)tab='Workflows';
-  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Dashboard','Settings','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
+  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Dashboard','Audit','Data','Settings','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
   if(!tab)tab='Workflows';
   const v=$('view');v.replaceChildren();
   notice(navigator.onLine?T('Local data ready. Server sync is optional.'):T('Offline · Workflows, runs and approvals stay on this device.'));
-  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Dashboard')dashboard(v);if(tab==='Settings')settings(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Dashboard')dashboard(v);if(tab==='Audit')auditView(v);if(tab==='Data')dataView(v);if(tab==='Settings')settings(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
 }
 /* The two reference screens the console had and the app did not: the template library and the node
    reference. Both read window.SXCATALOG, which is bundled in the package (catalog.js) - until today
@@ -176,6 +176,49 @@ function settings(v){
   if(ver)about.append(node('p',T('Version')+': '+ver));
   about.append(node('p','IDENT by DATUM','muted'));
   v.append(about);
+}
+function auditView(v){
+  const log=(engine.data&&engine.data.audit)||[];
+  v.append(node('h2',T('Audit')));
+  const head=card();
+  head.append(node('p',T('What this device did, in order. Runs started and finished, and every approval taken - kept here even when the run is gone.'),'muted'));
+  if(log.length){
+    const b=btn(T('Clear the log'),()=>{if(!confirm(T('Delete the local log? This cannot be undone.')))return;engine.data.audit=[];engine.save();draw();});
+    head.append(b);
+  }
+  v.append(head);
+  if(!log.length){const c=card();c.append(node('p',T('Nothing has happened on this device yet.')));v.append(c);return;}
+  const list=node('div',undefined,'list');
+  const label=k=>({'run.started':'Run started','run.finished':'Run finished','run.failed':'Run failed','approval.approved':'Approval approved','approval.rejected':'Approval rejected'}[k]||k);
+  log.slice(0,200).forEach(a=>{
+    const row=node('div',undefined,'row');
+    let when='';try{when=a.at?new Date(a.at).toLocaleString(LANG==='ar'?'ar-EG':undefined):'';}catch(e){when=String(a.at||'');}
+    let extra='';
+    if(a.kind==='run.failed'&&a.message)extra=' · '+a.message;
+    else if(a.kind==='run.finished'&&a.steps!=null)extra=' · '+T('{n} steps').replace('{n}',a.steps);
+    else if(a.title)extra=' · '+a.title;
+    row.append(node('strong',T(label(a.kind))+(a.workflow?' · '+a.workflow:'')+extra),node('span',when));
+    list.append(row);
+  });
+  v.append(list);
+}
+function dataView(v){
+  v.append(node('h2',T('Data')));
+  const d=engine.data||{};
+  const sets=[['Workflows','workflows'],['Runs','runs'],['Approvals','approvals'],['Outbox','outbox'],['Audit','audit']];
+  sets.forEach(([label,key])=>{
+    const c=card();
+    const n=(d[key]||[]).length;
+    c.append(node('h3',T(label)),node('p',T('{n} stored on this device').replace('{n}',n)));
+    if(n){
+      const b=btn(T('Clear'),()=>{if(!confirm(T('Delete these from this device? This cannot be undone.')))return;engine.data[key]=[];engine.save();draw();});
+      c.append(b);
+    }
+    v.append(c);
+  });
+  const acc=card();
+  acc.append(node('h3',T('Remote')),node('p',((d.remote&&d.remote.token)?T('Connected'):T('Not connected'))));
+  v.append(acc);
 }
 function workflows(v){
   v.append(node('h2',T('Your workflows')),btn(T('Create workflow'),()=>editor(v,null)));
