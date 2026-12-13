@@ -11,7 +11,7 @@
  "totals": {
   "decision_cells": 172,
   "decision_keys": 2,
-  "keyset_drift_cells": 1987,
+  "keyset_drift_cells": 1980,
   "keyset_drift_keys": 112
  },
  "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up.",
@@ -28,10 +28,6 @@
    "packs": 70,
    "class": "keyset_drift"
   },
-  "Could not add the photo": {
-   "packs": 70,
-   "class": "keyset_drift"
-  },
   "Attachments not ready": {
    "packs": 69,
    "class": "keyset_drift"
@@ -40,35 +36,15 @@
    "packs": 69,
    "class": "keyset_drift"
   },
+  "Could not add the photo": {
+   "packs": 69,
+   "class": "keyset_drift"
+  },
   "Full backup exported ✓": {
    "packs": 69,
    "class": "keyset_drift"
   },
-  "Kept on your device, and not removed when a chat is deleted.": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
   "No conversation": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "No projects yet": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "No saved attachments yet": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "No saved code yet. In any reply with code, tap “Save code”.": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Not a valid backup": {
    "packs": 69,
    "class": "keyset_drift"
   },
@@ -102,6 +78,30 @@
   },
   "code": {
    "packs": 69,
+   "class": "keyset_drift"
+  },
+  "Kept on your device, and not removed when a chat is deleted.": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "No projects yet": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "No saved attachments yet": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "No saved code yet. In any reply with code, tap “Save code”.": {
+   "packs": 68,
+   "class": "keyset_drift"
+  },
+  "Not a valid backup": {
+   "packs": 68,
    "class": "keyset_drift"
   },
   "Preparing…": {
