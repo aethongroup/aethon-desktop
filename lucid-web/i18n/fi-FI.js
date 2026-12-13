@@ -244,7 +244,6 @@ window.LUCIDTR["fi-FI"] = {
  "/undo — take the last change back": "/undo — peru viimeisin muutos",
  "/save — save to this device": "/save — tallenna tälle laitteelle",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Kaikki muu on ohje: se palaa kokonaisena tiedostona, erot ja Peru mukana.",
- "No project open. Start one in Code Canvas.": "Projektia ei ole auki. Aloita sellainen Koodikankaalla.",
  "lines": "riviä",
  "Name a file: /open index.html": "Nimeä tiedosto: /open index.html",
  "cut here, the file is longer": "katkaistu tästä, tiedosto on pidempi",

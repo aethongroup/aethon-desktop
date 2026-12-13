@@ -244,7 +244,6 @@ window.LUCIDTR["hu-HU"] = {
  "/undo — take the last change back": "/undo — az utolsó változás visszavonása",
  "/save — save to this device": "/save — mentés erre az eszközre",
  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Minden más utasítás: egész fájlként jön vissza, különbségekkel és Visszavonással.",
- "No project open. Start one in Code Canvas.": "Nincs megnyitott projekt. Indíts egyet a Kódvásznon.",
  "lines": "sor",
  "Name a file: /open index.html": "Nevezz meg egy fájlt: /open index.html",
  "cut here, the file is longer": "itt elvágva, a fájl hosszabb",
