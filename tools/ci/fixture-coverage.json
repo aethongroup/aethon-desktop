@@ -7,10 +7,13 @@
    "state": "cases"
   },
   "gate-common/probe-site.sh": {
-   "cases": 4,
+   "cases": 9,
+   "covered": [],
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "b7bc9a0b95a2e669",
+   "state": "cases",
+   "unreadable": []
   },
   "gate-common/release-notes.sh": {
    "cases": 19,
@@ -142,11 +145,11 @@
    "state": "cases"
   },
   "tools/ci/gate-vs-base.py": {
-   "cases": 7,
+   "cases": 12,
    "covered": [],
    "kind": "suite",
-   "refusals": 17,
-   "region": "a4f0aa780680c8e0",
+   "refusals": 20,
+   "region": "9b8c7fb3df371986",
    "state": "cases",
    "unreadable": []
   },
@@ -229,10 +232,13 @@
    "state": "cases"
   },
   "tools/ci/lint-dispatch-permission.py": {
-   "cases": 6,
+   "cases": 8,
+   "covered": [],
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "2bcc4b954eeadf3c",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-empty-verdict.py": {
    "cases": 24,
@@ -259,10 +265,22 @@
    "state": "cases"
   },
   "tools/ci/lint-job-permissions.py": {
-   "cases": 3,
+   "cases": 4,
+   "covered": [],
    "kind": "suite",
    "refusals": 7,
-   "state": "cases"
+   "region": "8efbd50133719ed9",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/ci/lint-job-timeouts.py": {
+   "cases": 3,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "6879b2e06b625b18",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-jq-program.py": {
    "cases": 4,
@@ -336,16 +354,22 @@
    ]
   },
   "tools/ci/lint-release-guard.py": {
-   "cases": 5,
+   "cases": 6,
+   "covered": [],
    "kind": "suite",
    "refusals": 14,
-   "state": "cases"
+   "region": "6fda43cb08f2c121",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-shared-gate-scripts.py": {
-   "cases": 4,
+   "cases": 5,
+   "covered": [],
    "kind": "suite",
    "refusals": 13,
-   "state": "cases"
+   "region": "7596652e0aa066a4",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-shell-declarations.py": {
    "cases": 4,
@@ -414,16 +438,22 @@
    "unreadable": []
   },
   "tools/ci/lint-workflow-readers.py": {
-   "cases": 8,
+   "cases": 10,
+   "covered": [],
    "kind": "suite",
    "refusals": 8,
-   "state": "cases"
+   "region": "781c432c548ffbc1",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/lint-workflow-shape.py": {
-   "cases": 21,
+   "cases": 25,
+   "covered": [],
    "kind": "suite",
    "refusals": 3,
-   "state": "cases"
+   "region": "744f8a3d6e68bcd3",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/main-push-audit.sh": {
    "cases": 14,
@@ -444,7 +474,7 @@
    "state": "cases"
   },
   "tools/ci/record-full-runs.sh": {
-   "cases": 4,
+   "cases": 5,
    "covered": [],
    "kind": "suite",
    "refusals": 4,
@@ -453,10 +483,13 @@
    "unreadable": []
   },
   "tools/ci/run-verdict.sh": {
-   "cases": 6,
+   "cases": 7,
+   "covered": [],
    "kind": "suite",
    "refusals": 10,
-   "state": "cases"
+   "region": "ca324a836be292b5",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/site-deploy-promote-test.sh": {
    "cases": 4,
@@ -495,10 +528,13 @@
    "unreadable": []
   },
   "tools/desktop/splash-frames.mjs": {
-   "cases": 4,
+   "cases": 5,
+   "covered": [],
    "kind": "suite",
-   "refusals": 12,
-   "state": "cases"
+   "refusals": 15,
+   "region": "4f7b0ae353fc974a",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/device/alhayat_glass_run.sh": {
    "cases": 1,
@@ -540,12 +576,12 @@
    "state": "cases"
   },
   "tools/device/locale_frames.py": {
-   "cases": 0,
+   "cases": 1,
    "covered": [],
-   "kind": "reached-through-a-runner",
+   "kind": "suite",
    "refusals": 6,
    "region": null,
-   "state": "reached",
+   "state": "cases",
    "unreadable": []
   },
   "tools/device/prism_1060_gate_run.sh": {
@@ -690,10 +726,13 @@
    "state": "cases"
   },
   "tools/make-open-mark.py": {
-   "cases": 7,
+   "cases": 9,
+   "covered": [],
    "kind": "suite",
    "refusals": 5,
-   "state": "cases"
+   "region": "44ea2577c8916f2f",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/packs/packs.mjs": {
    "cases": 3,
@@ -741,10 +780,10 @@
    "unreadable": []
   },
   "tools/release/apk-behind-fleet.sh": {
-   "cases": 10,
+   "cases": 14,
    "covered": [],
    "kind": "suite",
-   "refusals": 9,
+   "refusals": 12,
    "region": null,
    "state": "cases",
    "unreadable": []
@@ -765,10 +804,13 @@
    "unreadable": []
   },
   "tools/release/apk-page-digest.sh": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/apk-version-agrees.py": {
    "cases": 11,
@@ -856,6 +898,18 @@
    "refusals": 17,
    "state": "none"
   },
+  "tools/release/build-refusal-fixture.mjs": {
+   "cases": 11,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "f07d02aedae2deb8",
+   "state": "cases",
+   "unreadable": [
+    "console.error(`FAIL: ${p}`);",
+    "console.error(`self-test: FAIL ${label} - expected exit ${code}${fragment ? ` and \"${fragment}\"` : ''}, got exit ${got} "
+   ]
+  },
   "tools/release/build-refusal-probe.mjs": {
    "cases": 0,
    "kind": "nobody-runs-it",
@@ -902,7 +956,7 @@
    "unreadable": []
   },
   "tools/release/check-package-matches-deployment.py": {
-   "cases": 7,
+   "cases": 9,
    "covered": [],
    "kind": "suite",
    "refusals": 5,
@@ -935,10 +989,13 @@
    "state": "cases"
   },
   "tools/release/console-clean.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 3,
-   "state": "none"
+   "cases": 9,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 9,
+   "region": "9ddf74466f441f1f",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/console-gate.sh": {
    "cases": 7,
@@ -1001,11 +1058,11 @@
    ]
   },
   "tools/release/deploy-prism.sh": {
-   "cases": 4,
+   "cases": 28,
    "covered": [],
    "kind": "suite",
-   "refusals": 26,
-   "region": "05aef7aaed1e13aa",
+   "refusals": 33,
+   "region": "7ee491baf884e8d2",
    "state": "cases",
    "unreadable": []
   },
@@ -1028,11 +1085,20 @@
    "state": "none"
   },
   "tools/release/derive-downloads.mjs": {
-   "cases": 75,
+   "cases": 91,
    "covered": [],
    "kind": "suite",
    "refusals": 27,
-   "region": "5c26ed497b0fa412",
+   "region": "15546cfa6a546b11",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/desk-requires-resolve.mjs": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "68ca92e19bea803c",
    "state": "cases",
    "unreadable": []
   },
@@ -1076,10 +1142,13 @@
    "state": "cases"
   },
   "tools/release/export-clean-check.mjs": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 4,
-   "state": "none"
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "6593e0ef68fc180f",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/feed-behind.mjs": {
    "cases": 3,
@@ -1095,6 +1164,17 @@
    "region": null,
    "state": "cases",
    "unreadable": []
+  },
+  "tools/release/ferry-publish-install.sh": {
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": "32bff215b7d97e22",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
   },
   "tools/release/fetch_rules.py": {
    "cases": 7,
@@ -1134,6 +1214,15 @@
    "kind": "suite",
    "refusals": 8,
    "region": "0f72c48b9998ed6d",
+   "state": "cases",
+   "unreadable": []
+  },
+  "tools/release/gate-streak.mjs": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 7,
+   "region": "7105ada86629ef9d",
    "state": "cases",
    "unreadable": []
   },
@@ -1240,10 +1329,13 @@
    "state": "none"
   },
   "tools/release/guard-published.sh": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
+   "cases": 1,
+   "covered": [],
+   "kind": "suite",
    "refusals": 8,
-   "state": "none"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/i18n-english-words.mjs": {
    "cases": 14,
@@ -1296,6 +1388,15 @@
    "refusals": 4,
    "state": "cases"
   },
+  "tools/release/i18n_ijekavian_rule.mjs": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "c7a82bfeec888e4b",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/i18n_label_agreement.mjs": {
    "cases": 4,
    "covered": [],
@@ -1330,11 +1431,11 @@
    "state": "none"
   },
   "tools/release/i18n_roundtrip_prover.mjs": {
-   "cases": 5,
+   "cases": 6,
    "covered": [],
    "kind": "suite",
-   "refusals": 5,
-   "region": "bd2a6d25aa9bf7ce",
+   "refusals": 6,
+   "region": "de627d7ab28f2a57",
    "state": "cases",
    "unreadable": []
   },
@@ -1435,11 +1536,25 @@
    "state": "cases",
    "unreadable": []
   },
+  "tools/release/lucid-script-gate.mjs": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": "aa8922c07b12c424",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/lucid-stamp.mjs": {
-   "cases": 0,
-   "kind": "inline-checked",
-   "refusals": 7,
-   "state": "none"
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 10,
+   "region": "9cfc2d6da8f00ffa",
+   "state": "cases",
+   "unreadable": [
+    "console.log('  ok ' + name); } else { fail++; console.log('FAIL: ' + name + ' (got ' + JSON.stringify(got) + ')'); } };"
+   ]
   },
   "tools/release/lucid-web-version-guard.sh": {
    "cases": 20,
@@ -1509,6 +1624,17 @@
    "refusals": 5,
    "state": "cases"
   },
+  "tools/release/nur-publish-install.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 6,
+   "region": "59497fffc2b5d86f",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
+  },
   "tools/release/ota-card-shot.mjs": {
    "cases": 0,
    "covered": [],
@@ -1552,10 +1678,13 @@
    "state": "cases"
   },
   "tools/release/payload-freshness.sh": {
-   "cases": 23,
+   "cases": 24,
+   "covered": [],
    "kind": "suite",
    "refusals": 31,
-   "state": "cases"
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/payload-identity.mjs": {
    "cases": 3,
@@ -1674,6 +1803,17 @@
    "region": null,
    "state": "not-a-suite",
    "unreadable": []
+  },
+  "tools/release/redline-publish-install.sh": {
+   "cases": 5,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 8,
+   "region": "4efe10dbf7c35380",
+   "state": "cases",
+   "unreadable": [
+    "echo \"FAIL self-test: $name: exit $got, wanted $want\"; fi"
+   ]
   },
   "tools/release/release-exists.sh": {
    "cases": 17,
