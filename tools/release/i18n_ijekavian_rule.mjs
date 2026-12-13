@@ -179,6 +179,7 @@ for (const s of SURFACES) {
   }
 }
 for (const file of EXTRA) {
+  if (!fs.existsSync(file)) { console.error('COULD-NOT-RUN: ' + file + ' is not a file, so a zero here would mean nothing'); process.exit(3); }
   const ext = file.endsWith('.json') ? '.json' : '.js';
   const entries = entriesOf(file, ext);
   if (!entries) { console.error('FAIL [ijekavian rule]: ' + file + ' does not parse'); process.exit(3); }
@@ -204,6 +205,7 @@ else {
   if (findings.length > maxReport) console.log(`  ... and ${findings.length - maxReport} more`);
   console.log(`sr: ${srEkavian} ekavian form(s) counted and not flagged - Serbian writes them, and the rule is silent there by design`);
   console.log('NOT JUDGED: any form not in the list, and anything about whether a value is good Croatian or Bosnian. This counts words, not language.');
+  console.log('A count of zero means this list did not match the text, not that the text is clean: the list holds only the alternations somebody wrote down, and a form nobody wrote down is not judged at all.');
 }
 if (argv.includes('--gate')) process.exit(findings.length ? 1 : 0);
 process.exit(0);
