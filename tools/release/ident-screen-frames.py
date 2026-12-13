@@ -25,7 +25,15 @@ Two sets, in this order:
 
 It taps by accessibility text first and falls back to geometry only when the text is not in the
 tree, and it says which one it used, because a frame taken at the wrong place is worse than no
-frame. Every step that must have happened is read back off the screen before the next one runs:
+frame.
+
+When this harness fails, the app was right and the instrument was wrong six times in a row on
+2026-12-13: a stale dump read as a screen that did not change, a language list read as missing because
+the wanted entry was above the visible part, an Arabic tab searched for by its English name, a language
+control tapped where it had been before the page mirrored, a tap computed while the keyboard was still
+up, and a screen whose control was in front of the camera. Suspect this file first. Every failure now
+prints what the screen actually said, so the next reader does not have to take a screenshot by hand to
+find out. Every step that must have happened is read back off the screen before the next one runs:
 a frame of the wrong screen is worse than a red run.
 """
 
