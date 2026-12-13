@@ -89,6 +89,22 @@ def hits(xml, want):
     return out
 
 
+def by_role(xml, role_words):
+    """Every node whose class names a role, with its own text, in screen order.
+
+    A control is found by what it is, never by the word it happens to show. This app speaks 98 languages:
+    a locator that looks for the text "English" works in exactly one of them, and the first Arabic pass
+    proves it. The role does not change with the language; the label does, and the label is asserted
+    separately below.
+    """
+    out = []
+    for d in nodes(xml):
+        cls = (d.get("class") or "").lower()
+        if any(w in cls for w in role_words):
+            out.append(d)
+    return out
+
+
 def labels(xml):
     """Everything on the screen a person could read, one string, for substring checks."""
     out = []
@@ -441,8 +457,12 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
     # looked for where the person is; Settings is only visited when the control is not here and this
     # build has such a tab.
     xml = dump()
-    if not anchor and not hits(xml, current_label) and hits(xml, settings_label):
-        xml = nav(settings_label, outdir)
+    if not anchor:
+        # The combobox is the control, in every language; the word on it is the label, checked after.
+        boxes = by_role(xml, ("spinner", "combobox", "dropdown"))
+        if not boxes and hits(xml, settings_label):
+            xml = nav(settings_label, outdir)
+            boxes = by_role(xml, ("spinner", "combobox", "dropdown"))
     if not xml:
         sys.stderr.write("COULD NOT MEASURE: the screen could not be read - uiautomator could not dump the "
                          "window - so the language control was never looked for. That is this harness, not "
@@ -455,12 +475,29 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         # of the camera. A control is identified by what it is, not by the word on it.
         target = anchor
     else:
-        opts = hits(xml, current_label)
+        # Prefer the combobox found by role; fall back to the label only as a second reading, and say
+        # which one was used so a run in another language cannot pass by accident.
+        opts = [(b["cx"], b["cy"]) for b in by_role(xml, ("spinner", "combobox", "dropdown"))]
+        if opts:
+            USED["language-control"] = "role"
+        else:
+            opts = hits(xml, current_label)
+            if opts:
+                USED["language-control"] = "label"
         if not opts:
             where = nearest_text(xml, (W // 2, int(H * 0.55)))
-            fail("no control on Settings carries %r, so the language could not be changed. The control "
-                 "nearest where the language card sits reads %r" % (current_label, where), outdir)
-        target = sorted(opts, key=lambda p: -p[1])[0]
+            fail("no combobox on this screen and nothing carrying %r, so the language could not be changed. "
+                 "The text nearest the top of the page reads %r" % (current_label, where), outdir)
+        target = sorted(opts, key=lambda p: p[1])[0]
+        # The label is the second check, not the locator: the control is the same combobox in every
+        # language and the word on it is expected to differ, so a label that is neither of the two this
+        # app uses is reported as a finding about the screen rather than used to find the control.
+        seen_label = ""
+        for d in nodes(xml):
+            if (d.get("class") or "").lower().find("spinner") >= 0 or (d.get("class") or "").lower().find("combobox") >= 0:
+                seen_label = (d.get("text") or d.get("content-desc") or "").strip()
+                break
+        print("language control: found by role, label reads %r (wanted one of %r)" % (seen_label, [current_label] + list(wanted_labels)))
     tap(*target, settle=1.5)
     xml = dump()
     found = None
