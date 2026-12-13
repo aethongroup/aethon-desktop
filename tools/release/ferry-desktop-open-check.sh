@@ -174,11 +174,18 @@ if [ "$INSTALLED" = yes ]; then
       # forever on Linux. The window is the evidence either way, and this is the same window the title test
       # just found.
       if [ ! -s "$SHOT" ]; then
+        : > "$EV/import.err"
+        # Two ways, because the first one answered "import: missing an image filename" for a path that was
+        # there - ImageMagick 6 refuses an output name it cannot place a format on. png: names the format;
+        # xwd writes the window to a file and convert reads it, which has no format argument to get wrong.
         if command -v import >/dev/null 2>&1; then
-          import -window "$WINID" "$SHOT" 2> "$EV/import.err" || true
-        else
-          echo "note: no import (imagemagick) on this machine, so the window could not be photographed" > "$EV/import.err"
+          import -window "$WINID" "png:$SHOT" 2>> "$EV/import.err" || true
         fi
+        if [ ! -s "$SHOT" ] && command -v xwd >/dev/null 2>&1 && command -v convert >/dev/null 2>&1; then
+          xwd -id "$WINID" -out "$EV/frame.xwd" 2>> "$EV/import.err" || true
+          [ -s "$EV/frame.xwd" ] && convert "$EV/frame.xwd" "png:$SHOT" 2>> "$EV/import.err" || true
+        fi
+        [ -s "$SHOT" ] || echo "note: neither import nor xwd+convert produced a frame" >> "$EV/import.err"
       fi
     fi
     if [ -s "$SHOT" ]; then FRAME=yes; fi
