@@ -245,7 +245,14 @@ copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', '
 // splash.html is part of the shell, not of any product: it is the opening screen every product that
 // uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
 // as a white rectangle on a dark product (run 48762711168).
-for (const f of ['main.js', 'preload.js', 'splash.html']) {
+//
+// updatelog.cjs is here for a harder reason: the shell's main.js requires it at line 472, it has been in
+// this directory the whole time, and it was in neither this list nor the files allowlist in
+// package.json.tmpl. So every package built through desktop-release.yml carried a main.js that could not
+// load, and died before its window with "Cannot find module './updatelog.cjs'" - measured on FERRY 0.1.5,
+// on the published .exe and the published .deb. A file the shell requires is not optional: if it is in
+// the template it is copied, and if it is copied it is named in the allowlist.
+for (const f of ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs']) {
   copyFileSync(join(template, f), join(out, f));
 }
 // Every value is set on the parsed object, never spliced into the template's text. The template is JSON

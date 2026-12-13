@@ -360,7 +360,12 @@ repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 gh_retry() {
   local tries="${PUBLISH_RETRY_TRIES:-6}" wait_s="${PUBLISH_RETRY_WAIT:-20}" n=1 out rc
   while :; do
-    out=$("$@" 2>&1); rc=$?
+    # `if out=$(...)` and not `out=$(...); rc=$?`: under set -e a failing command substitution in a plain
+    # assignment aborts the shell before rc is ever read, so every failure inside this function exited 1
+    # with nothing printed. That is exactly what the Linux leg of FERRY 0.1.6 did - the last line in the
+    # log was a decision about the checksum, and then exit 1 with no reason. A red with no reason costs an
+    # hour, and this one hid its own explanation.
+    if out=$("$@" 2>&1); then rc=0; else rc=$?; fi
     if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
     # Only a 403 that SAYS it is a rate limit is retried. A permission 403 is permanent, and retrying it
     # wastes the queue and buries the cause. Both happened on 12 December: LUCID's Android attach lost a
