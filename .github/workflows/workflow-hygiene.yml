@@ -69,9 +69,11 @@ on:
 # to cancel a superseded push run would now be permanently false. A condition that reads as if it does
 # something is worse than no condition: removed on 2026-12-11, and the sweep is not cancellable, which is
 # what the note above asks for anyway.
-concurrency:
-  group: workflow-hygiene-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: false
+# No workflow-level concurrency. This file is called by hygiene-full.yml, a called workflow cannot carry one, and
+# a startup failure there kills the whole hourly run before a single job starts. The guarantee the block gave is
+# structural now: nothing in this file runs on a push (the per-push verdict is hygiene-checks.yml), so no push can
+# cancel it, and the caller puts the group on the call itself. Two copies of the group would be two places to keep
+# in step, and the one that mattered was the caller's.
 permissions:
   contents: read
   # Read, and only read. tools/ci/gate-vs-base.py asks GitHub which run last measured this branch, because a
