@@ -146,7 +146,11 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
         out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
         disagree += 1;
       } else {
-        out(`  FAIL ${name}/${os}: /version says ${versionTag} (${wantSize ?? 'no size'} bytes) and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes) - the link a person taps gives them ${latestTag}`);
+        // The size beside /version used to be the feed row's size printed as if it were the size of the build
+        // /version names, and on 2026-12-13 those were two different builds: /version said ident-v2.2.33 while
+        // the feed row, and therefore the number, was 2.2.32's. Whoever fixes the link would have read the old
+        // build's size as the new build's. So each size says which object it belongs to.
+        out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, and the feed's row for it says ${wantSize ?? 'no size'}) - the link a person taps gives them ${latestTag}`);
         disagree += 1;
       }
     }
