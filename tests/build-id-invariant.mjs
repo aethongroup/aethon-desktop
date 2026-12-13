@@ -26,6 +26,18 @@ const dir = resolve(opt('dir', 'lucid-web'));
 const pkgDir = join(dirname(dir), 'lucid-desk-src');
 const here = dirname(new URL(import.meta.url).pathname);
 
+/* This is LUCID's invariant and not the fleet's: it stamps with lucid-stamp.mjs, it reads lucid-desk-src
+   beside the tree for the version, and until 13 December it derived with the product name 'lucid' typed into
+   the call whatever --dir it was handed. Run over PRISM's tree it printed "the id is a function of the
+   content" three times and every one of those numbers was LUCID's descriptor over PRISM's bytes - a green
+   about a tree it never looked at. The workflow only ever passes lucid-web, so nothing was wrong in CI; the
+   next person to point it somewhere else would have been told the invariant held. It refuses that now, and
+   names the check that does cover the other products. */
+if (dir !== resolve('lucid-web')) {
+  console.error(`COULD-NOT-RUN: --dir ${dir} is not LUCID's tree. This check derives with LUCID's descriptor and stamps with lucid-stamp.mjs, so pointing it at another product would measure LUCID over that tree's bytes and report that the invariant holds. For any other product: node tests/build-id-fleet.mjs --product <name>.`);
+  process.exit(3);
+}
+
 const idOf = (d) => execFileSync('python3', [join(here, '..', 'tools', 'release', 'build-id.py'), 'lucid', '--from-tree', d], { encoding: 'utf8' }).trim();
 const stamp = (d, id) => execFileSync('node', [join(here, '..', 'tools', 'release', 'lucid-stamp.mjs'), '--dir', d, '--build', id], { encoding: 'utf8', stdio: 'pipe' });
 
