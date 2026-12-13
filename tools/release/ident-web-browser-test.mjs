@@ -160,17 +160,55 @@ async function main() {
   try {
     await page.send('Page.enable');
     await page.send('Runtime.enable');
+    /* A phone, because that is where the user opens it: a desktop window hides a layout that only breaks at
+     * 390 wide, and "it loaded on my laptop" is not the claim being made. */
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await page.send('Page.navigate', { url });
     const loaded = await waitFor("!!document.getElementById('authbox') && document.readyState === 'complete'");
     if (!loaded) fail('the page never rendered its auth box at ' + url);
     else pass('the tree serves the console: auth box rendered, build ' + await evaluate("(document.querySelector('meta[name=build]')||{}).content||''"));
     await shot('1-loaded');
 
+    /* What a person actually sees, as opposed to what is in the DOM. The console shows a splash while it
+     * boots; a DOM that holds an auth box behind a splash is a page that loads, not a console someone can
+     * use, and the difference is the whole point of this file. */
+    const visible = await evaluate(`(function(){
+      var box=document.getElementById('authbox');
+      var shown=!!box && box.offsetParent!==null && getComputedStyle(box).display!=='none';
+      var covering=[...document.body.querySelectorAll('div,section')].filter(function(e){
+        var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+      }).map(function(e){return e.id||e.className||e.tagName});
+      return {box: shown, covering: covering, text: (document.body.innerText||'').replace(/\s+/g,' ').slice(0,120)};
+    })()`);
+    if (visible.box) pass('the auth box is on screen at 390x844 (' + JSON.stringify(visible.text.slice(0, 60)) + ')');
+    else measure('the auth box is in the DOM but not on screen at 390x844; a full-viewport layer is ' + JSON.stringify(visible.covering) + ' and the page reads ' + JSON.stringify(visible.text));
+
     /* What the API answered, so a 429 is named as the account rather than as a broken tree. */
     const status = await evaluate("fetch('/api/auth-status').then(r => r.status).catch(() => 'no answer')");
     if (status === 429) measure('the API answered 429 through the tree - the account, not the tree; nothing below can be measured');
     else if (status !== 200) measure('/api/auth-status answered ' + status + ' through the tree');
     else pass('/api/auth-status answered 200 through the tree (same origin, proxied by _worker.js)');
+
+    /* The console greets a first visit with a welcome layer over the app (language picker, Install app). A
+     * test that stops there would report the auth box "in the DOM but not on screen" and prove nothing, so
+     * the welcome is dismissed the way a person dismisses it - by pressing its own continue button. Only a
+     * button whose text says continue/skip/start is pressed: a welcome that offers something else is
+     * reported rather than clicked, because a test that presses unknown buttons is a test that changes what
+     * it measures. */
+    const welcomed = await evaluate(`(function(){
+      var cover=[...document.body.querySelectorAll('div,section')].filter(function(e){
+        var r=e.getBoundingClientRect(), s=getComputedStyle(e);
+        return r.width>=innerWidth*0.9 && r.height>=innerHeight*0.9 && s.position==='fixed' && s.display!=='none' && Number(s.opacity)!==0;
+      });
+      if(!cover.length) return 'no welcome layer';
+      var btns=[...cover[0].querySelectorAll('button,a')].map(function(b){return b.textContent.trim()});
+      var go=[...cover[0].querySelectorAll('button,a')].find(function(b){return /^(continue|skip|start|get started|next|ابدأ|متابعة|تخطي)$/i.test(b.textContent.trim())});
+      if(!go) return 'welcome layer offers ' + JSON.stringify(btns.slice(0,8)) + ' - nothing that means continue, so nothing was pressed';
+      go.click(); return 'pressed ' + JSON.stringify(go.textContent.trim());
+    })()`);
+    console.log('note: welcome layer: ' + welcomed);
+    if (/^pressed/.test(welcomed)) await waitFor("(function(){var b=document.getElementById('authbox');return !!b && b.offsetParent!==null})()", 10000);
 
     if (has('--sign-out-first')) {
       await evaluate("fetch('/logout',{method:'POST'}).catch(()=>{})");
