@@ -347,6 +347,12 @@ jobs:
           fi
           echo "the read-only site token is present"
 
+      # The committed pointer in the site's repository is a validated input, not a source of truth.
+      # With a read-only token this run writes the pointer on the host and cannot write it back to the
+      # repository, so the committed copy lags what is deployed. That is safe rather than lucky because
+      # tools/deploy-alhayat.sh refuses to deploy a pointer that disagrees with the release lane before
+      # it uploads anything: a stale committed copy cannot roll the host back, it makes a manual deploy
+      # stop and say why. The command that refreshes it is printed at the end of this job.
       - name: The site's source, read-only
         uses: actions/checkout@v4
         with:
@@ -449,3 +455,24 @@ jobs:
           echo "FAIL: after publishing, the pointer and the lane still do not name one build"
           bash tools/android/check-update-pointer.sh
           exit 1
+
+      # The friction here should cost a command, not an investigation. Whoever next runs a manual
+      # deploy from the site's repository will be refused by tools/deploy-alhayat.sh if the committed
+      # pointer lags the lane, so this prints exactly what to run - with this run's values - and the
+      # reminder that the committed copy is an input, not the truth.
+      - name: How to refresh the committed copy of the pointer, if a manual deploy is next
+        if: always()
+        shell: bash
+        run: |
+          echo "The pointer on the host is written by this run. The committed copy in the site's"
+          echo "repository is a validated input, not a source of truth: deploy-alhayat.sh refuses a"
+          echo "stale one, so it can make a manual deploy stop, but it cannot roll the host back."
+          echo
+          echo "To refresh it before a manual deploy:"
+          echo "  cd bench-alhayat"
+          echo "  node tools/write-version-json.mjs --file site/version.json"
+          echo "  git add site/version.json site/AlHayat.apk"
+          echo "  git commit -m 'pointer: ${VERSION:-the published build}' && git push"
+          echo
+          echo "then deploy through tools/deploy-alhayat.sh, which will accept it because it now agrees."
+
