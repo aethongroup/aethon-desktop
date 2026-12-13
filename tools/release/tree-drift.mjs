@@ -97,7 +97,9 @@ for (const [name, p] of Object.entries(products)) {
       rows.push(`${name}: TREE UNDERIVABLE ${dir} (${e.message})`); bad++;
       record(name, 'broken', `the tree's own id could not be derived from ${dir}: ${e.message}`); continue;
     }
-    if (!/^v[0-9a-f]{7}$/.test(derivedNow)) {
+    /* The shape is the product's own declaration, defaulting to the fleet's 7 hex; eon publishes 8. */
+    const idPattern = new RegExp(((p.web && p.web.build && p.web.build.fingerprint && p.web.build.fingerprint.id_pattern) || (p.web && p.web.build && p.web.build.id_pattern)) || '^v[0-9a-f]{7}$');
+    if (!idPattern.test(derivedNow)) {
       rows.push(`${name}: NO DERIVED ID ${dir} (${JSON.stringify(derivedNow)})`); bad++;
       record(name, 'broken', `the derivation of ${dir} returned ${JSON.stringify(derivedNow)}, which is not an id`); continue;
     }

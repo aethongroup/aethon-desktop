@@ -158,7 +158,9 @@ if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web
  * of them, not only to LUCID. The sw.js read above stays as a check that the file carries an id at all;
  * its value is no longer trusted. */
 let BUILD = execFileSync('python3', [path.join(HERE, 'build-id.py'), P, '--from-tree', WEB], { encoding: 'utf8' }).trim();
-if (!/^v[0-9a-f]{7}$/.test(BUILD)) fail(`the derivation over ${WEB} gave ${JSON.stringify(BUILD)}, which is not a content id`);
+/* The shape is the product's own declaration, defaulting to the fleet's 7 hex: eon publishes 8, and a packer
+   that types 7 into itself refuses eon's correct id as "not a content id". */
+if (!new RegExp((CFG.web && CFG.web.build && CFG.web.build.fingerprint && CFG.web.build.fingerprint.id_pattern) || (CFG.web && CFG.web.build && CFG.web.build.id_pattern) || '^v[0-9a-f]{7}$').test(BUILD)) fail(`the derivation over ${WEB} gave ${JSON.stringify(BUILD)}, which is not a content id`);
 console.log(`the id is the tree's own bytes: ${BUILD}`);
 
 const webFiles = walk(WEB);

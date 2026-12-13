@@ -52,7 +52,15 @@ export const TREES = {
   // that stamps the tree does not turn this check red on the way through.
   // EON's served tree. Both cache shapes are read: the old eon-<typed build>-<fingerprint> and the
   // content id eon-<id> that replaced it, so the commit that re-stamps does not turn this red.
-  'eon-android-src/www': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: 'eon' },
+  // GENERATED, not a tree: eon-android-build.yml:179-180 does `rm -rf eon-android-src/www` and copies
+  // eon-tree/web/public at the ref being built, so the committed copy is never what ships. On 13 December it
+  // was reported as a third stale tree - it carries eon-v228b68e and derives 773143d7 - and the report was
+  // half right: the copy is out of step, and it is out of step by construction because it is a snapshot of an
+  // older build that the next build overwrites. Re-stamping it would write a correct id onto an old payload
+  // and make it look right, which is the shape this repository keeps paying for; refreshing it would recreate
+  // the same trap for the next reader. So it is named here as generated, with the reason, and every check
+  // that reads a tree as truth skips it by name instead of measuring a file that is not evidence.
+  'eon-android-src/www': { generated: 'eon-android-build.yml:179-180 replaces this directory from eon-tree/web/public at the ref being built, so the committed copy is never what ships and must never be read as evidence', page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
   // The reconstruction, kept until its readers are moved: it is not the served tree.
   // The reconstruction is not the served tree, so a derivation over it would describe bytes nothing ships.
   'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json', deriveProduct: null },
@@ -97,6 +105,9 @@ function deriveTree(product, root, tree, d) {
 export function checkTree(root, tree, opts = {}) {
   const d = TREES[tree];
   if (!d) return { tree, ok: false, couldNotRun: `no descriptor for ${tree} - this tool does not know its file names` };
+  /* A generated directory is not evidence of anything: a build replaces it, so its carriers can be older than
+     its content and both are true at once. Measured and reported as generated, never as agreeing or failing. */
+  if (d.generated) return { tree, generated: d.generated };
   const at = (f) => join(root, tree, f);
   const carriers = [];
   const absent = [];
@@ -281,6 +292,7 @@ let couldNot = 0;
 for (const t of trees) {
   if (!existsSync(join(process.cwd(), t))) { console.log(`note: ${t} is not in this checkout, so it was not measured`); continue; }
   const r = checkTree(process.cwd(), t);
+  if (r.generated) { console.log(`generated: ${t} is not measured - ${r.generated}`); continue; }
   if (r.couldNotRun) { console.log(`COULD-NOT-RUN: ${r.couldNotRun}`); couldNot++; continue; }
   for (const a of r.absent || []) console.log(`note: ${a}`);
   if (!r.ok) { for (const f of r.fails || []) console.log(`FAIL: ${f}`); failed++; continue; }

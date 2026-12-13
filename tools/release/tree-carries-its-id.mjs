@@ -63,8 +63,10 @@ for (const [name, spec] of Object.entries(products)) {
     failed++;
     continue;
   }
-  if (!/^v[0-9a-f]{7}$/.test(derived)) {
-    console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id`);
+  /* The shape is the product's own declaration, defaulting to the fleet's 7 hex. eon publishes 8. */
+  const idPattern = new RegExp((build && ((build.fingerprint && build.fingerprint.id_pattern) || build.id_pattern)) || '^v[0-9a-f]{7}$');
+  if (!idPattern.test(derived)) {
+    console.log(`${name}: FAIL - the derivation gave ${JSON.stringify(derived)}, which is not a content id (expected ${idPattern})`);
     failed++;
     continue;
   }

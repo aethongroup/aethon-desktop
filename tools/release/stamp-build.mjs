@@ -249,7 +249,11 @@ if (spec.content_addressed) {
   // output's, and the list of files that belong in the build comes from the source tree's git. Without
   // this the derivation refuses on the very directory the stamp just wrote (PRISM deploy 49161849435).
   const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
-  if (!/^v[0-9a-f]{7}$/.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id`); process.exit(1); }
+  /* The shape comes from the product's declaration when it has one: eon publishes 8 hex, every other product
+     7, and a reader that types 7 into itself refuses eon's correct id as "not a content id" (measured on
+     13 December 2026, the first time this stamper was run over eon's tree). */
+  const idPattern = new RegExp((spec && ((spec.fingerprint && spec.fingerprint.id_pattern) || spec.id_pattern)) || '^v[0-9a-f]{7}$');
+  if (!idPattern.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id (expected ${idPattern})`); process.exit(1); }
   const before = fs.readFileSync(buildFilePath, 'utf8');
   const hit = before.match(specRe);
   if (!hit) { console.error(`FAIL [stamp-build]: ${spec.file} carries no line matching ${spec.regex} (products.json, ${product}) to write the derived id into`); process.exit(1); }
