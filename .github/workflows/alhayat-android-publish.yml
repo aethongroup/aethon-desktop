@@ -350,6 +350,62 @@ jobs:
           gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo "${{ github.repository }}" --clobber
           echo "uploaded $ASSET and $ASSET.sha256 to $TAG, which is still a draft"
 
+      # A clobber replaces the bytes and leaves the body describing the ones that were there before. This
+      # product creates drafts, so the usual re-run is exactly that shape: the same tag, new bytes, and a
+      # body written by whichever run created it - the create path above is the only place a body was ever
+      # written, and a clobber never reaches it. REDLINE found the accident (v0.8.42: the replacing run
+      # happened to have built the same commit) and the shape of the fix is the same here.
+      #
+      # Two lines describe the file: what it was built from, and that it was installed before it was
+      # called built. Both are written by the run that replaced the bytes, after the upload, and then the
+      # WHOLE body is read back rather than the fragment this step wrote - an edit that reads back only its
+      # own line cannot notice what it removed, which is how a whole body was lost once and survived only
+      # because someone read the whole thing afterwards.
+      - name: The body says what these bytes are, because this run may have replaced the last one's
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK_SHA=$(cut -d' ' -f1 "$ASSET.sha256")
+          SRC_LINE="Built from ${{ github.repository }} at $AH_COMMIT, wrapping the page $PAGE_SHA served by ${{ inputs.site }}, versionName $VERSION versionCode $VCODE, sha256 $APK_SHA."
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          # The install claim is this run's own: finalize needs the android job, whose device step ran
+          # adb install -r on this APK and required "Success" before the open proof (alhayat-open-proof.sh).
+          # Nothing here repeats a claim from a previous run, which is what a clobbered body used to do.
+          INSTALL_LINE="installed: the device step in this run installed these bytes on an Android emulator with adb install -r, which reported Success, and opened the page on it - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/body.md
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body, so what these bytes are cannot be written into it"; exit 1; }
+          python3 - /tmp/body.md "$SRC_LINE" "$INSTALL_LINE" <<'PY'
+          import sys
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and its wrapped continuation
+                  continue
+              if l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          INS=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body after the write: ${SRC:-0} provenance line(s), ${INS:-0} install line(s), $(printf '%s' "$BODY" | wc -c) bytes"
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${INS:-0}" = "1" ] || { echo "FAIL: the body carries ${INS:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$AH_COMMIT" || { echo "FAIL: the body does not name $AH_COMMIT, which is the commit these bytes were built from"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$APK_SHA" || { echo "FAIL: the body does not name the digest of the bytes this release holds ($APK_SHA)"; exit 1; }
+
       # Steps 2 and 3 of the close: the pointer is derived from the asset this run just uploaded, and
       # the site that serves the pointer is deployed with it - both before the release is made public.
       #
