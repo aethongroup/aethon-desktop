@@ -66,3 +66,15 @@ person read it.
 A second batch of six ran immediately afterwards and proved nothing: the route refused about
 half of every pack's cells with model_error. That is the route's budget, not the languages, and
 it is recorded here so the next session does not read a zero as a measurement of those locales.
+
+## Versions and release chains
+
+A pack change that needs a version bump is a pack change that waits for that product's release chain, or goes in
+with its next cut. On 2026-12-13 the language lane moved lucid to 1.10.30 while LUCID was mid-chain publishing
+1.10.29, so the tree said one number while the APK being published said another. Nothing was broken, because the
+deploy turned out to be payload-pinned, but the tree and the release disagreed for a while and that is the state
+the version rule exists to prevent.
+
+From where a task agent sits, a release chain in flight is invisible. So: if a fix needs a version bump, say so to
+main first and let main say whether the tree is free. Do not infer it from the tree, and do not revert a bump that
+is already in - the value is usually right and the number is the thing to resolve.

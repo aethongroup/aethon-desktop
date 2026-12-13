@@ -31,9 +31,9 @@
    "re_proof": {
     "date": "2026-12-13 08:41 EET",
     "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
-    "state": "unverified-reader",
+    "state": "unverified-for-a-reader-reason",
     "verdict": "refused:no-back-translation",
-    "why": "the name rule allows the ending now; the reader refuses a back-translation that still contains the English name, so the sense is unjudged",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
     "readers": {
      "instruct": "No open project. Start one in Code Canvas.",
      "m2m": "untranslated_fragment"
@@ -67,9 +67,9 @@
    "re_proof": {
     "date": "2026-12-13 08:41 EET",
     "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
-    "state": "unverified-reader",
+    "state": "unverified-for-a-reader-reason",
     "verdict": "refused:no-back-translation",
-    "why": "same: ending allowed, reader refuses the name-bearing back-translation",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
     "readers": {
      "instruct": "No open project. Start one in Code Canvas.",
      "m2m": "untranslated_fragment"
@@ -85,9 +85,9 @@
    "re_proof": {
     "date": "2026-12-13 08:41 EET",
     "route": "https://datum-tr.aethongroup.workers.dev (named explicitly as DATUM_TR)",
-    "state": "unverified-reader",
+    "state": "unverified-for-a-reader-reason",
     "verdict": "refused:no-back-translation",
-    "why": "same: ending allowed, reader refuses the name-bearing back-translation",
+    "why": "the name rule allows the ending, and the reader refuses a back-translation that still contains the English product name (\"untranslated_fragment\"). That is a limitation of the instrument with a named cause - not a rule question and not a defect. It is unverified for a reader reason and must not be read as unverified in the ordinary sense.",
     "readers": {
      "instruct": "No project is open. Start one in Code Canvas.",
      "m2m": "untranslated_fragment"
@@ -102,5 +102,11 @@
   "drift_fixed": 1,
   "total": 5
  },
- "guard": "narrowed 2026-12-13. Endings are judged per language from a list of that language's case endings (fi -ssa/-ssä, et -s/-is, hu -ban/-ben, eu -(e)n with the epenthetic vowel after a consonant), and a name that carries anything else is still drift. PRISMA for PRISM is the case the self-test pins: Spanish and Italian have no case endings, so no suffix can make it pass."
+ "guard": "narrowed 2026-12-13. Endings are judged per language from a list of that language's case endings (fi -ssa/-ssä, et -s/-is, hu -ban/-ben, eu -(e)n with the epenthetic vowel after a consonant), and a name that carries anything else is still drift. PRISMA for PRISM is the case the self-test pins: Spanish and Italian have no case endings, so no suffix can make it pass.",
+ "sr_value_changed_under_us": {
+  "noticed": "2026-12-13 08:41 EET",
+  "what": "prism/desk-src/app/i18n/sr.json, the PRISM permission sentence: 'Статус испод је оно што уређај пријављује' became '... што уређај тренутно пријављује' between the 08:38 re-proof and the 08:41 one.",
+  "who": "not me, and not confirmed as PRISM's lane. Recorded so a later comparison of these two runs knows the value moved.",
+  "state": "still proven under the named host after the change; no action taken."
+ }
 }
