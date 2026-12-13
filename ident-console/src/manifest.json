@@ -1,80 +1,1280 @@
 [
  {
   "file": "001-__defProp.mjs",
-  "bytes": 62095,
-  "sha256": "a67e944b1a035d828d88d67974ac872356fcaeb88ea9d5a8899394b969e790b7",
-  "starts_with": "var __defProp = Object.defineProperty;\nvar __name = (target,"
+  "bytes": 38,
+  "sha256": "cda030f109e7269529567b0f1d38d339f151936c0644db59d47e89620036e2ec",
+  "starts_with": "var __defProp = Object.defineProperty;"
  },
  {
-  "file": "002-require_netguard.mjs",
-  "bytes": 55380,
-  "sha256": "ec1df2c65c98518cb409ffab23544c6c24091fdace043077ae8fc3aedfb64c72",
-  "starts_with": "var require_netguard = __commonJS({\n  \"src/netguard.js\"(expo"
+  "file": "002-__name.mjs",
+  "bytes": 104,
+  "sha256": "b7a1391601b4ef4e1ce4e348850b8e948e0308aed300c5412084efc2316f1bbf",
+  "starts_with": "var __name = (target, value) => __defPro"
  },
  {
-  "file": "003-require_connectors.mjs",
-  "bytes": 55605,
-  "sha256": "ce73c8266fe64c2d1fe03a50500d0d256df22600862149fce842562613cfe105",
-  "starts_with": "var require_connectors = __commonJS({\n  \"src/connectors/inde"
+  "file": "003-__defProp2.mjs",
+  "bytes": 39,
+  "sha256": "e5721ddbae1451c8f56fb2eff49d16754690ddeb5d9efdbc28a23a195a526590",
+  "starts_with": "var __defProp2 = Object.defineProperty;"
  },
  {
-  "file": "004-require_explain.mjs",
-  "bytes": 141001,
-  "sha256": "76b45d9a8a0b87d64dbe28b0eac7c94330ee19f479eea19e3bc47e6d4c8bc34c",
-  "starts_with": "var require_explain = __commonJS({\n  \"src/explain.js\"(export"
+  "file": "004-__name2.mjs",
+  "bytes": 125,
+  "sha256": "a88092d557099d1ceede5a057c19b786b2f934f7839c9df3664b9305d77d0cff",
+  "starts_with": "var __name2 = /* @__PURE__ */ __name((ta"
  },
  {
-  "file": "005-LANG.mjs",
-  "bytes": 50174,
-  "sha256": "0cb0aad627a305ede3427704d8e11df7eedb83510a199c091fab5c8648f5e840",
-  "starts_with": "const LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';"
+  "file": "005-__defProp22.mjs",
+  "bytes": 40,
+  "sha256": "1a0c7c0f4781139362a175c5f62e2143a89fc016049b97470caaa9695ab6ad3b",
+  "starts_with": "var __defProp22 = Object.defineProperty;"
  },
  {
-  "file": "006-visualEditor.mjs",
-  "bytes": 56790,
-  "sha256": "80ef6adefce1b6df6eee0effe7bd7df64587d72212a48483a4e3d1c143a11b08",
-  "starts_with": "function visualEditor(graph,box,say){\n const g=JSON.parse(JS"
+  "file": "006-__name22.mjs",
+  "bytes": 128,
+  "sha256": "5820aa21a1deedd9788aec1bc0201368784adc935f22e371e8566abf278d776a",
+  "starts_with": "var __name22 = /* @__PURE__ */ __name2(("
  },
  {
-  "file": "007-ask2fa.mjs",
-  "bytes": 135233,
-  "sha256": "1e4aeeb486b129a67f9f8eab238ee9840364389cae57d5f79edc61094c0e3ae2",
-  "starts_with": "const ask2fa=(ch)=>{const code=el('input',{placeholder:'6-di"
+  "file": "007-__defProp222.mjs",
+  "bytes": 41,
+  "sha256": "c0549e3c31c58f19071d7807b327f037c2d7cd94857ba06405251e5ce9870ec3",
+  "starts_with": "var __defProp222 = Object.defineProperty"
  },
  {
-  "file": "008-ICONS.mjs",
-  "bytes": 283540,
-  "sha256": "72a0a066fac02b351a471ace5a7cf1353242a5b20999370084c930bf25e4a322",
-  "starts_with": "var ICONS = { \"icon-192\": \"iVBORw0KGgoAAAANSUhEUgAAAMAAAADAC"
+  "file": "008-__name222.mjs",
+  "bytes": 131,
+  "sha256": "b854581610c71bab4835074c8261b5ff0997cc6a4dc7fd49817a549ba9c544d5",
+  "starts_with": "var __name222 = /* @__PURE__ */ __name22"
  },
  {
-  "file": "009-APK_B64.mjs",
+  "file": "009-__defProp2222.mjs",
+  "bytes": 42,
+  "sha256": "006bfa91c30fdcb18b760803e7bc0b9949ba60282f59e18081322d98f00366e4",
+  "starts_with": "var __defProp2222 = Object.definePropert"
+ },
+ {
+  "file": "010-__name2222.mjs",
+  "bytes": 134,
+  "sha256": "2d1a48cd2f3cdda5d44e9b81444dffb2fa1303d2785316942e59a5e6660b5cbe",
+  "starts_with": "var __name2222 = /* @__PURE__ */ __name2"
+ },
+ {
+  "file": "011-__defProp22222.mjs",
+  "bytes": 43,
+  "sha256": "3ca5a9c14a0c7a50a6d451d774a5f25a850b4cedc522b20bed7058a3577c80ad",
+  "starts_with": "var __defProp22222 = Object.defineProper"
+ },
+ {
+  "file": "012-__name22222.mjs",
+  "bytes": 137,
+  "sha256": "35fb58f84444160c320e02341dec9f002fc15705990ba6a9d03a80328690f363",
+  "starts_with": "var __name22222 = /* @__PURE__ */ __name"
+ },
+ {
+  "file": "013-__defProp222222.mjs",
+  "bytes": 44,
+  "sha256": "4f4310f5d3864f3daec5fc6a24b59aa54f057e622bfdf716dc229497297f0218",
+  "starts_with": "var __defProp222222 = Object.definePrope"
+ },
+ {
+  "file": "014-__name222222.mjs",
+  "bytes": 140,
+  "sha256": "a1660bad20964c65e2e97b5b9301543ddeec392f4d9442fdc8db4c83fddb0ff1",
+  "starts_with": "var __name222222 = /* @__PURE__ */ __nam"
+ },
+ {
+  "file": "015-__defProp2222222.mjs",
+  "bytes": 45,
+  "sha256": "92cb57767d5b6a1e5421de8c95acd6bd48231aa4d5ff237a0ab5f708340a0be6",
+  "starts_with": "var __defProp2222222 = Object.defineProp"
+ },
+ {
+  "file": "016-__name2222222.mjs",
+  "bytes": 143,
+  "sha256": "8b2da2d758cc33a7fbea966eac062dbb9bc5db4e83a113294e519bc6e9c9a4fb",
+  "starts_with": "var __name2222222 = /* @__PURE__ */ __na"
+ },
+ {
+  "file": "017-__defProp22222222.mjs",
+  "bytes": 46,
+  "sha256": "77cf1f7e68c4e78782dab2457f8de461803485db55abc5a6b969c0db4d4fa00a",
+  "starts_with": "var __defProp22222222 = Object.definePro"
+ },
+ {
+  "file": "018-__name22222222.mjs",
+  "bytes": 146,
+  "sha256": "64b290304dd78cfc0c924557e386dda83cf7c56f55da687115713443d2717ce8",
+  "starts_with": "var __name22222222 = /* @__PURE__ */ __n"
+ },
+ {
+  "file": "019-__defProp222222222.mjs",
+  "bytes": 47,
+  "sha256": "f5d8efa67be946b8b54888c6f1a261a14cb94dedddbc6576b013aa6a6619f882",
+  "starts_with": "var __defProp222222222 = Object.definePr"
+ },
+ {
+  "file": "020-__name222222222.mjs",
+  "bytes": 149,
+  "sha256": "175f21a6650ebb25982ee142e1ca2abb051a8084a23ba9e2785c72e248912166",
+  "starts_with": "var __name222222222 = /* @__PURE__ */ __"
+ },
+ {
+  "file": "021-__defProp2222222222.mjs",
+  "bytes": 48,
+  "sha256": "12a4d06a0f6cf2c580bdca9886c94a4c7f092ab04be2a2e73141bbf5e8d0a63c",
+  "starts_with": "var __defProp2222222222 = Object.defineP"
+ },
+ {
+  "file": "022-__name2222222222.mjs",
+  "bytes": 152,
+  "sha256": "09d160e3687126968e34367009074d594008ef84a6935a416007492e6269f4b1",
+  "starts_with": "var __name2222222222 = /* @__PURE__ */ _"
+ },
+ {
+  "file": "023-__defProp22222222222.mjs",
+  "bytes": 49,
+  "sha256": "fc1dfc1e8cd205f10ed5a9ffc60cdfa672cd2bca553d761af4192e91a02aa4bd",
+  "starts_with": "var __defProp22222222222 = Object.define"
+ },
+ {
+  "file": "024-__name22222222222.mjs",
+  "bytes": 155,
+  "sha256": "b6a4b37e3a747cd6b0391702c794a7827149fe4e23c5215b3efebaeb01658ba5",
+  "starts_with": "var __name22222222222 = /* @__PURE__ */ "
+ },
+ {
+  "file": "025-__create.mjs",
+  "bytes": 29,
+  "sha256": "9c4748e44b5082ab08476fb92c7c968682e5bf4018dd7d4ff99ff229734f5828",
+  "starts_with": "var __create = Object.create;"
+ },
+ {
+  "file": "026-__defProp222222222222.mjs",
+  "bytes": 50,
+  "sha256": "603c037efa6a7d1bee255ada2faed91ad60c6e6baa51dccd72487d0f9e7ce981",
+  "starts_with": "var __defProp222222222222 = Object.defin"
+ },
+ {
+  "file": "027-__getOwnPropDesc.mjs",
+  "bytes": 55,
+  "sha256": "a0c7cf5bd78aa2e42f4db888b89344a86f374a5c13ca696f9385846e579ee9bb",
+  "starts_with": "var __getOwnPropDesc = Object.getOwnProp"
+ },
+ {
+  "file": "028-__getOwnPropNames.mjs",
+  "bytes": 51,
+  "sha256": "ba2d9c76afed779a25537ec34cb22a9c7a17c67e43103dcdfe7f6ded4d1b93ad",
+  "starts_with": "var __getOwnPropNames = Object.getOwnPro"
+ },
+ {
+  "file": "029-__getProtoOf.mjs",
+  "bytes": 41,
+  "sha256": "dc991391d09956551499e0cacdd5152a819e5da694ad4d11664d07bdd57c18b0",
+  "starts_with": "var __getProtoOf = Object.getPrototypeOf"
+ },
+ {
+  "file": "030-__hasOwnProp.mjs",
+  "bytes": 51,
+  "sha256": "de496e31e2d06a14a1955d80567f4360e90b03214827583762cda8dac4bf6f7a",
+  "starts_with": "var __hasOwnProp = Object.prototype.hasO"
+ },
+ {
+  "file": "031-__commonJS.mjs",
+  "bytes": 716,
+  "sha256": "36862c56981a6857badcbb5f268d3ff904c9693b708e694fa2188c11126c43e3",
+  "starts_with": "var __commonJS = /* @__PURE__ */ __name2"
+ },
+ {
+  "file": "032-__copyProps.mjs",
+  "bytes": 468,
+  "sha256": "98de833ec2026f3f4257bd4b5188dd6f038fedad217e04dfbae179a910808d92",
+  "starts_with": "var __copyProps = /* @__PURE__ */ __name"
+ },
+ {
+  "file": "033-__toESM.mjs",
+  "bytes": 582,
+  "sha256": "1d2c2bf4fdc2f3efa93cfa62fa0e18acefc74713767d83ba2670c3e17571b3a2",
+  "starts_with": "var __toESM = /* @__PURE__ */ __name2222"
+ },
+ {
+  "file": "034-require_buffer.mjs",
+  "bytes": 1844,
+  "sha256": "d0d0697b6ca4b1f71e47110c52395fcc13e83f00d7ed70cdda9cc2fd9b37e2a1",
+  "starts_with": "var require_buffer = __commonJS({\n  \"wor"
+ },
+ {
+  "file": "035-require_diff.mjs",
+  "bytes": 3048,
+  "sha256": "17654a507ae4d1560c0768c9d66b4996d330180e8fb0fa19659e1eab08051529",
+  "starts_with": "var require_diff = __commonJS({\n  \"src/d"
+ },
+ {
+  "file": "036-require_crypto.mjs",
+  "bytes": 1605,
+  "sha256": "8f45c7c5ed89ccbdb8bc20c3d0f7f794fbd7a0ba2989563828a1557125033d1c",
+  "starts_with": "var require_crypto = __commonJS({\n  \"wor"
+ },
+ {
+  "file": "037-require_graph.mjs",
+  "bytes": 4601,
+  "sha256": "9f8a5cc4bf23c06aab665849b183c72e53c6aa60ad5beea8ff0053c1e3bf6dc0",
+  "starts_with": "var require_graph = __commonJS({\n  \"src/"
+ },
+ {
+  "file": "038-require_template.mjs",
+  "bytes": 3791,
+  "sha256": "92c93af2af3bc55a7a36a11bf698fbac7de29d40981123c4394701829a51fecb",
+  "starts_with": "var require_template = __commonJS({\n  \"s"
+ },
+ {
+  "file": "039-require_executor.mjs",
+  "bytes": 11764,
+  "sha256": "16a8748d9464e232cc5b6f9f458109d67429f17e85f65ad28145201b86c58015",
+  "starts_with": "var require_executor = __commonJS({\n  \"s"
+ },
+ {
+  "file": "040-require_cron.mjs",
+  "bytes": 4289,
+  "sha256": "8bdd56220d997656cb97096dbc06b353a968f366d91e2cf6e654ca8fbec5dea0",
+  "starts_with": "var require_cron = __commonJS({\n  \"src/c"
+ },
+ {
+  "file": "041-require_core.mjs",
+  "bytes": 9520,
+  "sha256": "fc7f6ae69d019f0e0cafd666ec5b1fde2bd679fcd970ecafd47b96b1eb90c0a2",
+  "starts_with": "var require_core = __commonJS({\n  \"src/c"
+ },
+ {
+  "file": "042-require_data.mjs",
+  "bytes": 18726,
+  "sha256": "a27ba8caa42b33a5a6d56a8b5a6e0029346024641e6fe6e9f4f52530cc328790",
+  "starts_with": "var require_data = __commonJS({\n  \"src/c"
+ },
+ {
+  "file": "043-require_netguard.mjs",
+  "bytes": 2584,
+  "sha256": "ae4a1d7b2d27fc264cbeb03665337d7d8cfdd81e2a7a2e869d6cc8acf062e530",
+  "starts_with": "var require_netguard = __commonJS({\n  \"s"
+ },
+ {
+  "file": "044-require_http.mjs",
+  "bytes": 4442,
+  "sha256": "917dc08e9a5725edb1f89a439c52d9a4e822bae821c95bdec564cd274945791c",
+  "starts_with": "var require_http = __commonJS({\n  \"src/c"
+ },
+ {
+  "file": "045-require_services.mjs",
+  "bytes": 15416,
+  "sha256": "671721c0cc5d5e8066199bdfe117a74fe8da5e904a75f9e896c4411e977e8a4e",
+  "starts_with": "var require_services = __commonJS({\n  \"s"
+ },
+ {
+  "file": "046-require_slack.mjs",
+  "bytes": 1217,
+  "sha256": "3f72531f8bf1a1b1ef151b487b2a42462e8b680151eaa72e4a9638ca77ef8cde",
+  "starts_with": "var require_slack = __commonJS({\n  \"src/"
+ },
+ {
+  "file": "047-require_empty.mjs",
+  "bytes": 128,
+  "sha256": "fcd6ba78c36e1bbc251b2e5c944dca7a7087102faf2513a35ed93fd9fdea743f",
+  "starts_with": "var require_empty = __commonJS({\n  \"work"
+ },
+ {
+  "file": "048-require_smtp.mjs",
+  "bytes": 11679,
+  "sha256": "dbc07d40aec0bff15ef165d18e24c2feae869c41d61a1a590b4ac4822fdfa051",
+  "starts_with": "var require_smtp = __commonJS({\n  \"src/c"
+ },
+ {
+  "file": "049-require_agent.mjs",
+  "bytes": 20745,
+  "sha256": "a4149e8afdf205c414ef12dcf0c44e82a193de6d943a1f82393a6d78d8459592",
+  "starts_with": "var require_agent = __commonJS({\n  \"src/"
+ },
+ {
+  "file": "050-require_connectors.mjs",
+  "bytes": 1110,
+  "sha256": "dbf64cb366101f890efed65fa5ae42ec2e147598e93bfde929bde2e3dd5ee302",
+  "starts_with": "var require_connectors = __commonJS({\n  "
+ },
+ {
+  "file": "051-require_store.mjs",
+  "bytes": 1148,
+  "sha256": "e35771165cdd5023ef772b0ff601b87e9f038be39ff9760784d940d4156b37da",
+  "starts_with": "var require_store = __commonJS({\n  \"src/"
+ },
+ {
+  "file": "052-require_engine.mjs",
+  "bytes": 28478,
+  "sha256": "ff2ccddc0c63256e4d4a1f74c8c3417a65dbbbc746e786d085e1d13b6f4d239a",
+  "starts_with": "var require_engine = __commonJS({\n  \"src"
+ },
+ {
+  "file": "053-require_scheduler.mjs",
+  "bytes": 2384,
+  "sha256": "d30302b36d122b3446e72ff65923194ff7365dbee9685eeb020d0afb4bee589d",
+  "starts_with": "var require_scheduler = __commonJS({\n  \""
+ },
+ {
+  "file": "054-require_templates.mjs",
+  "bytes": 22597,
+  "sha256": "3bc53974378f927360a4815b9687f14fa59f6e4ee88ca60473d463414dd884ff",
+  "starts_with": "var require_templates = __commonJS({\n  \""
+ },
+ {
+  "file": "055-require_explain.mjs",
+  "bytes": 12775,
+  "sha256": "cf6e441ed5387dc0b54922c24ea3ddbd30821a8c8fa12d962f0d5d573b6395b5",
+  "starts_with": "var require_explain = __commonJS({\n  \"sr"
+ },
+ {
+  "file": "056-require_nodehelp.mjs",
+  "bytes": 16873,
+  "sha256": "e01fdc18280c453e511075a0bb1aeb89c88dc929f4ee1a6d3c01f57194ae44c1",
+  "starts_with": "var require_nodehelp = __commonJS({\n  \"s"
+ },
+ {
+  "file": "057-require_api.mjs",
+  "bytes": 8741,
+  "sha256": "414075e8697dd707b19419fb8bc0c530a4f0523a2db71f6acb6a721b78e338c1",
+  "starts_with": "var require_api = __commonJS({\n  \"src/ap"
+ },
+ {
+  "file": "058-import_buffer.mjs",
+  "bytes": 46,
+  "sha256": "fc2455006eb58427439982651e0939c8c94aa35a47671bd58763b79953637927",
+  "starts_with": "var import_buffer = __toESM(require_buff"
+ },
+ {
+  "file": "059-import_engine.mjs",
+  "bytes": 46,
+  "sha256": "e8303792088fa0302a5857564dd4abacc13f75dba49c9f00fa642294c1a291b3",
+  "starts_with": "var import_engine = __toESM(require_engi"
+ },
+ {
+  "file": "060-import_scheduler.mjs",
+  "bytes": 52,
+  "sha256": "52a455540b729b1817baf451012f83b0258898e755f7667168c295b35c7c45d7",
+  "starts_with": "var import_scheduler = __toESM(require_s"
+ },
+ {
+  "file": "061-import_api.mjs",
+  "bytes": 40,
+  "sha256": "26e2f867bbfe462141cb872ae0911d70239ad2fa23a63356e67b8418c2e59ff1",
+  "starts_with": "var import_api = __toESM(require_api());"
+ },
+ {
+  "file": "062-import_template.mjs",
+  "bytes": 50,
+  "sha256": "a00c1b8f05c9de324ff14e3fb94d616cee2f296c7f86a0a1825b1dc2a3dfab0a",
+  "starts_with": "var import_template = __toESM(require_te"
+ },
+ {
+  "file": "063-console_default.mjs",
+  "bytes": 680819,
+  "sha256": "89e3e9a35c32511b7a664fbe407b2ec8b39df7291a777252b1ac450eb8a64cc8",
+  "starts_with": "var console_default = `<!doctype html><h"
+ },
+ {
+  "file": "064-APK_B64.mjs",
   "bytes": 110353,
   "sha256": "2f002680ba1049bfa66768aed45121adfb5eaf0cd3067c6fc39d32c26e163920",
-  "starts_with": "var APK_B64 = \"UEsDBAAAAAAIAAAQIQC7KjEjYwQAACANAAATAAAAQW5kc"
+  "starts_with": "var APK_B64 = \"UEsDBAAAAAAIAAAQIQC7KjEjY"
  },
  {
-  "file": "010-MANIFEST.mjs",
-  "bytes": 190358,
-  "sha256": "414c9ae54f7d90097593345fb50323f7e039da48ac18be77353841bc22ad49ee",
-  "starts_with": "var MANIFEST = {\n  name: \"IDENT\",\n  short_name: \"IDENT\",\n  d"
+  "file": "065-MANIFEST.mjs",
+  "bytes": 552,
+  "sha256": "550fad3b5fc447f8e55087dc50927c8e26d496d296dada1cc7fba5ba0e7a0a7a",
+  "starts_with": "var MANIFEST = {\n  name: \"IDENT\",\n  shor"
  },
  {
-  "file": "011-pwaResponse.mjs",
-  "bytes": 51881,
-  "sha256": "3ed69aac5926548966d85a0dffebcb4b901381055848f0224ef0cadef10a3c7a",
-  "starts_with": "function pwaResponse(path) {\n  if (path === \"/privacy\")\n    "
+  "file": "066-SW.mjs",
+  "bytes": 1082,
+  "sha256": "5db946a41c0e859da2810eea1fa1d328bb1114aec674700225aa48b6590d3c5b",
+  "starts_with": "var SW = `const V='sentrix-shell-4bc0358"
  },
  {
-  "file": "012-enc2.mjs",
-  "bytes": 49408,
-  "sha256": "ce8df8c02d65d330d3c66d8f420e56a695dc019c4d795c62ea85982a1a4e5407",
-  "starts_with": "var enc2 = new TextEncoder();\nvar b64u2 = /* @__PURE__ */ __"
+  "file": "067-bytes.mjs",
+  "bytes": 515,
+  "sha256": "3a6869419c81c945e5185fe2b8c5e558da08d2781d61d484c4d5dc4717b5b4ab",
+  "starts_with": "function bytes(b64) {\n  const s = atob(b"
  },
  {
-  "file": "013-locate.mjs",
-  "bytes": 23272,
-  "sha256": "8ef0aea776ec9184a3cf19c5f362c7cd5bf82aaf0a9b398ab15809c0fa4b4082",
-  "starts_with": "async function locate(env, path) {\n  const rest = path.slice"
+  "file": "068-GET_PAGE.mjs",
+  "bytes": 20004,
+  "sha256": "b77470c589a715f694f66debb0f7a4208cb56e04934fb8edd963d80ea5985379",
+  "starts_with": "var GET_PAGE = `<!doctype html><html lan"
+ },
+ {
+  "file": "069-I18N_JS.mjs",
+  "bytes": 467,
+  "sha256": "03f3e95f3cd6866b876b6d0bba9efbaccc61d66591ee600929c5da92854289ae",
+  "starts_with": "var I18N_JS = \"/* Fills the Arabic text "
+ },
+ {
+  "file": "070-OPEN_JS.mjs",
+  "bytes": 25632,
+  "sha256": "0735cfb8c9e4e1868d5ad86d12161fa810faa645742a3d53da814bbbd367895e",
+  "starts_with": "var OPEN_JS = \"/* IDENT opening screen -"
+ },
+ {
+  "file": "071-MARK_B64.mjs",
+  "bytes": 142142,
+  "sha256": "46068a2b962d168b44bc84c97b418a3aedba17a9edf3890ed47fd88f04dc6964",
+  "starts_with": "var MARK_B64 = \"iVBORw0KGgoAAAANSUhEUgAA"
+ },
+ {
+  "file": "072-buildGetPage.mjs",
+  "bytes": 1294,
+  "sha256": "392740be04d36cbe04ccbf04f3c5832ad2f01b224c8fed52e8439f5768b89863",
+  "starts_with": "async function buildGetPage() {\n  const "
+ },
+ {
+  "file": "073-pwaResponse.mjs",
+  "bytes": 2298,
+  "sha256": "484907bf87a78ead54cf3ab1cd8a6f67c922172b1cd15abe43495e0473e187a7",
+  "starts_with": "function pwaResponse(path) {\n  if (path "
+ },
+ {
+  "file": "074-REPO.mjs",
+  "bytes": 40,
+  "sha256": "5224272d86a3f55cbe88bc9a239f7c31571ecabe192e75386a59903c07b42610",
+  "starts_with": "var REPO = \"aethongroup/aethon-desktop\";"
+ },
+ {
+  "file": "075-CACHE_KEY.mjs",
+  "bytes": 60,
+  "sha256": "7cd0b777a9c5e60e50042a3260cecef9623c6091355009f3b2a4f735264f6259",
+  "starts_with": "var CACHE_KEY = \"https://sentrix-dl.edge"
+ },
+ {
+  "file": "076-routerVersion.mjs",
+  "bytes": 580,
+  "sha256": "73374497efbd11100f73f0bed9763775188a76baf015276a95e285bfa1160c40",
+  "starts_with": "async function routerVersion() {\n  try {"
+ },
+ {
+  "file": "077-latestReleases.mjs",
+  "bytes": 3355,
+  "sha256": "74e1bd4cccf1d0ab42de5fb5473d55c2400eaad30a45b4fac023a292ece067b9",
+  "starts_with": "async function latestReleases(env) {\n  c"
+ },
+ {
+  "file": "078-detectOs.mjs",
+  "bytes": 745,
+  "sha256": "7efa43efd6eb905b448e5535cb3ada46265fff4664cc3bfe7c63616f04c756ea",
+  "starts_with": "function detectOs(ua) {\n  ua = String(ua"
+ },
+ {
+  "file": "079-hubPlatforms.mjs",
+  "bytes": 2097,
+  "sha256": "71af6dcfc280a96233bac83822f2fe1a51f55644d5bb9b2816b41f0076263fba",
+  "starts_with": "async function hubPlatforms() {\n  // /ve"
+ },
+ {
+  "file": "080-dlResponse.mjs",
+  "bytes": 3761,
+  "sha256": "1f0c0d4a7014dfb3b2df6863050c7845101bb4f80f5a816ceb0a57c7e3b9f934",
+  "starts_with": "async function dlResponse(path, request,"
+ },
+ {
+  "file": "081-mailReady.mjs",
+  "bytes": 571,
+  "sha256": "97bdf78bf65a74eff35ca016d036e8f9e4e433cb01811c73fbf9f4a84d53931e",
+  "starts_with": "function mailReady(env) {\n  return !!(en"
+ },
+ {
+  "file": "082-sendVerification.mjs",
+  "bytes": 1270,
+  "sha256": "4ae98fe8d610de1a818ac02f47e5801216d1934a5268f0c675f7ab63949f315e",
+  "starts_with": "async function sendVerification(env, use"
+ },
+ {
+  "file": "083-ROLES.mjs",
+  "bytes": 42,
+  "sha256": "3604d532f291c55caec7e399fe92732f76bfa8f1807bb91f06932c42062725b5",
+  "starts_with": "var ROLES = [\"admin\", \"editor\", \"viewer\""
+ },
+ {
+  "file": "084-TTL.mjs",
+  "bytes": 26,
+  "sha256": "649332fa0606dc9896b6214e4e7171be8f69ed795ba8ce00cd7c92952a630475",
+  "starts_with": "var TTL = 12 * 3600 * 1e3;"
+ },
+ {
+  "file": "085-MAX_FAILS.mjs",
+  "bytes": 18,
+  "sha256": "7afead2a48ee1972a5785f894a7809afea25c280cd350ba5184bc4029c23f69c",
+  "starts_with": "var MAX_FAILS = 5;"
+ },
+ {
+  "file": "086-LOCK_MS.mjs",
+  "bytes": 28,
+  "sha256": "b3fe705a45bd9966d6df48e2a7f7703621bfd432ae5a840ff3097f846936f229",
+  "starts_with": "var LOCK_MS = 15 * 60 * 1e3;"
+ },
+ {
+  "file": "087-enc.mjs",
+  "bytes": 28,
+  "sha256": "d54bd182d9207efd050aea619384d58429969abdd77294e69ae87461061fdbf2",
+  "starts_with": "var enc = new TextEncoder();"
+ },
+ {
+  "file": "088-err.mjs",
+  "bytes": 159,
+  "sha256": "1a5495a805867c645078fe464fb8fd5ecb8842ec05ed03952d4517f36b6c2102",
+  "starts_with": "var err = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "089-hex.mjs",
+  "bytes": 121,
+  "sha256": "222a51068e2d7a6a71ffb18ffb2cfa46ea57fc2230851c9aca3d0ef7e88bf408",
+  "starts_with": "var hex = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "090-unhex.mjs",
+  "bytes": 132,
+  "sha256": "25c267e643a4f85800e05e64d056ad959e288c7d53dead546f0c0b8d0cee721d",
+  "starts_with": "var unhex = /* @__PURE__ */ __name222222"
+ },
+ {
+  "file": "091-b64u.mjs",
+  "bytes": 154,
+  "sha256": "db7cd5b545174c43bd4164eed053c1e5768a9e0f124f29a65c60b319b76924f1",
+  "starts_with": "var b64u = /* @__PURE__ */ __name2222222"
+ },
+ {
+  "file": "092-unb64u.mjs",
+  "bytes": 160,
+  "sha256": "d44954cf93251173c4b0ce9f986608aa49cca2e4016bc9e6f550bf0283e6dffc",
+  "starts_with": "var unb64u = /* @__PURE__ */ __name22222"
+ },
+ {
+  "file": "093-rid.mjs",
+  "bytes": 110,
+  "sha256": "37b6aa4a620099acb4cb0e369f21105053ac03a8f1c2d7c897027e78669b768c",
+  "starts_with": "var rid = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "094-same.mjs",
+  "bytes": 261,
+  "sha256": "ae0a1d1ee471e34d671cd5d475c7035c4014de9b32a1938fd5631ccada061412",
+  "starts_with": "var same = /* @__PURE__ */ __name2222222"
+ },
+ {
+  "file": "095-secretKey.mjs",
+  "bytes": 99,
+  "sha256": "b64f950bbcb9cc26870ad90c62a4b3271700401c5ac33b25cd4163f037512066",
+  "starts_with": "var secretKey = /* @__PURE__ */ __name22"
+ },
+ {
+  "file": "096-derive.mjs",
+  "bytes": 653,
+  "sha256": "14f62359bedcc89a1e9adcd766456d3cd640cefe9c06cecada4689649dc74f5f",
+  "starts_with": "async function derive(env, purpose) {\n  "
+ },
+ {
+  "file": "097-pbkdf2.mjs",
+  "bytes": 685,
+  "sha256": "cbdba8bfc6b65e5820b57c4734756464f5f628fee21e8db9cc04a41964b0c0c0",
+  "starts_with": "async function pbkdf2(password, saltHex)"
+ },
+ {
+  "file": "098-hmac.mjs",
+  "bytes": 586,
+  "sha256": "760d61ec0a6971acff101181f979e71c97fa792e8081947da8ac661b2b689c36",
+  "starts_with": "async function hmac(env, text) {\n  const"
+ },
+ {
+  "file": "099-validate.mjs",
+  "bytes": 1215,
+  "sha256": "26fd5e679d166a0c926666dd26c5ef9713ac8c650eb7a1c2114782263c0711a9",
+  "starts_with": "function validate({ name, email, passwor"
+ },
+ {
+  "file": "100-pub.mjs",
+  "bytes": 220,
+  "sha256": "96e3640bc8249b2f81b8ebbfeaa82616d6d49ded752a5abfbba187548796e818",
+  "starts_with": "var pub = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "101-userCount.mjs",
+  "bytes": 592,
+  "sha256": "a08ebf18e4d9eae01ca7a22ba750149356bb7ae432fe3e4997e173d83eda9f14",
+  "starts_with": "async function userCount(env) {\n  const "
+ },
+ {
+  "file": "102-byEmail.mjs",
+  "bytes": 553,
+  "sha256": "39ea0687c5619e0b2ca6dc64804f31f6e9fe97eaec8ec42983ddc4b021d7e75f",
+  "starts_with": "async function byEmail(env, email) {\n  r"
+ },
+ {
+  "file": "103-byId.mjs",
+  "bytes": 440,
+  "sha256": "07e54cb9f58b209f35150679faf189d8730352c49aa48456e34d0178441e3186",
+  "starts_with": "async function byId(env, id) {\n  return "
+ },
+ {
+  "file": "104-membershipsOf.mjs",
+  "bytes": 715,
+  "sha256": "97a93dc023845c3caa594913e03a67c116f7d0db9b00ca6c615e6e9d96cbfd5a",
+  "starts_with": "async function membershipsOf(env, id) {\n"
+ },
+ {
+  "file": "105-login.mjs",
+  "bytes": 1482,
+  "sha256": "48a612089caa673737e5aa26a52405e46a79ccfebd618dbdd4aa8629aa7b0ddb",
+  "starts_with": "async function login(env, email, passwor"
+ },
+ {
+  "file": "106-sign.mjs",
+  "bytes": 492,
+  "sha256": "7b33177dfc43c467dfcf48fb929f2d867e7c0eaa1d3578e8d2bbb1147518f482",
+  "starts_with": "async function sign(env, u) {\n  const p "
+ },
+ {
+  "file": "107-verifyToken.mjs",
+  "bytes": 947,
+  "sha256": "bbc3e0d103aaafa2f22a3749e472fa1951a1de9797f8d6ca158b191ed2034f91",
+  "starts_with": "async function verifyToken(env, token2) "
+ },
+ {
+  "file": "108-listWorkspaces.mjs",
+  "bytes": 811,
+  "sha256": "954eace8292b712e803bf192eedb23581d53cf9261c74caa800a430e00f2beb2",
+  "starts_with": "async function listWorkspaces(env, readD"
+ },
+ {
+  "file": "109-createWorkspace.mjs",
+  "bytes": 1184,
+  "sha256": "37522668c99d2ea15db1379c7a64dc7fef83239482ad590956364fdbf5e12be3",
+  "starts_with": "async function createWorkspace(env, read"
+ },
+ {
+  "file": "110-deleteWorkspace.mjs",
+  "bytes": 1209,
+  "sha256": "06a3bfc571d1763669f925fae9bb99a8c7fb41884fb13468fa11efe19f9977b6",
+  "starts_with": "async function deleteWorkspace(env, read"
+ },
+ {
+  "file": "111-usersIn.mjs",
+  "bytes": 659,
+  "sha256": "38407bdd5e36601d10fe5dbe44e9ac028325fb6f5d80d5934b80e38ed9e9892f",
+  "starts_with": "async function usersIn(env, ws) {\n  cons"
+ },
+ {
+  "file": "112-addUser.mjs",
+  "bytes": 1424,
+  "sha256": "29bc72af63caace0d6880e2abd3df044681c527646853def7f3ff17bfd3b6e66",
+  "starts_with": "async function addUser(env, ws, body) {\n"
+ },
+ {
+  "file": "113-updateUser.mjs",
+  "bytes": 2302,
+  "sha256": "9b5c8aa7f1cabae706666985df3c15ac7bea34a54a55f59a26a0e3a3a4a3c584",
+  "starts_with": "async function updateUser(env, ws, id, b"
+ },
+ {
+  "file": "114-removeUser.mjs",
+  "bytes": 1097,
+  "sha256": "758a286af59c2d02bda88b3656721b7823652276844f32d8dd88615f43388672",
+  "starts_with": "async function removeUser(env, ws, id) {"
+ },
+ {
+  "file": "115-changeOwnPassword.mjs",
+  "bytes": 1054,
+  "sha256": "0035f3f7a6b75101b798b4de7a985d35302136ffea4bc9be9ce6b8fa20b1a343",
+  "starts_with": "async function changeOwnPassword(env, u,"
+ },
+ {
+  "file": "116-aesKey.mjs",
+  "bytes": 521,
+  "sha256": "41402af54c082136d1f41dcbee7ea36462a06550bbd6e079c0aad328e69c469b",
+  "starts_with": "async function aesKey(env) {\n  return cr"
+ },
+ {
+  "file": "117-loadSecrets.mjs",
+  "bytes": 971,
+  "sha256": "5f7f560642630cc429834e8712b8897a7423b4b6c152cd42e5be62f5a4e86859",
+  "starts_with": "async function loadSecrets(env, readDoc2"
+ },
+ {
+  "file": "118-secretNames.mjs",
+  "bytes": 683,
+  "sha256": "1f5537d6b8930c8e2a82d98ebe47fa97b06f722ed01a95561337bf4f822bbc57",
+  "starts_with": "async function secretNames(env, readDoc2"
+ },
+ {
+  "file": "119-putSecret.mjs",
+  "bytes": 1285,
+  "sha256": "9bf4ff8023eac53bf2586dd8650b8218fe36985d63d66a6a7155bebad5fc1a2f",
+  "starts_with": "async function putSecret(env, readDoc2, "
+ },
+ {
+  "file": "120-removeSecret.mjs",
+  "bytes": 974,
+  "sha256": "efeb42fd94e7b2f3bb47298c1b31a14b35bb9595fcc628c934c7b748a5f6e301",
+  "starts_with": "async function removeSecret(env, readDoc"
+ },
+ {
+  "file": "121-allowed.mjs",
+  "bytes": 353,
+  "sha256": "046524ee7337bf30e13c2a92163dfe78b0490fed0544cfb19fd98248e6050619",
+  "starts_with": "var allowed = /* @__PURE__ */ __name2222"
+ },
+ {
+  "file": "122-SETTINGS_DEFAULT.mjs",
+  "bytes": 60,
+  "sha256": "8155fd01924223cb69e4b52bf50a8732a47e035e924ca4ae620154a9534a9035",
+  "starts_with": "var SETTINGS_DEFAULT = { signupOpen: fal"
+ },
+ {
+  "file": "123-getSettings.mjs",
+  "bytes": 646,
+  "sha256": "49e292a5fb88d72ab8f1d1c2fba0b985236a7765a89aace62422271be0ea2126",
+  "starts_with": "async function getSettings(env, readDoc2"
+ },
+ {
+  "file": "124-putSettings.mjs",
+  "bytes": 1083,
+  "sha256": "9cc4fc7743b2a61e7eeaf91e53f22f00846aa16efea15e52eac49682546c1f49",
+  "starts_with": "async function putSettings(env, readDoc2"
+ },
+ {
+  "file": "125-code6.mjs",
+  "bytes": 139,
+  "sha256": "16965d10fa794a70fd87bfebbb318858c60afbc2241a6954463ab68960fdacda",
+  "starts_with": "var code6 = /* @__PURE__ */ __name222222"
+ },
+ {
+  "file": "126-signup.mjs",
+  "bytes": 2564,
+  "sha256": "1f08bccdaf40a0992bee077bc488170008bbc58762140f2f1b01ac3df9d1572f",
+  "starts_with": "async function signup(env, readDoc2, wri"
+ },
+ {
+  "file": "127-verifyEmail.mjs",
+  "bytes": 797,
+  "sha256": "98701cb2f18b4ea00a6ebf9e3a75e6c96cebdd82d18fecd6c2fe88fb699bfee5",
+  "starts_with": "async function verifyEmail(env, u, code)"
+ },
+ {
+  "file": "128-setVerified.mjs",
+  "bytes": 636,
+  "sha256": "348996f0c656ae9420035e6c5668018dbcc56d2850b27b2fccfc8802cef71fbf",
+  "starts_with": "async function setVerified(env, id, v) {"
+ },
+ {
+  "file": "129-restricted.mjs",
+  "bytes": 636,
+  "sha256": "f854970fc4079dcd3c56f4db8c7fa48fceb6b82bc1f77afeb5ed0a73fcfbb89b",
+  "starts_with": "async function restricted(env, w) {\n  if"
+ },
+ {
+  "file": "130-LIMITS.mjs",
+  "bytes": 61,
+  "sha256": "1de9e995da89a13887b9282a08a8681b2d52c8bb9d25a695730845ad07d424d7",
+  "starts_with": "var LIMITS = { workflows: 20, active: 3,"
+ },
+ {
+  "file": "131-SENDING.mjs",
+  "bytes": 192,
+  "sha256": "6a71a3384f6bfff235db1173733687f3e67af948297710708cbadb4e39b958fa",
+  "starts_with": "var SENDING = [\"discord.webhook\", \"teams"
+ },
+ {
+  "file": "132-mac.mjs",
+  "bytes": 15,
+  "sha256": "db5a06d1fe0e7afc1b7c79c58edec3d881cec0bd513ecda446ecf7269a04e957",
+  "starts_with": "var mac = hmac;"
+ },
+ {
+  "file": "133-loginExternal.mjs",
+  "bytes": 1469,
+  "sha256": "1ef5049bd15fc2560a9626cdb85fd3200591e9aae542c9ee48e182a5d17c5c07",
+  "starts_with": "async function loginExternal(env, readDo"
+ },
+ {
+  "file": "134-encText.mjs",
+  "bytes": 665,
+  "sha256": "487d826d9676367df2d2b457d70fb11505174b943c36af4deef3ec2dcf6fed61",
+  "starts_with": "async function encText(env, plain) {\n  c"
+ },
+ {
+  "file": "135-decText.mjs",
+  "bytes": 619,
+  "sha256": "9f0dbddba6e48dcf9ef881d99546426c18dc6033ca2c0b64de8a675dc664112a",
+  "starts_with": "async function decText(env, packed) {\n  "
+ },
+ {
+  "file": "136-loginOrg.mjs",
+  "bytes": 1751,
+  "sha256": "c8933a2687b837965f8a484fa6925bcb6ce0083ca029db5c396695ae7f8fe581",
+  "starts_with": "async function loginOrg(env, idn, cfg) {"
+ },
+ {
+  "file": "137-NAME.mjs",
+  "bytes": 35,
+  "sha256": "d383ebd5762df83df1ee1b78c8ccc65dedf7b06e8fd59dce1bfec379fa672625",
+  "starts_with": "var NAME = /^[A-Za-z0-9_-]{1,40}$/;"
+ },
+ {
+  "file": "138-MAX_RECORD.mjs",
+  "bytes": 27,
+  "sha256": "cf1b42b87c741392815abbc9b9594993cb56914256c3fe4de56f00c0970a742b",
+  "starts_with": "var MAX_RECORD = 16 * 1024;"
+ },
+ {
+  "file": "139-MAX_ROWS.mjs",
+  "bytes": 19,
+  "sha256": "3cdc2496df8278caef030cf013b1ae6c0e357e6f2d36f69564fd6d5b06e37b83",
+  "starts_with": "var MAX_ROWS = 5e3;"
+ },
+ {
+  "file": "140-bad.mjs",
+  "bytes": 113,
+  "sha256": "e53c839dc20ee387c62fc0a8884f6e4866ef5f8204cb5379b1820aca83d2107b",
+  "starts_with": "var bad = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "141-D1Records.mjs",
+  "bytes": 3235,
+  "sha256": "fdc341d8391aaa8f837b52f5c55d58b27b9df15e10c751473f010ea18b0b61b6",
+  "starts_with": "var D1Records = /* @__PURE__ */ __name22"
+ },
+ {
+  "file": "142-enc2.mjs",
+  "bytes": 29,
+  "sha256": "13c0e2387867c781afdf4222ba0ccef1ce6e7f9622b869eac6a410cd1bc2c920",
+  "starts_with": "var enc2 = new TextEncoder();"
+ },
+ {
+  "file": "143-b64u2.mjs",
+  "bytes": 156,
+  "sha256": "234e64eacb0af77d3967c54970c7e01f895dd2b2058528574ab3e4555830c60e",
+  "starts_with": "var b64u2 = /* @__PURE__ */ __name222222"
+ },
+ {
+  "file": "144-rnd.mjs",
+  "bytes": 108,
+  "sha256": "8b162cba511879e4e4b3b51c3b90a68f369d9837a5ce2d0a55c889cf05a8faca",
+  "starts_with": "var rnd = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "145-fromB64u.mjs",
+  "bytes": 164,
+  "sha256": "e005a16c6cf7d64998e4401c1c97b5b3037678167dcad8663a598ac769288da4",
+  "starts_with": "var fromB64u = /* @__PURE__ */ __name222"
+ },
+ {
+  "file": "146-fail.mjs",
+  "bytes": 121,
+  "sha256": "b480f0b50c7a9b9c31a25648296ec13516277fcae6d35f33077a58a9c3b91007",
+  "starts_with": "var fail = /* @__PURE__ */ __name2222222"
+ },
+ {
+  "file": "147-trim.mjs",
+  "bytes": 91,
+  "sha256": "d85b114a88de133aeb22fcfc107101c20baacbe96fd0be115276c966e4d7c157",
+  "starts_with": "var trim = /* @__PURE__ */ __name2222222"
+ },
+ {
+  "file": "148-COOKIE.mjs",
+  "bytes": 24,
+  "sha256": "f39c1fd333d22539a73b78913997b4ce65e07b8cf89d10dea01dc4acf7f89bc8",
+  "starts_with": "var COOKIE = \"sx_oauth\";"
+ },
+ {
+  "file": "149-providers.mjs",
+  "bytes": 1191,
+  "sha256": "ab86d9f5973eb25e47cdce8f85b822a2eb80f5ed8b820f81b32286d7c8efde9b",
+  "starts_with": "function providers(env) {\n  const p = {}"
+ },
+ {
+  "file": "150-listProviders.mjs",
+  "bytes": 155,
+  "sha256": "f5c72772e82dc7064a1a467d534d4274d155d70393fc3f4a6d2f6d5f3d7588c7",
+  "starts_with": "var listProviders = /* @__PURE__ */ __na"
+ },
+ {
+  "file": "151-postForm.mjs",
+  "bytes": 846,
+  "sha256": "7f7031a1770c10b2e506af42a53586516644b14b5fd553f4243d529fdf80aaea",
+  "starts_with": "async function postForm(url, params) {\n "
+ },
+ {
+  "file": "152-getJson.mjs",
+  "bytes": 658,
+  "sha256": "cb11c68eda5a1311c3b7068fccf499af556b5fad05ce9932c104a76224a17f66",
+  "starts_with": "async function getJson(url, headers) {\n "
+ },
+ {
+  "file": "153-discover.mjs",
+  "bytes": 838,
+  "sha256": "04293b1ee9bca229ef0fc8932d5f34be84815d6d3e2d8bdf7cfc7a53927f99db",
+  "starts_with": "async function discover(c) {\n  const d ="
+ },
+ {
+  "file": "154-sha256b64u.mjs",
+  "bytes": 156,
+  "sha256": "6b346d019c61b9f78dbd28a267598b241f30a0949902b299b1b17ebb5776ade8",
+  "starts_with": "var sha256b64u = /* @__PURE__ */ __name2"
+ },
+ {
+  "file": "155-start.mjs",
+  "bytes": 1502,
+  "sha256": "a2040731b5f1de11909031f111245197ef945b1ad4bc27df847738c7d823c2d6",
+  "starts_with": "async function start(env, id, base, org "
+ },
+ {
+  "file": "156-finish.mjs",
+  "bytes": 2873,
+  "sha256": "8c224f8f04ca1f217880dc18fe4d11687969247ed158c770fd964277f603e8fd",
+  "starts_with": "async function finish(env, id, query, co"
+ },
+ {
+  "file": "157-fail2.mjs",
+  "bytes": 123,
+  "sha256": "586a0ae0d3af7e563beeb67dc480ef7bd3c1448154dcf608476d1052ee68f3a0",
+  "starts_with": "var fail2 = /* @__PURE__ */ __name222222"
+ },
+ {
+  "file": "158-DOMAIN.mjs",
+  "bytes": 81,
+  "sha256": "b196a599a42b7fbbdb8768bcd0a2b1c64029cbe6cb608db14a8af41189b555ef",
+  "starts_with": "var DOMAIN = /^(?=.{4,253}$)([a-z0-9]([a"
+ },
+ {
+  "file": "159-ROLES2.mjs",
+  "bytes": 43,
+  "sha256": "0c894b4ab62e84f8950edd36163e58c0b8e0becd2821077d6c38e019583000cb",
+  "starts_with": "var ROLES2 = [\"viewer\", \"editor\", \"admin"
+ },
+ {
+  "file": "160-token.mjs",
+  "bytes": 163,
+  "sha256": "ed60c700265d892fd8150e708e37434b691026d7c3d6f7a41c27780f7b263a0c",
+  "starts_with": "var token = /* @__PURE__ */ __name222222"
+ },
+ {
+  "file": "161-view.mjs",
+  "bytes": 860,
+  "sha256": "b00c202b9848d2eee1ab6627b69aa79161c56616a9ea829753003239f677a87b",
+  "starts_with": "async function view(env, ws) {\n  const c"
+ },
+ {
+  "file": "162-set.mjs",
+  "bytes": 2133,
+  "sha256": "069640a6f066b010802909dfbdd92d97b4b032928d1004a6fe7708c2cf6a1091",
+  "starts_with": "async function set(env, ws, b) {\n  let i"
+ },
+ {
+  "file": "163-txtRecords.mjs",
+  "bytes": 866,
+  "sha256": "b09be80e6ced1df99bff006acebfa6d87eb13a7699833535fb9049f265fbc54d",
+  "starts_with": "async function txtRecords(name) {\n  cons"
+ },
+ {
+  "file": "164-verify.mjs",
+  "bytes": 1349,
+  "sha256": "9c57b94f486551df7764120ddfe15ee46fbb173e62ad3dd778981a13169403e4",
+  "starts_with": "async function verify(env, ws, domain, l"
+ },
+ {
+  "file": "165-remove.mjs",
+  "bytes": 572,
+  "sha256": "5104da12638c2d73c8532704d7be5fe822176fdf850fd0d8eaf138097b2258b6",
+  "starts_with": "async function remove(env, ws) {\n  await"
+ },
+ {
+  "file": "166-any.mjs",
+  "bytes": 416,
+  "sha256": "685d468f6c55d8f83894529f51084d91d30d92a6dfe8f6975e91a5750182ef95",
+  "starts_with": "async function any(env) {\n  return !!awa"
+ },
+ {
+  "file": "167-config.mjs",
+  "bytes": 881,
+  "sha256": "c64f20d4a19b8da46826ebc88e902205e893429015ef37fd1fc6037cec968ddf",
+  "starts_with": "async function config(env, ws) {\n  const"
+ },
+ {
+  "file": "168-byEmail2.mjs",
+  "bytes": 723,
+  "sha256": "0a1df89f093f46c2e4e081a66040c1dca3855cdae8100bb99e063f177dd8bfc5",
+  "starts_with": "async function byEmail2(env, email) {\n  "
+ },
+ {
+  "file": "169-alert.mjs",
+  "bytes": 772,
+  "sha256": "65c83256d7181718e3dad940383c77fbaefaf448efb1e6d3fa5357b465eb5225",
+  "starts_with": "async function alert(env, msg) {\n  const"
+ },
+ {
+  "file": "170-VERSION.mjs",
+  "bytes": 22,
+  "sha256": "c4a0621100bb0f02e7ffb47905d55fbb7241bb9dfcdc5647b723e08a6ad6a37d",
+  "starts_with": "var VERSION = \"2.1.4\";"
+ },
+ {
+  "file": "171-CHANGELOG_TEXT.mjs",
+  "bytes": 6867,
+  "sha256": "bb12cca60e9aac5088d30270858d1ae12bd39f5ec720af03de4634dc495c06bf",
+  "starts_with": "var CHANGELOG_TEXT = `## 2.1.3 - 2026-12"
+ },
+ {
+  "file": "172-changelog.mjs",
+  "bytes": 983,
+  "sha256": "cd49fb69e64944dfc45b32aa0423829998e3ca5c632545a810d9f4870c9aeec4",
+  "starts_with": "function changelog(limit = 20) {\n  const"
+ },
+ {
+  "file": "173-cmp.mjs",
+  "bytes": 311,
+  "sha256": "8ecb6be3ef216085007758ec0fe2808221b699fe8e21614cdff58b3ba7c791fb",
+  "starts_with": "var cmp = /* @__PURE__ */ __name22222222"
+ },
+ {
+  "file": "174-checkUpdate.mjs",
+  "bytes": 2246,
+  "sha256": "b1cd08f94ae4fb6f3372651a4e03ab69ffa7489e054610f3a3435eea9a9a890f",
+  "starts_with": "async function checkUpdate(env, { force "
+ },
+ {
+  "file": "175-VERSION2.mjs",
+  "bytes": 23,
+  "sha256": "2ea16867e050f3ea0c2f337ce2cefdadf60763a944e1bdc2e29bfb146b00e50e",
+  "starts_with": "var VERSION2 = VERSION;"
+ },
+ {
+  "file": "176-MAX_RUNS.mjs",
+  "bytes": 18,
+  "sha256": "f4a02a1899dfdd7ad90aef6f7f9fce8492a92792d3b3b32ea0a8dbe3666d72be",
+  "starts_with": "var MAX_RUNS = 80;"
+ },
+ {
+  "file": "177-MAX_RUNS_BYTES.mjs",
+  "bytes": 32,
+  "sha256": "384273f35cbee5a9509fe5218d151b61b9873edcd0b627da1736fa26cfbec3a6",
+  "starts_with": "var MAX_RUNS_BYTES = 800 * 1024;"
+ },
+ {
+  "file": "178-MAX_AUDIT.mjs",
+  "bytes": 20,
+  "sha256": "56784e03a881602cd881baab65021d39fc3630ff6d1a2c452986d4d62e813814",
+  "starts_with": "var MAX_AUDIT = 500;"
+ },
+ {
+  "file": "179-DROP_HEADERS.mjs",
+  "bytes": 108,
+  "sha256": "d1b22af34627065316df2cbf43dbc8f9c9977db7564fcb2cbd1b9299692a84c7",
+  "starts_with": "var DROP_HEADERS = /* @__PURE__ */ new S"
+ },
+ {
+  "file": "180-KEEP.mjs",
+  "bytes": 20,
+  "sha256": "2f807976317179dede356108f0edc0a577b8539b68a311a39f33dd896007f4b2",
+  "starts_with": "var KEEP = \"sx_key\";"
+ },
+ {
+  "file": "181-jsonResponse.mjs",
+  "bytes": 780,
+  "sha256": "d15533ef805fa830173aa6c25c4850ab6f27372cb68b57a0bf1da518796bb6c5",
+  "starts_with": "function jsonResponse(status, body, extr"
+ },
+ {
+  "file": "182-__cspCache.mjs",
+  "bytes": 43,
+  "sha256": "291f86927106c68662889285dcfd2887ad0cce46a867435957254a6601c7466e",
+  "starts_with": "var __cspCache = /* @__PURE__ */ new Map"
+ },
+ {
+  "file": "183-__cspFor.mjs",
+  "bytes": 1164,
+  "sha256": "4e2b6e3abc80d9915168f3cfdedf0bce5d9b9a5a596686ee5c251cc5863e80d7",
+  "starts_with": "async function __cspFor(body) {\n  const "
+ },
+ {
+  "file": "184-htmlResponse.mjs",
+  "bytes": 1036,
+  "sha256": "5405bd9512d9420bfec16d8f9f1131141ee6cb480da468e3200f908d0e5ea236",
+  "starts_with": "async function htmlResponse(body, status"
+ },
+ {
+  "file": "185-safeEqual.mjs",
+  "bytes": 689,
+  "sha256": "6cf7215ef8f43b0167e0d59b5e8de0c1c4fa6d2659b1b79e8f7a590f646cea54",
+  "starts_with": "function safeEqual(a, b) {\n  a = String("
+ },
+ {
+  "file": "186-keyOf.mjs",
+  "bytes": 777,
+  "sha256": "95a0670974aa281042c3d3591b8c53f6832183744f178f774c0d2d8ff8b809a4",
+  "starts_with": "function keyOf(request) {\n  const auth ="
+ },
+ {
+  "file": "187-connectPage.mjs",
+  "bytes": 1786,
+  "sha256": "d3ba097fb5b4965dc16d70127fcf814892238d6ed2521e108c73077e42939560",
+  "starts_with": "function connectPage(ok, token2, msg) {\n"
+ },
+ {
+  "file": "188-readDoc.mjs",
+  "bytes": 718,
+  "sha256": "17a16e80478e520956a50fd3ab746ce598baa0ea8792e1ee42d159cd72f8f3dc",
+  "starts_with": "async function readDoc(env, key) {\n  con"
+ },
+ {
+  "file": "189-writeDoc.mjs",
+  "bytes": 896,
+  "sha256": "16409987e1146943e331f3fc59c7213a4e2790769013ad62c9efe7a136c7e634",
+  "starts_with": "async function writeDoc(env, key, value,"
+ },
+ {
+  "file": "190-dk.mjs",
+  "bytes": 111,
+  "sha256": "56085e23923f25b1dd0b560a3d70c6f1a3f579a83af829010b1a5024422ff6f0",
+  "starts_with": "var dk = /* @__PURE__ */ __name222222222"
+ },
+ {
+  "file": "191-loadState.mjs",
+  "bytes": 820,
+  "sha256": "20f3e6d0bedfb100467004848f9a296c47c0da6a5150698a0963fc4a5eba686c",
+  "starts_with": "async function loadState(env, ws = \"main"
+ },
+ {
+  "file": "192-mintToken.mjs",
+  "bytes": 909,
+  "sha256": "c551befa55e162ba664144f7756bf809d3e4ac0377c7acf007435e59365bcede",
+  "starts_with": "async function mintToken(env, ttlMs) {\n "
+ },
+ {
+  "file": "193-consumeToken.mjs",
+  "bytes": 862,
+  "sha256": "1ce9870ea558eb506b5520b2f7c32efc4425dc6128a4c62fdb9afc5cbb96c44a",
+  "starts_with": "async function consumeToken(env, token2)"
+ },
+ {
+  "file": "194-mergeWorkflows.mjs",
+  "bytes": 925,
+  "sha256": "c7122fae84bd2144839cec623bc472f0229e9d113332ad15c7acc9c1dbbac372",
+  "starts_with": "function mergeWorkflows(local, remote, b"
+ },
+ {
+  "file": "195-mergeRuns.mjs",
+  "bytes": 745,
+  "sha256": "01b43861fd66f65496ba81c3335fc332e8a4b5f9b33b38648983fd0f45e59427",
+  "starts_with": "function mergeRuns(local, remote) {\n  co"
+ },
+ {
+  "file": "196-trimRuns.mjs",
+  "bytes": 616,
+  "sha256": "3fd4fc7dbb82e55d9e6bda69110de2bde47361b326e49e9fb30882f7c8f2002b",
+  "starts_with": "function trimRuns(runs) {\n  let out = ru"
+ },
+ {
+  "file": "197-USAGE.mjs",
+  "bytes": 42,
+  "sha256": "4664bfff9d8066c601766ede841ca197403d993ffdaad1dac0844ada4135cfe9",
+  "starts_with": "var USAGE = /* @__PURE__ */ new WeakMap("
+ },
+ {
+  "file": "198-monthKey.mjs",
+  "bytes": 147,
+  "sha256": "0b41150bb3a66e395b9a79151973a0f03782746847e2b15ad56f75e6a05ff026",
+  "starts_with": "var monthKey = /* @__PURE__ */ __name222"
+ },
+ {
+  "file": "199-saveUsage.mjs",
+  "bytes": 792,
+  "sha256": "db80ae25c4181d135b25b89ba784084ae95f767bf3dc5ee893e608f070f538ab",
+  "starts_with": "async function saveUsage(env, state) {\n "
+ },
+ {
+  "file": "200-persistState.mjs",
+  "bytes": 1460,
+  "sha256": "20343963fc9642bdd74f176c3c4b758191fa77e913da42534dcd1e1779286fec",
+  "starts_with": "async function persistState(env, state, "
+ },
+ {
+  "file": "201-secretsOf.mjs",
+  "bytes": 732,
+  "sha256": "17ec59e02cbbf7070fd2e209d571a26a52ea8c56a6b1b3ee2a0746f5c2269bc4",
+  "starts_with": "function secretsOf(env, ws, stored) {\n  "
+ },
+ {
+  "file": "202-makeEngine.mjs",
+  "bytes": 1918,
+  "sha256": "96999a95a5abdd6db9fcdbb0490e87869e9156c7ae383e6e8da683ff00e4eaff",
+  "starts_with": "function makeEngine(env, state, ws = \"ma"
+ },
+ {
+  "file": "203-engineFor.mjs",
+  "bytes": 1177,
+  "sha256": "70a9f55284588277cbf265316d31c66157f61c108b0d2a1c8c93e06e786f7fd8",
+  "starts_with": "async function engineFor(env, state, wsI"
+ },
+ {
+  "file": "204-hmacHex.mjs",
+  "bytes": 769,
+  "sha256": "919389ade86c56870c9fbef2184ba04e0923933766a90352ffb7db7da3dbece0",
+  "starts_with": "async function hmacHex(secret, text) {\n "
+ },
+ {
+  "file": "205-handleHook.mjs",
+  "bytes": 3136,
+  "sha256": "6179e9500f038e3d7cf633d68699557f9fb571296783fcaee334eb07d4f1849d",
+  "starts_with": "async function handleHook({ request, url"
+ },
+ {
+  "file": "206-locate.mjs",
+  "bytes": 1126,
+  "sha256": "5fe7479bc2c9947ea7b8e86f753479067d1e48f13a928d370e3637e54a2066d2",
+  "starts_with": "async function locate(env, path) {\n  con"
+ },
+ {
+  "file": "207-accountRoute.mjs",
+  "bytes": 9141,
+  "sha256": "eb5ecde71e43ee944c1ba1dd845d2366be17cb06b2e4632f8a284cff54b40a73",
+  "starts_with": "async function accountRoute({ env, reque"
+ },
+ {
+  "file": "208-handleApiRoute.mjs",
+  "bytes": 1380,
+  "sha256": "ae43fefa3f80b9b9c441b06532f00df00f2167258efc2a4c3ed59ffa0faf0123",
+  "starts_with": "async function handleApiRoute({ request,"
+ },
+ {
+  "file": "209-FRAME_ANCESTORS.mjs",
+  "bytes": 98,
+  "sha256": "0448f646b56bff4c3d7c65a7bb4425aa572665991d69ad046b1a4c8c72e68520",
+  "starts_with": "var FRAME_ANCESTORS = \"frame-ancestors h"
+ },
+ {
+  "file": "210-SECURITY_HEADERS.mjs",
+  "bytes": 190,
+  "sha256": "9e743d2d911924c35ee43232db3515be7b0c7dcd38b45807d7ccb9227d6e0335",
+  "starts_with": "var SECURITY_HEADERS = { \"x-content-type"
+ },
+ {
+  "file": "211-secured.mjs",
+  "bytes": 657,
+  "sha256": "16c763bcafe86b169a94b40c29b79b331da8cc34aa462ff1428a8099ccf60168",
+  "starts_with": "function secured(res) {\n  const h = new "
+ },
+ {
+  "file": "212-handler.mjs",
+  "bytes": 10541,
+  "sha256": "40156309289b3d503bbe7d0cdb0277df971387d40492fd7ae6a0d67196317960",
+  "starts_with": "var handler = {\n  async fetch(request, e"
+ },
+ {
+  "file": "213-entry_default.mjs",
+  "bytes": 315,
+  "sha256": "77540ee89f9322b74d21d590eb97a34cdbde221a770b68c96b45f8b395cafd57",
+  "starts_with": "var entry_default = {\n  async fetch(requ"
  }
 ]

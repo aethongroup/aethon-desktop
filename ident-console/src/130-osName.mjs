@@ -1,1 +1,0 @@
-var osName={android:'Android',windows:'Windows',mac:'Mac',linux:'Linux',ios:'iPhone'}[os];

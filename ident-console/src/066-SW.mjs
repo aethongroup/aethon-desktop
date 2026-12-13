@@ -1,3 +1,4 @@
+var SW = `const V='sentrix-shell-4bc03580b';
 const SHELL=['/icon-192.png?v=3','/icon-512.png?v=3','/icon-maskable.png?v=3','/apple-touch-icon.png?v=3','/manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});

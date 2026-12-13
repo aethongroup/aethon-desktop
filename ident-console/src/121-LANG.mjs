@@ -1,1 +1,0 @@
-var LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';

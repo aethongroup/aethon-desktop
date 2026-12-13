@@ -1,1 +1,0 @@
-var sel=document.getElementById('lang');

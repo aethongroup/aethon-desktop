@@ -1,1 +1,0 @@
-var HUB_PLATFORM = { windows: "windows", linux: "linux", "linux-deb": "linux-deb", "mac-arm64": "mac", "mac-x64": "mac-intel", android: "android" };

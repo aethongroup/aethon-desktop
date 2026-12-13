@@ -1,1 +1,0 @@
-var opts=['en','ar'].concat(WL.filter(function(c){return c!=='en'&&c!=='ar'}).map(function(c){return [c,nm(c)]}).sort(function(a,b){return a[1].localeCompare(b[1])}).map(function(x){return x[0]}));

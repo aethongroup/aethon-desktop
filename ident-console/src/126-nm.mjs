@@ -1,1 +1,0 @@
-function nm(c){try{var n=new Intl.DisplayNames([c],{type:'language'}).of(c);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return c}}
