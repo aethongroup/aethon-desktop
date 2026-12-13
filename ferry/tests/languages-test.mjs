@@ -51,7 +51,9 @@ for (const code of ['ar','zh-CN','ja','am','yi','sd','sw']) {
   await new Promise(r=>setTimeout(r,250));
   const out = await p.evaluate(() => ({
     dir: document.documentElement.getAttribute('dir'),
-    drop: document.querySelector('[data-t="dropTitle"]').textContent.trim(),
+    /* The label this reads has to be one the page still draws: dropTitle went with the two-pane layout and
+     * this line then threw on every language instead of reporting it. A missing element is a finding. */
+    drop: (document.querySelector('[data-t="chooseFiles"]') || {}).textContent?.trim() || '',
     chip: document.getElementById('langChip').textContent
   }));
   const rtl = /^(ar|he|fa|ur|ps|sd|ug|yi)$/.test(code);

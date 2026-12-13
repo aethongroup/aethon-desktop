@@ -42,11 +42,17 @@ function walk(dir, acc) {
   return acc;
 }
 
-export function computeId() {
+/* The id is taken with the build placeholder in the page, which is what makes it stable across stampings:
+ * the stamped page carries the id, so hashing the stamped page would hash the id itself and no tree could
+ * ever verify. `overrides` lets a caller hash a file's placeholder form without writing it to disk - the
+ * writer does it by rewriting the files, and --verify used to hash whatever was on disk and could never
+ * pass, on any tree, including one nobody had touched. A self-check that always fails is a check nobody
+ * runs. */
+export function computeId(overrides = {}) {
   const files = walk(ROOT, []);
   const h = crypto.createHash('sha256');
   for (const rel of files) {
-    const buf = fs.readFileSync(path.join(ROOT, rel));
+    const buf = rel in overrides ? Buffer.from(overrides[rel], 'utf8') : fs.readFileSync(path.join(ROOT, rel));
     h.update(rel);
     h.update('\0');
     h.update(String(buf.length));
@@ -80,11 +86,19 @@ if (process.argv.includes('--print')) {
   console.log(id);
 } else if (process.argv.includes('--verify')) {
   const cur = fs.existsSync(path.join(ROOT, 'VERSION')) ? fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim() : '';
-  if (cur !== id) { console.log('FAIL: VERSION says ' + (cur || 'nothing') + ' and the tree hashes to ' + id); process.exit(1); }
+  // The same id the writer would compute, from the tree as it stands with the build meta blanked in memory.
+  const overrides = {};
+  for (const rel of targets) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    overrides[rel] = fs.readFileSync(abs, 'utf8').replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="' + PLACEHOLDER + '">');
+  }
+  const want = computeId(overrides);
+  if (cur !== want) { console.log('FAIL: VERSION says ' + (cur || 'nothing') + ' and the tree hashes to ' + want); process.exit(1); }
   const page = fs.readFileSync(path.join(ROOT, 'page/index.html'), 'utf8');
   const m = /<meta name="build" content="([^"]*)">/.exec(page);
-  if (!m || m[1] !== id) { console.log('FAIL: the page carries ' + (m ? m[1] : 'no build') + ' and the tree hashes to ' + id); process.exit(1); }
-  console.log('ok: ' + id + ' matches VERSION and the page');
+  if (!m || m[1] !== want) { console.log('FAIL: the page carries ' + (m ? m[1] : 'no build') + ' and the tree hashes to ' + want); process.exit(1); }
+  console.log('ok: ' + want + ' matches VERSION and the page');
 } else {
   // blank the placeholder back out before hashing so the id is stable across stampings
   for (const rel of targets) {

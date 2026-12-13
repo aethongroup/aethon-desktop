@@ -14,6 +14,9 @@
 
   var DIRS = ['radar', 'station', 'tray'];
   var current = 'radar';
+  // the phases screen can be the one on the page instead of a direction, so this one paints only
+  // while it is the screen that is showing: two renderers writing one host would flicker
+  var active = false, mounted = false;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -179,7 +182,11 @@
 
     var dial = el('div', 'rd-dial');
     var ring = el('div', 'rd-ring');
-    ring.style.setProperty('--p', pct.toFixed(2) + '%');
+    // the ring is SVG: a conic-gradient is dropped without a word on a WebView older than Chrome
+    // 69, and a progress ring with no arc in it looks like a dial with nothing in it
+    if (root.FerryDial && root.FerryDial.ring) {
+      ring.appendChild(root.FerryDial.ring({ size: 290, stroke: 35, pct: pct, ticks: true, cap: false }));
+    }
     var inner = el('div', 'rd-inner');
     // the centre always invites the action; a dial that says "Done" is a dial with nothing to do
     inner.appendChild(el('div', 'rd-file', it ? it.name : T('chooseFiles')));
@@ -356,7 +363,7 @@
 
   function paint() {
     var host = document.getElementById('dirHost');
-    if (!host) return;
+    if (!host || !active) return;
     // nothing moving means no status line about moving: a toast outlives its truth otherwise
     try { if (!live() && A().hideToast) A().hideToast(); } catch (e) {}
     host.innerHTML = '';
@@ -381,11 +388,19 @@
       if (!asked) asked = localStorage.getItem('ferry.dir') || '';
     } catch (e) {}
     current = DIRS.indexOf(asked) >= 0 ? asked : 'radar';
+    if (mounted) { paint(); return; }
+    mounted = true;
     paint();
     setInterval(function () { if (!document.hidden) paint(); }, 3000);
   }
 
+  function setActive(v) {
+    active = !!v;
+    if (active) paint();
+  }
+
   root.FerryDirs = {
-    mount: mount, set: setDir, get: function () { return current; }, dirs: DIRS, paint: paint
+    mount: mount, set: setDir, get: function () { return current; }, dirs: DIRS, paint: paint,
+    setActive: setActive
   };
 })(window);

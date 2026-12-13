@@ -34,6 +34,7 @@
     dir_radar: 'Radar',
     dir_station: 'Station',
     dir_tray: 'Tray',
+    screen_phases: 'Two phases',
     nothingMoving: 'Nothing moving',
     lastWas: 'Last:',
     resumeWord: 'Resume',
@@ -600,6 +601,25 @@
     return T('dir_' + now);
   }
 
+  /* Which screen the phone shows: the phase screen, or one of the three directions he adopted.
+   * The phase screen is the default because it is the one he asked for - a radar while it looks,
+   * a transfer while it moves - and the three directions stay one tap away in settings. */
+  function screenMode() {
+    try { return localStorage.getItem('ferry.screen') || 'phases'; } catch (e) { return 'phases'; }
+  }
+  function screenName() {
+    var m = screenMode();
+    return m === 'phases' ? T('screen_phases') : T('dir_' + m);
+  }
+  function applyScreen() {
+    var m = screenMode();
+    if (window.FerryPhases) window.FerryPhases.setActive(m === 'phases');
+    if (window.FerryDirs) {
+      window.FerryDirs.setActive(m !== 'phases');
+      if (m !== 'phases') window.FerryDirs.set(m);
+    }
+  }
+
   function versionText() {
     var v = (state.info && state.info.version) || '—';
     var build = '';
@@ -618,11 +638,13 @@
     wrap.appendChild(settingsRow('language', T('setLang'), langName(), function () { openLangSheet(); }));
     // which of the three directions this phone shows; each is a full screen, and the choice is the
     // person's, so it survives a restart
-    wrap.appendChild(settingsRow('direction', T('setDirection'), dirName(), function () {
-      var ds = (window.FerryDirs && window.FerryDirs.dirs) || ['radar'];
-      var now = window.FerryDirs ? window.FerryDirs.get() : 'radar';
-      var next = ds[(ds.indexOf(now) + 1) % ds.length];
-      if (window.FerryDirs) window.FerryDirs.set(next);
+    wrap.appendChild(settingsRow('direction', T('setDirection'), screenName(), function () {
+      var ds = ['phases'].concat((window.FerryDirs && window.FerryDirs.dirs) || ['radar']);
+      var now = screenMode();
+      var at = ds.indexOf(now);
+      var next = ds[(at + 1) % ds.length];
+      try { localStorage.setItem('ferry.screen', next); } catch (e) {}
+      applyScreen();
       openSettingsSheet();
     }));
     // the theme changes under the sheet, so redraw it to show the value it landed on
@@ -1036,6 +1058,7 @@
       // a direction is drawn from the same log, so it is redrawn the moment the log lands rather
       // than at the next tick: the first paint happens before the first read comes back
       try { if (window.FerryDirs) window.FerryDirs.paint(); } catch (e) {}
+      try { if (window.FerryPhases) window.FerryPhases.paint(); } catch (e) {}
       if (cb) cb();
     });
   }
@@ -1566,14 +1589,16 @@
     hideChrome();
     // the three directions are the app's screens now: they take the space the 03+04 page used
     try {
-      if (window.FerryDirs) {
+      if (window.FerryDirs || window.FerryPhases) {
         var main = $('mainArea'); if (main) main.hidden = true;
         window.FerryApp = {
           state: state, T: T, fmtBytes: fmtBytes, drawQR: drawQR, openSheet: openSheet,
           showPane: showPane, getJSON: getJSON, toast: toast, reportRects: reportRects,
           hideToast: hideToast
         };
-        window.FerryDirs.mount();
+        if (window.FerryPhases) window.FerryPhases.mount();
+        if (window.FerryDirs) window.FerryDirs.mount();
+        applyScreen();
       }
     } catch (e) {}
     applyCandidateStyle();

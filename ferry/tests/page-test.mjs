@@ -128,8 +128,13 @@ async function main() {
     await page.waitForFunction(() => !document.getElementById('splash'), { timeout: 15000 });
     await new Promise((r) => setTimeout(r, 600));
     const dir = await page.$eval('html', (n) => n.getAttribute('dir'));
-    const arabic = await page.$eval('[data-t="dropTitle"]', (n) => n.textContent);
-    if (dir === 'rtl' && /[\u0600-\u06FF]/.test(arabic)) ok('Arabic: direction and text', dir + ' · ' + arabic);
+    /* The label has to be one the page still draws: this step used to read [data-t="dropTitle"], which the
+     * two-pane layout removed, so the whole run died here on a missing element instead of reporting it.
+     * A missing element is a finding, not an exception: name it and carry on with the rest of the checks. */
+    const ARABIC_LABEL = '[data-t="chooseFiles"]';
+    const arabic = await page.$eval(ARABIC_LABEL, (n) => n.textContent).catch(() => null);
+    if (arabic === null) bad('Arabic: direction and text', 'the page draws no ' + ARABIC_LABEL + ' to read a label from');
+    else if (dir === 'rtl' && /[\u0600-\u06FF]/.test(arabic)) ok('Arabic: direction and text', dir + ' · ' + arabic);
     else bad('Arabic: direction and text', dir + ' · ' + arabic);
     await page.screenshot({ path: SHOTS + '/ferry-phone-ar.png' });
     ok('screenshot: phone, Arabic', SHOTS + '/ferry-phone-ar.png');

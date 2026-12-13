@@ -152,8 +152,14 @@ function checkPack(code, en, pack) {
   }
   if (comparable > 5 && same / comparable > 0.5) problems.push(same + '/' + comparable + ' strings are still English');
   for (const k of keys) {
-    const vars = (en[k].match(/\{\w+\}/g) || []);
+    const vars = (en[k].match(/[{][^{}]+[}]/g) || []);
     for (const v of vars) if ((pack[k] || '').indexOf(v) < 0) { problems.push('placeholder ' + v + ' lost in ' + k); break; }
+    /* The other half of the same rule, and the half nothing checked: a translator turns "{when}" into
+     * "{متى}", the pack then carries both the translated one and the English one that guard() appended, and
+     * the page prints the stray token to the person reading it. A brace token the English string does not
+     * have is a string that will show raw braces, so it fails here rather than in front of a reader. */
+    const strays = ((pack[k] || '').match(/[{][^{}]+[}]/g) || []).filter((t) => !vars.includes(t));
+    if (strays.length) { problems.push('stray placeholder ' + strays[0] + ' in ' + k); break; }
   }
   return problems;
 }
