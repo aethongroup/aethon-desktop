@@ -19,6 +19,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+/* The placeholder rule lives in tools/release/i18n-placeholders.mjs, not here: it is about strings, not about
+ * FERRY, and the next product to add one should get the same refusal rather than a second copy of the idea. */
+import { placeholderProblems } from '../../tools/release/i18n-placeholders.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..');
@@ -152,14 +155,8 @@ function checkPack(code, en, pack) {
   }
   if (comparable > 5 && same / comparable > 0.5) problems.push(same + '/' + comparable + ' strings are still English');
   for (const k of keys) {
-    const vars = (en[k].match(/[{][^{}]+[}]/g) || []);
-    for (const v of vars) if ((pack[k] || '').indexOf(v) < 0) { problems.push('placeholder ' + v + ' lost in ' + k); break; }
-    /* The other half of the same rule, and the half nothing checked: a translator turns "{when}" into
-     * "{متى}", the pack then carries both the translated one and the English one that guard() appended, and
-     * the page prints the stray token to the person reading it. A brace token the English string does not
-     * have is a string that will show raw braces, so it fails here rather than in front of a reader. */
-    const strays = ((pack[k] || '').match(/[{][^{}]+[}]/g) || []).filter((t) => !vars.includes(t));
-    if (strays.length) { problems.push('stray placeholder ' + strays[0] + ' in ' + k); break; }
+    const ph = placeholderProblems({ [k]: en[k] }, { [k]: pack[k] });
+    if (ph.length) { problems.push(ph[0]); break; }
   }
   return problems;
 }
