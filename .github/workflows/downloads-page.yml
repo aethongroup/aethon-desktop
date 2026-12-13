@@ -972,6 +972,20 @@ jobs:
           live=$(curl -sS --max-time 20 https://datum-dl.pages.dev/build.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           echo "RESTORE: the edge serves ${live:-unreadable} now, and this replaces it on purpose: the live deployment answers no /dl and no /gh path at all."
 
+      - name: This generation keeps every row the site already serves
+        # A row that disappears from the map deletes that build from the page. On 2026-12-13 the 00:12:41Z
+        # generation carried no nur/android row while nur-android-v1.0.7 was published and reachable; the page
+        # still showed it because the page predated that generation, so the next publish would have taken NUR's
+        # Android tile off it. A stale link still gives someone a file; a missing row gives them nothing. This
+        # compares the generated feed against the one the site serves now and refuses a generation that drops a
+        # row, naming each pair and the tag it serves.
+        run: |
+          set +e
+          node tools/release/feed-keeps-rows.mjs --live "$SITE/versions.json" --new downloads/versions.json 2>&1 | tee /tmp/readback-rows.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the feed keeps every row the site serves" "$RB" /tmp/readback-rows.txt
+
       - name: Deploy to the datum-dl Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
