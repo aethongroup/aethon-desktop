@@ -160,14 +160,18 @@ jobs:
             # release, and a push that never touched the site at all.
             SERVED=$(printf '%s\n' "$CHANGED" | grep -E '^lucid-web/' | sed '/^$/d' || true)
             if [ -n "$SERVED" ] && [ "$SERVED" = "lucid-web/version.json" ]; then
-              # A label-only push deploys when something published already sits behind the label. That is
-              # the property version-has-release.sh enforces, and it is the same check the deploy job runs
-              # before it uploads - so asking it here cannot let through a label the deploy would refuse,
-              # and not asking it is what stalled the 1.10.19 cut: the payload was published, the label
-              # named it, and this job skipped the deploy that would have made the site serve it, so no
-              # leg could build (the legs compare the payload's build to the live site by identity).
-              # Measured on the live repo when this was written: 1.10.19 exits 0 ("payload yes, android
-              # no, windows no") and 9.9.9 exits 1 with nothing behind it.
+              # A label-only push deploys when an installable Android release at that version is published.
+              # That is the property version-has-release.sh enforces, and it is the same check the deploy
+              # job runs before it uploads - so asking it here cannot let through a label the deploy would
+              # refuse, and not asking it is what stalled the 1.10.19 cut: something published sat behind
+              # the label, the label named it, and this job skipped the deploy that would have made the
+              # site serve it, so no leg could build (the legs compare the payload's build to the live
+              # site by identity).
+              # Exit 0 changed meaning on 13 December: a payload at the version used to satisfy this check
+              # and no longer does. A payload says the bytes were packed; a release says a person can
+              # download them. So 1.10.19, which used to exit 0 with "payload yes, android no", now exits 1
+              # - the label would be advertising an Android build nobody can install. Only an Android
+              # release carrying an APK, or a version with nothing advertised at all, gets past this.
               V=$(git show "${{ github.sha }}:lucid-web/version.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
               if [ -z "$V" ]; then
                 no "only the version label moved and no version could be read out of this tree's version.json, so nothing was compared and this does not deploy"
@@ -178,7 +182,7 @@ jobs:
               set -e
               printf '%s\n' "$OUT"
               case "$VRC" in
-                0) yes "only the version label moved, and $V already has a published payload behind it, so the site may advertise it - the APK and the desktop release follow from that payload" ;;
+                0) yes "only the version label moved, and $V has a published Android release carrying an APK, so the site may advertise it" ;;
                 3) no "only the version label moved, and whether $V has anything published behind it could not be read, so this does not deploy a label nothing measured" ;;
                 *) no "only the version label moved, and $V has nothing published behind it yet; the label lands with its release rather than advertising a build nobody has" ;;
               esac
