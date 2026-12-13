@@ -183,7 +183,14 @@ jobs:
           # with a bare location while /version, which this file answers itself, carries both. Measured
           # 2026-12-12: curl -sSI /latest/lucid/web on the Worker host returned a 302 with no
           # cache-control, which is not the response the /latest branch in worker.js builds.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
+          # Through the adapter: this generator exits 3 when the release list cannot be read, and a 3 under
+          # `set -e` is a red step that blames the rules it never generated. The adapter keeps that a
+          # could-not-measure carrying the generator's own sentence.
+          gen_rc=0
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields > /tmp/derive.txt 2>&1 || gen_rc=$?
+          cat /tmp/derive.txt
+          bash tools/release/gate-exit.sh "the download rules this run would publish" "$gen_rc" /tmp/derive.txt || exit $?
+          if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so the checks below were not made"; exit 0; fi --no-check-links
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
           echo "$R static /latest rule(s)"
@@ -500,8 +507,12 @@ jobs:
             # words: it leaves the job with 3 so the next person reads "nobody has looked yet" rather
             # than hunting a red in the publisher. Measured 2026-12-12: a queued run was reported as
             # "FAIL: run ... could not be read (no conclusion)".
-                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || rc=$?
-                if [ "$rc" = 3 ]; then exit 3; fi
+                SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" > /tmp/page-verdict.txt 2>&1 || rc=$?
+                cat /tmp/page-verdict.txt
+                # Through the adapter, so a verdict of 3 - the run could not be read, or was still queued -
+                # is NOT VERIFIED with the verdict's own sentence rather than a red step. The adapter maps
+                # 0 to pass and 1 to fail, so the two branches below are its job, not this step's.
+                bash tools/release/gate-exit.sh "the publisher run this page names" "$rc" /tmp/page-verdict.txt || exit $?
                 if [ "$rc" != 0 ]; then exit 1; fi
                 break;;
             esac
