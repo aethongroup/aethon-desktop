@@ -88,7 +88,15 @@ jobs:
           # about what reaches a live host - does not apply.
           # Read-only route watch: it writes /tmp/dl and nothing is served from it, so it says so with
           # --allow-dropped-fields and opts out of the link check by name rather than by forgetting a flag.
-          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links
+          # Through the adapter: this generator exits 3 when the release list cannot be read, and under
+          # `set -e` a 3 is a red step blaming the rules it never generated. The adapter keeps that a
+          # could-not-measure carrying the generator's own sentence, and the step stops here rather than
+          # asserting against a tree that was never written.
+          gen_rc=0
+          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA" --strict-replaced --allow-dropped-fields --no-check-links > /tmp/derive.txt 2>&1 || gen_rc=$?
+          cat /tmp/derive.txt
+          bash tools/release/gate-exit.sh "the rules the site should be serving" "$gen_rc" /tmp/derive.txt || exit $?
+          if [ "$gen_rc" != 0 ]; then echo "the rules could not be generated (exit $gen_rc), so nothing below was asserted"; exit 0; fi
           # The publisher does not serve the tree the generator writes. downloads-page.yml runs
           # mirror-version-redirects.mjs over it before the deploy, and that step is what replaces the
           # per-product /version, /sha256 and /latest rules with one splat each and drops the /dl rules so
@@ -360,10 +368,16 @@ jobs:
           set +e
           node tools/release/dl-worker-drift.mjs 2>&1 | tee /tmp/dl-drift.log
           rc=${PIPESTATUS[0]}
-          if [ "$rc" -ne 0 ]; then
+          # The drift check answers 3 when it cannot read the deployed script - a 429 or a spent allowance
+          # is not drift. Through the adapter that arrives as NOT VERIFIED with the check's own sentence
+          # instead of an ::error line claiming the router has drifted.
+          bash tools/release/gate-exit.sh "the deployed router against this repo" "$rc" /tmp/dl-drift.log || exit $?
+          if [ "$rc" -eq 1 ]; then
             echo "::error::the deployed router has drifted from this repo, or a release matches no family prefix"
           fi
-          exit $rc
+          # 0 or 3 both reach here as the adapter's pass: a check that could not read the deployed script
+          # has said so, and re-exiting its 3 would put the red back.
+          exit 0
 
       - name: The site's feed is current with the releases
         run: |

@@ -23,7 +23,6 @@ datum-oauth-single-source.yml
 desktop-install-resolver.yml
 dl-link-check.yml
 dl-release-window.yml
-dl-route-watch.yml
 dl-worker-push-deploy.yml
 door-reconcile.yml
 eon-android-build.yml
