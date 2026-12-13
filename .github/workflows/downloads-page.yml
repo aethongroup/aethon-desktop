@@ -1095,12 +1095,41 @@ jobs:
           # last command's, so the file is written first and shown after. The four lines above the /versions/
           # read-back keep their `| tee` and read ${PIPESTATUS[0]}, which is the same thing spelled differently;
           # this one is written plainly so nothing has to be frozen in a baseline to say so.
-          node tools/release/latest-vs-version.mjs --site "$SITE" \
-            --deployment "${DEPLOYED_AT:?the deploy step did not hand on the deployment address, so the version document has no uncached source}" \
-            --wait-for-generation downloads/build.json --wait-seconds 180 --settle-seconds 65 \
-            > /tmp/readback-links.txt 2>&1
-          RB=$?
-          cat /tmp/readback-links.txt
+          #
+          # THE RETRY IS THE POINT, not a courtesy. On 2026-12-13 run 49085632219 deployed, and this step read
+          # six rows one cache lifetime later that still answered the previous generation - lucid on five
+          # platforms and prism/android - and redded a deploy that had landed. Re-read by hand two minutes
+          # later, all six agreed. A check that reads a route only the deploy above it can update must wait
+          # for that route, and the wait has to be bounded: past the deadline a stale route is a real finding
+          # and says so on its own line.
+          ATTEMPTS=0
+          START=$(date +%s)
+          DEADLINE=420
+          while : ; do
+            ATTEMPTS=$((ATTEMPTS + 1))
+            node tools/release/latest-vs-version.mjs --site "$SITE" \
+              --deployment "${DEPLOYED_AT:?the deploy step did not hand on the deployment address, so the version document has no uncached source}" \
+              --wait-for-generation downloads/build.json --wait-seconds 180 --settle-seconds 65 \
+              > /tmp/readback-links.txt 2>&1
+            RB=$?
+            ELAPSED=$(( $(date +%s) - START ))
+            echo "latest-vs-version attempt ${ATTEMPTS} at ${ELAPSED}s exited ${RB}"
+            cat /tmp/readback-links.txt
+            # 0 is agreement and 3 is could-not-run: neither is a reason to read again.
+            [ "$RB" -eq 0 ] && break
+            [ "$RB" -eq 3 ] && break
+            if [ "$ELAPSED" -ge "$DEADLINE" ]; then
+              echo "the ${DEADLINE}s deadline passed on attempt ${ATTEMPTS} and the rows still disagree: this is a real disagreement about the routes, not a propagation wait, and it is reported as one"
+              break
+            fi
+            echo "re-reading the routes in 30s: a redirect cached from the previous generation can answer for that long"
+            sleep 30
+          done
+          # A green that took four attempts is news even though the step passes: it says how long the routes
+          # needed, which a green on the first attempt cannot say.
+          if [ "$ATTEMPTS" -gt 1 ] && [ "$RB" -eq 0 ]; then
+            echo "GREEN ON ATTEMPT ${ATTEMPTS} after ${ELAPSED}s: the routes needed that long to answer this generation, and the first read could not have known it"
+          fi
           set -e
           bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
 
