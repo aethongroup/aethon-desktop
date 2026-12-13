@@ -25,6 +25,10 @@ name: PRISM console is quiet
 # same check against the same site, run by hand eight minutes later, passed with 0 errors, 0 warnings and
 # __I18NFAIL 0. The script now exits 3 for a browser that never started and for a page that never loaded,
 # and the self-test step below asserts both, plus that a page that is not PRISM is still a red.
+#
+# And a green exit 3 does not stay quiet: tools/release/gate-streak.mjs counts the NOT VERIFIED warnings on
+# this workflow's previous runs, so the second consecutive could-not-measure is a red naming both run ids.
+# A check that measures nothing for a week must not look like a check that passed for a week.
 
 on:
   workflow_dispatch:
@@ -33,6 +37,10 @@ on:
 
 permissions:
   contents: read
+  # gate-streak reads this workflow's own run list and the warning annotations gate-exit.sh wrote on
+  # earlier runs, to tell a first could-not-measure from the second one in a row.
+  actions: read
+  checks: read
 
 concurrency:
   group: prism-console-clean
@@ -69,6 +77,10 @@ jobs:
           cat /tmp/console.txt
           set -e
           bash tools/release/gate-exit.sh "the live app's console" "$RC" /tmp/console.txt
+          # Exit 3 is green above, on purpose. This is what stops it staying green: a second consecutive
+          # could-not-measure is a finding about the check, reported with both run ids. It runs only when
+          # gate-exit.sh passed, so a real console failure is already red and needs no counting.
+          node tools/release/gate-streak.mjs --label "the live app's console" --code "$RC" --workflow prism-console-clean.yml
       # The fixture for the step above, and it runs whether or not that step passed: the contract is the
       # exit code, and the three ways this check can be wrong without the app being at fault are a browser
       # that never started, a page that never loaded, and a page that is not PRISM. If a future edit makes
