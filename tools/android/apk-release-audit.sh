@@ -70,6 +70,14 @@ STUB
   # The shape that broke it: the newer apksigner prints "V3.0 Signer: certificate SHA-256 digest:", and
   # the reader matched only "Signer #1 ...". A matching certificate has to pass in that shape too.
   run "a matching certificate in the newer apksigner shape" 0 modern aaaa aaaa
+  # The case FERRY hit on 0.1.5: the published fingerprint was copied out of a release note, where it is
+  # uppercase, and apksigner prints lowercase. Same certificate, two spellings - it must pass, because a
+  # refusal there reads exactly like a wrong certificate and teaches people to distrust the check.
+  run "an uppercase published fingerprint against a lowercase certificate" 0 clean aaaa AAAA
+  run "an uppercase certificate against a lowercase published fingerprint" 0 clean AAAA aaaa
+  # And the case that must still fail: different digits, whatever their case. Without this, the fix
+  # above could be "compare nothing" and the suite would not notice.
+  run "an uppercase published fingerprint against a different certificate" 1 clean bbbb AAAA
   # And the fault is planted, not assumed: a wrong certificate in that shape must go red and must name
   # both digests, because a check that failed on "unreadable" once will fail that way again.
   CASE=modern CERT=bbbb PATH="$bin:$PATH" bash "$0" "$dir/x.apk" aaaa >"$dir/out2" 2>&1 && rc2=0 || rc2=$?
@@ -136,8 +144,14 @@ apksigner verify --print-certs "$APK" 2>/dev/null | sed -n '1,6p'
 # the same digest twice while [ "$CERT" = "$WANT_CERT" ] was false. A comparison that cannot say why
 # it failed is not evidence, so both values lose their whitespace and a mismatch prints them
 # between markers, where a hidden character is visible.
-CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1 | tr -d '[:space:]')
-WANT_CERT=$(printf '%s' "$WANT_CERT" | tr -d '[:space:]')
+# A digest is hex, and hex is case-insensitive. The published fingerprint in a release note is written
+# in uppercase; apksigner prints lowercase. Comparing them as strings refused a certificate that was
+# exactly right, with a message that read "this certificate is not the published one" over two values
+# differing only in case - the worst kind of red, because it accuses the build of something it did not
+# do and teaches whoever reads it to distrust the check. Both sides are lowercased before comparison;
+# a genuinely different certificate still fails, because the digits differ, not the case.
+CERT=$(apksigner verify --print-certs "$APK" 2>/dev/null | sed -n 's/^.*certificate SHA-256 digest: //p' | head -1 | tr -d '[:space:]' | tr 'A-F' 'a-f')
+WANT_CERT=$(printf '%s' "$WANT_CERT" | tr -d '[:space:]' | tr 'A-F' 'a-f')
 echo "signer sha256: ${CERT:-unreadable}"
 if [ -n "$WANT_CERT" ]; then
   if [ -z "${CERT:-}" ]; then
