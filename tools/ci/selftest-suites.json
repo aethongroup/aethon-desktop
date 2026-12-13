@@ -1,7 +1,7 @@
 {
   "why": "The three buckets for every script under tools/ that answers --self-test: runs (this runner executes it), skip (declared, with the reason it cannot run here), unread (in neither - carried as a count so the majority stays visible). A script in none of the three is a finding, and moving one into runs or skip must lower the unread count in the same commit or the number stops meaning anything.",
   "measured_at": "2026-12-13",
-  "how_measured": "discover() walks tools/ for .sh/.py/.mjs/.js files containing the literal --self-test: 178 found. All 178 were then executed with --self-test inside a network-less namespace (unshare -rn) with a 45s timeout: 161 exited 0, and git status in a clean worktree was identical before and after, so none of them wrote to the tree. 8 more exit 0 with the network reachable and are in runs: their self-tests fetch (actionlint, a loopback page, a release document, the GitHub API). 5 fail with the network reachable too and are in runs rather than skip, because a self-test that does not agree with the script it tests is a finding about the tree, not a reason this runner cannot run it. 4 are skip, each with the reason it cannot run here. unread is 0: every discovered script is now in one of the two buckets.",
+  "how_measured": "discover() walks tools/ for .sh/.py/.mjs/.js files containing the literal --self-test: 178 found. All 178 were then executed with --self-test inside a network-less namespace (unshare -rn) with a 45s timeout: 161 exited 0, and git status in a clean worktree was identical before and after, so none of them wrote to the tree. 8 more exit 0 with the network reachable and are in runs: their self-tests fetch (actionlint, a loopback page, a release document, the GitHub API). 5 fail with the network reachable too and are in runs rather than skip, because a self-test that does not agree with the script it tests is a finding about the tree, not a reason this runner cannot run it. 4 are skip, each with the reason it cannot run here. unread is 0: every discovered script is now in one of the two buckets. On 2026-12-13 two files appeared on main with refusals and no self-test (build-refusal-fixture.mjs, prove-route-from-feed.mjs); they are the declared unread count, named in unread_named, and the runner fails if a third appears without the count moving.",
   "runs": [
     "tools/alhayat-publish.sh",
     "tools/android/apk-release-audit.sh",
@@ -184,5 +184,9 @@
     "tools/release/contrast-sweep.mjs": "imports ws, which is not in the tree - the run needs the repo's node_modules installed",
     "tools/release/i18n_roundtrip_prover.mjs": "needs DATUM_TR, the route to prove against, and it refuses to guess one"
   },
-  "unread": 0
+  "unread": 2,
+  "unread_named": {
+    "tools/release/build-refusal-fixture.mjs": "appeared on main 2026-12-13 with refusals and no self-test at all, so there is nothing for this runner to execute. Its owner is the APK lane; main is routing it. Counted, not skipped: a skip would say \"cannot run here\" about a file that has no case to run.",
+    "tools/release/prove-route-from-feed.mjs": "the same shape from the site lane, same day. Counted, not skipped, for the same reason."
+  }
 }
