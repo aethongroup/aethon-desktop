@@ -9,6 +9,11 @@ name: datumhq deploy
 on:
   workflow_dispatch:
     inputs:
+      repository:
+        description: 'repository whose tree this deploy publishes (the checkout and the deploy record read the same value)'
+        required: true
+        default: 'aethongroup/datumhq'
+        type: string
       ref:
         description: branch or tag of aethongroup/datumhq to deploy
         required: true
@@ -38,7 +43,7 @@ jobs:
       - name: Check out the datumhq tree
         uses: actions/checkout@v4
         with:
-          repository: aethongroup/datumhq
+          repository: ${{ inputs.repository }}
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: datumhq
