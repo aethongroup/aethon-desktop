@@ -115,33 +115,17 @@ html[data-theme=aurora] {
   --blur: 28px;
   color-scheme: dark;
 }
-/* FOUR HUES, NOT THE WHEEL, AND ONE AT A TIME.
-   Measured from the user's own words on 2026-12-13: no pink («البمبي اتشال خالص»), no orange
-   («شيل برتقالي»), no yellow - green, cyan, blue and violet stay. In this colour space that is 145deg
-   (green) to 300deg (violet); everything below 145 is yellow-orange and everything above 305 is magenta,
-   so the range is the four hues he kept and nothing else.
-   The cycle is short - 155 degrees instead of a full turn - so it runs in 90s with `alternate`, which is
-   about 1.7deg/s: a person watching for ten seconds sees the hue move about 17 degrees, which is visible,
-   and the ends are never a jump because the sweep goes up and comes back rather than wrapping. */
-@keyframes aurora-drift { from { --h: 145deg } to { --h: 300deg } }
+@keyframes aurora-drift { from { --h: 29deg } to { --h: 389deg } }
 /* lightness follows hue inside a measured band: higher at yellow and green, lower at blue and violet */
 @keyframes aurora-light { 0%{--sL:0.308} 12%{--sL:0.3664} 25%{--sL:0.3947} 37%{--sL:0.3763} 50%{--sL:0.322} 62%{--sL:0.2636} 75%{--sL:0.2353} 87%{--sL:0.2537} 100%{--sL:0.308} }
 @media (prefers-reduced-motion: reduce) { html[data-theme=aurora] { animation: none } }
 
-/* LIGHTING, NOT A WASH, IN ONE HUE.
-   Two changes from the shape that showed every colour at once, both from the user's own instructions.
-   1. Every stop resolves to var(--h). The colours appeared together because of the arithmetic, not the
-      animation: one hue variable and three stops at 6, 62 and 108 degrees behind it, so at any instant the
-      page was showing three colours by construction. The offsets are gone; the hue itself still moves.
-   2. The lit area is smaller and the rest of the page stays the page's own background: «الالوان متجبش
-      الشاشة كلها يعني مجرد اضاءة» - the colours should not take the whole screen, it should just be
-      lighting. The extents are pulled in and the alphas lowered; the geometry, the positions and the
-      lightness difference between the layers are untouched, which is what keeps depth in a single hue. */
+/* the page itself carries the sweep, so no surface sits on a flat colour */
 html[data-theme=aurora] body {
   background:
-    radial-gradient(34% 30% at 6% -4%, oklch(calc(var(--sL) + 0.015) 0.032 var(--h) / .34), transparent 70%),
-    radial-gradient(30% 26% at 94% 2%, oklch(calc(var(--sL) + 0.015) 0.032 var(--h) / .26), transparent 72%),
-    radial-gradient(40% 34% at 52% 106%, oklch(var(--sL) 0.032 var(--h) / .22), transparent 74%),
+    radial-gradient(54% 46% at 4% -6%, oklch(calc(var(--sL) + 0.015) 0.032 calc(var(--h) - 6deg) / .44), transparent 70%),
+    radial-gradient(50% 42% at 98% 2%, oklch(calc(var(--sL) + 0.015) 0.032 calc(var(--h) - 62deg) / .34), transparent 72%),
+    radial-gradient(62% 52% at 52% 112%, oklch(var(--sL) 0.032 calc(var(--h) - 108deg) / .30), transparent 74%),
     var(--bg);
   color: var(--fg);
 }
@@ -845,7 +829,7 @@ html[data-theme=aurora-light] .wf .mut > * { margin-inline-start: 0 !important; 
    the light's travel is the motion you notice and the colour change is the thing underneath it. Nothing
    else moves: same paths, same full circles, same neutral base, same dark centre, same rims and halos. */
 html[data-theme=aurora], html[data-theme=aurora-light] {
-  animation: aurora-drift 90s linear infinite alternate, aurora-light 90s linear infinite alternate, aurora-accent 300s linear infinite;
+  animation: aurora-drift 240s linear infinite, aurora-light 240s linear infinite, aurora-accent 300s linear infinite;
 }
 
 /* A placeholder that does not fit its box is cut mid-word; end it with an ellipsis instead. */
