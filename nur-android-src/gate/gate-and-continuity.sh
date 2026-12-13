@@ -21,11 +21,13 @@ bash "$HERE/gate.sh" || RC=$?
 
 echo
 echo "=== verse continuity: does the packaged recitation run from one verse into the next"
-# Twice, on two surahs. One measurement is a reading; two are the shape of the thing. 108 is the surah
-# the web boundary was measured on (225 and 246 ms before the fix, 11 ms after), so the packaged numbers
-# are comparable with the browser's own rather than with a different page.
+# Twice, on two surahs. One measurement is a reading; two are the shape of the thing. 113 rather than 108:
+# the row needs four boundaries before it will say anything, and 108 is al-Kawthar, three verses, so it can
+# never supply more than two - on 13 Dec it measured 23 and 6 ms and was then reported NOT MEASURED for the
+# only reason that the surah is too short. 113 is five verses and gives four boundaries; 109 gives five.
+# The user's own instruction after the 108 run was to measure on 113 or 111 and never 108 again.
 VC=0
-for S in 108 109; do
+for S in 113 109; do
   echo "--- surah $S"
   V=0
   bash "$HERE/verse-continuity.sh" "$S" || V=$?
