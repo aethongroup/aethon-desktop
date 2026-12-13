@@ -85,6 +85,19 @@ jobs:
         # twice on 2026-12-13. The debt is declared in tools/ci/gates-without-adapter.txt and this fails any
         # workflow that adds to it, or that leaves a line behind after paying it off.
         run: python3 tools/ci/lint-gate-adapter.py
+      - name: The shell a workflow runs parses before the workflow is allowed to be green
+        # 0240148 moved --no-check-links off a generator line and left it after the closing `fi`. That is a
+        # bash syntax error, bash exits 2 on one, and nothing here could see it: actionlint parses the
+        # workflow, not the shell inside it. The router deploy died on it at 19:32, and because the log had
+        # already printed COULD-NOT-MEASURE, twenty minutes went into a router that had done nothing wrong.
+        run: |
+          set +e
+          python3 tools/ci/lint-workflow-shell.py > /tmp/shell-lint.txt 2>&1
+          rc=$?
+          cat /tmp/shell-lint.txt
+          bash tools/release/gate-exit.sh "every shell block a workflow runs" "$rc" /tmp/shell-lint.txt || exit $?
+      - name: The shell lint itself has been seen to fail on a planted block
+        run: python3 tools/ci/lint-workflow-shell.py --self-test
       - name: The adapter lint itself has been seen to fail on a planted offender
         # It is a gate too, and until 2026-12-13 it had four refusals and no case at all - the fixture
         # coverage lint said so. Five cases now: an undeclared offender fails, a declared one passes, a
