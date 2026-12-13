@@ -84,6 +84,10 @@
     "prism-console-clean.yml": {
       "owner": "the PRISM lane, wired by the workflow-hygiene lane",
       "why": "The live app's console, every two hours: no uncaught exception, no console error, and an empty __I18NFAIL. A deploy that ships a broken surface leaves every other gate green, and nobody sees it until a person opens the app and the console by hand."
+    },
+    "lucid-precache.yml": {
+      "owner": "the LUCID lane, wired by the workflow-hygiene lane",
+      "why": "Every URL in LUCID's service worker precache, every three hours: one redirecting entry fails cache.addAll and the worker never installs, which is invisible on the server and leaves browsers on the previous cache."
     }
   }
 }

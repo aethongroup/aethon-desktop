@@ -1,0 +1,57 @@
+name: LUCID precache installs
+
+# Every URL in the service worker's precache list must answer 2xx directly, because cache.addAll() rejects
+# the whole list when one entry comes back as a redirect or an error. Cloudflare Pages answers /index.html
+# with a 308 to /, so a single redirecting path failed the install, the worker never activated, and the
+# previous worker kept serving and kept writing its own cache: every deploy looked correct on the server and
+# nothing was ever evicted in a browser.
+#
+# tools/sw-precache-check.mjs reads FILES out of lucid-web/sw.js, asks the live site for every entry with
+# redirects disabled, and carries a planted control - /index.html must come back a 3xx, and the run fails if
+# it does not, because a check that cannot see a redirect has a pass that means nothing.
+#
+# Measured 2026-12-13 against https://lucid-aethon.pages.dev/: 126 precache entries, every one answering 2xx
+# directly, control caught (308). So it starts green and catches the next entry that redirects.
+#
+# It does not run at the LUCID deploy: that step belongs in lucid-web-deploy.yml, which is another lane's
+# file. Until that lane adds it, this catches a broken precache within the schedule below.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 */3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-precache
+  cancel-in-progress: false
+
+jobs:
+  precache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "reading $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Every precache entry answers directly, and the control proves the check can see a redirect
+        run: |
+          set +e
+          node tools/sw-precache-check.mjs https://lucid-aethon.pages.dev/ > /tmp/precache.txt 2>&1
+          RC=$?
+          cat /tmp/precache.txt
+          set -e
+          bash tools/release/gate-exit.sh "LUCID's precache list" "$RC" /tmp/precache.txt
