@@ -310,5 +310,9 @@ window.LUCIDTR["da-DK"] = {
  "Mini games": "Mini spil",
  "Small offline games that run inside the app.": "Små offline spil, der kører inde i appen.",
  "The preview did not open. Try again.": "Forhåndsvisningen åbnede ikke. Prøv igen.",
- "Could not check for updates.": "Kan ikke tjekke for opdateringer."
+ "Could not check for updates.": "Kan ikke tjekke for opdateringer.",
+ "Could not check for updates.": "Kan ikke tjekke for opdateringer.",
+ "Kept on your device, and not removed when a chat is deleted.": "Holdes på din enhed, og fjernes ikke, når en chat er slettet.",
+ "No projects yet": "Ingen projekter endnu",
+ "Not a valid backup": "Ikke en gyldig backup"
 };

@@ -309,5 +309,12 @@ window.LUCIDTR["pt-BR"] = {
  "Mini games": "Minijogos",
  "Small offline games that run inside the app.": "Pequenos jogos offline que rodam dentro do aplicativo.",
  "The preview did not open. Try again.": "A visualização não abriu. Tente novamente.",
- "Could not check for updates.": "Não consegui verificar as atualizações."
+ "Could not check for updates.": "Não consegui verificar as atualizações.",
+ "Could not check for updates.": "Não consegui verificar as atualizações.",
+ "Could not add the photo": "Não consigo adicionar a foto",
+ "Needs internet once to fetch the 3D library. After that it runs from cache.": "Precisa de internet uma vez para pegar a biblioteca 3D. Depois disso, ele é executado a partir do cache.",
+ "No projects yet": "Nenhum projeto ainda",
+ "No saved attachments yet": "Não há anexos salvos ainda",
+ "Not a valid backup": "Não há backup válido",
+ "Projects group chats. Deleting a project only removes its name; the chats stay.": "Excluir um projeto remove apenas o seu nome; os chats permanecem."
 };

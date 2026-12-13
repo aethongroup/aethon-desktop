@@ -312,5 +312,9 @@ window.LUCIDTR["nl-NL"] = {
  "Mini games": "Minispellen",
  "Small offline games that run inside the app.": "Kleine offline games die in de app draaien.",
  "The preview did not open. Try again.": "Het voorbeeld is niet geopend. Probeer het opnieuw.",
- "Could not check for updates.": "Ik kon niet controleren op updates."
+ "Could not check for updates.": "Ik kon niet controleren op updates.",
+ "Could not add the photo": "Kan de foto niet toevoegen",
+ "Full backup exported ✓": "Volledige backup geëxporteerd ✓",
+ "Not a valid backup": "Geen geldige back-up",
+ "Nothing to read": "Niets om te lezen"
 };

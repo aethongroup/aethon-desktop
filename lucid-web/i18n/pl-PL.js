@@ -312,5 +312,8 @@ window.LUCIDTR["pl-PL"] = {
  "Mini games": "Minigry",
  "Small offline games that run inside the app.": "Małe gry offline działające w aplikacji.",
  "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie.",
- "Could not check for updates.": "Nie mogę sprawdzić aktualizacji."
+ "Could not check for updates.": "Nie mogę sprawdzić aktualizacji.",
+ "Could not check for updates.": "Nie mogę sprawdzić aktualizacji.",
+ "Could not add the photo": "Nie można dodać zdjęcia",
+ "Needs internet once to fetch the 3D library. After that it runs from cache.": "Potrzebuje Internetu raz, aby pobrać bibliotekę 3D. Następnie działa z pamięci podręcznej."
 };

@@ -314,5 +314,8 @@ window.LUCIDTR["sv-SE"] = {
  "The preview did not open.": "Förhandsgranskningen öppnades inte.",
  "Mini games": "Minispel",
  "Small offline games that run inside the app.": "Små offlinespel som körs inuti appen.",
- "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen."
+ "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen.",
+ "The preview did not open. Try again.": "Förhandsvisningen öppnades inte. Försök igen.",
+ "Kept on your device, and not removed when a chat is deleted.": "Hålls kvar på din enhet och tas inte bort när en chatt raderas.",
+ "No saved attachments yet": "Inga sparade bilagor ännu"
 };
