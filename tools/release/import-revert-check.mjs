@@ -33,9 +33,19 @@ function atRisk(current, source) {
   return keep;
 }
 
-function checkOne(path, from) {
-  const source = git('show', from + ':' + path);
-  if (source === null) return { path, from, error: 'the source does not carry this path at that ref' };
+function sourceOf(path, entry) {
+  /* A blob is the bytes that were actually taken. A ref is a moving thing, so when the record names a blob the
+     comparison is against the bytes and not against another claim about them. */
+  if (entry.from_blob) {
+    const r = spawnSync('git', ['cat-file', '-p', entry.from_blob], { encoding: 'utf8' });
+    return r.status === 0 ? r.stdout : null;
+  }
+  return git('show', entry.from_sha + ':' + path);
+}
+function checkOne(path, entry) {
+  const from = entry.from_blob ? 'blob ' + entry.from_blob.slice(0, 12) : entry.from_sha;
+  const source = sourceOf(path, entry);
+  if (source === null) return { path, from, error: 'the recorded source could not be read' };
   let current;
   try { current = fs.readFileSync(path, 'utf8'); } catch (e) { return { path, from, error: 'this tree does not carry it: ' + e.message }; }
   return { path, from, at_risk: atRisk(current, source) };
@@ -59,6 +69,7 @@ if (argv.includes('--selftest')) process.exit(selftest());
 const one = arg('path'), from = arg('from');
 let entries;
 if (one && from) entries = [{ path: one, from_ref: '(given)', from_sha: from }];
+else if (one && arg('blob')) entries = [{ path: one, from_ref: '(given)', from_blob: arg('blob') }];
 else {
   const rec = JSON.parse(fs.readFileSync(new URL('./imported-paths.json', import.meta.url), 'utf8'));
   entries = rec.entries;
@@ -66,12 +77,12 @@ else {
 if (!entries.length) { console.log('COULD-NOT-RUN: no imported path is recorded, so nothing was checked'); process.exit(3); }
 let risk = 0, unchecked = 0;
 for (const e of entries) {
-  if (!e.from_sha) { console.log('CANNOT-CHECK ' + e.path + ': no source sha recorded (came from ' + (e.from_ref || 'an unrecorded ref') + ')'); unchecked++; continue; }
-  const r = checkOne(e.path, e.from_sha);
+  if (!e.from_blob && !e.from_sha) { console.log('CANNOT-CHECK ' + e.path + ': neither a blob nor a sha is recorded (came from ' + (e.from_ref || 'an unrecorded ref') + ')'); unchecked++; continue; }
+  const r = checkOne(e.path, e);
   if (r.error) { console.log('CANNOT-CHECK ' + e.path + ': ' + r.error); unchecked++; continue; }
   if (!r.at_risk.length) { console.log('ok ' + e.path + ' vs ' + e.from_sha + ': nothing here is missing from the source'); continue; }
   risk++;
-  console.log('AT RISK ' + e.path + ' vs ' + e.from_sha + ': ' + r.at_risk.length + ' line(s) exist here and not in the source, so an import from it would drop them');
+  console.log('AT RISK ' + e.path + ' vs ' + r.from + ': ' + r.at_risk.length + ' line(s) exist here and not in the source, so an import from it would drop them');
   for (const l of r.at_risk.slice(0, 12)) console.log('   ' + l.slice(0, 120));
   if (r.at_risk.length > 12) console.log('   ... and ' + (r.at_risk.length - 12) + ' more');
 }
