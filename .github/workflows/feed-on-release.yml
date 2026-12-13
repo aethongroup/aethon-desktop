@@ -89,6 +89,11 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    # A job with no timeout can sit in progress forever, and a run in progress looks exactly like a run
+    # working: on 2026-12-13 this job hung for two hours on the dispatch below and nothing alerted. The
+    # bound here is the backstop; the `timeout 30` on each gh call is what makes a single hung request fail
+    # the step instead of swallowing the whole job budget.
+    timeout-minutes: 15
     # Not gated on the publishing run's conclusion, and the reason is measured rather than cautious: on
     # 9 Dec the PRISM web release run (4835..., dispatched 23:39:13) created prism-web-v147e584 at
     # 23:39:36 and then failed its own post-publish check. This workflow fired at 23:39:40 - so the event
@@ -183,8 +188,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "trigger: ${{ github.event_name }} ${RELEASE_TAG:-}${RUN_NAME:-}"
-          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-          gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
+          before=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          timeout 30 gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched feed-freshness.yml at $(date -u +%H:%M:%SZ)"
           # Wait for that refresh to conclude before deciding anything about the feed, or the "after"
           # read below would be the same bytes as the "before" read and every firing would skip. A
@@ -193,7 +198,7 @@ jobs:
           id=0
           for i in $(seq 1 40); do
             sleep 10
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            id=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
             if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
           echo "feed run id: $id"
@@ -203,7 +208,7 @@ jobs:
             exit 0
           fi
           for i in $(seq 1 60); do
-            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+            s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/*) echo "feed refresh $id concluded: $s"; echo "feed=done" >> "$GITHUB_OUTPUT"; exit 0;;
             esac

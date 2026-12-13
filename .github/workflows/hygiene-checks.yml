@@ -259,6 +259,15 @@ jobs:
         # on every run: 121 today. That number is the debt, and a number printed on every push is a number
         # somebody eventually lowers; a number in a file nobody opens is not.
         run: python3 tools/ci/lint-fixture-coverage.py
+      - name: The job-timeout rule still names a job with no timeout
+        run: python3 tools/ci/lint-job-timeouts.py --self-test
+      - name: Every job declares a timeout, or is a recorded pre-existing gap
+        # A job with no timeout-minutes can sit in progress forever, and a run in progress looks exactly like a
+        # run that is working: on 2026-12-13 two runs hung for two hours on dispatch steps and the feed stayed a
+        # release behind while nothing alerted. 313 jobs were already without one when this rule was written;
+        # they are recorded in tools/ci/job-timeouts-baseline.json, so this reds on a new job without a timeout
+        # and on a recorded job that has since gained one (the baseline may only shrink).
+        run: python3 tools/ci/lint-job-timeouts.py
       - name: A web tree whose bytes changed carries a stamp that is that tree
         # CORTEX served a stale title and a stale build stamp for hours on 11 Dec because c5ab5e3c2 changed the
         # page's bytes without re-stamping: the tree's carriers still said one build while the bytes derived
