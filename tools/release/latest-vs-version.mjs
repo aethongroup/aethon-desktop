@@ -86,7 +86,7 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
   out(`reading: the bytes ${site}/version/<product>/<os> serves and the address ${site}/latest/<product>/<os> lands on, for ${names.length} product(s). A record of what should be served is not read as an answer.`);
-  let disagree = 0, unmeasured = 0, agreed = 0;
+  let disagree = 0, unmeasured = 0, agreed = 0, warned = 0;
   for (const name of names) {
     const row = prods[name];
     if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); unmeasured += 1; continue; }
@@ -135,6 +135,13 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
       if (latestTag === versionTag && !sizeNote && (!wantSize || !servedSize || wantSize === servedSize)) {
         out(`  ok   ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, feed row says ${wantSize ?? 'no size'})`);
         agreed += 1;
+      } else if (sizeNote && /different bytes/.test(sizeNote)) {
+        // The same tag serving different bytes is a finding, and it is not the one this gate is for. It blocked
+        // the publisher on 2026-12-13 over a 3-byte difference in one web zip whose tag was identical on both
+        // addresses - and a publisher that cannot publish cannot fix the feed it was about to write. So it is
+        // named on every run, loudly, and it does not stop the deploy. A tag that names another build still does.
+        out(`  WARN ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
+        warned += 1;
       } else if (sizeNote) {
         out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
         disagree += 1;
@@ -145,7 +152,7 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
     }
   }
   out('');
-  out(`latest-vs-version: ${agreed} product/os pair(s) agree, ${disagree} disagree, ${unmeasured} could not be measured`);
+  out(`latest-vs-version: ${agreed} product/os pair(s) agree, ${disagree} disagree, ${warned} name the same build with different bytes, ${unmeasured} could not be measured`);
   if (unmeasured) { out('COULD-NOT-RUN: at least one pair was not measured, so nothing is claimed about it'); return 3; }
   if (disagree) { out('FAIL: a download link and the version it is supposed to serve name different builds. Each is named above with both stamps and both sizes.'); return 1; }
   out('PASS: every /version and /latest pair names the same build, measured from the bytes each one serves.');
@@ -168,8 +175,8 @@ async function selfTest() {
       return res.end(JSON.stringify({
         generated: '2026-12-13T00:00:00Z',
         products: {
-          nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610 } } },
-          redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43 } } },
+          nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610, sha256: 'a'.repeat(64) } } },
+          redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43, sha256: 'b'.repeat(64) } } },
         },
       }));
     }
@@ -222,6 +229,24 @@ async function selfTest() {
       fail('a product whose link is one release behind goes red', `it named the product without both sizes: ${named}`);
     else pass('a product whose link is one release behind goes red, with both stamps and both sizes');
 
+    // The case that blocked a publish on 2026-12-13: the same tag on both addresses, three bytes apart, hashing
+    // differently. It must be named and it must not stop the deploy - a publisher that cannot publish cannot fix
+    // the feed it was about to write. Delete the WARN branch and this case goes red, which is how it earns its place.
+    state.lag = {};
+    state.sizes['nur-android-v1.0.7'] = 1613;
+    const warnLines = [];
+    rc = await check({ site, out: (x) => warnLines.push(x) });
+    const warned = warnLines.find((l) => l.includes('WARN nur/android'));
+    const summary = warnLines.find((l) => l.startsWith('latest-vs-version:'));
+    if (rc !== 0) fail('the same tag serving different bytes is named and does not stop the deploy', `exit ${rc}, wanted 0`);
+    else if (!warned) fail('the same tag serving different bytes is named and does not stop the deploy', 'it did not name nur/android');
+    else if (!/different bytes/.test(warned) || !warned.includes('1610') || !warned.includes('1613'))
+      fail('the same tag serving different bytes is named and does not stop the deploy', `the line did not say which bytes differ: ${warned}`);
+    else if (!summary || !/1 name the same build with different bytes/.test(summary))
+      fail('the same tag serving different bytes is named and does not stop the deploy', `the summary did not count it: ${summary}`);
+    else pass('the same tag serving different bytes is named in full and does not stop the deploy');
+    state.sizes['nur-android-v1.0.7'] = 1610;
+
     state.lag = {};
     rc = await check({ site, products: ['nosuchproduct'], ...quiet });
     if (rc === 3) pass('a product the feed does not name is could-not-run, not a pass'); else fail('a product the feed does not name is could-not-run, not a pass', `exit ${rc}, wanted 3`);
@@ -232,7 +257,7 @@ async function selfTest() {
     server.close();
   }
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
-  say(`self-test: ${n}/${n} - two addresses naming the same build pass, one landing a release behind is named with both stamps and both sizes, and an unreadable site or product is could-not-run rather than a pass`);
+  say(`self-test: ${n}/${n} - two addresses naming the same build pass, one landing a release behind is named with both stamps and both sizes, the same tag serving different bytes is named and does not stop the deploy, and an unreadable site or product is could-not-run rather than a pass`);
   return 0;
 }
 

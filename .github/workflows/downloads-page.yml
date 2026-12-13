@@ -981,8 +981,11 @@ jobs:
         # row, naming each pair and the tag it serves.
         run: |
           set +e
-          node tools/release/feed-keeps-rows.mjs --live "$SITE/versions.json" --new downloads/versions.json 2>&1 | tee /tmp/readback-rows.txt
-          RB=${PIPESTATUS[0]}
+          # Written plainly for the same reason as the link gate below: the exit code is the verdict, and a
+          # pipeline's status belongs to its last command.
+          node tools/release/feed-keeps-rows.mjs --live "$SITE/versions.json" --new downloads/versions.json > /tmp/readback-rows.txt 2>&1
+          RB=$?
+          cat /tmp/readback-rows.txt
           set -e
           bash tools/release/gate-exit.sh "the feed keeps every row the site serves" "$RB" /tmp/readback-rows.txt
 
@@ -1047,8 +1050,13 @@ jobs:
         # fails naming each product that disagrees, with both stamps and both sizes.
         run: |
           set +e
-          node tools/release/latest-vs-version.mjs --site "$SITE" 2>&1 | tee /tmp/readback-links.txt
-          RB=${PIPESTATUS[0]}
+          # No pipe here on purpose: the gate's own exit code is the verdict, and a pipeline's status is the
+          # last command's, so the file is written first and shown after. The four lines above the /versions/
+          # read-back keep their `| tee` and read ${PIPESTATUS[0]}, which is the same thing spelled differently;
+          # this one is written plainly so nothing has to be frozen in a baseline to say so.
+          node tools/release/latest-vs-version.mjs --site "$SITE" > /tmp/readback-links.txt 2>&1
+          RB=$?
+          cat /tmp/readback-links.txt
           set -e
           bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
 
