@@ -31,6 +31,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.environ.get('GITHUB_REPOSITORY', 'aethongroup/aethon-desktop')
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DECLARATION = os.path.join(HERE, 'scheduled-workflows.json')
 WF_DIR = os.path.join(ROOT, '.github', 'workflows')
@@ -209,24 +210,36 @@ def verdict(workflow, cron, runs, now, owner=''):
 
 
 def gh_runs(workflow, limit=12):
-    """The recent runs of one workflow, or (None, reason)."""
-    # --event schedule, so the question is asked of GitHub rather than of a page of every run. Asking for the newest
-    # runs and filtering here answers "no scheduled run in the newest twelve", which is not the same fact as "the
-    # cron has never fired" - a workflow pushing more often than it ticks would look broken forever. Asking GitHub
-    # for scheduled runs only makes an empty list mean what this check's message says it means.
-    cmd = ['gh', 'run', 'list', '--workflow', workflow, '--event', 'schedule', '--limit', str(limit),
-           '--json', 'databaseId,createdAt,conclusion,status,url,event']
+    """The recent SCHEDULED runs of one workflow, or (None, reason).
+
+    The API's own event filter, not `gh run list --event schedule`. The first version of this used that flag and it
+    returned an empty list for workflows that had forty-nine scheduled runs, so the check reported "the cron has
+    never fired" about crons that fire: a control that lies in the direction of an alarm, which is worse than the
+    silence it replaced. The API answers the same question with total_count and the runs, and the count is the fact
+    worth having - zero scheduled runs ever is a different finding from a stale one.
+    """
+    path = f"repos/{REPO}/actions/workflows/{workflow}/runs?event=schedule&per_page={limit}"
     try:
-        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        p = subprocess.run(['gh', 'api', path], cwd=ROOT, capture_output=True, text=True)
     except FileNotFoundError:
         return None, 'gh is not installed here'
     if p.returncode != 0:
-        return None, (p.stderr or p.stdout or '').strip().splitlines()[-1:] and \
-            (p.stderr or p.stdout).strip().splitlines()[-1] or f'gh exited {p.returncode}'
+        lines = (p.stderr or p.stdout or '').strip().splitlines()
+        return None, (lines[-1] if lines else f'gh exited {p.returncode}')
     try:
-        return json.loads(p.stdout or '[]'), ''
+        doc = json.loads(p.stdout or '{}')
     except ValueError as e:
         return None, f'gh printed something that is not JSON ({e})'
+    runs = doc.get('workflow_runs')
+    if not isinstance(runs, list):
+        return None, 'the answer carried no workflow_runs list'
+    out = []
+    for r in runs:
+        out.append({'createdAt': r.get('created_at'), 'conclusion': r.get('conclusion'),
+                    'status': r.get('status'), 'url': r.get('html_url'),
+                    'event': r.get('event') or 'schedule',
+                    'totalScheduled': doc.get('total_count')})
+    return out, ''
 
 
 def load_declaration():
