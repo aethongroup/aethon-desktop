@@ -1,20 +1,33 @@
 # Which published APK families package a web build, and the site whose build they must match.
-# family		site						label
-# owner			the lane that builds this product, so a red routes itself. "unowned" is a finding:
-#			nothing in this repo names an owner for that product, and a blank column would read as
-#			"not filled in yet" instead of "nobody".
+# family		site						label	owner
 # A family whose site serves no build id is listed with a dash and the reason, never left out: a product
 # that is not in this file is a product nobody is watching, and the fleet reads that as NOT MEASURED.
+#
+# owner is who builds the product, so a red routes itself instead of landing on whoever reads the log.
+# "unowned" means NO LANE IS NAMED IN THIS REPO for that product - not that nobody builds it. Those are two
+# different problems: an unfilled table is a labelling gap, an absent owner is a product nobody answers for.
+# An owner is written here only when the repo itself shows it - a lane identity that signs commits in that
+# product's tree, or the lane that cut its releases. Guesses live in the block at the bottom, marked as such.
 nur-android		https://nur-bpc.pages.dev			NUR	unowned
-cortex-android		https://cortex-datum.pages.dev			CORTEX	unowned
+cortex-android		https://cortex-datum.pages.dev			CORTEX	cortex lane
 prism-android		https://prism-axd.pages.dev			PRISM	unowned
 lucid-android		https://lucid-aethon.pages.dev			LUCID	lucid lane
-eon-android		https://aethon-eon.pages.dev			EON	eon-datum-release lane
-forge-android		https://aethonforge.pages.dev			FORGE	eon-datum-release lane
-almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	al-mahdi lane
+eon-android		https://aethon-eon.pages.dev			EON	this lane (eon-datum-release)
+forge-android		https://aethonforge.pages.dev			FORGE	this lane (eon-datum-release)
+almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	unowned
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-ident-android		-						IDENT	sentrix lane
-redline-android		-						REDLINE	unowned
-stash-android		-						STASH	unowned
-sentrix-android		-						SENTRIX	sentrix lane
-orion-android		-						ORION	unowned
+ident-android		-			IDENT	unowned
+redline-android		-			REDLINE	unowned
+stash-android		-			STASH	unowned
+sentrix-android		-			SENTRIX	unowned
+orion-android		-			ORION	unowned
+#
+# UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
+# them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
+#   nur-android    the Prophets stories lane, agent-01M9BM17EVS4W1J355JKTHKZ08        (guess)
+#   prism-android  the PRISM lane, agent-01M9Q3APW4XAAHHSXPJGPZMJAA, APK cut by the APK lane  (guess)
+#   orion-android  the ORION lane, agent-01M942H5WW61WHV23H0QDSHNFB                   (guess)
+#   almahdy-android the Al-Mahdi lane, which landed a0899afd on its APK                (guess)
+#   ident-android / sentrix-android  the Sentrix lane                                  (guess)
+#   redline-android the APK lane, agent-01M984M71XBNC28GXVTSVEWPZS                    (guess)
+#   stash-android  no name at all, and that is a real gap rather than a missing lookup
