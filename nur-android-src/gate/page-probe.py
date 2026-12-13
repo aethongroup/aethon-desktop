@@ -346,29 +346,150 @@ LANG_SET = r"""
 })()
 """
 
+# One rule for every press in this file, and it is the whole lesson of 2026-12-13:
+#
+#   a press is only a press if the point it uses is the element it means.
+#
+# Two rows pressed something and then reported what happened as though they had pressed what they meant.
+# The play row looked for a button.js-play inside a verse row; the Quran screen draws li.q-ayah rows with
+# no button in them at all - the row is the control, and it carries is-playing while it plays - so the row
+# asked a question whose answer had moved. The download row read a rect in CSS pixels and tapped it as if
+# those were device pixels, landing 400 pixels right of a button that was there the whole time. Both were
+# then reported in the shape of a verdict about the app.
+#
+# So every press goes through this: what is drawn at the point, is it the control (or inside it), and what
+# does the control say about itself afterwards. A point that is not the control is COULD-NOT-MEASURE with
+# the element that was there instead named - never a product finding.
+GUARD_JS = r"""
+  const vis = e => !!e && e.getClientRects().length > 0;
+  const txt = e => ((e && (e.innerText || e.textContent)) || '').trim().replace(/\s+/g, ' ');
+  const cls = e => String((e && e.className && e.className.baseVal !== undefined)
+                          ? e.className.baseVal : (e && e.className) || '');
+  const box = e => { const r = e.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2),
+             w: Math.round(r.width), h: Math.round(r.height) }; };
+  const guard = (el, p) => {
+    const hit = document.elementFromPoint(p.x, p.y);
+    if (!hit) return { ok: false, why: 'nothing is drawn at that point' };
+    const ok = hit === el || el.contains(hit);
+    return { ok: ok, tag: hit.tagName, cls: cls(hit).slice(0, 60), text: txt(hit).slice(0, 30),
+             why: ok ? '' : 'what is at that point is not the control and is not inside it' };
+  };
+  const readBack = el => ({ is_playing: el.classList.contains('is-playing'),
+                            aria_pressed: el.getAttribute('aria-pressed') || '' });
+"""
+
 # A play control is page content, and uiautomator cannot see page content: on run 48893261073 the
 # story screen's dump was six nodes with no text at all, the WebView among them, and the row reported
 # "no play control" from a reader that cannot see inside a WebView. Every row about what the page
 # contains goes through the page; the tree is a named fallback and nothing more.
+#
+# The shapes are tried in the order the app actually draws them, and the answer says which one matched:
+#   1. li.q-ayah on a reading screen - the row is the control, it has no button inside it, and it carries
+#      is-playing while it plays. This is the shape that made the old probe answer "none" on a screen
+#      that plays perfectly well when a person touches a row.
+#   2. a story row with button.js-play inside it.
+#   3. a control named for playing, then a control showing a time (the home screen's featured card).
+# After the press the same element is read back, so "the press landed and it is playing" is one answer
+# from one element rather than two facts about a screen.
 PLAY = r"""
 (() => {
-  const vis = (e) => e.offsetParent !== null;
-  const txt = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ');
-  const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
-  const named = cands.find(e => /^(▶|Listen|استمع)/i.test(txt(e))
-                            || /play|listen|استمع/i.test(e.getAttribute('aria-label') || '')
-                            || /play|listen|استمع/i.test(e.getAttribute('title') || ''));
-  const clock = cands.find(e => /^\d{1,2}:\d{2}$/.test(txt(e)));
-  const el = named || clock;
-  if (!el) {
-    const seen = [];
-    cands.forEach(e => { const t = txt(e).slice(0, 30); if (t && seen.indexOf(t) < 0) seen.push(t); });
-    return { clicked: false, why: 'no play control in the page', visible: seen.slice(0, 10) };
+""" + GUARD_JS + r"""
+  const rules = [
+    ['a q-ayah row that is its own control', () => {
+      const rows = Array.from(document.querySelectorAll('li.q-ayah[id], .q-ayah')).filter(vis);
+      const row = rows.find(e => !e.classList.contains('is-playing')) || rows[0];
+      return row ? { el: row, label: (txt(row).slice(0, 40) || row.id || '') } : null;
+    }],
+    ['a story row with a play button inside it', () => {
+      const rows = Array.from(document.querySelectorAll('.ayah')).filter(vis);
+      for (const r of rows) {
+        const b = r.querySelector('button.js-play, .js-play');
+        if (b && vis(b)) return { el: b, label: txt(b).slice(0, 40) };
+      }
+      return null;
+    }],
+    ['a control named for playing', () => {
+      const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
+      const named = cands.find(e => /^(▶|Listen|استمع|تشغيل)/i.test(txt(e))
+                                || /play|listen|استمع|تشغيل/i.test(e.getAttribute('aria-label') || '')
+                                || /play|listen|استمع|تشغيل/i.test(e.getAttribute('title') || ''));
+      return named ? { el: named, label: txt(named).slice(0, 40) } : null;
+    }],
+    ['a control showing a time', () => {
+      const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
+      const clock = cands.find(e => /^\d{1,2}:\d{2}$/.test(txt(e)));
+      return clock ? { el: clock, label: txt(clock).slice(0, 40) } : null;
+    }]
+  ];
+  for (const [why, find] of rules) {
+    const hit = find();
+    if (!hit) continue;
+    const el = hit.el;
+    el.scrollIntoView({ block: 'center' });
+    const p = box(el);
+    const g = guard(el, p);
+    if (!g.ok) {
+      return { clicked: false, pressed: false, found_by: why, at: p, guard: g,
+               why: 'the point this press would use is not the control, so nothing was pressed: ' + g.why };
+    }
+    const before = readBack(el);
+    el.click();
+    return new Promise(res => {
+      let n = 0;
+      const tick = () => {
+        const after = readBack(el);
+        const on = after.is_playing || after.aria_pressed === 'true';
+        if (on || ++n > 6) {
+          res({ clicked: true, pressed: true, found_by: why, label: hit.label, tag: el.tagName,
+                at: p, guard: g, before: before, after: after, playing_after: !!on });
+        } else setTimeout(tick, 300);
+      };
+      setTimeout(tick, 300);
+    });
   }
-  const label = txt(el).slice(0, 40) || (el.getAttribute('aria-label') || '');
+  const btns = Array.from(document.querySelectorAll('button')).filter(vis);
+  const seen = [];
+  btns.forEach(e => { const t = txt(e).slice(0, 30); if (t && seen.indexOf(t) < 0) seen.push(t); });
+  return { clicked: false, none: true, why: 'no play control in the page',
+           ayahRows: Array.from(document.querySelectorAll('.ayah')).filter(vis).length,
+           qAyahRows: Array.from(document.querySelectorAll('.q-ayah')).filter(vis).length,
+           buttons: btns.length, labels: seen.slice(0, 6) };
+})()
+"""
+
+# The download card's own control, for the row that drives it. This does not press: it says where the
+# press would land and what is drawn there, because the press itself is a real device tap (a person's tap,
+# not a scripted click) and the caller has to convert CSS pixels to the device's own pixels first. The
+# scale is measured, not assumed: the page reports its viewport and the device reports its screen, so the
+# ratio between them is a reading. Run 2026-12-13 read a rect at CSS (272,360) and tapped (686,344) -
+# CSS numbers handed to `input tap`, which is what a device-pixel coordinate looks like when nothing
+# converted it.
+PRESS_DOWNLOAD = r"""
+(() => {
+""" + GUARD_JS + r"""
+  const named = /offline|تنزيل|تحميل|download/i;
+  let el = document.querySelector('button.mini-btn.off-go');
+  let by = 'button.mini-btn.off-go';
+  if (!el || !vis(el)) {
+    const cands = Array.from(document.querySelectorAll('button,a,[role=button]')).filter(vis);
+    el = cands.filter(e => named.test(txt(e) + ' ' + (e.getAttribute('aria-label') || '')))[0] || null;
+    by = 'a control named for downloading';
+    if (!el) {
+      const labels = cands.map(e => txt(e).slice(0, 20)).filter(Boolean).slice(0, 8);
+      return { found: false, why: 'no download control in the page',
+               buttons: cands.length, labels: labels };
+    }
+  }
   el.scrollIntoView({ block: 'center' });
-  el.click();
-  return { clicked: true, label: label, found_by: named ? 'a control named for playing' : 'a control showing a time' };
+  const p = box(el);
+  const g = guard(el, p);
+  return { found: true, by: by, label: txt(el).slice(0, 40), tag: el.tagName,
+           cls: cls(el).slice(0, 60), at: p, guard: g,
+           dpr: window.devicePixelRatio || 1,
+           innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+           screenWidth: (window.screen && window.screen.width) || 0,
+           scrollY: Math.round(window.scrollY || 0) };
 })()
 """
 
@@ -410,7 +531,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
+        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|press-download|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -444,6 +565,8 @@ def main():
         out = page.ev(LANG_SWITCH)
     elif cmd == "play":
         out = page.ev(PLAY)
+    elif cmd == "press-download":
+        out = page.ev(PRESS_DOWNLOAD)
     elif cmd == "lang-set":
         code = (args[1] if len(args) > 1 else "en").strip() or "en"
         out = page.ev(LANG_SET % (code, code))

@@ -47,6 +47,17 @@ probe() {
   printf '%s' "$o"
 }
 
+PAGE_PROBE=${PAGE_PROBE:-python3 $HERE/page-probe.py --pkg $PKG}
+pageprobe() {  # a named page-probe command; its answer, or COULD-NOT-ASK
+  local o rc
+  o=$($PAGE_PROBE "$1" 2>&1); rc=$?
+  if [ "$rc" != 0 ]; then
+    echo "COULD-NOT-ASK"
+    return 3
+  fi
+  printf '%s' "$o"
+}
+
 shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
 
 airplane() {  # on|off, and say which of the two switches actually moved
@@ -81,22 +92,58 @@ echo "  typeof window.caches: $CACHES ($KEYS)"
 echo "--- 3. download this surah through the app's own card, then play it with no network"
 # The control is found in the page, by its own text, and only pressed if it exists: a tap on a guessed
 # position is how a gate types into the launcher instead of the app.
-CTRL=$(probe "(function(){
-  var b=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
-  var want=b.filter(function(e){ return /offline|تنزيل|تحميل|download/i.test((e.textContent||'')+(e.getAttribute('aria-label')||'')); });
-  if(!want.length) return 'none';
-  var e=want[0]; var r=e.getBoundingClientRect();
-  return JSON.stringify({text:(e.textContent||'').trim().slice(0,40), x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2)});
-})()") || CTRL="COULD-NOT-ASK"
+# The card's control, found by the page's own markup and guarded before anything is tapped: the page says
+# where the control's centre is and what is drawn at that point, and the tap is sent only if that point is
+# the control. Then CSS pixels become the device's pixels through a measured ratio - the page's viewport
+# against the device's own screen. On 2026-12-13 this row read the rect at CSS (272,360) and tapped
+# (686,344): CSS numbers handed to `input tap`, which is what a device-pixel coordinate looks like when
+# nothing converted it. The button was where it had always been, and the row blamed the app.
+CTRL=$(pageprobe press-download) || CTRL="COULD-NOT-ASK"
+printf '%s' "$CTRL" > "$OUT/download-control.json"
 echo "  download control: $CTRL"
-if [ "$CTRL" = "none" ] || [ "$CTRL" = "COULD-NOT-ASK" ]; then
-  cnr "the page has no download control for this surah, so the download was not driven and the offline claim was not tested"
+if [ "$CTRL" = "COULD-NOT-ASK" ] || [ -z "${CTRL:-}" ]; then
+  cnr "the page could not be asked for the download control, so the download was not driven and the offline claim was not tested"
 else
-  X=$(printf '%s' "$CTRL" | python3 -c 'import json,sys;print(json.load(sys.stdin)["x"])' 2>/dev/null)
-  Y=$(printf '%s' "$CTRL" | python3 -c 'import json,sys;print(json.load(sys.stdin)["y"])' 2>/dev/null)
-  if [ -z "${X:-}" ] || [ -z "${Y:-}" ]; then
-    cnr "the download control's own rect could not be read from the page ($CTRL)"
+  DEVW=$("$ADB" shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x[0-9]*.*/\1/p')
+  read -r FOUND GOK DX DY GNOTE < <(python3 - "$OUT/download-control.json" "${DEVW:-0}" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding='utf-8'))
+except Exception as e:
+    print("0 0 0 0 the page's answer could not be read: %s" % e)
+    raise SystemExit
+devw = int(sys.argv[2] or 0)
+if not d.get("found"):
+    print("0 0 0 0 %s" % (d.get("why") or "the page named no control"))
+    raise SystemExit
+at = d.get("at") or {}
+g = d.get("guard") or {}
+dpr = float(d.get("dpr") or 1) or 1.0
+iw = int(d.get("innerWidth") or 0)
+# The ratio between the page's viewport and the device's screen is a measurement; dpr is a claim.
+# When the two disagree the measurement is used, and the disagreement is printed - a tap computed from
+# a scale nobody checked is how this row got its coordinate wrong in the first place.
+scale = (float(devw) / iw) if (devw and iw) else dpr
+note = "css=%s,%s scale=%.4f (device %spx / viewport %scss, dpr %.3f)" % (
+    at.get("x"), at.get("y"), scale, devw or "?", iw or "?", dpr)
+if devw and iw and abs(iw * dpr - devw) > 2:
+    note += " - dpr and the screen disagree about where a CSS pixel is; the measured ratio is used"
+print("1 %d %d %d %s" % (1 if g.get("ok") else 0,
+                         round(float(at.get("x") or 0) * scale),
+                         round(float(at.get("y") or 0) * scale), note))
+PY
+)
+  echo "  where the press would land: ${GNOTE:-the page said nothing}"
+  if [ "${FOUND:-0}" != "1" ]; then
+    cnr "the page has no download control for this surah, so the download was not driven and the offline claim was not tested"
+  elif [ "${GOK:-0}" != "1" ]; then
+    cnr "the press was not sent: the point it would use is not the download control ($(printf '%s' "$CTRL" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: print("the page did not answer"); raise SystemExit
+g=d.get("guard") or {}
+print("%s; at that point: %s.%s \"%s\"" % (g.get("why"), g.get("tag"), g.get("cls"), g.get("text")))' 2>/dev/null)), so this is the harness coordinate and not the app"
   else
+    X=$DX; Y=$DY
     # What the screen looked like before the press, so "nothing happened" can be told apart from
     # "the download happened and the player is broken". A byte-identical frame before and after is
     # not a playback reading; it is a press that did nothing, and it has to say so.
@@ -160,39 +207,30 @@ else
     # control by class, which is how the verse-continuity row finds it. If none of that exists the row
     # fails loudly and says the app has no play control, which is a product finding and not a reading
     # about the store.
-    PLAY=$(probe "(function(){
-      var all=[].slice.call(document.querySelectorAll('button,a,[role=button],[data-action],[class*=play],[class*=listen],svg,[aria-label]'));
-      var words=/استمع|تشغيل|play|listen/i;
-      var hit=all.filter(function(e){
-        var t=(e.textContent||'')+' '+(e.getAttribute&&e.getAttribute('aria-label')||'')+' '+(e.getAttribute&&e.getAttribute('title')||'')+' '+(e.getAttribute&&e.getAttribute('data-action')||'')+' '+(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className||'');
-        return words.test(t)&&e.getBoundingClientRect().width>0;
-      })[0];
-      if(!hit){
-        /* What the screen does contain, so the failure is evidence rather than a claim: the count of
-           verse rows, the count of buttons, and the first few labels on them. A row shape that changed
-           (no .ayah) and a row that is there with no control in it are different findings, and only the
-           second is about the app. */
-        var rows=document.querySelectorAll('.ayah').length;
-        var btns=[].slice.call(document.querySelectorAll('button')).filter(function(e){return e.getBoundingClientRect().width>0;});
-        return JSON.stringify({none:true, ayahRows:rows, buttons:btns.length,
-          labels:btns.slice(0,6).map(function(e){return ((e.textContent||'')+'').trim().slice(0,20);})});
-      }
-      var r=hit.getBoundingClientRect();
-      hit.click();
-      return JSON.stringify({x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), tag:hit.tagName, label:((hit.getAttribute('aria-label')||hit.textContent||'')+'').trim().slice(0,40)});
-    })()") || PLAY="COULD-NOT-ASK"
+    # The control the packaged app actually renders, asked of the page by its own markup. This used to be
+    # an inline search for a button whose label said play, and on 2026-12-13 it answered "none" about a
+    # screen that plays perfectly well: the reading screen draws li.q-ayah rows with no button inside
+    # them, the row is the control, and it carries is-playing while it plays. page-probe now tries that
+    # shape first, then a story row's button.js-play, then a named control; it refuses to press a point
+    # that is not the control (COULD-NOT-RUN, not a finding about the app) and reads is-playing back off
+    # the same element afterwards, so "pressed and playing" is one answer from one element.
+    PLAY=$(pageprobe play) || PLAY="COULD-NOT-ASK"
     note "play control: $PLAY"
     case "$PLAY" in
-      *'"none":true'*)
+      *'"none": true'*|*'"none":true'*)
         INV=$(printf '%s' "$PLAY" | python3 -c 'import json,sys
 try: d=json.load(sys.stdin)
 except Exception: print("inventory unreadable"); raise SystemExit
-print("verse rows (.ayah): %s, visible buttons: %s, labels: %s" % (d.get("ayahRows"), d.get("buttons"), ", ".join(d.get("labels") or []) or "none"))' 2>/dev/null)
+print("verse rows (.ayah): %s, q-ayah rows (.q-ayah): %s, visible buttons: %s, labels: %s" % (d.get("ayahRows"), d.get("qAyahRows"), d.get("buttons"), ", ".join(d.get("labels") or []) or "none"))' 2>/dev/null)
         note "what the screen has instead: ${INV:-inventory unreadable}"
         fail "the packaged app renders no play control on this surah, so playback was never driven - that is a finding about the app, not about the download (${INV:-no inventory})"
         PLAYED=no-play-control; SKIP=1 ;;
-      none) fail "the packaged app renders no play control on this surah, so playback was never driven - that is a finding about the app, not about the download"; PLAYED=no-play-control; SKIP=1 ;;
-      COULD-NOT-ASK) cnr "the page could not be asked for a play control, so whether it has one was not measured" ;;
+      *'"pressed": false'*|*'"pressed":false'*)
+        cnr "the play press was not sent: the point it would use is not the play control ($(printf '%s' "$PLAY" | cut -c1-220)), so playback was not driven and this is the harness, not the app"
+        PLAYED=press-not-sent; SKIP=1 ;;
+      *'"clicked": true'*|*'"clicked":true'*)
+        note "the page pressed its own play control; the reading below is the player's own clock" ;;
+      *) cnr "the page could not be asked for a play control, so whether it has one was not measured" ;;
     esac
     sleep 8
     if [ "${SKIP:-0}" = 1 ]; then
