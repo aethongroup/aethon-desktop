@@ -1336,12 +1336,31 @@ function describe(product, os, env, origin, refresh, memo, light) {
        one the document is behind, and an update check answered from it tells a person they are current
        when they are not - so that answer comes from the walk, which reads the tags themselves. */
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
-      if (newest && newest !== row.tag) {
-        if (documentIsBehind(newest, row.tag, prefixes)) {
-          return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind", row.tag);
-        }
-      }
-      return jsonOut(row, 200);
+      var behind = !!(newest && newest !== row.tag && documentIsBehind(newest, row.tag, prefixes));
+      if (!behind) return jsonOut(row, 200);
+      /* The document is behind the release list. This route answers the document anyway, and names the
+         newer tag as OBSERVED rather than serving it.
+
+         It used to walk the release list and answer the newer tag, on the argument that an update check
+         must never tell someone they are current when they are not. That argument is right about the
+         danger and wrong about the cure: an updater told about a tag the feed does not serve yet is being
+         pointed at a build whose download link does not exist, or at one the door will refuse. Measured
+         2026-12-13: the document said 5.87.1 for four CORTEX rows for ten minutes after 5.87.2 published,
+         and /version answered 5.87.2 while /latest - which reads the document - answered 5.87.1. Two
+         endpoints, two answers, and the router's own readback refused the deploy for it.
+
+         So there is one surface of truth: the row the feed serves. The lag is a fact ON the answer
+         (document_behind, observed_tag, observed_version) instead of a disagreement between endpoints, and
+         the generator's disagreement machinery is what closes it - the next generation serves the newer
+         row and this field disappears. */
+      var observedPrefix = prefixes.filter(function (pre) { return familyMatch(newest, pre); })[0] || prefixes[0];
+      var out = Object.assign({}, row, {
+        document_behind: true,
+        observed_tag: newest,
+        observed_version: versionOf({ tag: newest }, observedPrefix) || null,
+        observed_note: "the release list carries " + newest + ", which this feed does not serve yet. An updater is only told about builds it can download, so this answer is the row the feed serves; the newer tag is named as observed, not served."
+      });
+      return jsonOut(out, 200);
     });
   });
 }

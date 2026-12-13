@@ -115,10 +115,19 @@ const rebuild = await ask('/version/cortex/mac');
 ok(rebuild.json && rebuild.json.source === 'document', 'a rebuild tag of the same version is not "behind" (got ' + (rebuild.json && rebuild.json.source) + ')');
 ok(rebuild.json && rebuild.json.version === '5.87.1', 'and the document still answers (got ' + (rebuild.json && rebuild.json.version) + ')');
 
+/* A document behind a published tag. Since 2026-12-13 the answer is still the document's row: an updater
+   is only ever told about a build it can download, so the newer tag is named as OBSERVED and the lag is a
+   field on the answer rather than a walk to a tag the feed does not serve. This is the CORTEX case that
+   refused a router deploy: /version answered 5.87.2 from the release list while /latest, reading the same
+   document, answered 5.87.1. */
 TAGS = ['cortex-desktop-v5.87.1-r35', 'cortex-desktop-v5.87.2', 'stash-android-v1.0.13'];
 const behind = await ask('/version/cortex/mac');
-ok(behind.json && behind.json.version === '5.87.2', 'a document behind a published tag is not the answer (got ' + (behind.json && behind.json.version) + ')');
-ok(behind.json && behind.json.source === 'document_behind', 'and the answer says why it came from the walk (got ' + (behind.json && behind.json.source) + ')');
+ok(behind.json && behind.json.version === '5.87.1', 'a document behind a published tag still answers the document row (got ' + (behind.json && behind.json.version) + ')');
+ok(behind.json && behind.json.source === 'document', 'and it is the document that answered (got ' + (behind.json && behind.json.source) + ')');
+ok(behind.json && behind.json.document_behind === true, 'and the answer says the document is behind (got ' + (behind.json && behind.json.document_behind) + ')');
+ok(behind.json && behind.json.observed_tag === 'cortex-desktop-v5.87.2', 'and names the newer tag as observed, not served (got ' + (behind.json && behind.json.observed_tag) + ')');
+ok(behind.json && behind.json.observed_version === '5.87.2', 'with the version it observed (got ' + (behind.json && behind.json.observed_version) + ')');
+ok(behind.json && /observed, not served/.test(String(behind.json.observed_note)), 'and a sentence saying what observed means', String(behind.json && behind.json.observed_note).slice(0, 90));
 TAGS = ['cortex-desktop-v5.87.1-r35', 'stash-android-v1.0.13'];
 
 // 6. The document being down is not a dead route: the walk answers as it always did.
