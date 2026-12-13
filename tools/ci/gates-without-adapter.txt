@@ -87,7 +87,6 @@ retired-eon-android-1125-gate.yml
 retired-eon-android-124-gate.yml
 sentrix-227.yml
 sentrix-228.yml
-sentrix-android-223-gate.yml
 sentrix-android-224-gate.yml
 sentrix-android-225-gate.yml
 sentrix-android-226-gate.yml
