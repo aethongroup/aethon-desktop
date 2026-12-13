@@ -101,6 +101,10 @@ jobs:
             exit 3
           fi
           cat ev/verdict.txt
+          # The reopen line, printed whether or not the version moved, because the sheet promises the person
+          # that the app comes back by itself and an unmeasured promise in product text is a claim nobody has
+          # checked. It does not decide the job: the update is proven by the version read out of the package.
+          grep -i '^reopen:' ev/verdict.txt || echo "reopen: NOT MEASURED - the emulator step wrote no reopen line"
           case "$(head -1 ev/verdict.txt)" in
             PASS*) echo "the update was proven, and the version read at the end is the one that was asked for" ;;
             COULD-NOT-RUN*)
