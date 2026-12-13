@@ -139,18 +139,32 @@ jobs:
           $info = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/info" -TimeoutSec 20
           "engine says: app=$($info.app) by=$($info.by) version=$($info.version) platform=$($info.platform)"
           if ($info.version -ne $env:FERRY_BUILD) { throw "FAIL: the engine reports $($info.version), built $env:FERRY_BUILD" }
+          # The capture used to sit inside a try/catch that printed "screenshot failed" and let the step
+          # pass, so "we could not see it" arrived as "it is fine" - the same defect the APK publish check
+          # was written to prevent, one layer down. A screen that cannot be captured is now exit 3, which
+          # says paint was not measured; it is never a green.
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $shot = "$PWD\shots\ferry-window.png"
+          $captured = $false
           try {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            New-Item -ItemType Directory -Force shots | Out-Null
-            $bmp.Save("$PWD\shots\ferry-window.png")
-            "screenshot: $((Get-Item shots\ferry-window.png).Length) bytes"
-          } catch { "screenshot failed: $_" }
+            $bmp.Save($shot)
+            $captured = $true
+            "screenshot: $((Get-Item $shot).Length) bytes"
+          } catch { Write-Host "COULD-NOT-RUN: the screen could not be captured, so what is on it was not measured: $_" }
           Stop-Process -Id $proc.Id -Force
-          "PASS: the app launched, stayed up, and its engine answered $($info.version) on port $port"
+          if (-not $captured) {
+            # Deliberately after the app is stopped, so a missing screenshot cannot leave a process behind.
+            # What this step proves without it is that the app launched and its engine answered; what it
+            # does not prove is that anything was drawn.
+            Write-Host "COULD-NOT-RUN: the app launched and its engine answered $($info.version) on port $port, but no frame of the window was captured, so paint was not measured"
+            exit 3
+          }
+          "PASS: the app launched, stayed up, its engine answered $($info.version) on port $port, and the screen was captured"
 
       - name: The /D form table - a space in the path, quoted and unquoted
         # pwsh, said on the step as well as in the job defaults: this body is PowerShell
