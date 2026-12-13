@@ -80,6 +80,20 @@ jobs:
           cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
           ls -l "$GITHUB_WORKSPACE/Nour.apk"
           sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+      - name: Install the APK this job is about to publish, and read its version back
+        # The build run installs this APK and runs the gate, and that is where the boundary numbers come
+        # from. This is a different statement: these bytes, the ones about to be uploaded, install. The
+        # publisher used to make neither, which is what the sweep's "publishes an APK with nothing behind
+        # it" was saying - two of the three it named were this job.
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/Nour.apk
+        with:
+          script: bash tools/release/nur-publish-install.sh
+          target: default
+          memory: '4096'
+
       - name: Publish the APK to its release
         shell: bash
         env:
@@ -98,6 +112,7 @@ jobs:
             echo ""
             echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
             echo "signing: $CERT"
+            echo "installed: this publish installed these bytes on an Android emulator and read $VERSION back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           } > "$NOTES"
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
