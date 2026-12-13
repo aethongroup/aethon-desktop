@@ -192,6 +192,12 @@
    "refusals": 14,
    "state": "cases"
   },
+  "tools/ci/lint-dispatch-permission.py": {
+   "cases": 6,
+   "kind": "suite",
+   "refusals": 5,
+   "state": "cases"
+  },
   "tools/ci/lint-empty-verdict.py": {
    "cases": 24,
    "kind": "suite",
