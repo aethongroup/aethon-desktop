@@ -405,7 +405,7 @@ jobs:
         run: |
           set -e
           sudo apt-get update -qq || true
-          sudo apt-get install -y -qq xvfb xdotool dbus-x11 || true
+          sudo apt-get install -y -qq xvfb xdotool dbus-x11 imagemagick || true
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
             || python3 -m pip install --quiet pillow
           bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test

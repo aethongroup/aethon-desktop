@@ -166,7 +166,17 @@ if [ "$INSTALLED" = yes ]; then
     fi
     # The title the app actually sets is the product name - main.js: title: PRODUCT - not "FERRY by DATUM",
     # which is what this searched for and could never have matched.
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name '^FERRY$' 2>/dev/null | head -1)" ]; then WINDOW=yes; fi
+    WINID=$(xdotool search --name '^FERRY$' 2>/dev/null | head -1)
+    if [ -n "$WINID" ]; then
+      WINDOW=yes
+      # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
+      # inside app.asar, which is read-only once packaged, so waiting for the app to hand over a file waits
+      # forever on Linux. The window is the evidence either way, and this is the same window the title test
+      # just found.
+      if [ ! -s "$SHOT" ] && command -v import >/dev/null 2>&1; then
+        import -window "$WINID" "$SHOT" 2>/dev/null || true
+      fi
+    fi
     if [ -s "$SHOT" ]; then FRAME=yes; fi
     if [ "$FRAME" = yes ] && [ "$INFO" = yes ] && [ "$WINDOW" = yes ]; then break; fi
     kill -0 "$APPJOB" 2>/dev/null || break
