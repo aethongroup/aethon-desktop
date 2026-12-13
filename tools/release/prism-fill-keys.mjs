@@ -39,7 +39,12 @@ const VERIFY = args.includes('--verify');
    production when someone runs it to see what it does, and the blast radius here is a fill against the
    real service. The caller says which host it means; the error names the variable and the host it is
    usually pointed at, so saying it is one line rather than a guess. */
-const TRANSLATE_URL = process.env.PRISM_TRANSLATE_URL;
+const TRANSLATE_URL_RAW = process.env.PRISM_TRANSLATE_URL;
+/* A base host and a full endpoint are different things, and this file and i18n-backtranslate.mjs used to read the
+   same variable name expecting different shapes. Both now accept either: the path is normalised once, here and
+   there, so a caller who names the host and a caller who names the endpoint both work and neither has to know
+   which tool is reading. */
+const TRANSLATE_URL = TRANSLATE_URL_RAW ? String(TRANSLATE_URL_RAW).replace(/\/translate\/?$/, '').replace(/\/+$/, '') : TRANSLATE_URL_RAW;
 if (!TRANSLATE_URL) {
   console.error('FAIL: PRISM_TRANSLATE_URL is required and is the worker this fill asks. Say which host you mean:');
   console.error('  PRISM_TRANSLATE_URL=https://datum-tr.aethongroup.workers.dev node tools/release/prism-fill-keys.mjs --key "..."');
@@ -199,16 +204,34 @@ console.log(`${bases.length} target language(s) for ${codes.length} locale(s); a
    clean while having put English where translations belong. The route has to prove itself on one language first.
    --preflight-only runs this and stops, so the guard can be shown working without a write in the way. */
 if (WRITE || PREFLIGHT_ONLY) {
-  const probeBase = bases[0];
-  const probe = await ask('en', probeBase, KEY);
-  stopOnCap();
-  if (!probe || !probe.out) {
-    console.error(`PREFLIGHT FAILED: the route would not answer for ${probeBase} - ${(probe && probe.why) || 'no reply'}`);
+  /* Probe until one language answers, not just the first one in the list.
+   *
+   * The guard exists to prove the route is alive before any write, so that a spent allocation cannot write the
+   * English string into 96 packs and call it a declared fallback. It used to probe bases[0] and abort if that
+   * one was refused - and the route refuses whole languages (untranslated_fragment, model_error), so on a tree
+   * that is 73 locales done the first *pending* language is very often one of the 23 it refuses, and a fill that
+   * had already succeeded could not be recorded. A guard that blocks completion is not protecting anything.
+   *
+   * So: try up to PROBE_TRIES pending languages. One answer is enough to prove the route. It aborts only when
+   * every language it tried was refused, and it says which and why, because that is the difference between a
+   * dead route and a route with nothing to say about these strings. */
+  const PROBE_TRIES = Math.min(5, bases.length);
+  const refused = [];
+  let probe = null, probeBase = null;
+  for (let i = 0; i < PROBE_TRIES; i++) {
+    const b = bases[i];
+    const r = await ask('en', b, KEY);
+    stopOnCap();
+    if (r && r.out) { probe = r; probeBase = b; break; }
+    refused.push(`${b}:${(r && r.why) || 'no reply'}`);
+  }
+  if (!probe) {
+    console.error(`PREFLIGHT FAILED: the route answered nothing for the first ${PROBE_TRIES} language(s) - ${refused.join(' ')}`);
     console.error('Nothing was written. English in every pack, labelled a declared fallback, is a run that');
     console.error('finishes looking clean; the fill waits for one real answer.');
     process.exit(2);
   }
-  console.log(`preflight ok: ${probeBase} -> ${probe.out}`);
+  console.log(`preflight ok: ${probeBase} -> ${probe.out}${refused.length ? ' (skipped ' + refused.join(' ') + ')' : ''}`);
   if (PREFLIGHT_ONLY) process.exit(0);
 }
 const byTarget = await askMany('en', bases, KEY);

@@ -19,6 +19,26 @@
  * the object pack so both sides agree. Read every slot it reports before you type --write.
  *   node tools/release/lucid-pack-align.mjs --fault     # plant a fault and prove the check fails
  */
+/* ONE ENGLISH VALUE APPEARS TWICE, AND THE ARRAY IS STILL CORRECT. DO NOT TIDY IT.
+ *
+ * LUCID_SRC holds 251 entries but only 250 distinct values: "Removed" sits at slot 131 (a settings status -
+ * a key or a code was removed, between "Saved" and "Restored") and again at slot 191 (the file-comparison
+ * diff marker, between "Added" and the voice-call line). One English word doing two jobs.
+ *
+ * It is not a defect. Every pack is 251 slots and every slot carries its own string's translation; measured
+ * on 2026-12-13 across all 96 packs, slots 131 and 191 carry the identical translation, so no language
+ * renders another string's words. What the duplicate does cost is reachability: lucid-union.js resolves a
+ * label with s.indexOf(en), which can only ever find 131, so slot 191 can never be reached by name. That is
+ * harmless while the two read the same, and it becomes a silent wrong string the day a translator needs
+ * different words for a status and for a diff marker.
+ *
+ * So do NOT delete one of the two. Deleting shifts every slot after 131 - 59 of them - in all 96 packs, this
+ * tool will refuse, and the tempting repair is --write, which rebuilds the packs from the shorter list and
+ * silently moves 59 translations in 98 languages in order to tidy an array. If the two ever need different
+ * words, give the second one its own English value ("Removed line" for the diff marker) and let the packs
+ * follow it.
+ */
+
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';

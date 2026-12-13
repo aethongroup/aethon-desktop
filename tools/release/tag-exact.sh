@@ -45,6 +45,38 @@ create_tag() {
   return 0
 }
 
+# A tag that exists on the remote but was never fetched looks exactly like a tag that does not exist,
+# and the create call then fails with a 422 that this script used to report as "the token this step was
+# given". That message sent a reader to check a credential for what was a version collision - the
+# instrument's confusion described as the world's state. So the remote is asked before anything is
+# created, and a collision is reported as a collision.
+remote_tag_sha() {  # prints the commit the tag names on the remote, or "none"
+  local tag="$1" out="" peel=""
+  if [ -n "$REPO" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-}" ]; then
+    out=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null) || out=""
+    if [ -n "$out" ]; then
+      # an annotated tag's ref points at the tag object; the commit is what the caller compares
+      local t
+      t=$(gh api "repos/$REPO/git/tags/$out" --jq '.object.sha' 2>/dev/null) || t=""
+      [ -n "$t" ] && out="$t"
+      printf '%s' "$out"; return 0
+    fi
+  fi
+  peel=$(git ls-remote --tags origin "refs/tags/$tag^{}" 2>/dev/null | awk '{print $1}' | head -1)
+  out=$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null | awk '{print $1}' | head -1)
+  if [ -n "$peel" ]; then printf '%s' "$peel"; return 0; fi
+  if [ -n "$out" ]; then printf '%s' "$out"; return 0; fi
+  printf 'none'
+}
+
+release_state() {  # a human sentence about the release on that tag, or empty when there is none
+  local tag="$1" s=""
+  if [ -n "$REPO" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-}" ]; then
+    s=$(gh api "repos/$REPO/releases/tags/$tag" --jq '"published " + (.published_at // "never") + ", draft=" + (.draft|tostring)' 2>/dev/null) || s=""
+  fi
+  printf '%s' "$s"
+}
+
 judge() {
   local tag="$1" want="$2" create="$3" have
   if [ -z "$want" ] || [ "$want" = none ]; then
@@ -53,13 +85,32 @@ judge() {
   fi
   have=$(read_tag "$tag")
   if [ "$have" = none ]; then
+    # Not in this checkout is not the same as not in the repository.
+    remote=$(remote_tag_sha "$tag")
+    if [ "$remote" != none ]; then
+      echo "note: $tag exists on the remote; this checkout had not fetched it"
+      have="$remote"
+    fi
+  fi
+  if [ "$have" = none ]; then
     if [ "$create" = yes ]; then
       git fetch -q --tags origin 2>/dev/null || true
-      if ! create_tag "$tag" "$want"; then
-        echo "COULD NOT LOOK: tag $tag could not be created at $want with the token this step was given"
-        return 3
+      if ! create_err=$(create_tag "$tag" "$want" 2>&1); then
+        # Ask again before reporting: a create that lost a race with another run is a collision too.
+        again=$(remote_tag_sha "$tag")
+        if [ "$again" != none ]; then
+          have="$again"
+          echo "note: $tag was created by something else while this step ran"
+        else
+          echo "COULD NOT LOOK: creating tag $tag at $want failed, and the remote does not carry it."
+          echo "      the create call said: ${create_err:-no output}"
+          echo "      This is a credential or permission question, not a version collision."
+          return 3
+        fi
       fi
-      have=$(read_tag "$tag")
+      # Created at $want, so that is what it names. Re-reading the local ref would say none: the API
+      # made it on the remote, and this checkout has not fetched it.
+      have="$want"
       echo "created tag $tag at $want (a draft release does not make the ref; this does)"
     else
       echo "FAIL: tag $tag does not exist, so nothing proves which commit this release carries"
@@ -67,9 +118,13 @@ judge() {
     fi
   fi
   if [ "$have" != "$want" ]; then
-    echo "FAIL: tag $tag names $have and the artifact was built from $want."
-    echo "      A tag is not moved onto a later commit to make a release pass: cut the version again"
-    echo "      from the commit that was built, or delete the release that cannot be proved."
+    echo "FAIL: tag $tag already exists and names $have; this artifact was built from $want."
+    rel=$(release_state "$tag")
+    [ -n "$rel" ] && echo "      the release on that tag is $rel"
+    echo "      A tag is not moved onto a later commit, and the bytes under a version people may have"
+    echo "      downloaded are not replaced: two different builds under one version number is the"
+    echo "      hazard this refuses. Nothing was uploaded."
+    echo "      Fix: cut a new version from $want - that is a version decision."
     return 1
   fi
   echo "PASS: tag $tag names $have, the commit the artifact was built from"
@@ -107,6 +162,35 @@ if [ "${SELFTEST:-no}" = yes ]; then
 
   out=$(run "$A" tag3 "" yes); rc=$?
   [ $rc -eq 3 ] && echo "ok    an unknown built commit is COULD-NOT-RUN, not a pass" || { echo "FAIL  an unknown built commit is COULD-NOT-RUN -> $rc $out"; failed=$((failed+1)); }
+
+  # The defect of 13 December: the tag exists on the remote at another commit, this checkout never
+  # fetched it, and the create call failed - so the script blamed "the token this step was given" and
+  # sent a reader to check a credential for what was a version collision. The case is the tag that is
+  # in the repository and not in the checkout.
+  ( cd "$A" && git tag tag5 "$one" && git push -q origin tag5 && git tag -d tag5 >/dev/null )
+  out=$(run "$A" tag5 "$two" yes); rc=$?
+  # What the case asserts, in full: the verdict is a refusal, the message says the tag already exists,
+  # it names BOTH commits - the one the tag carries and the one this artifact was built from - and it
+  # says nothing about the token. The last part is the defect itself: the old message sent a reader to
+  # check a credential for what was a version collision.
+  # The verdict line itself, not the whole output: the fix sentence below it names the built commit too,
+  # so a looser check would pass a message that names only one commit. This is the sentence a reader acts
+  # on, so this is the sentence the case holds to account.
+  first=$(printf '%s' "$out" | grep -m1 '^FAIL: tag ')
+  says_collision=no
+  if [ $rc -eq 1 ] \
+     && printf '%s' "$first" | grep -q "already exists and names" \
+     && printf '%s' "$first" | grep -q "$one" \
+     && printf '%s' "$first" | grep -q "$two" \
+     && ! printf '%s' "$out" | grep -qi "token"; then
+    says_collision=yes
+  fi
+  if [ "$says_collision" = yes ]; then
+    echo "ok    selftest: a tag on the remote at another commit is a collision that names both commits"
+  else
+    echo "FAIL  selftest: a tag on the remote at another commit is a collision naming both commits -> $rc $out"
+    failed=$((failed+1))
+  fi
 
   out=$( ( cd "$B" && judge tag4 0123456789012345678901234567890123456789 no ) ); rc=$?
   [ $rc -eq 1 ] && echo "ok    a tag pointing somewhere unreadable refuses" || { echo "FAIL  a tag pointing somewhere unreadable refuses -> $rc $out"; failed=$((failed+1)); }

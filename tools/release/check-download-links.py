@@ -1,84 +1,60 @@
 #!/usr/bin/env python3
-"""Every download link on the page and in the rules is ours.
+"""Every download link on the page and in the rules is a release asset, and it is the right one.
 
-Two shapes of link, two different answers, and this is the file that tells them apart:
+The contract changed on 2026-12-13, and this file is where it is enforced.
 
-  * A link a person is handed - the page's own download anchors, and the /dl/<product>/<os>
-    rules - must go through our Worker's /gh/ route. Those are the bytes a browser saves.
-  * A /latest/<product>/<os> rule names the GitHub release asset directly. That is not a
-    loosening: the Worker's own /latest route already answers with a 302 to that same asset, so
-    a static rule naming GitHub agrees with the Worker instead of disagreeing with it.
+Until then a link a person was handed - the page's anchors and the /dl/<product>/<os> rules - had to
+go through our Worker's /gh/ route, and this check proved each github.com rule against what the
+Worker's own /latest or /version route answered. That made the Worker the only road to every file:
+at 12:18Z the account's Workers allowance ran out, workers.dev answered 1027 on every path, and every
+download on the site died while the files themselves were untouched. A download must not depend on a
+metered third party, so:
 
-The second is allowed only where it is proved. For every /latest rule that names github.com this
-asks the Worker what its own /latest route answers right now and compares the two, so a static
-rule that drifts from the Worker still fails. The proof is printed, rule by rule, so a green run
-says which rules were allowed and what each was checked against.
+  * a public repository's row is linked as its release asset,
+    https://github.com/<repo>/releases/download/<tag>/<file>, on the page and in every rule;
+  * the /gh/ door stays only for a row whose repository is not public, where a direct URL answers 404
+    to anyone without a token.
 
-Written 2026-12-11 after the publisher had refused seven runs in a row: the generator had been
-changed to name GitHub in the /latest rules (69c5bb1a) while this check still forbade any
-github.com link, so every publish died at the gate and no installed app could be offered an
-update for five hours. The gate was the stale half, not the generator.
+This check reads the generation's own feed and requires each link to be the asset that feed names for
+that product and platform - the same bytes a person gets, not merely a URL that looks like one. It
+asks the Worker nothing, because nothing it checks depends on the Worker.
 
 Usage: check-download-links.py <downloads-dir>
 """
 import json
+import os
 import re
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 
-WORKER = 'https://aethon-dl.aethongroup.workers.dev'
-GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(download|latest/download)/')
+GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|latest/download)/[^"\s]*')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
+ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
+UPDATE_RULE = re.compile(r'^/(?:version|sha256)/([^/]+)/([^/]+)$')
+# A rule whose target is the router host itself rather than the /gh door - the /artifacts splat today.
+ROUTER_RULE = re.compile(r'^https://[a-z0-9.-]*(?:workers\.dev|pages\.dev)/')
+PAGE_ANCHOR = re.compile(r'href="(https://github\.com/[^"]*releases/download/[^"]*)"')
 
-# The feed names the mac builds by architecture and the Worker names them by family: /dl/<p>/mac-arm64
-# is /version/<p>/mac and /dl/<p>/mac-x64 is /version/<p>/mac-intel. Asking the Worker for "mac-arm64"
-# answered 404, and this check read that 404 as "the Worker does not agree" - 22 rules refused for a
-# naming difference rather than a drift. The alias lives here because this is the file that has to
-# speak both names.
-# Empty on purpose: the Worker answers the feed's own platform names (mac-arm64, mac-x64) since
-# 2026-12-11, so this check asks for exactly what the rule names. An entry here would translate a name
-# the Worker 404s and let a broken mac link pass.
-OS_ALIAS = {}
-# The platform names the Worker answers. A name outside this set is not a disagreement to be read as
-# "the Worker says no" - it is this check not knowing the name, and it says so, because an alias table
-# that silently absorbs whatever it is given is how the next product's mac build gets called broken.
-KNOWN_OS = {'windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'mac-arm64', 'mac-x64', 'android', 'web'}
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+# Two names for one row, both of them true and neither of them a drift:
+#   * SENTRIX is IDENT's former name, and its /dl and /latest rules still answer under it;
+#   * the feed names the mac builds by family (mac, mac-intel) and the rules name them by architecture
+#     (mac-arm64, mac-x64).
+# An exact key always wins, so a product or platform that appears in the feed under its own name is
+# matched under that name first and these are only consulted when nothing else answers.
+PRODUCT_ALIAS = {'sentrix': 'ident'}
+OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel'}
 
 
-OPENER = urllib.request.build_opener(NoRedirect)
-
-
-def ask(url, timeout=20):
-    """The Worker's own answer for a route: status and the address it points at."""
-    req = urllib.request.Request(url, headers={'user-agent': 'datum-download-link-gate'})
-    try:
-        r = OPENER.open(req, timeout=timeout)
-        return r.status, r.headers.get('location') or r.geturl()
-    except urllib.error.HTTPError as e:
-        return e.code, e.headers.get('location') or url
-    except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
-        return None, 'unreadable: %s' % e
-
-
-def ask_json(url, timeout=20):
-    """The Worker's own answer for a JSON route: the url field of the row, or why it could not be read."""
-    req = urllib.request.Request(url, headers={'user-agent': 'datum-download-link-gate'})
-    try:
-        r = OPENER.open(req, timeout=timeout)
-        body = json.loads(r.read().decode('utf8'))
-        return r.status, body.get('url') or ('no url in the row: %r' % (list(body)[:6],))
-    except urllib.error.HTTPError as e:
-        return e.code, 'http %s' % e.code
-    except Exception as e:  # noqa: BLE001 - a route that cannot be read is a failed proof
-        return None, 'unreadable: %s' % e
+def feed_row(rows, product, os_name):
+    """The feed row a rule names, through an alias if that is how it is named."""
+    products = [product] + ([PRODUCT_ALIAS[product]] if product in PRODUCT_ALIAS else [])
+    systems = [os_name] + ([OS_ALIAS[os_name]] if os_name in OS_ALIAS else [])
+    for p in products:
+        for o in systems:
+            if (p, o) in rows:
+                return (p, o), rows[(p, o)]
+    return None, None
 
 
 def shape(url):
@@ -87,15 +63,94 @@ def shape(url):
     return p.netloc.lower(), urllib.parse.unquote(p.path).rstrip('/')
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else 'downloads'
-    bad, allowed, ours = [], [], 0
+# A part is an opaque multi-gigabyte blob: nobody eyeballs it, so its identity is the only thing that can
+# be checked and this is where it is checked. Size and digest are declared in tools/release/iso-parts.mjs
+# and verified against the release at generation time; what this file adds is that the /dl rule a person's
+# click uses names the same URL the record does, and that the record carries a usable identity at all.
+HEX64 = re.compile(r'^[0-9a-f]{64}$')
+
+
+def part_problems(parts, rows):
+    """What is wrong with the parts map itself, independent of any rule."""
+    out = []
+    for path, part in sorted((parts or {}).items()):
+        if path.count('/') != 1:
+            out.append((path, '', 'a part key must be <product>/<part>, and this one is not'))
+            continue
+        product = path.split('/')[0]
+        if (product, '') in rows or any(k[0] == product for k in rows):
+            out.append((path, '', 'the product half of this part key is also a product in the feed, so a part '
+                                  'and a product have bled into each other - a part must never become a page card'))
+        url = (part or {}).get('url') or ''
+        size = (part or {}).get('size')
+        digest = ((part or {}).get('sha256') or '').lower()
+        if not url:
+            out.append((path, '', 'this part carries no url, so the rule that names it points at nothing'))
+        if not isinstance(size, int) or size <= 0:
+            out.append((path, '', 'this part carries no positive integer size, so a person has no way to tell a '
+                                  'complete download from a truncated one'))
+        if not HEX64.match(digest):
+            out.append((path, '', 'this part carries no 64-hex sha256, and a part nobody can eyeball is identified '
+                                  'by its digest or not at all'))
+    return out
+
+
+def load_feed(out):
+    """(product, platform) -> the url the feed names, the set of every url it names, the document, the parts."""
+    rows, urls = {}, {}
+    try:
+        d = json.load(open(out + '/versions.json', encoding='utf8'))
+    except Exception as e:  # noqa: BLE001 - a feed that cannot be read is a failed check, said plainly
+        print('FAIL: the generation carries no readable versions.json (%s), so no link can be checked '
+              'against what the feed names' % e)
+        return None, None, None
+    for product, pdata in (d.get('products') or {}).items():
+        for os_name, row in ((pdata or {}).get('platforms') or {}).items():
+            url = (row or {}).get('url') or ''
+            if not url:
+                continue
+            # The row's own url is the /gh door, which is what an installed app fetches and what the
+            # router's allowance can take away. The page and the rules name the asset behind that door,
+            # so the asset is derived from the door's own path - repo, tag and file, the same three
+            # things - and both shapes are accepted for the row they belong to.
+            m = re.match(r'^https://[^/]+/gh/([^/]+/[^/]+)/([^/]+)/(.+)$', url)
+            asset = ('https://github.com/%s/releases/download/%s/%s'
+                     % (m.group(1), urllib.parse.unquote(m.group(2)), m.group(3))) if m else url
+            rows[(product, os_name)] = (url, asset)
+            urls[shape(url)] = (product, os_name)
+            urls[shape(asset)] = (product, os_name)
+    parts = d.get('parts') or {}
+    for path, part in parts.items():
+        u = (part or {}).get('url') or ''
+        if u:
+            urls[shape(u)] = ('part', path)
+    return rows, urls, d, parts
+
+
+def main(out=None):
+    out = out or (sys.argv[1] if len(sys.argv) > 1 else 'downloads')
+    rows, urls, d, part_map = load_feed(out)
+    if rows is None:
+        return 1
+    bad, direct, doors = [], [], 0
+    for path, url, why in part_problems(part_map, rows):
+        bad.append((path, url, why))
+    router_rules = []
+    update_rules = []
 
     page = open(out + '/index.html', encoding='utf8').read()
-    page_hits = GITHUB_LINK.findall(page)
-    if page_hits:
-        for m in GITHUB_LINK.finditer(page):
-            bad.append(('index.html', m.group(0), 'a link a person is handed names github.com'))
+    anchors = PAGE_ANCHOR.findall(page)
+    if not anchors:
+        print('FAIL: the page carries no release-asset download anchor, so this check proved nothing '
+              'about the links a person clicks')
+        return 1
+    for url in anchors:
+        if shape(url) in urls:
+            direct.append(('index.html', url, urls[shape(url)]))
+        else:
+            bad.append(('index.html', url, 'the feed names no row with this asset - a person clicking it '
+                                            'would get a 404 or somebody else\'s file'))
+    doors += len(re.findall(r'https://[^"\s]*/gh/', page))
 
     for n, line in enumerate(open(out + '/_redirects', encoding='utf8'), 1):
         line = line.strip()
@@ -105,53 +160,199 @@ def main():
         if len(parts) < 3:
             bad.append(('_redirects:%d' % n, line, 'not a rule'))
             continue
-        src, dst, code = parts[0], parts[1], parts[2]
-        if GITHUB_LINK.match(dst):
-            # Two routes may name the release asset, and both are proved the same way: ask the Worker
-            # what it answers for that product and platform, and require the static rule to name the
-            # same asset. /latest answers with a 302 to the asset; /version answers a JSON row whose
-            # url field is the asset. A rule that drifts from the Worker fails either way.
-            m = LATEST_RULE.match(src)
-            wurl = None
-            if m:
-                wurl = '%s/latest/%s/%s' % (WORKER, m.group(1), m.group(2))
-                status, answer = ask(wurl)
-            else:
-                d = DL_RULE.match(src)
-                if not d:
-                    bad.append((src, dst, 'github.com target on a rule that is neither /latest/<product>/<os> nor /dl/<product>/<os>'))
-                    continue
-                os_name = OS_ALIAS.get(d.group(2), d.group(2))
-                wurl = '%s/version/%s/%s' % (WORKER, d.group(1), os_name)
-                status, answer = ask_json(wurl)
-            asked_os = wurl.rsplit('/', 1)[-1]
-            if asked_os not in KNOWN_OS:
-                bad.append((src, dst, "this check does not know the platform '%s', so it asked the Worker for a name it does not answer - add it to OS_ALIAS rather than reading the 404 as drift" % asked_os))
+        src, dst = parts[0], parts[1]
+        # An update check is a question the feed already answers: the tag and the digest. If the route
+        # that answers it names the Worker, every installed app's update check is a Function invocation
+        # and dies with the allowance - which is what happened to five Android updaters on 2026-12-13
+        # while the answer sat in versions.json. A row whose own url is a release asset is a public
+        # repository, and there is no reason for its route to go anywhere but its own document.
+        up = UPDATE_RULE.match(src)
+        if up:
+            key, named = feed_row(rows, up.group(1), up.group(2))
+            if ROUTER_RULE.match(dst):
+                if named and shape(named[0])[0].endswith('github.com'):
+                    bad.append((src, dst, 'this update route names the Worker while the feed row for %s/%s is a '
+                                           'public release asset, so an app checking for an update dies with the '
+                                           'Worker allowance' % (key[0], key[1])))
+                else:
+                    doors += 1
                 continue
-            if answer and shape(answer) == shape(dst):
-                allowed.append((src, dst, wurl, status))
+            if dst.startswith('/'):
+                update_rules.append(src)
+                continue
+            bad.append((src, dst, 'an update route that points neither at its own document nor at the Worker'))
+            continue
+        if GITHUB_LINK.match(dst):
+            m = LATEST_RULE.match(src) or DL_RULE.match(src)
+            if not m:
+                # A bare /dl/<product> is the product's rollup, and it names the asset too now. It
+                # carries no platform row, so there is nothing for the feed to disagree with.
+                if ROLLUP_RULE.match(src):
+                    direct.append((src, dst, ('rollup', src.rsplit('/', 1)[-1])))
+                    continue
+                bad.append((src, dst, 'an asset target on a rule that is neither /latest/<product>/<os> '
+                                       'nor /dl/<product>/<os>'))
+                continue
+            product, os_name = m.group(1), m.group(2)
+            part = (part_map or {}).get('%s/%s' % (product, os_name))
+            if part is not None:
+                if shape(part.get('url') or '') == shape(dst):
+                    direct.append((src, dst, ('part', '%s/%s' % (product, os_name))))
+                else:
+                    bad.append((src, dst, 'this rule names %s while the part record for %s/%s names %s - a person '
+                                           'would get a different file than the one the record identifies'
+                                % (dst, product, os_name, part.get('url'))))
+                continue
+            key, named = feed_row(rows, product, os_name)
+            if not named:
+                bad.append((src, dst, 'the feed carries no %s row for %s, so this rule points at an asset '
+                                       'nothing here names' % (os_name, product)))
+                continue
+            if shape(named[0]) == shape(dst):
+                direct.append((src, dst, key))
+            elif shape(named[1]) == shape(dst):
+                # The rule and the row are two projections of one measurement, and an app that follows
+                # the rule would get a different address than an app that reads the row. That is the
+                # drift this file exists to name, so it names both sides.
+                bad.append((src, dst, 'this rule names the release asset while the feed row for %s/%s names %s - '
+                                       'a client following the rule and a client reading the feed are sent to '
+                                       'different addresses' % (key[0], key[1], named[0])))
             else:
-                bad.append((src, dst, 'the Worker answered %s %s, which is not this asset' % (status, answer)))
+                bad.append((src, dst, 'the feed names %s for %s/%s, which is not this asset - a person '
+                                       'gets a different file than the one the page describes'
+                            % (named[1], product, os_name)))
             continue
         if '/gh/' in dst:
-            ours += 1
+            # A door target is legitimate only for a row whose own url is that door. Counting it as
+            # "ours" without asking the feed is how a rule that names the door while the feed names the
+            # asset stayed green.
+            m = LATEST_RULE.match(src) or DL_RULE.match(src)
+            if not m:
+                # A bare /dl/<product> is the product's rollup - one hop to the router's own /version,
+                # which answers with the release asset. It names no platform row, so there is nothing
+                # for the feed to disagree with.
+                doors += 1
+                continue
+            key, named = feed_row(rows, m.group(1), m.group(2))
+            if not named:
+                bad.append((src, dst, 'a /gh/ door on a rule the feed carries no row for'))
+            elif shape(named[0]) == shape(dst):
+                doors += 1
+            else:
+                bad.append((src, dst, 'this rule names our /gh door while the feed row for %s/%s names %s - '
+                                       'the router is in the path of a download the feed says does not need it'
+                            % (key[0], key[1], named[0])))
             continue
-        if 'http' in dst and not dst.startswith('/'):
-            bad.append((src, dst, 'a redirect target that is neither our /gh/ route nor an allowed /latest asset'))
+        if dst.startswith('/'):
+            continue
+        if ROUTER_RULE.match(dst):
+            # A route that hands the whole path to the router - /artifacts/* today - is not a product
+            # download row, so the feed has nothing to say about it. It is counted and printed rather
+            # than refused, because it is another lane's route and this gate grades the download rows;
+            # but it is also a route that dies with the router, and printing it is how that stays visible.
+            router_rules.append((src, dst))
+            continue
+        bad.append((src, dst, 'a redirect target that is neither a release asset nor our /gh/ door'))
 
-    for src, dst, wurl, status in allowed:
-        print('allowed  %s -> %s   (the Worker answers %s %s with that address)' % (src, dst, wurl, status))
-    print('%d /dl rule(s) through our /gh/ route, %d /latest rule(s) allowed because the Worker agrees with them'
-          % (ours, len(allowed)))
+    # The aggregate document is the table; each product's own document is what /version/<product>
+    # answers. A product the table carries and the tree has no document for is a route that answers
+    # 404 for a build the page offers, and it is named here by the product, not counted.
+    versions_rule = any(l.split()[:1] == ['/versions'] for l in open(out + '/_redirects', encoding='utf8'))
+    if not versions_rule:
+        bad.append(('/versions', '-', 'no rule answers /versions, so the aggregate document has no address '
+                                       'on this host'))
+    for product in sorted(d.get('products') or {}):
+        if not any((row or {}).get('url') for row in (((d['products'][product] or {}).get('platforms')) or {}).values()):
+            continue
+        if not os.path.exists('%s/version/%s.json' % (out, product)):
+            bad.append(('/version/%s' % product, '-', 'the feed carries %s but this tree has no '
+                                                      'version/%s.json, so /version/%s answers 404 for a '
+                                                      'product the table lists' % (product, product, product)))
+
+    print('%d update route(s) answer from this host and its own documents, no Function in the path' % len(update_rules))
+    if router_rules:
+        print('%d rule(s) hand their path to the router and are not download rows (they die with the router): %s'
+              % (len(router_rules), ', '.join(r[0] for r in router_rules[:5])))
+    print('%d link(s) name the release asset the feed names for their product and platform '
+          '(%d on the page, %d in the rules); %d go through our /gh/ door for a repository that is not public'
+          % (len(direct), len(anchors), len(direct) - len(anchors), doors))
+    for where, dst, key in direct[:3]:
+        print('  direct   %s -> %s   (%s/%s)' % (where, dst, key[0], key[1]))
 
     if bad:
-        print('FAIL: %d link(s) are not ours and are not proved against the Worker' % len(bad))
+        print('FAIL: %d link(s) are not the asset the feed names' % len(bad))
         for where, what, why in bad[:20]:
             print('  %s  %s  -- %s' % (where, what, why))
         return 1
-    print('every download link is either ours or a /latest rule the Worker agrees with')
+    print('every download link is the release asset the feed names for that product and platform')
     return 0
 
 
+def self_test():
+    """Each refusal, fired. A part is an opaque blob, so a check on it that has never been seen failing is
+    the shape this whole file exists to prevent: it reads as verified and verifies nothing."""
+    import contextlib
+    import io
+    import tempfile
+
+    asset = 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-desktop-v1.0.0/EON-Setup.exe'
+    part_url = 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001'
+    good_part = {'repo': 'aethongroup/orion-os', 'tag': 'orion-v0.9.0-b158', 'file': 'orion-os-0.9-amd64.iso.7z.001',
+                 'url': part_url, 'size': 1408237568, 'sha256': 'a56e121cc6468a7aca2e84ac33fd7cc298f227d027b0ed74c13f5aff7f12189f'}
+    failures = 0
+
+    def tree(part=None, part_rule=part_url, drop_part=False):
+        d = tempfile.mkdtemp()
+        feed = {'generated': 'x', 'products': {'eon': {'platforms': {'windows': {'url': asset}}}}, 'parts': {}}
+        if not drop_part:
+            feed['parts']['orion-iso/part-1'] = dict(part or good_part)
+        open(d + '/versions.json', 'w').write(json.dumps(feed))
+        open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/eon/windows %s 302\n/dl/orion-iso/part-1 %s 302\n'
+                                            % (asset, part_rule))
+        open(d + '/index.html', 'w').write('<a href="%s">EON</a>' % asset)
+        # The tree also has to answer the two document shapes this file expects of any generation: the
+        # aggregate /versions rule and one /version document per product in the feed. Without them the
+        # clean case fails for a reason that has nothing to do with parts.
+        import os
+        os.makedirs(d + '/version', exist_ok=True)
+        open(d + '/version/eon.json', 'w').write('{"product":"eon"}')
+        return d
+
+    def run(d):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(d)
+        return rc, buf.getvalue()
+
+    def case(name, d, expect_rc, expect_text):
+        nonlocal failures
+        rc, text = run(d)
+        if rc == expect_rc and expect_text in text:
+            print('  ok ' + name)
+        else:
+            print('  FAIL ' + name + ' (rc=%s, wanted %s, and %r in the output)' % (rc, expect_rc, expect_text))
+            failures += 1
+
+    case('a part whose rule names the record url passes', tree(), 0, 'every download link is the release asset')
+    bad_size = dict(good_part); bad_size['size'] = 0
+    case('a part with no usable size is refused', tree(part=bad_size), 1, 'no positive integer size')
+    bad_sha = dict(good_part); bad_sha['sha256'] = 'not-a-digest'
+    case('a part with no usable sha256 is refused', tree(part=bad_sha), 1, 'no 64-hex sha256')
+    case('a /dl rule naming a part the record does not carry is refused', tree(drop_part=True), 1,
+         'the feed carries no part-1 row for orion-iso')
+    moved = 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002'
+    case('a part whose url moved is refused', tree(part_rule=moved), 1, 'while the part record for orion-iso/part-1 names')
+    bleed = {'generated': 'x', 'products': {'orion-iso': {'platforms': {'part-1': {'url': part_url}}}}, 'parts': {'orion-iso/part-1': dict(good_part)}}
+    d = tempfile.mkdtemp()
+    open(d + '/versions.json', 'w').write(json.dumps(bleed))
+    open(d + '/_redirects', 'w').write('/versions /versions.json 302\n/dl/orion-iso/part-1 %s 302\n' % part_url)
+    open(d + '/index.html', 'w').write('<a href="%s">x</a>' % part_url)
+    case('a part key that is also a product key is refused', d, 1, 'have bled into each other')
+    print('\nself-test: %d failure(s)' % failures)
+    return 1 if failures else 0
+
+
 if __name__ == '__main__':
+    if '--self-test' in sys.argv:
+        sys.exit(self_test())
     sys.exit(main())

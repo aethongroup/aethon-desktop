@@ -10,16 +10,101 @@
 # So the publish path asks explicitly. It fails loudly: a release that flips public and then
 # cannot ask for the rebuild must say so in the run rather than exit green and leave the feed a
 # version behind. The daily cron stays as the backstop.
+#
+# Inputs, all required when a caller names what it published (refused with COULD-NOT-RUN, exit 3,
+# before anything is dispatched):
+#   FEED_TAG                                ask the document whether it carries this tag
+#   FEED_BASE                               the document host, e.g. https://datum-dl.pages.dev
+#   FEED_PRODUCT FEED_OS FEED_VERSION       ask the router whether the route answers this version
+#   FEED_ROUTE_BASE                         the host the router answers on, e.g.
+#                                           https://aethon-dl.aethongroup.workers.dev
 set -euo pipefail
+
+# Which feed to ask is never guessed, and the two hosts are not the same object: the document host
+# (datum-dl.pages.dev) serves a snapshot frozen at the last regeneration, while the route host
+# (aethon-dl.aethongroup.workers.dev) resolves live against the releases. A default here is how a check
+# measures production without anyone choosing it, which is why gate-common/release-notes.sh refuses a
+# missing FEED_BASE rather than falling back. Refused before the dispatch, so a caller that cannot say
+# which feed it means does not leave a rebuild running behind its own red.
+have_target=0
+if [ -n "${FEED_TAG:-}" ] || { [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; }; then
+  have_target=1
+  if [ -z "${FEED_BASE:-}" ]; then
+    echo "COULD-NOT-RUN: FEED_BASE is not set, so which feed to ask about this release was not named. Nothing was dispatched and nothing was measured."
+    echo "      Pass the document host, for example FEED_BASE=https://datum-dl.pages.dev."
+    exit 3
+  fi
+fi
+if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ] && [ -z "${FEED_ROUTE_BASE:-}" ]; then
+  echo "COULD-NOT-RUN: FEED_ROUTE_BASE is not set, so which host's /version/$FEED_PRODUCT/$FEED_OS to ask was not named. Nothing was dispatched and nothing was measured."
+  echo "      Pass the host the router answers on, for example FEED_ROUTE_BASE=https://aethon-dl.aethongroup.workers.dev."
+  exit 3
+fi
+
+# The dedupe decision, as a function so --self-test drives it with no network and no dispatch. It prints
+# the run id this publish relies on, or nothing when it must dispatch its own.
+rely_decision() {
+  local inflight="$1" running="$2" have="$3"
+  if [ -n "$inflight" ]; then printf '%s' "${inflight%% *}"; return 0; fi
+  if [ -n "$running" ] && [ "$have" = 1 ]; then printf '%s' "${running%% *}"; return 0; fi
+  return 0
+}
+
+self_test() {
+  local n=0 fail=0
+  ok() { if [ "$1" = "0" ]; then echo "  ok $2"; n=$((n+1)); else echo "FAIL: $2 (got '$3')"; fail=1; fi; }
+  local got
+  got=$(rely_decision "901 queued" "" 0)
+  [ "$got" = "901" ] && ok 0 "a queued regeneration is relied on even when the caller named nothing" "$got" || ok 1 "a queued regeneration is relied on even when the caller named nothing" "$got"
+  got=$(rely_decision "902 queued" "" 1)
+  [ "$got" = "902" ] && ok 0 "a queued regeneration is relied on when the caller named what it published" "$got" || ok 1 "a queued regeneration is relied on when the caller named what it published" "$got"
+  got=$(rely_decision "" "903 in_progress" 1)
+  [ "$got" = "903" ] && ok 0 "a running regeneration is relied on when the feed read below is the gate" "$got" || ok 1 "a running regeneration is relied on when the feed read below is the gate" "$got"
+  got=$(rely_decision "" "904 in_progress" 0)
+  [ -z "$got" ] && ok 0 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got" || ok 1 "a running regeneration is NOT relied on by a caller with no feed gate - it may have read the releases before this release" "$got"
+  got=$(rely_decision "" "" 1)
+  [ -z "$got" ] && ok 0 "an empty group dispatches" "$got" || ok 1 "an empty group dispatches" "$got"
+  echo ""
+  if [ "$fail" != 0 ]; then echo "FAIL: ask-feed-rebuild self-test"; exit 1; fi
+  echo "ask-feed-rebuild self-test: $n checks passed, and every dedupe ending is reachable from a fixture"
+  exit 0
+}
+
+if [ "${1:-}" = "--self-test" ]; then self_test; fi
+
 : "${GH_TOKEN:?ask-feed-rebuild.sh needs GH_TOKEN}"
 : "${GITHUB_REPOSITORY:?ask-feed-rebuild.sh needs GITHUB_REPOSITORY}"
-if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
-  echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
-  echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
-  echo "      gh said: $out"
-  exit 1
+# One in-progress and one pending per concurrency group, and a third arrival cancels the PENDING one -
+# cancel-in-progress: false governs the running job, not the queue. So a publish that adds an arrival while
+# a regeneration is already waiting is cancelling the run it means to wait for. Measured 2026-12-12: six of
+# nine downloads-page runs in an hour ended cancelled and the feed stayed a version behind with every
+# publisher green. Read the group first.
+#
+# What may be relied on depends on whether the run has started:
+#   queued/waiting  it reads the releases when it starts, so it carries this release - rely on it.
+#   in_progress     it may have read the releases before this release existed. A caller that named what it
+#                   published is gated by the feed read below, so relying on it fails honestly; a caller
+#                   that named nothing has only the run's own green as its gate, so it still dispatches -
+#                   and with no pending run in the group, that arrival cancels nothing.
+inflight=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+  --json databaseId,status --jq '[.[] | select(.status=="queued" or .status=="waiting" or .status=="pending" or .status=="requested")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+running=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 \
+  --json databaseId,status --jq '[.[] | select(.status=="in_progress")] | sort_by(.databaseId) | last | select(. != null) | "\(.databaseId) \(.status)"' 2>/dev/null || true)
+rely_on=$(rely_decision "$inflight" "$running" "$have_target")
+if [ -n "$rely_on" ]; then
+  run_id="$rely_on"
+  run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
+  echo "a download feed rebuild is already ${inflight:+$inflight}${inflight:-$running}: this publish adds no arrival and relies on run $run_id, because a third run in the same group would cancel the pending one"
+  out=""
+else
+  if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1); then
+    echo "FAIL: the release is public but the download feed rebuild could not be dispatched."
+    echo "      The feed stays a version behind until the 03:37 UTC cron or a manual dispatch."
+    echo "      gh said: $out"
+    exit 1
+  fi
+  echo "download feed rebuild dispatched${out:+: $out}"
 fi
-echo "download feed rebuild dispatched${out:+: $out}"
 
 # Dispatching is not deploying. On 2026-12-11 1.12.19 published at 11:03:01Z, the rebuild was dispatched
 # at 11:03:03, /version answered 1.12.19 at 11:03:10 - and verify-routes, which started at 11:03:26, read
@@ -30,13 +115,15 @@ echo "download feed rebuild dispatched${out:+: $out}"
 # So the rebuild run this step dispatched has to finish, and finish green, before anything downstream reads
 # a route. The durable fix is the other way round - have /version read the releases itself when the feed is
 # older than the release it would serve - and that removes this ordering entirely. Until then, wait.
-run_url=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^[:space:]]+/actions/runs/[0-9]+' | tail -1 || true)
-if [ -z "$run_url" ]; then
-  echo "FAIL: the rebuild was dispatched but gh did not say which run it is, so whether it finished cannot be known."
-  echo "      A publish may not read a route while the deploy that writes it is unaccounted for."
-  exit 1
+if [ -z "${run_url:-}" ]; then
+  run_url=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^[:space:]]+/actions/runs/[0-9]+' | tail -1 || true)
+  if [ -z "$run_url" ]; then
+    echo "FAIL: the rebuild was dispatched but gh did not say which run it is, so whether it finished cannot be known."
+    echo "      A publish may not read a route while the deploy that writes it is unaccounted for."
+    exit 1
+  fi
+  run_id=${run_url##*/}
 fi
-run_id=${run_url##*/}
 # A publish is done when its artifact is published and correct; the feed catching up is a different outcome
 # with its own owner. On 2026-12-11 FORGE's APK published green in every step and the run still concluded red
 # because this wait spent 1500 s on a rebuild that was queued behind a runner backlog and then failed the
@@ -49,8 +136,20 @@ if [ "${FEED_REBUILD_WAIT:-1}" = "0" ]; then
   echo "FEED_REBUILD_WAIT=0: not waiting. This publish is done when its artifact is published; the feed's own run owns whether the feed caught up."
   exit 0
 fi
+# What this step actually wants is a feed that carries the release it just published, not a particular
+# run to end - so the right question is the route's answer, and the run id is only how you got there.
+# (Said by the APK lane, and it is the sentence this step was missing.) When the caller names the release,
+# the run is not waited on at all: a run that was cancelled cannot be the thing being waited for, and the
+# 1500-second wait on one is what turned ORION 0.5.4's publish red while the feed was catching up.
+if [ "$have_target" = 1 ]; then
+  echo "feed rebuild requested: $run_url"
+  echo "not waiting on that run: this waits for the feed to carry the release, below. The run id is how it was dispatched, not what is being waited for."
+fi
+if [ "$have_target" = 0 ]; then
 echo "waiting for the feed rebuild to finish: $run_url"
-if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+if timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+  echo "the feed rebuild finished green: $run_url"
+else
   # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
   # different problems with different fixes, and a message that says "did not finish within N" about a run
   # that concluded in two minutes sends the reader to the wrong one. It happened on 1.12.20 at 11:20:59Z.
@@ -61,10 +160,10 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
   # to run 48963041511, which had already finished red: the message sent its reader to a timeout.
   # The read keeps its stderr: a run that cannot be read is a third state, and "unknown/unknown" with no
   # reason reads like a status the API gave us rather than like a read that failed.
-  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>"$RUNNER_TEMP/run-view.err"); then
+  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '(.status) + "/" + (.conclusion // "none")' 2>"${RUNNER_TEMP:-/tmp}/run-view.err"); then
     :
   else
-    echo "  (the run could not be read: $(head -1 "$RUNNER_TEMP/run-view.err" 2>/dev/null || echo 'no stderr'))"
+    echo "  (the run could not be read: $(head -1 "${RUNNER_TEMP:-/tmp}/run-view.err" 2>/dev/null || echo 'no stderr'))"
     state="unknown/unknown"
   fi
   case "$state" in
@@ -77,9 +176,54 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
       echo "      still answer the last deploy. This release is public and the feed does not carry it."
       ;;
   esac
-  exit 1
+  # A rebuild that was superseded is not a failure of this release. The workflow's own group cancels an
+  # older generation the moment a newer one is dispatched, and the newer one carries everything this one
+  # would have written - so holding one run id and calling its cancellation a release failure asks a
+  # question that can never be answered. Measured 2026-12-12: ORION 0.5.4's publish went red on a rebuild
+  # that had been cancelled 25 minutes earlier while the feed was catching up behind it.
+  #
+  # So when the caller names what it published, the verdict is the route's, below, and this step says
+  # where to look rather than failing on the run's own state. When it names nothing, the run's state is
+  # all there is and it still fails - loudly, and with the reason above.
+  if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
+    newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/downloads-page.yml/runs?per_page=1" \
+      --jq '.workflow_runs[0] | "\(.databaseId) \(.status)/\(.conclusion // "none")"' 2>/dev/null || true)
+    echo "      This release names $FEED_PRODUCT/$FEED_OS $FEED_VERSION, so the route check below decides instead."
+    echo "      Newest rebuild on the workflow right now: ${newer:-could not be read}. A superseded rebuild is not this release's failure;"
+    echo "      a feed that answers this release is the outcome, and a feed that never does still fails below."
+  else
+    exit 1
+  fi
 fi
-echo "the feed rebuild finished green: $run_url"
+
+fi
+
+# A caller that names only the tag asks the simplest question there is: does the feed document carry this
+# release at all? It is the right question for a release that publishes several platforms at once, where
+# naming one product/os would under-report the others.
+if [ -n "${FEED_TAG:-}" ]; then
+  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
+  last=""
+  while :; do
+    # no-fail: an unreachable feed is this loop's normal state; it retries to the deadline and then reports.
+    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/versions.json" || true)
+    if printf '%s' "$last" | jq -e --arg t "$FEED_TAG" '[.. | strings] | index($t) != null' >/dev/null 2>&1; then
+      echo "the feed carries $FEED_TAG"
+      exit 0
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      if [ -z "$last" ]; then
+        echo "COULD-NOT-RUN: the feed could not be read for ${FEED_WAIT_SECONDS:-900}s, so whether it carries $FEED_TAG is unknown. Nothing was measured."
+        exit 3
+      fi
+      echo "FAIL: NO-ANSWER-YET - the feed at $FEED_BASE does not carry $FEED_TAG after ${FEED_WAIT_SECONDS:-900}s."
+      echo "      The release is public and nothing on the feed names it, so no app reading the feed can see this version."
+      echo "      Read the publisher's newest run: a green one that yielded did not deploy."
+      exit 1
+    fi
+    sleep 20
+  done
+fi
 
 # Dispatching is not the same as the feed agreeing. The rebuild publishes two layers - the JSON feed on
 # Pages and the Worker's own redirect table - and derive-downloads withholds a row when the Worker still
@@ -94,7 +238,6 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -z "${FEED_VERSION:-
   exit 1
 fi
 if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
-  : "${FEED_BASE:=https://aethon-dl.aethongroup.workers.dev}"
   # Fifteen minutes: the route has been converging in about six, and the sweep lane is removing the
   # window that caused the lag in the first place. A ceiling that a healthy route can reach is a false
   # red; one that a broken route can never reach is not a guard.
@@ -102,7 +245,7 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   last=""
   while :; do
     # no-fail: an unreachable feed is the loop's normal state; the wait retries to its deadline and then reports NOT MEASURED with what it last saw.
-    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
+    last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
     got=$(printf '%s' "$last" | jq -r '.version // empty' 2>/dev/null)
     url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)
     sha=$(printf '%s' "$last" | jq -r '.sha256 // empty' 2>/dev/null)
@@ -118,7 +261,7 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
          && [ "$(printf '%s\n%s\n' "$got" "$FEED_VERSION" | sort -V | tail -1)" = "$FEED_VERSION" ]; then
         echo "FAIL: NO-ANSWER-YET - the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
         echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
-        echo "      Re-run downloads-page.yml, then check $FEED_BASE/version/$FEED_PRODUCT/$FEED_OS."
+        echo "      Re-run downloads-page.yml, then check $FEED_ROUTE_BASE/version/$FEED_PRODUCT/$FEED_OS."
       else
         echo "FAIL: WRONG-ANSWER - the route answers $FEED_PRODUCT/$FEED_OS $(printf '%s' "$got" | head -c 40), and this publish released $FEED_VERSION"
         echo "      with a url and a sha256 expected alongside it. That is a broken pointer, not a slow one: the version the route names is not the one released,"

@@ -12,11 +12,122 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
 # Usage: tools/release/deploy-cortex.sh
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment.
 set -euo pipefail
-SITE=cortex/site-src
+# Three seams exist for --self-test and nothing else, and the deploy one is honoured only when
+# CORTEX_SELFTEST=1: a stray environment variable in CI must not be able to point this script at another
+# tree, another host, or another deploy command. Defaults are what every real run uses.
+SITE=${CORTEX_SITE:-cortex/site-src}
 OUT="$SITE/public"
 PROJECT=cortex-datum
-BASE="https://${PROJECT}.pages.dev"
+BASE=${CORTEX_BASE:-https://${PROJECT}.pages.dev}
+SELFTEST=${CORTEX_SELFTEST:-0}
+DEPLOY_CMD=""
+if [ "$SELFTEST" = "1" ] && [ -n "${CORTEX_DEPLOY_CMD:-}" ]; then DEPLOY_CMD=$CORTEX_DEPLOY_CMD; fi
 fail() { echo "FAIL: $*" ; exit 1; }
+
+# The refusals in this file, each made to fire. A refusal nobody has watched fire is a refusal that may not
+# work, and this script's refusals are the only thing between a broken tree and a published site.
+#   tools/release/deploy-cortex.sh --self-test
+# Every case runs this script in a throwaway copy of the tree, mutates exactly one thing, and asserts both the
+# exit code and the sentence. The deploy itself is replaced through CORTEX_DEPLOY_CMD, honoured only under
+# CORTEX_SELFTEST=1, so a case can make wrangler say anything without touching the account. What this cannot
+# prove is the part that needs a host: steps 4 to 8 grade what a deployment answers, and a local stub host
+# would prove the stub. Those are proven by a real deploy.
+selftest() {
+  local T; T=$(mktemp -d) || { echo "SELF-TEST FAIL: no temp dir"; return 1; }
+  local fails=0 cases=0
+  # A throwaway repo with the real tools reachable and the real public tree copied, so the stamp guard and the
+  # routes check run against bytes that genuinely carry the build id.
+  mkdir -p "$T/cortex/site-src" "$T/tools"
+  cp -a tools/release "$T/tools/release"
+  cp -a tools/ci "$T/tools/ci"
+  cp -a "cortex/site-src/public" "$T/cortex/site-src/public"
+  cp -a "cortex/site-src/functions" "$T/cortex/site-src/functions"
+  cp -a "cortex/site-src/tools" "$T/cortex/site-src/tools"
+  cp -a "cortex/site-src/package.json" "$T/cortex/site-src/package.json"
+  cp -a "$T/cortex/site-src/public" "$T/public.orig"
+  cp -a "$T/cortex/site-src/functions" "$T/functions.orig"
+  # A host that serves one thing: an old build.json, so the backwards-deploy guard can be satisfied without
+  # the account. Every case that reaches step 3 needs it.
+  mkdir -p "$T/host"
+  printf '%s\n' '{"product":"cortex","commit":"0000000000000000000000000000000000000000","generated":"2020-01-01T00:00:00.000Z"}' > "$T/host/build.json"
+  local PORT; PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+  python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$T/host" >/dev/null 2>&1 &
+  echo $! > "$T/host.pid"
+  sleep 1
+  local HOSTBASE="http://127.0.0.1:$PORT"
+
+  # one <name> <expected-exit> <expected-substring> <deploy-cmd> <mutation...>
+  one() {
+    local name=$1 want=$2 text=$3 cmd=$4; shift 4
+    rm -rf "$T/cortex/site-src/public" "$T/cortex/site-src/functions"
+    cp -a "$T/public.orig" "$T/cortex/site-src/public"
+    cp -a "$T/functions.orig" "$T/cortex/site-src/functions"
+    ( cd "$T" && eval "$@" ) >/dev/null 2>&1 || true
+    [ -n "${RESTAMP_CASE:-}" ] && restamp
+    local out rc=0
+    out=$( cd "$T" && CORTEX_SELFTEST=1 CORTEX_BASE="$HOSTBASE" CORTEX_DEPLOY_CMD="$cmd" \
+             GITHUB_SHA=0000000000000000000000000000000000000000 \
+             bash tools/release/deploy-cortex.sh 2>&1 ) || rc=$?
+    cases=$((cases + 1))
+    if [ "$rc" != "$want" ]; then
+      echo "SELF-TEST FAIL: $name exited $rc, expected $want"; printf '%s\n' "$out" | tail -4; fails=$((fails + 1)); return
+    fi
+    case "$out" in
+      *"$text"*) echo "PASS self-test: $name (exit $rc, said '$text')" ;;
+      *) echo "SELF-TEST FAIL: $name exited $want but never said '$text'"; printf '%s\n' "$out" | tail -4; fails=$((fails + 1)) ;;
+    esac
+  }
+
+  # A mutation changes the tree's bytes, so the build id must be re-derived before the stamp guard will let the
+  # run past step 1 - otherwise every tree-shape case would trip the stamp guard and prove nothing about the
+  # refusal it names. This is what build.mjs does; here it is the four carriers and nothing else.
+  restamp() {
+    local id
+    id=$( cd "$T/cortex/site-src" && python3 ../../tools/release/build-id.py cortex --from-tree public ) || return 1
+    ( cd "$T/cortex/site-src/public" \
+      && python3 - "$id" <<'RESTAMP'
+import json,re,sys
+i=sys.argv[1]
+v=json.load(open('version.json')); v['build']=i; open('version.json','w').write(json.dumps(v,indent=2)+"\n")
+for f in ('sw.js','index.html','manifest-files.json'):
+    t=open(f,encoding='utf-8').read()
+    t=re.sub(r'v[0-9a-f]{7}(?![0-9a-f])', i, t)
+    open(f,'w',encoding='utf-8').write(t)
+RESTAMP
+    )
+  }
+
+  local OKCMD='echo "✨ Uploading Functions bundle"; echo "✨ Deployment complete! Take a peek over at https://abc12345.cortex-datum.pages.dev"'
+
+  one "no wall-blur.png in the tree"            1 "carries no wall-blur.png"        "$OKCMD" 'rm -f cortex/site-src/public/wall-blur.png'
+  RESTAMP_CASE=1 one "app.css does not reference the mask" 1 "does not reference wall-blur.png" "$OKCMD" 'sed -i "s/wall-blur\.png/selftest-removed.png/g" cortex/site-src/public/app.css' 
+  one "no Functions tree beside the site"       1 "there is no Functions tree"       "$OKCMD" 'rm -rf cortex/site-src/functions'
+  # A sw.js carrying another id is caught by the stamp guard upstream of this script's own "sw.js does not
+  # agree" line, so the case asserts the sentence a person actually sees. The line it was written for cannot
+  # fire while the guard is in front of it - worth knowing rather than faking.
+  one "sw.js carries another build id" 1 "cannot name its own build" "$OKCMD" 'sed -i "s/cortex-v[a-z0-9]*/cortex-vselftest/" cortex/site-src/public/sw.js' 
+  RESTAMP_CASE=1 one "/auth is not the shared template" 1 "is not the shared template" "$OKCMD" 'printf "not the template\\n" > cortex/site-src/public/auth.html' 
+  RESTAMP_CASE=1 one "a served file the routes do not know" 1 "does not match the tree" "$OKCMD" 'printf "x" > cortex/site-src/public/selftest-extra.css' 
+  one "wrangler printed no address"             1 "printed no deployment address"    'echo "✨ Deployment complete!"'
+  one "wrangler exited non-zero"                1 "wrangler exited non-zero"         'echo "boom"; exit 1'
+  one "no bundle line in the deploy output"     1 "provably did not ship" 'echo "✨ Deployment complete! Take a peek over at https://abc12345.cortex-datum.pages.dev"'
+
+  # The instrument missing is its own case: no curl means nothing here can measure anything, and the script
+  # says so with exit 3 rather than borrowing a failure's words.
+  cases=$((cases + 1))
+  local noout rc2=0 BASH; BASH=$(command -v bash)
+  noout=$( cd "$T" && CORTEX_SELFTEST=1 PATH=/nonexistent-selftest "$BASH" tools/release/deploy-cortex.sh 2>&1 ) || rc2=$?
+  if [ "$rc2" = "3" ]; then echo "PASS self-test: no curl exits 3 with cannot-measure (exit 3)"
+  else echo "SELF-TEST FAIL: no curl exited $rc2, expected 3"; printf '%s\n' "$noout" | tail -3; fails=$((fails + 1)); fi
+
+  kill "$(cat "$T/host.pid" 2>/dev/null)" 2>/dev/null || true
+  rm -rf "$T"
+  if [ "$fails" != "0" ]; then echo "SELF-TEST FAIL: $fails of $cases case(s)"; return 1; fi
+  echo "selftest: all $cases cases passed"
+  return 0
+}
+
+if [ "${1:-}" = "--self-test" ]; then selftest; exit $?; fi
 
 # A CDN in front of the thing being verified answers confidently and can be wrong. On 2026-12-10 a
 # verification fetch read stale copies of two i18n packs and would have reported them unchanged - a wrong
@@ -39,7 +150,11 @@ grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall
 # compared the host to the same placeholder. A check that reads a placeholder reports a pass.
 bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
-grep -q "cortex-${V}" "$OUT/sw.js" || fail "version.json says build $V and sw.js does not agree"
+# There is no sw.js check here on purpose. assert-cortex-stamp.sh above reads all four carriers - the page,
+# the cache name, version.json and the manifest - and refuses when they disagree, so a check here could
+# never fire: it would only tell a reader that sw.js disagreement is caught in this file. The self-test's
+# "sw.js carries another build id" case asserts the sentence a person actually sees, "cannot name its own
+# build", which is the guard's.
 cmp -s "$OUT/auth.html" tools/release/datum-auth-page.html || fail "/auth is not the shared template"
 [ -s "$SITE/functions/api/health.js" ] || fail "there is no Functions tree beside the site, and a deploy without it is a site with no API"
 echo "   build $V, wallpaper mask present, /auth is the template, Functions present"
@@ -76,7 +191,51 @@ node "$(dirname "$0")/refuse-backwards-deploy.mjs" "$OUT" --live "$BASE/build.js
   || fail "the deploy guard refused this build - its own sentence is above, and nothing was deployed"
 
 echo "== 3/8 deploy the static build with its Functions"
-( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
+# Keep every line wrangler prints, not the last three. On 2026-12-12 a deployment went out with no API
+# and this step reported success: its only evidence was wrangler's exit code and tail -3, and those three
+# lines ("Uploading _routes.json", "Deploying...", "Deployment complete!") are identical whether Functions
+# were uploaded or not - a green run and a red run on that day printed exactly the same three. The
+# deployment's own address is printed in the lines the tail threw away, and it is the only place the
+# deployment can be asked what it carries before anything is trusted about it.
+DEPLOY_LOG=$(mktemp)
+trap 'rm -f "$DEPLOY_LOG"' EXIT
+if [ -n "$DEPLOY_CMD" ]; then
+  DEPLOY_OUT=$( eval "$DEPLOY_CMD" 2>&1 ) || DEPLOY_RC=$?
+  DEPLOY_RC=${DEPLOY_RC:-0}
+else
+  DEPLOY_RC=0
+  DEPLOY_OUT=$( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 ) || DEPLOY_RC=$?
+fi
+if [ "$DEPLOY_RC" != "0" ]; then
+  printf '%s\n' "$DEPLOY_OUT" | tail -20
+  fail "wrangler exited non-zero, so nothing is known about what this deploy published"
+fi
+printf '%s\n' "$DEPLOY_OUT" > "$DEPLOY_LOG"
+printf '%s\n' "$DEPLOY_OUT" | tail -3
+DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
+[ -n "$DEPLOYED_AT" ] || fail "wrangler printed no deployment address, so the deployment cannot be asked what it carries - and every later step here grades the alias, not this deploy"
+
+echo "== 3b/8 the deployment this run made says what it published"
+# The decision lives in tools/release/deploy-readback.sh, shared by every deploy path so four of them
+# cannot drift apart. It keeps this deployment's own evidence apart from the account's state: a bundle
+# that shipped, with a probe that did not answer as data, is NOT VERIFIED and exits 0, because during an
+# account-wide Functions outage the probe is measuring the account rather than this deploy - on
+# 2026-12-12 every Pages Function on the account answered the shell page for hours, including deployments
+# that had served /api/health as data an hour earlier. No upload line at all is a FAIL: then the bundle
+# provably did not ship. The address and the captured output are this script's to supply, and both are
+# checked above rather than left to be discovered inside the read-back.
+RB=0
+bash "$(dirname "$0")/deploy-readback.sh" --address "$DEPLOYED_AT" --output "$DEPLOY_LOG" --probe /api/health --stamp-file "$OUT/build.json" || RB=$?
+# Each exit is its own sentence. The first version folded every non-zero into the "did not ship" one, and
+# a harness that could not find the read-back at all (127) was reported as a bundle that provably did not
+# ship - a missing instrument borrowing a verdict's words, which is the defect this whole step exists to
+# stop. 1 is the read-back's only "the bundle did not ship"; 3 is cannot measure; anything else is neither.
+case "$RB" in
+  0) ;;
+  1) fail "the deployment at $DEPLOYED_AT did not answer /api/health as data and this deploy's own output carries no Functions upload line (both above), so the bundle provably did not ship" ;;
+  3) fail "the read-back could not measure this deploy - its own sentence is above - so nothing here knows what this deploy published" ;;
+  *) fail "the read-back exited $RB, which is neither a verdict nor a measurement (its own output is above), so nothing here knows what this deploy published" ;;
+esac
 
 echo "== 4/8 the host serves these exact app.css bytes"
 WANT=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
@@ -134,22 +293,52 @@ echo "== 7/8 a path that cannot exist answers JSON, not the shell"
 # Status alone does not prove this: on 2026-12-10 every missing path answered 404 with the site's own
 # HTML page, so a caller that parses the body got a document it could not read. The check reads the
 # content type and the parsed body, and it has been seen red on this host.
-# A routes or Functions change ships with no new build id, so step 6 cannot tell whether the edge has
-# switched: on run 48548491698 this step read the previous deployment and failed a good deploy (the four
-# paths answered JSON 40s later, read by hand). Same bounded budget as step 6, and the failure prints the
-# answers actually seen.
+#
+# It asks the deployment this run made, not the alias. The alias answers for the project, which is not
+# the same question as what this run published, and on 2026-12-12 it answered the same HTML 404 for a
+# deployment that had served the API an hour earlier.
+#
+# And when the contract fails, the grade has to say which of three things happened rather than blame the
+# deploy by default. The discriminator is already in this run's own log: whether wrangler uploaded a
+# Functions bundle, whether this deployment's static assets read back, and what the endpoint answers.
+# A bundle that went up, assets that read back, and an endpoint answering HTML is the account failing to
+# run Functions - a could-not-measure, not this deploy's defect. A bundle that never went up is the real
+# defect this step was written for and stays a failure, and assets that do not read back are a different
+# failure again. The three facts are printed either way, so a reader can disagree with the grade.
 tries=0
+CONTRACT_OUT=""
 while :; do
-  if OUT=$(node "$SITE/tools/check-not-found-contract.mjs" --base "$BASE" 2>&1); then
-    printf '%s\n' "$OUT"
+  if CONTRACT_OUT=$(node "$SITE/tools/check-not-found-contract.mjs" --base "$DEPLOYED_AT" 2>&1); then
+    printf '%s\n' "$CONTRACT_OUT"
     break
   fi
   tries=$((tries + 1))
-  if [ "$tries" -ge 12 ]; then
-    printf '%s\n' "$OUT"
-    fail "after $((tries * 5))s a missing path still answered with something other than a JSON 404"
+  if [ "$tries" -ge 6 ]; then
+    printf '%s\n' "$CONTRACT_OUT"
+    BUNDLE=$(grep -c 'Uploading Functions bundle' "$DEPLOY_LOG" || true)
+    [ -n "$BUNDLE" ] || BUNDLE=0
+    WANT_CSS=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
+    GOT_CSS=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/app.css" 2>/dev/null | sha256sum | cut -d' ' -f1) || GOT_CSS=""
+    ASSETS=no
+    [ -n "$GOT_CSS" ] && [ "$GOT_CSS" = "$WANT_CSS" ] && ASSETS=yes
+    EP=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$DEPLOYED_AT/api/health" 2>/dev/null || true)
+    EP_CODE=${EP%% *}; EP_TYPE=${EP#* }
+    [ "$EP_TYPE" = "$EP" ] && EP_TYPE=none
+    echo "   decided on: bundle uploaded=$BUNDLE, static assets read back=$ASSETS, /api/health answered ${EP_CODE:-nothing} '${EP_TYPE:-none}' on $DEPLOYED_AT"
+    if [ "$BUNDLE" = "0" ]; then
+      fail "no Functions bundle was uploaded by this deploy, so the deployment has no API to answer with - that is the defect this step exists for"
+    fi
+    if [ "$ASSETS" != "yes" ]; then
+      fail "this deployment's own app.css does not read back as the bytes we built, so its static side did not publish and that is a different failure from the API contract"
+    fi
+    case "$EP_TYPE" in
+      *json*) fail "the Functions bundle shipped and this deployment serves its assets, but /api/health answered ${EP_CODE:-nothing} as JSON while a missing path still answered the shell page - the routes contract is wrong on a deploy that did publish its API" ;;
+      *) echo "   the bundle was uploaded (x$BUNDLE), this deployment's assets read back, and its API endpoint answers ${EP_CODE:-nothing} '${EP_TYPE:-none}' instead of data: the account is not running Functions, which is not a verdict on this deploy"
+         echo "CANNOT MEASURE: the JSON 404 contract could not be graded because nothing on this account answers as data; the deploy published and its assets read back"
+         exit 3 ;;
+    esac
   fi
-  echo "   edge has not switched its routes yet (attempt $tries of 12)"
+  echo "   the deployment has not switched its routes yet (attempt $tries of 6)"
   sleep 5
 done
 

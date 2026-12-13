@@ -12,7 +12,8 @@
 # backstop: it reads the body, reads every asset, and fails the release if they disagree.
 #
 # Usage:
-#   release-notes.sh stamp FILE                 print the shell stamp inside FILE's app.asar
+#   release-notes.sh stamp FILE [HOST]          print the shell stamp inside FILE's app.asar, and, when
+#                                               HOST is given, how many times the payload records it
 #   release-notes.sh write TAG PRODUCT VERSION SITE PATTERN...
 #                                               download the uploaded assets matching PATTERN,
 #                                               read their stamps, write the body from that
@@ -39,6 +40,17 @@ sevenzip() {
 
 # The stamp is the shell's own build identity, the <meta name="build"> the site writes into its page.
 # It is read out of the asar's bytes, not out of a manifest beside them.
+# What a payload records as the address it came from. A fetched site records its host; a package built from a
+# committed tree records the committed path itself - FERRY's fetcher reports "committed:ferry/page" as the
+# address it read, and that is the string the package carries. A check that only knew how to look for a host
+# made every site-less product unable to finish a desktop release at all.
+recorded_address() { # <site as the fetcher reported it> -> the string the payload must carry
+  case "${1:-}" in
+    committed:*) printf '%s' "$1" ;;
+    *) printf '%s' "$1" | sed 's#^[a-z]*://##;s#/.*$##' ;;
+  esac
+}
+
 stamp_of() (
   # A subshell so its EXIT trap removes the scratch directory however this returns.
   set -euo pipefail
@@ -105,23 +117,60 @@ stamp_of() (
   fi
   # Same reason as sitehits: no match is "this file carries no build stamp", which the case below says in
   # words, and not a grep status deciding the sentence.
-  out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+  # The subject of this read is the packaged page, and every value comes back with the file it came from.
+  # Grepping the whole archive measured the docs and node_modules as well as the page: ORION 0.5.4's
+  # linux and mac legs failed with "carries more than one build stamp: ... f74c6e0ac03b" while the page
+  # carried exactly one, the other being a doc line that shows the pattern with a literal placeholder in
+  # it. And a bare value names nothing, so the person reading the log had to download the dmg to learn
+  # which file it was in. tools/release/stamp-scan.mjs walks the asar's own table and prints a path with
+  # every match; a stamp outside the page is reported and not counted, and two stamps in the page are
+  # still a failure.
+  scanner="$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/stamp-scan.mjs"
+  if command -v node >/dev/null 2>&1 && [ -f "$scanner" ]; then
+    scan=$(node "$scanner" "$asar" 2>&1) || { echo "COULD-NOT-RUN: the stamp scanner failed on $file, so its page was not read: $(printf '%s' "$scan" | tail -2 | tr '\n' ' ')" >&2; return 1; }
+    # The scanner's own notes (no table, no page) are the reason a file cannot be named, and they stay.
+    printf '%s\n' "$scan" | grep -v '^stamp	' | grep -v '^outside	' | grep . >&2 || true
+    out=$(printf '%s\n' "$scan" | sed -n 's/^stamp	//p' | sed 's/	.*//' | sort -u)
+    where=$(printf '%s\n' "$scan" | sed -n 's/^stamp	//p' | sort -u)
+    printf '%s\n' "$scan" | sed -n 's/^outside	//p' | while IFS='	' read -r v p; do
+      echo "note: $p carries $v, which is not the page and is not counted" >&2
+    done
+  else
+    echo "note: node or $scanner is missing on this runner, so the whole archive was scanned and no file can be named" >&2
+    out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
+    where=$(printf '%s\n' "$out")
+  fi
   case "$(printf '%s\n' "$out" | grep -c . || true)" in
     1) printf '%s\n' "$out" ;;
     0) echo "no build stamp inside $file's page" >&2; return 1 ;;
-    *) echo "$file carries more than one build stamp:" >&2; printf '%s\n' "$out" >&2; return 1 ;;
+    *)
+      echo "$file carries more than one build stamp in its page:" >&2
+      printf '%s\n' "$where" | while IFS='	' read -r v p; do echo "  $v  ($p)" >&2; done
+      return 1
+      ;;
   esac
 )
 
 ensure_release() {
-  local tag product version
+  local tag product version rel helper
   tag="$1"; product="$2"; version="$3"
-  gh release view "$tag" >/dev/null 2>&1 && return 0
+  # Three states, not two. `gh release view` failing is not "no release": a 403 reads the same way, and
+  # creating on a 403 is how a tag ends up carrying two releases.
+  helper="$(dirname "$0")/../tools/release/release-exists.sh"
+  bash "$helper" "$tag" && rel=0 || rel=$?
+  case "$rel" in
+    0) return 0 ;;
+    4) ;;   # the only state that may create
+    *) echo "COULD-NOT-RUN: could not read whether $tag exists, so nothing was created - creating it could make a second release carrying the same tag" >&2; return 3 ;;
+  esac
   # A draft with no body: the body is written from the payload once the payload is on it.
   gh release create "$tag" --draft --title "$product Desktop $version"
 }
 
-cmd_stamp() { stamp_of "$1"; }
+# The second argument is the address a package must record, and it is forwarded: the write path always
+# passed it, this subcommand used to accept it and drop it, so `stamp FILE HOST` answered about the stamp
+# and said nothing about the host while looking as if it had.
+cmd_stamp() { stamp_of "${1:?stamp needs a file}" "${2:-}"; }
 
 # The shell a release's body names. One definition, used by check and by the comparison below, so the
 # two cannot disagree about where in the sentence the number is.
@@ -160,6 +209,17 @@ site_shell() {
   local version site vj sv sb code page pcode keys
   version="${1:-}"; site="${2:-}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
+  # A product with no site of its own records committed:<path> as the address it came from - FERRY's page is
+  # committed into its tree and copied in. Asking that string for /version.json is asking a label to answer
+  # HTTP: it curls "committed:ferry/page/version.json", gets 000, and fails closed, so a product built from a
+  # committed page could not finalise a desktop release at all. The shape has a name and this says it: there is
+  # no served shell to compare against, the package carries its own copy, and the caller is told which of the
+  # two it is looking at rather than that the site is down.
+  case "$site" in
+    committed:*)
+      echo "COULD-NOT-RUN: $site is a committed path, not a host, so there is no served shell to read at $version - the package carries its own copy and the note names the path it was packed from" >&2
+      return 3 ;;
+  esac
   site="${site%/}"
   code=$(curl -sS -m 30 -o /tmp/site-shell.$$.json -w '%{http_code}' "$site/version.json" 2>/dev/null) || code="000"
   case "$code" in
@@ -172,6 +232,18 @@ site_shell() {
   if [ -n "$vj" ]; then
     sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
     sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
+    # A site's version.json carries more than one kind of identifier, and they are not interchangeable:
+    # Nur's carries "stamp": "nur-web-v232" and "build": "a8afa09c24fd7f79", a shell stamp and a digest.
+    # Reading "build" as the shell compared a stamp with a digest and refused a correct release for
+    # disagreeing with something that was never the same kind of thing. So the shell comes from an
+    # explicit stamp field when there is one, and "build" is only accepted when it is shaped like a
+    # shell stamp; a digest is not a shell, and handing it back would be a comparison waiting to fail.
+    st=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("stamp",""))' 2>/dev/null) || st=""
+    [ -n "$st" ] && sb="$st"
+    # A digest is not a shell stamp. Anything that is only hex and at least eight characters long is a
+    # digest - "a8afa09c24fd7f79" - and returning it would compare a stamp with a hash. Everything else
+    # (a shell stamp, a plain number like "0.89") is passed through as before.
+    if printf '%s' "$sb" | grep -qE '^[0-9a-fA-F]{8,}$'; then sb=""; fi
     if [ -n "$sb" ]; then
       # A site on a different version is reported, not refused. Every desktop package here carries the
       # shell it was built with and the window loads that copy, never the live site (main.js: loadFile
@@ -204,6 +276,14 @@ site_shell() {
 cmd_write() {
   local tag product version site; shift 0
   tag="$1"; product="$2"; version="$3"; site="$4"; shift 4
+  # A product with no site of its own is a shape, not a missing value: FERRY's page is committed into its
+  # tree and copied in, so there is no host to name. Saying so here, by name, is the difference between a
+  # guard that describes what is absent and one that prints a blank inside a sentence - which is what this
+  # check did on FERRY-0.1.5-amd64.deb, where the message read "does not record  anywhere" and looked
+  # like the package was at fault.
+  [ -n "$site" ] || {
+    echo "FAIL: no site configured for this product, so the note cannot name the address this package came from. Pass the address the fetcher read - a URL, or committed:<path> for a package built from a committed tree"
+    exit 1; }
   local tmp stamp
   tmp=$(mktemp -d)
   ensure_release "$tag" "$product" "$version"
@@ -215,7 +295,7 @@ cmd_write() {
   for f in "$tmp"/*; do
     [ -f "$f" ] || continue
     n=$((n+1))
-    host=$(printf '%s' "$site" | sed 's#^[a-z]*://##;s#/.*$##')
+    host=$(recorded_address "$site")
     raw=$(stamp_of "$f" "$host") || { echo "FAIL: could not read the stamp out of $(basename "$f")"; exit 1; }
     hits=$(printf '%s\n' "$raw" | sed -n 's/^sitehits=//p')
     s=$(printf '%s\n' "$raw" | sed '/^sitehits=/d')
@@ -245,7 +325,11 @@ cmd_write() {
   done
   [ "$n" -gt 0 ] || { echo "FAIL: $tag carries no asset matching $*"; exit 1; }
 
-  local body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
+  local body
+  case "$site" in
+    committed:*) body="$product desktop $version, built from the shell $stamp in the tree it was packed from ($site). Unsigned builds; Windows SmartScreen may warn." ;;
+    *) body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn." ;;
+  esac
   [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
   rm -rf "$tmp"
   gh release edit "$tag" --notes "$body"
@@ -355,6 +439,10 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '{"versionCode":16,"versionName":"2.5","apk":"x","sha256":"y","size":1}\n' > "$st/site-two-surfaces/version.json"
   printf '<html><head><meta name="build" content="alhayat-web-2.6.7"></head><body></body></html>\n' > "$st/site-two-surfaces/index.html"
   # Two surfaces tried and both silent is not a pass.
+  # The shape that refused NUR's release: a digest in "build" and the shell stamp in "stamp" beside it.
+  # site-shell must return the stamp, and must never return the digest as if it were a shell.
+  mkdir -p "$st/site-digest"
+  printf '{"product":"nur","stamp":"nur-web-v232","build":"a8afa09c24fd7f79"}\n' > "$st/site-digest/version.json"
   printf '{"versionCode":16,"versionName":"2.5"}\n' > "$st/site-silent/version.json"
   printf '<html><head></head><body></body></html>\n' > "$st/site-silent/index.html"
   printf '<html><head><meta name="build" content="0.89"></head></html>\n' > "$st/site-nobuild/index.html"
@@ -394,14 +482,99 @@ if [ "${1:-}" = "--self-test" ]; then
   ss_run site-shell-two-surfaces-says-what-it-carried 2.6.3 "$H/site-two-surfaces" 0 'carries versionCode'
   ss_run site-shell-no-build-anywhere 1.12.16 "$H/site-silent" 1 'none in the page'
   ss_run site-shell-no-version-json 1.12.16 "$H/nofile" 0 'publishes no version.json'
+  # The case that refused a correct NUR release: a digest in "build", the shell in "stamp". The answer
+  # has to be the shell stamp, and the digest must not come back as one.
+  ss_run site-shell-stamp-beside-a-digest 0.1.6 "$H/site-digest" 0 'nur-web-v232'
   # The feed has no default. A caller that does not name the feed it means fails instead of measuring
   # the live one.
   n=$((n+1)); out=$(env -u FEED_BASE bash "$0" missing eon 1.12.16 mac 2>&1) && rc=0 || rc=$?
   if [ "$rc" != 2 ] || ! printf '%s' "$out" | grep -qF 'FEED_BASE is not set'; then
     bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
+  # The stamp reader, which is the half of this file that reads the bytes rather than the feed. Every
+  # refusal in it was reachable only by shipping a broken archive: a file it has no reader for, a package
+  # with no app.asar inside, a page with no build stamp, a page with two. A .deb is the archive this can
+  # build here with ar and tar, and the reader greps the asar's bytes, so the fixture is a package whose
+  # payload carries the meta tag and nothing else.
+  mkdeb() { # <name> <asar content or -> ; '-' builds a package with no app.asar at all
+    local name=$1 content=$2
+    mkdir -p "$st/$name/root/opt/app"
+    [ "$content" = "-" ] || printf '%s' "$content" > "$st/$name/root/opt/app/app.asar"
+    ( cd "$st/$name/root" && tar czf ../data.tar.gz opt ) || return 1
+    printf '2.0\n' > "$st/$name/debian-binary"
+    ( cd "$st/$name" && ar rc pkg.deb debian-binary data.tar.gz ) || return 1
+    printf '%s' "$st/$name/pkg.deb"
+  }
+  scanner="$(dirname "$0")/../tools/release/stamp-scan.mjs"
+  printf 'not an archive\n' > "$st/plain.txt"
+  mkdeb noasar - >/dev/null
+  mkdeb nostamp 'nothing to see here' >/dev/null
+  mkdeb two 'name="build" content="v1" name="build" content="v2"' >/dev/null
+  mkdeb good 'name="build" content="v123" https://eon.example/download' >/dev/null
+  mkdeb committed 'name="build" content="v123" committed:ferry/page' >/dev/null
+  stamp_run() { # <name> <file> <expect rc> <expect text> [host]
+    local name=$1 file=$2 want_rc=$3 want_text=$4 host=${5:-} out rc
+    out=$(bash "$0" stamp "$file" ${host:+"$host"} 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  stamp_run stamp-no-reader-for-this-file "$st/plain.txt" 1 'no reader for'
+  stamp_run stamp-package-with-no-app-asar "$st/noasar/pkg.deb" 1 'no app.asar inside'
+  stamp_run stamp-page-with-no-build-stamp "$st/nostamp/pkg.deb" 1 'no build stamp inside'
+  stamp_run stamp-page-with-two-build-stamps "$st/two/pkg.deb" 1 'more than one build stamp'
+  stamp_run stamp-reads-the-one-stamp "$st/good/pkg.deb" 0 'v123'
+  # A host the payload does not record is a count of zero, not a failed read: the caller has a line for
+  # zero and none for "could not tell", and conflating them makes a package that names no address look
+  # like a package whose stamp could not be read.
+  stamp_run stamp-host-present "$st/good/pkg.deb" 0 'sitehits=1' 'eon.example'
+  stamp_run stamp-host-absent-is-zero "$st/good/pkg.deb" 0 'sitehits=0' 'other.example'
+  # A package built from a committed tree records the committed path, not a host. FERRY has no site by
+  # design, and a reader that only knew how to look for a host made every site-less product unable to
+  # finish a desktop release - it failed with "does not record  anywhere", a blank inside a sentence.
+  stamp_run stamp-committed-address-present "$st/committed/pkg.deb" 0 'sitehits=1' 'committed:ferry/page'
+  cli_run() { # <name> <want rc> <want text> <args...>
+    local name=$1 want_rc=$2 want_text=$3; shift 3
+    local out rc
+    out=$(bash "$0" "$@" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  # A product with no site is a shape, not a missing value: it has to fail by naming what is absent, not by
+  # printing a blank inside the sentence that reports a package at fault.
+  cli_run write-with-no-site-names-the-absence 1 'no site configured for this product' write tag-x ferry 0.1.5 ''
+  cli_run recorded-address-of-a-url 0 'datum-dl.pages.dev' recorded-address 'https://datum-dl.pages.dev/gh/a/b'
+  cli_run recorded-address-of-a-committed-tree 0 'committed:ferry/page' recorded-address 'committed:ferry/page'
+  # The second half of the same shape: the version probe in finalise asked a committed path for
+  # /version.json, got 000 and failed closed, so a site-less product could not finalise at all.
+  cli_run site-shell-of-a-committed-path-is-could-not-run 3 'is a committed path, not a host' site-shell 1.0.0 committed:ferry/page
+  # And the same reader against a real asar, which is the only shape that has files to name. A text blob
+  # wearing the name app.asar cannot show whether the page is the subject or whether a doc line is being
+  # counted, and that is the bug this was built for.
+  mkdebas() { # <name> <asar spec...> ; each spec is PATH=CONTENT for tools/release/stamp-scan.mjs
+    local name=$1; shift
+    mkdir -p "$st/$name/root/opt/app"
+    node "$scanner" --make-asar "$st/$name/root/opt/app/app.asar" "$@" || return 1
+    ( cd "$st/$name/root" && tar czf ../data.tar.gz opt ) || return 1
+    printf '2.0\n' > "$st/$name/debian-binary"
+    ( cd "$st/$name" && ar rc pkg.deb debian-binary data.tar.gz ) || return 1
+    printf '%s' "$st/$name/pkg.deb"
+  }
+  if command -v node >/dev/null 2>&1 && [ -f "$scanner" ]; then
+    mkdebas asar-page-one 'renderer/index.html=<meta name="build" content="f74c6e0ac03b">' \
+      'docs/BUILD-NOTES.md=a page carries <meta name="build" content="...">' >/dev/null
+    mkdebas asar-page-two 'renderer/index.html=<meta name="build" content="v1"><meta name="build" content="v2">' >/dev/null
+    stamp_run stamp-page-one-stamp-doc-placeholder "$st/asar-page-one/pkg.deb" 0 'f74c6e0ac03b'
+    stamp_run stamp-doc-placeholder-is-named "$st/asar-page-one/pkg.deb" 0 'docs/BUILD-NOTES.md carries ...'
+    stamp_run stamp-page-two-stamps-names-the-file "$st/asar-page-two/pkg.deb" 1 'renderer/index.html'
+  else
+    echo "SKIP self-test: no node on this machine, so the real-asar stamp fixtures did not run"
+  fi
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
+  echo "SELF-TEST PASS: $n cases - the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, reads a real asar and takes the page as its subject (a placeholder in a doc is named and not counted, two stamps in the page still fail and name the file), and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 
@@ -411,6 +584,7 @@ case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   missing) shift; cmd_missing "$@" ;;
   body-shell) shift; body_shell_of "${1:-}" ;;
+  recorded-address) shift; recorded_address "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
-  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE" >&2; exit 2 ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE | recorded-address SITE" >&2; exit 2 ;;
 esac

@@ -67,6 +67,27 @@ export function verdictOf(run, id) {
   return { code: 'cancelled', line: '' };
 }
 
+/* The replacement question, as a function of what the run list said, so --self-test can drive every
+   ending. Run 48983159020, 2026-12-12: this file walked ten pages of 100 runs, found none newer than the
+   run it was asked about, and printed "so whether one replaced 48985864335 cannot be said from this
+   listing" - then exited 1. A line that says it cannot say, with a failure's exit code, is a check
+   borrowing words it has not earned: the answer was "nobody has published since", which is COULD-NOT-RUN.
+   The ten pages were also pointless: the list is newest-first, so once a page's oldest run is below the
+   run id, no later page can hold a newer one. */
+export function replacementVerdict({ runId, live, liveGenerated, newerSeen, newerServingLive, examined }) {
+  if (newerServingLive.length) {
+    return { code: 0, line: `REPLACED IN THE DEPLOY QUEUE: run ${runId} was cancelled, and the generation that published is ${live} from run ${newerServingLive[0].id}. This is the queue working, not a failure.` };
+  }
+  if (!newerSeen.length) {
+    return { code: 3, line: `COULD-NOT-RUN: run ${runId} was cancelled and no run newer than it has started yet (${examined} run(s) read, all at or below ${runId}), so whether a replacement publishes the edge's ${live}${liveGenerated ? ' (generated ' + liveGenerated + ')' : ''} is not known. Nothing was measured about the page sidecar.` };
+  }
+  const green = newerSeen.filter((r) => r.conclusion === 'success');
+  if (!green.length) {
+    return { code: 3, line: `COULD-NOT-RUN: run ${runId} was cancelled; ${newerSeen.length} run(s) newer than it exist and none has concluded green (${newerSeen.slice(0, 3).map((r) => `${r.id} ${r.status || '?'}/${r.conclusion || '-'}`).join(', ')}), so whether one replaces it is not known yet. Nothing was measured about the page sidecar.` };
+  }
+  return { code: 1, line: `FAIL: run ${runId} was cancelled and the edge serves ${live}, which no newer green run published - the newest green run is ${green[0].id} serving ${String(green[0].head_sha || '').slice(0, 12)}` };
+}
+
 if (process.argv.includes('--self-test')) {
   let n = 0;
   const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
@@ -88,6 +109,17 @@ if (process.argv.includes('--self-test')) {
   ok(v.code === 0 && /succeeded: abc123/.test(v.line), 'a green run is a pass and names the commit');
   v = verdictOf({ conclusion: 'cancelled' }, 9);
   ok(v.code === 'cancelled', 'a cancelled run is handed to the edge question, not decided here');
+
+  /* The fixtures for the replacement question, including the ending that was wrong on 2026-12-12. */
+  const live = 'debabf273844c22aa80eca01ed606b6e275823a4';
+  let r = replacementVerdict({ runId: 900, live, newerSeen: [], newerServingLive: [], examined: 100 });
+  ok(r.code === 3 && /no run newer than it has started/.test(r.line), 'a cancelled run with nothing newer yet is could-not-run, not "cannot be said" as a failure');
+  r = replacementVerdict({ runId: 900, live, newerSeen: [{ id: 901, status: 'cancelled', conclusion: 'cancelled' }], newerServingLive: [], examined: 100 });
+  ok(r.code === 3 && /none has concluded green/.test(r.line), 'newer runs that have not gone green yet are could-not-run, and it names them');
+  r = replacementVerdict({ runId: 900, live, newerSeen: [{ id: 901, conclusion: 'success', head_sha: 'other' }], newerServingLive: [], examined: 100 });
+  ok(r.code === 1 && /which no newer green run published/.test(r.line), 'a newer green run that published something else is a failure, and it names what it published');
+  r = replacementVerdict({ runId: 900, live, newerSeen: [{ id: 901, conclusion: 'success', head_sha: live }], newerServingLive: [{ id: 901 }], examined: 100 });
+  ok(r.code === 0 && /REPLACED IN THE DEPLOY QUEUE/.test(r.line), 'a newer green run serving the edge\'s commit is the queue working');
   console.log(`\nself-test: ${n} checks passed, and every ending this file can reach is driven from a fixture`);
   process.exit(0);
 }
@@ -118,33 +150,36 @@ try {
 } catch (e) {
   live = '';
 }
+let liveGenerated = '';
+try {
+  const res = await fetch(`${SITE}/build.json`, { signal: AbortSignal.timeout(20000) });
+  const b = await res.json();
+  liveGenerated = b.generated || '';
+} catch (e) { /* live is already empty when the first read failed; the branch below says so */ }
 if (!live) {
-  console.log(`FAIL: run ${RUN} was cancelled and the edge's build.json could not be read, so whether a newer generation took its place cannot be said`);
-  process.exit(1);
+  console.log(`COULD-NOT-RUN: run ${RUN} was cancelled and the edge's build.json could not be read, so whether a newer generation took its place is unknown. Nothing was measured.`);
+  process.exit(3);
 }
 
-let newer = [];
-let pageFull = false;
-// pagination-cap-ok: the loop stops at the first short page, and a full tenth page is a loud failure
-// rather than a list read as the whole of it - the newest green run is always near the top.
+let newerSeen = [];
+let newerServingLive = [];
+let examined = 0;
+// pagination-cap-ok: the loop stops at the first page whose oldest run is at or below this run's id, so a
+// newer run cannot be on a later page - the list is newest-first. The cap is a ceiling, not a page-through.
 for (let page = 1; page <= 10; page++) {
   const list = await api(`/actions/workflows/downloads-page.yml/runs?per_page=100&page=${page}`);
   const runs = Array.isArray(list?.workflow_runs) ? list.workflow_runs : null;
   if (!runs) {
-    console.log(`FAIL: the run list (page ${page}) could not be read (${list?.message || 'no workflow_runs'}), so whether a newer green run replaced ${RUN} cannot be said`);
-    process.exit(1);
+    console.log(`COULD-NOT-RUN: the run list (page ${page}) could not be read (${list?.message || 'no workflow_runs'}), so whether a newer green run replaced ${RUN} is unknown. Nothing was measured.`);
+    process.exit(3);
   }
-  newer = runs.filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live);
-  pageFull = runs.length === 100;
-  if (newer.length || !pageFull) break;
+  if (!runs.length) break;
+  examined += runs.length;
+  newerSeen = newerSeen.concat(runs.filter((r) => r.id > Number(RUN)));
+  newerServingLive = newerServingLive.concat(runs.filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live));
+  const oldest = Math.min(...runs.map((r) => r.id));
+  if (newerServingLive.length || oldest < Number(RUN) || runs.length < 100) break;
 }
-if (!newer.length && pageFull) {
-  console.log(`FAIL: ten pages of 100 runs were all full and none carried a green run serving ${live}, so whether one replaced ${RUN} cannot be said from this listing`);
-  process.exit(1);
-}
-if (newer.length) {
-  console.log(`REPLACED IN THE DEPLOY QUEUE: run ${RUN} was cancelled, and the generation that published is ${live} from run ${newer[0].id}. This is the queue working, not a failure.`);
-  process.exit(0);
-}
-console.log(`FAIL: run ${RUN} was cancelled and the edge serves ${live}, which no newer green run published - nothing replaced it`);
-process.exit(1);
+const replacement = replacementVerdict({ runId: RUN, live, liveGenerated, newerSeen, newerServingLive, examined });
+console.log(replacement.line);
+process.exit(replacement.code);

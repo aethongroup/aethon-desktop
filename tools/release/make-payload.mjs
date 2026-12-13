@@ -147,16 +147,19 @@ console.log(`asset refs: ${refs.checked} checked, every one resolves to a file t
 const sw = fs.readFileSync(path.join(WEB, CFG.web.build.file), 'utf8');
 const m = sw.match(new RegExp(CFG.web.build.regex));
 if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web.build.regex})`);
-let BUILD = m[1];
-/* A tree stamped at pack time carries the placeholder, not an id. The id is the hash of the bytes in
- * this payload, derived here: reading the field would ship "unstamped" as the build id, and a phone
- * whose service worker cache is named "unstamped" never invalidates - one cache name shared by every
- * build. Packed on 10 Dec that way and caught before release: web_build was "vunstamped". */
-if (BUILD === 'vunstamped') {
-  BUILD = execFileSync('python3', [path.join(HERE, 'build-id.py'), P, '--from-tree', WEB], { encoding: 'utf8' }).trim();
-  if (!/^v[0-9a-f]{7}$/.test(BUILD)) fail(`the derivation over ${WEB} gave ${JSON.stringify(BUILD)}, which is not a content id`);
-  console.log(`the id is the tree's own bytes: ${BUILD}`);
-}
+/* The id is the hash of this tree's bytes, derived the same way the site deploy derives it, and never a
+ * number read out of a file. Reading the stamp out of sw.js recorded an id no deploy ever produces: on
+ * 1.10.22 the payload said vcb48c96 while the tree hashed to v2572a53 and the site served v2572a53, so
+ * all four legs refused the payload as a shell the site had already replaced. A packer that stamps its
+ * own copy with a fresh id records a number that exists nowhere else, which is worse than a stale one -
+ * a stale id can at least be matched to a deploy.
+ *
+ * THIS IS A SHARED TOOL: every product's payload is packed through this file, so this rule applies to all
+ * of them, not only to LUCID. The sw.js read above stays as a check that the file carries an id at all;
+ * its value is no longer trusted. */
+let BUILD = execFileSync('python3', [path.join(HERE, 'build-id.py'), P, '--from-tree', WEB], { encoding: 'utf8' }).trim();
+if (!/^v[0-9a-f]{7}$/.test(BUILD)) fail(`the derivation over ${WEB} gave ${JSON.stringify(BUILD)}, which is not a content id`);
+console.log(`the id is the tree's own bytes: ${BUILD}`);
 
 const webFiles = walk(WEB);
 if (webFiles.length < CFG.web.min_files) fail(`the web build has only ${webFiles.length} files, not the ${CFG.web.min_files} a full build has`);

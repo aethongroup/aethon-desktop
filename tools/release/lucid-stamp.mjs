@@ -15,7 +15,104 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/* THE VERDICT AS A FUNCTION, so --self-test drives the code the real path runs rather than a copy of its
+   rules. A self-test that re-implements the rule proves the copy, and the copy is never what ships. */
+function versionVerdict({ declared, packageVersion, allowDivergence }) {
+  const hasDeclared = /^\d+\.\d+\.\d+$/.test(String(declared || ''));
+  if (!hasDeclared) return { code: 'stamp', message: '' };            // no version.json yet: nothing to compare
+  if (String(declared) === String(packageVersion)) return { code: 'stamp', message: '' };
+  if (allowDivergence) {
+    return { code: 'note', message: `--allow-version-divergence: says ${declared}, the package says ${packageVersion}; writing ${packageVersion} over it as asked` };
+  }
+  return { code: 'refuse', message: `says ${declared} and the package says ${packageVersion}. The package is the authority, so this label is not what any user will see.` };
+}
+
+/* Every refusal this script can make has a case here that makes it happen, and the cases are proved to
+   depend on the rules by deleting the rule from a copy and watching the case go red and name itself.
+   A refusal nobody has ever seen fire is a refusal that may not work. */
+async function selfTest() {
+  const { mkdtempSync, cpSync, rmSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, dirname } = await import('node:path');
+  const { execFileSync } = await import('node:child_process');
+  const here = dirname(new URL(import.meta.url).pathname);
+  const self = join(here, 'lucid-stamp.mjs');
+  const webSrc = join(here, '..', '..', 'lucid-web');
+  const work = mkdtempSync(join(tmpdir(), 'lucid-stamp-selftest-'));
+  let n = 0, fail = 0, mutant = '';
+  const ok = (cond, name, got) => { if (cond) { n++; console.log('  ok ' + name); } else { fail++; console.log('FAIL: ' + name + ' (got ' + JSON.stringify(got) + ')'); } };
+  const { spawnSync } = await import('node:child_process');
+  // stdout and stderr together: a NOTE and a FAIL are both part of the verdict, and a case that reads
+  // only stdout cannot see the sentence it is asserting on.
+  const run = (extra = [], script = self) => {
+    const r = spawnSync('node', [script, '--dir', join(work, 'lucid-web'), '--build', 'vselftest', ...extra], { encoding: 'utf8' });
+    return { code: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
+  };
+  const setPackage = (v) => writeFileSync(join(work, 'lucid-desk-src', 'package.json'), JSON.stringify({ version: v }));
+  const setDeclared = (v) => writeFileSync(join(work, 'lucid-web', 'version.json'), JSON.stringify({ product: 'lucid', version: v }));
+  try {
+    // Only the files the stamp touches, so the self-test costs a second rather than copying the site.
+    const { mkdirSync, copyFileSync } = await import('node:fs');
+    mkdirSync(join(work, 'lucid-web'), { recursive: true });
+    mkdirSync(join(work, 'lucid-desk-src'), { recursive: true });
+    for (const f of ['sw.js', 'index.html']) copyFileSync(join(webSrc, f), join(work, 'lucid-web', f));
+
+    setPackage('1.2.3'); setDeclared('1.2.3');
+    let r = run();
+    ok(r.code === 0 && /version\.json carries 1\.2\.3/.test(r.out), 'agreeing files stamp normally', { code: r.code, out: r.out.slice(-120) });
+
+    setDeclared('1.2.4');
+    r = run();
+    ok(r.code === 1 && /1\.2\.4/.test(r.out) && /1\.2\.3/.test(r.out) && /authority/.test(r.out), 'disagreeing files refuse and name both numbers', { code: r.code, out: r.out.slice(-200) });
+
+    r = run(['--allow-version-divergence']);
+    ok(r.code === 0 && /overwriting|writing 1\.2\.3 over it/.test(r.out), '--allow-version-divergence stamps and says what it overwrites', { code: r.code, out: r.out.slice(-160) });
+
+    setDeclared('1.2.3');
+    rmSync(join(work, 'lucid-desk-src', 'package.json'));
+    r = run();
+    ok(r.code === 1 && /is not there|could not be read/.test(r.out), 'a missing package refuses', { code: r.code, out: r.out.slice(-160) });
+
+    writeFileSync(join(work, 'lucid-desk-src', 'package.json'), '{ not json');
+    r = run();
+    ok(r.code === 1 && /could not be read/.test(r.out), 'an unreadable package refuses as could-not-read, not as absent', { code: r.code, out: r.out.slice(-160) });
+
+    // The cases must depend on the rules: delete the refusal from a copy and require the disagreement
+    // case to go red and name itself.
+    // The copy lives beside the original so its relative paths (lucid-web, lucid-desk-src) resolve to the
+    // same trees; it is removed in the finally below whatever happens.
+    const mutated = join(here, '.selftest-mutant-' + process.pid + '.mjs');
+    const src = readFileSync(self, 'utf8').replace("return { code: 'refuse',", "return { code: 'stamp',");
+    writeFileSync(mutated, src);
+    mutant = mutated;
+    const probe = (script) => {
+      const r = spawnSync('node', [script, '--verdict-probe', '1.2.4', '1.2.3'], { encoding: 'utf8' });
+      return { code: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
+    };
+    const real = probe(self), mut = probe(mutated);
+    ok(real.code === 0 && /"code":"refuse"/.test(real.out) && mut.code === 0 && /"code":"stamp"/.test(mut.out),
+      'with the refusal deleted, the same probe stops refusing - the cases depend on the rule, not on the harness',
+      { real: real.out.trim(), mutant: mut.out.trim() });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+    if (mutant) rmSync(mutant, { force: true });
+  }
+  if (fail) { console.log('FAIL: lucid-stamp self-test: ' + fail + ' case(s) failed'); process.exit(1); }
+  console.log('lucid-stamp self-test: ' + n + ' checks passed, every refusal reachable, and the cases depend on the rules');
+  process.exit(0);
+}
+
 const args = process.argv.slice(2);
+/* Drives the verdict with a pair the caller names, so a mutation test can ask "what would you decide"
+   without a tree and without running the self-test again (a mutant running the self-test would spawn its
+   own mutant, forever). */
+if (args.includes('--verdict-probe')) {
+  const i = args.indexOf('--verdict-probe');
+  const declared = args[i + 1] || '', packageVersion = args[i + 2] || '';
+  process.stdout.write(JSON.stringify(versionVerdict({ declared, packageVersion, allowDivergence: false })) + '\n');
+  process.exit(0);
+}
+if (args.includes('--self-test')) { await selfTest(); }
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const dir = opt('dir', 'lucid-web');
 const out = opt('out', '');
@@ -68,11 +165,45 @@ if (new Set([...found.map(f => f.split('=')[1])]).size !== 1) { console.error(`F
    types it here. The download feed reads this field for its web row: a tree that publishes only a
    build id leaves that row null, and a null row says nothing about what is being served. */
 const pkgPath = path.join(dir, '..', 'lucid-desk-src', 'package.json');
-let productVersion = '';
-try { productVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || ''; } catch (e) { /* reported below */ }
+let productVersion = '', pkgProblem = '';
+if (!fs.existsSync(pkgPath)) pkgProblem = `${pkgPath} is not there`;
+else {
+  try { productVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || ''; }
+  catch (e) { pkgProblem = `${pkgPath} could not be read as JSON (${e.message})`; }
+}
 if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
-  console.error(`FAIL [lucid-stamp]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
+  console.error(`FAIL [lucid-stamp]: ${pkgProblem || `${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)})`}, so /version.json would publish none. A missing file and an unreadable one are different problems and are named differently here.`);
   process.exit(1);
+}
+/* The two files that carry the version must already agree before this writes either of them.
+   On 2026-12-13 lucid-web/version.json said 1.10.29 and lucid-desk-src/package.json said 1.10.26: the
+   language lane had bumped the web label three times - 1.10.27, 1.10.28, 1.10.29 - believing it moved the
+   version, and this file wrote 1.10.26 over all three at deploy time because the package is what it reads.
+   The deploy then compared the rewritten file with the package it had just rewritten from, so its own
+   check passed and the site advertised 1.10.26 while everyone believed 1.10.29 had shipped. It happened
+   again two hours later in the other direction, 1.10.30 against 1.10.29, and this time it would have
+   served the Basque fix under the older label - newer bytes than the APK that carries the same number.
+   A check that rewrites the value it then compares cannot see the disagreement.
+   This guard was written at 04:00 and lost to a `git reset --hard` during a release chain before it was
+   committed, and at 06:42 the deploy it would have refused ran: 6171ae83 served the Basque fix under the
+   1.10.29 label, newer bytes than the APK that carries that number. A guard that exists only in a working
+   tree is not a guard. Commit it before the tree is used for anything else - a release chain is exactly
+   when a reset eats one, and the window it costs is the window nobody is watching.
+   So: refuse, name both files and both numbers, and say which one is the authority. The repair is to make
+   them agree - the payload cut bumps the package, which is the designed way - never to let one overwrite
+   the other silently. --allow-version-divergence exists for a deliberate stamp of a tree whose label is
+   knowingly ahead, and it says out loud what it overwrote. */
+const declaredPath = path.join(dir, 'version.json');
+let declared = '';
+try { declared = JSON.parse(fs.readFileSync(declaredPath, 'utf8')).version || ''; } catch (e) { /* no version.json yet: nothing to compare */ }
+const allowDivergence = process.argv.includes('--allow-version-divergence');
+{
+  const v = versionVerdict({ declared, packageVersion: productVersion, allowDivergence });
+  if (v.code === 'refuse') {
+    console.error(`FAIL [lucid-stamp]: ${declaredPath} ${v.message} Make them agree before deploying: cut the payload at the version you mean (it bumps the package), or correct the label. Refusing rather than overwriting, because overwriting is how ${declared} reached nobody. Pass --allow-version-divergence only to stamp a tree whose label is deliberately ahead.`);
+    process.exit(1);
+  }
+  if (v.code === 'note') console.error(`NOTE [lucid-stamp]: ${declaredPath} ${v.message}`);
 }
 const versionJson = JSON.stringify({ product: 'lucid', version: productVersion, build, web: build }, null, 2) + '\n';
 fs.writeFileSync(path.join(dir, 'version.json'), versionJson);

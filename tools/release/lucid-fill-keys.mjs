@@ -6,20 +6,27 @@
  * doing its job, not a reason to keep the literals.
  *
  * Resumable: a key a pack already has is never replaced, so running it again fills only what is
- * missing. A reply that is empty, identical to the English, or in the wrong script for the locale is
- * refused rather than written.
+ * missing. A reply that is empty, identical to the English, in the wrong script for the locale, missing a
+ * brand name, or missing a format token from the source is refused rather than written.
+ *
+ * A note for anything that removes cells rather than adding them: these packs are one line each, so a
+ * removal written per line deletes the whole pack. On 2026-12-11 a one-line removal took ar.js from 42KB to
+ * zero because the Arabic pack is a single line and it carried the key being dropped. A removal must refuse
+ * when the file has fewer lines than the cells it is about to delete, and it must be followed by the gate.
  *
  *   node tools/release/lucid-fill-keys.mjs --dir lucid-web/i18n --keys-file /tmp/keys.json [--limit 20]
  */
 import fs from 'node:fs';
 import { resolveRoute } from './i18n_route.mjs';
+import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const has = (k) => args.includes('--' + k);
 const DIR = opt('dir', 'lucid-web/i18n');
-const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
+const REPAIR_EARLY = args.includes('--repair-names');
+const KEYS = REPAIR_EARLY ? [] : JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
 const LIMIT = Number(opt('limit', '0')) || 0;
 /* Which locales this run may touch, and what code the route is asked for when it is not the pack's own.
    A pack code and a route code are different vocabularies: m2m100 has `tl` for fil-PH and `no` for
@@ -30,6 +37,11 @@ const ONLY = (opt('locales', '') || '').split(',').map(x => x.trim()).filter(Boo
 const CODE_MAP = Object.fromEntries((opt('code-map', '') || '').split(',').filter(Boolean)
   .map(pair => { const [from, to] = pair.split(':'); return [from.trim(), to.trim()]; }));
 const DRY = has('dry-run');
+/* Cells this run refused to write, with the reason. A held cell is not a failure of the run: it is the
+   run declining to put a value nobody read into a pack. It is listed so it goes back in the queue
+   instead of being rediscovered. */
+const HELD = [];
+const REPAIR = has('repair-names');
 const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
@@ -57,10 +69,58 @@ const SCRIPTS = {
   km: /[\u1780-\u17FF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
 };
 
+/* The names a fill must never translate. Read from the repo's one list, the same file the sweep and
+   the worker's prompt are checked against, so a name protected in one place is protected everywhere. */
+const NAMES = (() => {
+  const f = 'tools/release/i18n-invariant-tokens.json';
+  if (!fs.existsSync(f)) return [];
+  const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+  return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
+})();
+/* A value that dropped a name is not a translation of that string: it renamed the product on that
+   person's screen. 205 values in 71 LUCID packs came back that way on 2026-12-11 because this script
+   had no check for it and the m2m route has no prompt to carry the rule. */
+function lostName(src, out) {
+  for (const n of NAMES) {
+    const inSrc = new RegExp('(?<![\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u').test(src);
+    if (inSrc && !String(out).includes(n)) return n;
+  }
+  return null;
+}
+/* Replace one entry's value in place. The packs are scripts with a header comment and a hand-kept
+   order, so re-serialising the object would rewrite every escape in the file and turn a one-cell
+   repair into a whole-file diff. */
+function replaceValue(src, key, value) {
+  const q = JSON.stringify(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('(' + q + '\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
+  if (!re.test(src)) return null;
+  return src.replace(re, (_m, pre) => pre + JSON.stringify(value));
+}
+
+/* The table's name is not always LUCIDTR: EON's packs are window.EONTR["xx"]={...}, same shape, and the
+   tool is used on them too. Read whichever window.<NAME>["code"]= the file actually carries, and refuse
+   a file that carries none rather than writing into a guess. */
 function parsePack(file) {
   const src = fs.readFileSync(file, 'utf8');
-  const start = src.indexOf('{', src.indexOf('window.LUCIDTR['));
-  const end = src.lastIndexOf('}');
+  const anchors = [...src.matchAll(/window\.([A-Za-z_$][\w$]*)\s*\[\s*["'][^"']+["']\s*\]\s*=/g)];
+  const anchor = anchors[0];
+  const start = anchor ? src.indexOf('{', anchor.index + anchor[0].length) : -1;
+  /* Not every .js in a pack directory is a locale pack: LUCID's folder-seeds.js sits beside them. A file
+     with no table is skipped and named, because silently treating it as an empty locale would report it as
+     a pack that is missing every key. */
+  if (!anchor || start < 0) return null;
+  /* The matching brace, not the last one in the file: a pack with anything after its table (a second
+     table, a trailing statement) made the body run past the object, and every pair in the tail counted
+     as a key the pack already had. That read 20 missing cells where the answer was 72. */
+  let end = -1, depth = 0, inStr = false, esc = false;
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) { end = i; break; } }
+  }
+  if (end < 0) throw new Error('unbalanced braces in ' + file);
   const body = src.slice(start + 1, end);
   const map = new Map();
   const re = /"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
@@ -88,7 +148,14 @@ for (const f of files) {
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
-  const missing = KEYS.filter(k => !p.map.has(k));
+  if (!p) { console.log('skip   ' + code + ': no locale table in this file'); continue; }
+  /* --repair-names looks at what is already written: a key whose value lost a name has to be
+     re-translated, and only a value that comes back with the name intact may replace it. */
+  /* In repair mode the keys file is not the target list: the target is every value in the pack that
+     dropped an invariant name, whatever key carries it. */
+  const missing = REPAIR
+    ? [...p.map.keys()].filter(k => { const n = lostName(k, p.map.get(k)); return n && !String(p.map.get(k)).toLowerCase().includes(n.toLowerCase()); })
+    : KEYS.filter(k => !p.map.has(k));
   if (!missing.length) continue;
   const target = targetFor(code);
   if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }
@@ -107,13 +174,67 @@ for (const f of files) {
   const got = new Map();
   for (const res of (j.results || [])) {
     const out = res && res.out ? String(res.out).trim() : '';
+    /* The route says out loud when it refused a cell or when it flagged a short label. Both are held:
+       a short label whose back-translation drifted is the cell a person reads first, and until
+       2026-12-12 this loop wrote it anyway because only `out` was read. */
+    if (res && res.rejected) { HELD.push({ code, key: String(res.in), value: out, state: 'refused', why: String(res.rejected) }); continue; }
+    if (res && res.short_label) { HELD.push({ code, key: String(res.in), value: out, state: 'short-label', why: 'the route flagged short_label' }); continue; }
     if (!out) continue;
     if (out === res.in) continue;
     const pat = SCRIPTS[code.split('-')[0]];
     if (pat && !pat.test(out)) continue;
+    const lost = lostName(res.in, out);
+    if (lost) { console.log('brand  ' + code.padEnd(6) + 'kept English: the reply dropped the name ' + JSON.stringify(lost)); continue; }
+    /* Format tokens are not words and every check above is about words. m2m100 dropped {n} from
+       "Calls left today: {n}" in 71 of 75 locales - German came back "Anrufe verlassen heute:" - and
+       every check here passed it: not empty, not the English, right script, no brand name lost. The
+       result renders "Calls left today:" with no number, which is a broken string rather than a poor
+       translation. So the tokens must survive exactly: same set, same count, nothing invented. */
+    const tokens = (t) => (String(t).match(/\{[^{}]*\}/g) || []).sort().join(',');
+    if (tokens(res.in) !== tokens(out)) {
+      console.log('token  ' + code.padEnd(6) + 'dropped a format token: ' + JSON.stringify(res.in) + ' -> ' + JSON.stringify(out) + ' (kept ' + (tokens(out) || 'none') + ', needed ' + (tokens(res.in) || 'none') + ')');
+      continue;
+    }
     got.set(res.in, out);
   }
+  /* Proof before writing. An answer from the route is an answer, not evidence: every value is asked back
+     to English and compared with the key it answers, using the worker's own comparison, and a value that
+     does not come back carrying the source's sense is held rather than written. This tool had no prover
+     until 2026-12-12 and wrote 102 cells on the m2m route that nobody had proved; 13 of them said
+     something else entirely. A cell the comparison cannot decide (a short label, a string too long for a
+     back-check) is unproven, and unproven is held. */
+  if (got.size) {
+    const vals = [...got.values()];
+    const ins = new Map(), m2m = new Map();
+    const ask = async (route, into) => {
+      try {
+        const body = route === 'instruct'
+          ? { source: target, target: 'en', strings: vals, model: 'llama', max_tokens: 512 }
+          : { source: target, target: 'en', strings: vals };
+        const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (route === 'instruct' ? 'translate-instruct' : 'translate'), {
+          method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body),
+        });
+        if (!r.ok) { console.log('note   ' + code + ': ' + route + ' reader http ' + r.status); return; }
+        for (const res of ((await r.json()).results || [])) into.set(String(res.in), res);
+      } catch (e) { console.log('note   ' + code + ': ' + route + ' reader ' + String(e.message).slice(0, 40)); }
+    };
+    await ask('instruct', ins);
+    await ask('m2m', m2m);
+    for (const [k, v] of [...got]) {
+      const ver = verdictTwo(k, code, { out: v }, { instruct: ins.get(v) || null, m2m: m2m.get(v) || null });
+      if (ver.state === 'proven') continue;
+      got.delete(k);
+      HELD.push({ code, key: k, value: v, state: ver.state, why: ver.why || '', back: (ver.backs && ver.backs.instruct) || null });
+    }
+    if (!got.size) { console.log('held   ' + code + ': ' + missing.length + ' cell(s) written by nobody - not one survived two readers'); continue; }
+  }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
+  if (REPAIR) {
+    let src = p.src, wrote = 0;
+    for (const [k, v] of got) { const next = replaceValue(src, k, v); if (next) { src = next; wrote++; } }
+    if (wrote) { fs.writeFileSync(p.file, src); done += wrote; console.log('fix   ' + code.padEnd(6) + wrote + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70)); }
+    continue;
+  }
   const at = p.src.slice(0, p.end).replace(/\s*$/, '');
   /* These packs end their last entry with a trailing comma, so a fixed ',\n' produced '",,"' and the
      whole file stopped parsing. Append only the comma that is missing. */
@@ -126,3 +247,10 @@ for (const f of files) {
   console.log('ok   ' + code.padEnd(6) + got.size + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70));
 }
 console.log('filled ' + done + ' values across ' + calls + ' locale request(s)');
+if (HELD.length) {
+  const by = new Map();
+  for (const h of HELD) by.set(h.state, (by.get(h.state) || 0) + 1);
+  console.log('held ' + HELD.length + ' cell(s), not written: ' + [...by].map(([k, n]) => k + ' ' + n).join(', '));
+  const f = opt('held-file', '');
+  if (f) { fs.writeFileSync(f, JSON.stringify(HELD, null, 1)); console.log('held cells -> ' + f); }
+}

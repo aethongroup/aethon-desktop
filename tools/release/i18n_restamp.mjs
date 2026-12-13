@@ -25,17 +25,60 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const product = opt('--product') || path.basename(path.dirname(path.dirname(tree)));
 const stamp = execFileSync('python3', [path.join(here, 'build-id.py'), product, '--from-tree', tree], { encoding: 'utf8' }).trim();
 if (!/^v[0-9a-z]+$/.test(stamp)) { console.error('restamp: build-id.py printed ' + JSON.stringify(stamp)); process.exit(1); }
-const carriers = ['sw.js', 'index.html', 'version.json'];
-const prev = [];
-for (const f of carriers) {
-  const p = path.join(tree, f);
-  if (!fs.existsSync(p)) { console.error('restamp: no ' + f + ' in ' + tree); process.exit(1); }
+/* Each carrier is addressed by the field it means, never by "whatever id this file holds".
+ *
+ * The previous version scanned every carrier for a v-hex token and replaced the one that did not already
+ * match. On a tree whose build field was already correct, the only token left to replace was version.json's
+ * SERVER field - so a restamp quietly rewrote the server build id to the site's build id and said nothing.
+ * Found on CORTEX 2026-12-13 (v8b4096e -> vbab3df1), by reading the diff, which is not a check.
+ *
+ * So: the service worker's cache name, the page's <meta name="build"> and version.json's build field, each
+ * read through the pattern products.json declares for that product. A carrier whose field is not there is a
+ * refusal, not a skip: a tree that cannot name the field cannot be restamped by this tool, and guessing is
+ * how the server field got written the first time.
+ */
+const SPEC_PATH = path.join(here, 'products.json');
+const spec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'))[product];
+if (!spec) { console.error('restamp: products.json has no entry for ' + JSON.stringify(product) + ', so this tool does not know which fields carry the id'); process.exit(1); }
+const webSpec = spec.web || {};
+const swRe = webSpec.build && webSpec.build.regex ? new RegExp(webSpec.build.regex) : null;
+const pageRe = ((webSpec.published_pointer && webSpec.published_pointer.derived) || [])
+  .map((d) => d.regex).find((r) => /meta/.test(r));
+if (!swRe) { console.error('restamp: products.json declares no web.build.regex for ' + product + ', so the cache name cannot be addressed'); process.exit(1); }
+if (!pageRe) { console.error('restamp: products.json declares no <meta> pointer for ' + product + ', so the page stamp cannot be addressed'); process.exit(1); }
+
+const swap = (file, re, get, set) => {
+  const p = path.join(tree, file);
+  if (!fs.existsSync(p)) { console.error('restamp: no ' + file + ' in ' + tree); process.exit(1); }
   const b = fs.readFileSync(p, 'utf8');
-  const ids = [...new Set(b.match(/v[0-9a-f]{7,8}/g) || [])].filter((x) => x !== stamp);
-  if (!ids.length) { if (!b.includes(stamp)) console.log('restamp: ' + f + ' carries no id to replace'); continue; }
-  if (ids.length > 1) { console.error('restamp: ' + f + ' carries more than one id: ' + ids.join(', ')); process.exit(1); }
-  prev.push(ids[0]);
-  fs.writeFileSync(p, b.split(ids[0]).join(stamp));
+  const m = b.match(new RegExp(re));
+  if (!m || m[1] === undefined) {
+    console.error('restamp: ' + file + ' does not carry the field this tool writes (pattern ' + re + '), so nothing was changed. A restamp that guesses which value is the build id is how the server field got overwritten on 2026-12-13.');
+    process.exit(1);
+  }
+  return { file, p, before: m[1], after: set, body: b.replace(new RegExp(re), (all, id) => all.replace(id, set)) };
+};
+
+const edits = [
+  swap('sw.js', swRe.source, null, stamp),
+  swap('index.html', pageRe, null, stamp),
+];
+// version.json is JSON, so it is edited as a field rather than as text.
+{
+  const p = path.join(tree, 'version.json');
+  if (!fs.existsSync(p)) { console.error('restamp: no version.json in ' + tree); process.exit(1); }
+  const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
+  if (typeof doc.build !== 'string' || !/^v[0-9a-f]{7,8}$/.test(doc.build)) {
+    console.error('restamp: version.json has no build field to write (got ' + JSON.stringify(doc.build) + '), so nothing was changed');
+    process.exit(1);
+  }
+  edits.push({ file: 'version.json', p, before: doc.build, after: stamp, json: doc });
 }
+for (const e of edits) {
+  if (e.json) { e.json.build = stamp; fs.writeFileSync(e.p, JSON.stringify(e.json, null, 2) + '\n'); }
+  else fs.writeFileSync(e.p, e.body);
+  console.log('restamp: ' + e.file + ': ' + e.before + ' -> ' + stamp);
+}
+const prev = [edits[0].before];
 const { count, fingerprint } = writeManifest(tree, stamp);
 console.log(`restamped ${prev[0] || '(none)'} -> ${stamp}, ${count} files, fingerprint ${fingerprint}`);

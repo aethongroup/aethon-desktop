@@ -57,7 +57,7 @@ fi
 # The device prelude comes after the self-test: a fixture that needs adb cannot run in CI, and a fixture
 # that never runs is the thing this exercise is about.
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
-  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
+  || { echo "CANNOT MEASURE: this gate cannot measure anything without adb, and that is not a verdict on the app"; exit 3; }
 # Does the page's console reach logcat? Installed, launched, read.
 #
 # env: PKG (package id), CTAG (logcat tag the wrapper writes console under),

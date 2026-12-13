@@ -15,7 +15,13 @@
 # until someone looks.
 #
 # usage: version-has-release.sh --version 1.9.99 [--product lucid] [--repo owner/name]
-# exit: 0 a published release carries this version / 1 the label is ahead of the payload / 3 could not look
+# exit: 0 a published Android release at this version carries an APK / 1 nothing installable is behind the
+#       version, a payload included / 3 could not look
+#
+# 13 December, main's ruling, and it reverses the one recorded in judge(): the Android release is required.
+# A payload at the version is not enough on its own. A payload says the bytes were packed; a release says a
+# person can download them, and the site is advertising a download. The payload's presence is still read,
+# still printed on every run, and now it is the thing a refusal names rather than the thing that saves it.
 set -u
 
 VERSION=""; PRODUCT="lucid"; REPO="${GITHUB_REPOSITORY:-}"
@@ -131,10 +137,12 @@ prism-payload-v99
 # verdict is pass or refuse: a version with a payload and no APK is a real state, and the 9 December
 # failure was a state nobody could see rather than a state nobody had.
 #
-# 10 December, main's ruling: a payload at the version IS a published build at that version - it is
-# installable on desktop, web and android from the same bytes - so it satisfies "the site must not
-# advertise a version nobody can install". The Android release is no longer required, but its absence is
-# named out loud on every run, and the line changes by itself when the APK lands.
+# The ruling this function used to carry, and why it is gone: on 10 December a payload at the version was
+# taken to satisfy "the site must not advertise a version nobody can install", on the reasoning that the
+# same bytes install on desktop, web and android. That made the check an OR wearing the clothes of a
+# requirement - a published payload alone passed it, so the site could advertise an Android version with
+# no Android release behind it, which is the exact state this check exists to prevent. 13 December: the
+# Android release is required, and a payload at the version is a refusal that names the payload.
 judge() { # version tag repo product
   local version="$1" tag="$2" repo="$3" product="$4" list
   if [ -z "$version" ]; then
@@ -235,9 +243,12 @@ PAYLOAD_ROWS
     echo "PASS: $tag is published with an APK, so the version $version has a build behind it"
     return 0
   fi
+  # Past this line there is no Android release with an APK at this version, and that alone decides the
+  # verdict. A payload at the version is reported as what it is - the bytes were packed - and not as
+  # something a person can download.
   if [ -n "$pl_ver" ]; then
-    echo "PASS: a payload is published carrying version $version, so the version has a build behind it on the platforms that payload serves; the Android release for it does not exist yet, and the line above says so"
-    return 0
+    echo "FAIL: a payload is published carrying version $version, but there is no $tag with an APK, so $version is advertised with nothing installable on Android behind it. A payload says the bytes were packed; a release says a person can download them, and the site is offering a download. Publish the Android build at $version, or move the label back to a version that has one. The newest published Android release is $latest."
+    return 1
   fi
   if [ "$draft" -gt 0 ]; then
     echo "FAIL: $tag exists only as a draft, so $version is advertised with nothing installable behind it. The newest published Android release is $latest. Publish a build at $version, or move the label back to a version that has one."
@@ -281,6 +292,34 @@ EOF
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 1 ] || { echo "FAIL a published release with no APK asset is a refusal -> $rc"; failed=$((failed+1)); }
   printf '#!/usr/bin/env bash\necho "gh: not authenticated" >&2\nexit 4\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 3 ] || { echo "FAIL an unreadable release list is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
+  # The COULD NOT LOOK refusals and the payload-record refusals, each fired rather than described. They
+  # arrived with the payload work on 13 December and had no case naming them, so the lint read them as rules
+  # nobody had seen work - which is exactly what they were. st_case keeps one assertion per line so the
+  # coverage lint can count them, and a failure names what was expected rather than a bare number.
+  st_case() { # name expected_rc actual_rc [pattern the output must carry]
+    local name=$1 want=$2 got=$3 pat=${4:-}
+    if [ "$got" = "$want" ] && { [ -z "$pat" ] || grep -q -- "$pat" /tmp/vhr.out; }; then return 0; fi
+    echo "FAIL $name -> exit $got, wanted $want"
+    failed=$((failed+1))
+  }
+  rc=$(PATH="$STUB:$PATH" judge "" lucid-android-v1.9.97 x/y lucid >/tmp/vhr.out 2>&1; echo $?)
+  st_case "a run with no version is COULD NOT LOOK" 3 "$rc" 'no version was given, so nothing was compared'
+  printf '#!/usr/bin/env bash\necho "not json at all"\n' > "$STUB/gh"; chmod +x "$STUB/gh"
+  rc=$(PATH="$STUB:$PATH" judge 1.9.97 lucid-android-v1.9.97 x/y lucid >/tmp/vhr.out 2>&1; echo $?)
+  st_case "a release list that is not JSON is COULD NOT LOOK" 3 "$rc" 'did not come back as JSON'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-payload-v999","draft":false,"body":"Payload for LUCID without a version line","assets":[]}]' '' ''
+  rc=$(run 1.9.97 lucid-android-v1.9.97 x/y)
+  st_case "a payload record with no version outside the set refuses" 1 "$rc" 'name no version in their record and are not among the ones that predate the convention'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-payload-v62","draft":false,"body":"Payload for LUCID 1.9.97","assets":[]}]' '' ''
+  rc=$(run 1.9.97 lucid-android-v1.9.97 x/y)
+  st_case "a set member that now names a version is a stale list" 1 "$rc" 'the list of payload releases that predate the version convention is stale'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.9.99","draft":true,"assets":[{"name":"LUCID-1.9.99-release.apk"}]}]' '' ''
+  rc=$(run 1.9.99 lucid-android-v1.9.99 x/y)
+  st_case "a draft-only release refuses and says it is a draft" 1 "$rc" 'exists only as a draft, so'
+  rc=$(run 1.8.1 lucid-android-v1.8.1 x/y)
+  st_case "a version with no release and no payload names both halves" 1 "$rc" 'and no published payload carries version'
+  st_case "a published release with an APK passes" 0 "$(run 1.9.97 lucid-android-v1.9.97 x/y)" 'PASS'
+
   # 10 December: a payload at the version is a published build at that version (main's ruling), and the
   # per-platform line is printed either way so the missing APK is a stated fact rather than silence.
   # The fixture is the tag this repository actually publishes, not the tag the pattern happens to expect.
@@ -288,25 +327,29 @@ EOF
   # against a release list it could never see, and it refused a deploy on 11 December while
   # lucide-payload-v883 sat published with 1.10.10 in its manifest. Both spellings are cases now.
   mkstub '[{"tag_name":"lucide-payload-v883","draft":false,"body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload with no Android release behind it must refuse -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'a payload is published carrying version 1.10.10, but there is no lucid-android-v1.10.10 with an APK' /tmp/vhr.out || { echo "FAIL the refusal names the payload it found and the release it could not (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   # and the older spelling still reads, so fixing the drift did not trade one blind spot for another
   mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL the older lucid-payload-v tag spelling is still read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL the older spelling case must still refuse for want of an Android release -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'version 1.10.10: payload yes, android no' /tmp/vhr.out || { echo "FAIL the older lucid-payload-v tag spelling is still read (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   # Both families in one list, with the newer build under the newer spelling: a version sort over the tag
   # text reads the old family last and misses it. The publish time decides.
   mkstub '[{"tag_name":"lucid-payload-v789","draft":false,"published_at":"2026-12-09T10:00:00Z","body":"Payload for lucid 1.10.9, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucide-payload-v883","draft":false,"published_at":"2026-12-10T16:00:00Z","body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL with both tag families present the newest published payload is read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL with both tag families present and no Android release the answer is a refusal -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload yes, android no, windows no' /tmp/vhr.out || { echo "FAIL the pass names which platforms have a build and which do not (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   # A payload tag whose suffix is a commit, not a counter. The pattern used to require a digit straight
   # after the v, so forge-payload-vab8b440-aa674720 was invisible to it and a version FORGE had shipped
   # read as having no build behind it at all.
   mkstub '[{"tag_name":"forge-payload-vab8b440-aa674720","draft":false,"body":"Payload for forge 1.0.27, packed from forge-web in this repo.","assets":[{"name":"forge-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.0.27","product":"forge"}' '[{"name":"forge-payload-manifest.json","url":"https://api/x"}]'
-  rc=$(runp 1.0.27 forge-desktop-v1.0.27 x/y forge); [ "$rc" = 0 ] || { echo "FAIL a payload tag with a commit suffix is read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(runp 1.0.27 forge-desktop-v1.0.27 x/y forge); [ "$rc" = 1 ] || { echo "FAIL a payload tag with a commit suffix refuses for want of an Android release -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'version 1.0.27: payload yes, android no' /tmp/vhr.out || { echo "FAIL a payload tag with a commit suffix is still read (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   # Order is not part of the question, and neither is age: seven published payloads, the one carrying the
   # version oldest by publish time, and the answer comes from the records rather than from a walk that
   # could stop early.
   mkstub '[{"tag_name":"lucid-payload-v100","draft":false,"published_at":"2026-12-01T00:00:00Z","body":"Payload for lucid 1.10.10, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v101","draft":false,"published_at":"2026-12-02T00:00:00Z","body":"Payload for lucid 1.10.11, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v102","draft":false,"published_at":"2026-12-03T00:00:00Z","body":"Payload for lucid 1.10.12, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v103","draft":false,"published_at":"2026-12-04T00:00:00Z","body":"Payload for lucid 1.10.13, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v104","draft":false,"published_at":"2026-12-05T00:00:00Z","body":"Payload for lucid 1.10.14, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v105","draft":false,"published_at":"2026-12-06T00:00:00Z","body":"Payload for lucid 1.10.15, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v106","draft":false,"published_at":"2026-12-07T00:00:00Z","body":"Payload for lucid 1.10.16, packed from lucid-web in this repo."}]' '' '' ''
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is found however old it is -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload carrying the version is found however old it is, and alone it refuses -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'version 1.10.10: payload yes, android no' /tmp/vhr.out || { echo "FAIL the payload carrying the version is found however old it is (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"body":"Payload for lucid 1.10.9, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload at a different version is not a pass -> $rc"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload no, android no, windows no' /tmp/vhr.out || { echo "FAIL the refusal names all three platforms as absent (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
@@ -321,7 +364,7 @@ EOF
   [ $failed -eq 0 ] && echo "PASS self-test: a listed record with no version is a measured refusal that names the gap"
   # And the case that matters: the same gap, with a measurable build behind the version, must PASS.
   mkstub '[{"tag_name":"lucide-payload-v839","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."},{"tag_name":"lucid-android-v1.10.10","draft":false,"assets":[{"name":"Lucid-1.10.10.apk"}]}]' '' ''
-  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a gap plus a published build must pass, not block -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload plus a published Android release must pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'NOT MEASURED: 1 published lucid payload releases' /tmp/vhr.out || { echo "FAIL the pass still says what it could not measure (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   [ $failed -eq 0 ] && echo "PASS self-test: the same gap with a published Android build behind the version passes and still says what it could not measure"
   mkstub '[{"tag_name":"lucid-payload-v880","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
@@ -335,7 +378,7 @@ EOF
   grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is named and does not block, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: a published Android release passes, a payload without one refuses and names both halves, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a listed record with no version is named and does not block, an unlisted one is a red naming its tag, a listed record that now names a version is a stale-list red, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
   exit 0
 fi
 

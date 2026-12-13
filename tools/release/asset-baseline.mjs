@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { ghJson } = await import('./gh-budget.mjs');
 /* asset-baseline.mjs - notice a published asset whose bytes changed under a tag that did not.
  *
  * Why: on 2026-12-10 EON-1.12.14-x64.exe was replaced on eon-desktop-v1.12.14 at 11:05Z, two hours
@@ -60,9 +61,18 @@ const SELF_TEST = process.argv.includes('--self-test');
 const MAX_PAGES = Number(process.env.ASSET_BASELINE_PAGES || 20);
 
 const api = async (url) => {
-  const r = await fetch(url, {
-    headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json' }
-  });
+  /* Through the shared reader: a spent budget refuses instead of spending a call the router needs. This
+     check has no document to fall back to - it is the baseline the document is measured against - so it
+     refuses, and says which budget it was. */
+  let r;
+  try {
+    /* allowAnonymous: the baseline can be rebuilt by hand without a token, and that read spends the
+       anonymous bucket rather than the account's. The decision is stated here rather than assumed. */
+    r = await ghJson(url, { token: TOKEN, allowAnonymous: true });
+  } catch (e) {
+    if (e && e.name === 'BudgetSpent') { console.log(e.message); process.exit(3); }
+    throw e;
+  }
   if (!r.ok) throw new Error(`${url} -> HTTP ${r.status}`);
   return r.json();
 };

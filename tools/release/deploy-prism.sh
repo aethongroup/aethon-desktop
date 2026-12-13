@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
-  || { echo "FAIL: this gate cannot measure anything without gh"; exit 3; }
+  || { echo "CANNOT MEASURE: this gate cannot measure anything without gh, and that is not a verdict on the deploy"; exit 3; }
 # Deploy PRISM's web build and publish the file the download router reads, in one command.
 #
 # Why this exists: prism/web answered 404 for a whole release cycle because publishing
@@ -21,6 +21,255 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 #      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
+
+# The deploy step, as a function so its two refusals can be watched firing. A refusal nobody has seen
+# fire is a refusal that may not work: this file can refuse because wrangler exited non-zero, and it can
+# pass a deploy whose bundle shipped into an account whose Functions are not answering - which is a
+# NOT VERIFIED, not a red, and the difference is decided in deploy-readback.sh.
+deploy_step() {
+  # The subdomain is resolved and the extractor proved against wrangler's own output shape BEFORE the
+  # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
+  # what it published, and finding that out after the upload is a report, not a gate.
+  : "${SUBDOMAIN:?the Pages project's subdomain was not resolved, so a deployment's address cannot be read}"
+  WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
+  # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
+  # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
+  # exit code and tail -3, and those three lines ("Uploading _routes.json", "Deploying...", "Deployment
+  # complete!") are identical whether the bundle went up or not - a green run and a red one on that day
+  # printed exactly the same three. The deployment's own address is printed in the lines the tail threw
+  # away, and it is the only place the deployment can be asked before the alias is read.
+  if ! DEPLOY_OUT=$( $WRANGLER_CMD 2>&1 ); then
+    printf '%s\n' "$DEPLOY_OUT" | tail -20
+    echo "FAIL: wrangler exited non-zero, so nothing is known about what this deploy published"
+    return 1
+  fi
+  printf '%s\n' "$DEPLOY_OUT" | tail -3
+  # The deployment's own address, which wrangler prints as https://<hash>.<subdomain>.pages.dev. The
+  # subdomain is NOT the project name: this project is named `prism` and its subdomain is `prism-axd`
+  # (Pages API, 2026-12-13). Reading the project name here is what made NINE consecutive PRISM deploys red
+  # from 2026-12-12T20:55:58Z to 2026-12-13T06:28:04Z: wrangler printed
+  # https://2a4cb397.prism-axd.pages.dev, the pattern looked for .prism.pages.dev, the address came back
+  # empty, and the run said nothing was known about a deploy that had already shipped - the site moved
+  # every time and no run reported it. The pattern is built from the subdomain the pre-flight resolved
+  # and proved, so it cannot drift from the project it is reading.
+  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+  echo "== 3b/6 what the deployment answers at /api/health"
+  # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
+  # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
+  printf '%s\n' "$DEPLOY_OUT" > /tmp/prism-deploy.txt
+  set +e
+  bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/prism-deploy.txt --probe /api/health \
+    --no-artifact "PRISM's build produces no build.json carrying a generated stamp, so whether this run's bundle shipped is measured only by the endpoint answering as data. Declared 2026-12-13; it leaves this list when the build writes a stamp." 2>&1 | tee /tmp/prism-readback.txt
+  RB=${PIPESTATUS[0]}
+  set -e
+  # 0/1/3 in, one step conclusion out, in one place for every deploy path.
+  bash tools/release/gate-exit.sh "PRISM's /api/health read-back" "$RB" /tmp/prism-readback.txt
+}
+
+# The two cases, run before anything is built: a wrangler that fails, and a deploy whose bundle shipped
+# but whose endpoint refuses - the second must be NOT VERIFIED and exit 0, or an outage would red a good
+# deploy. Both are local: the refused endpoint is a loopback port nothing listens on.
+# Resolve the host a deployment of this project will answer on, BEFORE anything is uploaded, and prove the
+# extractor against a line in wrangler's own shape. Prints the subdomain on success.
+#
+# The subdomain is a fact about the project, not a guess: the project is named `prism` and its subdomain is
+# `prism-axd`, so a pattern built from the project name can never match what wrangler prints. Reading it
+# from the Pages API is what makes that impossible to get wrong again, and proving the extractor here is
+# what turns a wrong pattern into a red with nothing shipped instead of a red that shipped.
+#
+# Exit 1 is a measured refusal, 3 is a run that could not measure. PAGES_API_CMD exists so the six endings
+# can be watched firing in the self-test, the same way WRANGLER_CMD lets the deploy step be watched;
+# PRISM_PROBE_LINE does the same for a wrangler whose output shape has changed.
+resolve_address_host() {
+  local resp sub err probe line
+  # An absent token is a could-not-run, not a crash. This was :? which is a parameter expansion error: bash
+  # exits 1, which in this tree is a red, and it printed its complaint without this file's own words. A red
+  # that means "the tool was not there" is the one thing the three endings exist to keep apart, and the
+  # self-test case below could never have passed because it looks for this file's sentence.
+  if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "CANNOT MEASURE: CLOUDFLARE_API_TOKEN is not set, so the Pages project cannot be read, the address a deployment answers on is unknown and nothing was uploaded" >&2
+    return 3
+  fi
+  if [ -n "${PAGES_API_CMD:-}" ]; then
+    resp=$( $PAGES_API_CMD 2>/dev/null ) \
+      || { echo "CANNOT MEASURE: the Pages API could not be reached, so the address a deployment answers on is unknown and nothing was uploaded" >&2; return 3; }
+  else
+    resp=$(curl -sS -m 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+      "https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/pages/projects/${PROJECT}") \
+      || { echo "CANNOT MEASURE: the Pages API could not be reached, so the address a deployment answers on is unknown and nothing was uploaded" >&2; return 3; }
+  fi
+  sub=$(printf '%s' "$resp" | jq -r 'if .success then (.result.subdomain // empty) else empty end' 2>/dev/null || true)
+  if [ -z "$sub" ]; then
+    err=$(printf '%s' "$resp" | jq -r '.errors[0].message // "no reason given"' 2>/dev/null || echo "not JSON")
+    case "$err" in
+      *"Project not found"*) echo "FAIL: the Pages API has no project named $PROJECT, so there is no address a deploy of it could answer on; nothing was uploaded" >&2; return 1 ;;
+      *) echo "CANNOT MEASURE: the Pages API named no subdomain for $PROJECT ($err), so the address a deployment answers on is unknown and nothing was uploaded" >&2; return 3 ;;
+    esac
+  fi
+  case "$sub" in
+    *[!a-z0-9.-]*|*..*|.*|*.) echo "FAIL: the Pages API named '$sub' as $PROJECT's subdomain, which is not a host this script can build a pattern from; nothing was uploaded" >&2; return 1 ;;
+  esac
+  line=${PRISM_PROBE_LINE:-Deployment complete! Take a peek over at https://0badc0de.$sub}
+  probe=$(printf '%s\n' "$line" | grep -oE "https://[a-z0-9]+\.${sub//./\\.}" | head -1 || true)
+  if [ "$probe" != "https://0badc0de.$sub" ]; then
+    echo "FAIL: the deployment address cannot be read out of wrangler's own output shape for $sub (the probe gave '${probe:-nothing}'), so this deploy would upload and then be unable to say what it published; nothing was uploaded" >&2
+    return 1
+  fi
+  printf '%s\n' "$sub"
+}
+
+# The forward-only question only has an answer when there are two builds to order. A content id is a hash
+# of the tree, so the same commit deployed twice derives the same id; when the live build IS this build
+# there is nothing to compare, and asking "is the published build ahead of this one" about a build that is
+# this one refused a deploy whose bytes were already live and whose release row was the only thing missing
+# (2026-12-13: the site served va9121b3 built from a0bb826df, prism-web-va9121b3 was never published, and
+# the run died on "its id differs from va9121b3" while /version.json said the id was va9121b3).
+# Three answers, and the caller decides what each costs:
+#   same-build   the live build is this build, from this commit: nothing to order, publish the row
+#   id-mismatch  the live build names this commit and is a different id: one of the two derivations is wrong
+#   compare      different builds: the commit order decides, and that is the caller's existing path
+forward_only_verdict(){ # live-build live-commit head tree-build
+  if [ "$2" = "$3" ] && [ "$1" = "$4" ]; then printf '%s\n' same-build; return 0; fi
+  if [ "$2" = "$3" ]; then printf '%s\n' id-mismatch; return 0; fi
+  printf '%s\n' compare; return 0
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  ST=0; OK=0
+  st_case() { OK=$((OK+1)); echo "PASS self-test: $*"; }
+  st_bad() { echo "SELF-TEST FAIL: $*"; ST=$((ST+1)); }
+  printf 'Deployment complete!\n' > /tmp/st-noaddr.txt
+  printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism-axd.pages.dev\n' > /tmp/st-ok.txt
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD=false deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
+  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer: a bundle that shipped into an
+  # endpoint that cannot be reached is NOT VERIFIED, exit 0. If this ever exits 1, an outage would red a
+  # good deploy, which is the defect this split exists to prevent.
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
+  rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
+  # ---- the address pre-flight: six endings, each watched -----------------------------------------------
+  # Every one of these refuses BEFORE an upload, which is the point of the pre-flight, so each case is a red
+  # with nothing shipped rather than a red after a deploy. The API's answer is a file here, the same way the
+  # deploy step's wrangler output is, because the endings differ only in what the API says.
+  printf '{"success":true,"result":{"name":"prism","subdomain":"prism-axd.pages.dev"}}' > /tmp/st-api-ok.json
+  printf '{"success":false,"errors":[{"code":8000007,"message":"Project not found. The specified project name does not match any of your existing projects."}]}' > /tmp/st-api-nf.json
+  printf '{"success":true,"result":{}}' > /tmp/st-api-nosub.json
+  printf '{"success":true,"result":{"name":"prism","subdomain":"prism axd"}}' > /tmp/st-api-badhost.json
+  ap_case() { # <name> <want_rc> <want_word> <PAGES_API_CMD> [NAME=VALUE ...]
+    local name="$1" want="$2" word="$3" cmd="$4"; shift 4
+    local out rc
+    rc=0
+    out=$( ( export ACCOUNT=958e5017e0e74e6858938ea978382ae9 PROJECT=prism CLOUDFLARE_API_TOKEN=fixture
+             export PAGES_API_CMD="$cmd"
+             resolve_address_host ) 2>&1 ) || rc=$?
+    if [ "$rc" = "$want" ] && printf '%s' "$out" | grep -qE "$word"; then
+      st_case "$name"
+    else
+      st_bad "$name (wanted exit $want and /$word/, got exit $rc: $(printf '%s' "$out" | tail -1))"
+    fi
+  }
+  ap_case "the address is read from the project's subdomain and printed" 0 '^prism-axd\.pages\.dev$' 'cat /tmp/st-api-ok.json'
+  ap_case "a project the API does not have refuses, naming the project" 1 'has no project named prism' 'cat /tmp/st-api-nf.json'
+  ap_case "an API that cannot be reached is CANNOT MEASURE, not a failure" 3 'CANNOT MEASURE: the Pages API could not be reached' 'false'
+  ap_case "a success with no subdomain is CANNOT MEASURE" 3 'CANNOT MEASURE: the Pages API named no subdomain' 'cat /tmp/st-api-nosub.json'
+  ap_case "a subdomain that is not a host refuses" 1 'not a host this script can build a pattern from' 'cat /tmp/st-api-badhost.json'
+  # The shape case, on its own: a wrangler whose line no longer carries a scheme is the second way this
+  # reader can go blind, and it must refuse with nothing shipped rather than upload and then guess.
+  rc=0
+  out=$( ( export ACCOUNT=958e5017e0e74e6858938ea978382ae9 PROJECT=prism CLOUDFLARE_API_TOKEN=fixture \
+           PAGES_API_CMD='cat /tmp/st-api-ok.json' \
+           PRISM_PROBE_LINE='Deployment complete! at 0badc0de.prism-axd.pages.dev, no scheme'
+           resolve_address_host ) 2>&1 ) || rc=$?
+  if [ "$rc" = "1" ] && printf '%s' "$out" | grep -q 'cannot be read out of wrangler'; then
+    st_case "a wrangler whose output shape cannot be read refuses with nothing shipped"
+  else
+    st_bad "a wrangler whose output shape cannot be read refuses with nothing shipped (wanted exit 1, got exit $rc: $(printf '%s' "$out" | tail -1))"
+  fi
+  # The forward-only question, on its own. The site serving this very build from this very commit is the
+  # case that refused a real deploy: the ids agree, so there is no order to compare, and asking the order
+  # question anyway turned "the release row is missing" into "one of the two ids is wrong".
+  fv_case(){ _name=$1; _want=$2; shift 2; _got=$(forward_only_verdict "$@"); if [ "$_got" = "$_want" ]; then st_case "$_name"; else st_bad "$_name (wanted $_want, got $_got)"; fi; }
+  fv_case "the site already serving this very build from this very commit has no order to compare" same-build va9121b3 a0bb a0bb va9121b3
+  fv_case "the same commit under a different id is a mismatch, not an order question" id-mismatch va9121b3 a0bb a0bb vdeadbee
+  fv_case "two different builds are decided by the commit order" compare va9121b3 a0bb c0ffee vdeadbee
+  rm -f /tmp/st-api-ok.json /tmp/st-api-nf.json /tmp/st-api-nosub.json /tmp/st-api-badhost.json
+  # THE WHOLE SCRIPT, WITH NOTHING SUPPLIED. On 2026-12-12 9f9705354 deleted the 204 lines that run before
+  # the deploy - the build id derivation and its refusal, the placeholder guard, the stamp and
+  # page-integrity gates, the version fixup, the i18n served gate, and with them OUT and PROJECT - and this
+  # suite still passed, because every case above hands OUT and PROJECT to deploy_step by hand. A fixture
+  # that supplies the environment cannot prove the flow that must supply it. So this case runs the script
+  # itself as a child with nothing set and npx stubbed, and requires that it reaches the deploy step and is
+  # refused there by the stub - which is as far as it can go without uploading anything.
+  FT=$(mktemp -d)
+  rc=0; PRISM_STOP_AT_DEPLOY=1 bash "$0" > "$FT/flow.txt" 2>&1 || rc=$?
+  GOT=$(grep -m1 'flow test: reached the deploy step' "$FT/flow.txt" || true)
+  if grep -q 'unbound variable' "$FT/flow.txt"; then
+    st_bad "the flow test reached a variable the script never sets: $(grep -m1 'unbound variable' "$FT/flow.txt")"
+  elif [ "$rc" = "0" ] && grep -q '^no-op: the site already publishes' "$FT/flow.txt"; then
+    # The other honest ending: this checkout's tree is the build the site already serves, so there is
+    # nothing to deploy. A push always carries new bytes, so the case below is the one a real run takes;
+    # this one exists because a self-test run on an unchanged tree would otherwise read as a broken flow.
+    st_case "with nothing supplied the script reaches its own no-op decision on a tree that is already live"
+  elif [ "$rc" = "3" ] && grep -q 'CANNOT MEASURE: CLOUDFLARE_API_TOKEN is not set' "$FT/flow.txt"; then
+    # The address pre-flight is the last thing before the deploy step and it reads the Pages API with
+    # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
+    # and that is a measured refusal rather than a pass, so the case names which ending it got.
+    st_case "with nothing supplied the script stops at the address pre-flight as a could-not-run, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
+  elif [ "$rc" = "1" ] && grep -q 'has anything installable behind it could not be read' "$FT/flow.txt"; then
+    # The version gate is before the deploy step and reads the release list with gh. A shell where gh is
+    # installed but not authenticated cannot answer, and the gate stops rather than uploads a label nobody
+    # measured - the same honest ending as the address pre-flight below, one step earlier. CI sets GH_TOKEN,
+    # so a real run takes the branch after this one.
+    st_case "with nothing supplied the script stops at the version gate as a could-not-look, before any upload (exit 1; gh is present and not authenticated in this shell)"
+  elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
+    st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
+  elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then
+    st_bad "it reached the deploy step but without the three variables that step needs: $GOT"
+  else
+    st_case "the whole script runs with nothing supplied and reaches the deploy step: $GOT"
+  fi
+  rm -rf "$FT"
+  # ---- the version gate, both directions, through the whole script ------------------------------------
+  # The gate that stops a site advertising a version with nothing installable behind it is only worth having
+  # if a disagreement actually stops the deploy. These two cases run the script itself with a stubbed gh, so
+  # the only thing that differs between them is the release list: one has prism-android-v<version> with an
+  # APK, the other does not. The stub is the release API and nothing else.
+  PVN=$(jq -r .version prism/desk-src/package.json)
+  GS=$(mktemp -d)
+  cat > "$GS/gh" <<'GHEOF'
+#!/usr/bin/env bash
+cat "$GH_LIST"
+GHEOF
+  chmod +x "$GS/gh"
+  printf '[{"tag_name":"prism-android-v%s","draft":false,"assets":[{"name":"PRISM-Android-%s-release.apk"}]}]' "$PVN" "$PVN" > "$GS/with.json"
+  printf '[{"tag_name":"prism-android-v0.0.1","draft":false,"assets":[{"name":"PRISM-Android-0.0.1-release.apk"}]}]' > "$GS/without.json"
+  rc=0; PATH="$GS:$PATH" GH_LIST="$GS/without.json" bash "$0" > "$GS/no.txt" 2>&1 || rc=$?
+  if [ "$rc" = "1" ] && grep -q 'would advertise PRISM .* with no published Android release carrying an APK' "$GS/no.txt"; then
+    st_case "a version with no Android release stops the deploy, naming the version (exit 1, nothing uploaded)"
+  else
+    st_bad "a version with no Android release must stop the deploy (wanted exit 1 and the refusal, got exit $rc: $(tail -2 "$GS/no.txt" | tr '\n' ' '))"
+  fi
+  if grep -q 'Uploading Functions bundle\|Deployment complete!' "$GS/no.txt"; then
+    st_bad "the refused run reached an upload anyway"
+  else
+    st_case "the refused run never reaches an upload"
+  fi
+  rc=0; PATH="$GS:$PATH" GH_LIST="$GS/with.json" bash "$0" > "$GS/yes.txt" 2>&1 || rc=$?
+  if grep -q 'would advertise PRISM .* with no published Android release' "$GS/yes.txt"; then
+    st_bad "with the Android release published the gate still refused: $(tail -2 "$GS/yes.txt" | tr '\n' ' ')"
+  elif grep -q '== 2b/6' "$GS/yes.txt"; then
+    st_case "with the Android release published the gate passes and the script carries on past it (exit $rc)"
+  else
+    st_bad "the gate did not run at all in the passing case (exit $rc: $(tail -2 "$GS/yes.txt" | tr '\n' ' '))"
+  fi
+  rm -rf "$GS"
+  [ "$ST" = "0" ] && { echo "selftest passed: $OK cases"; exit 0; }
+  echo "SELF-TEST FAIL: $ST case(s)"; exit 1
+fi
+
 B="${1:-}"
 APP=prism/desk-src/app
 # The build id is the tree's own bytes now, so the deploy derives it instead of being told it. A vNNN typed
@@ -73,6 +322,24 @@ if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z 
 fi
 jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
+# ---- the advertised version must have something a person can install -------------------------------
+# A site deploy is the moment a version becomes a claim: /version.json names it and every download button on
+# the page is about it. A payload at that version says the bytes were packed; it does not say anyone can
+# download them. The check requires a published Android release carrying an APK (main's ruling, 13 December;
+# see the comment in tools/release/version-has-release.sh). It runs here - after the build id is proved and
+# the version is in the bytes, before anything is uploaded - so a version with nothing installable behind it
+# stops the deploy instead of becoming the label a visitor reads.
+# Exit 3 is could-not-look and stops too: a label nobody could check is not a measured deploy.
+echo "== 2b/6 the version this deploy advertises has a published release behind it"
+set +e
+VHR_OUT=$(bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" 2>&1); VHR_RC=$?
+set -e
+printf '%s\n' "$VHR_OUT"
+case "$VHR_RC" in
+  0) ;;
+  3) echo "FAIL: whether PRISM $PV has anything installable behind it could not be read, so this deploy was not judged and nothing was uploaded." >&2; exit 1 ;;
+  *) echo "FAIL: this deploy would advertise PRISM $PV with no published Android release carrying an APK behind it, so the site would claim a build nobody can install. Publish it, or move the label back. Nothing was uploaded." >&2; exit 1 ;;
+esac
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
 # shipping new bytes under an old cache name leaves phones on the old ones. That is the right rule for every
 # real build and the wrong one for a deploy that adds a field to /version.json and changes nothing else:
@@ -137,9 +404,17 @@ case "$_liveb" in
     [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward (looked for source_commit and commit)"; exit 1; }
     _head="$(git rev-parse HEAD)"
     if [ -z "$_refuse" ]; then
-      if [ "$_livec" = "$_head" ]; then
-        echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1
-      fi
+      _fv="$(forward_only_verdict "$_liveb" "$_livec" "$_head" "$B")"
+      case "$_fv" in
+        same-build)
+          # The site already serves exactly this tree, so the published build is this build. There is no
+          # order to compare and no rollback to refuse; the only thing that can be missing is the row.
+          echo "   same build: the site already serves $B built from this very commit ($_head), so there is no order to compare"
+          _order=ahead; _by="the ids agree" ;;
+        id-mismatch)
+          echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1 ;;
+      esac
+      if [ -z "${_order:-}" ]; then
       # The order is a question about two commits that are usually both in this checkout, so it is
       # answered here first: `git merge-base --is-ancestor` exits 0 when the published commit is an
       # ancestor of this tree, which is what forward-only means, and exits 1 when it is not. Asking
@@ -168,6 +443,7 @@ case "$_liveb" in
         _by="the GitHub compare API"
         _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
         case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
+      fi
       fi
       case "$_order" in
         ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec), answered by $_by" ;;
@@ -225,11 +501,28 @@ grep -E '^declared English fallbacks:' "$SERVED" || echo "declared English fallb
 tail -2 "$SERVED"
 rm -f "$SERVED"
 
+# ---- the address a deployment answers on, resolved and proved BEFORE anything is uploaded -----------
+# A gate after the irreversible action is a report, not a gate. Nine consecutive PRISM deploys uploaded
+# their tree and then went red on a reader that could not see the address wrangler had printed, so the
+# site shipped every time and no run said so. The subdomain is a fact about the project rather than a
+# guess, so it is read from the Pages API here, and the extractor is proved against a line in wrangler's
+# own shape. A wrong pattern now costs a red with nothing uploaded. The rules live in resolve_address_host.
+echo "== 2c/6 the deployment address is known before anything is uploaded"
+SUBDOMAIN=$(resolve_address_host) || exit $?
+echo "   a deployment answers on https://<hash>.$SUBDOMAIN, and the extractor reads that shape"
+
 echo "== 3/6 deploy"
+# The self-test's flow case stops here. Reaching this line with nothing supplied is the thing that case
+# exists to prove, and everything below it needs a live account. It is a hook rather than a truncated copy
+# of this file so the test runs the real script, in order, and not a copy that can drift from it.
+if [ "${PRISM_STOP_AT_DEPLOY:-0}" = "1" ]; then
+  echo "flow test: reached the deploy step with OUT=$OUT PROJECT=$PROJECT B=$B"
+  exit 0
+fi
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
   echo "   skipped: the site already serves these exact bytes"
 else
-  npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3
+  deploy_step
 fi
 
 echo "== 4/6 wait for the alias to serve these bytes"
@@ -331,7 +624,14 @@ done
 # download is a fact that can be read in a second, so it is read instead of inferred.
 if [ -z "$CONC" ]; then
   ZIPNAME="prism-$B-web.zip"
-  HAVE=$(gh api "repos/$REPO/releases/tags/prism-web-$B" 2>/dev/null \
+  # Resolved by name through gh release view, not through GET /releases/tags/<tag>. That endpoint answers 404
+  # for a draft - measured 2026-12-13: a draft release answered under its untagged alias with the right
+  # tag_name while the same tag answered 404 - so a release that is still a draft would read here as absent,
+  # and this step would say "the site is live with nothing to download" about a release that has the file.
+  # Today prism-web-$B is created published (prism-web-release.yml creates it with no --draft), so the old
+  # read worked in the normal case; this is the strict improvement that removes the dependence on which of
+  # the two it is, and it is the same resolution publish-release-asset.sh uses.
+  HAVE=$(gh release view "prism-web-$B" --repo "$REPO" --json assets 2>/dev/null \
          | jq -r --arg n "$ZIPNAME" '.assets[]? | select(.name == $n) | .name' | head -1 || true)
   if [ "$HAVE" = "$ZIPNAME" ]; then
     echo "   run $ID has not concluded yet, but prism-web-$B already carries $ZIPNAME: the download is published and"

@@ -685,6 +685,17 @@ async function main() {
       + 'locales, or a locale not listed there, is red. This run is not green because the gap is filled; it is '
       + 'green because nothing new was found on top of it.');
     for (const f of all) console.log('  - ' + f);
+    /* The count above says what is missing. This says what is complete, which is the number a person
+       actually wants, and names the strings still outstanding with their owner and date - so a red cannot be
+       read as "the language work is broken" when it is "two strings, one owner, one week". */
+    const complete = codes.length - new Set(all.map((f) => String(f).split(' ')[0])).size;
+    console.log('COMPLETE: ' + complete + ' of ' + codes.length + ' locale(s) carry every asked string.');
+    if (known && known.outstanding) {
+      const o = known.outstanding;
+      console.log('OUTSTANDING: ' + o.strings.length + ' string(s), owner ' + o.owner + ', due ' + o.due + ':');
+      for (const str of o.strings) console.log('  - ' + JSON.stringify(str));
+      if (o.plan) console.log('  plan: ' + o.plan);
+    }
     process.exit(0);
   }
   /* Green with a record that was taken against a different key set: the record still carries debt the tree no
