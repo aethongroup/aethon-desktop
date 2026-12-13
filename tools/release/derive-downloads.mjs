@@ -1531,7 +1531,20 @@ const STALE_AFTER_MINUTES = 90;
    deploy propagates. Those are separate numbers answering separate questions: max-age=60 is the cache's
    (how long any cache may reuse this body), and the 180 seconds in latest-vs-version.mjs is the publish's
    (has the deploy reached the alias). Do not reconcile the three; on 2026-12-13 someone did, and a
-   ninety-minute lag was reported that was really a timestamp labelled Z that was EET. */
+   ninety-minute lag was reported that was really a timestamp labelled Z that was EET.
+
+   The value, measured rather than chosen. On 2026-12-13, from the 25 most recent datum-dl deployments (21
+   distinct generation stamps, 20 gaps): median gap 9 minutes, largest gap inside a working stretch 43 minutes,
+   and one 574-minute overnight lull in which nothing was published at all - generation is release-driven, so a
+   lull is not a failure. 90 minutes is 2.1x the largest gap a running system actually produces, so one missed
+   cycle does not trip it and two do. A value that covered the lull would be nineteen hours and would say
+   nothing about anything. Re-measure from the deployment list before changing it.
+
+   Two consumers read it, and one of them can fail a check, which is why the number is not merely untidy:
+   the generated page shows its stale banner to every visitor once now > staleAfter, and datumhq's
+   tools/release/check-built-not-served.mjs stops calling a newer-build row PENDING and turns it into a
+   failing reason once the feed is stale. The router does not read it at all and never refuses a download
+   on it. */
 const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1000).toISOString();
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
