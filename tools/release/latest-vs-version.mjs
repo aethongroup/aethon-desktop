@@ -117,7 +117,7 @@ export function stampFrom(path, read = readFileSync) {
   return { ok: true, stamp: String(raw.generated) };
 }
 
-export async function waitForGeneration({ site, want, waitSeconds = 180, fetchJson = getJson, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function waitForGeneration({ site, deployment = null, want, waitSeconds = 180, fetchJson = getJson, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
   let seen = null, reads = 0;
   for (;;) {
@@ -126,7 +126,25 @@ export async function waitForGeneration({ site, want, waitSeconds = 180, fetchJs
     catch (e) { seen = `unreadable (${e.message})`; }
     if (seen === want) { out(`  the alias answers this run's generation ${want}, read ${reads} time(s)`); return 0; }
     if (Date.now() >= deadline) {
-      out(`  COULD-NOT-RUN: after ${reads} read(s) over ${Math.max(0, waitSeconds)}s the alias ${site} still answers generation ${seen ?? 'nothing'} where this run wrote ${want}. The link has not been read, because the alias is not serving this run's generation yet - that is a deploy that has not propagated, not a link that points at the wrong build.`);
+      // Which world this is, not just the two numbers. A reader who is told only "the alias answers X, this run
+      // wrote Y" cannot tell a deploy that never landed from a deploy that landed and whose alias has not
+      // followed - and those two go to different people. So the deployment address is asked the same question:
+      // it is the address this run wrote, and it answered this run's stamp when the read-back proved it.
+      let deployed = null, deployedWhy = null;
+      if (deployment) {
+        try { deployed = (await fetchJson(`${deployment}/versions.json`)).generated || null; }
+        catch (e) { deployedWhy = e.message; }
+      }
+      const head = `  COULD-NOT-RUN: after ${reads} read(s) over ${Math.max(0, waitSeconds)}s the alias ${site} answers generation ${seen ?? 'nothing'} where this run wrote ${want}.`;
+      if (!deployment) {
+        out(`${head} The link has not been read. Nothing is claimed about it.`);
+      } else if (deployed === want) {
+        out(`${head} The deployment address ${deployment} does answer this run's generation, so the deploy landed and the alias has not caught up with it. That is a routing or promotion question - the alias following a different pointer than the deploy promoted to, or promotion lagging - and not a link that points at the wrong build. The link has not been read.`);
+      } else if (deployed !== null) {
+        out(`${head} Neither address answers this run's generation: the deployment address ${deployment} answers ${deployed}. So the deploy itself did not land, and nothing is claimed about any link.`);
+      } else {
+        out(`${head} The deployment address ${deployment} could not be read (${deployedWhy}), so which of the two this is cannot be said: the deploy may not have landed, or it may have landed with an alias that has not followed. The link has not been read.`);
+      }
       return 3;
     }
     out(`  waiting: the alias answers ${seen ?? 'nothing'}, this run wrote ${want}`);
@@ -139,7 +157,7 @@ export async function check({ site = DEFAULT_SITE, deployment = null, products =
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
   if (waitFor) {
-    const rc = await waitForGeneration({ site, want: waitFor, waitSeconds, fetchJson, out, sleep });
+    const rc = await waitForGeneration({ site, deployment, want: waitFor, waitSeconds, fetchJson, out, sleep });
     if (rc !== 0) return 3;
   }
   const versionBase = deployment || site;
@@ -253,7 +271,7 @@ async function selfTest() {
     if (u.pathname === '/versions.json') {
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({
-        generated: state.gen,
+        generated: state.genOf?.[which] ?? state.gen,
         products: {
           nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610, sha256: 'a'.repeat(64) } } },
           redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43, sha256: 'b'.repeat(64) } } },
@@ -360,6 +378,31 @@ async function selfTest() {
     if (wrc === 3) pass('the wait itself answers could-not-run (3) when the alias has not caught up, not a failure');
     else fail('the wait itself answers could-not-run (3) when the alias has not caught up, not a failure', `returned ${wrc}, wanted 3`);
 
+    // The timeout has to say which world it is in, because the two worlds go to different people: a deploy that
+    // landed with an alias that has not followed is a routing question, and a deploy that never landed is the
+    // deploy's. Same exit code, different sentence, and the deployment address is what tells them apart.
+    state.gen = 'G3-not-yet';
+    // The deployment address answers the wanted stamp while the alias does not: a deploy that landed with an
+    // alias that has not followed. Each address carries its own generation so the case can say which is which.
+    state.genOf = { deploy: 'G2' };
+    const landLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 0, out: (x) => landLines.push(x), ...fast });
+    const landed = landLines.find((l) => l.includes('COULD-NOT-RUN'));
+    state.genOf = {};
+    if (rc !== 3) fail('a timeout says the deploy landed and the alias has not followed', `exit ${rc}, wanted 3`);
+    else if (!landed || !/routing or promotion/.test(landed))
+      fail('a timeout says the deploy landed and the alias has not followed', `the sentence did not name which world it was in: ${landed}`);
+    else pass('a timeout names the world it is in, not only the two generations');
+
+    // And the other world: neither address answers this run's generation.
+    const bothLines = [];
+    rc = await check({ site, deployment: 'http://127.0.0.1:1', waitFor: 'G2', waitSeconds: 0, out: (x) => bothLines.push(x), ...fast });
+    const neither = bothLines.find((l) => l.includes('COULD-NOT-RUN'));
+    if (rc !== 3) fail('a timeout with an unreadable deployment address says which world it could not tell', `exit ${rc}, wanted 3`);
+    else if (!neither || !/could not be read/.test(neither))
+      fail('a timeout with an unreadable deployment address says which world it could not tell', `the sentence did not say the deployment address was unreadable: ${neither}`);
+    else pass('a timeout with an unreadable deployment address says which of the two worlds it could not tell');
+
     // And once the alias has caught up, a link that still lands on the previous build is a real disagreement.
     state.gen = 'G2';
     state.lag = { nur: 'nur-android-v1.0.6' };
@@ -394,7 +437,7 @@ async function selfTest() {
     deploy.close();
   }
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
-  say(`self-test: ${n}/${n} - the same build on two addresses passes; a link one release behind is named with both stamps and both sizes; the same tag with different bytes is named and does not stop the deploy; the version document is read from the deployment address so a stale alias copy cannot red it; and an alias that has not caught up, an unreadable stamp, an unnamed product or an unreadable site is could-not-run rather than a pass`);
+  say(`self-test: ${n}/${n} - the same build on two addresses passes; a link one release behind is named with both stamps and both sizes; the same tag with different bytes is named and does not stop the deploy; the version document is read from the deployment address so a stale alias copy cannot red it; a timeout names which world it is in - the deploy landed and the alias has not followed, or neither address answers this run's generation, or the deployment address could not be read - and an unreadable stamp, an unnamed product or an unreadable site is could-not-run rather than a pass`);
   return 0;
 }
 
