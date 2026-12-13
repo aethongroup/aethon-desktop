@@ -94,6 +94,24 @@ jobs:
       issues: write
     uses: ./.github/workflows/workflow-hygiene.yml
 
+  selftest-suites:
+    # 178 scripts in this tree answer --self-test and nothing ran them: the fixture-coverage lint counts cases, and a
+    # case that no run executes is a file, not a check. This job runs every one that can run here and says in numbers
+    # what it ran - found, runs, skip with a reason, unread - on the green line as well as the red one, because a
+    # count that only appears on failure is a count nobody watches. It holds no write and publishes nothing, so its
+    # name reads as the check it is.
+    name: Every self-test in the tree runs, or the record says why it cannot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The runner's own four controls, before it is trusted to judge 178 scripts
+        run: python3 tools/ci/selftest-suites.py --self-test
+      - name: Every self-test the tree exposes, in numbers
+        run: python3 tools/ci/selftest-suites.py
+
   record:
     name: The commit this measured says what it measured
     needs: [publish-per-push-receipts, sweep]
