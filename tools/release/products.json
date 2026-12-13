@@ -512,6 +512,7 @@
    ],
    "min_files": 10,
    "emit_pack_scripts": false,
+   "_note_excluded": "version.json is the stamp and is written by the stamp; build.mjs and README.md are the tree's own tooling and documentation, served to nobody who loads the app, and hashing them would mean an edit to a sentence in the README moved the build id and forced a new web release. The _-prefixed files are the host config, which the server id covers instead.",
    "build": {
     "file": "sw.js",
     "regex": "const C = \"([^\"]+)\"",
@@ -527,6 +528,8 @@
     ],
     "excluded": [
      "version.json",
+     "build.mjs",
+     "README.md",
      "_*"
     ],
     "meta": "build",
