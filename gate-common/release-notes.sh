@@ -40,6 +40,17 @@ sevenzip() {
 
 # The stamp is the shell's own build identity, the <meta name="build"> the site writes into its page.
 # It is read out of the asar's bytes, not out of a manifest beside them.
+# What a payload records as the address it came from. A fetched site records its host; a package built from a
+# committed tree records the committed path itself - FERRY's fetcher reports "committed:ferry/page" as the
+# address it read, and that is the string the package carries. A check that only knew how to look for a host
+# made every site-less product unable to finish a desktop release at all.
+recorded_address() { # <site as the fetcher reported it> -> the string the payload must carry
+  case "${1:-}" in
+    committed:*) printf '%s' "$1" ;;
+    *) printf '%s' "$1" | sed 's#^[a-z]*://##;s#/.*$##' ;;
+  esac
+}
+
 stamp_of() (
   # A subshell so its EXIT trap removes the scratch directory however this returns.
   set -euo pipefail
@@ -254,6 +265,14 @@ site_shell() {
 cmd_write() {
   local tag product version site; shift 0
   tag="$1"; product="$2"; version="$3"; site="$4"; shift 4
+  # A product with no site of its own is a shape, not a missing value: FERRY's page is committed into its
+  # tree and copied in, so there is no host to name. Saying so here, by name, is the difference between a
+  # guard that describes what is absent and one that prints a blank inside a sentence - which is what this
+  # check did on FERRY-0.1.5-amd64.deb, where the message read "does not record  anywhere" and looked
+  # like the package was at fault.
+  [ -n "$site" ] || {
+    echo "FAIL: no site configured for this product, so the note cannot name the address this package came from. Pass the address the fetcher read - a URL, or committed:<path> for a package built from a committed tree"
+    exit 1; }
   local tmp stamp
   tmp=$(mktemp -d)
   ensure_release "$tag" "$product" "$version"
@@ -265,7 +284,7 @@ cmd_write() {
   for f in "$tmp"/*; do
     [ -f "$f" ] || continue
     n=$((n+1))
-    host=$(printf '%s' "$site" | sed 's#^[a-z]*://##;s#/.*$##')
+    host=$(recorded_address "$site")
     raw=$(stamp_of "$f" "$host") || { echo "FAIL: could not read the stamp out of $(basename "$f")"; exit 1; }
     hits=$(printf '%s\n' "$raw" | sed -n 's/^sitehits=//p')
     s=$(printf '%s\n' "$raw" | sed '/^sitehits=/d')
@@ -295,7 +314,11 @@ cmd_write() {
   done
   [ "$n" -gt 0 ] || { echo "FAIL: $tag carries no asset matching $*"; exit 1; }
 
-  local body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
+  local body
+  case "$site" in
+    committed:*) body="$product desktop $version, built from the shell $stamp in the tree it was packed from ($site). Unsigned builds; Windows SmartScreen may warn." ;;
+    *) body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn." ;;
+  esac
   [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
   rm -rf "$tmp"
   gh release edit "$tag" --notes "$body"
@@ -477,6 +500,7 @@ if [ "${1:-}" = "--self-test" ]; then
   mkdeb nostamp 'nothing to see here' >/dev/null
   mkdeb two 'name="build" content="v1" name="build" content="v2"' >/dev/null
   mkdeb good 'name="build" content="v123" https://eon.example/download' >/dev/null
+  mkdeb committed 'name="build" content="v123" committed:ferry/page' >/dev/null
   stamp_run() { # <name> <file> <expect rc> <expect text> [host]
     local name=$1 file=$2 want_rc=$3 want_text=$4 host=${5:-} out rc
     out=$(bash "$0" stamp "$file" ${host:+"$host"} 2>&1) && rc=0 || rc=$?
@@ -495,6 +519,24 @@ if [ "${1:-}" = "--self-test" ]; then
   # like a package whose stamp could not be read.
   stamp_run stamp-host-present "$st/good/pkg.deb" 0 'sitehits=1' 'eon.example'
   stamp_run stamp-host-absent-is-zero "$st/good/pkg.deb" 0 'sitehits=0' 'other.example'
+  # A package built from a committed tree records the committed path, not a host. FERRY has no site by
+  # design, and a reader that only knew how to look for a host made every site-less product unable to
+  # finish a desktop release - it failed with "does not record  anywhere", a blank inside a sentence.
+  stamp_run stamp-committed-address-present "$st/committed/pkg.deb" 0 'sitehits=1' 'committed:ferry/page'
+  cli_run() { # <name> <want rc> <want text> <args...>
+    local name=$1 want_rc=$2 want_text=$3; shift 3
+    local out rc
+    out=$(bash "$0" "$@" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  # A product with no site is a shape, not a missing value: it has to fail by naming what is absent, not by
+  # printing a blank inside the sentence that reports a package at fault.
+  cli_run write-with-no-site-names-the-absence 1 'no site configured for this product' write tag-x ferry 0.1.5 ''
+  cli_run recorded-address-of-a-url 0 'datum-dl.pages.dev' recorded-address 'https://datum-dl.pages.dev/gh/a/b'
+  cli_run recorded-address-of-a-committed-tree 0 'committed:ferry/page' recorded-address 'committed:ferry/page'
   # And the same reader against a real asar, which is the only shape that has files to name. A text blob
   # wearing the name app.asar cannot show whether the page is the subject or whether a doc line is being
   # counted, and that is the bug this was built for.
@@ -528,6 +570,7 @@ case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   missing) shift; cmd_missing "$@" ;;
   body-shell) shift; body_shell_of "${1:-}" ;;
+  recorded-address) shift; recorded_address "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
-  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE" >&2; exit 2 ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE | recorded-address SITE" >&2; exit 2 ;;
 esac

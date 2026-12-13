@@ -13,9 +13,9 @@
    "state": "cases"
   },
   "gate-common/release-notes.sh": {
-   "cases": 15,
+   "cases": 19,
    "kind": "suite",
-   "refusals": 28,
+   "refusals": 32,
    "state": "cases"
   },
   "gate-common/verdict-summary.sh": {

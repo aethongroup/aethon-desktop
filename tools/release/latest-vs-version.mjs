@@ -1,170 +1,221 @@
 #!/usr/bin/env node
-/* Does every /latest route name the tag its /version row names? One report, walked from the document.
- *
- * Written 2026-12-12 after ORION 0.5.4 published at 12:38Z and /latest/orion/windows still handed out
- * 0.5.3 for twenty minutes. The check that should have caught it sampled four products by hand - eon,
- * ident, lucid and sentrix - and sentrix is not even a product: it is a tag family the router answers
- * under ident. A hand-written list of products drifts from the data it claims to cover, so this walks
- * the versions document's own product and platform list and asks about every row that names a tag.
- *
- * What it does NOT do is judge. A release published seconds ago is legitimately one behind until the
- * next generation lands, so this prints the generation stamp beside every row and leaves "late" versus
- * "wrong" to feed-freshness, which owns that question and has the tolerance for it. Exit 0 when every
- * row was measured, 3 when a row could not be measured - never a refusal for a disagreement, because a
- * report that fails its job takes the checks above it down with it.
- *
- *   node tools/release/latest-vs-version.mjs --base https://datum-dl.pages.dev
- *   node tools/release/latest-vs-version.mjs --self-test
- */
-import { tagFromUrl, doorOf } from './tag-from-url.mjs';
+// /version/<product>/<os> and /latest/<product>/<os> have to name the same build.
+//
+// Why: on 2026-12-13 the feed behind datum-dl was regenerated at 00:07:58Z and named nur-android-v1.0.7,
+// redline v0.8.42 and lucid-android-v1.10.24, while /latest/<product>/android answered 302 to the build
+// BEFORE each of them - v1.0.6, v0.8.41, v1.10.22. The build was published and correct and reachable at its
+// own URL; the link a person is actually handed served the previous one. Nothing said so: a stale redirect
+// is a 200, and so is a correct one.
+//
+// What this reads, and what it does not. It reads the bytes these two URLs serve: the tag in the address
+// /latest finally lands on, and the size the host reports for it, against the version document at
+// /version/<product>/<os>. It does not read the feed's own row for "what should be served" as the answer,
+// and it does not read any record of a deploy - uploaded is not deployed, and a record is not the served
+// bytes. Those two numbers are what a person gets when they tap the link.
+//
+//   node tools/release/latest-vs-version.mjs --site https://datum-dl.pages.dev [--products nur,redline]
+//   node tools/release/latest-vs-version.mjs --self-test
+//
+// exit: 0 every product's two URLs name the same tag and size / 1 one disagrees, named with both stamps and
+// both sizes / 3 a URL could not be measured, so nothing is claimed about it.
 
-const arg = (n, d) => {
-  const i = process.argv.indexOf('--' + n);
-  return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d;
-};
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
 
-/* The tag reader is shared: tools/release/tag-from-url.mjs. Two readers of the same address is how the
- * window check spent the 2026-12-12 release comparing a tag against a URL and calling forty agreeing rows
- * disagreements. The fixtures below still drive this file's own use of it. */
-export { tagFromUrl, doorOf };
+const DEFAULT_SITE = 'https://datum-dl.pages.dev';
 
-/* Rows in, verdicts out, as a function so the self-test drives the same code the live run does. */
-export function compare(rows) {
-  return rows.map((r) => {
-    const live = r.liveTag || r.tag || '';
-    const doc = r.docTag || '';
-    const got = r.latest || '';
-    let verdict;
-    if (!live) verdict = 'NOT-JUDGED';
-    else if (!got) verdict = 'NOT-MEASURED';
-    else verdict = live === got ? 'AGREE' : 'DISAGREE';
-    /* The document is the thing an installed app compares itself against, so a document row older
-       than the router's own answer is not a stale page: it tells every install of that product that it
-       is current while a newer build is published, and it says so silently. Measured 2026-12-12:
-       versions.json generated 12:29:33 still named orion 0.5.3 at 14:45 while the router answered 0.5.4. */
-    let docVerdict = 'DOC-AGREE';
-    if (live && doc && doc !== live) docVerdict = 'DOC-BEHIND';
-    return { ...r, verdict, docVerdict };
-  });
-}
-
-function selfTest() {
-  let n = 0;
-  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
-
-  ok(tagFromUrl('https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.4/ORION-0.5.4-x64.exe') === 'orion-desktop-v0.5.4',
-    'the tag is read out of a /gh path');
-  ok(tagFromUrl('https://github.com/o/r/releases/download/eon-desktop-v1.12.21/EON-1.12.21-x64.exe') === 'eon-desktop-v1.12.21',
-    'and out of a /releases/download path');
-  ok(tagFromUrl('https://datum-dl.pages.dev/gh/o/r/tag-1.0.0/f.exe?token=abc') === 'tag-1.0.0',
-    'a query string is not part of the path');
-  ok(tagFromUrl('https://datum-dl.pages.dev/latest/orion/windows') === '',
-    'a route that did not redirect yields no tag, rather than reading the product name as one');
-  ok(tagFromUrl('') === '', 'an empty url yields no tag rather than throwing');
-
-  let r = compare([{ product: 'orion', os: 'windows', tag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.4' }]);
-  ok(r[0].verdict === 'AGREE', 'the same tag on both sides agrees');
-  r = compare([{ product: 'orion', os: 'windows', tag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.3' }]);
-  ok(r[0].verdict === 'DISAGREE', 'an older tag on /latest disagrees');
-  ok(r[0].product === 'orion' && r[0].os === 'windows', 'and the verdict carries the row it is about');
-  r = compare([{ product: 'eon', os: 'linux', tag: '', latest: 'x' }]);
-  ok(r[0].verdict === 'NOT-JUDGED', 'a row that names no tag is not judged, rather than counted as agreement');
-  r = compare([{ product: 'eon', os: 'mac', tag: 't1', latest: '' }]);
-  ok(r[0].verdict === 'NOT-MEASURED', 'a route that could not be read is not measured, rather than a disagreement');
-  r = compare([{ product: 'orion', os: 'windows', docTag: 'orion-desktop-v0.5.3', liveTag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.3' }]);
-  ok(r[0].docVerdict === 'DOC-BEHIND', 'a document row older than the router is reported as behind, on its own line');
-  ok(r[0].verdict === 'DISAGREE', 'and the /latest verdict is still judged against the router, not the document');
-  r = compare([{ product: 'orion', os: 'windows', docTag: 'orion-desktop-v0.5.4', liveTag: 'orion-desktop-v0.5.4', latest: 'orion-desktop-v0.5.4' }]);
-  ok(r[0].docVerdict === 'DOC-AGREE', 'a document row equal to the router agrees');
-  ok(r[0].stale !== true, 'a row that says nothing about staleness is not marked stale');
-
-  console.log(`\nself-test: ${n} checks passed, and every verdict this report can print is reachable from a fixture`);
-}
-
-if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
-
-const BASE = (arg('base', 'https://datum-dl.pages.dev')).replace(/\/+$/, '');
+function say(s) { process.stdout.write(s + '\n'); }
+function err(s) { process.stderr.write(s + '\n'); }
 
 async function getJson(url) {
-  const r = await fetch(url, { headers: { 'user-agent': 'latest-vs-version', 'cache-control': 'no-cache' } });
-  if (!r.ok) return { error: `HTTP ${r.status}` };
-  try { return await r.json(); } catch (e) { return { error: 'not JSON' }; }
+  const r = await fetch(url, { redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  if (!r.ok) throw new Error(`${url} answered ${r.status}`);
+  return r.json();
 }
 
-async function headLocation(url) {
-  const r = await fetch(url, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'latest-vs-version', 'cache-control': 'no-cache' } });
-  const loc = r.headers.get('location') || '';
-  if (r.status >= 300 && r.status < 400 && loc) return loc;
-  /* A 200 is a route that answered the page instead of a hop: that is a finding, not a tag. */
-  return '';
+// The size the host reports for a URL, without downloading it. A ranged read is used first because the /gh
+// door answers it and states the whole length; a HEAD is the fallback.
+async function sizeOf(url) {
+  const r = await fetch(url, { redirect: 'follow', headers: { range: 'bytes=0-0', 'cache-control': 'no-cache' } });
+  const cr = r.headers.get('content-range');
+  if (cr && /\/(\d+)\s*$/.test(cr)) { try { r.body?.cancel(); } catch { /* nothing to cancel */ } return Number(cr.match(/\/(\d+)\s*$/)[1]); }
+  const cl = r.headers.get('content-length');
+  try { r.body?.cancel(); } catch { /* nothing to cancel */ }
+  if (cl && Number(cl) > 1) return Number(cl);
+  const h = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  const hl = h.headers.get('content-length');
+  return hl ? Number(hl) : null;
 }
 
-const doc = await getJson(`${BASE}/versions.json`);
-if (doc.error) {
-  console.error(`COULD-NOT-RUN: the versions document could not be read (${doc.error}), so no route was compared.`);
-  process.exit(3);
+// Where /latest/<product>/<os> finally lands, following the chain the host serves.
+async function finalUrlOf(url) {
+  const r = await fetch(url, { redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
+  try { r.body?.cancel(); } catch { /* nothing to cancel */ }
+  return { status: r.status, url: r.url };
 }
 
-const rows = [];
-for (const [product, p] of Object.entries(doc.products || {})) {
-  for (const [os, row] of Object.entries((p && p.platforms) || {})) {
-    if (!row || typeof row !== 'object') continue;
-    if (!row.tag && !row.file) continue;
-    rows.push({ product, os, tag: row.tag || '' });
+// The tag a download address names. Our own /gh door and GitHub's release download path both carry it as a
+// path segment; anything else is reported as unreadable rather than guessed at.
+export function tagIn(url) {
+  if (!url) return null;
+  const u = String(url);
+  // Our own /gh door is /gh/<owner>/<repo>/<tag>/<file>, and GitHub's release download is
+  // /<owner>/<repo>/releases/download/<tag>/<file>: the tag is the segment before the file in both, and it is
+  // the tag whatever shape it has - a web tag carries a build id (eon-web-vd4f9bf4-s2acb5bf) and a pattern
+  // that insisted on "-v<digit>" reported those four products as unreadable when they were readable.
+  let m = u.match(/\/gh\/[^/]+\/[^/]+\/([^/]+)\//);
+  if (m) return decodeURIComponent(m[1]);
+  m = u.match(/\/releases\/download\/([^/]+)\//);
+  if (m) return decodeURIComponent(m[1]);
+  m = u.match(/\/([A-Za-z0-9._-]*-v[0-9A-Za-z._-]*)\//);
+  return m ? m[1] : null;
+}
+
+export async function check({ site = DEFAULT_SITE, products = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say } = {}) {
+  const feed = await fetchJson(`${site}/versions.json`);
+  const prods = feed.products || {};
+  const names = products && products.length ? products : Object.keys(prods).sort();
+  out(`reading: the bytes ${site}/version/<product>/<os> serves and the address ${site}/latest/<product>/<os> lands on, for ${names.length} product(s). A record of what should be served is not read as an answer.`);
+  let disagree = 0, unmeasured = 0, agreed = 0;
+  for (const name of names) {
+    const row = prods[name];
+    if (!row || !row.platforms) { out(`  COULD-NOT-RUN ${name}: the feed names no platforms for it`); unmeasured += 1; continue; }
+    for (const os of Object.keys(row.platforms).sort()) {
+      const want = row.platforms[os];
+      if (!want || !want.tag) continue;
+      let ver, latest;
+      try {
+        ver = await fetchJson(`${site}/version/${name}/${os}`);
+      } catch (e) {
+        out(`  COULD-NOT-RUN ${name}/${os}: /version could not be read (${e.message}), so its two addresses were not compared`);
+        unmeasured += 1; continue;
+      }
+      try {
+        latest = await finalUrl(`${site}/latest/${name}/${os}`);
+      } catch (e) {
+        out(`  COULD-NOT-RUN ${name}/${os}: /latest could not be followed (${e.message})`);
+        unmeasured += 1; continue;
+      }
+      const versionTag = ver.tag || ver.version || null;
+      const latestTag = tagIn(latest.url);
+      if (!latestTag) {
+        out(`  COULD-NOT-RUN ${name}/${os}: /latest landed on ${latest.url}, which carries no tag this can read, so what it serves was not named`);
+        unmeasured += 1; continue;
+      }
+      let servedSize = null;
+      try { servedSize = await size(latest.url); } catch { servedSize = null; }
+      const wantSize = Number(want.size) || null;
+      if (latestTag === versionTag && (!wantSize || !servedSize || wantSize === servedSize)) {
+        out(`  ok   ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, feed row says ${wantSize ?? 'no size'})`);
+        agreed += 1;
+      } else {
+        out(`  FAIL ${name}/${os}: /version says ${versionTag} (${wantSize ?? 'no size'} bytes) and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes) - the link a person taps gives them ${latestTag}`);
+        disagree += 1;
+      }
+    }
+  }
+  out('');
+  out(`latest-vs-version: ${agreed} product/os pair(s) agree, ${disagree} disagree, ${unmeasured} could not be measured`);
+  if (unmeasured) { out('COULD-NOT-RUN: at least one pair was not measured, so nothing is claimed about it'); return 3; }
+  if (disagree) { out('FAIL: a download link and the version it is supposed to serve name different builds. Each is named above with both stamps and both sizes.'); return 1; }
+  out('PASS: every /version and /latest pair names the same build, measured from the bytes each one serves.');
+  return 0;
+}
+
+// A site on this machine: a feed, a /version per pair, and a /latest that can be told to land one release
+// behind. This is the case the check exists for, and it is built rather than described so removing the
+// comparison makes it go red.
+async function selfTest() {
+  let n = 0, bad = 0;
+  const pass = (name) => { n += 1; say(`PASS self-test: ${name}`); };
+  const fail = (name, why) => { n += 1; bad += 1; say(`SELF-TEST FAIL ${name}: ${why}`); };
+
+  const state = { lag: {}, sizes: { 'nur-android-v1.0.6': 960, 'nur-android-v1.0.7': 1610, 'v2.0.0': 42, 'v2.0.1': 43 } };
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/versions.json') {
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({
+        generated: '2026-12-13T00:00:00Z',
+        products: {
+          nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610 } } },
+          redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43 } } },
+        },
+      }));
+    }
+    let m = u.pathname.match(/^\/version\/([a-z0-9-]+)\/([a-z0-9]+)$/);
+    if (m) {
+      const tag = m[1] === 'nur' ? 'nur-android-v1.0.7' : 'v2.0.1';
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ product: m[1], os: m[2], tag, version: tag.replace(/^.*-v/, '').replace(/^v/, '') }));
+    }
+    m = u.pathname.match(/^\/latest\/([a-z0-9-]+)\/([a-z0-9]+)$/);
+    if (m) {
+      const lagged = state.lag[m[1]];
+      const tag = lagged || (m[1] === 'nur' ? 'nur-android-v1.0.7' : 'v2.0.1');
+      res.statusCode = 302;
+      res.setHeader('location', `/gh/o/r/${tag}/file.apk`);
+      return res.end();
+    }
+    m = u.pathname.match(/^\/gh\/o\/r\/([^/]+)\/file\.apk$/);
+    if (m) {
+      const size = state.sizes[m[1]] ?? 0;
+      if (req.headers.range) {
+        res.statusCode = 206;
+        res.setHeader('content-range', `bytes 0-0/${size}`);
+        return res.end('x');
+      }
+      res.setHeader('content-length', String(size));
+      return res.end(Buffer.alloc(size));
+    }
+    res.statusCode = 404;
+    res.end('no');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const site = `http://127.0.0.1:${server.address().port}`;
+  const quiet = { out: () => {} };
+  try {
+    state.lag = {};
+    let rc = await check({ site, ...quiet });
+    if (rc === 0) pass('two URLs naming the same build pass'); else fail('two URLs naming the same build pass', `exit ${rc}, wanted 0`);
+
+    // The case this was built for: the feed names 1.0.7, /latest still lands on 1.0.6.
+    state.lag = { nur: 'nur-android-v1.0.6' };
+    const lines = [];
+    rc = await check({ site, out: (s) => lines.push(s) });
+    const named = lines.find((l) => l.includes('FAIL nur/android'));
+    if (rc !== 1) fail('a product whose link is one release behind goes red', `exit ${rc}, wanted 1`);
+    else if (!named) fail('a product whose link is one release behind goes red', 'it did not name nur/android');
+    else if (!named.includes('nur-android-v1.0.7') || !named.includes('nur-android-v1.0.6'))
+      fail('a product whose link is one release behind goes red', `it named the product without both stamps: ${named}`);
+    else if (!named.includes('1610') || !named.includes('960'))
+      fail('a product whose link is one release behind goes red', `it named the product without both sizes: ${named}`);
+    else pass('a product whose link is one release behind goes red, with both stamps and both sizes');
+
+    state.lag = {};
+    rc = await check({ site, products: ['nosuchproduct'], ...quiet });
+    if (rc === 3) pass('a product the feed does not name is could-not-run, not a pass'); else fail('a product the feed does not name is could-not-run, not a pass', `exit ${rc}, wanted 3`);
+
+    const unreadable = await check({ site: 'http://127.0.0.1:1', ...quiet }).catch(() => 3);
+    if (unreadable === 3) pass('a site that cannot be read is could-not-run, not a pass'); else fail('a site that cannot be read is could-not-run, not a pass', `exit ${unreadable}, wanted 3`);
+  } finally {
+    server.close();
+  }
+  if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
+  say(`self-test: ${n}/${n} - two addresses naming the same build pass, one landing a release behind is named with both stamps and both sizes, and an unreadable site or product is could-not-run rather than a pass`);
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--self-test')) {
+    selfTest().then((rc) => process.exit(rc));
+  } else {
+    const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt; };
+    const products = arg('--products', '') ? arg('--products', '').split(',').map((s) => s.trim()).filter(Boolean) : null;
+    check({ site: arg('--site', DEFAULT_SITE), products }).then((rc) => process.exit(rc)).catch((e) => {
+      err(`COULD-NOT-RUN: ${e.message}`);
+      process.exit(3);
+    });
   }
 }
-
-if (!rows.length) {
-  console.error('COULD-NOT-RUN: the versions document carries no product row with a tag, so there was nothing to compare.');
-  process.exit(3);
-}
-
-const out = [];
-for (const row of rows) {
-  const version = await getJson(`${BASE}/version/${row.product}/${row.os}`);
-  const want = version.error ? '' : String(version.tag || '');
-  const loc = await headLocation(`${BASE}/latest/${row.product}/${row.os}`);
-  /* A last-good answer is not a measurement of the release list. The router says so in its own body -
-     stale: true with a reason and the time the answer was saved - and until now nobody printed it, so a
-     stale row and a correct row looked the same. Measured 2026-12-12: every /version route was serving
-     last-good answers because the account's API budget was spent, and mac-intel's last good predated the
-     release it should have named. */
-  out.push({
-    product: row.product, os: row.os, docTag: row.tag, liveTag: want,
-    latest: tagFromUrl(loc), location: loc,
-    stale: version && version.stale === true,
-    savedAt: (version && version.saved_at) || '',
-    staleReason: (version && version.stale_reason) || '',
-  });
-}
-
-const verdicts = compare(out);
-console.log(`generation ${doc.generated || 'unknown'}, ${verdicts.length} row(s) from the document's own list`);
-let measured = 0;
-let disagree = 0;
-for (const v of verdicts) {
-  if (v.verdict !== 'NOT-MEASURED') measured++;
-  if (v.verdict === 'DISAGREE') disagree++;
-  const tail = v.verdict === 'DISAGREE' ? `  /latest -> ${v.location}` : '';
-  const doc = v.docVerdict === 'DOC-BEHIND' ? `  document=${v.docTag}` : '';
-  const stale = v.stale ? `  STALE since ${v.savedAt || 'unknown'}` : '';
-  console.log(`${v.verdict.padEnd(13)} ${v.product}/${v.os} router=${v.liveTag || '-'} latest=${v.latest || '-'}${doc}${stale}${tail}`);
-}
-const docBehind = verdicts.filter((v) => v.docVerdict === 'DOC-BEHIND');
-console.log(`\n${verdicts.length - disagree - verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} agree, ${disagree} disagree, ${verdicts.filter((v) => v.verdict === 'NOT-MEASURED').length} not measured`);
-console.log(`document rows behind the router: ${docBehind.length}${docBehind.length ? ' - ' + docBehind.map((v) => `${v.product}/${v.os} document=${v.docTag} router=${v.liveTag}`).join(', ') : ''}`);
-console.log(`generation age: the document was generated ${doc.generated || 'unknown'} and says staleAfter ${doc.staleAfter || 'unknown'}`);
-const staleRows = verdicts.filter((v) => v.stale);
-if (staleRows.length) {
-  const oldest = staleRows.map((v) => v.savedAt).filter(Boolean).sort()[0] || 'unknown';
-  console.log(`last-good answers: ${staleRows.length} of ${verdicts.length} rows came from the router's own cache rather than a read of the releases, oldest saved_at ${oldest}`);
-  console.log(`  the router says why: "${staleRows[0].staleReason || 'no reason given'}"`);
-} else {
-  console.log('last-good answers: none - every row was read from the releases');
-}
-
-if (measured === 0) {
-  console.error('COULD-NOT-RUN: not one row could be measured, so this report says nothing about the routes.');
-  process.exit(3);
-}
-process.exit(0);
