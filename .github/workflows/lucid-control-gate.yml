@@ -222,8 +222,13 @@ jobs:
           FEED_BASE: https://datum-dl.pages.dev
           FEED_PRODUCT: lucid
           FEED_OS: android
-          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
+          # The host comes from the repository variable, and the guard below names that variable rather
+          # than the alias it is copied into: a check on FEED_ROUTE_BASE would pass while the variable
+          # itself was never set, which is the shape this rule exists to stop.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this step can ask the feed for a route}"
           set -euo pipefail
           # The version is read out of the tag rather than typed, and only when the tag is the shape this
           # gate publishes. A tag of another shape leaves FEED_VERSION unset, so the script asks the
