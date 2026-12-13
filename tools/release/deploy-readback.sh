@@ -86,7 +86,11 @@ PYS
     printf '{"generated":"2026-12-12T14:23:00Z"}' > "$T/build-other.json"
     printf '{"product":"x"}' > "$T/build-stampless.json"
     expect 0 "a bundle this run built, answered as data with its own stamp, is VERIFIED" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
-    expect 0 "a bundle this run built into an account that does not answer is NOT VERIFIED, not a red" -- --address "$U" --output "$T/up.txt" --probe /missing --stamp-file "$T/build-same.json"
+    # This case used to expect 0 - NOT VERIFIED, "not a red". Main's ruling on 13 December: a deploy that
+    # could not check itself must not look like one that did, so a Functions deployment whose endpoint never
+    # answers is exit 3, could-not-measure. The case name says which ending it got so the change is visible
+    # in the suite rather than only in the diff.
+    expect 3 "a bundle this run built into an account that does not answer is COULD NOT MEASURE, not a green" -- --address "$U" --output "$T/up.txt" --probe /missing --stamp-file "$T/build-same.json"
     expect 0 "a static project answering its own page is VERIFIED" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /page
     expect 1 "a static project that does not answer its pages fails" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /missing
     # The stamp rule: the probe's body carries the generation the bundle answering it resolved, and this run's
@@ -206,11 +210,40 @@ done
 # which is the case where it is least needed: a deployment that published half of itself is exactly the one whose
 # probes miss, and under the old order that case was never compared at all.
 if [ -n "$WANT" ]; then
-  GOT=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
-  echo "   stamp: this run generated $WANT, the deployment answered ${GOT:-nothing}"
-  if [ "$MISSED" = "0" ] && [ "$GOT" != "$WANT" ]; then
-    echo "FAIL: the deployment's own Function answered stamp '${GOT:-nothing}' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
+  # POLL, because a Pages Function goes live behind its static assets rather than with them. Measured on
+  # 2026-12-13 by the CORTEX deploy: its own deployment URL answered the site's page with no stamp 14 seconds
+  # after the upload, and answered correctly 56 seconds after it. A single read inside that window called a
+  # healthy deploy broken, which is the same defect as every other one today - an instrument that cannot tell
+  # "not yet" from "not there". The bound is 120 seconds in 15-second steps: the 56 seconds measured, doubled
+  # for margin, rather than whatever number would have made that run pass.
+  # Default ONE read, not eight. Cloudflare quota emergency, 13 December: the account was at 91,080 of
+  # 100,000 free requests and about to cap, and the rule from main is one fetch per URL immediately after a
+  # deploy. The measurement above (56s of Function lag behind static assets) is why polling exists and what
+  # its bound should be when the emergency lifts - set READBACK_ATTEMPTS=8 READBACK_STEP=15 then. Until then
+  # a silent endpoint is a could-not-measure after one read rather than after eight requests.
+  ATTEMPTS=${READBACK_ATTEMPTS:-1}
+  STEP=${READBACK_STEP:-15}
+  GOT=""; LAST=""; i=0
+  while [ "$i" -lt "$ATTEMPTS" ]; do
+    i=$((i+1))
+    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+    GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+    LAST=$(printf '%s' "$BODY" | head -c 140 | tr '\n' ' ')
+    echo "   stamp attempt $i/$ATTEMPTS: this run generated $WANT, the deployment answered ${GOT:-nothing}"
+    [ -n "$GOT" ] && break
+    [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
+  done
+  if [ -z "$GOT" ]; then
+    echo "CANNOT MEASURE: the deployment at $ADDR never answered a stamp in $((ATTEMPTS * STEP))s of polling, so whether this run's bundle is being served was not measured. Last thing it answered: '${LAST:-nothing}'"
+    exit 3
+  fi
+  if [ "$GOT" != "$WANT" ]; then
+    echo "FAIL: the deployment's own Function answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
     exit 1
+  fi
+  if [ "$MISSED" != "0" ]; then
+    echo "CANNOT MEASURE: the stamp is this run's own ($GOT), so its bundle is being served, but $MISSED of ${#PROBES[@]} probe path(s) did not answer as data and this run cannot say the deployment is whole. Probes are listed above."
+    exit 3
   fi
 fi
 if [ "$MISSED" = "0" ]; then
@@ -226,8 +259,11 @@ if [ "$EXPECT" = "yes" ]; then
   # deleted the reference was left behind: under set -u that path died on an unbound variable, so a deploy
   # that could not answer was a crash instead of the NOT VERIFIED line it is meant to be. The suite caught it
   # on the first run after the patch, which is the only reason it is not in tonight's deploy.
-  echo "NOT VERIFIED: the deployment did not answer as data at $MISSED of ${#PROBES[@]} probe path(s). Nothing here says whether the bundle is being served: the endpoint did not answer, which measures the account's state rather than this deployment's. Not a red, not a green."
-  echo "   what this run knows: it built the bundle stamped $WANT, and published it to $ADDR (the probe answers are above). The bundle's existence is this run's own evidence; the endpoint's silence is the account's."
+  # This used to exit 0 as NOT VERIFIED. Main's ruling, 13 December: a Functions deploy whose endpoint never
+  # answers is exit 3, could-not-measure, naming the address - because "not verified" and "fine" are the same
+  # colour to every reader downstream, and a deploy that could not check itself must not look like one that did.
+  echo "CANNOT MEASURE: the deployment did not answer as data at $MISSED of ${#PROBES[@]} probe path(s), so whether the bundle is being served was not measured. This run built the bundle stamped $WANT and published it to $ADDR (probe answers above); the endpoint's silence is the account's, and it is not a green."
+  exit 3
   exit 0
 fi
 echo "FAIL: this project has no Functions, so its own pages are the thing that must answer, and $MISSED of ${#PROBES[@]} probe path(s) on the deployment this run made did not."
