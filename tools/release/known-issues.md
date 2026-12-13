@@ -29,6 +29,14 @@ Measured on the tree at `01160912d`:
   above it. A timeout is satisfied by writing 360, and at that point every job has one and none of
   them catches a hang.
 
+**A third state, and its first real firing.** A run that ends `cancelled` is not a run that passed, and
+nothing in the repo treated it as a finding: a job cancelled by its own timeout, or by a concurrency group,
+left no trace beyond the word. The feed/CI watch now checks three states - failed, still in progress past 90
+minutes, and cancelled - and asks of a cancellation whether a later run of the same workflow concluded success
+for the same commit. Its first real firing was on 13 December at 06:50:43Z, on the workflow built to say which
+run covered a cancelled commit: `A cancelled run says which run covered its commit` concluded **cancelled**
+itself. The instrument's first catch was itself.
+
 **What was fixed, and what is only recorded.** `feed-on-release` now has a 15-minute job timeout and `timeout 30`
 on each `gh` call in its dispatch step; downloads-page's `page` job has 25 minutes and the same bound on its
 pins step. The other 311 gaps and the 36 long timeouts are recorded, not fixed.
