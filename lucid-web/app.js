@@ -3023,12 +3023,19 @@ async function init() {
    at least once before the overlay is allowed to count frames on it. A paint the browser records
    for a box is not this - the overlay once faded on one and left four empty frames behind it. */
 function markReady() {
-  /* The opening state leaves here, not on a timer: data-lucid-ready is the app saying the interface is up. */
+  /* The opening state is the state he picked, and it has to be seen to be an opening state. Measured on a local
+     load, the cover lifts and this layer left on the same signal, so the state never appeared at all: the
+     interface was already painted underneath and nobody saw it. It now holds for BOOT_HOLD after the app is
+     ready, then fades over the interface it has been covering. The hold is the whole cost - the app is painted
+     and interactive underneath it the entire time. */
+  var BOOT_HOLD = 380;
   try {
     var b = document.getElementById('lucidBoot');
     if (b && !b.classList.contains('gone')) {
-      b.classList.add('gone');
-      setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 320);
+      setTimeout(function () {
+        b.classList.add('gone');
+        setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 320);
+      }, BOOT_HOLD);
     }
   } catch (e) {}
   requestAnimationFrame(function () {

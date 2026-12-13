@@ -1102,7 +1102,13 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 .waitword{
   display:inline-flex;align-items:center;gap:.5em;font:inherit;font-weight:600;letter-spacing:.005em;
   color:var(--muted);vertical-align:baseline;
+  /* The dots are the first item, so the line's own direction decides which edge that is. The bubble sets
+     dir="auto" from the message text, which is not the same thing as the interface's direction, so the line
+     takes the document's direction explicitly: dots at the inline-start edge, label after them, in either
+     language, with no per-language branch anywhere. --flip mirrors the two motions that travel sideways. */
+  direction:inherit;--flip:1;
 }
+html[dir="rtl"] .waitword{direction:rtl;--flip:-1}
 .waitword .wdots{display:inline-flex;align-items:center;gap:.22em;height:1em;flex:none;position:relative}
 .waitword .wdots i{
   width:.30em;height:.30em;border-radius:999px;background:currentColor;opacity:.45;animation:none;
@@ -1113,7 +1119,6 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
    the answer will appear so nothing shifts when the token lands. Each variant is a different motion, not a
    timing tweak, chosen by html[data-dots="1..8"]. Every cycle divides 3 s, so a three-second recording loops
    seamlessly. No spinner, no progress bar. */
-html:not([data-dots]) .waitword .wdots i,
 html[data-dots="1"] .waitword .wdots i{animation:dotsRise 1.5s cubic-bezier(.45,0,.55,1) infinite}
 html[data-dots="1"] .waitword .wdots i:nth-child(2){animation-delay:.15s}
 html[data-dots="1"] .waitword .wdots i:nth-child(3){animation-delay:.3s}
@@ -1133,7 +1138,7 @@ html[data-dots="4"] .waitword .wdots i{animation:dotsDrift 3s ease-in-out infini
 html[data-dots="4"] .waitword .wdots i:nth-child(1){--drift:-.2em}
 html[data-dots="4"] .waitword .wdots i:nth-child(2){--drift:0em;opacity:.6}
 html[data-dots="4"] .waitword .wdots i:nth-child(3){--drift:.2em}
-@keyframes dotsDrift{0%,100%{transform:translateX(0)}50%{transform:translateX(var(--drift))}}
+@keyframes dotsDrift{0%,100%{transform:translateX(0)}50%{transform:translateX(calc(var(--flip) * var(--drift)))}}
 
 html[data-dots="5"] .waitword .wdots i{animation:dotsWave 1.5s ease-in-out infinite}
 html[data-dots="5"] .waitword .wdots i:nth-child(2){animation-delay:.1s}
@@ -1151,7 +1156,11 @@ html[data-dots="6"] .waitword .wdots i:nth-child(3){animation-delay:.5s}
 html[data-dots="7"] .waitword .wdots i{animation:dotsPulse 1.5s ease-in-out infinite}
 @keyframes dotsPulse{0%,100%{transform:scale(.82);opacity:.4}50%{transform:scale(1.1);opacity:1}}
 
+/* 8 is what he picked, so it is the state with no attribute as well: a build that has to be told which
+   motion to draw would go back to the old one the first time a page forgot the attribute. */
+html:not([data-dots]) .waitword .wdots i,
 html[data-dots="8"] .waitword .wdots i{opacity:.25}
+html:not([data-dots]) .waitword .wdots::after,
 html[data-dots="8"] .waitword .wdots::after{
   content:'';position:absolute;inset-inline-start:0;top:50%;width:.30em;height:.30em;margin-top:-.15em;
   border-radius:999px;background:currentColor;opacity:0;
@@ -1160,11 +1169,11 @@ html[data-dots="8"] .waitword .wdots::after{
 @keyframes dotsArcRun{
   0%{transform:translate(0,0);opacity:0}
   8%{opacity:1}
-  25%{transform:translate(.26em,-.26em)}
-  50%{transform:translate(.52em,0)}
-  75%{transform:translate(.78em,-.26em)}
+  25%{transform:translate(calc(var(--flip) * .26em),-.26em)}
+  50%{transform:translate(calc(var(--flip) * .52em),0)}
+  75%{transform:translate(calc(var(--flip) * .78em),-.26em)}
   92%{opacity:1}
-  100%{transform:translate(1.04em,0);opacity:0}
+  100%{transform:translate(calc(var(--flip) * 1.04em),0);opacity:0}
 }
 
 /* the eight older directions (html[data-waitanim]) draw their own mark, so they hide the dots */
