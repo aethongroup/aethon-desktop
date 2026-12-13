@@ -331,6 +331,27 @@ What a gate now requires: the Windows leg puts that probe log on the release as
 `<PRODUCT>-<VERSION>-windows-probe.log`, and the job that makes a release public downloads it and refuses
 in three named ways without it (8f532fa3). A missing probe is exit 3, not a pass.
 
+## Where proof lives: a release asset is durable, an artifact is not
+
+The probe log above is a release asset for a reason that is easy to get backwards: it is the only place it
+outlives the run. Measured on 2026-12-13 - `GET /repos/aethongroup/aethon-desktop/actions/permissions/artifact-and-log-retention`
+answers `{"days":3,"maximum_allowed_days":90}`, and the Windows leg's own artifact (`lucid-198-win`) expired
+three days after the run that made it. A release asset does not expire.
+
+The rule, so it is not decided again per product: evidence that a person or a later audit may need - the
+probe log, a readback, a proof picture - lives somewhere durable, which in practice is the release asset. An
+artifact is for the gate's own use inside the run, where the publish job reads it minutes later. Three days,
+or ninety at most, is not the life of a release people download for months, so moving proof into an artifact
+is moving it to where it will expire.
+
+And a `.log` beside a release is not clutter when the body says what it is. The Windows leg writes
+`First-install probe for these bytes: attempts 20, crashed 0, did not install 0` into the body, read from the
+log it just wrote, so the file reads as evidence instead of as something that leaked. A log with no attempts
+line gets no claim: the body stays silent rather than asserting a result nobody measured.
+
+FORGE is the open case in the other direction - its probe log is an artifact the publish job reads minutes
+later and it is never put on the release, so its proof stops existing three days after each run.
+
 ## Where the SENTRIX update-check source actually is: one file, and three copies of deployed artifacts
 
 The update check reads `/releases/latest`, which is whatever landed last in the repository, and it stripped

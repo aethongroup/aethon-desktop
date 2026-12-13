@@ -326,6 +326,27 @@ jobs:
             gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file /tmp/body.txt
             echo "the body now names $IMG"
           fi
+          # The probe log sits beside the release because it is the only place it outlives the run - this
+          # repository keeps artifacts for three days, and a release is downloaded for months. Beside the
+          # release it is proof; on its own a .log file reads as clutter or as something that leaked, so the
+          # body says what it is, in the numbers the probe actually printed - read from the log this run
+          # wrote, never typed in here. A log with no attempts line gets no claim: the body stays silent
+          # rather than asserting a probe result nobody measured.
+          PROBE="/tmp/LUCID-${{ inputs.version }}-windows-probe.log"
+          BODY=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json body -q .body)
+          LINE=""
+          if [ -f "$PROBE" ]; then
+            LINE=$(tr -d '\r' < "$PROBE" | grep -E '^attempts [0-9]+, crashed [0-9]+, did not install [0-9]+$' | tail -1 || true)
+          fi
+          if [ -z "$LINE" ]; then
+            echo "note: the probe log is not in this job's /tmp or carries no attempts line, so the body makes no probe claim"
+          elif printf '%s' "$BODY" | grep -q '^First-install probe for these bytes: '; then
+            echo "the body already says what the probe log is"
+          else
+            printf '%s\n\nFirst-install probe for these bytes: %s. Its log, LUCID-%s-windows-probe.log, sits beside this release: it is the evidence, not a stray file.\n' "$BODY" "$LINE" "${{ inputs.version }}" > /tmp/body.txt
+            gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file /tmp/body.txt
+            echo "the body now says what the probe log is: $LINE"
+          fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           # A leg that has published must stay verifiable after the run is gone. On 1.10.17 the Windows leg
           # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
