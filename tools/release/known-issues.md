@@ -41,6 +41,35 @@ itself. The instrument's first catch was itself.
 on each `gh` call in its dispatch step; downloads-page's `page` job has 25 minutes and the same bound on its
 pins step. The other 311 gaps and the 36 long timeouts are recorded, not fixed.
 
+## Two products' signing keys are repo-scoped on a public repository (recorded 2026-12-13)
+
+Not a defect that broke anything. A known limitation with a named fix, recorded here so the next person does not
+have to rediscover the shape of it.
+
+**What it is.** Five repository secrets have no twin in the `signing` environment: `FERRY_KEYSTORE_B64`,
+`FERRY_KS_PASS`, `REDLINE_KEYSTORE_B64`, `REDLINE_KEYSTORE_PASSWORD`, `REDLINE_KEY_ALIAS`. On 12 December the
+keystore surface was cut from "any workflow on any branch, no approval" to "main only" by deleting 21 repo-scope
+duplicates whose same-name twin was already in the environment; these five were left because they had no twin.
+Measured 2026-12-13: the environment holds 24 secrets covering AH, ALMAHDY, FORGE, LUCID, MISHKAT, ORION, SENTRIX
+and STASH, and no FERRY or REDLINE entry of any name. The five are still repo-scoped, last written 2026-12-11 and
+2026-12-12.
+
+**What it costs.** The repository is public, so any job running on `main` - a push, a pull request from a branch
+that has landed, a workflow a contributor adds and a maintainer merges - can read FERRY's and REDLINE's signing
+key and the password that unlocks it. Nothing has gone wrong; the exposure is the shape of the repository, and it
+is the same exposure every other product had until 12 December.
+
+**What closes it.** Moving those five into the `signing` environment, which is what was done for the other eight
+products. That needs the keystore files themselves, and they are not in our storage - so the work is "find or
+regenerate the FERRY and REDLINE keystores", not "move five secrets". Regenerating one means re-signing that
+product's released APKs, which is a release decision rather than a five-minute migration. Anyone who reads this as
+a copy-paste job will find out at the wrong moment.
+
+**What is not done.** The two proof runs that would confirm the environment can sign for a product without a
+repo-scope copy - a keystore check reading FORGE from the environment, and the IDENT lane signing from it - have
+never started. Neither has a verdict, so the environment path is proven for the eight products only by the fact
+that their duplicates were deleted.
+
 ## A version document can be answered a generation old, and the `.json` form for a day (measured 2026-12-13)
 
 Measured on `datum-dl.pages.dev` at 02:08Z on 13 December, with the feed at generation
