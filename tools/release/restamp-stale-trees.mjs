@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+/* Re-stamp a tree in the commit that moved its bytes, instead of in the commit after it.
+ *
+ * Why this exists. CORTEX's build id is derived from the bytes of its web tree, and the language packs
+ * under i18n/ are part of those bytes. So a pack fill moves the id, and a fill that does not re-stamp
+ * leaves a tree whose carriers name the previous build. That happened twice on 2026-12-13: 16d5a625c and
+ * 2be081d67 changed nothing but i18n/*.json and left sw.js saying v534fccb while the bytes derived
+ * vbab3df1, so the push-time invariant and the deploy both refused, and a person re-stamped by hand.
+ *
+ * A gate that catches it is not the same as a step that cannot forget. This runs the product's own
+ * restamp - i18n_restamp.mjs, which derives the id the same way build.mjs does and calls the product's
+ * own writeManifest - for any stamped-in-tree product whose carriers disagree with the bytes, so the
+ * commit that fills packs carries the stamp. tools/ci/install-pre-push-hook.sh installs it as a
+ * pre-commit hook, and it runs standalone too.
+ *
+ * It refuses rather than guesses: a stamped-in-tree product with no restamp module beside its tree, or a
+ * carrier whose field is not where products.json says it is, stops with the reason. A restamp that picks
+ * whichever id it finds is how version.json's server field got overwritten on 2026-12-13.
+ *
+ *   node tools/release/restamp-stale-trees.mjs            restamp what disagrees, print what it wrote
+ *   node tools/release/restamp-stale-trees.mjs --check    report only, exit 1 if anything disagrees
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { TREES, checkTree } from './web-tree-stamp.mjs';
+
+const checkOnly = process.argv.includes('--check');
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const products = JSON.parse(fs.readFileSync(path.join(root, 'tools/release/products.json'), 'utf8'));
+
+const restamped = [];
+const blocked = [];
+const skipped = [];
+const clean = [];
+
+/* Which descriptor covers this product's tree. products.json names the tree twice: web.dir is the served
+ * directory, and web.build.served lists the roots the id is derived from. Either can name a tree the
+ * descriptor map knows; a product whose tree this tool cannot read is SAID so rather than guessed at. */
+function treeKeyFor(web) {
+  const candidates = [web.dir, ...(web.build && web.build.served) || []].filter(Boolean);
+  for (const c of candidates) {
+    const hit = Object.keys(TREES).find((k) => c === k || c.startsWith(k + '/'));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+for (const [name, spec] of Object.entries(products)) {
+  if (name.startsWith('_') || !spec || typeof spec !== 'object') continue;
+  const web = spec.web || {};
+  if (!(web.build && web.build.stamped_in_tree)) continue;
+
+  const treeKey = treeKeyFor(web);
+  if (!treeKey) { skipped.push(`${name}: no descriptor in web-tree-stamp.mjs covers its tree, so this tool does not manage it`); continue; }
+
+  const r = checkTree(root, treeKey);
+  if (r.couldNotRun) { skipped.push(`${name}: ${r.couldNotRun}`); continue; }
+
+  /* The carriers agreeing with EACH OTHER is not the tree agreeing with its bytes: four carriers can all
+   * say the previous id and agree perfectly. web-tree-stamp.mjs says so in its own header - it does not
+   * compare against a derivation, the product's guard does. The first version of this file used only that
+   * check, and a probe that changed one pack left the tree stale while it printed "already agrees".
+   * So the derived id is read here, and the carriers are held to it. */
+  const dir = web.dir || treeKey;
+  let derived = '';
+  try {
+    derived = execFileSync('python3', [path.join(root, 'tools/release/build-id.py'), name, '--from-tree', dir], { encoding: 'utf8' }).trim();
+  } catch (e) {
+    skipped.push(`${name}: its id could not be derived - ${String((e.stderr || e.stdout || e.message)).trim().split('\n')[0]}`);
+    continue;
+  }
+  if (!/^v[0-9a-z]+$/.test(derived)) { skipped.push(`${name}: build-id.py printed ${JSON.stringify(derived)} instead of an id`); continue; }
+  if (r.ok && r.build === derived) { clean.push(name); continue; }
+
+  const detail = r.ok ? `carriers say ${r.build}, the bytes derive ${derived}` : (r.fails || r.absent || []).join('; ');
+  const mod = path.join(root, treeKey, 'tools/stamp-manifest.mjs');
+  if (!fs.existsSync(mod)) {
+    const msg = `${name}: carriers disagree with the bytes (${detail}) and there is no ${path.join(treeKey, 'tools/stamp-manifest.mjs')} to restamp it with`;
+    if (checkOnly) blocked.push(msg); else skipped.push(msg + ' - this tool will not guess which field holds the id');
+    continue;
+  }
+  if (checkOnly) { blocked.push(`${name}: carriers disagree with the bytes (${detail})`); continue; }
+
+  try {
+    const out = execFileSync('node', [path.join(root, 'tools/release/i18n_restamp.mjs'), '--tree', dir, '--module', mod, '--product', name], { encoding: 'utf8' });
+    for (const line of out.trim().split('\n')) if (line.trim()) console.error('  ' + line.trim());
+    restamped.push(name);
+    for (const f of ['sw.js', 'index.html', 'version.json']) console.log('RESTAMPED ' + path.join(dir, f));
+    const man = path.join(dir, 'manifest-files.json');
+    if (fs.existsSync(man)) console.log('RESTAMPED ' + man);
+  } catch (e) {
+    blocked.push(`${name}: the restamp refused - ${String((e.stderr || e.stdout || e.message)).trim().split('\n')[0]}`);
+  }
+}
+
+if (restamped.length) console.error(`restamp: re-stamped ${restamped.join(', ')}`);
+if (clean.length) console.error(`restamp: already agrees - ${clean.join(', ')}`);
+for (const k of skipped) console.error('restamp: not managed here - ' + k);
+if (blocked.length) {
+  for (const b of blocked) console.error('restamp: FAIL ' + b);
+  console.error('restamp: nothing was guessed. Fix the tree by hand or fix products.json, then run this again.');
+  process.exit(1);
+}
+console.error(checkOnly ? 'restamp: every stamped tree agrees with its own bytes' : 'restamp: every stamped tree agrees with its own bytes');
