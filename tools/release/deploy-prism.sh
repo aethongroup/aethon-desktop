@@ -414,7 +414,7 @@ case "$_liveb" in
         id-mismatch)
           echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1 ;;
       esac
-      if [ -z "$_order" ]; then
+      if [ -z "${_order:-}" ]; then
       # The order is a question about two commits that are usually both in this checkout, so it is
       # answered here first: `git merge-base --is-ancestor` exits 0 when the published commit is an
       # ancestor of this tree, which is what forward-only means, and exits 1 when it is not. Asking
