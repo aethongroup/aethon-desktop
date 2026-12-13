@@ -1091,9 +1091,9 @@
    "product": "the site (datumhq)",
    "what": "169 dictionary fixes",
    "count": 169,
-   "status": "count only, no list in either repository that holds the site",
+   "status": "a count with no rows behind it",
    "evidence": "Checked, not assumed: aethongroup/datumhq cloned at a164b69, 616 commits, 98 packs. No commit in it changes about 169 pack values (the nearest in-place pack commits are 8c71a77 at 78/78 lines, 3250554 at 515/514, dfe977d at 450/639), tools/i18n-overrides.json holds 9 entries at most in any of its three commits, and neither repository's commit messages contain the number 169 at all. The census tarball this lane holds (build 20261209T021152Z-1a2c5c903820) records machine 661, hand 0. In aethon-desktop the site arrived as one import at 9b8034b2 and site.html has no other commit, so nothing there holds a dictionary pass either.",
-   "missing": "the 169 rows: locale, key, before, after. They are not in aethon-desktop, not in datumhq, and not in the census record. Recovering them needs the lane report or patch that made the fixes, not a repository."
+   "missing": "The 169 rows do not exist in aethon-desktop, in datumhq, or in the census record, and the number appears in no commit message. Recorded as a count and left there: no third place was searched, on the ruling that a complete negative is worth more than another search."
   }
  ],
  "not_edits": {
@@ -1114,5 +1114,17 @@
  "corrections": {
   "read_is_not_zero": "35 of the cells in this file are recorded as read by someone who reads the language, all in PRISM, in the four languages its provenance names (de, es, fr, ja). An earlier count in this lane said zero reviewed. That was wrong, and the wrong number is recorded here rather than quietly replaced.",
   "read_is_not_a_native_review": "The provenance records the words 'read in fr/de/ja/es'. It does not say whether the reader is a native speaker of those languages, and no native review of any of these cells is recorded anywhere in this tree. So 35 read and 0 native-reviewed are both true, and neither sentence may be used in place of the other."
+ },
+ "headline": {
+  "counted": 187,
+  "read_by_a_speaker_of_the_language": 0,
+  "basis": "The four batches the todo was written about: SENTRIX 15, EON 3, the site 169. This is the set with no overlap and the only one that can be stated without a caveat.",
+  "detail_underneath": "77 rows named from records, of which 35 are recorded as read in fr/de/ja/es and 0 are recorded as native-reviewed. Detail on top of the 187, not part of it.",
+  "unsized_and_named": [
+   "EON's retranslation batch",
+   "CORTEX's code masks in 10 languages",
+   "CORTEX's 84 counted caption and spacing fixes with no keys",
+   "CORTEX's nine hand-written language packs"
+  ]
  }
 }
