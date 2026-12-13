@@ -311,5 +311,6 @@ window.LUCIDTR["vi-VN"] = {
  "The preview did not open.": "Bản xem trước không mở được.",
  "Mini games": "Trò chơi nhỏ",
  "Small offline games that run inside the app.": "Trò chơi ngoại tuyến nhỏ chạy bên trong ứng dụng.",
- "The preview did not open. Try again.": "Bản xem trước không mở được. Hãy thử lại."
+ "The preview did not open. Try again.": "Bản xem trước không mở được. Hãy thử lại.",
+ "Could not check for updates.": "Không thể kiểm tra cập nhật."
 };

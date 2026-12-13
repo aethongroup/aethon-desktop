@@ -29,6 +29,11 @@ const SAMPLE = Number(opt('--sample', '20'));
 /* The read-back costs about 21 neurons a cell, so a run is bounded by the hour's pacing cap, not by how many
    packs are short. --limit is how many packs this run attempts. */
 const LIMIT = Number(opt('--limit', '9999'));
+/* Visibility order, not alphabetical: the locales a person is most likely to open first. Alphabetical order
+   meant the first twenty were af, az, be, bg - which is a defensible order for a sweep and a bad one for a
+   scarce hour. */
+const ONLY = (opt('--codes', '') || '').split(',').map((c) => c.trim()).filter(Boolean);
+const PRIORITY = ['es-ES', 'fr-FR', 'de-DE', 'it-IT', 'pt-BR', 'ru-RU', 'tr-TR', 'pl-PL', 'nl-NL', 'uk-UA', 'vi-VN', 'id-ID', 'th-TH', 'ja-JP', 'ko-KR', 'zh-CN', 'zh-TW', 'hi-IN', 'fa-IR', 'ur-PK', 'sw-KE', 'ro-RO', 'cs-CZ', 'el-GR', 'hu-HU', 'sv-SE', 'da-DK', 'fi-FI', 'no-NO', 'he-IL'];
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const BASE = 'https://datum-tr.aethongroup.workers.dev';
 const DIR = 'lucid-web/i18n';
@@ -114,7 +119,13 @@ for (const code of codes) {
 console.log(`two-key fill: ${targets.length} pack(s) short, ${targets.slice(0, LIMIT).length} attempted this run, ${targets.reduce((n, t) => n + t.missing.length, 0)} cell(s)`);
 
 let rateLimited = false;
-for (const t of targets.slice(0, LIMIT)) {
+const order = (a, b) => {
+  const ia = PRIORITY.indexOf(a.code), ib = PRIORITY.indexOf(b.code);
+  return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+};
+const queue = (ONLY.length ? targets.filter((t) => ONLY.includes(t.code)) : targets.slice().sort(order)).slice(0, LIMIT);
+console.log('attempting: ' + queue.map((t) => t.code).join(' '));
+for (const t of queue) {
   const hand = HAND[t.code] || {};
   const fromHand = t.missing.filter((k) => hand[k]);
   const fromRoute = t.missing.filter((k) => !hand[k]);
@@ -126,25 +137,34 @@ for (const t of targets.slice(0, LIMIT)) {
     if (fw && fw.error) { if (fw.error === 'rate_limited') rateLimited = true; rows.push({ code: t.code, state: 'held', why: fw.error, missing: t.missing }); continue; }
     const res = (fw && fw.results) || [];
     if (res.length !== fromRoute.length) { rows.push({ code: t.code, state: 'held', why: 'answer-count', missing: t.missing }); continue; }
-    let bad = null;
+    /* Per cell, not per pack. The two strings behave completely differently: "Could not check for updates."
+       reads back in every locale tested, and "Follow the phone" is refused by the route in every locale tested
+       - it is a three-word imperative the gate treats as a label. Holding the whole pack for the second string
+       threw away a verified value for the first, which is how 22 packs were held with nothing to show. */
+    const perCellHeld = [];
     for (let i = 0; i < fromRoute.length; i++) {
       const k = fromRoute[i];
       const out = res[i] && res[i].out ? String(res[i].out).trim() : '';
-      if (!out || (res[i] && res[i].rejected)) { bad = 'empty-answer'; break; }
+      if (!out || (res[i] && res[i].rejected)) { perCellHeld.push({ key: k, why: 'empty-answer' }); continue; }
       /* Read it back before it is written. A short string the prover skips is exactly where a wrong value
          would sit unexamined, so the read-back is the check that stands in for the skip. */
-      const bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [out], model: 'llama', max_tokens: 512 });
-      const bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null;
-      if (!bir) { bad = 'no-read-back'; break; }
+      /* One retry after a pause: the read-back route is the scarce resource and an empty answer is often the
+         rate limiter rather than the model. The error is recorded, because "no read-back" that is really
+         "rate limited" is the difference between a cell that failed and a cell that was never asked. */
+      let bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [out], model: 'llama', max_tokens: 512 });
+      let bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null;
+      if (!bir && (!bi || bi.error)) { await new Promise((r) => setTimeout(r, 4000)); bi = await post('/translate-instruct', { source: lang, target: 'en', strings: [out], model: 'llama', max_tokens: 512 }); bir = bi && !bi.error ? ((bi.results || [])[0] || {}).out : null; }
+      if (!bir) { perCellHeld.push({ key: k, why: 'no-read-back:' + ((bi && bi.error) || 'empty') }); continue; }
       const v = shortCheck(k, bir);
-      if (!v.ok) { bad = 'read-back:' + v.why; break; }
+      if (!v.ok) { perCellHeld.push({ key: k, why: 'read-back:' + v.why, value: out, back: bir }); continue; }
       values[k] = out;
     }
-    if (bad) { rows.push({ code: t.code, state: 'held', why: bad, missing: t.missing }); continue; }
+    if (!Object.keys(values).length) { rows.push({ code: t.code, state: 'held', why: perCellHeld.map((h) => h.why).join('; '), missing: t.missing, held: perCellHeld }); continue; }
+    if (perCellHeld.length) rows.push({ code: t.code, state: 'partial', heldCells: perCellHeld });
   }
   let text = fs.readFileSync(t.file, 'utf8');
   let ok = true;
-  for (const k of t.missing) { const next = addKey(text, k, values[k]); if (!next) { ok = false; break; } text = next; }
+  for (const k of t.missing) { if (!(k in values)) continue; const next = addKey(text, k, values[k]); if (!next) { ok = false; break; } text = next; }
   if (!ok) { rows.push({ code: t.code, state: 'held', why: 'could-not-write', missing: t.missing }); continue; }
   if (WRITE) {
     /* A pack that does not parse after the write is reverted and the run stops. Half a filled tree is worse
@@ -153,14 +173,22 @@ for (const t of targets.slice(0, LIMIT)) {
     const before = fs.readFileSync(t.file, 'utf8');
     fs.writeFileSync(t.file, text);
     const check = parsePack(fs.readFileSync(t.file, 'utf8'));
-    if (!check || t.missing.some((k) => !(k in check))) {
+    /* Only the cells this run wrote have to be there. A partial fill is a normal outcome - one string
+       verifies and the other does not - and the first version of this reverted a good write because it
+       demanded both keys. */
+    const wroteKeys = t.missing.filter((k) => k in values);
+    if (!check || wroteKeys.some((k) => !(k in check))) {
       fs.writeFileSync(t.file, before);
       rows.push({ code: t.code, state: 'reverted', why: 'the pack did not parse or lost the key after the write; stopped here' });
       console.error(`  STOP ${t.code}: the write did not produce a parsable pack; reverted, and the run stops here`);
       break;
     }
   }
-  rows.push({ code: t.code, state: WRITE ? 'filled' : 'fill-dry', filled: t.missing, hand: fromHand, values: t.missing.map((k) => [k, values[k]]) });
+  const wrote = t.missing.filter((k) => k in values);
+  const partial = rows.findIndex((r) => r.code === t.code && r.state === 'partial');
+  const row = { code: t.code, state: partial >= 0 ? 'partial' : (WRITE ? 'filled' : 'fill-dry'), filled: wrote, hand: fromHand, values: wrote.map((k) => [k, values[k]]) };
+  if (partial >= 0) rows[partial] = { ...rows[partial], ...row };
+  else rows.push(row);
   console.log(`  ${code(t.code)} ${t.missing.length} cell(s) ${fromHand.length ? '(one hand-written)' : ''}`);
 }
 function code(c) { return c.padEnd(8); }

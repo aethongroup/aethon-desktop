@@ -330,5 +330,6 @@ window.LUCIDTR["it-IT"] = {
  "Restored — reloading": "Ripristinato — ricaricamento in corso",
  "Save audio": "Salva audio",
  "Saved to codes": "Salvato nei codici",
- "code": "codice"
+ "code": "codice",
+ "Could not check for updates.": "Non riesco a controllare gli aggiornamenti."
 };

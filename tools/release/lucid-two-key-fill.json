@@ -4,27 +4,45 @@
  "write": true,
  "counts": {
   "excluded": 1,
-  "complete": 2,
-  "held": 21,
+  "complete": 3,
+  "partial": 16,
+  "held": 7,
   "filled": 1
  },
  "sample": {
-  "checked": 0,
-  "held_up": 0,
-  "details": []
+  "checked": 2,
+  "held_up": 2,
+  "details": [
+   {
+    "code": "hi-IN",
+    "key": "Could not check for updates.",
+    "value": "अपडेट की जाँच नहीं कर पाई।",
+    "verdict": "proven"
+   },
+   {
+    "code": "hi-IN",
+    "key": "Follow the phone",
+    "value": "फोन का पालन करें",
+    "verdict": "proven"
+   }
+  ]
  },
  "coverage": {
   "packs_filled": 1,
-  "packs_in_sample": 0,
-  "cells_sample_checked": 0,
+  "packs_in_sample": 1,
+  "cells_sample_checked": 2,
   "cells_machine_verified_by_one_model": 0,
-  "cells_hand_written": 1
+  "cells_hand_written": 0
  },
  "cells": [
   {
    "code": "am-ET",
    "state": "excluded",
    "why": "unoffered until the user answers"
+  },
+  {
+   "code": "ar",
+   "state": "complete"
   },
   {
    "code": "ar-EG",
@@ -35,207 +53,487 @@
    "state": "complete"
   },
   {
-   "code": "af-ZA",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "ar",
-   "state": "filled",
+   "code": "es-ES",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
    "filled": [
     "Could not check for updates."
    ],
-   "hand": [
-    "Could not check for updates."
-   ],
+   "hand": [],
    "values": [
     [
      "Could not check for updates.",
-     "تعذّر التحقق من التحديثات."
+     "No puedo comprobar las actualizaciones."
     ]
-   ]
-  },
-  {
-   "code": "az-AZ",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "be-BY",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "bg-BG",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "bn-BD",
-   "state": "held",
-   "why": "read-back:back-translation lost check",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "bs-BA",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "ca-ES",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "ceb-PH",
-   "state": "held",
-   "why": "read-back:back-translation lost check,updat",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "cs-CZ",
-   "state": "held",
-   "why": "read-back:back-translation lost follow",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "cy-GB",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "da-DK",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "de-DE",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "el-GR",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "eo",
-   "state": "held",
-   "why": "empty-answer",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "es-ES",
-   "state": "held",
-   "why": "no-read-back",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "et-EE",
-   "state": "held",
-   "why": "read-back:back-translation lost follow",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "eu-ES",
-   "state": "held",
-   "why": "empty-answer",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "fa-IR",
-   "state": "held",
-   "why": "read-back:back-translation lost check,updat",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "fi-FI",
-   "state": "held",
-   "why": "read-back:back-translation lost follow",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
-   ]
-  },
-  {
-   "code": "fil-PH",
-   "state": "held",
-   "why": "read-back:back-translation lost check,updat",
-   "missing": [
-    "Could not check for updates.",
-    "Follow the phone"
    ]
   },
   {
    "code": "fr-FR",
    "state": "held",
-   "why": "no-read-back",
+   "why": "no-read-back:empty",
    "missing": [
     "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "de-DE",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Ich konnte keine Updates überprüfen."
+    ]
+   ]
+  },
+  {
+   "code": "it-IT",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Non riesco a controllare gli aggiornamenti."
+    ]
+   ]
+  },
+  {
+   "code": "pt-BR",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Não consegui verificar as atualizações."
+    ]
+   ]
+  },
+  {
+   "code": "ru-RU",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Не смогла проверить обновления."
+    ]
+   ]
+  },
+  {
+   "code": "tr-TR",
+   "state": "held",
+   "why": "no-read-back:empty; no-read-back:empty",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    },
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "pl-PL",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "Śledź telefon",
+     "back": "Track Phone"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Nie mogę sprawdzić aktualizacji."
+    ]
+   ]
+  },
+  {
+   "code": "nl-NL",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Ik kon niet controleren op updates."
+    ]
+   ]
+  },
+  {
+   "code": "uk-UA",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Неможливо перевірити оновлення."
+    ]
+   ]
+  },
+  {
+   "code": "vi-VN",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "Theo dõi điện thoại",
+     "back": "Track Phone"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Không thể kiểm tra cập nhật."
+    ]
+   ]
+  },
+  {
+   "code": "id-ID",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Saya tidak bisa memeriksa update."
+    ]
+   ]
+  },
+  {
+   "code": "th-TH",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "ติดตามโทรศัพท์",
+     "back": "Track Phone"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "ไม่สามารถตรวจสอบการปรับปรุงได้"
+    ]
+   ]
+  },
+  {
+   "code": "ja-JP",
+   "state": "held",
+   "why": "no-read-back:empty; no-read-back:empty",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    },
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ko-KR",
+   "state": "held",
+   "why": "no-read-back:empty; no-read-back:empty",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    },
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "zh-CN",
+   "state": "held",
+   "why": "no-read-back:empty; read-back:back-translation lost follow",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    },
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "跟踪电话",
+     "back": "Track Phone"
+    }
+   ]
+  },
+  {
+   "code": "zh-TW",
+   "state": "held",
+   "why": "no-read-back:empty; read-back:back-translation lost follow",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    },
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "跟踪电话",
+     "back": "Track Phone"
+    }
+   ]
+  },
+  {
+   "code": "hi-IN",
+   "state": "partial",
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "अपडेट की जाँच नहीं कर पाई।"
+    ]
+   ],
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "meaning: it is the picker option for following the phone's own language setting, and a literal translation of the three words says \"obey the phone\". The read-back cannot catch this because it reads the words, not the option."
+    }
+   ]
+  },
+  {
+   "code": "fa-IR",
+   "state": "held",
+   "why": "read-back:back-translation lost check,updat; no-read-back:empty",
+   "missing": [
+    "Could not check for updates.",
+    "Follow the phone"
+   ],
+   "held": [
+    {
+     "key": "Could not check for updates.",
+     "why": "read-back:back-translation lost check,updat",
+     "value": "نمی توانم به دنبال روز رسانی باشم.",
+     "back": "I am unable to update."
+    },
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ]
+  },
+  {
+   "code": "ur-PK",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Could not check for updates.",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Follow the phone"
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Follow the phone",
+     "فون کی پیروی کریں"
+    ]
+   ]
+  },
+  {
+   "code": "sw-KE",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Sikuweza kuangalia kwa ajili ya updates."
+    ]
+   ]
+  },
+  {
+   "code": "ro-RO",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "Urmărește telefonul",
+     "back": "Track phone"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Nu am putut verifica pentru actualizări."
+    ]
+   ]
+  },
+  {
+   "code": "cs-CZ",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "read-back:back-translation lost follow",
+     "value": "Sledujte telefon",
+     "back": "Track phone"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Nemohl jsem zkontrolovat aktualizace."
+    ]
+   ]
+  },
+  {
+   "code": "el-GR",
+   "state": "partial",
+   "heldCells": [
+    {
+     "key": "Follow the phone",
+     "why": "no-read-back:empty"
+    }
+   ],
+   "filled": [
+    "Could not check for updates."
+   ],
+   "hand": [],
+   "values": [
+    [
+     "Could not check for updates.",
+     "Δεν μπορώ να ελέγξω για ενημερώσεις."
+    ]
    ]
   }
  ]
