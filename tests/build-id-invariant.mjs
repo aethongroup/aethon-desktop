@@ -16,7 +16,7 @@
  *   node tests/build-id-invariant.mjs [--dir lucid-web]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, cpSync, rmSync } from 'node:fs';
+import { mkdtempSync, cpSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 
@@ -37,9 +37,12 @@ const check = (name, got, want) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}: ${got}${ok ? '' : ' (expected ' + want + ')'}`);
 };
 try {
-  cpSync(dir, join(work, 'lucid-web'), { recursive: true });
-  cpSync(pkgDir, join(work, 'lucid-desk-src'), { recursive: true });
-  const tree = join(work, 'lucid-web');
+  /* A git work tree, not a copy: the id is a hash of the files git tracks, so a plain copy has no git to
+     ask and the derivation refuses - which is the fix working. A work tree also keeps the layout the stamp
+     expects (../lucid-desk-src/package.json beside lucid-web), because it is the repository at HEAD. */
+  execFileSync('git', ['-C', join(here, '..'), 'worktree', 'add', '--detach', join(work, 'repo'), 'HEAD'], { stdio: 'pipe' });
+  const tree = join(work, 'repo', 'lucid-web');
+  if (!existsSync(tree)) throw new Error(`the work tree has no ${tree}, so there is nothing to check`);
 
   const x = idOf(tree);
   console.log(`the tree as committed hashes to ${x}`);
@@ -57,6 +60,7 @@ try {
   stamp(tree, x);
   check('after a foreign id and back, the tree still hashes to its own id', idOf(tree), x);
 } finally {
+  try { execFileSync('git', ['-C', join(here, '..'), 'worktree', 'remove', '--force', join(work, 'repo')], { stdio: 'pipe' }); } catch (e) {}
   rmSync(work, { recursive: true, force: true });
 }
 console.log(failed ? `build id invariant FAILED: ${failed} case(s)` : 'build id invariant holds: the id is a function of the content');
