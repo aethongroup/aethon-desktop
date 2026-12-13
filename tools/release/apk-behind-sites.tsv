@@ -16,16 +16,19 @@ eon-android		https://aethon-eon.pages.dev			EON	this lane (eon-datum-release)
 forge-android		https://aethonforge.pages.dev			FORGE	this lane (eon-datum-release)
 almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	unowned
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-ident-android		-			IDENT	unowned
+ident-android		https://sentrix.aethongroup.workers.dev			IDENT	unowned
 redline-android		-			REDLINE	unowned
 stash-android		-			STASH	unowned
-# SENTRIX is IDENT wearing its old name: the router's table aliases sentrix to ident, its Android
-# releases are the sentrix-android-v* family (newest v2.2.15), and the site such an install has to match
-# is IDENT's own web host, which publishes version.json (build v0275d27 / version 2.2.42 on 14 Dec). This
-# row said "-" until 2026-12-14, so nothing ever read that version.json and the comparison could not run.
-# The host is a Worker, not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance
-# is spent; that reads as NOT MEASURED here, never as a pass. There is no ident-android row to add beside
-# this one: no ident-android-v* tag has ever been published, and the alias means this row is IDENT's.
+# IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same host. SENTRIX is IDENT wearing its
+# old name: the router's table aliases sentrix to ident, so the two families below are one product's APKs
+# before and after the rename - ident-android-v* is the current family (newest v2.2.43) and
+# sentrix-android-v* is the family an install from before the rename asks with (newest v2.2.15), which is
+# why it is kept rather than folded in. A reader who adds a third row for either name has created a
+# duplicate, not a product. The site both must match is IDENT's own web host, which publishes version.json
+# (build v0275d27 / version 2.2.42 on 14 Dec, source_commit 18bd18a6). Neither row could be compared
+# before 2026-12-14 because both said "-" and nothing ever read that version.json. The host is a Worker,
+# not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
+# as NOT MEASURED here, never as a pass.
 sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	unowned
 orion-android		-			ORION	unowned
 #
