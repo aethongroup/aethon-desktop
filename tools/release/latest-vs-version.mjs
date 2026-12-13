@@ -13,15 +13,38 @@
 // and it does not read any record of a deploy - uploaded is not deployed, and a record is not the served
 // bytes. Those two numbers are what a person gets when they tap the link.
 //
+// Which address each fact comes from, and why it is not the same address. On 2026-12-13 this gate read the
+// alias fifty seconds after a deploy finished and reported three products serving the previous build. The
+// deploy had landed: its own address answered this run's generation stamp, the read-back proved it, and the
+// alias simply had not switched yet. A red on that is a red on the clock, not on the site.
+//
+// So the version document is read from the address this run deployed to (--deployment), which is uncached by
+// construction, and the download link is read from the alias, which is the address a person is handed. The
+// two cannot lie about each other: if the alias still serves the previous generation, that is stated as a
+// wait and then as could-not-run, never as a disagreement.
+//
+// No query parameter is used to defeat a cache. ?refresh is a request to a cache rather than a bypass of it,
+// and an instrument that silently measures the previous generation while printing PASS is worse than none.
+//
 //   node tools/release/latest-vs-version.mjs --site https://datum-dl.pages.dev [--products nur,redline]
+//   node tools/release/latest-vs-version.mjs --site https://datum-dl.pages.dev \
+//        --deployment https://a6eb7997.datum-dl.pages.dev --wait-for-generation downloads/build.json \
+//        --wait-seconds 180 --settle-seconds 65
 //   node tools/release/latest-vs-version.mjs --self-test
 //
+// --wait-for-generation <file>: hold until the alias's own versions.json carries the generation stamp this
+//   run wrote (read from the file), or the deadline passes, which is exit 3 with both stamps named.
+// --settle-seconds: after the alias reports this run's generation, wait one cache lifetime before reading
+//   the link, because a redirect cached from the previous generation can answer for that long.
+//
 // exit: 0 every product's two URLs name the same tag and size / 1 one disagrees, named with both stamps and
-// both sizes / 3 a URL could not be measured, so nothing is claimed about it.
+// both sizes / 3 a URL could not be measured or the alias had not caught up by the deadline, so nothing is
+// claimed about it.
 
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const DEFAULT_SITE = 'https://datum-dl.pages.dev';
 
@@ -81,11 +104,53 @@ export function tagIn(url) {
   return m ? m[1] : null;
 }
 
-export async function check({ site = DEFAULT_SITE, products = null, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say } = {}) {
+// Hold until the alias answers the generation this run wrote, or say so and stop claiming anything. A wait
+// that times out is could-not-measure: the site has not been read at the moment that matters, and calling
+// that a failure blames the site for the clock.
+// This run's own generation stamp, read from the file this run wrote. Returned with the reason it could not
+// be read, because a wait whose subject is missing must say so rather than wait for nothing.
+export function stampFrom(path, read = readFileSync) {
+  let raw;
+  try { raw = JSON.parse(read(path, 'utf8')); }
+  catch (e) { return { ok: false, why: `${path} could not be read (${e.message}), so there is no stamp to wait for and the alias would be compared to nothing` }; }
+  if (!raw || !raw.generated) return { ok: false, why: `${path} carries no generated stamp, so there is nothing to wait for` };
+  return { ok: true, stamp: String(raw.generated) };
+}
+
+export async function waitForGeneration({ site, want, waitSeconds = 180, fetchJson = getJson, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
+  let seen = null, reads = 0;
+  for (;;) {
+    reads += 1;
+    try { seen = (await fetchJson(`${site}/versions.json`)).generated || null; }
+    catch (e) { seen = `unreadable (${e.message})`; }
+    if (seen === want) { out(`  the alias answers this run's generation ${want}, read ${reads} time(s)`); return 0; }
+    if (Date.now() >= deadline) {
+      out(`  COULD-NOT-RUN: after ${reads} read(s) over ${Math.max(0, waitSeconds)}s the alias ${site} still answers generation ${seen ?? 'nothing'} where this run wrote ${want}. The link has not been read, because the alias is not serving this run's generation yet - that is a deploy that has not propagated, not a link that points at the wrong build.`);
+      return 3;
+    }
+    out(`  waiting: the alias answers ${seen ?? 'nothing'}, this run wrote ${want}`);
+    await sleep(Math.min(5000, Math.max(250, deadline - Date.now())));
+  }
+}
+
+export async function check({ site = DEFAULT_SITE, deployment = null, products = null, waitFor = null, waitSeconds = 180, settleSeconds = 0, fetchJson = getJson, size = sizeOf, finalUrl = finalUrlOf, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const feed = await fetchJson(`${site}/versions.json`);
   const prods = feed.products || {};
   const names = products && products.length ? products : Object.keys(prods).sort();
-  out(`reading: the bytes ${site}/version/<product>/<os> serves and the address ${site}/latest/<product>/<os> lands on, for ${names.length} product(s). A record of what should be served is not read as an answer.`);
+  if (waitFor) {
+    const rc = await waitForGeneration({ site, want: waitFor, waitSeconds, fetchJson, out, sleep });
+    if (rc !== 0) return 3;
+  }
+  const versionBase = deployment || site;
+  if (deployment) {
+    out(`the version document is read from ${versionBase}, the address this run deployed to, and the link from ${site}, the address a person is handed. Neither is read as a record of the other.`);
+  }
+  if (settleSeconds > 0) {
+    out(`settling ${settleSeconds}s: a redirect cached from the previous generation can answer for that long, and this waits it out rather than asking a cache to bypass itself`);
+    await sleep(settleSeconds * 1000);
+  }
+  out(`reading: the bytes ${versionBase}/version/<product>/<os> serves and the address ${site}/latest/<product>/<os> lands on, for ${names.length} product(s). A record of what should be served is not read as an answer.`);
   let disagree = 0, unmeasured = 0, agreed = 0, warned = 0;
   for (const name of names) {
     const row = prods[name];
@@ -95,7 +160,7 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
       if (!want || !want.tag) continue;
       let ver, latest;
       try {
-        ver = await fetchJson(`${site}/version/${name}/${os}`);
+        ver = await fetchJson(`${versionBase}/version/${name}/${os}`);
       } catch (e) {
         out(`  COULD-NOT-RUN ${name}/${os}: /version could not be read (${e.message}), so its two addresses were not compared`);
         unmeasured += 1; continue;
@@ -171,13 +236,24 @@ async function selfTest() {
   const pass = (name) => { n += 1; say(`PASS self-test: ${name}`); };
   const fail = (name, why) => { n += 1; bad += 1; say(`SELF-TEST FAIL ${name}: ${why}`); };
 
-  const state = { lag: {}, sizes: { 'nur-android-v1.0.6': 960, 'nur-android-v1.0.7': 1610, 'v2.0.0': 42, 'v2.0.1': 43 } };
-  const server = http.createServer((req, res) => {
+  // Two addresses, because the gate reads two: the alias a person is handed, and the deployment address this
+  // run wrote. Each answers /version from its own tag map, which is what lets a case prove the read comes from
+  // the address it claims.
+  const state = {
+    gen: 'G1',
+    lag: {},
+    tags: { alias: { nur: 'nur-android-v1.0.7', redline: 'v2.0.1' }, deploy: { nur: 'nur-android-v1.0.7', redline: 'v2.0.1' } },
+    // What the alias's own /latest rule lands on, separately from the version document it serves: a cached
+    // document and a current rule is exactly the shape of the 2026-12-13 false red.
+    latest: { nur: 'nur-android-v1.0.7', redline: 'v2.0.1' },
+    sizes: { 'nur-android-v1.0.6': 960, 'nur-android-v1.0.7': 1610, 'v2.0.0': 42, 'v2.0.1': 43 },
+  };
+  const mkServer = (which) => http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/versions.json') {
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({
-        generated: '2026-12-13T00:00:00Z',
+        generated: state.gen,
         products: {
           nur: { product: 'nur', platforms: { android: { tag: 'nur-android-v1.0.7', size: 1610, sha256: 'a'.repeat(64) } } },
           redline: { product: 'redline', platforms: { android: { tag: 'v2.0.1', size: 43, sha256: 'b'.repeat(64) } } },
@@ -186,14 +262,13 @@ async function selfTest() {
     }
     let m = u.pathname.match(/^\/version\/([a-z0-9-]+)\/([a-z0-9]+)$/);
     if (m) {
-      const tag = m[1] === 'nur' ? 'nur-android-v1.0.7' : 'v2.0.1';
+      const tag = state.tags[which][m[1]] || 'unknown';
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ product: m[1], os: m[2], tag, version: tag.replace(/^.*-v/, '').replace(/^v/, '') }));
     }
     m = u.pathname.match(/^\/latest\/([a-z0-9-]+)\/([a-z0-9]+)$/);
     if (m) {
-      const lagged = state.lag[m[1]];
-      const tag = lagged || (m[1] === 'nur' ? 'nur-android-v1.0.7' : 'v2.0.1');
+      const tag = state.lag[m[1]] || state.latest[m[1]] || 'unknown';
       res.statusCode = 302;
       res.setHeader('location', `/gh/o/r/${tag}/file.apk`);
       return res.end();
@@ -212,18 +287,21 @@ async function selfTest() {
     res.statusCode = 404;
     res.end('no');
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const site = `http://127.0.0.1:${server.address().port}`;
+  const alias = mkServer('alias'), deploy = mkServer('deploy');
+  await new Promise((r) => alias.listen(0, '127.0.0.1', r));
+  await new Promise((r) => deploy.listen(0, '127.0.0.1', r));
+  const site = `http://127.0.0.1:${alias.address().port}`;
+  const deployedAt = `http://127.0.0.1:${deploy.address().port}`;
   const quiet = { out: () => {} };
+  const fast = { sleep: async () => {} };
   try {
-    state.lag = {};
     let rc = await check({ site, ...quiet });
     if (rc === 0) pass('two URLs naming the same build pass'); else fail('two URLs naming the same build pass', `exit ${rc}, wanted 0`);
 
     // The case this was built for: the feed names 1.0.7, /latest still lands on 1.0.6.
     state.lag = { nur: 'nur-android-v1.0.6' };
     const lines = [];
-    rc = await check({ site, out: (s) => lines.push(s) });
+    rc = await check({ site, out: (x) => lines.push(x) });
     const named = lines.find((l) => l.includes('FAIL nur/android'));
     if (rc !== 1) fail('a product whose link is one release behind goes red', `exit ${rc}, wanted 1`);
     else if (!named) fail('a product whose link is one release behind goes red', 'it did not name nur/android');
@@ -251,17 +329,72 @@ async function selfTest() {
     else pass('the same tag serving different bytes is named in full and does not stop the deploy');
     state.sizes['nur-android-v1.0.7'] = 1610;
 
+    // The false red of 2026-12-13, as a case: the deployment address already carries this run's build while the
+    // alias still serves the previous one. The version document must be read from the deployment address, so the
+    // answer is a pass - and if it were read from the alias this case would fail with the old tag, which is how
+    // the read is proved rather than asserted.
     state.lag = {};
+    state.gen = 'G2';
+    state.tags.alias = { nur: 'nur-android-v1.0.6', redline: 'v2.0.0' };
+    state.tags.deploy = { nur: 'nur-android-v1.0.7', redline: 'v2.0.1' };
+    const depLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 5, out: (x) => depLines.push(x), ...fast });
+    if (rc !== 0) fail('the version document is read from the deployment address, not the alias', `exit ${rc}, wanted 0`);
+    else if (!depLines.some((l) => l.includes(deployedAt)))
+      fail('the version document is read from the deployment address, not the alias', 'it never said which address it read the version document from');
+    else pass('the version document is read from the deployment address, and a stale alias copy cannot red it');
+
+    // The alias has not caught up by the deadline: could-not-measure, never a red and never a pass.
+    state.gen = 'G3-not-yet';
+    const waitLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 0, out: (x) => waitLines.push(x), ...fast });
+    const waited = waitLines.find((l) => l.includes('COULD-NOT-RUN'));
+    if (rc !== 3) fail('an alias that has not caught up is could-not-run, not a red', `exit ${rc}, wanted 3`);
+    else if (!waited || !waited.includes('G3-not-yet') || !waited.includes('G2'))
+      fail('an alias that has not caught up is could-not-run, not a red', `the sentence did not name both generations: ${waited}`);
+    else pass('an alias that has not caught up is could-not-run, naming both generations');
+
+    // The wait itself, read directly: check() maps any non-zero from it to could-not-measure, so without this
+    // case the wait's own exit code would never be observed - a rule masked by the line above it is not proved.
+    const wrc = await waitForGeneration({ site, want: 'G2', waitSeconds: 0, out: () => {}, ...fast });
+    if (wrc === 3) pass('the wait itself answers could-not-run (3) when the alias has not caught up, not a failure');
+    else fail('the wait itself answers could-not-run (3) when the alias has not caught up, not a failure', `returned ${wrc}, wanted 3`);
+
+    // And once the alias has caught up, a link that still lands on the previous build is a real disagreement.
+    state.gen = 'G2';
+    state.lag = { nur: 'nur-android-v1.0.6' };
+    const realLines = [];
+    rc = await check({ site, deployment: deployedAt, waitFor: 'G2', waitSeconds: 5, out: (x) => realLines.push(x), ...fast });
+    if (rc !== 1) fail('with the alias caught up, a link on the previous build is still a real failure', `exit ${rc}, wanted 1`);
+    else if (!realLines.some((l) => l.includes('FAIL nur/android'))) fail('with the alias caught up, a link on the previous build is still a real failure', 'it did not name nur/android');
+    else pass('with the alias caught up, a link on the previous build is still a real failure');
+    state.lag = {};
+    state.tags.alias = { nur: 'nur-android-v1.0.7', redline: 'v2.0.1' };
+    state.gen = 'G1';
+
+    // The stamp reader's own refusals, each named: a file that is not there, one that carries no stamp, and one
+    // that is fine. Without these the CLI's could-not-run paths would only ever be reachable by a person.
+    const missing = stampFrom('/nonexistent/build.json', () => { throw new Error('ENOENT: no such file'); });
+    if (!missing.ok && /could not be read/.test(missing.why)) pass('a stamp file that cannot be read is named, not waited on');
+    else fail('a stamp file that cannot be read is named, not waited on', JSON.stringify(missing));
+    const empty = stampFrom('x', () => JSON.stringify({ products: {} }));
+    if (!empty.ok && /carries no generated stamp/.test(empty.why)) pass('a stamp file with no generation is named, not waited on');
+    else fail('a stamp file with no generation is named, not waited on', JSON.stringify(empty));
+    const good = stampFrom('x', () => JSON.stringify({ generated: '2026-12-13T01:52:01.539Z' }));
+    if (good.ok && good.stamp === '2026-12-13T01:52:01.539Z') pass('a stamp file this run wrote is read as the stamp to wait for');
+    else fail('a stamp file this run wrote is read as the stamp to wait for', JSON.stringify(good));
+
     rc = await check({ site, products: ['nosuchproduct'], ...quiet });
     if (rc === 3) pass('a product the feed does not name is could-not-run, not a pass'); else fail('a product the feed does not name is could-not-run, not a pass', `exit ${rc}, wanted 3`);
 
     const unreadable = await check({ site: 'http://127.0.0.1:1', ...quiet }).catch(() => 3);
     if (unreadable === 3) pass('a site that cannot be read is could-not-run, not a pass'); else fail('a site that cannot be read is could-not-run, not a pass', `exit ${unreadable}, wanted 3`);
   } finally {
-    server.close();
+    alias.close();
+    deploy.close();
   }
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
-  say(`self-test: ${n}/${n} - two addresses naming the same build pass, one landing a release behind is named with both stamps and both sizes, the same tag serving different bytes is named and does not stop the deploy, and an unreadable site or product is could-not-run rather than a pass`);
+  say(`self-test: ${n}/${n} - the same build on two addresses passes; a link one release behind is named with both stamps and both sizes; the same tag with different bytes is named and does not stop the deploy; the version document is read from the deployment address so a stale alias copy cannot red it; and an alias that has not caught up, an unreadable stamp, an unnamed product or an unreadable site is could-not-run rather than a pass`);
   return 0;
 }
 
@@ -272,7 +405,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt; };
     const products = arg('--products', '') ? arg('--products', '').split(',').map((s) => s.trim()).filter(Boolean) : null;
-    check({ site: arg('--site', DEFAULT_SITE), products }).then((rc) => process.exit(rc)).catch((e) => {
+    const stampFile = arg('--wait-for-generation', '');
+    let waitFor = null;
+    if (stampFile) {
+      const st = stampFrom(stampFile);
+      if (!st.ok) { err(`COULD-NOT-RUN: --wait-for-generation ${st.why}`); process.exit(3); }
+      waitFor = st.stamp;
+    }
+    check({
+      site: arg('--site', DEFAULT_SITE),
+      deployment: arg('--deployment', '') || null,
+      products,
+      waitFor,
+      waitSeconds: Number(arg('--wait-seconds', '180')),
+      settleSeconds: Number(arg('--settle-seconds', '0')),
+    }).then((rc) => process.exit(rc)).catch((e) => {
       err(`COULD-NOT-RUN: ${e.message}`);
       process.exit(3);
     });

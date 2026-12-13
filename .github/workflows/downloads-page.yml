@@ -1025,6 +1025,10 @@ jobs:
           # without, which the static probes below cannot.
           DEPLOYED_AT=$(grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 || true)
           test -n "$DEPLOYED_AT" || { echo "FAIL: wrangler printed no deployment address in /tmp/deploy.txt, so this deploy cannot be asked what it carries and every later probe here grades the alias instead."; exit 1; }
+          # The link gate below reads the version document from this address, not from the alias, because the
+          # alias lags the deploy by up to a minute and a version document cached for another minute after that.
+          # A step cannot see another step's shell variables, so the address is handed on here.
+          echo "DEPLOYED_AT=$DEPLOYED_AT" >> "$GITHUB_ENV"
           # /versions/ is answered only by _worker.js - the generated _redirects carries a rule for
           # /versions and none for the trailing slash - so a 200 there means a Function answered, which
           # the static probes below cannot tell. The verdict, and the reason it is not folded into one
@@ -1048,13 +1052,31 @@ jobs:
         # a stale redirect is a 200 exactly like a correct one. This reads the served bytes of both addresses
         # for every product the feed names (the tag in the final redirect, the length the host reports) and
         # fails naming each product that disagrees, with both stamps and both sizes.
+        #
+        # Where each fact comes from matters, and this step got it wrong once. On 2026-12-13 it ran fifty
+        # seconds after the deploy finished, measured the alias, found three products still on the previous
+        # build and redded a deploy that had landed - the deployment's own address answered this run's
+        # generation stamp and the read-back above proved it. So: the version document is read from
+        # $DEPLOYED_AT, which is uncached by construction, the link is read from $SITE, which is the address a
+        # person is handed, and the step first holds until the alias reports this run's own generation.
+        # /version and /versions.json are static files served with max-age=60 today, so after the alias
+        # catches up the step waits one cache lifetime before reading the link, and a redirect cached from
+        # the previous generation cannot answer. Nothing here asks a cache to bypass itself with a query
+        # parameter: a bypass that silently stops bypassing is an instrument that always passes.
+        #
+        # The wait is bounded. If the alias has not caught up by the deadline the answer is could-not-run
+        # (exit 3), which gate-exit turns into a warning carrying the sentence - never a red, because a link
+        # that was not read is not a link that disagrees.
         run: |
           set +e
           # No pipe here on purpose: the gate's own exit code is the verdict, and a pipeline's status is the
           # last command's, so the file is written first and shown after. The four lines above the /versions/
           # read-back keep their `| tee` and read ${PIPESTATUS[0]}, which is the same thing spelled differently;
           # this one is written plainly so nothing has to be frozen in a baseline to say so.
-          node tools/release/latest-vs-version.mjs --site "$SITE" > /tmp/readback-links.txt 2>&1
+          node tools/release/latest-vs-version.mjs --site "$SITE" \
+            --deployment "${DEPLOYED_AT:?the deploy step did not hand on the deployment address, so the version document has no uncached source}" \
+            --wait-for-generation downloads/build.json --wait-seconds 180 --settle-seconds 65 \
+            > /tmp/readback-links.txt 2>&1
           RB=$?
           cat /tmp/readback-links.txt
           set -e
