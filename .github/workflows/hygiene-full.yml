@@ -61,16 +61,14 @@ jobs:
       issues: write
     uses: ./.github/workflows/hygiene-checks.yml
 
-  sweep:
-    name: Every sweep gate, in a run no push can cancel
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/workflow-hygiene.yml
-
+  # The sweep is not called yet: workflow-hygiene.yml carries a workflow-level concurrency block, and a called
+  # workflow cannot have one, so the whole run failed at startup ("startup_failure", run 49068687266) with the
+  # call in place. Proved on a probe branch: the same file without this job starts and runs (run 49068766331).
+  # The fix is to move that group onto the call and delete it from the called file; until that is done and proved
+  # the same way, the hourly run covers the per-push set and the record rather than claiming the sweep too.
   record:
     name: The commit this measured says what it measured
-    needs: [publish-per-push-receipts, sweep]
+    needs: [publish-per-push-receipts]
     # always(), because the record is most needed when a set failed or never ran: a run that only writes down its
     # green is the same silence in a nicer place.
     if: always()
@@ -83,7 +81,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       FAST_RESULT: ${{ needs.publish-per-push-receipts.result }}
-      SWEEP_RESULT: ${{ needs.sweep.result }}
+      SWEEP_RESULT: not-run-yet
     steps:
       - uses: actions/checkout@v4
         with:
