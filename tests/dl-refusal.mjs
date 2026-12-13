@@ -9,7 +9,9 @@
 //
 // Two cases, and the second is the one that must be able to fail:
 //   complete  - the feed reads cleanly and carries no Nur release -> no_release, which is a verdict.
-//   partial   - page one answers, page two 403s with the quota spent -> a refusal, not a verdict.
+//   partial   - page one answers, page two and the tag lookups 403 with the quota spent -> a refusal,
+//               not a verdict. Since 2026-12-13 /version reads one page of releases and asks tag names
+//               for a family that page does not carry, so the refusal is exercised on both reads.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +40,15 @@ globalThis.fetch = async (input) => {
     const body = page === 1 ? FEED.concat(new Array(99).fill(FEED[0]).map((r, i) => rel('cortex-desktop-v5.8' + i + '.0', ['CORTEX-Setup-5.8' + i + '.0.exe'], '2026-12-0' + ((i % 8) + 1) + 'T13:40:00Z'))) : [];
     return json(body);
   }
-  if (u.pathname.includes('/git/matching-refs/tags/')) return json([]);
+  if (u.pathname.includes('/git/matching-refs/tags/')) {
+    /* An exhausted allowance refuses every call, not only the second page, and /version now reads one
+       page of releases plus the tag names for the families that page does not carry - so a partial read
+       is partial in both places. Refusing only page two here would leave the route a clean tag answer
+       and let it say "no release" about a family whose tags it could not read, which is the lie this
+       file exists to catch. */
+    if (mode === 'partial') return json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0' });
+    return json([]);
+  }
   if (u.pathname.includes('/releases/tags/')) return json({ message: 'Not Found' }, 404);
   return json({ message: 'not stubbed: ' + u.href }, 500);
 };

@@ -668,7 +668,7 @@ function rebuildOf(tag) {
   return m ? Number(m[1]) : 0;
 }
 
-function releases(env, repo, refresh) {
+function releases(env, repo, refresh, maxPages) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/" + repo + "/releases";
   var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
   return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
@@ -688,7 +688,7 @@ function releases(env, repo, refresh) {
           // lookup and a release lookup of its own, and /dl/versions asks about every product at
           // once: three pages meant roughly forty-eight upstream calls for one request, against
           // Cloudflare's fifty-subrequest ceiling, which is why that route answered 500.
-          if (batch.length === 100 && n < 10) return page(n + 1);
+          if (batch.length === 100 && n < (maxPages || 10)) return page(n + 1);
           return null;
         });
     }
@@ -919,20 +919,100 @@ function candidateList(env, repo, prefixes, refresh, memo, want) {
 }
 
 // Newest published release whose tag carries one of the prefixes AND really contains an asset for this OS.
-function resolve(list, prefixes, os) {
-  var firstPrefixed = null;
-  for (var i = 0; i < list.length; i++) {
-    var rel = list[i];
-    var prefix = null;
-    for (var j = 0; j < prefixes.length; j++) {
-      if (familyMatch(rel.tag, prefixes[j])) { prefix = prefixes[j]; break; }
-    }
-    if (!prefix) continue;
-    if (!firstPrefixed) firstPrefixed = { rel: rel, prefix: prefix };
-    var asset = bestAsset(rel.assets, os);
-    if (asset) return { rel: rel, prefix: prefix, asset: asset };
+/* The newest release of the family decides, and the only look-back allowed is the one the generated
+   document asks for.
+
+   This used to return the newest release that happened to CARRY the platform's asset, which meant paging
+   back through history on every request. Measured on 2026-12-13: /version/cortex/<os> cost 52 upstream
+   calls because 5.87.2 carries none of the Linux or macOS assets and the walk went looking for a release
+   that did. Paging back is also how a missing asset becomes an old download instead of a visible gap: a
+   person asking "is there a newer build for me" is told about a build that is not the newest one.
+
+   So: the newest release of the family is the answer if it carries the asset. If it does not, the only
+   other release this route will look at is the tag the document names for this row - the generation
+   already walked back when it resolved that row, and a per-request search is not how that is repeated.
+   Anything else is a gap, reported as a gap with the version that was checked. */
+/* The newest release of a family, from the FIRST page of the feed and nothing more.
+
+   /version used to enumerate candidates across up to ten pages because the answer could be any release
+   that carried the platform's asset. Now the newest release decides and the only look-back is the tag
+   the document names, so ten pages of history answer a question nobody asked: measured on 2026-12-13,
+   one /version/cortex/mac request made 52 upstream calls, half of them reading the feed twice to the
+   bottom. This reads one page, once per request (memo), and says what it found. */
+function newestRelease(env, repo, prefixes, refresh, memo) {
+  var feedP;
+  if (memo && memo[repo]) feedP = memo[repo];
+  else {
+    feedP = releases(env, repo, refresh, 1).then(
+      function (l) { return { ok: true, list: l }; },
+      function (e) { return { ok: false, message: String((e && e.message) || e) }; }
+    );
+    if (memo) memo[repo] = feedP;
   }
-  return { rel: null, prefix: null, asset: null, sawTag: firstPrefixed };
+  return feedP.then(function (feed) {
+    var list = feed.ok ? feed.list : [];
+    var failures = feed.ok ? [] : [{ prefix: (prefixes || []).join(","), message: feed.message }];
+    var counts = {};
+    (prefixes || []).forEach(function (pre) {
+      counts[pre] = list.filter(function (r) { return familyMatch(r.tag, pre); }).length;
+    });
+    var onPage = Object.keys(counts).some(function (k) { return counts[k] > 0; });
+    if (!feed.ok || onPage) {
+      return { ok: feed.ok, list: list, failures: failures, unpublished: [], counts: counts,
+        tagCount: Object.keys(counts).reduce(function (n, k) { return n + counts[k]; }, 0),
+        feedError: feed.ok ? null : feed.message };
+    }
+    /* The family is not on the first page. That is not the same as "no release exists": its newest
+       release may be older than the hundred the page carries. So the tags are asked, cheaply, and what
+       they say decides - a refusal stays a refusal, and a family with tags answers as a gap rather than
+       as a product that was never published. This is the one place the route reads past the page, and it
+       reads tag names, not release bodies. */
+    return Promise.all((prefixes || []).map(function (pre) {
+      return tagsFor(env, repo, pre, refresh).then(function (r) { return { prefix: pre, r: r }; });
+    })).then(function (refs) {
+      var bad = [];
+      var tags = 0;
+      refs.forEach(function (x) {
+        if (!x.r || !x.r.ok) { bad.push({ prefix: x.prefix, message: (x.r && x.r.message) || "lookup failed" }); return; }
+        counts[x.prefix] = x.r.tags.length;
+        tags += x.r.tags.length;
+      });
+      var withTags = refs.filter(function (x) { return x.r && x.r.ok && x.r.tags.length; })[0];
+      var newest = withTags ? withTags.r.tags[0] : null;
+      /* One tag body, when the family has tags but no published release on the page: that is how a
+         prerelease-only family is told apart from a family with nothing at all, and the answer quotes the
+         tag and its kind rather than saying "no release" about a tag that exists. */
+      return (newest ? releaseByTag(env, repo, newest, refresh) : Promise.resolve(null)).then(function (got) {
+        var unpublished = got && got.ok && got.rel && got.rel.unpublished ? [{ tag: got.rel.tag, kind: got.rel.unpublished }] : [];
+        return { ok: true, list: list, failures: bad, unpublished: unpublished, counts: counts, tagCount: tags,
+          feedError: null };
+      });
+    });
+  });
+}
+
+function resolve(list, prefixes, os, lookBackTag) {
+  var newest = null, newestPrefix = null;
+  for (var i = 0; i < list.length && !newest; i++) {
+    for (var j = 0; j < prefixes.length; j++) {
+      if (familyMatch(list[i].tag, prefixes[j])) { newest = list[i]; newestPrefix = prefixes[j]; break; }
+    }
+  }
+  if (!newest) return { rel: null, prefix: null, asset: null, sawTag: null };
+  var asset = bestAsset(newest.assets, os);
+  if (asset) return { rel: newest, prefix: newestPrefix, asset: asset };
+  if (lookBackTag && lookBackTag !== newest.tag) {
+    for (var k = 0; k < list.length; k++) {
+      if (list[k].tag !== lookBackTag) continue;
+      var back = bestAsset(list[k].assets, os);
+      if (back) {
+        var backPrefix = prefixes.filter(function (p) { return familyMatch(list[k].tag, p); })[0] || newestPrefix;
+        return { rel: list[k], prefix: backPrefix, asset: back, lookedBack: true };
+      }
+      break;
+    }
+  }
+  return { rel: null, prefix: null, asset: null, sawTag: { rel: newest, prefix: newestPrefix } };
 }
 
 // Which file in the release carries the hash for this asset, and in what shape.
@@ -1108,7 +1188,15 @@ function missingOut(product, os, repo, prefixes, c, r) {
     return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
   }
   if (r && r.sawTag) {
-    return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: r.sawTag.rel.tag, assets: r.sawTag.rel.assets }, 404);
+    /* The newest release is the one that was checked, and it has no file for this platform. That is a
+       gap to report, with the version it was checked at - not a reason to go looking through older
+       releases for something to hand out, which is what this route used to do at 52 upstream calls a
+       request. */
+    var checked = r.sawTag.rel;
+    var checkedVersion = versionOf(checked, r.sawTag.prefix) || checked.tag;
+    return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: checked.tag, version: checkedVersion,
+      assets: checked.assets,
+      message: product + " " + checkedVersion + " carries no " + os + " asset: the newest release of the family (" + checked.tag + ") has none, and this route does not page back through older releases to find one. A release that carries it fills this row." }, 404);
   }
   return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures, feed_error: c.feedError }, 502);
 }
@@ -1250,7 +1338,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
     return newestTagFor(env, repo, prefixes, refresh).then(function (newest) {
       if (newest && newest !== row.tag) {
         if (documentIsBehind(newest, row.tag, prefixes)) {
-          return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind");
+          return walkAnswer(env, repo, product, os, prefixes, refresh, memo, false, origin, "document_behind", row.tag);
         }
       }
       return jsonOut(row, 200);
@@ -1261,9 +1349,9 @@ function describe(product, os, env, origin, refresh, memo, light) {
 /* The walk: enumerate the release feed and follow a tag until the platform has an asset. It costs one
    subrequest per page and per tag, so it grows with the feed, and it is now the fallback for a product
    the generated document does not carry rather than the way every answer is computed. */
-function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin, why) {
-  return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(async function (c) {
-    var r = resolve(c.list, prefixes, os);
+function walkAnswer(env, repo, product, os, prefixes, refresh, memo, light, origin, why, lookBackTag) {
+  return newestRelease(env, repo, prefixes, refresh, memo || null).then(async function (c) {
+    var r = resolve(c.list, prefixes, os, lookBackTag || null);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
     var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);

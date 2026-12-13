@@ -174,9 +174,14 @@ const sentrixLatest = await ask('/latest/sentrix/windows');
 ok(sentrixLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(sentrixLatest.location), '/latest/sentrix/windows ends in the same IDENT-named file', sentrixLatest.status + ' ' + sentrixLatest.location);
 ok(sentrixLatest.location === identLatest.location, 'the old name and the new name resolve to the same bytes', sentrixLatest.location + ' vs ' + identLatest.location);
 const identLinux = await ask('/version/ident/linux');
-ok(identLinux.status === 200 && /^IDENT-Linux/.test((identLinux.json && identLinux.json.file) || ''), '/version/ident/linux walks back to the release that has a Linux asset', identLinux.status + ' ' + JSON.stringify(identLinux.json && identLinux.json.file));
+/* The newest IDENT release carries no Linux asset, and since 2026-12-13 /version reports that gap with the
+   version it checked instead of paging back through history for an older build - the document's row is
+   what carries the walked-back answer, and this fixture has no ident/linux row. */
+ok(identLinux.status === 404 && identLinux.json && identLinux.json.error === 'no_asset', '/version/ident/linux reports the gap rather than walking back', identLinux.status + ' ' + JSON.stringify(identLinux.json && identLinux.json.error));
+ok(identLinux.json && /carries no linux asset/.test(String(identLinux.json.message)), 'and says the newest release carries no such asset', String(identLinux.json && identLinux.json.message).slice(0, 140));
+ok(identLinux.json && !!identLinux.json.version, 'and names the version it checked', String(identLinux.json && identLinux.json.version));
 const identMac = await ask('/version/ident/mac');
-ok(identMac.status === 200 && /^IDENT-macOS/.test((identMac.json && identMac.json.file) || ''), '/version/ident/mac answers the IDENT dmg', identMac.status + ' ' + JSON.stringify(identMac.json && identMac.json.file));
+ok(identMac.status === 404 && identMac.json && identMac.json.error === 'no_asset', '/version/ident/mac reports the same gap, in the same shape', identMac.status + ' ' + JSON.stringify(identMac.json && identMac.json.error));
 const identAndroid = await ask('/version/ident/android');
 ok(identAndroid.status === 200 && identAndroid.json && identAndroid.json.version === '2.2.23', '/version/ident/android answers 2.2.23', identAndroid.status + ' ' + JSON.stringify(identAndroid.json && identAndroid.json.version));
 
