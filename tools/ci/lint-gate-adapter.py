@@ -32,8 +32,13 @@ EXIT3 = re.compile(r'exit\s+3|exit\(3\)|exitCode\s*=\s*3')
 def gates():
     """Scripts that can say could-not-measure: the ones the adapter exists for."""
     out = set()
-    for d in ('tools/release', 'tools/ci'):
-        p = os.path.join(ROOT, d)
+    # Every tools/ directory, not just release and ci: a gate lives where its lane keeps it, and the first
+    # version of this lint scanned two of them and missed tools/android - which is how alhayat-pointer-watch
+    # went red on a 429 without ever appearing in the debt. A definition that reads two folders is a
+    # definition with a blind spot, and the blind spot is always where the next gate lands.
+    tools_root = os.path.join(ROOT, 'tools')
+    for d in sorted(os.listdir(tools_root)):
+        p = os.path.join(tools_root, d)
         if not os.path.isdir(p):
             continue
         for name in os.listdir(p):
@@ -58,7 +63,7 @@ def offenders(gate_names):
         if ADAPTER in text:
             continue
         for g in gate_names:
-            if re.search(r'tools/(release|ci)/' + re.escape(g) + r'\b', text):
+            if re.search(r'tools/[a-z0-9-]+/' + re.escape(g) + r'\b', text):
                 found[name] = g
                 break
     return found
