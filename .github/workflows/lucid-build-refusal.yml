@@ -1,0 +1,77 @@
+name: LUCID build refusal - what a person sees when no provider can build
+# The refusal path only runs when every provider fails, so nothing in CI has ever run it: the unit test in
+# tests/lucid-build-contract.mjs proves the validator separates a document from an outline, and says
+# itself that it cannot prove the refusal message reaches anyone. A refusal path nobody has seen is the
+# same shape as a guard that writes its own baseline - the first person to see it is a user.
+#
+# So this deploys a copy of the site with no provider able to answer (every model id replaced by a name
+# that does not exist, the Gemini key forced empty), points tools/release/build-refusal-probe.mjs at it,
+# and requires the refusal to be visible in both languages. The control is the other direction: the same
+# probe against the live site, where a provider CAN answer, must report a failure - otherwise a PASS
+# would mean the probe prints PASS rather than that the refusal path ran.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/_worker.js'
+      - 'tools/release/build-refusal-probe.mjs'
+      - '.github/workflows/lucid-build-refusal.yml'
+permissions:
+  contents: read
+jobs:
+  refusal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A copy of the site where no provider can answer
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/refusal && cp -r lucid-web /tmp/refusal
+          # Every model name the worker can call, replaced by one that does not exist. The list is derived
+          # by the shape of the names rather than by naming each one: a model added later is broken here
+          # too, which is the point - this probe is about the path after the last provider fails.
+          sed -i -E "s/gemini-[a-z0-9][0-9a-z._-]*/no-such-model-for-probe/g; s#@cf/[A-Za-z0-9./_-]+#no-such-model-for-probe#g" /tmp/refusal/_worker.js
+          sed -i -E "s/const geminiKey = \(env\) =>[^;]*;/const geminiKey = (env) => '';/" /tmp/refusal/_worker.js
+          BROKEN=$(grep -c 'no-such-model-for-probe' /tmp/refusal/_worker.js || true)
+          echo "model names replaced: $BROKEN"
+          test "$BROKEN" -ge 1 || { echo "FAIL: no model name was replaced, so this copy can still answer and the probe would measure nothing"; exit 1; }
+          grep -q "geminiKey = (env) => ''" /tmp/refusal/_worker.js || { echo "FAIL: the key was not forced empty, so a chain could still answer"; exit 1; }
+      - name: Deploy the broken copy to a preview alias
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'FAIL: CF_API_TOKEN is not set for this repository'; exit 1; }
+          BRANCH="refusal-$GITHUB_RUN_ID"
+          npx --yes wrangler@4 pages deploy /tmp/refusal --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/dep.txt
+          grep -qE 'Deployment complete|Success' /tmp/dep.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
+          SITE="https://$BRANCH.lucid-aethon.pages.dev"
+          echo "SITE=$SITE" >> "$GITHUB_ENV"
+          echo "deployed the broken copy at $SITE; nothing else reads it"
+      - name: The refusal is visible, and the probe is shown to be able to fail
+        shell: bash
+        run: |
+          set +e
+          node tools/release/build-refusal-probe.mjs --base "$SITE" | tee /tmp/probe.txt
+          RC=${PIPESTATUS[0]}
+          set -e
+          echo "--- probe against the broken copy exited $RC"
+          # The control: the same probe, same code, against a site where a provider answers. It must NOT
+          # report PASS there, or the PASS above says nothing about the refusal path.
+          set +e
+          node tools/release/build-refusal-probe.mjs --base https://lucid-aethon.pages.dev > /tmp/control.txt 2>&1
+          CRC=$?
+          set -e
+          cat /tmp/control.txt
+          if [ "$CRC" = 0 ]; then
+            echo "FAIL: the probe reported PASS against the live site, where a provider can answer - it is not measuring the refusal path, so its PASS means nothing"
+            exit 1
+          fi
+          echo "control: against the live site the probe fails ($CRC), so a pass against the broken copy is the refusal path running"
+          bash tools/release/gate-exit.sh "LUCID's build refusal" "$RC" /tmp/probe.txt
