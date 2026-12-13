@@ -262,8 +262,8 @@ jobs:
           NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before
           publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider
           present, and the signing certificate checked against the published key.
-          Android only: the desktop packages are built by this product's own workflow, which cannot run while that
-          repository's private minutes are refused, so this release carries no Windows, macOS or Linux file.
+          The Windows, macOS and Linux packages are built by redline-desktop-release.yml in this same repository,
+          which reads the private tree with the same token; this job publishes only the APK.
           installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber /tmp/REDLINE-android.apk /tmp/REDLINE-android.apk.sha256
@@ -278,6 +278,15 @@ jobs:
             exit 1
           fi
           echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG (REDLINE-android.apk, $WANT)"
+
+      - name: The combined checksum list names every file in this release
+        # The desktop lane used to write SHA256SUMS.txt before this job had published, so the list named five files and
+        # omitted the APK. The list belongs to the release, not to a lane: this writes it after both have published.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tools/release/sums.sh "v${{ inputs.version }}"
 
 
       - name: Say in the release body what these bytes are and where they came from
