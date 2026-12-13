@@ -52,7 +52,6 @@ installer-sweep.yml
 lucid-brand-names.yml
 lucid-build-android.yml
 lucid-build-linux.yml
-lucid-build-mac.yml
 lucid-build-win.yml
 lucid-control-gate.yml
 lucid-desktop.yml
