@@ -20,13 +20,16 @@ on:
     branches: [main]
     paths:
       - 'ident-console/**'
+      # The provenance record lives under ident-console/** and is written by this workflow itself. Without
+      # this negation a record correction is a push that deploys: measured 2026-12-13, a commit that only
+      # corrected provenance.json started a deploy that replaced the look the user was looking at with one
+      # nobody had chosen. A record write must never deploy anything.
+      #
+      # Negation, not paths-ignore: GitHub rejects a workflow that sets both paths and paths-ignore, and it
+      # does so at the workflow level - the run shows zero jobs and a bare "failure", which is how this was
+      # found (run 49044281320).
+      - '!ident-console/provenance.json'
       - '.github/workflows/ident-console-deploy.yml'
-    # The provenance record lives under ident-console/** and is written by this workflow itself. Without
-    # this exclusion a record correction is a push that deploys: measured 2026-12-13, a commit that only
-    # corrected provenance.json started a deploy that replaced the look the user was looking at with one
-    # nobody had chosen. A record write must never deploy anything.
-    paths-ignore:
-      - 'ident-console/provenance.json'
   workflow_dispatch:
     inputs:
       expect_sha:
@@ -317,8 +320,6 @@ jobs:
 
       - name: The record names the page this run serves
         shell: bash
-        env:
-          SITE: ${{ env.SITE }}
         run: |
           set -euo pipefail
           # The script digest cannot answer "what does a person receive": /workers/scripts/<name> returns the
