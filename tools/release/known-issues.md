@@ -1109,3 +1109,15 @@ Both guards enforce the same invariant - a label a site advertises always has a 
 build behind it - and the deploy guard enforces it at the one moment when it is guaranteed to be false.
 The design for enforcing it once, at the end, with the label rollback inside the same run, is in
 `tools/release/label-release-invariant.md`. Read it before changing either guard.
+
+## The join inserts a newline the page may already end with
+
+2026-12-13. The console HTML lives in one template literal split across the joined sources, and the join is
+`files.map(read).join('\n')` - one newline between every file. Replacing 46 chunks with the served page in
+one file made the built page 47 bytes longer than the page it was copied from: 46 newlines from the emptied
+chunks and one from the join before the closing backtick.
+
+The shape that works: 063 carries the page without its final newline, the chunks that used to hold the tail
+are deleted rather than emptied, and 110 keeps the closing backtick. Then the resolved bytes are identical,
+which is what the page-digest guard proves - and it proves it in one line, so the next person does not have
+to count newlines to find out whether a port is right.
