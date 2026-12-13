@@ -103,6 +103,10 @@ else
     shot offline-before-press
     BEFORE_SHA=$(sha256sum "$OUT/offline-before-press.png" 2>/dev/null | cut -d' ' -f1)
     BEFORE_TXT=$(probe "String((document.body.innerText||'').length)" 2>/dev/null || echo could-not-ask)
+    # The page logs every press before anything can fail ("[nur-off] press ..."), so the log says
+    # whether the tap reached the control at all. That is the difference between a harness that
+    # missed and an app that ignored the press, and without it the row cannot tell them apart.
+    "$ADB" logcat -c >/dev/null 2>&1 || true
     "$ADB" shell input tap "$X" "$Y"
     note "pressed the download control at $X,$Y; waiting up to 180s for it to finish"
     DONE=no
@@ -114,13 +118,28 @@ else
     [ "$DONE" = yes ] || note "the card never said offline; the play below still runs, because the question is what plays, not what the card says"
     shot offline-after-download
     AFTER_SHA=$(sha256sum "$OUT/offline-after-download.png" 2>/dev/null | cut -d' ' -f1)
+    # What the page itself said about the press, and what it thinks its own capabilities are. Both
+    # go into the artifact: the log line answers "did the tap land", the line after it answers "and
+    # then what", and diag() answers whether the page has a store at all.
+    "$ADB" logcat -d 2>/dev/null | grep -F "[nur-off]" | tail -20 > "$OUT/nur-off.log" || true
+    PRESS_LINE=$(grep -m1 -F "[nur-off] press" "$OUT/nur-off.log" 2>/dev/null || true)
+    FAIL_LINE=$(grep -m1 -F "[nur-off] fail" "$OUT/nur-off.log" 2>/dev/null || true)
+    echo "  the page's own press line: ${PRESS_LINE:-ABSENT - the page logs every press and logged none}"
+    echo "  the line after it: ${FAIL_LINE:-no failure line}"
+    DIAG=$(probe "(function(){try{return JSON.stringify(window.NUR_OFF&&window.NUR_OFF.diag?window.NUR_OFF.diag():'no-diag');}catch(e){return 'diag-threw:'+e.message;}})()" 2>/dev/null || echo could-not-ask)
+    printf '%s\n' "$DIAG" > "$OUT/nur-off-diag.json"
+    echo "  window.NUR_OFF.diag(): $DIAG"
     AFTER_TXT=$(probe "String((document.body.innerText||'').length)" 2>/dev/null || echo could-not-ask)
     # The press has to have done something before the playback verdict means anything. Two signals,
     # because either alone can miss: the frame's bytes, and the page's own text length (a card that
     # goes from "download" to "downloading"/"offline" changes its text without necessarily changing
     # the pixels much on a still screen).
     if [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" = "${AFTER_SHA:-}" ] && [ "${BEFORE_TXT:-}" = "${AFTER_TXT:-}" ]; then
-      fail "the press produced no change: the frame after 180s is byte-identical to the frame before it ($BEFORE_SHA) and the page's text did not change, so the download control did not react and the playback row below would be reading a screen nobody moved"
+      if [ -z "${PRESS_LINE:-}" ]; then
+        cnr "the tap never reached the download control: the page logs every press and logged none, so this is the harness coordinate and not the app"
+      else
+        fail "the press produced no change: the page logged '$PRESS_LINE' and the frame after 180s is byte-identical to the frame before it ($BEFORE_SHA) with the page's text unchanged, so the control was pressed and the card did not react"
+      fi
       PLAYED=not-run-press-did-nothing
     else
       note "the screen changed after the press (frame ${BEFORE_SHA%${BEFORE_SHA#???????}} -> ${AFTER_SHA%${AFTER_SHA#???????}}, text length $BEFORE_TXT -> $AFTER_TXT)"
