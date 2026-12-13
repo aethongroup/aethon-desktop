@@ -106,6 +106,15 @@ const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
 
    A per-product /latest rule is not written either: the mirror script's /latest/* splat answers the whole
    family, and a per-product line would beat it on this host. */
+/* The six /dl/<product>/<os> paths that appear in the record (50 messages, 47 distinct paths) and
+   therefore that somebody is actually holding. They are written as explicit rules, ahead of the /dl
+   catch-all, so a click on one never touches the Worker and cannot die with the allowance. Everything
+   else under /dl is answered by the catch-all below, which costs one Function invocation per click and
+   only for links nobody in the record was ever given. */
+const HELD_DL_PATHS = new Set([
+  'alhayat/android', 'cortex/android', 'lucid/android', 'orion/android', 'orion/windows', 'stash/android',
+]);
+
 const EMIT_LEGACY_ALIASES = false;
 const EMIT_ROLLUPS = false;
 const EMIT_PER_PRODUCT_LATEST = true;
@@ -3261,7 +3270,9 @@ for (const product of Object.keys(PRODUCTS)) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
     if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
-    lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    if (HELD_DL_PATHS.has(`${product}/${os}`)) {
+      lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    }
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
@@ -3310,7 +3321,9 @@ for (const [alias, target] of RENAMED) {
   for (const os of PLATFORMS) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    if (HELD_DL_PATHS.has(`${alias}/${os}`)) {
+      lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    }
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
   }
@@ -3330,7 +3343,9 @@ for (const product of allKeys()) {
   for (const [oldOs, os] of Object.entries(PLATFORM_ALIASES)) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    if (HELD_DL_PATHS.has(`${product}/${oldOs}`)) {
+      lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+    }
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
   }
@@ -3780,6 +3795,10 @@ lines.push('/dl/versions.json /versions.json 302');
 /* /latest is one splat, written here so the tree is complete on its own: the mirror script replaces it
    with the same line, and the guard below refuses a tree that resolves rows and carries no /latest rule
    at all. A per-product /latest line would beat it on this host, which is why none is written. */
+/* The catch-all for every /dl path that is not one of the six held ones. It sits after them in the file,
+   so a held path is answered by its own rule and never by the Worker. What it costs: one Function
+   invocation per click, for links only. */
+lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
 lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
