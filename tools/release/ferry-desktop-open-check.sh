@@ -136,7 +136,11 @@ echo "installed: $INSTALLED (kind $KIND)"
 if [ "$INSTALLED" = yes ]; then
   export FERRY_SHOT="$SHOT" FERRY_DATA="$EV/data" ELECTRON_ENABLE_LOGGING=1
   # xvfb is the display: these runners have no screen, and an Electron app with no display never draws.
-  ( xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+  # setsid, so the app and everything it starts are one process group that can be stopped as one thing.
+  # Without it, stopping the app meant pkill -f "ferry", which matched the check's own command line - the
+  # shell running this script has "ferry" in it - and the script killed itself. On 2026-12-13 the linux leg
+  # printed "Terminated" a hundred seconds into the deb check and the verdict never came out.
+  ( setsid xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
       > "$EV/app.log" 2>&1; echo $? > "$EV/app.rc" ) &
   APPJOB=$!
   # The engine says which port it took, and the app quits itself a few seconds after it photographs the
@@ -160,8 +164,9 @@ if [ "$INSTALLED" = yes ]; then
   for i in $(seq 1 30); do kill -0 "$APPJOB" 2>/dev/null || break; sleep 1; done
   if kill -0 "$APPJOB" 2>/dev/null; then
     echo "note: the app was still running 30s after the poll ended, so it was stopped rather than waited on"
-    pkill -f "$(basename "${APP_CMD[0]:-ferry}")" 2>/dev/null || true
-    sleep 1
+    kill -TERM -- -"$APPJOB" 2>/dev/null || kill -TERM "$APPJOB" 2>/dev/null || true
+    sleep 2
+    kill -KILL -- -"$APPJOB" 2>/dev/null || true
   fi
   wait "$APPJOB" 2>/dev/null || true
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
