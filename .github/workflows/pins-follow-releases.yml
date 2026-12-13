@@ -28,6 +28,11 @@ on:
   workflow_run:
     workflows: ["Download page and update feeds"]
     types: [completed]
+  # The commit message this file writes says it runs "when a release publishes and on demand". The on
+  # demand half was never wired: there was no workflow_dispatch, so the only way to run it was to wait for
+  # a downloads-page deploy. It is one dispatch now, which is what the chain needed at 23:15 when the
+  # routes had to be read without a release to trigger them.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
