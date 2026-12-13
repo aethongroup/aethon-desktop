@@ -193,6 +193,20 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The tooling this lane carries, which a product branch may not
+        # The tree and the tooling are two different things. A product whose code lives on its own
+        # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
+        # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
+        # So the tree is the product's and the tooling is main's, taken from the commit this
+        # workflow is running at.
+        if: inputs.source_ref != ''
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
+          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -401,6 +415,20 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The tooling this lane carries, which a product branch may not
+        # The tree and the tooling are two different things. A product whose code lives on its own
+        # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
+        # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
+        # So the tree is the product's and the tooling is main's, taken from the commit this
+        # workflow is running at.
+        if: inputs.source_ref != ''
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
+          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -636,6 +664,20 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The tooling this lane carries, which a product branch may not
+        # The tree and the tooling are two different things. A product whose code lives on its own
+        # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
+        # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
+        # So the tree is the product's and the tooling is main's, taken from the commit this
+        # workflow is running at.
+        if: inputs.source_ref != ''
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
+          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -858,6 +900,20 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The tooling this lane carries, which a product branch may not
+        # The tree and the tooling are two different things. A product whose code lives on its own
+        # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
+        # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
+        # So the tree is the product's and the tooling is main's, taken from the commit this
+        # workflow is running at.
+        if: inputs.source_ref != ''
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
+          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -1110,6 +1166,20 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The tooling this lane carries, which a product branch may not
+        # The tree and the tooling are two different things. A product whose code lives on its own
+        # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
+        # desktop build died on tools/release/icon-png-check.py, a file main has and ferry does not.
+        # So the tree is the product's and the tooling is main's, taken from the commit this
+        # workflow is running at.
+        if: inputs.source_ref != ''
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/icon-png-check.py || { echo "FAIL: tools/release from $GITHUB_SHA has no icon-png-check.py, so the tooling did not arrive"; exit 1; }
+          echo "tooling from $GITHUB_SHA, tree from $SOURCE_REF"
       - name: The version this release publishes under
         shell: bash
         run: |
