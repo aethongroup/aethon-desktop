@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..');
@@ -54,8 +55,28 @@ function walk(dir, acc) {
  * writer does it by rewriting the files, and --verify used to hash whatever was on disk and could never
  * pass, on any tree, including one nobody had touched. A self-check that always fails is a check nobody
  * runs. */
+/* The file list comes from git, not from the filesystem. A hash of "whatever is on disk" is not a fact about
+ * the build: on 2026-12-13 three different ids were produced for one commit - one locally with build outputs
+ * lying in ferry/android, one on a CI runner, one for the committed tree extracted by git archive - and the
+ * guard that now runs --verify refused the build with "VERSION says v7bc421d and the tree hashes to v96fad7b".
+ * The guard was right and the tool was wrong. Tracked files only, so an untracked output directory cannot
+ * change the id of a build it is not part of. */
+function trackedFiles() {
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) {
+    throw new Error('git ls-files failed in ' + ROOT + ', so the build id cannot be derived from the committed tree: ' + String(r.stderr || '').slice(0, 200));
+  }
+  return String(r.stdout.toString('utf8')).split('\0').filter(Boolean).filter((rel) => {
+    const name = rel.split('/').pop();
+    if (SKIP_FILES.has(name)) return false;
+    if (SKIP_DIRS.has(rel.split('/')[0])) return false;
+    if (/\.(apk|jks|keystore|part|png|jpg|webp|mp4|zip|bundle)$/i.test(name)) return false;
+    return true;
+  }).sort();
+}
+
 export function computeId(overrides = {}) {
-  const files = walk(ROOT, []);
+  const files = trackedFiles();
   const h = crypto.createHash('sha256');
   for (const rel of files) {
     const buf = rel in overrides ? Buffer.from(overrides[rel], 'utf8') : fs.readFileSync(path.join(ROOT, rel));
