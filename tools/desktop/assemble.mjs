@@ -10,6 +10,16 @@ import { join, extname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 
+// The files the shell is made of, in one place. The self-test used to keep its own copy of this list and it
+// drifted the moment a file was added: updatelog.cjs went into the copy list and not into the fixture, so all
+// five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
+// broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
+const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs'];
+const ENGINE_DIR = arg('engine', false) || '';
+const ENGINE_ENTRY = arg('engine-entry', false) || '';
+if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
+if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
+
 // --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
 // may never have worked, and this file had seven of them with no case at all until 12 December. Each
 // case assembles from a tree that is broken in exactly one way and requires that exact message back.
@@ -25,7 +35,7 @@ if (process.argv.includes('--self-test')) {
     mkdirSync(join(d, 'template', 'nsis'), { recursive: true });
     mkdirSync(join(d, 'renderer'), { recursive: true });
     mkdirSync(join(d, 'out'), { recursive: true });
-    for (const f of ['main.js', 'preload.js', 'splash.html']) writeFileSync(join(d, 'template', f), '// shell\n');
+    for (const f of SHELL_FILES) writeFileSync(join(d, 'template', f), '// shell\n');
     writeFileSync(join(d, 'template', 'nsis', 'installer-check.nsh'), '; nsis\n');
     writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
     writeFileSync(join(d, 'icon.png'), 'not-really-a-png');
@@ -252,7 +262,7 @@ copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', '
 // load, and died before its window with "Cannot find module './updatelog.cjs'" - measured on FERRY 0.1.5,
 // on the published .exe and the published .deb. A file the shell requires is not optional: if it is in
 // the template it is copied, and if it is copied it is named in the allowlist.
-for (const f of ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs']) {
+for (const f of SHELL_FILES) {
   copyFileSync(join(template, f), join(out, f));
 }
 // Every value is set on the parsed object, never spliced into the template's text. The template is JSON
@@ -312,7 +322,7 @@ if (pkgJson.author && !pkgJson.author.email) {
   // build.linux.maintainer is set, which is the caller's decision to make, not a string to invent here.
   delete pkgJson.author.email;
 }
-const pkgFinal = JSON.stringify(pkgJson, null, 1);
+let pkgFinal = JSON.stringify(pkgJson, null, 1);
 // The choke point, not each caller: every fact a package manager or a menu shows comes through here, so
 // a product assembled with --credit none cannot carry a DATUM credit even if a template or a caller
 // puts one back. This is the check that would have caught "Comment=Al-Hayat by DATUM." in the published
@@ -339,12 +349,33 @@ if (!credit && /DATUM/i.test(pkgFinal)) {
   console.error(`FAIL: this product is assembled with no credit, but its package.json still names DATUM: ${line.trim()}`);
   process.exit(1);
 }
+if (ENGINE_DIR) {
+  // extraResources puts these beside app.asar instead of inside it, which is what process.resourcesPath reads.
+  const pkgObj = JSON.parse(pkgFinal);
+  pkgObj.build = pkgObj.build || {};
+  pkgObj.build.extraResources = [{ from: 'engine', to: 'engine' }, { from: 'page', to: 'page' }];
+  pkgFinal = JSON.stringify(pkgObj, null, 1);
+}
 writeFileSync(join(out, 'package.json'), pkgFinal);
 
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
-writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
+const CONFIG = { product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' };
+if (ENGINE_DIR) {
+  // The engine's own layout is kept: shipped at resources/engine with its page at resources/page, which is
+  // exactly where ferry-server.js resolves it (PAGE is ../../page from node/ferry-server.js).
+  cpSync(ENGINE_DIR, join(out, 'engine'), { recursive: true });
+  cpSync(renderer, join(out, 'page'), { recursive: true });
+  CONFIG.engine = { entry: ENGINE_ENTRY, dir: 'engine' };
+  const dataEnv = arg('engine-data-env', false) || '';
+  if (dataEnv) {
+    const [k, v] = dataEnv.split('=');
+    if (!k || !v) { console.error('FAIL: --engine-data-env is ' + JSON.stringify(dataEnv) + ', not VAR=subdir'); process.exit(1); }
+    CONFIG.engine.dataEnv = { name: k, subdir: v };
+  }
+}
+writeFileSync(join(out, 'app-config.json'), JSON.stringify(CONFIG, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
 // site is provenance, not a dependency: it records the address the shell was fetched from, so a package
