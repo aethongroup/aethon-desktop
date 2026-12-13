@@ -332,6 +332,14 @@ jobs:
         run: |
           set -e
           VJ=/tmp/wp/version.json
+          # /tmp/wp is built by the step that puts the payload's web tree into the app, and that
+          # step runs AFTER this one. Reading the file before anything extracted it failed this
+          # step on every run since it was added (221, 13 Dec 01:24Z: 'the copied web tree carries
+          # no version.json'). The check is right - the version must come from the tree that ships
+          # inside the APK - so only its input is prepared here: one member of the payload, which
+          # the step below re-extracts in full anyway.
+          mkdir -p /tmp/wp
+          tar xzf /tmp/web.tar.gz -C /tmp/wp ./version.json
           test -s "$VJ" || { echo "FAIL: the copied web tree carries no version.json, so there is no version to cut the APK as"; exit 1; }
           V=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$VJ")
           echo "the web tree inside the app says $V"
