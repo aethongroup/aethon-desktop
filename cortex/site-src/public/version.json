@@ -2,7 +2,7 @@
   "product": "cortex",
   "build": "v534fccb",
   "version": "5.161.0",
-  "source_commit": "8b4952141782ae970e6194045f0f42434e8b4da5",
+  "source_commit": "e436b87b7dd00f80045692c9e1d6fec5c5094c9a",
   "server": "v8b4096e",
   "id_def": 3
 }
