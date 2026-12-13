@@ -249,6 +249,18 @@ jobs:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
           FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
         run: |
+          # A run that published nothing has nothing to ask the feed for. This step used to run on
+          # success() alone, so a control gate that could not measure - exit 3, green by design, publish
+          # step skipped - still dispatched a rebuild and then spent 900 s waiting for a feed that could
+          # not carry a release still sitting in draft. Run 49167379200 went red at 00:10:49 on exactly
+          # that, after the gate had correctly refused to publish. The verdict is the gate's; this step
+          # is about the feed, and the feed only has something new to carry once the release is public.
+          DRAFT=$(gh release view "$FEED_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          case "${DRAFT:-unreadable}" in
+            false) echo "$FEED_TAG is public, so the feed has something to carry: asking it." ;;
+            *) echo "not asking the feed: $FEED_TAG reads isDraft='${DRAFT:-unreadable}', so this run published nothing and the feed has nothing new to carry. Nothing was dispatched and nothing was waited on."
+               exit 0 ;;
+          esac
           : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this step can ask the feed for a route}"
           set -euo pipefail
           # The version is read out of the tag rather than typed, and only when the tag is the shape this
