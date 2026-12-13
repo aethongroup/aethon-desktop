@@ -3,7 +3,12 @@ name: IDENT screen frames
 # Captures what the published package actually shows, on a device, per screen.
 # The build gate proves the app opens and stays in front; it does not prove the screens are there.
 # This installs a published APK the way a user installs it, taps the app's own navigation by the
-# text it renders, and uploads one frame per screen, in light and in dark.
+# text it renders, and uploads one frame per screen, in both themes.
+#
+# It does not photograph an empty app and stop there. After the at-rest set it adds two templates
+# from the built-in library, runs one to success, starts the approval template and photographs the
+# queue with a real decision waiting, then takes the decision and photographs the result. The
+# numbers on those frames are numbers the app produced.
 #
 # It builds nothing and publishes nothing: an input names the release to photograph.
 
@@ -68,8 +73,12 @@ jobs:
             python3 tools/release/ident-screen-frames.py "$(ls apk/*.apk | head -1)" frames
             ls -l frames
 
+      # Always, not only on success: when the drive stops halfway, the frames it did take and the
+      # dump that shows where it stopped are the evidence. The capture step itself decides whether
+      # a frame is usable; this one only carries the frames out of the runner.
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ident-screen-frames
           path: frames/
-          if-no-files-found: error
+          if-no-files-found: warn
