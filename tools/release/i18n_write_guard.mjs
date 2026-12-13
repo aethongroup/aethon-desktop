@@ -30,6 +30,14 @@ if (before.ok) {
 // A stale tree is named by the invariant itself; restamp each one it reports and check again.
 const stale = [...before.out.matchAll(/^(\w+): FAIL - .*derive (\w+)\.$/gm)].map((m) => m[1]);
 const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/desk-src/app' };
+// The number has an authority or it does not: prism and lucid read theirs from the desk source, and
+// cortex has no desk package.json, so its web tree is the only place the number lives. The stamper now
+// refuses to guess, so each restamp here says which it is.
+const authority = {
+  prism: ['--version-from', 'prism/desk-src/package.json'],
+  lucid: ['--version-authority-is-this-tree'],
+  cortex: ['--version-authority-is-this-tree'],
+};
 for (const name of stale) {
   const src = dirs[name];
   if (!src) { console.log(`cannot restamp ${name}: no tree path known here`); continue; }
@@ -37,7 +45,7 @@ for (const name of stale) {
     console.log(`finding, not a chore: ${name} (${src}) is stale and this run did not write to it - left alone for its owner`);
     continue;
   }
-  const r = run(['tools/release/stamp-build.mjs', '--src', src]);
+  const r = run(['tools/release/stamp-build.mjs', '--src', src, ...(authority[name] || [])]);
   console.log(r.out.trim().split('\n').slice(-1)[0]);
 }
 const after = run(['tools/release/tree-carries-its-id.mjs']);
