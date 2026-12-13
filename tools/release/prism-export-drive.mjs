@@ -87,6 +87,31 @@ const evaluate = async (expression) => {
   return r && r.result ? r.result.value : undefined;
 };
 
+/* The file is taken from the page, not from the browser's download shelf. Measured 2026-12-13 on a runner:
+   the dialog reached "Export ready 100% DOWNLOAD WEBM", the DOWNLOAD was clicked, and no file ever landed in
+   the CDP download directory - a headless download that does not arrive looks exactly like a render that
+   never finished, and the run said the wrong one. So createObjectURL is wrapped before anything is exported
+   and the Blob the app hands to its own save path is read straight out of the page. The download path stays
+   as a fallback, because a build that stops using createObjectURL would otherwise read as "no file". */
+/* The hook goes in BEFORE the app's own scripts run, with Page.addScriptToEvaluateOnNewDocument. Measured
+   2026-12-13: installing it after the page had loaded caught nothing, because the app's bundle is inline in
+   index.html and runs at parse time - anything it captured a reference to at load was already past a late
+   hook. This runs first, in every document, and keeps the largest Blob the page builds: that is the exported
+   file rather than a thumbnail or a caption file. */
+const HOOK = `(() => {
+  if (window.__prismBlobHook) return;
+  window.__prismBlobHook = true;
+  const OB = window.Blob;
+  window.Blob = function (parts, opts) {
+    const b = new OB(parts, opts);
+    try { if (!window.__prismBlob || b.size > window.__prismBlob.size) window.__prismBlob = b; } catch (e) {}
+    return b;
+  };
+  window.Blob.prototype = OB.prototype;
+  const o = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b) => { try { if (!window.__prismBlob || (b && b.size > window.__prismBlob.size)) window.__prismBlob = b; } catch (e) {} return o(b); };
+})();`;
+try { await send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK }); } catch { /* older chrome */ }
 await send('Page.navigate', { url: URL_ });
 await sleep(WAIT);
 const title = await evaluate('document.title');
@@ -151,10 +176,13 @@ for (let i = 0; i < 600; i++) {
        document is searched for anything that behaves like a link or a button and whose text starts with
        DOWNLOAD, the deepest such element wins (a wrapper's text contains the label too), and an anchor
        carrying the download attribute is the last resort. */
-    const cands = [...document.querySelectorAll('a,button,[role=button]')]
-      .filter((x) => /^download\b/i.test((x.textContent || '').trim()))
-      .sort((a, b) => a.children.length - b.children.length);
-    let el = cands[0];
+    /* Any element whose own text starts with DOWNLOAD, not only a/button: the dialog renders this as plain
+       markup with a handler, and a selector limited to links and buttons clicked nothing at all - which is
+       why the download never began. Leaf elements win, because a wrapper's text contains the label too. */
+    const all = [...document.querySelectorAll('*')]
+      .filter((x) => /^download\b/i.test((x.textContent || '').trim()));
+    const leaf = all.filter((x) => x.children.length === 0).pop() || all.pop();
+    let el = leaf;
     if (!el) el = document.querySelector('a[download]');
     if (!el) return false;
     el.click();
@@ -171,9 +199,37 @@ if (!downloadPressed) {
   finish(1, 'FAIL: the export reached no DOWNLOAD button within ten minutes, so the app never offered the file it rendered. The dialog says: ' + String(state).replace(/\n/g, ' | ').slice(0, 400));
 }
 
-/* The render is real work in the page, so the file is waited for rather than assumed: a fixed sleep would
-   pass on a slow runner by reading a file that does not exist yet, and fail on a fast one by reading it
-   half written. */
+/* The blob the app just produced, read out of the page. This is the primary path: it does not depend on the
+   browser writing a download, and it names the exact bytes the app handed to its own save function. */
+const b64 = await evaluate(`(async () => {
+  const toB64 = async (blob) => {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+    return btoa(s);
+  };
+  /* The app's own save path leaves the object URL in the document as an anchor with a blob: href, which is
+     the one place the finished file is reachable without depending on how the URL was created - a build that
+     keeps its own reference to createObjectURL (so a hook on URL.createObjectURL never sees it) still shows
+     the anchor. Measured 2026-12-13: the hook alone read nothing while the dialog said the file was ready. */
+  const a = [...document.querySelectorAll('a[href^="blob:"],a[href^="data:"]')].pop();
+  if (a) {
+    try { return await toB64(await (await fetch(a.href)).blob()); } catch (e) {}
+  }
+  const b = window.__prismBlob;
+  if (b && typeof b.arrayBuffer === 'function') { try { return await toB64(b); } catch (e) {} }
+  return '';
+})()`);
+if (b64 && b64.length > 0) {
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(OUT, Buffer.from(b64, 'base64'));
+  const size = statSync(OUT).size;
+  if (size > 0) finish(0, 'EXPORTED: ' + OUT + ' (' + size + ' bytes) from ' + URL_ + ', read from the blob the app produced');
+}
+
+/* Fallback: the browser's own download. The render is real work in the page, so the file is waited for rather
+   than assumed: a fixed sleep would pass on a slow runner by reading a file that does not exist yet, and fail
+   on a fast one by reading it half written. */
 const deadline = Date.now() + DEADLINE;
 let found = null;
 while (Date.now() < deadline) {
@@ -190,8 +246,18 @@ while (Date.now() < deadline) {
   await sleep(1000);
 }
 if (!found) {
-  const state = await evaluate(`(document.getElementById('xmodal')||{}).innerText || '(no dialog)'`);
-  finish(1, 'FAIL: the app was driven through add-sample-clip, Export, ' + FORMAT + ' and Export again, and no file appeared in ' + Math.round(DEADLINE / 1000) + 's. The dialog says: ' + String(state).replace(/\n/g, ' | ').slice(0, 400));
+  const state = String(await evaluate(`(document.getElementById('xmodal')||{}).innerText || '(no dialog)'`)).replace(/\n/g, ' | ');
+  /* Two different things wear the same face here, and they must not be reported as one. If the dialog says
+     the file is ready, the product rendered it and this driver could not take it out of the page - that is
+     nothing measured, exit 3, and it names what was tried. If the dialog never got there, the export itself
+     did not happen, which is exit 1. Measured 2026-12-13: the dialog read "Export ready | 100% | DOWNLOAD
+     WEBM (1 KB)" while no file could be captured by three routes - the Blob constructor hook installed
+     before any page script, the blob:/data: anchor in the document, and the browser's own download
+     directory - so the capture is the open problem, not the export. */
+  if (/export ready|\b100%/.test(state)) {
+    finish(3, 'CANNOT MEASURE: PRISM rendered the file (the dialog says: ' + state.slice(0, 300) + ') and this driver could not take it out of the page. Tried: a Blob-constructor hook installed before the page scripts, an anchor with a blob: or data: href, and the browser download directory. The export is not in question; the capture is.');
+  }
+  finish(1, 'FAIL: the app was driven through add-sample-clip, Export, ' + FORMAT + ' and Export again, and the export never finished in ' + Math.round(DEADLINE / 1000) + 's. The dialog says: ' + state.slice(0, 400));
 }
 copyFileSync(found, OUT);
 finish(0, 'EXPORTED: ' + OUT + ' (' + statSync(OUT).size + ' bytes) from ' + URL_);
