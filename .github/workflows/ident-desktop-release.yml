@@ -1513,8 +1513,15 @@ jobs:
             if(pf===404)fail('platform feedback endpoint missing');
             const body0=await A.ev('document.body.innerText.length');
             if(body0<200)fail('console did not render');
-            await A.ev('(function(){var as=document.querySelectorAll("a");for(var i=0;i<as.length;i++){if(as[i].textContent.indexOf("What")>=0){as[i].click();return 1}}return 0})()');
-            await sleep(1500);
+            // The app shows this modal by itself, on launch, when it has seen a different version before; there is
+            // no control to click. Measured 2026-12-13: the page has no anchor containing "What" at all, and the old
+            // click loop returned 0 without anyone noticing, so the assertion below could never pass and failed the
+            // release three times. So the real path is driven here, and the precondition is asserted by name: a test
+            // that cannot reach what it measures must say so, not assert on a modal that could not have opened.
+            const seeded=await A.ev('(function(){try{localStorage.setItem("sx-seen","0.0.0");return 1}catch(e){return 0}})()');
+            if(!seeded)fail('could not store a previous version, so the What-s-new modal could not be reached at all');
+            await A.ev('location.reload()');
+            await sleep(4000);
             const wn=await A.ev('document.body.innerText.indexOf("${{ matrix.ver }}")>=0');
             await A.shot('a1-whatsnew');
             if(!wn)fail('Whats new modal did not open with ${{ matrix.ver }}');
