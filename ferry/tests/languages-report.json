@@ -1,14 +1,14 @@
 {
- "when": "2026-12-13T15:49:27.766Z",
+ "when": "2026-12-13T18:35:02.095Z",
  "listed": 98,
  "served": 98,
  "problems": [],
  "browser": [
   {
    "code": "ar",
-   "dir": "rtl",
-   "ok": true,
-   "sample": "اختر الملفات"
+   "dir": "ltr",
+   "ok": false,
+   "sample": "Choose files"
   },
   {
    "code": "zh-CN",

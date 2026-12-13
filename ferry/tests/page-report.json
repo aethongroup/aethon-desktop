@@ -1,15 +1,15 @@
 {
- "when": "2026-12-13T15:49:18.156Z",
+ "when": "2026-12-13T18:34:50.665Z",
  "results": [
   {
    "name": "opening screen leaves once the app is on screen",
    "pass": true,
-   "detail": "625 ms"
+   "detail": "631 ms"
   },
   {
    "name": "the address is shown",
    "pass": true,
-   "detail": "http://172.20.30.32:8792"
+   "detail": "http://172.20.114.24:8792"
   },
   {
    "name": "QR drawn in the address card",
@@ -29,7 +29,7 @@
   {
    "name": "the row reports bytes, not a guess",
    "pass": true,
-   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 b91be8ba5c76fbcf…"
+   "detail": "5.0 MB / 5.0 MB · Arrived · SHA-256 4a2d2965581874ac…"
   },
   {
    "name": "a dropped file arrives",
