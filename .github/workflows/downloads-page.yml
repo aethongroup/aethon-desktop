@@ -1281,10 +1281,14 @@ jobs:
           # to a real asset, and a /gh link redirects to the Worker host that still runs the router.
           # A tree that deployed without its _redirects would answer the site's HTML 404 on all three,
           # which is the failure this step exists to catch - the same shape as 2026-12-12, different cause.
-          fn=$(curl -sS -o /tmp/fn-versions.out -w '%{http_code}' --max-time 25 "$SITE/versions/" || true)
+          # /versions/ is a 302 onto versions.json since 2026-12-13 - a rule that answers a document is a
+          # redirect rather than a rewrite - so the hop is followed and what is judged is the document at
+          # the end of it. Requiring a 200 here read a correct redirect as a missing rule.
+          fn=$(curl -sS -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}' --max-time 25 "$SITE/versions/" || true)
           test "$fn" = 200 || {
-            echo "FAIL: $SITE/versions/ answered ${fn:-nothing}. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
+            echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
             exit 1; }
+          head -c 1 /tmp/fn-versions.out | grep -qE '[\[{]' || { echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1; }
           dl=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/dl/ferry/windows" || true)
           case "$dl" in
             30*) ;;
