@@ -167,13 +167,30 @@ else
         var t=(e.textContent||'')+' '+(e.getAttribute&&e.getAttribute('aria-label')||'')+' '+(e.getAttribute&&e.getAttribute('title')||'')+' '+(e.getAttribute&&e.getAttribute('data-action')||'')+' '+(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className||'');
         return words.test(t)&&e.getBoundingClientRect().width>0;
       })[0];
-      if(!hit) return 'none';
+      if(!hit){
+        /* What the screen does contain, so the failure is evidence rather than a claim: the count of
+           verse rows, the count of buttons, and the first few labels on them. A row shape that changed
+           (no .ayah) and a row that is there with no control in it are different findings, and only the
+           second is about the app. */
+        var rows=document.querySelectorAll('.ayah').length;
+        var btns=[].slice.call(document.querySelectorAll('button')).filter(function(e){return e.getBoundingClientRect().width>0;});
+        return JSON.stringify({none:true, ayahRows:rows, buttons:btns.length,
+          labels:btns.slice(0,6).map(function(e){return ((e.textContent||'')+'').trim().slice(0,20);})});
+      }
       var r=hit.getBoundingClientRect();
       hit.click();
       return JSON.stringify({x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), tag:hit.tagName, label:((hit.getAttribute('aria-label')||hit.textContent||'')+'').trim().slice(0,40)});
     })()") || PLAY="COULD-NOT-ASK"
     note "play control: $PLAY"
     case "$PLAY" in
+      *'"none":true'*)
+        INV=$(printf '%s' "$PLAY" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: print("inventory unreadable"); raise SystemExit
+print("verse rows (.ayah): %s, visible buttons: %s, labels: %s" % (d.get("ayahRows"), d.get("buttons"), ", ".join(d.get("labels") or []) or "none"))' 2>/dev/null)
+        note "what the screen has instead: ${INV:-inventory unreadable}"
+        fail "the packaged app renders no play control on this surah, so playback was never driven - that is a finding about the app, not about the download (${INV:-no inventory})"
+        PLAYED=no-play-control; SKIP=1 ;;
       none) fail "the packaged app renders no play control on this surah, so playback was never driven - that is a finding about the app, not about the download"; PLAYED=no-play-control; SKIP=1 ;;
       COULD-NOT-ASK) cnr "the page could not be asked for a play control, so whether it has one was not measured" ;;
     esac
