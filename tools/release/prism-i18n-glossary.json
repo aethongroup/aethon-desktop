@@ -1,17 +1,87 @@
 {
-  "_note": "Terms that must survive translation, per English source string. A value that drops one of these has been translated away from what the string means, which is the failure back-translation does not catch: it reads the value as a phrase and agrees with itself. check() is a regex over the value, case-insensitive.",
-  "keep_english": ["Reels", "TikTok", "YouTube", "hook", "PRISM", "DATUM", "APK", "WebM"],
-  "strings": {
-    "TikTok hook": { "must": ["tiktok"], "why": "the platform name is the row's meaning; a value without it is a different template" },
-    "YouTube Short": { "must": ["youtube"], "why": "same" },
-    "Reels intro": { "must": ["reels"], "why": "same" },
-    "Product promo": { "must": [], "why": "no fixed term; renamed to Product promotion for clarity" },
-    "Sale offer": { "must": [], "why": "renamed to Discount offer; 'sale' has two senses in English" },
-    "Countdown 3-2-1": { "must": [], "why": "renamed to Countdown timer; 'countdown' has two senses" },
-    "Outro": { "must": [], "why": "renamed to Closing card; 'outro' is jargon most languages lack" },
-    "Image": { "must": [], "why": "a plain noun; the check is that the value is a word for an image, judged by eye" },
-    "Follow the phone": { "must": [], "why": "a sentence; the check is that it is about the phone" },
-    "PRISM was updated": { "must": ["prism"], "why": "the product name must not be translated or dropped" },
-    "Language pack unavailable, showing English": { "must": ["english"], "why": "the sentence names the language it falls back to" }
+ "_note": "Terms that must survive translation, per English source string. A value that drops one of these has been translated away from what the string means, which is the failure back-translation does not catch: it reads the value as a phrase and agrees with itself. check() is a regex over the value, case-insensitive.",
+ "keep_english": [
+  "Reels",
+  "TikTok",
+  "YouTube",
+  "hook",
+  "PRISM",
+  "DATUM",
+  "APK",
+  "WebM"
+ ],
+ "strings": {
+  "TikTok hook": {
+   "must": [
+    "tiktok"
+   ],
+   "why": "the platform name is the row's meaning; a value without it is a different template"
+  },
+  "YouTube Short": {
+   "must": [
+    "youtube"
+   ],
+   "why": "same"
+  },
+  "Reels intro": {
+   "must": [
+    "reels"
+   ],
+   "why": "same"
+  },
+  "Product promo": {
+   "must": [],
+   "why": "no fixed term; renamed to Product promotion for clarity"
+  },
+  "Sale offer": {
+   "must": [],
+   "why": "renamed to Discount offer; 'sale' has two senses in English"
+  },
+  "Countdown 3-2-1": {
+   "must": [],
+   "why": "renamed to Countdown timer; 'countdown' has two senses"
+  },
+  "Outro": {
+   "must": [],
+   "why": "renamed to Closing card; 'outro' is jargon most languages lack"
+  },
+  "Image": {
+   "must": [],
+   "why": "a plain noun; the check is that the value is a word for an image, judged by eye"
+  },
+  "Follow the phone": {
+   "must": [],
+   "why": "a sentence; the check is that it is about the phone"
+  },
+  "PRISM was updated": {
+   "must": [
+    "prism"
+   ],
+   "why": "the product name must not be translated or dropped"
+  },
+  "Language pack unavailable, showing English": {
+   "must": [
+    "english"
+   ],
+   "why": "the sentence names the language it falls back to"
   }
+ },
+ "names_and_grammar": {
+  "rule": "A product name keeps its Latin characters, and the target language grammar applies to it. Do not strip the grammar to protect the name, and do not transliterate the name to satisfy the grammar.",
+  "examples_ok": [
+   "Code Canvas-is (Estonian)",
+   "Code Canvas:ssa (Finnish)",
+   "Code Canvas-ban (Hungarian)",
+   "DATUMs (Danish genitive)",
+   "PRISMu (Czech)"
+  ],
+  "examples_wrong": [
+   "Присм for PRISM (another script)",
+   "Prizm for PRISM (a different word)",
+   "PRISMA for PRISM (a different word)",
+   "ኮርቴክስ for CORTEX (another script)"
+  ],
+  "exception": "A language that cannot carry a Latin word inside a sentence at all is a hand pass, not a rule change.",
+  "decided": "2026-12-13, main"
+ }
 }

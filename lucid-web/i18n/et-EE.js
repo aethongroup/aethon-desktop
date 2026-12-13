@@ -331,5 +331,6 @@ window.LUCIDTR["et-EE"] = {
  "Save audio": "Salvesta heli",
  "Saved to codes": "Salvestatud koodidesse",
  "code": "code",
- "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida."
+ "Could not check for updates.": "Ma ei suutnud värskendusi kontrollida.",
+ "No project open. Start one in Code Canvas.": "Ei ole avatud projekti. Alusta üht Code Canvas-is."
 };
