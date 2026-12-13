@@ -1375,3 +1375,24 @@ repeating in new clothes: the sentence a red prints has to be the sentence the c
 never loaded a page has measured nothing and must say so with 3, and the only way to keep it saying so is
 a fixture that goes red when the number changes - here `--self-test`, three cases, run with `if: always()`
 so it reports even when the live step has already failed.
+
+## A /api read against the alias, taken the second the upload returns, reads the previous generation's routing
+
+Six consecutive PRISM deploys went red between 2026-12-12T15:02:39Z and 19:45:43Z on the same sentence:
+"FAIL: the API path answered 404 (text/html; charset=utf-8). On a site whose Functions bundle should serve
+it, a 404 means the deploy carried no bundle or uploaded the wrong directory." The sentence is the reason
+this cost a night: the deploy had carried its bundle, and the site was never static-only.
+
+What the six runs measured, from the run that failed at 19:45:43Z (49018094770): wrangler printed
+"Deployment complete! Take a peek over at https://0322fb60.prism-axd.pages.dev" at 19:46:14.905Z, and the
+alias was read at 19:46:15.571Z - 0.67 seconds later - and answered 404 text/html. That deployment answers
+https://0322fb60.prism-axd.pages.dev/api/health with 200 application/json today, and the build id in its
+body, v23000db, is exactly what that run's tree (28fb40e7) derives. So the Functions shipped, and they
+worked. A Pages deployment's static assets answer before its Functions route does, and a /api/* request in
+that window gets the static 404 with text/html - the shape the step read as "no bundle".
+
+The rule: read the deployment's own address, not the alias, and give the read a deadline that polls rather
+than a single read (deploy-readback.sh). The trap for the next person simplifying something: pointing the
+read-back back at the alias brings these 404s back, because the alias is the surface that has the window.
+The same one-second read against a deployment's own address is also not proof on the first attempt - what
+makes it proof is that it retries until the deadline and says it could not see when it runs out.
