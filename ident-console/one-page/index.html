@@ -1085,6 +1085,17 @@ window.sxRunHere=async function(w,out){
     out.textContent='Stopped: '+((e&&e.message)||e)+'. The run row is in Data with the step it stopped on.';
   }
 };
+/* The other half of the same computation: a workflow with a step the device does not have is run by the
+   server, through the call this console's own Run button already uses. */
+window.sxRunServer=async function(w,out){
+  out.textContent='Asking the server to run it...';
+  try{
+    const r=await api('POST','/api/workflows/'+encodeURIComponent(w.id)+'/run',{payload:{}});
+    out.textContent='The server ran it: '+r.status+'. Its steps run there, not on this device.';
+  }catch(e){
+    out.textContent='The server did not run it: '+((e&&e.message)||e)+'. Nothing was started on this device.';
+  }
+};
 window.sxDeviceLabel=function(w){
   var e=window.SX_ENGINE;
   if(!e||typeof e.supports!=='function')return null;
@@ -1230,8 +1241,11 @@ async function loadList(){try{const{workflows:every}=await api('GET','/api/workf
  for(const w of workflows)l.append(el('div',{class:'wf'+(cur===w.id?' sel':''),onclick:()=>open(w.id)},el('b',{},w.name),' ',el('span',{class:'pill '+(w.active?'ok':'skipped')},w.active?'active':'off'),el('div',{class:'mut'},w.nodes+' nodes, v'+w.version),
   (function(){const d=window.sxDeviceLabel?window.sxDeviceLabel(w):null;if(!d)return '';
     const out=el('div',{class:'mut',style:'font-size:12px'});
-    const b=el('button',{class:'g',style:'padding:3px 10px;min-height:0;font-size:12px'},'Run on this device');
-    b.onclick=function(ev){ev.stopPropagation();window.sxRunHere(w,out);};
+    // One computation drives the word on the button and what the button does. A row that needs the
+    // server must not offer to run here - that is a hand-kept label in button form, and the refusal
+    // would arrive one click later than it should.
+    const b=el('button',{class:'g',style:'padding:3px 10px;min-height:0;font-size:12px'},d.ok?'Run on this device':'Run on the server');
+    b.onclick=function(ev){ev.stopPropagation();if(d.ok)window.sxRunHere(w,out);else window.sxRunServer(w,out);};
     return el('div',{},el('div',{class:'mut',style:'font-size:12px'},d.text),el('div',{style:'margin-top:4px'},b),out);})(),w.lastRun?el('div',{class:'mut'},'Last run: ',el('span',{class:'pill '+w.lastRun.status},w.lastRun.status),w.lastRun.at?' '+ago(w.lastRun.at):'',w.failed24h?el('span',{class:'pill failed',style:'margin-inline-start:6px'},w.failed24h+' failed in 24h'):''):'',(w.tags||[]).length?el('div',{class:'row'},...w.tags.map(t=>el('span',{class:'pill'},t))):''));guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function guide(){const d=$('#detail');if(cur||!d||d.dataset.open)return;d.classList.remove('mut');
