@@ -151,6 +151,28 @@ def count_of(xml, needle):
     return sum(1 for v in labels(xml) if needle in v)
 
 
+def find_scroll(want, tries=8):
+    """Find a label that may be below the fold, instead of calling it absent because it is not on screen.
+
+    The language list taught this the hard way: "not on the visible part of a scrollable list" and "not
+    in the list" are two different facts, and a harness that reads the first as the second reports the
+    app missing something it has. This scrolls the page down and then back up, and only returns nothing
+    after the whole page has been passed.
+    """
+    xml = dump()
+    if hits(xml, want):
+        return xml, hits(xml, want)
+    for direction in (0.72, 0.30), (0.30, 0.72):
+        for _ in range(tries):
+            sh("adb shell input swipe %d %d %d %d 300" % (W // 2, int(H * direction[0]),
+                                                          W // 2, int(H * direction[1])))
+            time.sleep(0.8)
+            xml = dump()
+            if hits(xml, want):
+                return xml, hits(xml, want)
+    return xml, []
+
+
 def nav(name, outdir):
     """Tap a nav button by its own text, or by its place in the row if the text is not exposed."""
     xml = dump()
@@ -189,9 +211,9 @@ def add_template(query, name, outdir):
                 break
         else:
             fail("the template %r is not in this package's library" % name, outdir)
-    buttons = hits(xml, "Use this template")
+    xml, buttons = find_scroll("Use this template")
     if not buttons:
-        fail("the %r card has no 'Use this template' button" % name, outdir)
+        fail("the %r card has no 'Use this template' button anywhere on the page" % name, outdir)
     # The card's own button is the first one below its title; without the title's y, the first.
     title_y = hits(xml, name)[0][1]
     below = [p for p in buttons if p[1] > title_y]
@@ -216,10 +238,9 @@ def run_first_workflow(outdir, what, expected, known):
     it. Reading that title back is the difference between running the workflow this harness asked
     for and running whichever card the tap happened to land in.
     """
-    xml = dump()
-    runs = hits(xml, "Run")
+    xml, runs = find_scroll("Run")
     if not runs:
-        fail("no Run button on the workflow list, so %s could not be started" % what, outdir)
+        fail("no Run button anywhere on the workflow list, so %s could not be started" % what, outdir)
     first_y = runs[0][1]
     above = [(n, hits(xml, n)[0][1]) for n in known if hits(xml, n) and hits(xml, n)[0][1] < first_y]
     if not above:
@@ -234,9 +255,9 @@ def run_first_workflow(outdir, what, expected, known):
 def take_decision(outdir):
     """Press Approve and continue, and read back that the queue is empty."""
     xml = nav("Approvals", outdir)
-    buttons = hits(xml, "Approve and continue")
+    xml, buttons = find_scroll("Approve and continue")
     if not buttons:
-        fail("no waiting decision to take, so nothing was approved", outdir)
+        fail("no waiting decision to take anywhere on the page, so nothing was approved", outdir)
     tap(*buttons[0], settle=2.6)
     xml = dump()
     expect(xml, "No pending approvals", "the decision was not taken: the queue still has an item", outdir)
@@ -491,9 +512,10 @@ def main():
     #    above are dark; these are the light ones. The theme is set from Settings, which is the
     #    control that exists in this package.
     xml = nav("Settings", outdir)
-    light = hits(xml, "Light")
+    xml, light = find_scroll("Light")
     if not light:
-        fail("the Settings screen has no Light button, so the light frames were not taken", outdir)
+        fail("the Settings screen has no Light button anywhere on the page, so the light frames were "
+             "not taken", outdir)
     tap(*light[0], settle=1.6)
     nav("Dashboard", outdir)
     capture(outdir, "Dashboard-light")
