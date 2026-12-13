@@ -82,6 +82,12 @@ PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true); printf '%s' "$P
 if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then echo "PASS: the app is the focused window at the capture"; else echo "NOTE: the app is not the focused window at the capture:"; adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2; fi
 
 adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
+# The view hierarchy beside the picture. A screenshot cannot tell a launcher that listed the device's apps
+# from a page drawing its own dock - CORTEX's page carries an os-dock and its bundle names Phone, Messages
+# and Camera - and the dump is the only artifact that can, because it carries the labels.
+adb shell uiautomator dump /sdcard/ui-home.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui-home.xml ev/ui-home.xml >/dev/null 2>&1 || true
+[ -s ev/ui-home.xml ] && echo "--- ui dump: ev/ui-home.xml ($(wc -c < ev/ui-home.xml) bytes)" || echo "--- ui dump: NOT TAKEN (uiautomator refused or the pull failed)"
 adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /' || true
 
 # The caller's own steps, in a script: the drive runs on the way out, red or green, and its exit code is

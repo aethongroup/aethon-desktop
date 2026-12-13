@@ -48,6 +48,12 @@ on:
         required: false
         default: '40'
         type: string
+      expect_native_apps:
+        description: 'Launcher shells only: require the dump to name an app the launcher did not have of its own, and fail if it does not'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
       candidate_asset_id:
         description: Release asset id holding the candidate APK (a draft release's asset is not public). Use when the bytes are handed over rather than built here.
         required: false
@@ -297,6 +303,19 @@ jobs:
           # measure rather than printing a red or a green.
           script: |
             bash tools/device/apk_smoke_run.sh
+
+      # A launcher shell renders the device's apps through a bridge, and degrades to its own catalogue when
+      # the bridge returns nothing - which looks the same in a screenshot and the same in an artifact. The
+      # dump is the artifact that can tell them apart, so the condition is written here rather than in
+      # someone's head: at least one label that is not in the launcher's own catalogue and is not its own
+      # package, or this step fails.
+      - name: The launcher's grid names an app that is not its own
+        if: inputs.expect_native_apps == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/native-apps-row.sh --dump ev/ui-home.xml \
+            --catalogue tools/release/cortex-own-apps.txt --pkg "${PKG:-com.aethon.omniverse}"
 
       - name: Keep the evidence
         if: always()
