@@ -323,51 +323,89 @@ jobs:
           gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo "${{ github.repository }}" --clobber
           echo "uploaded $ASSET and $ASSET.sha256 to $TAG, which is still a draft"
 
-      # Step 2 and 3 of the close: the pointer is derived from the asset this run just uploaded, and the
-      # site that serves the pointer is deployed with it - both before the release is made public. The
-      # site's own workflow does the writing, so no pointer is ever typed here, and it refuses a pointer
-      # whose asset does not hash to the sha256 it was given.
+      # Steps 2 and 3 of the close: the pointer is derived from the asset this run just uploaded, and
+      # the site that serves the pointer is deployed with it - both before the release is made public.
       #
-      # A failure here - including a missing dispatch credential or a site repository with no runner -
-      # leaves the release a draft. That is the point: the pointer and the release cannot disagree in
-      # public, because the release is not public yet.
-      - name: Ask the site to take the pointer, and wait until it has
+      # This runs here, in the repository that has runners, rather than in the site's own repository,
+      # whose jobs fail at start with no runner. The site's source is read from that repository with a
+      # read-only token; the Cloudflare token stays where it already is, in this repository, because it
+      # already deploys the download feed. A failure here - a missing token, a wrangler refusal, a
+      # pointer that does not name what was deployed - leaves the release a draft. That is the point:
+      # the pointer and the release cannot disagree in public, because the release is not public yet.
+      - name: The read-only token this step needs, or a refusal that names the consequence
         shell: bash
         env:
-          SITE_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+          SITE_READ_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+        run: |
+          if [ -z "$SITE_READ_TOKEN" ]; then
+            echo "FAIL: SITE_READ_TOKEN is not set, so this run cannot read the site's source and cannot"
+            echo "      deploy the pointer. The release stays a draft: publishing it now would offer a"
+            echo "      build that every installed app is told it is already current with - the"
+            echo "      2.7.4/2.7.5 silence, for the third time."
+            echo "      The token needs contents:read on the site repository and nothing else."
+            exit 1
+          fi
+          echo "the read-only site token is present"
+
+      - name: The site's source, read-only
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          ref: main
+          path: site-src
+          token: ${{ secrets.SITE_READ_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            site
+            tools
+            build.mjs
+            src
+
+      - name: Deploy the site with the pointer this run derived
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
           APK_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/${{ env.ASSET }}
         run: |
           set -e
-          if [ -z "$SITE_TOKEN" ]; then
-            echo "FAIL: SITE_DISPATCH_TOKEN is not set, so this run cannot ask the site to take the pointer."
-            echo "      The release stays a draft: publishing it now would offer a build that every"
-            echo "      installed app is told it is already current with - the 2.7.4/2.7.5 silence."
-            echo "      The token needs actions:write on the site repository and nothing else."
-            exit 1
-          fi
           SHA=$(cat "$ASSET.sha256")
+          SIZE=$(wc -c < "$ASSET" | tr -d ' ')
           [ -n "$SHA" ] || { echo "FAIL: this run never measured the APK's sha256, so there is no pointer to write"; exit 1; }
-          before=$(gh api "repos/aethongroup/bench-alhayat/actions/runs?per_page=1" --jq '.workflow_runs[0].id // 0' 2>/dev/null || echo 0)
-          GH_TOKEN="$SITE_TOKEN" gh workflow run alhayat-deploy.yml --repo aethongroup/bench-alhayat --ref main \
-            -f version="$VERSION" -f version_code="$VCODE" -f sha256="$SHA" \
-            -f size="$(wc -c < "$ASSET" | tr -d ' ')" -f apk_url="$APK_URL"
-          echo "asked the site to take $VERSION ($SHA) as its pointer"
-          id=""
-          for i in $(seq 1 40); do
-            sleep 15
-            id=$(GH_TOKEN="$SITE_TOKEN" gh api "repos/aethongroup/bench-alhayat/actions/runs?per_page=5" \
-                   --jq '[.workflow_runs[] | select(.id > '"$before"') | select(.name == "Al-Hayat site deploy")] | sort_by(.id) | last | .id // ""' 2>/dev/null || echo "")
-            [ -n "$id" ] || continue
-            st=$(GH_TOKEN="$SITE_TOKEN" gh api "repos/aethongroup/bench-alhayat/actions/runs/$id" --jq '.status + " " + (.conclusion // "")')
-            echo "  site run $id: $st"
-            case "$st" in
-              completed\ success) echo "the site took the pointer: $VERSION $SHA"; exit 0 ;;
-              completed\ *) echo "FAIL: the site deploy failed ($id). The release stays a draft."; exit 1 ;;
-            esac
-          done
-          echo "FAIL: the site deploy did not finish in ten minutes, so the pointer is not known to name this build."
-          echo "      The release stays a draft."
-          exit 1
+          # The app's own allowlist, kept beside the app's rule.
+          case "$APK_URL" in
+            https://aethon-dl.aethongroup.workers.dev/gh/*|https://github.com/*/releases/download/*) ;;
+            *) echo "FAIL: the installed app will not accept this pointer URL: $APK_URL"; exit 1 ;;
+          esac
+          # A pointer is a promise about a file. The file is the one this run built, so hash it here
+          # rather than trusting the digest beside it twice.
+          got=$(sha256sum "$ASSET" | cut -d' ' -f1)
+          [ "$got" = "$SHA" ] || { echo "FAIL: the APK hashes to $got and its sidecar says $SHA"; exit 1; }
+          cp "$ASSET" site-src/site/AlHayat.apk
+          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" <<'PY'
+          import json, sys
+          code, name, url, sha, size = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+          p = 'site-src/site/version.json'
+          feed = {}
+          try:
+              feed = json.load(open(p, encoding='utf-8'))
+          except Exception:
+              feed = {}
+          feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size})
+          open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
+          print('pointer: ' + json.dumps(feed))
+          PY
+          cd site-src
+          npx --yes wrangler@3 pages deploy site --project-name alhayat --branch main --commit-dirty=true 2>&1 | tail -6
+          cd ..
+          # The deployment is not believed: it is read back from the host a person uses.
+          P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json)
+          echo "$P"
+          echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE; sys.exit(0 if ok else 1)" \
+            || { echo "FAIL: the live pointer does not name $VERSION / $SHA after this deploy. The release stays a draft."; exit 1; }
+          D=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/AlHayat.apk | sha256sum | cut -d' ' -f1)
+          [ "$D" = "$SHA" ] || { echo "FAIL: the site serves an APK hashing to $D and the pointer promises $SHA. The release stays a draft."; exit 1; }
+          echo "the live site carries this run's pointer and this run's bytes: $SHA"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
