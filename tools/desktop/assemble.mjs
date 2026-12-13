@@ -15,15 +15,26 @@ import { spawnSync } from 'child_process';
 // five assemble-smoke cases died with ENOENT before asserting anything and the red read as "the assembly is
 // broken" when the assembly was fine. A fixture that keeps a second copy of a list will always drift.
 const SHELL_FILES = ['main.js', 'preload.js', 'splash.html', 'updatelog.cjs'];
+import { declare, fired, dump } from '../ci/refusals.mjs';
 const ENGINE_DIR = arg('engine', false) || '';
 const ENGINE_ENTRY = arg('engine-entry', false) || '';
+// The first three refusals declare themselves by id, as step one of the contract that replaces counting spellings
+// in source text: declare() at the site, fired() in the case that fires it, and --refusals prints both lists so a
+// gate can compare ids instead of reading this file's prose. The other eleven follow the same way, one at a time,
+// and the gate keeps counting by spelling until the last of them is converted - a half-converted file is only
+// dangerous once the gate has switched.
+declare('engine-without-entry', 'FAIL: --engine was given without --engine-entry, so the shell would not know what to start');
+declare('engine-entry-without-engine', 'FAIL: --engine-entry was given without --engine, so there is no engine to ship');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
 
 // --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
 // may never have worked, and this file had seven of them with no case at all until 12 December. Each
 // case assembles from a tree that is broken in exactly one way and requires that exact message back.
-if (process.argv.includes('--self-test')) {
+// --refusals runs the same cases as --self-test and then prints what each declared refusal is and which of them a
+// case fired: a declaration list without the run would say what the file claims, not what its cases exercise.
+const WANT_REFUSALS = process.argv.includes('--refusals');
+if (process.argv.includes('--self-test') || WANT_REFUSALS) {
   const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
   let fails = 0;
   let refusals = 0;
@@ -70,11 +81,13 @@ if (process.argv.includes('--self-test')) {
   //     cases, which the coverage gate reported as 11 refusals against 14 - a rule nobody had watched fail.
   {
     const d = tree('engine-without-entry');
+    fired('engine-without-entry');
     expectFail('--engine without --engine-entry is refused', run(d, ['--engine', join(d, 'renderer')]),
       'FAIL: --engine was given without --engine-entry');
   }
   {
     const d = tree('engine-entry-without-engine');
+    fired('engine-entry-without-engine');
     expectFail('--engine-entry without --engine is refused', run(d, ['--engine-entry', 'engine.js']),
       'FAIL: --engine-entry was given without --engine');
   }
@@ -161,6 +174,7 @@ if (process.argv.includes('--self-test')) {
   }
 
   rmSync(root, { recursive: true, force: true });
+  if (WANT_REFUSALS) dump();
   if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
   // Counted from the cases that ran, not typed: the number in this line was 7 while there were 9.
   console.log(`self-test: ${refusals} refusals and ${controls} controls, all as expected`);
