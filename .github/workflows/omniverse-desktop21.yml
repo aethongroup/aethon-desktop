@@ -61,8 +61,8 @@ jobs:
           # two-state guard, and creating on a 403 makes a second release carrying this tag.
           bash tools/release/release-exists.sh omniverse-desktop-v3.3.0 ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
-            gh release create omniverse-desktop-v3.3.0 --repo ${{ github.repository }} \\
-              --title "Omniverse 3.3.0" --notes "Built from this repository." \\
+            gh release create omniverse-desktop-v3.3.0 --repo ${{ github.repository }} \
+              --title "Omniverse 3.3.0" --notes "Built from this repository." \
               || gh release view omniverse-desktop-v3.3.0 --repo ${{ github.repository }} >/dev/null
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether omniverse-desktop-v3.3.0 exists, so nothing was created and nothing was uploaded"; exit 3
