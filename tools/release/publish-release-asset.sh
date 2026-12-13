@@ -420,7 +420,12 @@ sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only 
   echo "FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
 
 for f in "$@"; do
-  [ -f "$f" ] || { echo "FAIL [publish-asset]: $f does not exist"; exit 1; }
+  # A directory here is not a missing file, and saying it does not exist sends the reader looking for the wrong
+  # thing: on 2026-12-13 a collect step with no pattern merged another step's frame uploads into the assets
+  # directory, `set -- *` picked up deb/ and appimage/, and this line reported "appimage does not exist" about a
+  # directory that was right there. The message now says what it found.
+  if [ ! -e "$f" ]; then echo "FAIL [publish-asset]: $f does not exist"; exit 1; fi
+  if [ ! -f "$f" ]; then echo "FAIL [publish-asset]: $f is not a regular file - it is a $(if [ -d "$f" ]; then echo directory; else echo special file; fi), so it cannot be uploaded as an asset. Something merged a directory into the assets path; check the collect step's pattern"; exit 1; fi
   name=$(basename "$f")
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
