@@ -64,7 +64,14 @@ const has = (s, t) => {
   const e = esc(t);
   /* Suffix slack only. Prefix slack made EON match "neon" (one letter, then the name, then the end of the word)
      and the count went up instead of down, which is how it was caught. */
-  return new RegExp('(^|[^\\p{L}])' + e + '\\p{L}{0,4}($|[^\\p{L}])', 'iu').test(String(s));
+  /* Case-sensitive, because a product name is capitalised and "eon" inside "neon" or "pigeon" was never the
+     name. The boundary plus a short suffix keeps inflections (PRISMu, PRISMi, DATUMアカウント) and loses the
+     lowercase noise in one move - and that is a rule about the invariant, not a heuristic about words. */
+  /* The boundary before the name is "not a Latin letter", not "not a letter": in a script written without
+     spaces the name is glued to the word before it ("የDATUM Technology Group" in Amharic), and a plain
+     not-a-letter rule reported DATUM missing from a value that contains it. A lowercase Latin letter before it
+     still means it is inside another word, which is how "neon" stays out. */
+  return new RegExp('(^|[^\\p{Script=Latin}])' + e + '\\p{L}{0,4}($|[^\\p{L}])', 'u').test(String(s));
 };
 
 /* The script each locale is expected to be written in. Anything not named here is expected in Latin: a locale
@@ -177,8 +184,13 @@ for (const { product, code, pack } of entries) {
     /* A length says nothing about a four-letter key: "Case" is "Hoofletters/kleinletters" in Afrikaans and
        both are right. The ratio only speaks for keys long enough to have a shape - twelve letters - and even
        then it is the weakest signal here. */
+    /* Dense scripts are legitimately short: "Notification" is "通知" in Japanese and correct. A per-locale
+       median cannot save a locale whose whole pack is short, so there is also a per-script floor - a value in
+       Han, Hangul, Thai, Lao, Myanmar, Khmer or Tibetan is not flagged for being below 0.2x its key. */
+    const DENSE = new Set(['Han', 'Hangul', 'Thai', 'Lao', 'Myanmar', 'Khmer', 'Tibetan']);
+    const floor = DENSE.has(dom || want) ? 0.2 : 1 / 3;
     const r = lettersOf(value) / Math.max(1, lettersOf(key));
-    if (lettersOf(key) >= 12 && median > 0 && (r > 3 * median || r < median / 3)) {
+    if (lettersOf(key) >= 12 && median > 0 && (r > 3 * median || r < floor * median)) {
       counts.ratio++;
       fired.push(`ratio (weakest signal, length alone): ${r.toFixed(2)}x the key against this locale's median ${median.toFixed(2)}x`);
     }
@@ -188,7 +200,7 @@ for (const { product, code, pack } of entries) {
 console.log(`translation shape: ${entries.length} pack(s), ${ratiosByLocale.size} locale median(s)`);
 console.log(`  ${counts.script} value(s) in a script this locale does not use`);
 if (WITH_NAMES) console.log(`  ${counts.name} value(s) that dropped a name the key carries, ${counts.nameOnly} of them a value that is only the name`);
-else console.log('  name signal OFF (--names to enable): it reports 5126 cells, which is not believable yet');
+else console.log('  name signal OFF (--names to enable): it reported 806 cells on 2026-12-13 and that is still too many to trust');
 console.log(`  ${counts.ratio} value(s) whose length is far from their locale's median (weakest signal, a length is not evidence)`);
 console.log(`  ${findings.length} cell(s) with at least one signal, out of every cell in the tree`);
 for (const f of findings.slice(0, TOP)) console.log(`  ${f.product}/${f.locale} [${f.signals.join('+')}] "${f.key.slice(0, 40)}" -> "${f.value.slice(0, 44)}"`);
