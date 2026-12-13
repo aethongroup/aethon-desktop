@@ -25,7 +25,11 @@ window.SX_LOCAL = (function () {
   function exportJson() {
     var d = load();
     if (!d) return JSON.stringify({ identLocal: 1, workflows: [], runs: [], approvals: [], outbox: [], remote: {}, syncAt: null, audit: [] }, null, 2);
-    return JSON.stringify(Object.assign({}, d, { identLocal: 1 }), null, 2);
+    // Both stamps while phones in people's hands still read the old one: the engine that ships today
+    // refuses a backup without sentrixLocal, and the name people see should be IDENT. Writing both is
+    // what makes a backup taken here restore on a phone and the other way round, with no window in
+    // which a file exists that one side cannot read.
+    return JSON.stringify(Object.assign({}, d, { identLocal: 1, sentrixLocal: 1 }), null, 2);
   }
   function importJson(text) {
     var d;
