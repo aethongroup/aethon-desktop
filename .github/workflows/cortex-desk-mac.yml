@@ -300,7 +300,11 @@ jobs:
           # One tag per version carrying every platform: the Linux and Windows legs publish to
           # cortex-desktop-v<version>, so the dmg goes there too. A separate -rNN tag is a rebuild
           # suffix, and a download that lives on one is a download the page cannot find.
-          bash tools/release/release-exists.sh "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          # Anchored for the same reason the publisher below is: this step ran `cd work` a few lines up, so a
+          # relative tools/... path resolves to work/tools/... Measured 2026-12-13 on run 49095198403: the
+          # dmgs built, hashed and were never published because this line died with "No such file or
+          # directory" and the step exited 3, "could not read whether cortex-desktop-v5.87.2 exists".
+          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "CORTEX Desktop $VERSION"
           elif [ "$rel" != 0 ]; then echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created"; exit 3; fi
           # Through the shared publisher, not gh directly: a published release's assets are immutable, and
