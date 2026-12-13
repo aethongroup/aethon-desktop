@@ -132,6 +132,26 @@ PY2
   # COULD-NOT-RUN with exit 3 and the job went green, so a run that measured nothing read as a pass.
   # The step after the action reads this file, and that step is what decides the job.
   prove_verdict "$BEFORE" "${AFTER:-}" "$NEWER" | tee "$OUT/verdict.txt"
-  exit "${PIPESTATUS[0]}"
+  VRC=${PIPESTATUS[0]}
+
+  # Does it come back on its own? The sheet tells the person "Updated. The app will reopen on its own", and
+  # on run 49071621329 the screen at the end of the settle was the launcher - the version had moved, the
+  # promise had not been checked. This polls the resumed activity for up to 90 seconds and writes what it
+  # saw, in its own line, so the claim is either measured or named as not measured. It does not decide the
+  # job: the version moving is the proof of the update, and this is a separate statement about the app.
+  REOPEN="not within 90s"
+  TOP=""
+  for i in $(seq 1 45); do
+    TOP=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)
+    case "$TOP" in
+      *"$PKG"*) REOPEN="yes, after about $((i*2))s"; break ;;
+    esac
+    sleep 2
+  done
+  {
+    echo "reopen: $REOPEN"
+    echo "  resumed activity at the end: ${TOP:-could not be read}"
+  } | tee -a "$OUT/verdict.txt"
+  exit "$VRC"
 fi
 exit $rc
