@@ -67,8 +67,22 @@ def main():
     if len(sys.argv) < 3:
         sys.stderr.write(__doc__)
         return 2
-    apk, outdir = sys.argv[1], sys.argv[2]
+    apk, outdir = sys.argv[1].strip(), sys.argv[2]
+    # Refuse an empty or missing path here, in this program's own words. Left to adb, an empty
+    # argument makes the install line read "adb install -r -g " and adb answers
+    # "filename doesn't end .apk or .apex: -g", which names the wrong problem and sends whoever
+    # reads the log looking for a bad APK instead of a bad argument.
+    if not apk:
+        sys.stderr.write("FAIL: no APK path was given (argument 1 is empty). Nothing was installed and no frame was taken.\n")
+        return 1
+    if not apk.endswith(".apk"):
+        sys.stderr.write("FAIL: the APK path does not end .apk: %r\n" % apk)
+        return 1
+    if not os.path.isfile(apk):
+        sys.stderr.write("FAIL: the APK path does not exist on this runner: %r (cwd %s)\n" % (apk, os.getcwd()))
+        return 1
     os.makedirs(outdir, exist_ok=True)
+    print("installing %s (%d bytes) from %s" % (apk, os.path.getsize(apk), os.getcwd()))
 
     sh("adb install -r -g %s" % apk)
     sh("adb shell am force-stop %s" % PKG, check=False)

@@ -60,10 +60,12 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: true
+          # Each line below is run in its own shell by this action - a variable set on one line is
+          # gone on the next, and so is `set -e`. The first attempt at this step set APK on one line
+          # and used it on the next, so the script was handed an empty path and adb reported
+          # "filename doesn't end .apk or .apex: -g". One line, no shared state.
           script: |
-            set -e
-            APK=$(ls apk/*.apk | head -1)
-            python3 tools/release/ident-screen-frames.py "$APK" frames
+            python3 tools/release/ident-screen-frames.py "$(ls apk/*.apk | head -1)" frames
             ls -l frames
 
       - uses: actions/upload-artifact@v4
