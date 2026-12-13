@@ -70,7 +70,13 @@ START=$(probe "(function(){
         };
       };
       els.forEach(function(el){
-        ['playing','ended','waiting','loadedmetadata','error'].forEach(function(k){
+        /* Every event that can move an element, not only the ones this row judges. On build 117 the trace
+           showed element e1 firing 'playing' twice 2.5 seconds apart on 109, with no 'ended' and no
+           'waiting' between them, and the page cannot explain it: nothing in the player seeks, and the only
+           call on that element in the window is the spare's single play(). Naming it needs the events that
+           sit between those two marks - a seek, a stall, a suspend, or the element being emptied - so they
+           are recorded rather than guessed at. */
+        ['playing','ended','waiting','loadedmetadata','error','play','pause','seeking','seeked','stalled','suspend','emptied','abort','ratechange'].forEach(function(k){
           el.addEventListener(k,function(){ mark(k+' e'+idx(el)+(k==='playing'?'':' '+(el.currentSrc||'').split('/').pop())); });
         });
         el.addEventListener('ended',function(){ window.__vc.endAt=performance.now(); });
@@ -152,7 +158,7 @@ gaps = d.get('gaps') or []
 trace = d.get('trace') or []
 print('verse boundary gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps else 'none measured'))
 if trace:
-    print('element trace: ' + ' | '.join(trace[:14]))
+    print('element trace: ' + ' | '.join(trace[:40]))
 if len(gaps) < 4:
     print('COULD-NOT-RUN: only %d boundary measured, and this row needs four to say anything about '
           'continuity - the run was too short or playback stopped early. Not a verdict.' % len(gaps))
