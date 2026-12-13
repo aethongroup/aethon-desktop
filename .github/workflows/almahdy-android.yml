@@ -711,8 +711,12 @@ jobs:
           APK="${APK:?the build step did not name the APK it wrote}"
           test -s "$APK" || { echo "FAIL: the build step named $APK and there is no file there, so there is nothing to check the signer of"; exit 1; }
           echo "the APK this run built: $APK"
-          bash tools/release/check-signer.sh "$APK" "$EXPECT"
-
+          rc=0
+          bash tools/release/check-signer.sh "$APK" "$EXPECT" > /tmp/signer.txt 2>&1 || rc=$?
+          cat /tmp/signer.txt
+          # Through the adapter: the signer check can answer 3 when it cannot read the key or the APK,
+          # and a 3 read as a red says the app is signed wrong when nothing was compared.
+          bash tools/release/gate-exit.sh "the APK's signing key" "$rc" /tmp/signer.txt || exit $?
       - name: Say what was captured, without publishing it
         if: always()
         shell: bash
