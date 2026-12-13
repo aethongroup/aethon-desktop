@@ -236,6 +236,44 @@ export async function feedAssetAnswers(row, head = headAsset) {
   } catch { return false; }
 }
 
+/* What a HEAD says about a row's bytes, in three answers rather than two.
+
+   feedAssetAnswers above answers "yes" or "no", and "no" was doing two jobs: the file is not there, and
+   the file could not be asked about. On 2026-12-13 that cost four CORTEX rows - 5.87.2 published at
+   10:09:08Z carrying the AppImage, the .deb and both dmgs, the link check's HEAD failing under the spent
+   GitHub allowance, and the generator writing 5.87.1 for all four because the bytes "did not answer". A
+   row the release list proves exists was withheld on the strength of a network that could not answer.
+
+   So a 404 or a 410 names the file and it is withheld. Everything else - 403, 429, 5xx, a timeout, a
+   connection that never came back - says nothing about the file and is COULD-NOT-MEASURE: the row is
+   served and the check is owed. */
+export async function feedAssetVerdict(row, head = headAsset) {
+  if (!row || !row.url || !row.sha256) {
+    return { answered: false, could_not_measure: true, status: null, reason: 'the row names no address or no hash, so there is nothing to ask' };
+  }
+  try {
+    const res = await head(row.url);
+    const status = res && res.status;
+    if (status >= 200 && status < 300) {
+      const len = Number(res.contentLength);
+      const answered = Number.isFinite(len) && len > 0 ? len === Number(row.size) : true;
+      return { answered, could_not_measure: false, status, reason: answered ? null : 'the file answers a length that is not the length the row states' };
+    }
+    const missing = status === 404 || status === 410;
+    return { answered: false, could_not_measure: !missing, status, reason: 'the HEAD answered ' + (status || 'nothing') };
+  } catch (e) {
+    return { answered: false, could_not_measure: true, status: null, reason: 'the HEAD could not be made: ' + String((e && e.message) || e) };
+  }
+}
+
+/* The answers argument may be a boolean function (every existing caller and fixture) or a verdict
+   function. A boolean "no" stays what it always meant: the file does not answer. */
+async function assetVerdict(answers, row) {
+  const got = await answers(row);
+  if (got && typeof got === 'object') return got;
+  return got ? { answered: true, could_not_measure: false, status: 200 } : { answered: false, could_not_measure: false, status: null };
+}
+
 /* The release URL's tag is the path segment after /download/. The two layers disagree about which tag
    is true, and the tag is the thing a person can look up, so it is what the feed records. */
 const tagOfUrl = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
@@ -313,21 +351,26 @@ async function previousGeneration(url = FEED_SITE + '/versions.json', get = work
 
    A served row still has to name bytes that answer a HEAD: a disagreement is a reason to offer the
    file the release list resolved, never a reason to offer a file nobody can download. */
-export async function disagreementOutcome(d, row, prior, answers = feedAssetAnswers) {
+export async function disagreementOutcome(d, row, prior, answers = feedAssetVerdict) {
   if (!d) return { serve: false, code: 'layers_disagree' };
   if (d.code === 'route_not_published') return { serve: false, code: d.code };
-  const answered = await answers(row);
+  const v = await assetVerdict(answers, row);
+  const answered = v.answered;
+  /* A file that could not be asked about is not a file that is missing. The row is served and the check
+     is owed, which is the difference between "we do not know" and "it is not there". */
+  /* serve:false on purpose. The decision to serve an unmeasured row is publishDecision's, in one place,
+     so that deleting that rule fails the fixture below instead of being hidden by a flag set here. */
+  const unmeasured = () => ({ serve: false, code: 'could_not_measure', first_seen: null, seen_count: 0, reason: v.reason || 'the bytes could not be measured' });
   if (d.code === 'witness_stale') {
-    return answered
-      ? { serve: true, code: 'witness_stale', first_seen: null, seen_count: 0 }
-      : { serve: false, code: 'feed_asset_unreachable' };
+    if (answered) return { serve: true, code: 'witness_stale', first_seen: null, seen_count: 0 };
+    return v.could_not_measure ? unmeasured() : { serve: false, code: 'feed_asset_unreachable' };
   }
   const pair = prior && Number(prior.seen_count) > 0
     && prior.worker_tag === tagOfUrl(d.worker) && prior.feed_tag === tagOfUrl(d.feed) ? prior : null;
   if (pair) {
     return { serve: false, code: 'layers_disagree', first_seen: pair.first_seen, seen_count: Number(pair.seen_count) + 1 };
   }
-  if (!answered) return { serve: false, code: 'feed_asset_unreachable' };
+  if (!answered) return v.could_not_measure ? unmeasured() : { serve: false, code: 'feed_asset_unreachable' };
   return {
     serve: true,
     code: 'layers_disagree',
@@ -353,6 +396,7 @@ export async function disagreementOutcome(d, row, prior, answers = feedAssetAnsw
 */
 export function publishDecision(outcome) {
   if (outcome && outcome.serve) return 'serve';
+  if (outcome && outcome.code === 'could_not_measure') return 'serve';
   if (outcome && outcome.code === 'layers_disagree') return 'own-authority';
   return 'withhold';
 }
@@ -670,6 +714,35 @@ if (process.argv.includes('--self-test')) {
     if (quarantineExit([{ verdict: 'missing' }]) !== 1) failures.push('quarantine exit: a missing file must be 1');
     if (quarantineExit([{ verdict: 'sha256' }]) !== 1) failures.push('quarantine exit: a hash disagreement must be 1');
     if (quarantineExit([{ verdict: 'unfetchable' }, { verdict: 'missing' }]) !== 1) failures.push('quarantine exit: one wrong row among unmeasured ones must still be 1');
+    // 5a2. A HEAD that could not be made is COULD-NOT-MEASURE, not a missing file. The CORTEX case of
+    // 2026-12-13: 5.87.2 carried the AppImage, the .deb and both dmgs, the allowance was spent, the HEAD
+    // answered 403, and the generator wrote 5.87.1 for all four. Delete the could-not-measure branch and
+    // this case fails: the row is withheld instead of served.
+    {
+      const row = { tag: 'cortex-desktop-v5.87.2', version: '5.87.2', url: 'https://x/download/cortex-desktop-v5.87.2/C.deb', size: 82987612, sha256: 'c'.repeat(64), published: '2026-12-13T10:09:08Z' };
+      const line = '/latest/cortex/linux-deb https://x/download/cortex-desktop-v5.87.1/C.deb 302';
+      /* Built directly rather than through deriveEdgeRules: the rule under test is what happens once a
+         disagreement is known, and a fixture that has to get a route read right first can pass for the
+         wrong reason. The line above is the shape this disagreement came from. */
+      const d = { code: 'layers_disagree', route: '/latest/cortex/linux-deb', product: 'cortex', os: 'linux-deb',
+        worker: 'https://x/download/cortex-desktop-v5.87.1/C.deb', feed: 'https://x/download/cortex-desktop-v5.87.2/C.deb', reason: 'the router answered an older tag' };
+      const throttled = await disagreementOutcome(d, row, null, async () => ({ answered: false, could_not_measure: true, status: 403, reason: 'the HEAD answered 403' }));
+      if (throttled.code !== 'could_not_measure') failures.push('could not measure: a HEAD refused by the allowance must be could_not_measure, got ' + throttled.code);
+      if (throttled.serve === true) failures.push('could not measure: the outcome must leave the serve decision to publishDecision, not take it itself');
+      if (publishDecision(throttled) !== 'serve') failures.push('could not measure: publishDecision must serve a could-not-measure row');
+      const gone = await disagreementOutcome(d, row, null, async () => ({ answered: false, could_not_measure: false, status: 404, reason: 'the HEAD answered 404' }));
+      if (gone.code !== 'feed_asset_unreachable') failures.push('could not measure: a 404 must stay feed_asset_unreachable, got ' + gone.code);
+      if (publishDecision(gone) !== 'withhold') failures.push('could not measure: a file that is not there must still be withheld');
+      const ask = (res) => async () => res;
+      const throttledVerdict = await feedAssetVerdict({ url: 'https://x/download/t/F', size: 10, sha256: 'd'.repeat(64) }, ask({ status: 403, contentLength: 0 }));
+      if (!throttledVerdict.could_not_measure) failures.push('could not measure: feedAssetVerdict must read a 403 as could-not-measure');
+      const missingVerdict = await feedAssetVerdict({ url: 'https://x/download/t/F', size: 10, sha256: 'd'.repeat(64) }, ask({ status: 404 }));
+      if (missingVerdict.could_not_measure) failures.push('could not measure: feedAssetVerdict must read a 404 as a missing file');
+      const threwVerdict = await feedAssetVerdict({ url: 'https://x/download/t/F', size: 10, sha256: 'd'.repeat(64) }, async () => { throw new Error('socket hang up'); });
+      if (!threwVerdict.could_not_measure) failures.push('could not measure: a HEAD that throws must read as could-not-measure');
+      const okVerdict = await feedAssetVerdict({ url: 'https://x/download/t/F', size: 10, sha256: 'd'.repeat(64) }, ask({ status: 200, contentLength: 10 }));
+      if (!okVerdict.answered) failures.push('could not measure: a 200 of the stated length must read as answered');
+    }
     // 5b. a declaration beats a resolved row, in all three directions. This is how a withdrawn build
     // leaves the feed: the release is gone, the previous feed still carries the row, and the reason has to
     // win or the store keeps offering a download that answers 404.
@@ -790,7 +863,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it');
   process.exit(0);
 }
 
@@ -3159,6 +3232,8 @@ if (ASSETS_OUT) {
   let servedWithNote = 0;
   let ownAuthority = 0;
   const ownAuthorityRows = [];
+  let couldNotMeasure = 0;
+  const couldNotMeasureRows = [];
   if (edge.disagreements.length) {
     // The counter lives in the feed this generator published last - the only generation it can read
     // without a new store. Fail open: a run that cannot read it starts every count again and serves the
@@ -3192,6 +3267,32 @@ if (ASSETS_OUT) {
           }
           ownAuthorityRows.push(`${d.product}/${d.os}`);
           console.error(`PUBLISHED ON ITS OWN AUTHORITY: ${d.product}/${d.os} - ${note}`);
+        } else if (outcome.code === 'could_not_measure') {
+          /* The bytes could not be asked about: a 403 from a spent allowance, a 429, a 5xx, a timeout.
+             That is not evidence the file is missing, so the row is not withheld. The previous
+             generation's row is held when there is one - it is the last row whose bytes were measured -
+             and the check is recorded as owed so the next run asks again. */
+          couldNotMeasure++;
+          const priorRow = (((prior && prior.products && prior.products[d.product] && prior.products[d.product].platforms) || {})[d.os]) || null;
+          const note = `The bytes this row names could not be measured: ${outcome.reason || 'the HEAD did not answer'}. `
+            + `The release list resolves ${tagOf(d.feed)}, so this row is served and the check is owed rather than withheld: `
+            + 'a network that cannot answer is not evidence that the file is missing, and a HEAD failure under a spent allowance '
+            + 'is how four CORTEX rows were withheld on 2026-12-13 while 5.87.2 carried their files.';
+          if (row) {
+            if (priorRow && priorRow.tag && priorRow.file && priorRow.sha256 && priorRow.tag !== row.tag) {
+              body.platforms[d.os] = Object.assign({}, priorRow, {
+                checkOwed: note,
+                could_not_measure: { reason: outcome.reason || null, at: new Date().toISOString(), resolved_tag: row.tag }
+              });
+            } else {
+              row.checkOwed = note;
+              row.could_not_measure = { reason: outcome.reason || null, at: new Date().toISOString() };
+            }
+            writeFileSync(join(versionDir, `${d.product}.json`), JSON.stringify(body, null, 2) + '\n');
+            writeFileSync(join(OUT, d.product, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
+          }
+          couldNotMeasureRows.push(`${d.product}/${d.os}`);
+          console.error(`COULD NOT MEASURE: ${d.product}/${d.os} - ${note}`);
         } else if (outcome.code === 'witness_stale') {
           lagAccepted++;
           console.error(`WITNESS STALE: ${d.product}/${d.os} - ${d.reason} The release list wins.`);
