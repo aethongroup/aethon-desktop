@@ -14,24 +14,89 @@
 #   NOT MEASURED the family names no site, or a side could not be read - named, never silently skipped
 #
 # usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]
+#                             [--sites FILE] [--apk-dir DIR] [--self-test]
 #   --force-fail  compare the first measurable product against a fixture site whose build differs, so a
 #                 run can prove this check still goes red. A check nobody has seen fail is a receipt too.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${REPO:-aethongroup/aethon-desktop}
-ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind
+ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind; SITES_OVERRIDE=""; APK_DIR=""; SELFTEST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --only) ONLY=${2:-}; shift 2 ;;
     --force-fail) FORCE_FAIL=1; shift ;;
     --repo) REPO=${2:-}; shift 2 ;;
     --dir) DIR=${2:-}; shift 2 ;;
+    --sites) SITES_OVERRIDE=${2:-}; shift 2 ;;
+    --apk-dir) APK_DIR=${2:-}; shift 2 ;;
+    --self-test) SELFTEST=1; shift ;;
     *) echo "usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]" >&2; exit 2 ;;
   esac
 done
 mkdir -p "$DIR"
-SITES="$HERE/apk-behind-sites.tsv"
+SITES=${SITES_OVERRIDE:-$HERE/apk-behind-sites.tsv}
 [ -f "$SITES" ] || { echo "COULD-NOT-RUN: $SITES is missing, so no product's site is known"; exit 3; }
+
+if [ "$SELFTEST" = 1 ]; then
+  # The cases. This file can say IN STEP, BEHIND, NOT MEASURED and COULD-NOT-RUN, and the fixture rule is
+  # that every refusal carries a case that makes it fail - so each case here plants an artifact and a site
+  # document and requires one verdict, and then the whole suite runs again against a copy of this file with
+  # the BEHIND refusal taken out, where the behind case must go red.
+  ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
+  mkdir -p "$ST/apks" "$ST/run"
+  plant() { # <family> <json>
+    mkdir -p "$ST/x/assets"; printf '%s' "$2" > "$ST/x/assets/version.json"
+    ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
+  }
+  plant fam-instep  '{"product":"x","build":"vAAAA","version":"1.0.0"}'
+  plant fam-behind  '{"product":"x","build":"vAAAA","version":"1.0.0"}'
+  printf '%s' '{"product":"x","build":"vAAAA","version":"1.0.0"}' > "$ST/site-instep.json"
+  printf '%s' '{"product":"x","build":"vCCCC","version":"1.0.2"}' > "$ST/site-behind.json"
+  PASSED=0; FAILED=0
+  case_run() { # <name> <want_rc> <want_word> <sites file>
+    local out rc
+    out=$(bash "$0" --sites "$4" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+    if [ "$rc" = "$2" ] && printf '%s' "$out" | grep -qE "$3"; then
+      PASSED=$((PASSED+1)); echo "selftest ok: $1"
+    else
+      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$4/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+    fi
+  }
+  printf 'fam-instep\thttps://example.invalid\tINSTEP\n' > "$ST/s1.tsv"
+  printf '{"product":"x","build":"vAAAA","version":"1.0.0"}' > "$ST/site-instep.json"
+  sed -i "s#https://example.invalid#$ST/site-instep.json#" "$ST/s1.tsv"
+  case_run "a family in step is a pass" 0 "IN STEP" "$ST/s1.tsv"
+
+  printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
+  case_run "a family behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+
+  printf 'fam-nosite\t-\tNOSITE\n' > "$ST/s3.tsv"
+  case_run "a family with no site is NOT MEASURED, and nothing measurable is COULD-NOT-RUN" 3 "NOT MEASURED" "$ST/s3.tsv"
+
+  printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
+  case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
+
+  # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
+  # The copy sits beside this file, not in the fixture directory: the script finds its reader with
+  # dirname "$0", so a copy elsewhere would look for apk-vs-site.py where there is none and every case
+  # would come back COULD-NOT-RUN - which is what the first version of this proof did.
+  NEUTERED="$HERE/.neutered-$$.sh"
+  sed 's/^  exit 1$/  exit 0/' "$0" > "$NEUTERED"
+  trap 'rm -f "$NEUTERED"; rm -rf "$ST"' EXIT
+  if cmp -s "$0" "$NEUTERED"; then
+    FAILED=$((FAILED+1)); echo "selftest FAIL: the BEHIND refusal could not be taken out, so the suite cannot prove it tests it"
+  else
+    out=$(bash "$NEUTERED" --sites "$ST/s2.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+    if [ "$rc" = 0 ]; then
+      PASSED=$((PASSED+1)); echo "selftest ok: with the BEHIND refusal removed the behind case goes red, so the case tests it"
+    else
+      FAILED=$((FAILED+1)); echo "selftest FAIL: with the BEHIND refusal removed the behind case still failed (exit $rc), so the case does not test the refusal"
+    fi
+  fi
+  echo
+  if [ "$FAILED" = 0 ]; then echo "PASS self-test: $PASSED cases, and the suite fails when the refusal it proves is taken out"; exit 0; fi
+  echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
+fi
 
 BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0
 TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
@@ -49,20 +114,35 @@ while IFS=$'\t' read -r family site label; do
     echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything"
     NOTMEASURED=$((NOTMEASURED+1)); continue
   fi
-  tag=$(printf '%s\n' "$TAGS" | grep -E "^${family}-v" | sort -V | tail -1)
+  if [ -n "$APK_DIR" ]; then
+    # A fixture run has no published tag to find: the artifact is the file the caller planted, and the
+    # name of a tag nobody published would be a lie in the output.
+    tag="${family}-vfixture"
+  else
+    tag=$(printf '%s\n' "$TAGS" | grep -E "^${family}-v" | sort -V | tail -1)
+  fi
   if [ -z "$tag" ]; then
     echo "NOT MEASURED  $label ($family): no published ${family}-v* tag exists, so there is no APK to read"
     NOTMEASURED=$((NOTMEASURED+1)); continue
   fi
-  apk_url=$(gh api "repos/$REPO/releases/tags/$tag" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null || true)
-  if [ -z "$apk_url" ] || [ "$apk_url" = "null" ]; then
-    echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read"
-    NOTMEASURED=$((NOTMEASURED+1)); continue
-  fi
   apk="$DIR/$family.apk"
-  if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
-    echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
-    NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
+  if [ -n "$APK_DIR" ]; then
+    # A fixture run: the artifact is a file the caller planted, so nothing is downloaded and the tag is
+    # whatever the caller's sites file says. This is how the self-test exercises the verdicts.
+    if ! cp "$APK_DIR/$family.apk" "$apk" 2>/dev/null; then
+      echo "NOT MEASURED  $label ($tag): no artifact was planted for $family in $APK_DIR"
+      NOTMEASURED=$((NOTMEASURED+1)); continue
+    fi
+  else
+    apk_url=$(gh api "repos/$REPO/releases/tags/$tag" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null || true)
+    if [ -z "$apk_url" ] || [ "$apk_url" = "null" ]; then
+      echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read"
+      NOTMEASURED=$((NOTMEASURED+1)); continue
+    fi
+    if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
+      echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
+      NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
+    fi
   fi
   echo "== $label ($tag, $(stat -c%s "$apk" 2>/dev/null || echo '?') bytes)"
   compare_site=$site

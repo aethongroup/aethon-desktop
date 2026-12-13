@@ -18,8 +18,9 @@ have one, otherwise builds, otherwise whatever key they share. A key that says "
   COULD-NOT-RUN either side could not be read                                   exit 3
 
 usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
+       apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
 """
-import argparse, json, re, subprocess, sys, zipfile
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 # Every product names its build in its own place: Nur under assets/www/build-stamp.json as a stamp, the
 # payload products under assets/version.json as a build, LUCID under assets/public/version.json, the
@@ -121,7 +122,103 @@ def order(pv, sv):
     return 'behind' if a < b else ('ahead' if a > b else 'same')
 
 
+
+
+# ---------------------------------------------------------------------------------------------------
+# The cases. They live here, not only in a workflow, because this file is a gate: the fixture-coverage
+# rule is that a refusal without a case that makes it fail has never been seen working. Each case plants
+# an artifact and a site document and requires one of the four verdicts.
+CASES = [
+    # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
+    ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    ('behind by version', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
+    ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'AHEAD'),
+    ('same version, different build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
+    ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
+     '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
+    ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x"}', 3, 'COULD-NOT-RUN'),
+    ('an artifact that names no build', {'assets/notes.txt': 'hello'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 3, 'COULD-NOT-RUN'),
+    ('a site that is not there', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     None, 3, 'COULD-NOT-RUN'),
+]
+
+
+def _fixtures(tmp):
+    made = []
+    for i, (name, members, site, want_rc, want_word) in enumerate(CASES):
+        apk = os.path.join(tmp, 'apk-%d.apk' % i)
+        with zipfile.ZipFile(apk, 'w') as zf:
+            for member, body in members.items():
+                zf.writestr(member, body)
+        site_path = os.path.join(tmp, 'site-%d.json' % i)
+        if site is not None:
+            with open(site_path, 'w', encoding='utf-8') as f:
+                f.write(site)
+        else:
+            site_path = os.path.join(tmp, 'no-such-site.json')
+        made.append((name, apk, site_path, want_rc, want_word))
+    return made
+
+
+def suite(script, tmp):
+    """Run every case against one script. Returns (passed, failed) lists of names."""
+    passed, failed = [], []
+    for name, apk, site, want_rc, want_word in _fixtures(tmp):
+        r = subprocess.run([sys.executable, script, '--apk', apk, '--site', site, '--product', 'x'],
+                           capture_output=True, text=True, timeout=120)
+        out = (r.stdout or '') + (r.stderr or '')
+        if r.returncode == want_rc and want_word in out:
+            passed.append(name)
+        else:
+            failed.append('%s (wanted exit %d and %r, got exit %d: %s)'
+                          % (name, want_rc, want_word, r.returncode, out.strip().splitlines()[-1:] or ''))
+    return passed, failed
+
+
+def self_test():
+    tmp = tempfile.mkdtemp()
+    try:
+        passed, failed = suite(os.path.abspath(__file__), tmp)
+        for n in passed:
+            print('selftest ok: %s' % n)
+        for n in failed:
+            print('selftest FAIL: %s' % n)
+        # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red. A case
+        # that passes against a script whose refusal is gone was never testing the refusal.
+        neutered = os.path.join(tmp, 'neutered.py')
+        src = open(os.path.abspath(__file__), encoding='utf-8').read()
+        stripped = src.replace("""    if o == 'behind':
+        print('BEHIND: %s packages""", """    if o == 'behind':
+        print('BEHIND: %s packages""").replace(
+            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        return 1""",
+            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        return 0""")
+        open(neutered, 'w', encoding='utf-8').write(stripped)
+        _, nfailed = suite(neutered, tmp)
+        if not nfailed:
+            print('selftest FAIL: with the BEHIND refusal removed every case still passed, so the case '
+                  'never tested the refusal')
+            return 1
+        print('selftest ok: with the BEHIND refusal removed the behind case goes red, so the case tests it')
+        if failed:
+            print('selftest FAIL: %d case(s) wrong' % len(failed))
+            return 1
+        print('PASS self-test: %d cases, and the suite fails when the refusal it proves is taken out' % len(passed))
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
+    if '--self-test' in sys.argv[1:]:
+        return self_test()
     ap = argparse.ArgumentParser()
     ap.add_argument('--apk', required=True)
     ap.add_argument('--site', required=True)

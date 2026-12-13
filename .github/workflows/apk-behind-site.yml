@@ -37,9 +37,12 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - name: The reader can still say IN STEP, BEHIND, AHEAD and COULD-NOT-RUN
+      - name: The reader can still say IN STEP, BEHIND, AHEAD and COULD-NOT-RUN, and fails when a refusal is taken out
         shell: bash
-        run: bash tools/release/apk-vs-site-test.sh
+        run: python3 tools/release/apk-vs-site.py --self-test
+      - name: The fleet can still say IN STEP, BEHIND, NOT MEASURED and COULD-NOT-RUN
+        shell: bash
+        run: bash tools/release/apk-behind-fleet.sh --self-test
       - name: Every published APK against the site it packages
         shell: bash
         run: |
