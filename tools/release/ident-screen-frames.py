@@ -97,9 +97,22 @@ def screen_size():
     return int(m.group(1)), int(m.group(2))
 
 
-def dump():
-    sh("adb shell uiautomator dump /sdcard/ui.xml", check=False)
-    return sh("adb shell cat /sdcard/ui.xml", check=False)
+def dump(attempts=3):
+    """Read the screen, and never hand back the previous screen.
+
+    uiautomator refuses to dump while a window is animating or a native list is opening, and when it
+    refuses it leaves the old file on the device - so reading the file anyway returns the screen from
+    before the tap, which reads as "the tap did nothing". The old file is removed first, the dump's own
+    words are checked, and a screen that could not be read comes back empty instead of stale.
+    """
+    for _ in range(attempts):
+        sh("adb shell rm -f /sdcard/ui.xml", check=False)
+        out = sh("adb shell uiautomator dump /sdcard/ui.xml", check=False)
+        xml = sh("adb shell cat /sdcard/ui.xml", check=False)
+        if "dumped to" in out and "<hierarchy" in xml:
+            return xml
+        time.sleep(0.8)
+    return ""
 
 
 def tap(x, y, settle=1.3):
@@ -292,6 +305,11 @@ def set_language(current_label, wanted_labels, outdir, why):
     language list that never opened is the harness, not the app.
     """
     xml = nav("Settings", outdir)
+    if not xml:
+        sys.stderr.write("COULD NOT MEASURE: the Settings screen could not be read - uiautomator could not "
+                         "dump the window - so the language control was never looked for. That is this "
+                         "harness, not the app.\n")
+        raise SystemExit(3)
     opts = hits(xml, current_label)
     if not opts:
         fail("no control on Settings carries %r, so the language could not be changed" % current_label, outdir)
@@ -314,8 +332,17 @@ def set_language(current_label, wanted_labels, outdir, why):
                 found = h[0]
                 break
     if not found:
-        sys.stderr.write("COULD NOT MEASURE: the language list did not open with any of %s on it, so the "
-                         "language was never changed. That is this harness, not the app.\n" % (wanted_labels,))
+        seen = ", ".join(sorted(set(labels(xml)))[:24]) if xml else "(the screen could not be read at all)"
+        try:
+            sh("adb exec-out screencap -p > %s/language-not-opened.png" % outdir, check=False)
+            with open(os.path.join(outdir, "language-not-opened.xml"), "w") as f:
+                f.write(xml)
+        except Exception:
+            pass
+        sys.stderr.write("COULD NOT MEASURE: after tapping the language control the list carried none of %s, "
+                         "so the language was never changed. What was on the screen instead: %s. The screen "
+                         "and the dump are kept as language-not-opened.png and language-not-opened.xml. "
+                         "That is this harness, not the app.\n" % (wanted_labels, seen))
         raise SystemExit(3)
     tap(*found, settle=3.0)
     xml = dump()
