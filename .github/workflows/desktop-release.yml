@@ -906,7 +906,15 @@ jobs:
     # always(): a leg that did not run is not a leg that failed, and this job's own checks are what decide
     # whether the tag carries every platform. Without it, finishing a release with one leg skipped the one
     # job that can publish it.
-    if: always() && !cancelled()
+    #
+    # Except when the dispatch asked for no leg at all. platforms: none builds nothing, and this job
+    # collects the assets of ITS OWN run (actions/download-artifact, no run id), so it arrived with an
+    # empty directory and reported "no leg handed this job an asset, so there is nothing to publish" -
+    # a red run about a workflow that had been asked to do nothing, indistinguishable at a glance from a
+    # product that failed to build. Measured on nur-desktop 0.1.7 on 13 Dec: run 49124083900, legs skipped,
+    # finalize failed in 12 s. The assets of an earlier run are not reachable from here, so a finalize-only
+    # pass is not something this workflow can do, and saying so by skipping is the honest ending.
+    if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest
     # 20, not 10: the body-versus-payload check downloads the release's own assets and opens each
     # one, which is the only read that cannot be fooled by the build that produced them.
@@ -1195,7 +1203,7 @@ jobs:
     # It edits the release: annotate-platforms.sh writes which platforms the release carries.
     name: Publish which platforms the release carries
     needs: [finalize]
-    if: always() && !cancelled()
+    if: always() && !cancelled() && inputs.platforms != 'none'
     runs-on: ubuntu-latest
     permissions:
       contents: write

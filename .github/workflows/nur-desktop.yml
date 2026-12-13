@@ -37,7 +37,7 @@ on:
         default: 'false'
         type: string
       platforms:
-        description: 'Build every leg, finish one missing leg, or use none to finalize without building'
+        description: 'Which legs to build: all, or one. none builds nothing and finalizes nothing - this workflow attaches the assets its own legs built, so a release whose assets came from an earlier run cannot be published from here'
         required: false
         default: 'all'
         type: choice
