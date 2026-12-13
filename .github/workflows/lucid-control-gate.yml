@@ -220,7 +220,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh workflow run lucid-web-deploy.yml --repo "${{ github.repository }}" --ref main
+          # The deploy's dispatch requires both of these, even when a deploy adds or removes nothing from
+          # index.html - GitHub answers 422 "Required input 'expect_absent' not provided" and the whole gate
+          # went red AFTER the release had already been published (run 49106389099, 12:06Z: gate pass, release
+          # public, then this line failed). Empty is the documented way to say "this deploy changes no page".
+          gh workflow run lucid-web-deploy.yml --repo "${{ github.repository }}" --ref main \
+            -f expect_present= -f expect_absent=
           echo "dispatched the LUCID web deploy now that ${{ inputs.tag }} is published"
 
       - name: Ask the download feed to rebuild
