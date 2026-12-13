@@ -38,6 +38,20 @@ echo "$OUT_I" | grep -q Success || cannot "the older build did not install: $(ec
 ver() { $ADB shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | awk -F= '/versionName=/{print $2; exit}'; }
 echo "installed versionName: $(ver)"
 
+# Install-unknown-apps, granted here because here is where the package exists. The step script grants it
+# before this runs, and on a fresh emulator that grant has nothing to attach to: "Error: No UID for
+# com.datum.alhayat in user 0". Run 49069985902 then walked the app's offer correctly - the sheet read "A
+# newer version is out: 2.7.5 . 1.3 MB / You have 2.7.4", the download started - and stopped on Android's
+# "Allow from this source" screen, whose switch the accessibility tree does not expose, so the run could
+# not tell whether it had been flipped. A permission on a throwaway emulator, never on a person's phone,
+# and every report that claims a proven update says so in those words.
+PERM=$($ADB shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow 2>&1 | tr -d '\r' || true)
+if printf '%s' "$PERM" | grep -qi 'error\|exception\|denied'; then
+  echo "install permission: the grant after install failed - ${PERM:-no output}; the run will have to reach the Settings switch, and the tree does not expose its state"
+else
+  echo "install permission: granted REQUEST_INSTALL_PACKAGES to $PKG after the install, on this emulator only - $($ADB shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r')"
+fi
+
 ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
 [ -n "$ACT" ] || cannot "the device resolves no launchable activity for $PKG"
 $ADB shell am start -W -n "$ACT" >/dev/null 2>&1
