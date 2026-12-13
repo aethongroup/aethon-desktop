@@ -1096,7 +1096,80 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
    motion - a soft highlight travelling through it while its opacity rises and falls - at the interface's own
    weight, with no spinner and no skeleton bars. It is drawn inside the answer's own element, so when the first
    token arrives the text does not move: the word is replaced where it stood. */
+/* The line he asked for: three moving dots, then the honest step name beside them. The dots sit at the edge
+   where the answer begins - right in Arabic, left in English - so the first token takes their place instead of
+   pushing the line sideways. Both are inside the answer's own element, so nothing shifts when it lands. */
 .waitword{
+  display:inline-flex;align-items:center;gap:.5em;font:inherit;font-weight:600;letter-spacing:.005em;
+  color:var(--muted);vertical-align:baseline;
+}
+.waitword .wdots{display:inline-flex;align-items:center;gap:.22em;height:1em;flex:none;position:relative}
+.waitword .wdots i{
+  width:.30em;height:.30em;border-radius:999px;background:currentColor;opacity:.45;animation:none;
+}
+
+/* ---------- eight dot motions, for him to choose from ----------
+   He asked for the motions as a set: three dots, then the honest step name beside them, the line sitting where
+   the answer will appear so nothing shifts when the token lands. Each variant is a different motion, not a
+   timing tweak, chosen by html[data-dots="1..8"]. Every cycle divides 3 s, so a three-second recording loops
+   seamlessly. No spinner, no progress bar. */
+html:not([data-dots]) .waitword .wdots i,
+html[data-dots="1"] .waitword .wdots i{animation:dotsRise 1.5s cubic-bezier(.45,0,.55,1) infinite}
+html[data-dots="1"] .waitword .wdots i:nth-child(2){animation-delay:.15s}
+html[data-dots="1"] .waitword .wdots i:nth-child(3){animation-delay:.3s}
+@keyframes dotsRise{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-.3em);opacity:1}}
+
+html[data-dots="2"] .waitword .wdots i{animation:dotsFade 1.5s ease-in-out infinite}
+html[data-dots="2"] .waitword .wdots i:nth-child(2){animation-delay:.15s}
+html[data-dots="2"] .waitword .wdots i:nth-child(3){animation-delay:.3s}
+@keyframes dotsFade{0%,60%,100%{opacity:.16}30%{opacity:1}}
+
+html[data-dots="3"] .waitword .wdots i{animation:dotsScale 1.5s cubic-bezier(.45,0,.55,1) infinite}
+html[data-dots="3"] .waitword .wdots i:nth-child(2){animation-delay:.15s}
+html[data-dots="3"] .waitword .wdots i:nth-child(3){animation-delay:.3s}
+@keyframes dotsScale{0%,60%,100%{transform:scale(.6);opacity:.4}30%{transform:scale(1.15);opacity:1}}
+
+html[data-dots="4"] .waitword .wdots i{animation:dotsDrift 3s ease-in-out infinite}
+html[data-dots="4"] .waitword .wdots i:nth-child(1){--drift:-.2em}
+html[data-dots="4"] .waitword .wdots i:nth-child(2){--drift:0em;opacity:.6}
+html[data-dots="4"] .waitword .wdots i:nth-child(3){--drift:.2em}
+@keyframes dotsDrift{0%,100%{transform:translateX(0)}50%{transform:translateX(var(--drift))}}
+
+html[data-dots="5"] .waitword .wdots i{animation:dotsWave 1.5s ease-in-out infinite}
+html[data-dots="5"] .waitword .wdots i:nth-child(2){animation-delay:.1s}
+html[data-dots="5"] .waitword .wdots i:nth-child(3){animation-delay:.2s}
+@keyframes dotsWave{0%,100%{transform:translateY(.06em);opacity:.45}25%{transform:translateY(-.14em);opacity:.8}50%{transform:translateY(-.28em);opacity:1}75%{transform:translateY(-.14em);opacity:.8}}
+
+html[data-dots="6"] .waitword .wdots i{
+  background:transparent;box-shadow:inset 0 0 0 1px currentColor;opacity:.8;
+  animation:dotsFill 1.5s ease-in-out infinite;
+}
+html[data-dots="6"] .waitword .wdots i:nth-child(2){animation-delay:.25s}
+html[data-dots="6"] .waitword .wdots i:nth-child(3){animation-delay:.5s}
+@keyframes dotsFill{0%,60%,100%{background:transparent;opacity:.8}30%{background:currentColor;opacity:1}}
+
+html[data-dots="7"] .waitword .wdots i{animation:dotsPulse 1.5s ease-in-out infinite}
+@keyframes dotsPulse{0%,100%{transform:scale(.82);opacity:.4}50%{transform:scale(1.1);opacity:1}}
+
+html[data-dots="8"] .waitword .wdots i{opacity:.25}
+html[data-dots="8"] .waitword .wdots::after{
+  content:'';position:absolute;inset-inline-start:0;top:50%;width:.30em;height:.30em;margin-top:-.15em;
+  border-radius:999px;background:currentColor;opacity:0;
+  animation:dotsArcRun 1.5s cubic-bezier(.4,0,.6,1) infinite;
+}
+@keyframes dotsArcRun{
+  0%{transform:translate(0,0);opacity:0}
+  8%{opacity:1}
+  25%{transform:translate(.26em,-.26em)}
+  50%{transform:translate(.52em,0)}
+  75%{transform:translate(.78em,-.26em)}
+  92%{opacity:1}
+  100%{transform:translate(1.04em,0);opacity:0}
+}
+
+/* the eight older directions (html[data-waitanim]) draw their own mark, so they hide the dots */
+html[data-waitanim] .waitword .wdots{display:none}
+.waitword .wlabel{
   display:inline-block;font:inherit;font-weight:600;letter-spacing:.005em;
   background:linear-gradient(100deg,
     color-mix(in srgb,var(--muted) 78%,transparent) 0%,
@@ -1108,7 +1181,8 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 @keyframes waitShimmer{from{background-position:120% 0}to{background-position:-40% 0}}
 @keyframes waitBreathe{0%,100%{opacity:.68}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){
-  .waitword{animation:none;color:var(--muted);background:none;-webkit-text-fill-color:currentColor}
+  .waitword .wlabel{animation:none;color:var(--muted);background:none;-webkit-text-fill-color:currentColor}
+  .waitword .wdots i{animation:none;opacity:.6}
 }
 
 /* ---------- eight waiting animations ----------
@@ -1155,7 +1229,7 @@ html[data-waitanim="5"] .waitword::before{
 @keyframes waitOrb{0%,100%{transform:scale(.82);opacity:.6}50%{transform:scale(1);opacity:1}}
 
 /* 6. the status word fills in from the left, letter by letter */
-html[data-waitanim="6"] .waitword{
+html[data-waitanim="6"] .waitword .wlabel{
   background:none;color:transparent;-webkit-text-fill-color:transparent;
   background-image:linear-gradient(90deg,var(--txt) 0 50%, color-mix(in srgb,var(--muted) 35%,transparent) 50% 100%);
   background-size:200% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;
@@ -1164,7 +1238,7 @@ html[data-waitanim="6"] .waitword{
 @keyframes waitFill{0%{background-position:100% 0}70%,100%{background-position:0 0}}
 
 /* 7. a gradient sweep across the status text */
-html[data-waitanim="7"] .waitword{
+html[data-waitanim="7"] .waitword .wlabel{
   background-image:linear-gradient(100deg, color-mix(in srgb,var(--muted) 60%,transparent) 35%, #FFFFFF 50%, color-mix(in srgb,var(--muted) 60%,transparent) 65%);
   background-size:260% 100%;animation:waitSweep 1.7s linear infinite;
 }

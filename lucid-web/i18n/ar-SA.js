@@ -341,4 +341,5 @@ window.LUCIDTR["ar-SA"] = {
  "More": "المزيد",
  "Attach a file": "أرفق ملفًا",
  "Notebook": "المفكرة",
+ "Starting…": "جارٍ البدء…",
 };

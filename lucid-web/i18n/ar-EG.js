@@ -337,4 +337,5 @@ window.LUCIDTR["ar-EG"] = {
  "More": "المزيد",
  "Attach a file": "أرفق ملفًا",
  "Notebook": "المفكرة",
+ "Starting…": "جارٍ البدء…",
 };

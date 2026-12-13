@@ -612,6 +612,15 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* The waiting line, built in one place so the render and the live step change draw the same thing: three dots
+   at the edge where the answer begins, then the honest step name beside them. It sits inside the answer's own
+   element, so the first token takes its place instead of moving the line. */
+function waitHtml(kind) {
+  return '<span class="waitword" data-wait="' + esc(kind) + '">'
+    + '<span class="wdots" aria-hidden="true"><i></i><i></i><i></i></span>'
+    + '<span class="wlabel">' + esc(t(kind)) + '</span></span>';
+}
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const nowTime = () => (() => { const lc = isAr() ? 'ar-EG' : S.lang === 'en' ? 'en-GB' : S.lang; try { return new Date().toLocaleTimeString(lc, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } })();
 const estTokens = (s) => Math.max(1, Math.round((s || '').length / 4));
@@ -1099,7 +1108,7 @@ function msgNode(m, c) {
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${m.wait ? `<span class="waitword" data-wait="${esc(m.wait)}">${esc(t(m.wait))}</span>` : isolateHtml(mdToHtml(m.content))}</div>
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${m.wait ? waitHtml(m.wait) : isolateHtml(mdToHtml(m.content))}</div>
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
@@ -1495,7 +1504,7 @@ async function sendMessage(text, attachments) {
     aiMsg.wait = kind;
     const md0 = node.querySelector('.md');
     if (!md0) return;
-    md0.innerHTML = '<span class="waitword" data-wait="' + kind + '">' + t(kind) + '</span>';
+    md0.innerHTML = waitHtml(kind);
   };
   const clearWait = () => { if (aiMsg.wait) { aiMsg.wait = ''; } };
 
@@ -3014,6 +3023,14 @@ async function init() {
    at least once before the overlay is allowed to count frames on it. A paint the browser records
    for a box is not this - the overlay once faded on one and left four empty frames behind it. */
 function markReady() {
+  /* The opening state leaves here, not on a timer: data-lucid-ready is the app saying the interface is up. */
+  try {
+    var b = document.getElementById('lucidBoot');
+    if (b && !b.classList.contains('gone')) {
+      b.classList.add('gone');
+      setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 320);
+    }
+  } catch (e) {}
   requestAnimationFrame(function () {
     requestAnimationFrame(function () {
       try {
