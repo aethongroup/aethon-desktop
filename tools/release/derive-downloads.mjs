@@ -910,6 +910,21 @@ if (process.argv.includes('--self-test')) {
     }
     // without a previous report the window is all there is: two names still have two differing copies
     // inside it, and the two names with a single copy inside it are not duplicates
+    // the three dead-line shapes a _redirects can carry, each planted, plus a clean set that must be silent
+    {
+      const clean = ['# comment', '/versions /versions.json 302', '/dl/almahdy https://x/gh/a/b/t/f.apk 302', '/dl/forge / 302', '/latest/ident/android https://x/gh/a/b/t/f.apk 302'];
+      const cleanProblems = redirectProblems(clean);
+      if (cleanProblems.length) failures.push('a clean rule set was refused: ' + JSON.stringify(cleanProblems));
+      const dup = redirectProblems(['/versions /versions.json 302', '/versions /versions.json 200']);
+      if (!dup.some((x) => x.includes('written twice'))) failures.push('a duplicated source was not caught: ' + JSON.stringify(dup));
+      const json404 = redirectProblems(['/version/eon/windows /version/eon/windows.json 404']);
+      if (!json404.some((x) => x.includes('404 with a JSON target'))) failures.push('a 404 with a JSON target was not caught: ' + JSON.stringify(json404));
+      const toLatest = redirectProblems(['/dl/forge /latest/forge 302']);
+      if (!toLatest.some((x) => x.includes('400 os_required'))) failures.push('a bare /dl landing on /latest was not caught: ' + JSON.stringify(toLatest));
+      const toJson = redirectProblems(['/dl/forge /version/forge.json 200']);
+      if (!toJson.some((x) => x.includes('JSON document'))) failures.push('a bare /dl landing on the feed document was not caught: ' + JSON.stringify(toJson));
+    }
+
     // the size rule: MB always, one decimal, a stated absence, and a mismatch that is a fault
     if (bytes(50529920) !== '48.2 MB') failures.push('a size in MB was not formatted as one decimal: ' + bytes(50529920));
     if (bytes(838860) !== '0.8 MB') failures.push('a size under a megabyte did not stay in MB: ' + bytes(838860));
@@ -1385,7 +1400,24 @@ const doorFromUrl = (u) => {
   if (!m) return u || '';
   return PUBLIC_DOOR + '/gh/' + m[1] + '/' + encodeURIComponent(decodeURIComponent(m[2])) + '/' + m[3];
 };
-const doorHref = (row) => (row ? doorFromUrl(row.url) : '');
+/* The button a person clicks. It points at the release asset itself whenever the repository is public,
+   because a download must not depend on the Worker being available: on 2026-12-13 the allowance ran out,
+   workers.dev answered 1027 on every path, and every download on the site died with it - a page whose
+   links are all dead is worse than a page with a stale number. The door and the Worker stay as the
+   range-request nicety and as the only road for a repository that is not public, where a direct asset
+   URL would answer 404 to anyone without a token. */
+/* Direct unless the row itself says the repository is private. The visibility read happens later in the
+   file than the page render, so it cannot be consulted here; a row carrying `visibility: "private"` keeps
+   the door, and every other row gets the asset URL - which is what a download has to be when the Worker is
+   out of allowance. */
+const directHref = (repo, tag, file, row) => (repo && tag && file && (!row || row.visibility !== 'private')
+  ? githubTarget(repo, tag, file)
+  : null);
+const doorHref = (row, repo) => {
+  if (!row) return '';
+  const direct = directHref(repo || row.repo, row.tag, row.file, row);
+  return direct || doorFromUrl(row.url);
+};
 
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
@@ -1919,7 +1951,7 @@ function productSection(product) {
        Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
        card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The
        direction is a property of the string, not of the page, so it is set on the string. */
-    return `<li><a href="${esc(doorHref(r))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
+    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}${heldNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -3099,6 +3131,49 @@ const boundTarget = (t) => {
   return false;
 };
 
+/* Three ways a _redirects line is a dead line, written as one function so a generation can refuse them
+   and the self-test can drive each shape. All three were found the hard way on 2026-12-13 in a static
+   tree with no _worker.js behind it:
+
+   1. A 404 with a JSON target does not serve the target. The status wins over the body, so Pages serves
+      the project's 404.html and the document never arrives. A JSON 404 has to be a redirect to the
+      Worker host, which answers the JSON itself.
+   2. A bare /dl/<product> that lands on /latest/<product> lands on a route that answers 400 os_required -
+      it does not read the user agent - so the caller is told to pick a platform by a route that cannot
+      tell one. It must land on the build itself when the product has exactly one, and on the page that
+      asks which when it has several.
+   3. _redirects is ordered and the first matching rule wins, so a second line for a source that already
+      has one never fires. Two rules for /versions is one rule and one dead line. */
+export function redirectProblems(lines) {
+  const problems = [];
+  const seen = new Map();
+  for (const raw of lines) {
+    const line = String(raw || '').trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    if (parts.length < 2) continue;
+    const [source, target, status] = parts;
+    const st = status || '200';
+    if (seen.has(source)) {
+      problems.push(`${source} is written twice (${seen.get(source)} then ${st}): _redirects is ordered and the second line can never fire`);
+    } else {
+      seen.set(source, st);
+    }
+    if (st === '404' && /\.json([?#].*)?$/i.test(target)) {
+      problems.push(`${source} answers 404 with a JSON target (${target}): a 404 status wins over the body, so Pages serves 404.html and the document never arrives - redirect to the Worker, which answers the JSON itself`);
+    }
+    const bare = /^\/dl\/([a-z0-9-]+)$/.exec(source);
+    if (bare && (st === '200' || st === '302')) {
+      if (/^\/latest\//.test(target)) {
+        problems.push(`${source} lands on ${target}: a bare /latest/<product> answers 400 os_required and does not read the user agent, so it cannot tell a caller which platform it wants`);
+      } else if (/\.json([?#].*)?$/i.test(target)) {
+        problems.push(`${source} lands on a JSON document (${target}): a person who typed a product without a platform needs the build or the page that asks which, not the feed`);
+      }
+    }
+  }
+  return problems;
+}
+
 // Redirects: /dl/<product>/<os> and /latest/<product>/<os> keep the shape an installed app already
 // calls, answered by a static rule that points at the release URL itself. A rule is only written
 // for a platform that resolves; a platform with no build gets no rule, so a caller gets the 404
@@ -3112,7 +3187,7 @@ for (const product of Object.keys(PRODUCTS)) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
     if (!boundTarget(r.url)) throw new Error('refusing to write a /dl rule for ' + product + '/' + os + ': ' + r.url + ' does not name the release that carries the file');
-    lines.push(`/dl/${product}/${os} ${r.url} 302`);
+    lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
@@ -3120,7 +3195,15 @@ for (const product of Object.keys(PRODUCTS)) {
     if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 200`);
   }
   lines.push(`/version/${product} /version/${product}.json 200`);
-  lines.push(`/dl/${product} /version/${product}.json 200`);
+  /* A caller who names a product and no platform is asking for that product's download. The bare
+     /latest/<product> cannot answer that - it answers 400 os_required and does not read the user agent -
+     so this lands on the one build when there is exactly one, and on the page that asks which otherwise.
+     Until 2026-12-13 it landed on the feed document, which is not a download and does not ask anything. */
+  {
+    const builds = PLATFORMS.map((os) => resolved[product][os]).filter((r) => r && r.ok);
+    if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${product} ${builds[0].url} 302`);
+    else lines.push(`/dl/${product} / 302`);
+  }
   /* A product with no build still answers its platform routes, so each one needs the rule that maps
      the extensionless path onto the JSON body written above. Without this line the files exist and
      nothing serves them: on 2026-12-11 the generation at 22:44Z carried the bodies and
@@ -3150,14 +3233,18 @@ for (const [alias, target] of RENAMED) {
   for (const os of PLATFORMS) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    lines.push(`/dl/${alias}/${os} ${r.url} 302`);
+    lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
     lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 200`);
     if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 200`);
   }
   lines.push(`/version/${alias} /version/${target}.json 200`);
-  lines.push(`/dl/${alias} /version/${target}.json 200`);
+  {
+    const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
+    if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${alias} ${builds[0].url} 302`);
+    else lines.push(`/dl/${alias} / 302`);
+  }
 }
 
 // Old platform names, for every product rather than only the one that was reported: the routes
@@ -3167,7 +3254,7 @@ for (const product of allKeys()) {
   for (const [oldOs, os] of Object.entries(PLATFORM_ALIASES)) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    lines.push(`/dl/${product}/${oldOs} ${r.url} 302`);
+    lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
     lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 200`);
@@ -3571,11 +3658,12 @@ if (ASSETS_OUT) {
 }
 // The site's rules answer a person's click, so their targets are our address, not github's - the same
 // reason the page's links are. The rows above keep the asset url; this is the layer a browser lands on.
-const doorLine = (line) => {
-  const parts = line.split(' ');
-  if (parts.length >= 2 && /^https:\/\/github\.com\/.+\/releases\/download\//.test(parts[1])) parts[1] = doorFromUrl(parts[1]);
-  return parts.join(' ');
-};
+/* A rule's target is left exactly as it was written. Until 2026-12-13 this rewrote every
+   github.com/releases/download target onto our own door, which put the Worker in front of every download
+   on the site: when the allowance ran out, every link answered 1027 and the file behind it was fine. The
+   door is still there for a repository that is not public, where a direct URL answers 404 - that choice
+   is made where the rule is written, not by rewriting the target afterwards. */
+const doorLine = (line) => line;
 writeFileSync(join(OUT, '_redirects'), lines.map(doorLine).join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
