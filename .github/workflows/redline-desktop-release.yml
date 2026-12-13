@@ -165,7 +165,10 @@ jobs:
           check '*mac-x64.dmg' 'macOS x64 dmg'
           ls -la
           exit $miss
-      - name: Checksums
+      - name: One .sha256 beside each file
+        # The combined SHA256SUMS.txt is not written here: this lane publishes before the Android lane does, so a list
+        # written now would name five files and omit the APK. tools/release/sums.sh writes it from the release itself,
+        # after every file is there, and is called at the end of the publish step below.
         run: |
           set -euo pipefail
           cd redline/out
@@ -174,8 +177,7 @@ jobs:
             [ -f "$f" ] || continue
             sha256sum "$f" > "$f.sha256"
           done
-          sha256sum $(ls -1 | grep -vE '\.sha256$' | grep -v '^SHA256SUMS.txt$') > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          ls -la
       - name: Release notes are the newest changelog section
         run: |
           set -euo pipefail
@@ -205,3 +207,8 @@ jobs:
           echo '--- published'; cat /tmp/published.txt
           diff -u /tmp/produced.txt /tmp/published.txt || { echo "::error::the release does not carry the same files the build produced"; exit 1; }
           echo "PUBLISHED https://github.com/aethongroup/redline-downloads/releases/tag/$TAG"
+      - name: The combined checksum list names every file in this release
+        if: inputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: bash tooling/tools/release/sums.sh "v${{ inputs.version }}"
