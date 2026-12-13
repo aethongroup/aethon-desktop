@@ -1013,12 +1013,30 @@ jobs:
           # the static probes below cannot tell. The verdict, and the reason it is not folded into one
           # red, lives in deploy-readback.sh so four deploy paths cannot drift apart.
           set +e
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --probe /versions/ 2>&1 | tee /tmp/readback-versions.txt
+          # --stamp-file: the probe's body carries the generation the bundle answering it resolved, and
+          # downloads/build.json is what this run generated. Agreeing means this run's tree and this run's
+          # bundle are both live at the deployment address; an older bundle answers with an older stamp, and
+          # a static-only deploy cannot answer /versions/ at all.
+          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --probe /versions/ --stamp-file downloads/build.json 2>&1 | tee /tmp/readback-versions.txt
           RB=${PIPESTATUS[0]}
           set -e
           # The gate answers 0, 1 or 3; the runner only knows red or green. The translation lives in
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
+
+      - name: Every product's version and its download link name the same build
+        # A release that does not update the feed is not finished, and a feed that is updated while the link
+        # still points at the previous build is worse. On 2026-12-13 the feed was regenerated at 00:07:58Z
+        # naming nur-android-v1.0.7, and /latest/nur/android still answered v1.0.6 - nothing said so, because
+        # a stale redirect is a 200 exactly like a correct one. This reads the served bytes of both addresses
+        # for every product the feed names (the tag in the final redirect, the length the host reports) and
+        # fails naming each product that disagrees, with both stamps and both sizes.
+        run: |
+          set +e
+          node tools/release/latest-vs-version.mjs --site "$SITE" 2>&1 | tee /tmp/readback-links.txt
+          RB=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "every /version and /latest pair on the site" "$RB" /tmp/readback-links.txt
 
       - name: The deployed site answers its API as data, not as the shell page
         # Gated on the deploy having happened, not only on the request to deploy. A run that was
