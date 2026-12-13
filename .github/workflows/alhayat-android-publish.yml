@@ -162,6 +162,7 @@ jobs:
       # run on the thing it will run on. The step asserts the gate closed and open, the page in three
       # launches, nothing in the shade while backgrounded, and the pill reading Connected again.
       - name: Install, open, and prove what the page says
+        id: proof
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         env:
@@ -172,6 +173,19 @@ jobs:
           script: bash tools/release/alhayat-open-proof.sh
           target: default
           memory: '4096'
+      # The artifact below is staged with if-no-files-found: warn, because it also runs on a failure and a
+      # second red step there would hide the first. So the assertion lives here instead: if the proof says
+      # it passed, it must have left something behind. A proof that passed and staged nothing is a claim
+      # with no evidence, and the run must not go green on it.
+      - name: The proof says it passed, so it left evidence
+        if: steps.proof.outcome == 'success'
+        shell: bash
+        run: |
+          set -e
+          n=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
+          [ "$n" -gt 0 ] || { echo "FAIL: the device proof passed but left nothing in ev/, so there is no evidence for what it says it saw"; exit 1; }
+          echo "the device proof left $n file(s) in ev/"
+
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -254,7 +268,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The commit this run is publishing, named rather than defaulted: a bare checkout in a publishing
+      # job takes whatever the default branch holds at that moment, so the scripts that tag the commit
+      # and read the release back could come from a later commit than the one being published.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: The bytes the build leg uploaded
         uses: actions/download-artifact@v4
@@ -420,16 +440,29 @@ jobs:
           got=$(sha256sum "$ASSET" | cut -d' ' -f1)
           [ "$got" = "$SHA" ] || { echo "FAIL: the APK hashes to $got and its sidecar says $SHA"; exit 1; }
           cp "$ASSET" site-src/site/AlHayat.apk
-          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" <<'PY'
+          # The page stamp the installed app compares against. Without it the update sheet cannot prove
+          # the download is current, so it renders "a build that includes them is being built now; until
+          # it lands, open the courses in the web app" on every install - a line that was built to retire
+          # itself the moment the two agree, reporting the pointer's silence as a fact about the build.
+          # It is read out of the page inside the APK, not assumed from the version, and the two must
+          # agree: the version was derived from that same page, so a disagreement means this run is
+          # publishing something other than what it built.
+          STAMP=$(unzip -p "$ASSET" assets/app.html | sed -n 's/.*alhayat-web-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
+          [ -n "$STAMP" ] || { echo "FAIL: the page inside the APK carries no alhayat-web-<major>.<minor>.<patch> stamp, so the pointer would leave the update sheet unable to prove anything"; exit 1; }
+          [ "$STAMP" = "$VERSION" ] || { echo "FAIL: the page inside the APK carries alhayat-web-$STAMP and this run is publishing $VERSION"; exit 1; }
+          echo "the page inside the APK stamps itself alhayat-web-$STAMP, which is what the pointer will carry"
+          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" <<'PY'
           import json, sys
-          code, name, url, sha, size = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+          code, name, url, sha, size, stamp = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
+                                               int(sys.argv[5]), sys.argv[6])
           p = 'site-src/site/version.json'
           feed = {}
           try:
               feed = json.load(open(p, encoding='utf-8'))
           except Exception:
               feed = {}
-          feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size})
+          feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size,
+                       'pageStamp': stamp})
           open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
           print('pointer: ' + json.dumps(feed))
           PY
