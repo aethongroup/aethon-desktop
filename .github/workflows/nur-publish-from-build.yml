@@ -106,6 +106,7 @@ jobs:
           CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
           echo "$CERT"
           test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
           NOTES=$(mktemp)
           {
             echo "نور $VERSION for Android."
@@ -135,6 +136,40 @@ jobs:
         run: |
           TAG="nur-android-v$VERSION"
           bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
+      - name: Say in the release body what signed these bytes and that they were installed
+        # The same rule as REDLINE's, applied to this lane before somebody else finds it: this path uploads
+        # with --clobber, so a body written by an earlier run survives a replacement and keeps claiming the
+        # certificate of whatever was in the release before. Two lines are rewritten here - the signing
+        # certificate and the install line - read back from the API afterwards and each required to appear
+        # exactly once, because a release whose bytes can change has to have its body changed with them.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="nur-android-v$VERSION"
+          test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
+          test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
+          python3 - /tmp/nur-body.md "$LINE" "signing: $CERT" <<'PY'
+          import sys
+          path, line, sign = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines()
+                  if not l.startswith("installed:") and not l.startswith("signing:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the signing line and the install line" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write"; exit 1; }
+          printf '%s\n' "$BODY" | grep -q '^signing: ' || { echo "FAIL: the body of $TAG no longer names the certificate that signed these bytes"; exit 1; }
+          echo "body after the write: ${READ} install line, the signing line present"
+
       - name: Ask the download feed to rebuild
         shell: bash
         env:
