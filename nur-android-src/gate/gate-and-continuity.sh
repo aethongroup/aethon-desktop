@@ -41,4 +41,25 @@ for S in 113 109; do
 done
 [ "$VC" = 1 ] && [ "$RC" = 0 ] && RC=1
 
+# The offline path, in the same session: does "Available offline" mean anything in the packaged app?
+# offline.js checks window.caches and not whether a service worker controls the page, and in the package
+# the page is served through WebViewAssetLoader - so a download can store 67 MB, the card can say the
+# surah is available offline, and every verse can still go to the network. Only playing one in flight
+# mode answers it. Its endings are its own, and like the continuity row a could-not-measure is named
+# rather than allowed to disappear:
+#   0  a verse played with the phone in flight mode
+#   1  nothing played with no network - the card claims something the package cannot do
+#   3  it could not measure
+echo
+echo "=== offline path: is a downloaded surah playable with no network"
+OF=0
+bash "$HERE/offline-path.sh" || OF=$?
+case "$OF" in
+  0) echo "PASS [offline path] a downloaded surah played with the phone in flight mode" ;;
+  1) echo "FAIL [offline path] nothing played with the network off, so the download card claims what the package cannot do"
+     [ "$RC" = 0 ] && RC=1 ;;
+  *) echo "NOT MEASURED [offline path] the row could not measure it (exit $OF), named here so it cannot be read as a pass"
+     [ "$RC" = 0 ] && RC=$OF ;;
+esac
+
 exit "$RC"
