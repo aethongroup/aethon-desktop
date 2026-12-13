@@ -18,7 +18,11 @@
 #        deploy-guard-content.sh --self-test
 set -uo pipefail
 
-STAMP_FILES='build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'
+# The files the stamp writes. Overridable with --stamp-files for a product whose generator differs: orion-web
+# takes manifest.webmanifest and lang/index.json out, because for that product they can change for reasons other
+# than the stamp. The default is unchanged so an existing call site keeps working, and index.html is the build-id
+# file either way - it is not part of this list and cannot be moved into it.
+STAMP_FILES=${STAMP_FILES:-'build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'}
 ID_FILES='index\.html'
 
 decide() { # <repo> <sha>
@@ -105,9 +109,20 @@ if [ "${1:-}" = "--self-test" ]; then
   d2=$(mktemp -d); git -C "$d2" init -q; printf '{"build":"v9"}\n' > "$d2/build.json"
   git -C "$d2" add -A; git -C "$d2" -c user.name=ci -c user.email=dev@aethongroup.example commit -q --allow-empty -m orphan
   case_it false "a commit whose diff cannot be read deploys" "$d2" "$(git -C "$d2" rev-parse HEAD)"
+  # The flag's own case: with manifest.webmanifest excluded, a commit that changes only it must deploy.
+  d=$(mk manifest); printf '{"langs":["ar"]}\n' > "$d/manifest.webmanifest"; s=$(ci_commit "$d" manifest)
+  STAMP_FILES='build\.json|version\.json|files\.txt'
+  case_it false "with --stamp-files excluding manifest.webmanifest, a manifest-only commit deploys" "$d" "$s"
+  STAMP_FILES='build\.json|version\.json|files\.txt|manifest\.webmanifest|lang/index\.json'
   rm -rf "$T" "$d2"
-  [ "$bad" = 0 ] && { echo "deploy-guard-content: 6 cases"; exit 0; }
+  [ "$bad" = 0 ] && { echo "deploy-guard-content: 7 cases"; exit 0; }
   exit 1
 fi
 
-decide "${1:?usage: deploy-guard-content.sh <repo> <sha>}" "${2:?usage: deploy-guard-content.sh <repo> <sha>}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --stamp-files) STAMP_FILES=${2:?--stamp-files needs a grep -E alternation}; shift 2 ;;
+    *) break ;;
+  esac
+done
+decide "${1:?usage: deploy-guard-content.sh [--stamp-files '<re>'] <repo> <sha>}" "${2:?usage: deploy-guard-content.sh [--stamp-files '<re>'] <repo> <sha>}"
