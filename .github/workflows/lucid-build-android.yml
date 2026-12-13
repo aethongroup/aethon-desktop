@@ -269,8 +269,20 @@ jobs:
           # fresh payload from the tree the site is serving and build that. An unreadable live build fails
           # too: a freshness check that cannot read the site has not passed, it has not run.
           test -n "$AT_PACK" || { echo "FAIL: this manifest records no site_build_at_pack, so there is nothing to hold the payload to. Pack it with 'LUCID payload from the repo trees'."; exit 1; }
-          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
-          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }
+          # WHICH SITE. A payload packed against a preview records the URL it was packed against, and that
+          # URL is the only one whose build this payload can be held to: production has not been given this
+          # build yet - that is what the preview route is for - so reading production here refuses every
+          # preview cut, and the route the deploy workflow documents ("pack a preview payload, cut the APK
+          # from that payload's artifact, publish the APK through its gates, then deploy the label") cannot
+          # be walked at all. Measured 2026-12-13: preview payload v902 carried v09c9549, the preview served
+          # v09c9549, and this step refused because production still served vc2270e8. The manifest already
+          # records both numbers; nothing here is loosened for a production pack, which records production.
+          SITE_AT_PACK=$(jq -r '.site_url_at_pack // ""' /tmp/manifest.json)
+          case "$SITE_AT_PACK" in null) SITE_AT_PACK="";; esac
+          LIVE_URL="${SITE_AT_PACK:-https://lucid-aethon.pages.dev}"
+          echo "reading the live build from $LIVE_URL, the site this payload was packed against"
+          LIVE=$(curl -fsSL --retry 4 --retry-all-errors "$LIVE_URL/sw.js" | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
+          test -n "$LIVE" || { echo "FAIL: $LIVE_URL served no build id after four retries, so whether this payload is still that site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }
           # The comparison itself lives in a script so it can be shown to fail: the step above proves the
           # comparison rejects a stale pair, and this call is the real numbers. An inline shell comparison
           # with no planted fault is the shape of check that silently passes when it stops working.
