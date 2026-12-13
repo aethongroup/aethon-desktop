@@ -296,21 +296,78 @@ jobs:
           # tag-exact.sh creates the ref at the built commit and refuses to move one that names another.
           bash tools/release/tag-exact.sh --tag "$TAG" --commit "$AH_COMMIT" --create
 
-      - name: Publish the APK and its digest to the release
+      # Step 1 of the close. Everything that can fail happens while the release is still a draft, so a
+      # red run means nothing shipped. A version that is already published is never touched again:
+      # replacing the bytes under a version people may have downloaded is how a 2.5 build came to sit
+      # under a 2.6.14 installer.
+      - name: Create the release as a draft, and upload the assets to it
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "release $TAG already exists; its assets are replaced with this run's bytes"
+            D=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq .isDraft)
+            if [ "$D" = "false" ]; then
+              echo "FAIL: $TAG is already published. This run will not replace the bytes of a version"
+              echo "      people may already have downloaded - that is how a 2.5 build came to sit under"
+              echo "      a 2.6.14 installer. Cut a new version instead."
+              exit 1
+            fi
+            echo "release $TAG is an unpublished draft; its assets are replaced with this run's bytes"
           else
             gh release create "$TAG" --repo "${{ github.repository }}" --draft --target "$AH_COMMIT" \
               --title "Al-Hayat Android $VERSION" \
               --notes "الحياة for Android $VERSION, wrapping the page ${{ inputs.page_sha }} at commit $AH_COMMIT on a GitHub runner."
           fi
           gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo "${{ github.repository }}" --clobber
-          echo "uploaded $ASSET and $ASSET.sha256 to $TAG"
+          echo "uploaded $ASSET and $ASSET.sha256 to $TAG, which is still a draft"
+
+      # Step 2 and 3 of the close: the pointer is derived from the asset this run just uploaded, and the
+      # site that serves the pointer is deployed with it - both before the release is made public. The
+      # site's own workflow does the writing, so no pointer is ever typed here, and it refuses a pointer
+      # whose asset does not hash to the sha256 it was given.
+      #
+      # A failure here - including a missing dispatch credential or a site repository with no runner -
+      # leaves the release a draft. That is the point: the pointer and the release cannot disagree in
+      # public, because the release is not public yet.
+      - name: Ask the site to take the pointer, and wait until it has
+        shell: bash
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/${{ env.ASSET }}
+        run: |
+          set -e
+          if [ -z "$SITE_TOKEN" ]; then
+            echo "FAIL: SITE_DISPATCH_TOKEN is not set, so this run cannot ask the site to take the pointer."
+            echo "      The release stays a draft: publishing it now would offer a build that every"
+            echo "      installed app is told it is already current with - the 2.7.4/2.7.5 silence."
+            echo "      The token needs actions:write on the site repository and nothing else."
+            exit 1
+          fi
+          SHA=$(cat "$ASSET.sha256")
+          [ -n "$SHA" ] || { echo "FAIL: this run never measured the APK's sha256, so there is no pointer to write"; exit 1; }
+          before=$(gh api "repos/aethongroup/bench-alhayat/actions/runs?per_page=1" --jq '.workflow_runs[0].id // 0' 2>/dev/null || echo 0)
+          GH_TOKEN="$SITE_TOKEN" gh workflow run alhayat-deploy.yml --repo aethongroup/bench-alhayat --ref main \
+            -f version="$VERSION" -f version_code="$VCODE" -f sha256="$SHA" \
+            -f size="$(wc -c < "$ASSET" | tr -d ' ')" -f apk_url="$APK_URL"
+          echo "asked the site to take $VERSION ($SHA) as its pointer"
+          id=""
+          for i in $(seq 1 40); do
+            sleep 15
+            id=$(GH_TOKEN="$SITE_TOKEN" gh api "repos/aethongroup/bench-alhayat/actions/runs?per_page=5" \
+                   --jq '[.workflow_runs[] | select(.id > '"$before"') | select(.name == "Al-Hayat site deploy")] | sort_by(.id) | last | .id // ""' 2>/dev/null || echo "")
+            [ -n "$id" ] || continue
+            st=$(GH_TOKEN="$SITE_TOKEN" gh api "repos/aethongroup/bench-alhayat/actions/runs/$id" --jq '.status + " " + (.conclusion // "")')
+            echo "  site run $id: $st"
+            case "$st" in
+              completed\ success) echo "the site took the pointer: $VERSION $SHA"; exit 0 ;;
+              completed\ *) echo "FAIL: the site deploy failed ($id). The release stays a draft."; exit 1 ;;
+            esac
+          done
+          echo "FAIL: the site deploy did not finish in ten minutes, so the pointer is not known to name this build."
+          echo "      The release stays a draft."
+          exit 1
 
       - name: The release's provenance, read back from the release itself
         shell: bash
@@ -338,3 +395,19 @@ jobs:
           echo "$TAG is published carrying: $N"
           case "$N" in *"$ASSET"*) ;; *) echo "FAIL: the published release does not carry $ASSET"; exit 1 ;; esac
           case "$N" in *"$ASSET.sha256"*) ;; *) echo "FAIL: the published release carries no digest beside the APK"; exit 1 ;; esac
+
+      # Step 5: the pointer an installed build reads, the asset it names, and the lane - all one fact.
+      # This is the same check the six-hourly watch runs, so a run that publishes proves the watch's
+      # subject as it publishes rather than waiting for the next tick.
+      - name: Verify - the pointer names this build, and the bytes match it
+        if: inputs.publish == 'true'
+        shell: bash
+        run: |
+          for i in $(seq 1 12); do
+            if bash tools/android/check-update-pointer.sh; then exit 0; fi
+            echo "  not agreeing yet (the lane and the site can take a moment); retry $i"
+            sleep 20
+          done
+          echo "FAIL: after publishing, the pointer and the lane still do not name one build"
+          bash tools/android/check-update-pointer.sh
+          exit 1
