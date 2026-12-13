@@ -35,6 +35,9 @@ while [ $# -gt 0 ]; do
 done
 mkdir -p "$DIR"
 SITES=${SITES_OVERRIDE:-$HERE/apk-behind-sites.tsv}
+# How many families this file names. A run that compared one of them is not a statement about the fleet, and
+# the verdict lines below say how many were compared so a green cannot be read as wider than it was.
+FAMILIES=$(awk '/^[[:space:]]*(#|$)/{next} {n++} END{print n+0}' "$SITES")
 [ -f "$SITES" ] || { echo "COULD-NOT-RUN: $SITES is missing, so no product's site is known"; exit 3; }
 
 if [ "$SELFTEST" = 1 ]; then
@@ -97,6 +100,16 @@ if [ "$SELFTEST" = 1 ]; then
     else
       FAILED=$((FAILED+1)); echo "selftest FAIL: with the BEHIND refusal removed the behind case still failed (exit $rc), so the case does not test the refusal"
     fi
+  fi
+  # A narrowed run must not read as a fleet verdict. On 2026-12-13 a dispatch with --only measured one product
+  # and passed while five others were behind; the pass line said nothing about the other families, so a green
+  # that meant "I looked at one thing" was read as "the fleet is fine". The line now carries the count.
+  printf 'fam-instep\t%s\tINSTEP\nfam-behind\t%s\tBEHIND\nfam-none\t-\tNONE\n' "$ST/site-instep.json" "$ST/site-behind.json" > "$ST/s3.tsv"
+  out=$(bash "$0" --sites "$ST/s3.tsv" --apk-dir "$ST/apks" --dir "$ST/run" --only fam-instep 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qE "1 of 3 families compared \(--only fam-instep"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a narrowed run says how many families it compared, so a one-product green cannot read as a fleet green"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a narrowed run does not say how many families it compared (exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
   fi
   echo
   if [ "$FAILED" = 0 ]; then echo "PASS self-test: $PASSED cases, and the suite fails when the refusal it proves is taken out"; exit 0; fi
@@ -172,7 +185,12 @@ while IFS=$'\t' read -r family site label; do
 done < "$SITES"
 
 echo
-echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured"
+MEASURED=$((CHECKED+BEHIND))
+SCOPE=""
+if [ -n "$ONLY" ]; then
+  SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
+fi
+echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured - $MEASURED of $FAMILIES families compared$SCOPE"
 # A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
 # measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
 # product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
@@ -181,6 +199,7 @@ if [ -n "$ONLY" ] && [ "$MATCHED" -eq 0 ]; then
   echo "COULD-NOT-RUN: --only '$ONLY' matched no family in $SITES, so nothing was measured. The keys are the first column, for example prism-android, lucid-android, eon-windows."
   exit 3
 fi
+
 if [ "$BEHIND" -gt 0 ]; then
   echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
   exit 1
@@ -189,5 +208,5 @@ if [ "$NOTMEASURED" -gt 0 ] && [ "$CHECKED" -eq 0 ]; then
   echo "COULD-NOT-RUN: nothing was measurable, so this run says nothing about any product"
   exit 3
 fi
-echo "PASS: every measured published APK packages the build its site serves"
+echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
 exit 0
