@@ -452,6 +452,21 @@ jobs:
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
           echo "PASS: the APK says it is $S from $PACK_SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: The page inside the APK is one digest
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The rows that ask the page what it is showing need the WebView devtools channel, which a
+          # release build never opens - so they run against a debug build, and that is only honest if the
+          # debug build carries the same page as the one people install. tools/release/apk-page-digest.sh
+          # prints one digest over every file under assets/www (path and sha256 of each, sorted, hashed
+          # once), and it was written for exactly this and never run. It runs here on the package this
+          # build made, so every build's log carries the page's identity and two builds can be compared
+          # without anyone reading a file list by eye. Exit 3 is the script's own could-not-run: an APK
+          # that cannot be read, or that carries no page at all, is not a pass.
+          rc=0
+          bash tools/release/apk-page-digest.sh "$APK" || rc=$?
+          [ "$rc" = 0 ] || { echo "FAIL: the page inside $APK could not be measured (apk-page-digest.sh exited $rc), so this build does not say which page it carries"; exit 1; }
       - name: Where the eight .gz names change, stage by stage
         shell: bash
         run: |
