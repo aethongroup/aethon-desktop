@@ -200,7 +200,20 @@ for p in "${PROBES[@]}"; do
   if [ "$EXPECT" = "yes" ]; then
     case "$CODE $TYPE" in "200 "*json*) ;; *) MISSED=$((MISSED + 1)) ;; esac
   else
-    case "$CODE" in "200") ;; *) MISSED=$((MISSED + 1)) ;; esac
+    case "$CODE" in
+      "200") ;;
+      301|302|303|307|308)
+        # The path is answered by a rule that redirects onto a document that exists, which is what
+        # /version, /sha256, /versions and /build are since 2026-12-13: a 302 rather than a 200 rewrite,
+        # because Pages counts a rewrite against its dynamic allowance and the deployment stopped
+        # applying the table about a hundred rewrites in. Following the hop is what a client does, and
+        # what this probe has to prove is that the rule is live - not that it avoids the hop.
+        HOP=$(curl -s -o /dev/null -L --max-redirs 5 -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$URL" 2>/dev/null || true)
+        HCODE=${HOP%% *}; HTYPE=${HOP#* }
+        echo "     followed -> ${HCODE:-no answer}, content-type '${HTYPE:-none}'"
+        case "$HCODE" in "200") ;; *) MISSED=$((MISSED + 1)) ;; esac ;;
+      *) MISSED=$((MISSED + 1)) ;;
+    esac
   fi
 done
 # The stamp: the probe above answers from this deployment's own _worker.js, and the body it returns

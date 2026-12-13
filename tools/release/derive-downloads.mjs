@@ -3244,10 +3244,15 @@ for (const product of Object.keys(PRODUCTS)) {
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
-    lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
-    if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 200`);
+    /* A redirect, not a 200 rewrite. Pages counts a rewrite against its dynamic-rule allowance, and on
+       2026-12-13 this file carried 233 of them: the deployment applied the table only up to about the
+       hundredth, so /versions, /build, /eon/windows and /ident/android answered the HTML 404 while the
+       files they name were served. A 302 is a static rule, one hop, and every shipped client follows it -
+       the same clients already follow the 302 that /dl answers with. */
+    lines.push(`/version/${product}/${os} /version/${product}/${os}.json 302`);
+    if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 302`);
   }
-  lines.push(`/version/${product} /version/${product}.json 200`);
+  lines.push(`/version/${product} /version/${product}.json 302`);
   /* A caller who names a product and no platform is asking for that product's download. The bare
      /latest/<product> cannot answer that - it answers 400 os_required and does not read the user agent -
      so this lands on the one build when there is exactly one, and on the page that asks which otherwise.
@@ -3263,7 +3268,7 @@ for (const product of Object.keys(PRODUCTS)) {
      /version/orion-sim/windows still answered Pages' 404 page, because a rule is only written for a
      platform that resolves. The rule is a 200 onto our own file, not a redirect to anything older. */
   if (all[product] && all[product].no_builds) {
-    for (const os of PLATFORMS) lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
+    for (const os of PLATFORMS) lines.push(`/version/${product}/${os} /version/${product}/${os}.json 302`);
   }
 }
 
@@ -3289,10 +3294,10 @@ for (const [alias, target] of RENAMED) {
     lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
-    lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 200`);
-    if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 200`);
+    lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 302`);
+    if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 302`);
   }
-  lines.push(`/version/${alias} /version/${target}.json 200`);
+  lines.push(`/version/${alias} /version/${target}.json 302`);
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
     if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${alias} ${builds[0].url} 302`);
@@ -3310,8 +3315,8 @@ for (const product of allKeys()) {
     lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
     if (lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
-    lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 200`);
-    if (r.sha256) lines.push(`/sha256/${product}/${oldOs} /sha256/${target}/${os}.txt 200`);
+    lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 302`);
+    if (r.sha256) lines.push(`/sha256/${product}/${oldOs} /sha256/${target}/${os}.txt 302`);
   }
 }
 
@@ -3333,7 +3338,7 @@ lines.push('/index.html / 301');
 // the download page printed 2.2.24 while the button served 2.2.32. A redirect leaves one document and one
 // cache entry, and the client lands on the URL whose headers actually describe the file.
 lines.push('/versions /versions.json 302');
-lines.push('/build /build.json 200');
+lines.push('/build /build.json 302');
 
 // ---- what the edge answers for /latest is the Worker's own answer -------------------------------
 // The Pages _redirects is answered before the Worker is ever invoked, so it is a copy of the Worker's
@@ -3733,9 +3738,9 @@ const doorLine = (line) => line;
    /version/<product>/<os>, checked by grep on 2026-12-13 - so they redirect to the Worker host, which
    answers JSON. A `404` rule cannot: measured on a preview deployment, a 404 rule serves the project's
    404.html and not its target, so a caller expecting a document would get a page. */
-lines.push('/versions/ /versions.json 200');
-lines.push('/dl/versions /versions.json 200');
-lines.push('/dl/versions.json /versions.json 200');
+lines.push('/versions/ /versions.json 302');
+lines.push('/dl/versions /versions.json 302');
+lines.push('/dl/versions.json /versions.json 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
 lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
 lines.push('/gh/* https://aethon-dl.aethongroup.workers.dev/gh/:splat 302');
