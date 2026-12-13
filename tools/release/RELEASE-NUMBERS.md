@@ -37,3 +37,27 @@ A release reads like this:
 The next product number after a cut is the store build's number plus two. A person installing from
 GitHub sees the channel build's number, which is one patch above the product's, and that is the only
 place the two disagree.
+
+## Next cut (recorded 2026-12-14)
+
+    store    2.2.44 / 20244
+    channel  2.2.45 / 20245
+
+So the product's number must be **2.2.44** in `sentrix-desk-src/package.json` when this cut is dispatched,
+and `ident-web` has to be re-stamped in the same commit: id definition 3 puts the product version inside the
+web build id, so moving the number moves the id, and a tree left un-restamped is a tree whose carriers
+disagree with its own bytes (which is what the whole-tree sweep reported on 13 December).
+
+Why this cut exists rather than being folded into a cosmetic one: it is the first IDENT Android release whose
+payload carries an identity document. Until 2026-12-14 the payload had neither `assets/build.txt` nor
+`assets/version.json`, so `tools/release/gate/ident-verify.sh` refused every APK at "carries no
+assets/build.txt" and `tools/release/apk-vs-site.py` could only answer COULD-NOT-RUN for IDENT - two checks
+that had never executed, which looks exactly like two checks that pass. Both files are now written at build
+time by `tools/release/ident-payload-stamp.py` and read back out of both finished APKs.
+
+What to expect on the row after this cut: `apk-vs-site` will say BEHIND (order unreadable), because the page
+inside the payload names web build `v5b6bcb4` while the web tree derives its current id. That is the row
+working, not a regression: IDENT's payload page is a hand-woven assembly of the console page (a 3.4 KB bridge
+script in `<head>`, `engine.js` and `catalog.js` inlined, `app.js`/`ota.js`/`sentrix-open.js` woven in) and
+there is no generator for it, so it drifts from the web tree by construction. The fix is a payload builder
+that takes `ident-web/index.html` as its input; until that exists, a BEHIND row is the true answer.
