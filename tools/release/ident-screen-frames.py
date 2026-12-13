@@ -50,6 +50,7 @@ W = 0
 H = 0
 # How each nav button was reached, for the closing line of the log.
 USED = {}
+TEMPLATE_TITLES = []
 
 
 def sh(cmd, check=True, binary=False):
@@ -241,13 +242,35 @@ def add_template(query, name, outdir):
                 break
         else:
             fail("the template %r is not in this package's library" % name, outdir)
-    xml, buttons = find_scroll("Use this template")
+    # Find the button, then throw that reading away and read the screen again for the coordinates that
+    # are actually used. On 2026-12-13 this tapped 'Lead router' and the app added 'Webhook to Slack':
+    # the title's y came from the dump taken while the list was still moving, so the first button
+    # "below" it belonged to the card above. find_scroll can leave the list mid-settle, so the last
+    # reading before a tap has to be a fresh one, and the button has to sit inside the target card.
+    _, buttons = find_scroll("Use this template")
     if not buttons:
         fail("the %r card has no 'Use this template' button anywhere on the page" % name, outdir)
-    # The card's own button is the first one below its title; without the title's y, the first.
-    title_y = hits(xml, name)[0][1]
+    time.sleep(0.6)
+    xml = dump()
+    here = hits(xml, name)
+    buttons = hits(xml, "Use this template")
+    if not here or not buttons:
+        fail("the %r card left the screen between finding it and pressing it" % name, outdir)
+    title_y = here[0][1]
     below = [p for p in buttons if p[1] > title_y]
-    tap(*(below[0] if below else buttons[0]))
+    if not below:
+        fail("no 'Use this template' button below the %r title at y=%d, so nothing was pressed" % (name, title_y), outdir)
+    btn = below[0]
+    # The card band: the button must be the next thing under this title, not under another card. Any
+    # other template title between the two would mean the button belongs to that card instead.
+    others = [h[1] for h in (hits(xml, n) for n in TEMPLATE_TITLES) if h and title_y < h[0][1] < btn[1]]
+    if others:
+        fail("the 'Use this template' button at y=%d is under another card's title (y=%d), not under %r "
+             "at y=%d. Nothing was pressed." % (btn[1], min(others), name, title_y), outdir)
+    if btn[1] - title_y > 700:
+        fail("the nearest 'Use this template' button is %d px below the %r title, which is not that "
+             "card. Nothing was pressed." % (btn[1] - title_y, name), outdir)
+    tap(*btn)
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
     # The app says which template it added. Reading that back is the only way to know the tap landed on
@@ -548,6 +571,7 @@ def main():
     if not names:
         sys.stderr.write("COULD NOT MEASURE: %s. No template was added and the driving below did not run.\n" % how)
         raise SystemExit(3)
+    TEMPLATE_TITLES[:] = list(names)  # the band check below needs every card title, not just the two used
     print("the package carries %d template(s)%s" % (len(names), (" (%s)" % how) if how else ""))
     lead = pick_template(names, "Lead router", outdir)
     gate = pick_template(names, "Approval gate", outdir)
