@@ -505,15 +505,21 @@
   },
   "tools/device/arabic_check.py": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/device/click_check.py": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/device/eon_1127_gate_run.sh": {
    "cases": 1,
@@ -523,9 +529,12 @@
   },
   "tools/device/locale_frames.py": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/device/prism_1060_gate_run.sh": {
    "cases": 0,
@@ -535,9 +544,12 @@
   },
   "tools/device/prism_legal_row.py": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/device/prism_update_check_run.sh": {
    "cases": 0,
@@ -652,9 +664,12 @@
   },
   "tools/lang-census.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 11,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/live-web-guard.sh": {
    "cases": 1,
@@ -679,9 +694,12 @@
   },
   "tools/release/ai-account-spend.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/release/alhayat-open-proof.sh": {
    "cases": 12,
@@ -703,9 +721,12 @@
   },
   "tools/release/android_raf_assert.py": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/apk-behind-fleet.sh": {
    "cases": 10,
@@ -831,9 +852,12 @@
   },
   "tools/release/check-cache-version.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/check-cortex-routes.sh": {
    "cases": 0,
@@ -843,9 +867,12 @@
   },
   "tools/release/check-crlf-guards.sh": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/check-deploy.mjs": {
    "cases": 6,
@@ -1075,7 +1102,7 @@
     "COULD-NOT-RUN: the router"
    ],
    "kind": "suite",
-   "refusals": 6,
+   "refusals": 7,
    "region": "0a3cae77e851e9b2",
    "state": "cases",
    "unreadable": []
@@ -1103,9 +1130,12 @@
   },
   "tools/release/gate/device-lib.sh": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/gate/device-setup.sh": {
    "cases": 0,
@@ -1115,9 +1145,12 @@
   },
   "tools/release/gate/first-frame.sh": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 3,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/gate/harness-smoke.sh": {
    "cases": 0,
@@ -1217,9 +1250,12 @@
   },
   "tools/release/i18n-script-gate.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/i18n-served-gate.mjs": {
    "cases": 23,
@@ -1283,9 +1319,12 @@
   },
   "tools/release/i18n_served_gate.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "reached-through-a-runner",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "reached",
+   "unreadable": []
   },
   "tools/release/icon-png-check.py": {
    "cases": 6,
@@ -1445,9 +1484,12 @@
   },
   "tools/release/ota-card-shot.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/release/package-requires-guard.sh": {
    "cases": 0,
@@ -1465,7 +1507,7 @@
    "cases": 4,
    "covered": [],
    "kind": "suite",
-   "refusals": 5,
+   "refusals": 13,
    "region": "4ea7f965108a1178",
    "state": "cases",
    "unreadable": []
@@ -1519,15 +1561,21 @@
   },
   "tools/release/prism-fill-keys.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/release/prism-i18n-fill.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/release/prism-packs-gate.mjs": {
    "cases": 1,
@@ -1593,9 +1641,12 @@
   },
   "tools/release/read-package-credit.mjs": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 4,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/release/release-exists.sh": {
    "cases": 17,
@@ -1632,9 +1683,12 @@
   },
   "tools/release/stamp-build.mjs": {
    "cases": 3,
+   "covered": [],
    "kind": "suite",
-   "refusals": 16,
-   "state": "cases"
+   "refusals": 19,
+   "region": "4d17e4408da351dc",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/stamp-id.mjs": {
    "cases": 1,
@@ -1750,15 +1804,21 @@
   },
   "tools/smoke/lucid-island-touch.sh": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 6,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/smoke/nur-back-row.sh": {
    "cases": 0,
-   "kind": "nobody-runs-it",
+   "covered": [],
+   "kind": "runner",
    "refusals": 5,
-   "state": "none"
+   "region": null,
+   "state": "not-a-suite",
+   "unreadable": []
   },
   "tools/splash/eon-offline.sh": {
    "cases": 0,

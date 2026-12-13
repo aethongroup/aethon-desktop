@@ -37,6 +37,12 @@ REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,
 # `selftest` bare, not only `selftest ok`: three suites print "selftest passed" and the record read them as
 # having no cases at all. This is not a widened measurement to buy a green - those suites run their cases and
 # print them - it is the record learning the word the tree already uses.
+# A refusal does not have to be written inside an echo. page-run-verdict.mjs builds its sentence in a returned
+# {code, line} object and the caller prints it, so when the file moved from console.log to a returned verdict the
+# record's count fell from 7 to 5 while both refusals stayed, with their exit codes, in the file. A message that
+# names a verdict in a returned or assigned field is a refusal site too.
+VERDICT_LINE = re.compile(r'(?:line|why|message|detail|reason)\s*:\s*[`\'"][^`\'"\n]{0,160}?'
+                          r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK|COULD-NOT-MEASURE)')
 ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
                     r'self_test|assert |problems\.append|failures\.push)', re.I)
 # A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
@@ -67,6 +73,24 @@ SUITE = re.compile(r'--self-?test\b', re.I)
 NON_SUITE = {
     'tools/ci/gates-local.sh': 'a runner, not a suite: it executes every rule in the tree and prints their '
                                'verdicts. It has no cases of its own, so a count here would measure nothing',
+    # Read on 2026-12-13, when the record counted these eight as gates nobody runs. They are not gates: asking
+    # them for a case would be asking a report to prove itself. The reasons are the ones a reader needs.
+    'tools/lang-census.mjs': 'a report, not a gate: how much of LUCID each language has, printed for a person '
+                             'deciding what to translate next',
+    'tools/release/ai-account-spend.mjs': 'a report, not a gate: Workers AI spend per model and per hour, read '
+                                          'with a token the caller supplies',
+    'tools/release/prism-fill-keys.mjs': 'an authoring tool: it writes a translation into every pack and leaves '
+                                         'a record; the gate that judges the result is i18n-script-gate.mjs',
+    'tools/release/prism-i18n-fill.mjs': 'an authoring tool: it fills English strings into the packs, and the '
+                                         'checks that judge them are the i18n gates',
+    'tools/release/ota-card-shot.mjs': 'a screenshot tool: it photographs the update card in a language, for a '
+                                       'person to look at',
+    'tools/release/read-package-credit.mjs': 'a reader, not a check: it prints the credit out of a built '
+                                             'package, documented in docs/build-notes.md',
+    'tools/smoke/lucid-island-touch.sh': 'a device gate: it needs the island up over another app on a real '
+                                         'device, so it cannot run in CI and cannot have a case here',
+    'tools/smoke/nur-back-row.sh': 'a device gate: it needs an APK installed on a device and taps it, so it '
+                                   'cannot run in CI and cannot have a case here',
 }
 
 # A case does not have to live in the file it proves. The desktop assembler's fixture is the smoke workflow that
@@ -173,7 +197,30 @@ def gate_files():
     return sorted({p for p in out if os.path.isfile(p) and p.endswith(('.sh', '.py', '.mjs'))})
 
 
-def measure(path, credit=None):
+def reached_through_a_runner(pairs, texts):
+    """{file: [runner, ...]} for files a workflow reaches through a script it does name.
+
+    A workflow names a runner; the runner names the gate. The record called those gates "nobody runs it" because
+    it looked one hop deep, and on 2026-12-13 that counted ten working device and deploy gates as debt. This is
+    the hop, and only one of it: a chain three deep is still a chain nobody can read from the record.
+    """
+    named = set()
+    for _wf, text in pairs:
+        named.update(WORKFLOW_SCRIPT.findall(text))
+    out = {}
+    for runner in sorted(named):
+        body = texts.get(runner)
+        if not body:
+            continue
+        for rel in texts:
+            if rel == runner:
+                continue
+            if os.path.basename(rel) in body:
+                out.setdefault(rel, []).append(runner)
+    return out
+
+
+def measure(path, credit=None, one_hop=None):
     try:
         text = open(path, encoding='utf-8', errors='replace').read()
     except OSError:
@@ -181,7 +228,7 @@ def measure(path, credit=None):
     rel = os.path.relpath(path, ROOT)
     if rel.startswith('tools/ci/lint-fixture-coverage'):
         return None
-    refusals = len(REFUSAL.findall(text))
+    refusals = len(REFUSAL.findall(text)) + len(VERDICT_LINE.findall(text))
     cases = len(ASSERT.findall(text)) + len((credit or {}).get(rel, []))
     covered, unreadable = refusal_coverage(text)
     if refusals < 3:
@@ -194,6 +241,11 @@ def measure(path, credit=None):
         state, kind = 'unreadable', 'suite-no-count'   # it has a self-test and prints nothing to count
     elif any(rel in t or os.path.basename(rel) in t for t in workflow_texts()):
         state, kind = 'none', 'inline-checked'         # a workflow runs it, so its refusals run there
+    elif (one_hop or {}).get(rel):
+        # A state of its own, not 'none': a refresh records what moved, and it compares state, so a file that
+        # stopped being "nobody runs it" has to say so in the field the refresh reads. Otherwise the record keeps
+        # the old verdict and the next reader sees debt that is not there.
+        state, kind = 'reached', 'reached-through-a-runner'  # a workflow names the runner that names this
     else:
         state, kind = 'none', 'nobody-runs-it'         # nothing runs it: this is the debt that matters
     return rel, {'refusals': refusals, 'cases': cases, 'state': state, 'kind': kind,
@@ -221,10 +273,18 @@ def head_commit():
 
 
 def snapshot():
-    credit = workflow_credit(workflows_on_disk())
+    pairs = workflows_on_disk()
+    credit = workflow_credit(pairs)
+    texts = {}
+    for p in gate_files():
+        try:
+            texts[os.path.relpath(p, ROOT)] = open(p, encoding='utf-8', errors='replace').read()
+        except OSError:
+            pass
+    one_hop = reached_through_a_runner(pairs, texts)
     out = {}
     for p in gate_files():
-        m = measure(p, credit)
+        m = measure(p, credit, one_hop)
         if m:
             out[m[0]] = m[1]
     return out
@@ -469,9 +529,10 @@ def main(argv):
     print('fixture-coverage: %d file(s) measured, 0 new refusal without a case; %d file(s) carry a case in a '
           'workflow that exercises them' % (len(now), len(credited)))
     print('  what each file is: %d suite(s) with cases, %d inline-checked (a workflow runs it, so its refusals '
-          'run there), %d nobody runs at all, %d suite(s) that print no count, %d recorded as not a suite'
-          % (kinds.get('suite', 0), kinds.get('inline-checked', 0), kinds.get('nobody-runs-it', 0),
-             len(unreadable), kinds.get('runner', 0)))
+          'run there), %d reached through a runner a workflow names, %d nobody runs at all, %d suite(s) that '
+          'print no count, %d recorded as not a suite'
+          % (kinds.get('suite', 0), kinds.get('inline-checked', 0), kinds.get('reached-through-a-runner', 0),
+             kinds.get('nobody-runs-it', 0), len(unreadable), kinds.get('runner', 0)))
     print('  every recorded file is measured by the no-refusal-without-a-case rule, build scripts included. A build '
           'that runs and never takes the refusal path has not exercised the refusal, so "the build runs it" is not '
           'a fixture and a refusal added to a build script still owes a case. What is not measured is a file '
