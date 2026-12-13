@@ -292,29 +292,33 @@ EOF
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 1 ] || { echo "FAIL a published release with no APK asset is a refusal -> $rc"; failed=$((failed+1)); }
   printf '#!/usr/bin/env bash\necho "gh: not authenticated" >&2\nexit 4\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 3 ] || { echo "FAIL an unreadable release list is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
-  # The three COULD NOT LOOK refusals and the two payload-record refusals, each fired rather than
-  # described. They arrived with the payload-record work on 13 December and had no case naming them, so the
-  # lint read them as rules nobody had seen work - which is exactly what they were.
+  # The COULD NOT LOOK refusals and the payload-record refusals, each fired rather than described. They
+  # arrived with the payload work on 13 December and had no case naming them, so the lint read them as rules
+  # nobody had seen work - which is exactly what they were. st_case keeps one assertion per line so the
+  # coverage lint can count them, and a failure names what was expected rather than a bare number.
+  st_case() { # name expected_rc actual_rc [pattern the output must carry]
+    local name=$1 want=$2 got=$3 pat=${4:-}
+    if [ "$got" = "$want" ] && { [ -z "$pat" ] || grep -q -- "$pat" /tmp/vhr.out; }; then return 0; fi
+    echo "FAIL $name -> exit $got, wanted $want"
+    failed=$((failed+1))
+  }
   rc=$(PATH="$STUB:$PATH" judge "" lucid-android-v1.9.97 x/y lucid >/tmp/vhr.out 2>&1; echo $?)
-  [ "$rc" = 3 ] || { echo "FAIL a run with no version is COULD NOT LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q 'no version was given, so nothing was compared' /tmp/vhr.out || { echo "FAIL the no-version refusal says what was missing (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a run with no version is COULD NOT LOOK" 3 "$rc" 'no version was given, so nothing was compared'
   printf '#!/usr/bin/env bash\necho "not json at all"\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(PATH="$STUB:$PATH" judge 1.9.97 lucid-android-v1.9.97 x/y lucid >/tmp/vhr.out 2>&1; echo $?)
-  [ "$rc" = 3 ] || { echo "FAIL a release list that is not JSON is COULD NOT LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q 'did not come back as JSON' /tmp/vhr.out || { echo "FAIL the not-JSON refusal says the list was unreadable (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a release list that is not JSON is COULD NOT LOOK" 3 "$rc" 'did not come back as JSON'
   mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-payload-v999","draft":false,"body":"Payload for LUCID without a version line","assets":[]}]' '' ''
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y)
-  [ "$rc" = 1 ] || { echo "FAIL a payload record with no version outside the set must refuse -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q 'name no version in their record and are not among the ones that predate the convention' /tmp/vhr.out || { echo "FAIL the payload-record refusal names the rule (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a payload record with no version outside the set refuses" 1 "$rc" 'name no version in their record and are not among the ones that predate the convention'
   mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-payload-v62","draft":false,"body":"Payload for LUCID 1.9.97","assets":[]}]' '' ''
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y)
-  [ "$rc" = 1 ] || { echo "FAIL a set member that now names a version must refuse as a stale list -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  grep -q 'the list of payload releases that predate the version convention is stale' /tmp/vhr.out || { echo "FAIL the stale-list refusal says the list is stale (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a set member that now names a version is a stale list" 1 "$rc" 'the list of payload releases that predate the version convention is stale'
   mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.9.99","draft":true,"assets":[{"name":"LUCID-1.9.99-release.apk"}]}]' '' ''
   rc=$(run 1.9.99 lucid-android-v1.9.99 x/y)
-  { [ "$rc" = 1 ] && grep -q 'exists only as a draft, so' /tmp/vhr.out; } || { echo "FAIL the draft-only refusal is named as a draft (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a draft-only release refuses and says it is a draft" 1 "$rc" 'exists only as a draft, so'
   rc=$(run 1.8.1 lucid-android-v1.8.1 x/y)
-  { [ "$rc" = 1 ] && grep -q 'and no published payload carries version' /tmp/vhr.out; } || { echo "FAIL the no-release refusal names both halves of what it looked for (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
+  st_case "a version with no release and no payload names both halves" 1 "$rc" 'and no published payload carries version'
+  st_case "a published release with an APK passes" 0 "$(run 1.9.97 lucid-android-v1.9.97 x/y)" 'PASS'
 
   # 10 December: a payload at the version is a published build at that version (main's ruling), and the
   # per-platform line is printed either way so the missing APK is a stated fact rather than silence.
