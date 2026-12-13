@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # Run the package gate against a published artifact, not a build.
 #
+# TWO THINGS THIS FILE LEARNED ON 2026-12-13, and they generalise past CORTEX.
+#
+# 1. A guard that runs on a different operating system from the build is a different guard. The identical
+#    bytes passed this guard on windows-2022 and failed it on ubuntu-latest, because the extractors detect
+#    formats differently. That is a portability defect in the check, not a flake, and it recurs wherever a
+#    build and its verification are split across runner images.
+# 2. Exit 0 with nothing extracted is the failure mode to watch for. `7z x` on an NSIS installer under
+#    p7zip printed "Type = PE", extracted no files and exited 0. Had this guard trusted that status
+#    instead of looking for the directory it expects, it would have passed and shipped an installer nobody
+#    unpacked. Look for the thing, never for the status.
+#
 # Usage: guard-published.sh <asset-url> [label]
 # Works on an AppImage, a Windows Setup.exe, or a .deb. Extracts the app, finds main.js (inside
 # app.asar if the product packs one), and runs requires-guard.mjs against it.
