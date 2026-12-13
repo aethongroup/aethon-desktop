@@ -91,15 +91,45 @@ def labels(xml):
     return out
 
 
+def nearest_text(xml, point):
+    """What the screen says at the place a control was expected.
+
+    A failure that names only what was on the screen still leaves the reader guessing what the control
+    they wanted is called now. This names the thing at that place, which is one line and ends it.
+    """
+    best = None
+    for d in nodes(xml):
+        t = (d.get("text") or "").strip()
+        if not t:
+            continue
+        dist = (d["cx"] - point[0]) ** 2 + (d["cy"] - point[1]) ** 2
+        if best is None or dist < best[0]:
+            best = (dist, t)
+    return best[1] if best else None
+
+
 def screen_size():
     out = sh("adb shell wm size")
     m = re.search(r"(\d+)x(\d+)", out)
     return int(m.group(1)), int(m.group(2))
 
 
-def dump():
-    sh("adb shell uiautomator dump /sdcard/ui.xml", check=False)
-    return sh("adb shell cat /sdcard/ui.xml", check=False)
+def dump(attempts=3):
+    """Read the screen, and never hand back the previous screen.
+
+    uiautomator refuses to dump while a window is animating or a native list is opening, and when it
+    refuses it leaves the old file on the device - so reading the file anyway returns the screen from
+    before the tap, which reads as "the tap did nothing". The old file is removed first, the dump's own
+    words are checked, and a screen that could not be read comes back empty instead of stale.
+    """
+    for _ in range(attempts):
+        sh("adb shell rm -f /sdcard/ui.xml", check=False)
+        out = sh("adb shell uiautomator dump /sdcard/ui.xml", check=False)
+        xml = sh("adb shell cat /sdcard/ui.xml", check=False)
+        if "dumped to" in out and "<hierarchy" in xml:
+            return xml
+        time.sleep(0.8)
+    return ""
 
 
 def tap(x, y, settle=1.3):
@@ -138,6 +168,28 @@ def count_of(xml, needle):
     return sum(1 for v in labels(xml) if needle in v)
 
 
+def find_scroll(want, tries=8):
+    """Find a label that may be below the fold, instead of calling it absent because it is not on screen.
+
+    The language list taught this the hard way: "not on the visible part of a scrollable list" and "not
+    in the list" are two different facts, and a harness that reads the first as the second reports the
+    app missing something it has. This scrolls the page down and then back up, and only returns nothing
+    after the whole page has been passed.
+    """
+    xml = dump()
+    if hits(xml, want):
+        return xml, hits(xml, want)
+    for direction in (0.72, 0.30), (0.30, 0.72):
+        for _ in range(tries):
+            sh("adb shell input swipe %d %d %d %d 300" % (W // 2, int(H * direction[0]),
+                                                          W // 2, int(H * direction[1])))
+            time.sleep(0.8)
+            xml = dump()
+            if hits(xml, want):
+                return xml, hits(xml, want)
+    return xml, []
+
+
 def nav(name, outdir):
     """Tap a nav button by its own text, or by its place in the row if the text is not exposed."""
     xml = dump()
@@ -149,7 +201,9 @@ def nav(name, outdir):
     tabs = ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit", "Data",
             "Settings", "Sync", "Backup"]
     if name not in tabs:
-        fail("no nav button called %r and it has no known position" % name, outdir)
+        where = nearest_text(xml, (W // 2, int(H * 0.10)))
+        fail("no nav button called %r and it has no known position. What the nav area reads now: %r"
+             % (name, where), outdir)
     USED[name] = "geometry"
     tap(int(W * (tabs.index(name) + 0.5) / 10), int(H * 0.085))
     return dump()
@@ -176,9 +230,9 @@ def add_template(query, name, outdir):
                 break
         else:
             fail("the template %r is not in this package's library" % name, outdir)
-    buttons = hits(xml, "Use this template")
+    xml, buttons = find_scroll("Use this template")
     if not buttons:
-        fail("the %r card has no 'Use this template' button" % name, outdir)
+        fail("the %r card has no 'Use this template' button anywhere on the page" % name, outdir)
     # The card's own button is the first one below its title; without the title's y, the first.
     title_y = hits(xml, name)[0][1]
     below = [p for p in buttons if p[1] > title_y]
@@ -189,7 +243,10 @@ def add_template(query, name, outdir):
     # was asked for "Approval gate" - the tap landed on the neighbouring card - and the run only
     # found out three steps later, when a template that needs the server came back 'status: failed'.
     # The added workflow carries the template's own name, so the list says which one it got.
-    expect(xml, name, "the workflow list does not carry %r, so the tap added the wrong template" % name, outdir)
+    if not any(name in v for v in labels(xml)):
+        seen = [v for v in labels(xml) if len(v) > 3][:12]
+        fail("the workflow list does not carry %r after using it, so the tap added something else. What the "
+             "list does carry: %s" % (name, "; ".join(seen)), outdir)
     return xml
 
 
@@ -200,10 +257,9 @@ def run_first_workflow(outdir, what, expected, known):
     it. Reading that title back is the difference between running the workflow this harness asked
     for and running whichever card the tap happened to land in.
     """
-    xml = dump()
-    runs = hits(xml, "Run")
+    xml, runs = find_scroll("Run")
     if not runs:
-        fail("no Run button on the workflow list, so %s could not be started" % what, outdir)
+        fail("no Run button anywhere on the workflow list, so %s could not be started" % what, outdir)
     first_y = runs[0][1]
     above = [(n, hits(xml, n)[0][1]) for n in known if hits(xml, n) and hits(xml, n)[0][1] < first_y]
     if not above:
@@ -218,9 +274,9 @@ def run_first_workflow(outdir, what, expected, known):
 def take_decision(outdir):
     """Press Approve and continue, and read back that the queue is empty."""
     xml = nav("Approvals", outdir)
-    buttons = hits(xml, "Approve and continue")
+    xml, buttons = find_scroll("Approve and continue")
     if not buttons:
-        fail("no waiting decision to take, so nothing was approved", outdir)
+        fail("no waiting decision to take anywhere on the page, so nothing was approved", outdir)
     tap(*buttons[0], settle=2.6)
     xml = dump()
     expect(xml, "No pending approvals", "the decision was not taken: the queue still has an item", outdir)
@@ -233,6 +289,173 @@ def capture(outdir, name, sub=""):
     print("frame %-28s %7d bytes" % (os.path.relpath(path, outdir), size))
     return path
 
+
+def catalog_templates(apk):
+    """The template names this package carries, read out of its own assets/catalog.js.
+
+    A name written down in this file is not a fact about the package. On 2026-12-13 this harness failed
+    with "the workflow list does not carry 'Lead router (hot or cold)'" and could not say whether the
+    template had been renamed, removed, or never existed - three different findings in one sentence, and
+    none of them measured. The catalogue ships inside the APK, so the package is asked instead.
+    """
+    import json as _json
+    import tempfile
+    import zipfile
+    try:
+        with zipfile.ZipFile(apk) as z:
+            src = z.read("assets/catalog.js").decode("utf-8", "replace")
+    except Exception as e:
+        return None, "assets/catalog.js could not be read out of the APK: %s" % e
+    path = os.path.join(tempfile.mkdtemp(), "catalog.js")
+    with open(path, "w") as f:
+        f.write(src)
+    js = ("global.window = global; require(process.argv[1]);"
+          "var c = global.SXCATALOG || {};"
+          "console.log(JSON.stringify((c.templates || []).map(function (t) { return t.name; })));")
+    r = subprocess.run(["node", "-e", js, path], capture_output=True, text=True)
+    if r.returncode == 0:
+        try:
+            names = _json.loads(r.stdout.strip().splitlines()[-1])
+            if names:
+                return names, ""
+        except Exception:
+            pass
+    # node may be absent or the file may not be CommonJS-shaped; the catalogue is still the source.
+    names = [n.replace('\\"', '"') for n in re.findall(r'name\s*:\s*"((?:[^"\\]|\\.){1,80})"', src)]
+    if not names:
+        return None, "the catalogue was read but carried no template names"
+    return names, "read by pattern, not by running the file"
+
+
+def read_i18n(apk, code):
+    """The words this package uses in one language, read out of its own assets/i18n.js.
+
+    The Arabic pass navigated by English names and photographed whatever was left on the screen: nine
+    frames of one screen, because a tab called "Workflows" does not exist in an Arabic page. The
+    translations ship inside the APK, so the package is asked what it calls its own tabs.
+    """
+    import json as _json
+    import zipfile
+    try:
+        with zipfile.ZipFile(apk) as z:
+            src = z.read("assets/i18n.js").decode("utf-8", "replace")
+    except Exception as e:
+        return None, "assets/i18n.js could not be read out of the APK: %s" % e
+    i = src.find("DICT")
+    if i < 0:
+        return None, "assets/i18n.js carries no DICT"
+    j = src.find("{", i)
+    try:
+        d, _ = _json.JSONDecoder().raw_decode(src, j)
+    except Exception as e:
+        return None, "the DICT in assets/i18n.js could not be parsed: %s" % e
+    if code not in d:
+        return None, "the DICT carries no %r (it carries %d languages)" % (code, len(d))
+    return d[code], ""
+
+
+def pick_template(names, needle, outdir):
+    """The package's own name for the template this run means, or a failure that names the library."""
+    for n in names:
+        if needle.lower() in n.lower():
+            return n
+    fail("this package's template library carries nothing matching %r, so no template was added. "
+         "The library it does carry: %s" % (needle, ", ".join(sorted(names)[:14])), outdir)
+
+def set_language(current_label, wanted_labels, outdir, why, anchor=None, settings_label="Settings"):
+    """Pick a language in the app's own control on Settings, the way a person does.
+
+    The app reads localStorage 'sx-app-lang' at boot and offers the choice in Settings, so this taps the
+    select in the Language card - the lower of the two on the screen, because the header carries one too -
+    then picks the wanted entry from the list that opens. It reads the page back afterwards: a tap that
+    landed on the header picker and changed nothing must not be reported as a language change, and a
+    language list that never opened is the harness, not the app.
+    """
+    # The screen is reached by the word the app uses for it now. Switching language reloads the page, so
+    # the return trip starts from wherever the reload left the app, and it has to find Settings again
+    # before the control it remembers can be tapped - run 49144035522 tapped the remembered point on a
+    # screen that was no longer Settings and reported the language list as absent.
+    xml = nav(settings_label, outdir)
+    if not xml:
+        sys.stderr.write("COULD NOT MEASURE: the Settings screen could not be read - uiautomator could not "
+                         "dump the window - so the language control was never looked for. That is this "
+                         "harness, not the app.\n")
+        raise SystemExit(3)
+    if anchor:
+        # The same control, at the same place. Once the app is in another language the control carries
+        # another word, and matching on the word is what broke the return trip on run 49143375277:
+        # "no control on Settings carries 'العربية'" on a screen where that control was sitting in front
+        # of the camera. A control is identified by what it is, not by the word on it.
+        target = anchor
+    else:
+        opts = hits(xml, current_label)
+        if not opts:
+            where = nearest_text(xml, (W // 2, int(H * 0.55)))
+            fail("no control on Settings carries %r, so the language could not be changed. The control "
+                 "nearest where the language card sits reads %r" % (current_label, where), outdir)
+        target = sorted(opts, key=lambda p: -p[1])[0]
+    tap(*target, settle=1.5)
+    xml = dump()
+    found = None
+    for label in wanted_labels:
+        h = hits(xml, label)
+        if h:
+            found = h[0]
+            break
+    if not found:
+        # a native chooser can take a moment to paint after the select is tapped
+        time.sleep(2.0)
+        xml = dump()
+        for label in wanted_labels:
+            h = hits(xml, label)
+            if h:
+                found = h[0]
+                break
+    if not found:
+        # The list opens scrolled to the language the app is in, and it is ordered by language name, so an
+        # entry that sorts above the current one starts off the top of it - العربية sits above English.
+        # Measured on run 49142805972: the popup carried English, eesti, eo, espanol ... gujarati and no
+        # Arabic at all, which is the list scrolled to its selected entry, not a list without Arabic.
+        # So the list itself is scrolled, down first and then up, before the entry is called absent.
+        for direction in (0.40, 0.62), (0.62, 0.40):
+            for _ in range(10):
+                sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * direction[0]),
+                                                              W // 2, int(H * direction[1])))
+                time.sleep(0.7)
+                xml = dump()
+                for label in wanted_labels:
+                    h = hits(xml, label)
+                    if h:
+                        found = h[0]
+                        break
+                if found:
+                    break
+            if found:
+                break
+    if not found:
+        seen = ", ".join(sorted(set(labels(xml)))[:24]) if xml else "(the screen could not be read at all)"
+        try:
+            sh("adb exec-out screencap -p > %s/language-not-opened.png" % outdir, check=False)
+            with open(os.path.join(outdir, "language-not-opened.xml"), "w") as f:
+                f.write(xml)
+        except Exception:
+            pass
+        sys.stderr.write("COULD NOT MEASURE: after tapping the language control the list carried none of %s, "
+                         "so the language was never changed. What was on the screen instead: %s. The screen "
+                         "and the dump are kept as language-not-opened.png and language-not-opened.xml. "
+                         "That is this harness, not the app.\n" % (wanted_labels, seen))
+        raise SystemExit(3)
+    tap(*found, settle=3.0)
+    xml = dump()
+    arabic = sum(1 for v in labels(xml) if re.search(r"[\u0600-\u06FF]", v))
+    if why == "ar" and arabic < 3:
+        fail("the app was asked for Arabic through its own control and the screen came back with %d Arabic "
+             "label(s) on it, so the language did not change" % arabic, outdir)
+    if why == "en" and arabic > 3:
+        fail("the app was asked for English through its own control and %d Arabic label(s) are still on the "
+             "screen, so the language did not change back" % arabic, outdir)
+    print("language now %s (%d Arabic label(s) on the screen)" % (why, arabic))
+    return target
 
 def main():
     global W, H
@@ -273,13 +496,40 @@ def main():
         nav(name, at_rest)
         capture(at_rest, name)
 
+    # 1b. The same screens in Arabic, because Arabic is how he uses the app and a screen that only works
+    #     in English is the defect he has caught before. Switched through the app's own control, read back
+    #     from the page, then switched back so the driving below still matches its English labels.
+    at_rest_ar = os.path.join(outdir, "at-rest-ar")
+    os.makedirs(at_rest_ar, exist_ok=True)
+    arabic, why_ar = read_i18n(apk, "ar")
+    if not arabic:
+        sys.stderr.write("COULD NOT MEASURE: the Arabic labels this package uses could not be read (%s), so "
+                         "the Arabic screens were not photographed. That is this harness, not the app.\n"
+                         % why_ar)
+        raise SystemExit(3)
+    lang_anchor = set_language("English", ["العربية", "Arabic"], at_rest_ar, "ar")
+    for name in ["Workflows", "Templates", "Nodes", "Runs", "Approvals", "Dashboard", "Audit",
+                 "Data", "Settings"]:
+        nav(arabic.get(name, name), at_rest_ar)
+        capture(at_rest_ar, name)
+    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en", anchor=lang_anchor,
+                 settings_label=arabic.get("Settings", "Settings"))
+
     # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
     #    approval template is run, taken to a decision, and run again so that a decision is really
     #    waiting when the queue and the dashboard are photographed.
-    add_template("Lead router", "Lead router (hot or cold)", outdir)
-    add_template("Approval gate", "Approval gate", outdir)
-    known = ["Approval gate", "Lead router (hot or cold)"]
-    xml = run_first_workflow(outdir, "the approval workflow", "Approval gate", known)
+    # The library's own names, out of the package, rather than names written down in this file.
+    names, how = catalog_templates(apk)
+    if not names:
+        sys.stderr.write("COULD NOT MEASURE: %s. No template was added and the driving below did not run.\n" % how)
+        raise SystemExit(3)
+    print("the package carries %d template(s)%s" % (len(names), (" (%s)" % how) if how else ""))
+    lead = pick_template(names, "Lead router", outdir)
+    gate = pick_template(names, "Approval gate", outdir)
+    add_template("Lead router", lead, outdir)
+    add_template("Approval gate", gate, outdir)
+    known = [gate, lead]
+    xml = run_first_workflow(outdir, "the approval workflow", gate, known)
     expect(xml, "status: waiting_approval", "the approval workflow did not stop at its approval", outdir)
     take_decision(outdir)
     xml = nav("Runs", outdir)
@@ -287,7 +537,7 @@ def main():
         fail("the approved run did not finish: expected one finished run, saw %d" % count_of(xml, "status: success"), outdir)
 
     xml = nav("Workflows", outdir)
-    xml = run_first_workflow(outdir, "the second approval run", "Approval gate", known)
+    xml = run_first_workflow(outdir, "the second approval run", gate, known)
     expect(xml, "status: waiting_approval", "the second approval run did not stop at its approval", outdir)
 
     # 3. The app in use, with that second decision still waiting.
@@ -328,9 +578,10 @@ def main():
     #    above are dark; these are the light ones. The theme is set from Settings, which is the
     #    control that exists in this package.
     xml = nav("Settings", outdir)
-    light = hits(xml, "Light")
+    xml, light = find_scroll("Light")
     if not light:
-        fail("the Settings screen has no Light button, so the light frames were not taken", outdir)
+        fail("the Settings screen has no Light button anywhere on the page, so the light frames were "
+             "not taken", outdir)
     tap(*light[0], settle=1.6)
     nav("Dashboard", outdir)
     capture(outdir, "Dashboard-light")

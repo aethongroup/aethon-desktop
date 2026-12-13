@@ -25,6 +25,7 @@
  *
  * Exit: 0 every tree agrees, 1 a tree disagrees, 3 nothing was measured.
  */
+import { pathToFileURL } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -206,10 +207,21 @@ function selfTest() {
   }
 }
 
-const args = process.argv.slice(2);
+/* Only run as a command when this file IS the command.
+ *
+ * restamp-stale-trees.mjs imports TREES and checkTree from here, and without this guard the import ran
+ * the whole CLI: it exited 3 with "no --tree given" before the importer had done anything. A module that
+ * cannot be imported without acting is a module that cannot be reused, and the tell is an exit code from
+ * a file nobody executed.
+ */
+const asCommand = import.meta.url === pathToFileURL(process.argv[1] || '').href;
+const args = asCommand ? process.argv.slice(2) : [];
 const opt = (k) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; };
 
-if (args.includes('--selftest')) process.exit(selfTest());
+if (asCommand && args.includes('--selftest')) process.exit(selfTest());
+if (!asCommand) {
+  // imported: expose the descriptors and the reader, run nothing
+} else {
 
 const want = opt('tree');
 if (!want) { console.log('COULD-NOT-RUN: no --tree given (or --tree all), so no web tree was measured'); process.exit(3); }
@@ -227,3 +239,4 @@ for (const t of trees) {
 if (failed) { console.log(`FAIL: ${failed} web tree(s) carry a stamp that is not the tree. The build that writes all the carriers is named by each product's own build script; for CORTEX it is \`npm ci && npm run build\` in cortex/site-src.`); process.exit(1); }
 if (couldNot) { console.log(`COULD-NOT-RUN: ${couldNot} web tree(s) could not be measured, which is not the same as agreeing`); process.exit(3); }
 process.exit(0);
+}

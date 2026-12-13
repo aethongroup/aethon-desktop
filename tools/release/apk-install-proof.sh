@@ -110,6 +110,22 @@ proof() {
     # and dead with nothing in the main log at all - which is the native kill, the low-memory kill, or a
     # global handler that swallowed the throw. The last one is only visible in the crash buffer and in the
     # exit record, so those are collected here rather than guessed at from silence.
+    # Whether a window for the app exists at all, and whether it is drawn. The focus line alone cannot tell
+    # "the app never drew a window" from "the app drew one and something is sitting over it", and on
+    # 2026-12-13 that difference was the difference between shipping a build and not. Run 49130515532: 39 of
+    # 40 attempts had the process alive and topResumedActivity naming app.sentrix, with the launcher holding
+    # focus - a shape the log could not explain, so it explained nothing.
+    echo "  the app's own window record:"
+    $ADB shell dumpsys window windows 2>/dev/null | tr -d '\r' \
+      | grep -A 8 "Window{.*$pkg" | grep -E "Window\{|isVisible|mHasSurface|mDrawState|mViewVisibility" \
+      | head -10 | sed 's/^/    win| /'
+    if [ -n "$pid" ]; then
+      # The app's own lines, by pid, rather than the system's chatter about starting other processes. The
+      # filter above keeps ActivityManager lines because they carry the crash; on a busy first-boot image
+      # they also crowd out every line the app wrote about itself, which is the part that says what it drew.
+      echo "  the app's own lines in logcat (pid $pid), last 20:"
+      $ADB logcat -d --pid="$pid" 2>/dev/null | tail -20 | sed 's/^/    app| /'
+    fi
     if [ -z "$pid" ] && ! echo "$alog" | grep -qiE 'FATAL EXCEPTION|AndroidRuntime'; then
       echo "  the process is gone and the main log carries no Java crash, so the crash buffer and the exit record:"
       $ADB logcat -b crash -d -v brief 2>/dev/null | tail -20 | sed 's/^/    crash| /'

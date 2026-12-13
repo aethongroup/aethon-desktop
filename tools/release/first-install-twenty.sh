@@ -15,7 +15,8 @@ APK_STORE=${APK_STORE:-}
 APK_FULL=${APK_FULL:-}
 ATTEMPTS=${ATTEMPTS:-20}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-PROOF="$HERE/apk-install-proof.sh"
+PROOF=${PROOF:-"$HERE/apk-install-proof.sh"}
+MANIFEST=${MANIFEST:-python3 "$HERE/apk-manifest.py"}
 
 cannot(){ echo "CANNOT MEASURE: $*"; exit 3; }
 
@@ -38,6 +39,50 @@ self_test() {
   run "no APK_FULL"                   3 APK_STORE="$dir/a.apk" ATTEMPTS=1
   run "ATTEMPTS is not a number"      3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=lots
   run "an APK path that is not there" 3 APK_STORE="$dir/missing.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1
+  run "no proof script beside this one" 3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 \
+      PROOF="$dir/missing-proof"
+  # A manifest that runs and names nothing is the case where the package name cannot be read: it must say
+  # so and stop, rather than measure an install of the empty string.
+  printf '#!/bin/bash\nexit 0\n' > "$dir/quiet-manifest"; chmod +x "$dir/quiet-manifest"
+  run "a manifest that names no package" 3 APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS=1 \
+      MANIFEST="$dir/quiet-manifest"
+  # No adb at all: the first thing this script needs, and the one that must not turn into a failure of the
+  # package. Run with an empty PATH and the shell by its own absolute path.
+  local rc=0
+  env PATH="/nonexistent" "$BASH" "$0" >"$dir/out" 2>&1 || rc=$?
+  if [ "$rc" = 3 ]; then echo "PASS self-test: no adb on the machine exits 3"
+  else echo "SELF-TEST FAIL: no adb on the machine exited $rc, wanted 3; said: $(head -1 "$dir/out")"; bad=1; fi
+
+  # The counting rule. A stub proof and a stub manifest, because the question is what the script decides
+  # from an exit code and a log line, not what a device does. The stub kills the first STUB_KILLS attempts
+  # and passes the rest, so the same rule is driven at one unmeasured attempt in twenty and above it.
+  printf '#!/bin/bash\necho "package app.sentrix"\n' > "$dir/manifest"; chmod +x "$dir/manifest"
+  cat > "$dir/proof" <<'STUB'
+#!/bin/bash
+n=$(cat "$STUB_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_COUNT"
+if [ "$n" -le "${STUB_KILLS:-1}" ]; then
+  case "${STUB_MODE:-pass}" in
+    attributed)   echo "  the dependency that died: Process com.google.android.gms.ui (pid 4594) has died"
+                  echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED)"; exit 3 ;;
+    unattributed) echo "CANNOT MEASURE: app.sentrix was killed from outside (reason=12 DEPENDENCY DIED after <not in this window> died)"; exit 3 ;;
+    fail)         echo "FAIL: app.sentrix started but is not the window on screen"; exit 1 ;;
+  esac
+fi
+echo "PASS: app.sentrix installed, started, and is the foreground window on this device"
+exit 0
+STUB
+  chmod +x "$dir/proof"
+  rule() { # <label> <want> <mode> <kills> <attempts>
+    local label=$1 want=$2 mode=$3 kills=$4 att=$5
+    STUB_COUNT="$dir/count-$label" run "$label" "$want" \
+      STUB_MODE="$mode" STUB_KILLS="$kills" STUB_COUNT="$dir/count-$label" \
+      MANIFEST="$dir/manifest" PROOF="$dir/proof" \
+      APK_STORE="$dir/a.apk" APK_FULL="$dir/b.apk" ATTEMPTS="$att"
+  }
+  rule "one unmeasured in twenty, attributed"        0 attributed   1 10
+  rule "one unmeasured in twenty, naming nothing"    1 unattributed 1 10
+  rule "two unmeasured in twenty, both attributed"   3 attributed   2 10
+  rule "a measured failure beside an attributed kill" 1 fail         1 10
   rm -rf "$dir"
   return "$bad"
 }
@@ -57,9 +102,10 @@ sleep 5
 
 failed=0
 unmeasured=0
+KILLS=()
 for apk in "$APK_STORE" "$APK_FULL"; do
   [ -f "$apk" ] || cannot "no APK at $apk"
-  pkg=$(python3 "$HERE/apk-manifest.py" "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
+  pkg=$($MANIFEST "$apk" 2>/dev/null | awk '$1=="package"{print $2}')
   [ -n "$pkg" ] || cannot "could not read the package name out of $apk"
   echo "=== $(basename "$apk"): $ATTEMPTS true first installs of $pkg"
   for n in $(seq 1 "$ATTEMPTS"); do
@@ -72,7 +118,23 @@ for apk in "$APK_STORE" "$APK_FULL"; do
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
       # (see apk-install-proof.sh's exit-record branch) exits 3, and counting it as a failure is how forty
       # device kills read as a broken app on 2026-12-13. Counted apart, and reported apart, below.
-      if [ "$rc" = 3 ]; then unmeasured=$((unmeasured + 1)); else failed=$((failed + 1)); fi
+      if [ "$rc" = 3 ]; then
+        # An unmeasured attempt is a licence to publish only when the proof named the process OUTSIDE our app
+        # that killed it. The line is quoted, not summarised: "the device flaked" is a claim, "Process
+        # com.google.android.gms.ui (pid 4594) has died" is evidence, and only the second one lets a build
+        # out. An exit 3 that names nothing, or that names our own package, is counted as a failure - the
+        # attribution is read from the log, never inferred from the exit code.
+        dep=$(printf '%s\n' "$out" | sed -n 's/.*the dependency that died: //p' | tail -1)
+        if [ -n "$dep" ] && [ "$dep" != "<not in this window>" ] && ! printf '%s' "$dep" | grep -q "$pkg"; then
+          unmeasured=$((unmeasured + 1))
+          KILLS+=("attempt $n ($(basename "$apk")): $dep")
+        else
+          failed=$((failed + 1))
+          echo "  attempt $n: could not be measured AND the log names no process outside $pkg that killed it, so it counts as a failure"
+        fi
+      else
+        failed=$((failed + 1))
+      fi
       echo "  attempt $n: $([ "$rc" = 3 ] && echo "COULD NOT MEASURE" || echo FAIL) (exit $rc)"
       # The whole attempt, not its last two lines: the lines that decide which side is wrong -
       # "launchable activity:", "foreground:", "Status: ok" - are exactly the ones a tail cuts.
@@ -82,12 +144,30 @@ for apk in "$APK_STORE" "$APK_FULL"; do
   done
 done
 
+TOTAL=$((ATTEMPTS * 2))
+MEASURED=$((TOTAL - unmeasured))
+
+# The rule, and it is this narrow on purpose:
+#   a publish proceeds when every attempt that was measured passed, and every attempt that was not measured
+#   is individually attributed to a process outside this app being killed, quoted from the proof's own log;
+#   and it refuses when those attempts are more than one in twenty.
+# The ceiling is what stops the rule becoming "we always ship anyway": one attempt in forty killed by a
+# Google process is Android being Android, and eight in forty is a sick emulator whose run is a CANNOT
+# MEASURE for the whole build rather than a pass with a footnote. A measured failure is never covered by
+# this, and an attribution is never inferred - an unmeasured attempt whose log names nothing counts as a
+# failure, above.
+echo "first installs: $MEASURED of $TOTAL measured and passed, $unmeasured unmeasured, $failed failed"
+for k in ${KILLS[@]+"${KILLS[@]}"}; do echo "  unmeasured, attributed: $k"; done
+
 if [ "$failed" -gt 0 ]; then
-  echo "FAIL: $failed first install(s) out of $((ATTEMPTS * 2)) did not install, start or stay in front"
-  [ "$unmeasured" -gt 0 ] && echo "      and $unmeasured more could not be measured (the device, not the app)"
+  echo "FAIL: $failed first install(s) out of $TOTAL did not install, start or stay in front"
   exit 1
 fi
 if [ "$unmeasured" -gt 0 ]; then
-  cannot "$unmeasured of $((ATTEMPTS * 2)) first installs could not be measured - the device killed the app from outside. Nothing about the app was measured, so this is not a pass and not a red."
+  if [ "$((unmeasured * 20))" -gt "$TOTAL" ]; then
+    cannot "$unmeasured of $TOTAL first installs could not be measured, which is more than one in twenty - a device in that state is not healthy enough for this to be a pass with a footnote"
+  fi
+  echo "PASS: $MEASURED of $TOTAL first installs measured and passed; the $unmeasured unmeasured one(s) were each killed by a process outside the app, named above, and that is within one in twenty"
+  exit 0
 fi
-echo "PASS: $((ATTEMPTS * 2)) true first installs, every one installed, opened and was the window on screen"
+echo "PASS: $TOTAL true first installs, every one installed, opened and was the window on screen"
