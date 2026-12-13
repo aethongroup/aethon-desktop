@@ -9,6 +9,14 @@
  *
  *   node tools/release/press-outranked.mjs [--roots a,b] [--json] [--self-test]
  *
+ * What this lint does NOT prove: that a pressed state renders correctly where it is not outranked. That needs a
+ * pointer held down in a real browser with the computed box-shadow and transform read while :active is true, in
+ * both schemes - and at the device pixel ratio the program actually ships to. The proof taken on EON on
+ * 2026-12-13 was at DPR 1 (390 CSS px and desktop), because the browser tool's mobile preset sets the viewport
+ * without changing devicePixelRatio. A 390-wide viewport at DPR 1 is a narrow desktop window, not a phone: a
+ * density proof needs --force-device-scale-factor on a local Chrome or a device farm, and "proved at 390" must
+ * not be read as "proved on a phone".
+ *
  * For every rule carrying :active it finds the rules carrying :hover that target the same element (the selector
  * with the state pseudo-classes and the disabled/aria-disabled guards removed is the same string), compares
  * specificity, and reports the ones where hover wins outright or ties and comes later in the file. Exit 1 when
