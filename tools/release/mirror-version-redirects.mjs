@@ -68,6 +68,13 @@ const COVERED = /^\/latest\//;
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
    at the release asset, which is the same place the Worker's /dl points. */
+/* THE RULE BUDGET, measured on this project on 2026-12-13: 120 rules apply in full, 125 cut at 100, so the
+   boundary is between 121 and 125. A _redirects over the boundary is not rejected - it is applied up to
+   the hundredth entry and the rest is dropped in silence, which is how /versions, /build and every legacy
+   alias answered the HTML 404 while the deploy reported success. So the count is a gate here, in the one
+   file that writes the table that actually ships. */
+export const MAX_RULES = 120;
+
 export function applyRedirects(current) {
   const lines = current.split('\n');
   const kept = lines.filter((l) => !COVERED.test(l) && !DROPPED.test(l) && l !== MARK);
@@ -117,6 +124,12 @@ if (!existsSync(file)) {
 }
 
 const { body, stale } = applyRedirects(readFileSync(file, 'utf8'));
+const ruleCount = body.split('\n').filter((l) => l.trim() && !l.startsWith('#')).length;
+if (ruleCount > MAX_RULES) {
+  console.error(`FAIL: this table would carry ${ruleCount} rules and this host applies at most ${MAX_RULES}. Everything past the boundary is dropped in silence, which is how /versions, /build and every legacy alias answered the HTML 404 on 2026-12-13 while the deploy reported success. Cut a family - tools/release/legacy-aliases.txt holds the ones already cut - or move the route somewhere a rule is not needed.`);
+  process.exit(1);
+}
+console.log(`redirect rules: ${ruleCount} of a ${MAX_RULES}-rule budget`);
 writeFileSync(file, body);
 
 /* Read back what was written. A rule that silently failed to land is the failure this whole file

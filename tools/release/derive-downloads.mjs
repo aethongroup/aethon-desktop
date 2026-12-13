@@ -93,6 +93,27 @@ const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : 
 // missing family is a 404, because nothing runs behind the edge there; on the Worker host the same
 // missing family falls through to the Worker's own resolution and still answers.
 const EDGE_FROM_WORKER = process.argv.includes('--edge-from-worker');
+
+/* The families that are NOT written any more, and why. This host applies at most about 120 rules to a
+   _redirects and silently drops the rest, so the table is a budget, not a list: on 2026-12-13 it held
+   232 and everything from rule 100 down - /versions, /build, and every legacy alias - answered the
+   HTML 404 while the deploy reported success. The exact text of both families is in
+   tools/release/legacy-aliases.txt, so putting one back is a copy, not a reconstruction.
+
+     the legacy 301 aliases   /<product>/<os> and /<sentrix>/<os> -> /latest/<product>/<os>. 103 rules,
+                              and nothing in the record (50 messages, 47 distinct paths) ever named one.
+     the bare /dl rollups     /dl/<product> -> the site root. 17 rules, same finding.
+
+   A per-product /latest rule is not written either: the mirror script's /latest/* splat answers the whole
+   family, and a per-product line would beat it on this host. */
+const EMIT_LEGACY_ALIASES = false;
+const EMIT_ROLLUPS = false;
+const EMIT_PER_PRODUCT_LATEST = true;
+
+/* The rule budget is enforced where the deployed table is written - tools/release/mirror-version-redirects.mjs
+   drops the per-product /latest lines and adds the splat, so that file is the one that knows the final
+   count. The number and the reason live there. */
+
 const WRITES_SERVED_TREE = Boolean(ASSETS_OUT) || EDGE_FROM_WORKER;
 
 // Import the router's own data and functions. worker.js is an ES module that ends in an export
@@ -3243,7 +3264,7 @@ for (const product of Object.keys(PRODUCTS)) {
     lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
-    if (lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
+    if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
     /* A redirect, not a 200 rewrite. Pages counts a rewrite against its dynamic-rule allowance, and on
        2026-12-13 this file carried 233 of them: the deployment applied the table only up to about the
        hundredth, so /versions, /build, /eon/windows and /ident/android answered the HTML 404 while the
@@ -3256,8 +3277,10 @@ for (const product of Object.keys(PRODUCTS)) {
      Until 2026-12-13 it landed on the feed document, which is not a download and does not ask anything. */
   {
     const builds = PLATFORMS.map((os) => resolved[product][os]).filter((r) => r && r.ok);
-    if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${product} ${builds[0].url} 302`);
-    else lines.push(`/dl/${product} / 302`);
+    if (EMIT_ROLLUPS) {
+      if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${product} ${builds[0].url} 302`);
+      else lines.push(`/dl/${product} / 302`);
+    }
   }
   /* A product with no build still answers its platform routes, so each one needs the rule that maps
      the extensionless path onto the JSON body written above. Without this line the files exist and
@@ -3289,12 +3312,14 @@ for (const [alias, target] of RENAMED) {
     if (!r || !r.ok) continue;
     lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
-    if (lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
+    if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
   }
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
-    if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${alias} ${builds[0].url} 302`);
-    else lines.push(`/dl/${alias} / 302`);
+    if (EMIT_ROLLUPS) {
+      if (builds.length === 1 && boundTarget(builds[0].url)) lines.push(`/dl/${alias} ${builds[0].url} 302`);
+      else lines.push(`/dl/${alias} / 302`);
+    }
   }
 }
 
@@ -3307,7 +3332,7 @@ for (const product of allKeys()) {
     if (!r || !r.ok) continue;
     lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
     const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
-    if (lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
+    if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
   }
 }
 
@@ -3318,9 +3343,10 @@ for (const product of allKeys()) {
   for (const [shapeOs, os] of Object.entries(Object.assign({}, PLATFORMS.reduce((a, p) => (a[p] = p, a), {}), PLATFORM_ALIASES))) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
-    for (const shape of LEGACY_SHAPES) lines.push(`${shape(product, shapeOs)} /latest/${target}/${os} 301`);
+    if (EMIT_LEGACY_ALIASES) for (const shape of LEGACY_SHAPES) lines.push(`${shape(product, shapeOs)} /latest/${target}/${os} 301`);
   }
 }
+
 /* THE SHAPE OF THE DOWNLOAD SITE, decided 2026-12-13 after a day in which four files each described a
    different one and the published table disagreed with the tree it came from. Read this before changing
    any of them; the generator, tools/release/mirror-version-redirects.mjs, downloads-page.yml and
@@ -3751,6 +3777,10 @@ const doorLine = (line) => line;
 lines.push('/versions/ /versions.json 302');
 lines.push('/dl/versions /versions.json 302');
 lines.push('/dl/versions.json /versions.json 302');
+/* /latest is one splat, written here so the tree is complete on its own: the mirror script replaces it
+   with the same line, and the guard below refuses a tree that resolves rows and carries no /latest rule
+   at all. A per-product /latest line would beat it on this host, which is why none is written. */
+lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
 lines.push('/sha256/:product https://aethon-dl.aethongroup.workers.dev/sha256/:product 302');
 lines.push('/gh/* https://aethon-dl.aethongroup.workers.dev/gh/:splat 302');
@@ -3926,6 +3956,10 @@ for (const [alias, target] of RENAMED) {
     }
   }
 }
+/* The legacy routes are not written since 2026-12-13: they were 103 of a 232-rule table that this host
+   cuts at a hundred, and nothing in the record had ever named one. This check used to demand a rule for
+   every one of them, which is the shape of a guard that outlives its premise - it now checks the opposite
+   way round: when the family is switched on, every route must have its rule; when it is off, none may. */
 for (const product of allKeys()) {
   const target = canonical(product);
   if (!resolved[target]) continue;
@@ -3935,8 +3969,13 @@ for (const product of allKeys()) {
     if (!r || !r.ok) continue;
     for (const shape of LEGACY_SHAPES) {
       const rule = `${shape(product, shapeOs)} /latest/${target}/${os} 301`;
-      if (!lines.includes(rule)) {
+      const present = lines.includes(rule);
+      if (EMIT_LEGACY_ALIASES && !present) {
         console.error(`FAIL: the legacy route ${shape(product, shapeOs)} is missing its rule`);
+        process.exit(1);
+      }
+      if (!EMIT_LEGACY_ALIASES && present) {
+        console.error(`FAIL: the legacy route ${shape(product, shapeOs)} is written while the family is switched off, so the budget this table is measured against is not the one that ships`);
         process.exit(1);
       }
     }
