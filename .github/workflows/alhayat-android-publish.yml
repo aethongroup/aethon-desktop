@@ -382,7 +382,9 @@ jobs:
           # The Worker host is one fact in one place (repository variable DL_WORKER_HOST), and an unset
           # variable is an empty string - which would build a URL that fails like a network problem
           # rather than a configuration one. So it refuses here, naming the variable.
-          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the pointer's allowed host is unknown}"
+          # No apostrophe in this message: bash does not quote the word of ${VAR:?word}, so one there
+          # opens a string that never closes. Measured on run 49057532250.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the host the pointer may name is unknown}"
           # The app's own allowlist, kept beside the app's rule.
           case "$APK_URL" in
             "$DL_WORKER_HOST/gh/"*|https://github.com/*/releases/download/*) ;;

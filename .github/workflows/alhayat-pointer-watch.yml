@@ -43,8 +43,11 @@ jobs:
           # One fact in one place. The lane is read from the Worker host directly rather than through
           # the Pages shim, so this workflow names the same host every other one does - and refuses
           # when the variable is empty, because an empty host reads as a network failure, not a
-          # configuration one.
-          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the lane's address is unknown and nothing was compared}"
+          # configuration one. The message carries no apostrophe on purpose: bash does not quote the
+          # word of ${VAR:?word}, so one apostrophe there opens a string that never closes - measured
+          # on run 49057532250, which died with "unexpected EOF while looking for matching" before
+          # comparing anything.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the address of the lane is unknown and nothing was compared}"
 
       - name: The pointer an installed build reads, against the build the lane published
         id: check
