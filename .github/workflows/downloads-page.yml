@@ -1435,6 +1435,15 @@ jobs:
     if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # THE LOOK FREEZE IS NOT HELD BY A CHECK. It is held by the pin table lagging the releases: the pins
+    # disagree with the cards, check-versions refuses, and nothing deploys. A deploy that carries pin
+    # numbers and nothing else is wanted - the page has to tell the truth about what it links to - but a
+    # deploy that carries a changed stylesheet or changed markup is not, and this job cannot yet tell the
+    # two apart. The guard that should hold it is a look digest: hash every file the site serves except
+    # the named data files (versions.json and the feeds), compare that digest against the one the live
+    # site currently serves, deploy when they match, and refuse and name the differing files when they do
+    # not, so a person decides. Until that exists, the freeze stands on luck, and this comment is the
+    # honest description of it.
     # This job deploys the datumhq Pages project, and so does datumhq-deploy.yml. Until 11 Dec they had
     # different groups - a per-run one here, deploy-datumhq there - so two deploys of the same project could
     # interleave: a header fix went live and was reverted minutes later by this job deploying its own
