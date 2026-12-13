@@ -166,7 +166,16 @@ if [ "$INSTALLED" = yes ]; then
     fi
     # The title the app actually sets is the product name - main.js: title: PRODUCT - not "FERRY by DATUM",
     # which is what this searched for and could never have matched.
-    WINID=$(xdotool search --name '^FERRY$' 2>/dev/null | head -1)
+    # Every window the app owns with that title, and the biggest one: Electron keeps small helper windows,
+    # and the first match was a 10x10 one, so the frame came out 10x10 and flat - a capture of the right app
+    # and the wrong window. The real window is the largest by area.
+    WINID=""
+    BEST=0
+    for wid in $(xdotool search --name '^FERRY$' 2>/dev/null); do
+      eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
+      area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
+      if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
+    done
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
