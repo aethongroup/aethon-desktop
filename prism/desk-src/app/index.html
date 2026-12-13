@@ -4265,10 +4265,13 @@ $("fileIn").addEventListener("change",e=>{importFiles([...e.target.files]);e.tar
 "use strict";
 /* ---------- Sample clip generator ---------- */
 /* The sample used to be recorded: four seconds of canvas animation through MediaRecorder, so a new
-   project sat empty until the recording finished and the clip existed only after it. It is drawn once
-   instead - the same gradient, the same three glows, the same wordmark - and imported as a still. The
-   clip carries motion "float", so it moves when it plays, and nothing is recorded, so it exists on the
-   next frame rather than four seconds later. */
+   project sat empty until the recording finished and the clip existed only after it. Then it became a
+   drawn still - the same gradient, the same three glows, the same wordmark - which exists on the next
+   frame, but which also meant a new project's preview showed a card that moved by 1.5% of its height for
+   four seconds: honest playback of an asset with no motion in it, and it reads as a frozen editor. The
+   sample is now media/prism-sample.mp4, four seconds of the app's own launch mark turning over the same
+   card, built by tools/release/prism-sample-clip.py from prism-intro.mp4. The still is still here and is
+   still used when the clip cannot be fetched, so a first run with no network keeps working. */
 function sampleCard(){
   const cv=document.createElement("canvas");cv.width=960;cv.height=540;const x=cv.getContext("2d");
   const g=x.createLinearGradient(0,0,960,540);
@@ -4287,9 +4290,20 @@ function sampleCard(){
 }
 async function addSampleClip(){
   try{
-    const blob=await new Promise(r=>sampleCard().toBlob(r,"image/png"));
-    if(!blob)throw new Error("no image");
-    await importFiles([new File([blob],"PRISM Sample.png",{type:"image/png"})]);
+    let file=null;
+    /* The clip first, the drawn still second. A fetch that fails, answers empty or answers something that
+       is not a video leaves the still in charge, so the button does the same thing on a first run with no
+       network as it does online. */
+    try{
+      const res=await fetch("media/prism-sample.mp4",{cache:"force-cache"});
+      if(res.ok){const b=await res.blob();if(b&&b.size>1024&&/^video\//.test(b.type||"video/mp4"))file=new File([b],"PRISM Sample.mp4",{type:"video/mp4"});}
+    }catch(_){}
+    if(!file){
+      const blob=await new Promise(r=>sampleCard().toBlob(r,"image/png"));
+      if(!blob)throw new Error("no image");
+      file=new File([blob],"PRISM Sample.png",{type:"image/png"});
+    }
+    await importFiles([file]);
     const sid=Object.keys(S.media).pop();if(!sid)return;
     /* The seeded sample's label is a display name, not the file's name: a person who never named this
        project should not see "PRISM Sample" in a Hebrew or Arabic rail. The file keeps its own name; the
