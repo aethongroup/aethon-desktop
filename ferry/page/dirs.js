@@ -260,7 +260,9 @@
     wrap.appendChild(qrCard);
 
     var listCard = el('div', 'dr-card');
-    listCard.appendChild(el('div', 'dr-cardhead', T('chooseFilesTitle')));
+    // the card is what this device already offers; the button is how you add to it. Two different
+    // things, so two different names - "Choose files" was on both.
+    listCard.appendChild(el('div', 'dr-cardhead', T('offeredTitle')));
     var box = el('div', 'st-list');
     box.appendChild(el('div', 'st-empty', T('shareEmpty')));
     listCard.appendChild(box);

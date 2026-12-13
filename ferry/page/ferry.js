@@ -51,6 +51,7 @@
     stopServing: 'Stop',
     scanCode: 'Scan this code',
     chooseFilesTitle: 'Choose files',
+    offeredTitle: 'Offered by this device',
     selectAll: 'Select all',
     trayTitle: 'Move files without a cable',
     traySub: 'This phone is the server. The other device opens the address and takes what you offer.',
