@@ -3,6 +3,10 @@ name: CORTEX desktop 5.84.0 DATUM release (Windows)
 # main with a `with:` block orphaned onto a `run:` step, which made them unparseable, and GitHub
 # created a failed run named after each of them on every push to main. History keeps them; the
 # Actions list no longer lies about them. This file is the current desktop release path.
+# BEFORE DISPATCHING: look at this workflow's runs and do not dispatch while one is queued or running.
+# The concurrency group below is per run, so nothing here stops two dispatches becoming two releases of one
+# version number. Measured 2026-12-13: two lanes dispatched 5.87.2 sixty seconds apart and only a lucky queue
+# position made the second cancellable. Rule and reasoning: tools/release/gate-lessons.md.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and

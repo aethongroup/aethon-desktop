@@ -1455,3 +1455,18 @@ That is a missing rule rather than three mistakes, so the rule got an audit rath
 measured after the CORTEX fix. The general form is worth more than the specific one: the first step of a
 job should establish the state the job depends on, and no later step may reset state an earlier one
 produced. A checkout is the only step in this repository that quietly does the second.
+## Two dispatches of one release is two releases of one version, and nothing stops it
+
+Measured 2026-12-13: CORTEX desktop 5.87.2 was dispatched twice within sixty seconds, by two lanes that
+had both just found the same publish bug. The first run was still queued when the second arrived, so
+cancelling the second cost nothing - and that was luck, not a guard. A queued dispatch is invisible to
+everyone except whoever happens to look, and the concurrency group here is per run
+(`release-${{ github.workflow }}-${{ github.run_id }}`) on purpose, so nothing cancels or supersedes.
+
+The rule for anyone about to dispatch a desktop or app release: read the workflow's runs first and do not
+dispatch while one is queued or running. Two runs of one version do not produce a faster release; they
+produce two releases of one version number and a feed that cannot say which one is real, which is the
+identical-version-different-build fault the fleet check reports.
+
+The enforcement belongs in the release path - a group keyed on the version rather than the run - and it is
+not here yet. Until it is, the check is a person looking at the runs list.
