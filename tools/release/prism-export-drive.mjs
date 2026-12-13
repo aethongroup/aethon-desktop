@@ -195,21 +195,26 @@ if (got) {
 }
 /* What the page looked like when four minutes produced no file: the dialog's own text, whether the seam is
    there at all, and how many blob: anchors the document carries. A failure that names none of these leaves
-   the next reader to guess which of three different problems it was. */
-{
-  const diag = await evaluate(`(() => {
-    const d = document.getElementById('xmodal');
-    return JSON.stringify({
-      dialog: d ? (d.innerText || '').replace(/\n/g, ' | ').slice(0, 240) : '(no dialog element)',
-      seam: !!(window.__prismExport && window.__prismExport.blob),
-      seamSize: (window.__prismExport && window.__prismExport.blob && window.__prismExport.blob.size) || 0,
-      blobAnchors: document.querySelectorAll('a[href^="blob:"]').length,
-      hook: !!window.__prismBlobHook,
-      biggest: (window.__prismBlob && window.__prismBlob.size) || 0,
-    });
-  })()`);
-  finish(3, 'CANNOT MEASURE: no file could be read out of the page in four minutes. ' + diag);
-}
+   the next reader to guess which of three different problems it was. The expression is built by joining
+   strings rather than nesting template literals: the first version of this returned undefined, which is the
+   same "measured nothing, said nothing" the rest of this file exists to avoid. */
+const diagExpr = [
+  "(function(){",
+  "  var d = document.getElementById('xmodal');",
+  "  var e = window.__prismExport;",
+  "  return JSON.stringify({",
+  "    dialog: d ? (d.innerText || '').split('\\n').join(' | ').slice(0, 240) : '(no dialog element)',",
+  "    seam: !!(e && e.blob),",
+  "    seamSize: (e && e.blob && e.blob.size) || 0,",
+  "    blobAnchors: document.querySelectorAll('a[href^=\"blob:\"]').length,",
+  "    hook: !!window.__prismBlobHook,",
+  "    biggest: (window.__prismBlob && window.__prismBlob.size) || 0,",
+  "    url: location.href",
+  "  });",
+  "})()",
+].join('\n');
+const diag = await evaluate(diagExpr);
+
 
 /* Fallback: the browser's own download. The render is real work in the page, so the file is waited for rather
    than assumed: a fixed sleep would pass on a slow runner by reading a file that does not exist yet, and fail
@@ -239,7 +244,7 @@ if (!found) {
      before any page script, the blob:/data: anchor in the document, and the browser's own download
      directory - so the capture is the open problem, not the export. */
   if (/export ready|\b100%/.test(state)) {
-    finish(3, 'CANNOT MEASURE: PRISM rendered the file (the dialog says: ' + state.slice(0, 300) + ') and this driver could not take it out of the page. Tried: a Blob-constructor hook installed before the page scripts, an anchor with a blob: or data: href, and the browser download directory. The export is not in question; the capture is.');
+    finish(3, 'CANNOT MEASURE: PRISM rendered the file (the dialog says: ' + state.slice(0, 200) + ') and this driver could not take it out of the page. Tried: the seam, a Blob-constructor hook installed before the page scripts, an anchor with a blob: href, and the browser download directory. What the page looked like: ' + diag);
   }
   finish(1, 'FAIL: the app was driven through add-sample-clip, Export, ' + FORMAT + ' and Export again, and the export never finished in ' + Math.round(DEADLINE / 1000) + 's. The dialog says: ' + state.slice(0, 400));
 }
