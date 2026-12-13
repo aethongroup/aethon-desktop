@@ -142,10 +142,13 @@
    "state": "cases"
   },
   "tools/ci/gate-vs-base.py": {
-   "cases": 6,
+   "cases": 7,
+   "covered": [],
    "kind": "suite",
    "refusals": 17,
-   "state": "cases"
+   "region": "a4f0aa780680c8e0",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/gate_verdict.py": {
    "cases": 7,
@@ -439,6 +442,15 @@
    "kind": "suite",
    "refusals": 22,
    "state": "cases"
+  },
+  "tools/ci/record-full-runs.sh": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 4,
+   "region": null,
+   "state": "cases",
+   "unreadable": []
   },
   "tools/ci/run-verdict.sh": {
    "cases": 6,
@@ -1281,6 +1293,15 @@
    "refusals": 4,
    "state": "cases"
   },
+  "tools/release/i18n_label_agreement.mjs": {
+   "cases": 4,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "4405a10a4d6df4b2",
+   "state": "cases",
+   "unreadable": []
+  },
   "tools/release/i18n_pack_diff.mjs": {
    "cases": 1,
    "kind": "suite",
@@ -1307,9 +1328,12 @@
   },
   "tools/release/i18n_roundtrip_prover.mjs": {
    "cases": 5,
+   "covered": [],
    "kind": "suite",
-   "refusals": 6,
-   "state": "cases"
+   "refusals": 5,
+   "region": "bd2a6d25aa9bf7ce",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/i18n_route_fill.mjs": {
    "cases": 2,
