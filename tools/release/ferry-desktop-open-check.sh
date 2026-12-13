@@ -174,8 +174,12 @@ if [ "$INSTALLED" = yes ]; then
     for wid in $(xdotool search --name '^FERRY$' 2>/dev/null); do
       eval "$(xdotool getwindowgeometry --shell "$wid" 2>/dev/null)"
       area=$(( ${WIDTH:-0} * ${HEIGHT:-0} ))
+      # The numbers go in the log. Two runs were spent fixing a window choice that the log could have told
+      # us in one line: which windows the app owns and how big each one is.
+      echo "window $wid: ${WIDTH:-0}x${HEIGHT:-0} at ${X:-0},${Y:-0}"
       if [ "$area" -gt "$BEST" ]; then BEST=$area; WINID=$wid; fi
     done
+    echo "window chosen: ${WINID:-none} (largest of $(xdotool search --name '^FERRY$' 2>/dev/null | wc -l) with that title)"
     if [ -n "$WINID" ]; then
       WINDOW=yes
       # The frame is the window itself, by its id, taken here: the app writes its own captures beside main.js
@@ -208,7 +212,23 @@ if [ "$INSTALLED" = yes ]; then
         [ -s "$SHOT" ] || echo "note: neither import nor xwd+convert produced a frame" >> "$EV/import.err"
       fi
     fi
-    if [ -s "$SHOT" ]; then FRAME=yes; fi
+    # A frame is not "a file exists". A 200x200 capture of one flat colour satisfied that test on
+    # 2026-12-13 and the check said "frame: yes" about an image of nothing - the same mistake as the 10x10
+    # helper window that satisfied the title search. The condition belongs on what the object is: big
+    # enough to be a window a person sees, and more than one colour in it.
+    if [ -s "$SHOT" ]; then
+      SHOTINFO=$(identify -format '%w %h %k' "$SHOT" 2>/dev/null || echo '0 0 0')
+      set -- $SHOTINFO
+      SW=${1:-0}; SH=${2:-0}; SK=${3:-0}
+      echo "frame $SHOT: ${SW}x${SH}, $SK distinct colours"
+      if [ "$SW" -lt 400 ] || [ "$SH" -lt 300 ]; then
+        echo "note: the capture is ${SW}x${SH}, too small to be the window a person sees, so it is not a frame"
+      elif [ "$SK" -lt 8 ]; then
+        echo "note: the capture holds $SK distinct colours, so it is a flat surface and not a frame"
+      else
+        FRAME=yes
+      fi
+    fi
     if [ "$FRAME" = yes ] && [ "$INFO" = yes ] && [ "$WINDOW" = yes ]; then break; fi
     kill -0 "$APPJOB" 2>/dev/null || break
     sleep 1
