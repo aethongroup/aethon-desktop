@@ -1052,8 +1052,17 @@ jobs:
           # answers 404 for a draft while the same release comes back fine under the alias. Resolve a draft
           # by id (gh release view --json databaseId), never through the tag endpoint.
           git tag "$TAG" >/dev/null 2>&1 || true
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1 \
-            || echo "note: the tag push said no - it may already exist, which is the case this is for"
+          # A tag push that fails for any reason other than "already there" used to be swallowed by a note,
+          # and the failure then surfaced three lines later as "tag <tag> doesn't exist in the repo, aborting
+          # due to --verify-tag" - a message about the symptom, with the reason gone. On 2026-12-13 that cost
+          # a Windows build: every step up to the publish was green and the publish died on a missing tag.
+          # Ask the remote whether the tag is there, and print what the push actually said when it is not.
+          TAG_PUSH=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
+          if ! git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then
+            echo "FAIL: $TAG is not on the remote after the push, and the release below is created with --verify-tag, so it would fail there instead of here. The push said:"
+            printf '%s\n' "$TAG_PUSH"
+            exit 1
+          fi
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
             --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
