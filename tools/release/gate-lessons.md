@@ -1435,3 +1435,23 @@ Both are one mistake: a verification reading a value that its own success produc
 answers - wait for it, bounded, and name the deadline when it passes; or report could-not-measure and let a
 later read decide. What it must never do is report the stale value as a defect while being the thing that
 would have refreshed it.
+
+### The third instance, and the audit that followed
+
+Same morning, an hour later, in another lane's file. `cortex-desk-584.yml`'s publish job downloaded the
+`setup-CORTEX` artifact into `win/` and then ran `actions/checkout`, which cleaned the workspace and
+deleted it; the publish step died on `ls: cannot access 'win'` with exit 2, after a twelve-minute build
+that had produced the installer (run 49088151040).
+
+Three in one morning: PRISM's build job with no checkout at all, the first fix for it that placed the
+checkout after the artifact downloads, and CORTEX's publish with the checkout in its original position.
+That is a missing rule rather than three mistakes, so the rule got an audit rather than another anecdote:
+
+    python3 - <<'PY'   # every workflow, every job: does a download-artifact step precede a checkout step
+    ...yaml walk comparing the first 'download-artifact' against the first 'checkout'...
+    PY
+
+**Zero jobs remain** in `.github/workflows/` where the artifact download comes before the checkout,
+measured after the CORTEX fix. The general form is worth more than the specific one: the first step of a
+job should establish the state the job depends on, and no later step may reset state an earlier one
+produced. A checkout is the only step in this repository that quietly does the second.
