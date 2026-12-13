@@ -242,34 +242,47 @@ def add_template(query, name, outdir):
                 break
         else:
             fail("the template %r is not in this package's library" % name, outdir)
-    # Find the button, then throw that reading away and read the screen again for the coordinates that
-    # are actually used. On 2026-12-13 this tapped 'Lead router' and the app added 'Webhook to Slack':
-    # the title's y came from the dump taken while the list was still moving, so the first button
-    # "below" it belonged to the card above. find_scroll can leave the list mid-settle, so the last
-    # reading before a tap has to be a fresh one, and the button has to sit inside the target card.
-    _, buttons = find_scroll("Use this template")
-    if not buttons:
-        fail("the %r card has no 'Use this template' button anywhere on the page" % name, outdir)
-    time.sleep(0.6)
-    xml = dump()
-    here = hits(xml, name)
-    buttons = hits(xml, "Use this template")
-    if not here or not buttons:
-        fail("the %r card left the screen between finding it and pressing it" % name, outdir)
-    title_y = here[0][1]
-    below = [p for p in buttons if p[1] > title_y]
-    if not below:
-        fail("no 'Use this template' button below the %r title at y=%d, so nothing was pressed" % (name, title_y), outdir)
-    btn = below[0]
-    # The card band: the button must be the next thing under this title, not under another card. Any
-    # other template title between the two would mean the button belongs to that card instead.
-    others = [h[1] for h in (hits(xml, n) for n in TEMPLATE_TITLES) if h and title_y < h[0][1] < btn[1]]
-    if others:
-        fail("the 'Use this template' button at y=%d is under another card's title (y=%d), not under %r "
-             "at y=%d. Nothing was pressed." % (btn[1], min(others), name, title_y), outdir)
-    if btn[1] - title_y > 700:
-        fail("the nearest 'Use this template' button is %d px below the %r title, which is not that "
-             "card. Nothing was pressed." % (btn[1] - title_y, name), outdir)
+    # The coordinates are read fresh, immediately before the press, and read again if the card's own
+    # button is not on screen: the earlier readings came from a list that was still settling, and one
+    # of them tapped the neighbouring card (run 49146484986 added "Webhook to Slack" while asking for
+    # "Lead router"). find_scroll below only guarantees the button exists somewhere in the list.
+    find_scroll("Use this template")
+
+    def pressable():
+        """The target card's own button, from one reading, or nothing if it is not pressable yet."""
+        x = dump()
+        here = hits(x, name)
+        if not here:
+            return x, None, None
+        ty = here[0][1]
+        below = [p for p in hits(x, "Use this template") if p[1] > ty]
+        if not below:
+            return x, ty, None
+        b = below[0]
+        # The button has to sit inside this card: another card's title between the two would mean it
+        # belongs to that card, and more than a card's height away is not this card either.
+        between = [h[1] for h in (hits(x, n) for n in TEMPLATE_TITLES) if h and ty < h[0][1] < b[1]]
+        if between or b[1] - ty > 700:
+            return x, ty, None
+        return x, ty, b
+
+    xml, title_y, btn = None, None, None
+    for _ in range(6):
+        time.sleep(0.7)
+        xml, title_y, btn = pressable()
+        if btn:
+            break
+        if title_y is None:
+            break
+        # The card is on screen and its button is not: move the list by half a screen and look again.
+        sh("adb shell input swipe %d %d %d %d 400" % (W // 2, int(H * 0.66), W // 2, int(H * 0.46)))
+        time.sleep(0.8)
+    if not btn:
+        if title_y is None:
+            fail("the %r card left the screen between finding it and pressing it, so nothing was "
+                 "pressed" % name, outdir)
+        fail("the %r title is on screen at y=%d and no 'Use this template' button under it could be "
+             "read in six attempts, so nothing was pressed" % (name, title_y), outdir)
     tap(*btn)
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
