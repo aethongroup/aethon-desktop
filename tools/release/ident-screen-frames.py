@@ -221,7 +221,9 @@ def main():
     os.makedirs(at_rest, exist_ok=True)
     print("installing %s (%d bytes) from %s" % (apk, os.path.getsize(apk), os.getcwd()))
 
-    sh("adb install -r -g %s" % apk)
+    # No -g: this platform-tools' adb treats -g as the filename and refuses with "filename doesn't end
+    # .apk". IDENT asks for no runtime permission it needs granted ahead of time.
+    sh("adb install -r %s" % apk)
     sh("adb shell am force-stop %s" % PKG, check=False)
     sh("adb shell am start -n %s/.MainActivity" % PKG)
     time.sleep(8)
