@@ -261,7 +261,7 @@ def add_template(query, name, outdir):
         b = below[0]
         # The button has to sit inside this card: another card's title between the two would mean it
         # belongs to that card, and more than a card's height away is not this card either.
-        between = [h[1] for h in (hits(x, n) for n in TEMPLATE_TITLES) if h and ty < h[0][1] < b[1]]
+        between = [h[0][1] for h in (hits(x, n) for n in TEMPLATE_TITLES) if h and ty < h[0][1] < b[1]]
         if between or b[1] - ty > 700:
             return x, ty, None
         return x, ty, b
