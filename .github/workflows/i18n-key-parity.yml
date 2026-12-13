@@ -51,6 +51,10 @@ jobs:
           node-version: '22'
       - name: Every asked string has a slot and a pack entry
         run: node tools/release/i18n-key-parity.mjs
+      # The placeholder rule is shared by every product that translates a string, so the rule itself is
+      # proved here: a green from a checker nobody has watched fail is not evidence that it can fail.
+      - name: The placeholder rule refuses what it exists for
+        run: node tools/release/i18n-placeholders.mjs --self-test
       # A green that cannot go red is decoration. Plant a key nothing carries and this check has to name it
       # and exit non-zero, or the step above proves nothing about the next key somebody adds.
       - name: The same check must go red on a planted key
