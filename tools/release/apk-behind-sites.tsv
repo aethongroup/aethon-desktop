@@ -4,24 +4,28 @@
 # that is not in this file is a product nobody is watching, and the fleet reads that as NOT MEASURED.
 #
 # owner is who builds the product, so a red routes itself instead of landing on whoever reads the log.
+# It is a LANE NAME and never an agent id: an id written into a repo file outlives the agent that owned it
+# and becomes a dead address that still looks like a route, while a lane name is something a person can
+# resolve to whoever is running it this week. The names here were supplied by main on 2026-12-14.
 # NO ROW MAY SAY "unowned", and NO-LANE-NAMED is not a placeholder for it - it is the finding, in the row,
 # that a red on this product arrives nowhere. That is not a theory: nur-apk-behind ran every two hours from
 # 11 December, 27 runs, 26 of them red and every one of them true, and each landed on "unowned" - a diary,
 # not an alarm, which is how NUR sat fifteen cuts behind with nobody at fault. On 2026-12-14 the rows below
-# carrying this token were handed to main with their evidence so the lanes can be named; each is replaced by
-# the lane's name and identity when main names it, and until then the row says who is missing rather than
-# pretending a lane exists. An owner is written here only when the repo or main shows it - a lane identity
+# carrying this token were handed to main with their evidence, and the ones that have a lane are named now;
+# the three that are left - STASH, REDLINE, AL-HAYAT - are the honest answer rather than a gap: no lane in
+# this fleet builds them today, and a name invented to complete the column would read as a route that is not
+# there. ALMAHDY is named here and its red is being handled by main directly. An owner is written here only when the repo or main shows it - a lane identity
 # that signs commits in that product's tree, or the lane that cut its releases. Guesses are never owners;
 # the guesses main supplied on 2026-12-13 are kept at the bottom, marked, and are not used here.
-nur-android		https://nur-bpc.pages.dev			NUR	NO-LANE-NAMED
-cortex-android		https://cortex-datum.pages.dev			CORTEX	cortex lane
-prism-android		https://prism-axd.pages.dev			PRISM	NO-LANE-NAMED
-lucid-android		https://lucid-aethon.pages.dev			LUCID	lucid lane (agent-01M8MJSZDF8QDCY61KR5X20Z8E)
-eon-android		https://aethon-eon.pages.dev			EON	this lane (eon-datum-release)
-forge-android		https://aethonforge.pages.dev			FORGE	this lane (eon-datum-release)
-almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	NO-LANE-NAMED
+nur-android		https://nur-bpc.pages.dev			NUR	Prophets/NUR lane
+cortex-android		https://cortex-datum.pages.dev			CORTEX	CORTEX lane
+prism-android		https://prism-axd.pages.dev			PRISM	PRISM lane
+lucid-android		https://lucid-aethon.pages.dev			LUCID	LUCID lane
+eon-android		https://aethon-eon.pages.dev			EON	EON lane
+forge-android		https://aethonforge.pages.dev			FORGE	FORGE lane
+almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	Al-Mahdy yard app lane
 alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
-ident-android		https://sentrix.aethongroup.workers.dev			IDENT	NO-LANE-NAMED
+ident-android		https://sentrix.aethongroup.workers.dev			IDENT	IDENT lane
 redline-android		-			REDLINE	NO-LANE-NAMED
 stash-android		-			STASH	NO-LANE-NAMED
 # IDENT AND SENTRIX ARE ONE PRODUCT, and both rows above name the same host. SENTRIX is IDENT wearing its
@@ -34,8 +38,8 @@ stash-android		-			STASH	NO-LANE-NAMED
 # before 2026-12-14 because both said "-" and nothing ever read that version.json. The host is a Worker,
 # not a Pages project, and it answers 429 / Cloudflare 1027 when its daily allowance is spent; that reads
 # as NOT MEASURED here, never as a pass.
-sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	NO-LANE-NAMED
-orion-android		-			ORION	NO-LANE-NAMED
+sentrix-android		https://sentrix.aethongroup.workers.dev			SENTRIX	IDENT lane
+orion-android		-			ORION	ORION lane, with the APK itself built by the APK and wrapper lane
 #
 # UNCONFIRMED, recorded as guesses and NOT used above - main supplied these names on 2026-12-13 and none of
 # them is visible in the repo (no lane-signed commits in the product's tree, no owner field anywhere):
