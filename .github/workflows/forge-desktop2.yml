@@ -118,8 +118,28 @@ jobs:
           # fetch it here, once per build, and record which site build it was: the stamp out of the page's
           # own meta tag and the sha256 of the exact bytes wrapped. Both are printed, and both go into the
           # package as app/BUILD-STAMP.json, so "is this app current?" is two printed values compared.
-          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o work/app/index.html
-          curl -fsS --retry 4 --retry-all-errors "$SITE/sw.js" -o work/app/sw.js
+          # The package used to take exactly two files from the site - index.html and sw.js - plus the i18n
+          # packs from a separate tarball, and everything else from forge-desk-src/app in this repo. On 13 Dec
+          # the resulting package asked for six files it did not contain: /datum-mark.svg,
+          # /datum-mark-mono-dark.svg, /forge-open.js, /fonts/plex-arabic-400.woff2, /films/b-poster.png and
+          # /films/b-512.mp4. All six are in the payload and all six answer 200 on the site, so the DATUM mark,
+          # the Arabic font and the opening film failed to load in every desktop build while the site served
+          # them. A list of files somebody remembered is the defect: the whole app directory comes from the
+          # payload now, laid over the repo's copy so nothing the desktop needs (ota.js) is dropped, and the
+          # row below refuses the build if any of the six is absent again.
+          ok=0
+          for a in 1 2 3 4 5; do
+            if gh release download "forge-payload-v$VER" --repo ${{ github.repository }} --pattern "forge-payload-v$VER-desktop.tar.gz" --dir /tmp/pl --clobber; then ok=1; break; fi
+            echo "payload download attempt $a failed; retrying in 15s"; sleep 15
+          done
+          test "$ok" = "1" || { echo "FAIL: the desktop payload for forge-payload-v$VER could not be downloaded, so the package would carry the repo's copy of the app rather than the files the site serves"; exit 1; }
+          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf "/tmp/pl/forge-payload-v$VER-desktop.tar.gz" -C /tmp/plx
+          test -f /tmp/plx/app/index.html || { echo "FAIL: the payload carries no app/index.html, so there is nothing to wrap"; exit 1; }
+          cp -a /tmp/plx/app/. work/app/
+          for f in datum-mark.svg datum-mark-mono-dark.svg forge-open.js fonts/plex-arabic-400.woff2 films/b-poster.png films/b-512.mp4; do
+            test -s "work/app/$f" || { echo "FAIL: the packaged app carries no $f, so the window would ask for a file the package does not hold"; exit 1; }
+          done
+          echo "app files in the package: $(find work/app -type f | wc -l), payload overlaid on the repo copy"
           # The pack set is fetched, not inherited from the repo copy: forge-desk-src/app carries no
           # i18n/ directory at all, so 1.0.18 shipped a page that offers 98 languages with no packs
           # behind them. 1.0.16 of the set carries the 98 locale packs the site serves, en.json and
