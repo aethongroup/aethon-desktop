@@ -280,7 +280,7 @@ jobs:
           echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG (REDLINE-android.apk, $WANT)"
 
 
-      - name: Say in the release body that these bytes were installed
+      - name: Say in the release body what these bytes are and where they came from
         # The body is what a person reads before deciding to install, and the usual case here is an upload to
         # a release that already exists - a note that only the create path carried would never appear on it.
         # So the line is written afterwards, in both shapes, read back from the API rather than trusted from
@@ -293,22 +293,45 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${{ inputs.version }}"
-          LINE="installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $RUN_URL"
           gh release view "$TAG" -R "$DOWNLOADS_REPO" --json body --jq '.body' > /tmp/body.md
-          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body in $DOWNLOADS_REPO, so the install line cannot be added"; exit 1; }
-          python3 - /tmp/body.md "$LINE" <<'PY'
+          test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body in $DOWNLOADS_REPO, so what these bytes are cannot be written into it"; exit 1; }
+          # Two lines are rewritten here, not one, and the second is the one that matters: this path
+          # REPLACES an asset with --clobber, so a body that keeps the source commit of whatever was in the
+          # release before becomes a claim about a file that is no longer there. On 13 Dec v0.8.42's body
+          # named d3a1a7f5 and the run that replaced its bytes had also built d3a1a7f5 - so it happened to
+          # be true, which is exactly the kind of accident that stops being true without anyone noticing.
+          # Any release whose bytes can change after creation has its body updated by whatever changes them.
+          python3 - /tmp/body.md "$SRC_LINE" "$LINE" <<'PY'
           import sys
-          path, line = sys.argv[1], sys.argv[2]
-          kept = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith("installed:")]
+          path, src, line = sys.argv[1], sys.argv[2], sys.argv[3]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and its wrapped continuation
+                  continue
+              if l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
           while kept and not kept[-1].strip():
               kept.pop()
-          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", line]) + "\n")
-          print("release body: %d line(s) kept, then the install line for this run" % len(kept))
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
           PY
           gh release edit "$TAG" -R "$DOWNLOADS_REPO" --notes-file /tmp/body.md
-          READ=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json body --jq '.body' | grep -c '^installed:' || true)
-          echo "install lines in the body after the write: ${READ:-0}"
+          BODY=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json body --jq '.body')
+          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          echo "body after the write: ${READ:-0} install line(s), ${SRC:-0} provenance line(s)"
           [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$(cat "$GITHUB_WORKSPACE/source-sha.txt")" || { echo "FAIL: the body of $TAG does not name $(cat "$GITHUB_WORKSPACE/source-sha.txt"), which is the commit these bytes were built from"; exit 1; }
 
       - name: Keep the audit output
         if: always()
