@@ -27,6 +27,10 @@ set -euo pipefail
 # pass a deploy whose bundle shipped into an account whose Functions are not answering - which is a
 # NOT VERIFIED, not a red, and the difference is decided in deploy-readback.sh.
 deploy_step() {
+  # The subdomain is resolved and the extractor proved against wrangler's own output shape BEFORE the
+  # upload (see the pre-flight below). A deploy whose address cannot be read is a deploy that cannot say
+  # what it published, and finding that out after the upload is a report, not a gate.
+  : "${SUBDOMAIN:?the Pages project's subdomain was not resolved, so a deployment's address cannot be read}"
   WRANGLER_CMD=${WRANGLER_CMD:-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true}
   # Keep every line wrangler prints, not the last three. On 2026-12-12 a CORTEX deploy published a tree
   # with no Functions bundle and this shape of step reported success: its only evidence was wrangler's
@@ -40,7 +44,15 @@ deploy_step() {
     return 1
   fi
   printf '%s\n' "$DEPLOY_OUT" | tail -3
-  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" | head -1 || true)
+  # The deployment's own address, which wrangler prints as https://<hash>.<subdomain>.pages.dev. The
+  # subdomain is NOT the project name: this project is named `prism` and its subdomain is `prism-axd`
+  # (Pages API, 2026-12-13). Reading the project name here is what made NINE consecutive PRISM deploys red
+  # from 2026-12-12T20:55:58Z to 2026-12-13T06:28:04Z: wrangler printed
+  # https://2a4cb397.prism-axd.pages.dev, the pattern looked for .prism.pages.dev, the address came back
+  # empty, and the run said nothing was known about a deploy that had already shipped - the site moved
+  # every time and no run reported it. The pattern is built from the subdomain the pre-flight resolved
+  # and proved, so it cannot drift from the project it is reading.
+  DEPLOYED_AT=$(printf '%s\n' "$DEPLOY_OUT" | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
   echo "== 3b/6 what the deployment answers at /api/health"
   # The verdict, and the reason a bundle that shipped into a broken account is not a red, lives in
   # deploy-readback.sh so the four deploy paths cannot drift apart. It refuses an empty address itself.
@@ -61,15 +73,15 @@ if [ "${1:-}" = "--self-test" ]; then
   st_case() { echo "PASS self-test: $*"; }
   st_bad() { echo "SELF-TEST FAIL: $*"; ST=$((ST+1)); }
   printf 'Deployment complete!\n' > /tmp/st-noaddr.txt
-  printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism.pages.dev\n' > /tmp/st-ok.txt
-  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD=false deploy_step ) >/dev/null 2>&1 || rc=$?
+  printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism-axd.pages.dev\n' > /tmp/st-ok.txt
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD=false deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "1" ] && st_case "a wrangler that exits non-zero refuses (exit 1)" || st_bad "non-zero wrangler wanted exit 1, got $rc"
-  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-noaddr.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "1" ] && st_case "an output with no deployment address refuses (exit 1)" || st_bad "no-address wanted exit 1, got $rc"
-  # abc12345.prism.pages.dev does not exist, so the probe gets no answer: a bundle that shipped into an
+  # abc12345.prism-axd.pages.dev is not a deployment, so the probe gets no answer: a bundle that shipped into an
   # endpoint that cannot be reached is NOT VERIFIED, exit 0. If this ever exits 1, an outage would red a
   # good deploy, which is the defect this split exists to prevent.
-  rc=0; ( OUT=/tmp PROJECT=prism WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
+  rc=0; ( OUT=/tmp PROJECT=prism SUBDOMAIN=prism-axd.pages.dev WRANGLER_CMD='cat /tmp/st-ok.txt' deploy_step ) >/dev/null 2>&1 || rc=$?
   [ "$rc" = "0" ] && st_case "a bundle that shipped into an endpoint that does not answer is NOT VERIFIED (exit 0)" || st_bad "not-verified wanted exit 0, got $rc"
   rm -f /tmp/st-noaddr.txt /tmp/st-ok.txt /tmp/prism-deploy.txt
   # THE WHOLE SCRIPT, WITH NOTHING SUPPLIED. On 2026-12-12 9f9705354 deleted the 204 lines that run before
@@ -84,6 +96,11 @@ if [ "${1:-}" = "--self-test" ]; then
   GOT=$(grep -m1 'flow test: reached the deploy step' "$FT/flow.txt" || true)
   if grep -q 'unbound variable' "$FT/flow.txt"; then
     st_bad "the flow test reached a variable the script never sets: $(grep -m1 'unbound variable' "$FT/flow.txt")"
+  elif [ "$rc" = "3" ] && grep -q 'CANNOT MEASURE: the Pages API' "$FT/flow.txt"; then
+    # The address pre-flight is the last thing before the deploy step and it reads the Pages API with
+    # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
+    # and that is a measured refusal rather than a pass, so the case names which ending it got.
+    st_case "with nothing supplied the script stops at the address pre-flight, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
   elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
     st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
   elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then
@@ -299,6 +316,36 @@ node tools/release/i18n_served_gate.mjs "$OUT" > "$SERVED"
 grep -E '^declared English fallbacks:' "$SERVED" || echo "declared English fallbacks: none"
 tail -2 "$SERVED"
 rm -f "$SERVED"
+
+# ---- the address a deployment answers on, resolved and proved BEFORE anything is uploaded -----------
+# A gate after the irreversible action is a report, not a gate. Nine consecutive PRISM deploys uploaded
+# their tree and then went red on a reader that could not see the address wrangler had printed, so the
+# site shipped every time and no run said so. The subdomain is a fact about the project rather than a
+# guess, so it is read from the Pages API here, and the extractor is proved against a line in wrangler's
+# own shape. A wrong pattern now costs a red with nothing uploaded.
+echo "== 2c/6 the deployment address is known before anything is uploaded"
+: "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set, so the Pages project cannot be read and nothing was uploaded}"
+RESP=$(curl -sS -m 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/pages/projects/${PROJECT}") \
+  || { echo "CANNOT MEASURE: the Pages API could not be reached, so the address a deployment answers on is unknown and nothing was uploaded"; exit 3; }
+SUBDOMAIN=$(printf '%s' "$RESP" | jq -r 'if .success then (.result.subdomain // empty) else empty end' 2>/dev/null || true)
+if [ -z "$SUBDOMAIN" ]; then
+  ERR=$(printf '%s' "$RESP" | jq -r '.errors[0].message // "no reason given"' 2>/dev/null || echo "not JSON")
+  case "$ERR" in
+    *"Project not found"*) echo "FAIL: the Pages API has no project named $PROJECT, so there is no address a deploy of it could answer on; nothing was uploaded"; exit 1 ;;
+    *) echo "CANNOT MEASURE: the Pages API named no subdomain for $PROJECT ($ERR), so the address a deployment answers on is unknown and nothing was uploaded"; exit 3 ;;
+  esac
+fi
+case "$SUBDOMAIN" in
+  *[!a-z0-9.-]*|*..*|.*|*.) echo "FAIL: the Pages API named '$SUBDOMAIN' as $PROJECT's subdomain, which is not a host this script can build a pattern from; nothing was uploaded"; exit 1 ;;
+esac
+PROBE=$(printf 'Deployment complete! Take a peek over at https://0badc0de.%s\n' "$SUBDOMAIN" \
+  | grep -oE "https://[a-z0-9]+\.${SUBDOMAIN//./\\.}" | head -1 || true)
+if [ "$PROBE" != "https://0badc0de.$SUBDOMAIN" ]; then
+  echo "FAIL: the deployment address cannot be read out of wrangler's own output shape for $SUBDOMAIN (the probe gave '${PROBE:-nothing}'), so this deploy would upload and then be unable to say what it published; nothing was uploaded"
+  exit 1
+fi
+echo "   a deployment answers on https://<hash>.$SUBDOMAIN, and the extractor reads that shape"
 
 echo "== 3/6 deploy"
 # The self-test's flow case stops here. Reaching this line with nothing supplied is the thing that case
