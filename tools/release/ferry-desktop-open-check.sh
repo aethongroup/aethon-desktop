@@ -6,6 +6,26 @@
 # beside it, install it, run it, ask its own engine what it is, and photograph the window it draws - then
 # check the frame carries the page's own content rather than being a surface that merely is not blank.
 #
+# Seven things this check got wrong before it could be trusted, all found on 2026-12-13, all of them the
+# instrument and none of them the package. They are here because each one looked like a product failure and
+# the next person to touch this file will otherwise re-derive them:
+#
+#   1. pkill -f "ferry" matched the shell running this script, so the check killed itself and the verdict
+#      never came out. Stop the app as a process group (setsid + kill -- -PID).
+#   2. No session bus under a bare display: the app sat on "Failed to connect to the bus" and never reached
+#      its engine. Run it under dbus-run-session.
+#   3. A window title the app does not set. main.js titles the window PRODUCT, and once the page loads its
+#      own <title> replaces that. Search for any window carrying the product name.
+#   4. xvfb-run -a gives the child a display and leaves the caller without one, so xdotool looked at no
+#      screen. Start Xvfb here and export DISPLAY to both.
+#   5. The app cannot hand over a frame: the shell writes its captures beside main.js, inside app.asar,
+#      which is read-only once packaged. Photograph the window from outside.
+#   6. A window search that finds something is not a window search that finds the thing: a 10x10 helper and
+#      a 200x200 one both satisfied it. Choose the largest, and print every candidate's geometry.
+#   7. "frame: yes" for a 200x200 single-colour capture, and then for the splash. A frame is an image of
+#      something: at least 400x300, more than eight distinct colours, and taken after the app's own handover
+#      line so the splash has gone.
+#
 # The verdict is a function of the facts this script measures, so the endings can be proved without a
 # display:
 #   0 it installed, ran, answered on its own engine and painted its page
