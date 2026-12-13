@@ -41,7 +41,13 @@ jobs:
           # One line: the work is in a script that runs under its own errexit and nounset. The `set -e` this
           # block carried set errexit in a process that exited immediately, so nothing after it was protected.
           script: |
-            bash tools/device/sentrix_224_run.sh
+            set +e
+            bash tools/device/sentrix_224_run.sh > /tmp/device-gate.txt 2>&1
+            rc=$?
+            cat /tmp/device-gate.txt
+            # Through the adapter: this script can answer 3 for could-not-measure (an emulator that never
+            # booted, a probe that could not run), and a 3 read as a red blames the app for the device.
+            bash tools/release/gate-exit.sh "the device probe sentrix_224_run" "$rc" /tmp/device-gate.txt || exit $?
       - name: The app must not draw under the status bar or the gesture bar
         run: |
           python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
