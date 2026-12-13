@@ -74,6 +74,34 @@ if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
   console.error(`FAIL [lucid-stamp]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
   process.exit(1);
 }
+/* The two files that carry the version must already agree before this writes either of them.
+   On 2026-12-13 lucid-web/version.json said 1.10.29 and lucid-desk-src/package.json said 1.10.26: the
+   language lane had bumped the web label three times - 1.10.27, 1.10.28, 1.10.29 - believing it moved the
+   version, and this file wrote 1.10.26 over all three at deploy time because the package is what it reads.
+   The deploy then compared the rewritten file with the package it had just rewritten from, so its own
+   check passed and the site advertised 1.10.26 while everyone believed 1.10.29 had shipped. It happened
+   again two hours later in the other direction, 1.10.30 against 1.10.29, and this time it would have
+   served the Basque fix under the older label - newer bytes than the APK that carries the same number.
+   A check that rewrites the value it then compares cannot see the disagreement.
+   So: refuse, name both files and both numbers, and say which one is the authority. The repair is to make
+   them agree - the payload cut bumps the package, which is the designed way - never to let one overwrite
+   the other silently. --allow-version-divergence exists for a deliberate stamp of a tree whose label is
+   knowingly ahead, and it says out loud what it overwrote. */
+const declaredPath = path.join(dir, 'version.json');
+let declared = '';
+try { declared = JSON.parse(fs.readFileSync(declaredPath, 'utf8')).version || ''; } catch (e) { /* no version.json yet: nothing to compare */ }
+const allowDivergence = process.argv.includes('--allow-version-divergence');
+if (/^\d+\.\d+\.\d+$/.test(declared) && declared !== productVersion) {
+  if (!allowDivergence) {
+    console.error(`FAIL [lucid-stamp]: ${declaredPath} says ${declared} and ${pkgPath} says ${productVersion}. ` +
+      `The package is the authority - it is the file the desktop and Android builds are held to and the one this stamp reads - ` +
+      `so the label in ${declaredPath} is not what any user will see. Make them agree before deploying: cut the payload at the ` +
+      `version you mean (it bumps the package), or correct the label. Refusing rather than overwriting, because overwriting is ` +
+      `how ${declared} reached nobody. Pass --allow-version-divergence only to stamp a tree whose label is deliberately ahead.`);
+    process.exit(1);
+  }
+  console.error(`NOTE [lucid-stamp]: --allow-version-divergence: ${declaredPath} says ${declared}, ${pkgPath} says ${productVersion}; writing ${productVersion} over it as asked`);
+}
 const versionJson = JSON.stringify({ product: 'lucid', version: productVersion, build, web: build }, null, 2) + '\n';
 fs.writeFileSync(path.join(dir, 'version.json'), versionJson);
 const versionReread = JSON.parse(fs.readFileSync(path.join(dir, 'version.json'), 'utf8'));
