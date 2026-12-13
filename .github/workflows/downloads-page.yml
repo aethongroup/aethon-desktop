@@ -1141,7 +1141,6 @@ jobs:
         # twenty rules are read out of the tree that was just published, and each one must answer
         # something other than the site's HTML 404. That is the difference between "the site works" and
         # "the site works up to where the table stops".
-        if: ${{ steps.newer.outputs.deployed == 'yes' }}
         env:
           SITE: https://datum-dl.pages.dev
         run: |
