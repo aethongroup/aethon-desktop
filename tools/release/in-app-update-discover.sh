@@ -43,16 +43,35 @@ ACT=$($ADB shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail 
 $ADB shell am start -W -n "$ACT" >/dev/null 2>&1
 sleep "$SETTLE"
 
+# Reading the tree, with the reason kept. uiautomator dump fails on this app's menu sheet often enough that
+# a single attempt turns "the read failed" into "the row is not there": run 49069229664 tapped 'App update'
+# against a tree that had just printed the row as [42,711][1042,847] 'App update \u00b7 1.3 MB', got an
+# empty file, and reported "no node on screen carries that text". Three attempts, each to a fresh file, and
+# the dump's own error printed when all three fail.
+dump_tree() {  # <remote> <local> -> 0 if a parseable tree was written
+  local remote="$1" local_="$2" err="" attempt
+  $ADB shell rm -f "$remote" >/dev/null 2>&1 || true
+  for attempt in 1 2 3; do
+    err=$($ADB shell uiautomator dump "$remote" 2>&1 | tr -d '\r' || true)
+    $ADB pull "$remote" "$local_" >/dev/null 2>&1 || true
+    if [ -s "$local_" ] && python3 -c 'import sys,xml.etree.ElementTree as ET; ET.parse(sys.argv[1])' "$local_" 2>/dev/null; then
+      [ "$attempt" -gt 1 ] && echo "    tree read on attempt $attempt"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "    the tree could not be read after 3 attempts: ${err:-uiautomator said nothing}"
+  return 1
+}
+
 stage=0
 snap() {  # <label>
   local label="$1"
   stage=$((stage+1))
   local n="$(printf '%02d' "$stage")-$label"
-  $ADB shell uiautomator dump "/sdcard/ui-$n.xml" >/dev/null 2>&1
-  $ADB pull "/sdcard/ui-$n.xml" "$OUT/$n.xml" >/dev/null 2>&1 || true
   $ADB exec-out screencap -p > "$OUT/$n.png" 2>/dev/null || true
   echo "--- $n"
-  if [ -s "$OUT/$n.xml" ]; then
+  if dump_tree "/sdcard/ui-$n.xml" "$OUT/$n.xml"; then
     python3 - "$OUT/$n.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -64,8 +83,6 @@ for node in root.iter("node"):
     b = node.get("bounds", "")
     print(f"    [{node.get('class','').split('.')[-1]}] {b} text={t!r} desc={d!r} clickable={node.get('clickable')}")
 PY
-  else
-    echo "    the accessibility tree could not be read at this stage"
   fi
 }
 
@@ -107,9 +124,24 @@ for want in "${TAPS[@]:-}"; do
       snap "after-xy-$(echo "$coords" | tr ',' '-')"
       continue ;;
   esac
-  $ADB shell uiautomator dump /sdcard/ui-cur.xml >/dev/null 2>&1
-  $ADB pull /sdcard/ui-cur.xml "$OUT/_cur.xml" >/dev/null 2>&1 || true
-  BOUNDS=$(python3 - "$OUT/_cur.xml" "$want" <<'PY'
+  # A fresh read first. If it will not come, the most recent tree that did is used and named, because the
+  # screen did not change between that snap and this tap and a bounds list from two seconds ago is still the
+  # screen's. Tapping from a tree of unknown age is worse than not tapping, so nothing older than the last
+  # snap is ever used, and the file is printed so a wrong tap can be traced to the reading it came from.
+  FROM=""
+  if dump_tree /sdcard/ui-cur.xml "$OUT/_cur.xml"; then
+    FROM="$OUT/_cur.xml"
+  else
+    FROM=$(ls -1t "$OUT"/*.xml 2>/dev/null | grep -v '/_cur\.xml$' | while read -r f; do [ -s "$f" ] && { echo "$f"; break; }; done)
+    if [ -n "$FROM" ]; then
+      echo "--- tap '$want': the fresh read failed, so the bounds come from $(basename "$FROM")"
+    else
+      echo "--- tap '$want': no tree has been read yet, so the tap was not attempted"
+      snap "after-unreadable-$(echo "$want" | tr -c 'a-zA-Z0-9' '-')"
+      continue
+    fi
+  fi
+  BOUNDS=$(python3 - "$FROM" "$want" <<'PY'
 import sys, re, xml.etree.ElementTree as ET
 path, want = sys.argv[1], sys.argv[2]
 try:
