@@ -137,9 +137,16 @@ function newerAcross(a, aPre, b, bPre) {
   return false;
 }
 
-function rowFromDocument(doc, key, os, repo) {
+/* The row the document states for one platform, exactly as written, before this worker's own rules are
+   applied. Kept apart from rowFromDocument so a refusal can quote the state the document gave rather
+   than only saying that nothing was handed out. */
+function rawRowFromDocument(doc, key, os) {
   var p = doc && doc.products && doc.products[key];
-  var row = p && p.platforms && p.platforms[os];
+  return (p && p.platforms && p.platforms[os]) || null;
+}
+
+function rowFromDocument(doc, key, os, repo) {
+  var row = rawRowFromDocument(doc, key, os);
   if (!row || !row.tag || !row.file) return null;
   /* A row the generator marked as anything but a build is a platform it is deliberately not offering -
      a held macOS build, a route it withdrew - and this worker has its own rules for those. Those answers
@@ -158,6 +165,53 @@ function rowFromDocument(doc, key, os, repo) {
     sha256: row.sha256,
     published: row.published,
     source: "document"
+  };
+}
+
+/* What /latest answers, decided from the generated document and from nothing else.
+
+   Returns {status: 200, row} when the document states a build for this route, and otherwise a refusal
+   whose body says which of the three cases it is: the document could not be read, the document states
+   the row as something other than a build, or the document has no row for the route at all. There is
+   deliberately no fourth branch: no releases walk and no last-complete-answer replay, because both of
+   those put a live GitHub call in the path of a download link and let an exhausted token hand a person
+   an older build with a 302 that reads like success. The generation verifies and writes the row; this
+   route reads it. */
+function latestFromDocument(docRead, key, os, repo) {
+  if (!docRead || !docRead.ok) {
+    return {
+      status: 503,
+      body: {
+        error: "document_unreadable",
+        product: key,
+        os: os,
+        message: "The download document could not be read (" + ((docRead && docRead.error) || "no answer") + "), so /latest has no row to hand out. This route reads the row the generation wrote and makes no GitHub call of its own, so there is no older build to offer in its place."
+      }
+    };
+  }
+  var row = rowFromDocument(docRead.doc, key, os, repo);
+  if (row) return { status: 200, row: row };
+  var raw = rawRowFromDocument(docRead.doc, key, os);
+  if (raw && raw.state && raw.state !== "build") {
+    return {
+      status: 404,
+      body: {
+        error: "row_withheld",
+        product: key,
+        os: os,
+        state: raw.state,
+        message: "The download document states " + key + "/" + os + " as '" + raw.state + "', not a build, so /latest has no file to hand out. The generation withheld the row on purpose and an older build is not offered in its place."
+      }
+    };
+  }
+  return {
+    status: 404,
+    body: {
+      error: "no_document_row",
+      product: key,
+      os: os,
+      message: "The download document carries no build row for " + key + "/" + os + ", so /latest has no file to hand out. The row is written by the next generation; this route does not go looking at GitHub at request time and does not offer an older build in its place."
+    }
   };
 }
 
@@ -1596,38 +1650,28 @@ async function handle(request, env) {
       var reader = 'router';
       var resolved;
       if (isLatest) {
-        var docRead = await documentRows(env, refresh);
-        var docRow = docRead.ok ? rowFromDocument(docRead.doc, canonical(product2), os2, repoFor(product2)) : null;
-        if (docRow) {
-          resolved = jsonOut(docRow, 200);
+        /* /latest answers from the generated document and from nothing else.
+
+           It used to resolve through the releases walk and to replay its last complete answer when that
+           walk failed. Both of those made a download link's correctness depend on a live GitHub call at
+           the moment a stranger tapped it: on 2026-12-13 the token's hourly allowance ran out, the walk
+           answered 403, and /latest/prism/android handed out prism-android-v1.0.124 while /version and
+           the document both said 1.0.125 - a 302 naming the wrong file, which reads as success and is
+           worse than a 503 that tells the reader to come back.
+
+           The generation reads the releases, validates them and writes the row, so verification happens
+           once, where a failure is a red run rather than a wrong file. This route only reads that row. */
+        var latest = latestFromDocument(await documentRows(env, refresh), canonical(product2), os2, repoFor(product2));
+        if (latest.row) {
+          resolved = jsonOut(latest.row, 200);
           reader = 'document';
         } else {
-          resolved = await describe(product2, os2, env, origin, refresh, undefined, true);
-          reader = docRead.ok ? 'router_no_document_row' : 'router_document_unreadable';
+          return jsonOut(latest.body, latest.status);
         }
       } else {
         resolved = await describe(product2, os2, env, origin, refresh);
       }
-      if (isLatest && reader !== 'document' && resolved.status !== 200) {
-        var fromDocument = await describe(product2, os2, env, origin, refresh);
-        if (fromDocument.status === 200) { resolved = fromDocument; reader = 'document'; }
-        /* A fallback that failed still has to say which fallback it was: "the document had no row for
-           this route" and "the document could not be read" are different problems, and an error that
-           names neither sends the next reader to the wrong place. The header goes on the failure as
-           well as on the redirect. */
-        if (reader !== 'document') {
-          try {
-            var h2 = new Headers(resolved.headers);
-            h2.set('x-dl-source', reader);
-            resolved = new Response(resolved.body, { status: resolved.status, headers: h2 });
-          } catch (e) { /* a response that cannot be rebuilt keeps its own headers */ }
-        }
-        /* Both readers blind is the one case that stays an honest failure: the router could not ask and
-           the document has nothing to hand out, so a redirect would point at nothing. The router's own
-           failure is returned rather than the document's, because "could not ask" is the truer sentence
-           than a 404 about a product that may well exist. */
-      }
-      if (resolved.status !== 200) {
+      if (!isLatest && resolved.status !== 200) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
         //
         // A route that answered "nothing is published" is not a failed lookup, and replaying the last
