@@ -9,107 +9,27 @@
   "keyset_drift": "Strings that most packs carry and older packs never received, because those packs were written against an earlier declared keyset. Mechanical: a pack that predates the current key list can be topped up without asking anyone."
  },
  "totals": {
-  "decision_cells": 172,
-  "decision_keys": 2,
-  "keyset_drift_cells": 1967,
-  "keyset_drift_keys": 112
+  "cells": 490,
+  "keys": 95,
+  "decision_cells": 1,
+  "keyset_drift_cells": 489
  },
- "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up.",
+ "reason": "Two strings were added to the declared space after most packs were cut (2026-12-10, the union bundle, 22 strings and nothing failed), and the packs written before that carry neither them nor the other newest feature strings. The machine fill is exhausted at 32 of 104 packs for \"Could not check for updates.\" and at 4 of 104 for \"Follow the phone\"; the read-back route refuses short labels, so the remainder is hand work, and the drift is a mechanical top-up. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand. Rebuilt 2026-12-13 after the LUCID fill: 1,649 values were written for the 24 keys that were missing from 40 or more packs, so the per-key shortfall shrank and the record had to move with it. Rebuilt from the gate's own measurement of the tree, not adjusted by hand.",
  "entries": {
-  "Follow the phone": {
-   "packs": 100,
+  "Could not check for updates.": {
+   "packs": 1,
    "class": "decision"
   },
-  "Could not check for updates.": {
-   "packs": 72,
-   "class": "decision"
+  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
+   "packs": 1,
+   "class": "keyset_drift"
   },
   "{n} chats": {
-   "packs": 70,
-   "class": "keyset_drift"
-  },
-  "Attachments not ready": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Audio saved ✓": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "No conversation": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "No saved code yet. In any reply with code, tap “Save code”.": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Popup blocked": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Removed; chats kept": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Restored — reloading": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Save audio": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Saved to codes": {
-   "packs": 69,
+   "packs": 6,
    "class": "keyset_drift"
   },
   "code": {
-   "packs": 69,
-   "class": "keyset_drift"
-  },
-  "Full backup exported ✓": {
-   "packs": 68,
-   "class": "keyset_drift"
-  },
-  "Nothing to read": {
-   "packs": 68,
-   "class": "keyset_drift"
-  },
-  "Projects group chats. Deleting a project only removes its name; the chats stay.": {
-   "packs": 68,
-   "class": "keyset_drift"
-  },
-  "Could not add the photo": {
-   "packs": 67,
-   "class": "keyset_drift"
-  },
-  "Needs internet once to fetch the 3D library. After that it runs from cache.": {
-   "packs": 67,
-   "class": "keyset_drift"
-  },
-  "No saved attachments yet": {
-   "packs": 67,
-   "class": "keyset_drift"
-  },
-  "Kept on your device, and not removed when a chat is deleted.": {
-   "packs": 66,
-   "class": "keyset_drift"
-  },
-  "No projects yet": {
-   "packs": 66,
-   "class": "keyset_drift"
-  },
-  "Not a valid backup": {
-   "packs": 65,
-   "class": "keyset_drift"
-  },
-  "Preparing…": {
-   "packs": 65,
-   "class": "keyset_drift"
-  },
-  "Project name": {
-   "packs": 65,
+   "packs": 6,
    "class": "keyset_drift"
   },
   "Auto": {
@@ -120,8 +40,24 @@
    "packs": 6,
    "class": "keyset_drift"
   },
+  "Pulse": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Unlimited": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
+  "Study": {
+   "packs": 1,
+   "class": "keyset_drift"
+  },
   "Install app": {
    "packs": 6,
+   "class": "keyset_drift"
+  },
+  "Memory": {
+   "packs": 1,
    "class": "keyset_drift"
   },
   "by DATUM": {
@@ -420,19 +356,7 @@
    "packs": 6,
    "class": "keyset_drift"
   },
-  "Pulse": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "Unlimited": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "Study": {
-   "packs": 1,
-   "class": "keyset_drift"
-  },
-  "Memory": {
+  "Audio saved ✓": {
    "packs": 1,
    "class": "keyset_drift"
   },
