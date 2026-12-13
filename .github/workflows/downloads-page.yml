@@ -1565,7 +1565,9 @@ jobs:
       cancel-in-progress: false
     env:
       SITE: https://datum-dl.pages.dev
-      WORKER: https://aethon-dl.aethongroup.workers.dev
+      # The host lives in DL_WORKER_HOST, and the hygiene lint refuses a second copy of it anywhere in
+      # the tree. This job was the one place it was typed out; the address is the same either way.
+      WORKER: ${{ vars.DL_WORKER_HOST }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
