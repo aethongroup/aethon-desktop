@@ -4,6 +4,17 @@ Product defects that are not release blockers. Each one names what was observed,
 still unknown, so a later cut can pick it up without re-deriving it.
 
 
+## Code search returns zero for strings that are in main (measured 2026-12-13)
+
+`sx-app-lang` appears three times in `android/sentrix/assets/app.js` on main - read through the contents API,
+not through search. The same string through `search/code?q=sx-app-lang+repo:aethongroup/aethon-desktop` returns
+`total_count: 0`, twice, and a second string returned 0 as well.
+
+So a zero from code search is not evidence that a file or a string is absent, for this account, in these
+repositories. Any conclusion drawn tonight from "code search found nothing" is unproven until the tree has been
+re-read through the contents API. This is the same class of defect as a gate that reads a missing value as a
+pass: the instrument answered, and its answer was not a measurement.
+
 ## 313 of 769 jobs declare no timeout, and 36 declare one too long to catch a hang (measured 2026-12-13)
 
 Two runs hung for two hours on the morning of 13 December - `feed-on-release` on "Ask the feed workflow to run
