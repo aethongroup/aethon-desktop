@@ -372,15 +372,20 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
           APK_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/${{ env.ASSET }}
         run: |
           set -e
           SHA=$(cat "$ASSET.sha256")
           SIZE=$(wc -c < "$ASSET" | tr -d ' ')
           [ -n "$SHA" ] || { echo "FAIL: this run never measured the APK's sha256, so there is no pointer to write"; exit 1; }
+          # The Worker host is one fact in one place (repository variable DL_WORKER_HOST), and an unset
+          # variable is an empty string - which would build a URL that fails like a network problem
+          # rather than a configuration one. So it refuses here, naming the variable.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the pointer's allowed host is unknown}"
           # The app's own allowlist, kept beside the app's rule.
           case "$APK_URL" in
-            https://aethon-dl.aethongroup.workers.dev/gh/*|https://github.com/*/releases/download/*) ;;
+            "$DL_WORKER_HOST/gh/"*|https://github.com/*/releases/download/*) ;;
             *) echo "FAIL: the installed app will not accept this pointer URL: $APK_URL"; exit 1 ;;
           esac
           # A pointer is a promise about a file. The file is the one this run built, so hash it here

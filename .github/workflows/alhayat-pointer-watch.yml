@@ -35,9 +35,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The Worker host this reads the lane from is configured, or nothing is compared
+        shell: bash
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+        run: |
+          # One fact in one place. The lane is read from the Worker host directly rather than through
+          # the Pages shim, so this workflow names the same host every other one does - and refuses
+          # when the variable is empty, because an empty host reads as a network failure, not a
+          # configuration one.
+          : "${DL_WORKER_HOST:?DL_WORKER_HOST is not set, so the lane's address is unknown and nothing was compared}"
+
       - name: The pointer an installed build reads, against the build the lane published
         id: check
         shell: bash
+        env:
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+          LANE_URL: ${{ vars.DL_WORKER_HOST }}/version/alhayat/android
         run: |
           set +e
           bash tools/android/check-update-pointer.sh
