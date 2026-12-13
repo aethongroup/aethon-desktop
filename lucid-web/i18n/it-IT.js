@@ -332,4 +332,4 @@ window.LUCIDTR["it-IT"] = {
  "Saved to codes": "Salvato nei codici",
  "code": "codice",
  "Could not check for updates.": "Non riesco a controllare gli aggiornamenti."
-};
+,"Follow the phone":"Segui il telefono"};

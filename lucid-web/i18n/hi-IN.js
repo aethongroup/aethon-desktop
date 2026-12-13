@@ -335,4 +335,4 @@ window.LUCIDTR["hi-IN"] = {
  "Saved to codes": "कोड में सहेजा गया",
  "code": "कोड",
  "Could not check for updates.": "अपडेट की जाँच नहीं कर पाई।"
-};
+,"Follow the phone":"फ़ोन का पालन करें"};

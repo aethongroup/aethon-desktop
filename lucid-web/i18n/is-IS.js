@@ -332,4 +332,4 @@ window.LUCIDTR["is-IS"] = {
  "Save audio": "Vista hljóð",
  "Saved to codes": "Vistað í kóða",
  "code": "kóði"
-};
+,"Follow the phone":"Fylgdu símanum","Could not check for updates.":"Gat ekki leitað að uppfærslum."};

@@ -332,4 +332,4 @@ window.LUCIDTR["ka-GE"] = {
  "Save audio": "აუდიოს შენახვა",
  "Saved to codes": "შენახულია კოდებში",
  "code": "კოდი"
-};
+,"Follow the phone":"მიჰყევით ტელეფონს","Could not check for updates.":"განახლებების შემოწმება ვერ მოხერხდა."};

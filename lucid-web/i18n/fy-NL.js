@@ -250,4 +250,4 @@ window.LUCIDTR["fy-NL"] = {
  "Saved to codes": "Opslein yn koades",
  "code": "koade",
  "{n} chats": "{n} chats"
-};
+,"Follow the phone":"Folgje de telefoan","Could not check for updates.":"Koe net kontrolearje op updates."};

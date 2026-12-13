@@ -329,4 +329,4 @@ window.LUCIDTR["bn-BD"] = {
  "Save audio": "অডিও সংরক্ষণ করুন",
  "Saved to codes": "কোডে সংরক্ষিত",
  "code": "কোড"
-};
+,"Follow the phone":"ফোন অনুসরণ করুন","Could not check for updates.":"আপডেটের জন্য চেক করা যায়নি."};

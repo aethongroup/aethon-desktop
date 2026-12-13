@@ -332,4 +332,4 @@ window.LUCIDTR["de-DE"] = {
  "code": "Code",
  "No saved code yet. In any reply with code, tap “Save code”.": "Noch kein gespeicherter Code. Tippen Sie bei jeder Antwort mit Code auf „Code speichern“.",
  "Could not check for updates.": "Ich konnte keine Updates überprüfen."
-};
+,"Follow the phone":"Folgen Sie dem Telefon"};

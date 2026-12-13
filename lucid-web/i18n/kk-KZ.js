@@ -332,4 +332,4 @@ window.LUCIDTR["kk-KZ"] = {
  "Save audio": "Аудионы сақтау",
  "Saved to codes": "Кодтарға сақталды",
  "code": "код"
-};
+,"Follow the phone":"Телефонды қадағалаңыз","Could not check for updates.":"Жаңартуларды тексеру мүмкін болмады."};

@@ -332,4 +332,4 @@ window.LUCIDTR["he-IL"] = {
  "Saved to codes": "נשמר בקודים",
  "code": "קוד",
  "Could not check for updates.": "לא יכולתי לבדוק את העדכונים."
-};
+,"Follow the phone":"עקוב אחרי הטלפון","{n} chats":"{n} צ'אטים"};

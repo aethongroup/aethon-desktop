@@ -332,4 +332,4 @@ window.LUCIDTR["jv-ID"] = {
  "Save audio": "Simpen audio",
  "Saved to codes": "Disimpen menyang kode",
  "code": "kode"
-};
+,"Follow the phone":"Tindakake telpon","Could not check for updates.":"Ora bisa mriksa nganyari."};

@@ -330,4 +330,4 @@ window.LUCIDTR["bg-BG"] = {
  "Saved to codes": "Запазено в кодове",
  "code": "код",
  "Could not check for updates.": "Не можах да проверя за актуализации."
-};
+,"Follow the phone":"Следвайте телефона"};

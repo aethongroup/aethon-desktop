@@ -334,4 +334,4 @@ window.LUCIDTR["fa-IR"] = {
  "Save audio": "ذخیره صدا",
  "Saved to codes": "ذخیره‌شده در کدها",
  "code": "code"
-};
+,"Follow the phone":"تلفن را دنبال کنید","Could not check for updates.":"نمی‌توان به‌روزرسانی‌ها را بررسی کرد."};

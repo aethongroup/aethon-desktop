@@ -333,4 +333,4 @@ window.LUCIDTR["ca-ES"] = {
  "Saved to codes": "Desat als codis",
  "code": "codi",
  "Could not check for updates.": "No puc comprovar les actualitzacions."
-};
+,"Follow the phone":"Seguiu el telèfon"};

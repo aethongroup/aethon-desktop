@@ -332,4 +332,4 @@ window.LUCIDTR["ga-IE"] = {
  "Saved to codes": "Sábháilte chuig cóid",
  "code": "cód",
  "{n} chats": "{n} chats"
-};
+,"Follow the phone":"Lean an fón","Could not check for updates.":"Níorbh fhéidir nuashonruithe a sheiceáil."};

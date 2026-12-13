@@ -332,4 +332,4 @@ window.LUCIDTR["az-AZ"] = {
  "Saved to codes": "Kodlara yadda saxlanıldı",
  "code": "kod",
  "Could not check for updates.": "Güncellemələrə baxmaq mümkün deyil."
-};
+,"Follow the phone":"Telefonu izləyin"};

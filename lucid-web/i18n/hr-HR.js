@@ -333,4 +333,4 @@ window.LUCIDTR["hr-HR"] = {
  "Saved to codes": "Spremljeno u kodove",
  "code": "kod",
  "Could not check for updates.": "Ne mogu provjeriti ažuriranje."
-};
+,"Follow the phone":"Prati telefon"};

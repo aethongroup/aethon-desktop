@@ -332,4 +332,4 @@ window.LUCIDTR["bs-BA"] = {
  "Saved to codes": "Sačuvano u kodove",
  "code": "kod",
  "Could not check for updates.": "Ne mogu provjeriti ažuriranja."
-};
+,"Follow the phone":"Pratite telefon"};

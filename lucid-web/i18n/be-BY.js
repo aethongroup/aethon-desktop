@@ -331,4 +331,4 @@ window.LUCIDTR["be-BY"] = {
  "Save audio": "Захаваць аўдыя",
  "Saved to codes": "Захавана ў коды",
  "code": "код"
-};
+,"Follow the phone":"Сачыце за тэлефонам","Could not check for updates.":"Немагчыма праверыць наяўнасць абнаўленняў."};

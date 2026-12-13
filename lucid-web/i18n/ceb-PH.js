@@ -332,4 +332,4 @@ window.LUCIDTR["ceb-PH"] = {
  "Save audio": "I-save ang audio",
  "Saved to codes": "Naluwas sa mga kodigo",
  "code": "kodigo"
-};
+,"Follow the phone":"Sunda ang telepono","Could not check for updates.":"Dili masusi ang mga update."};

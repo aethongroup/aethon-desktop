@@ -332,4 +332,4 @@ window.LUCIDTR["eo"] = {
  "Save audio": "Konservi aŭdion",
  "Saved to codes": "Konservita al kodoj",
  "code": "kodo"
-};
+,"Follow the phone":"Sekvu la telefonon","Could not check for updates.":"Ne eblis kontroli por ĝisdatigoj."};
