@@ -70,7 +70,7 @@ print('equal', end='')
 PY
 }
 
-read_published() {
+read_published_feed() {
   local url body
   url="${FEED%/}/version/${PRODUCT}/android"
   # The tool first, then the read. A version read out of a command nobody checked was there is a number with
@@ -98,6 +98,61 @@ v = d.get('version')
 print(v if isinstance(v, str) and v else '')
 raise SystemExit(0 if isinstance(v, str) and v else 1)
 PY
+}
+
+# The published version, from the record the release itself wrote.
+#
+# This used to come from the feed route only, and on 2026-12-13 that stopped a build: datum-dl answered
+# 429 on its daily allowance, the guard exited 3, and a dispatch that was perfectly legal never started.
+# A downgrade guard that cannot run because a rate-limited Worker is down is not protecting anything - it
+# is just stopping work. The GitHub releases API is the same fact from a source that does not sit behind
+# that allowance: every publish writes a tag, so the highest tag IS what shipped.
+#
+# The feed is kept as a cross-check for when it answers, and as the fallback when the API cannot be read.
+# A disagreement is printed and the API wins, because the tag is what the release actually is.
+tag_prefix() {
+  # The feed names this product by its package; the releases name it by the product. Only sentrix differs
+  # today, and the map is here rather than at the call site so a second difference has one place to go.
+  case "$PRODUCT" in
+    sentrix) echo ident ;;
+    *) echo "$PRODUCT" ;;
+  esac
+}
+
+read_published_api() {
+  command -v gh >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no gh here, so the release tags were not read" >&2; return 3; }
+  [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "COULD NOT MEASURE: GITHUB_REPOSITORY is not set, so which repository's releases to read is unknown" >&2; return 3; }
+  local pre tags best
+  pre=$(tag_prefix)
+  if ! tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft \
+      --jq '.[] | select(.isDraft | not) | .tagName' 2>&1); then
+    echo "COULD NOT MEASURE: the release list could not be read: $(printf '%s' "$tags" | tr '\n' ' ' | cut -c1-200)" >&2
+    return 3
+  fi
+  best=$(printf '%s\n' "$tags" | sed -n "s/^${pre}-android-v\([0-9][0-9.]*\)$/\1/p" | sort -V | tail -1)
+  if [ -z "$best" ]; then
+    echo "COULD NOT MEASURE: no published ${pre}-android-v* release tag was found, so what shipped is unknown" >&2
+    return 3
+  fi
+  printf '%s' "$best"
+}
+
+read_published() {
+  local api feed rc
+  api=$(read_published_api); rc=$?
+  if [ "$rc" -eq 0 ] && [ -n "$api" ]; then
+    feed=$(read_published_feed 2>/dev/null) || feed=""
+    if [ -n "$feed" ] && [ "$feed" != "$api" ]; then
+      echo "NOTE: the release tag says $api and the feed says $feed; the tag is what shipped, so the tag is used" >&2
+    fi
+    printf '%s' "$api"
+    return 0
+  fi
+  # The API could not answer. Fall back to the feed rather than refusing to build on a source that was only
+  # ever a convenience.
+  feed=$(read_published_feed); rc=$?
+  [ "$rc" -eq 0 ] && printf '%s' "$feed"
+  return "$rc"
 }
 
 judge() {
@@ -147,19 +202,48 @@ printf '%s' "${FAKE_FEED_BODY:-}"
 exit "${FAKE_FEED_RC:-0}"
 STUBEOF
   chmod +x "$STUB/curl"
+  # A fake gh as well, so the feed cases keep testing the feed. Without it the API path runs first and every
+  # case would pass for the wrong reason - "GITHUB_REPOSITORY is not set" instead of "the feed did not answer".
+  cat > "$STUB/gh" <<'STUBEOF'
+#!/bin/bash
+if [ -n "${FAKE_TAGS:-}" ]; then printf '%s\n' "$FAKE_TAGS"; exit "${FAKE_TAGS_RC:-0}"; fi
+echo "gh: not configured in this self-test" >&2
+exit 1
+STUBEOF
+  chmod +x "$STUB/gh"
+  api_case() {
+    local name="$1" tags="$2" rc="$3" expect="$4" want="$5" got out
+    out=$(PATH="$STUB:$PATH" FAKE_TAGS="$tags" FAKE_TAGS_RC="$rc" GITHUB_REPOSITORY=o/r FAKE_FEED_BODY="${FAKE_FEED_BODY-{\"version\":\"2.2.28\"}}" FEED=http://stub bash -c '
+      PRODUCT=sentrix
+      '"$(declare -f tag_prefix read_published_api read_published_feed read_published)"'
+      v=$(read_published) || { echo "unreadable"; exit 1; }
+      echo "$v"
+    ' 2>/dev/null); got=$?
+    if [ "$expect" = read ] && { [ "$got" -ne 0 ] || [ "$out" != "$want" ]; }; then echo "self-test FAIL ($name): expected $want, got '$out' (exit $got)" >&2; fails=$((fails+1)); fi
+    if [ "$expect" = refuse ] && [ "$got" -eq 0 ]; then echo "self-test FAIL ($name): expected a refusal, got '$out'" >&2; fails=$((fails+1)); fi
+    printf '  %-28s %s\n' "$name" "$out"
+  }
   read_case() {
     local name="$1" body="$2" rc="$3" expect="$4" got out
     out=$(PATH="$STUB:$PATH" FAKE_FEED_BODY="$body" FAKE_FEED_RC="$rc" FEED=http://stub WANTED=2.2.30 bash -c '
       PRODUCT=sentrix
-      '"$(declare -f read_published)"'
-      v=$(read_published) || { echo "unreadable"; exit 1; }
+      '"$(declare -f read_published_feed)"'
+      v=$(read_published_feed) || { echo "unreadable"; exit 1; }
       echo "$v"
     ' 2>&1); got=$?
     if [ "$expect" = "read" ] && { [ "$got" -ne 0 ] || [ "$out" != "$5" ]; }; then echo "self-test FAIL ($name): expected to read $5, got '$out' (exit $got)" >&2; fails=$((fails+1)); fi
     if [ "$expect" = "refuse" ] && [ "$got" -eq 0 ]; then echo "self-test FAIL ($name): expected a refusal, got '$out'" >&2; fails=$((fails+1)); fi
     printf '  %-28s %s\n' "$name" "$out"
   }
-  echo 'the read:'
+  echo 'the read, from the release tags:'
+  api_case 'the highest tag wins' 'ident-android-v2.2.30
+ident-android-v2.2.9
+ident-android-store-v2.2.31
+lucid-android-v9.9.9' 0 read 2.2.30
+  api_case 'a store tag is not the channel' 'ident-android-store-v2.2.31' 0 read 2.2.28
+  api_case 'the API fails, the feed answers' '' 1 read 2.2.28
+  FAKE_FEED_BODY='' api_case 'both sources fail' '' 1 refuse ''
+  echo 'the read, from the feed:'
   read_case 'a feed that answers' '{"version":"2.2.29"}' 0 read 2.2.29
   read_case 'a feed with no version' '{"product":"sentrix"}' 0 refuse
   read_case 'a feed that fails' '' 22 refuse
