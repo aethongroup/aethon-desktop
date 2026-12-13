@@ -73,7 +73,11 @@ STUB
   # And the fault is planted, not assumed: a wrong certificate in that shape must go red and must name
   # both digests, because a check that failed on "unreadable" once will fail that way again.
   CASE=modern CERT=bbbb PATH="$bin:$PATH" bash "$0" "$dir/x.apk" aaaa >"$dir/out2" 2>&1 && rc2=0 || rc2=$?
-  if [ "$rc2" = 1 ] && grep -q "carries bbbb" "$dir/out2" && grep -q "carry aaaa" "$dir/out2"; then
+  # The refusal now prints each digest with its byte count beside it - "the file carries [bbbb] (4 bytes),
+  # published builds carry [aaaa] (4 bytes)" - so the two greps that looked for "carries bbbb" and "carry aaaa"
+  # could not match the sentence they were written against, and this case failed while the check was right.
+  # The case's intent is unchanged: both digests, both named.
+  if [ "$rc2" = 1 ] && grep -qF "carries [bbbb]" "$dir/out2" && grep -qF "carry [aaaa]" "$dir/out2"; then
     echo "PASS self-test: a wrong certificate in the newer shape fails and names both digests"
   else
     echo "SELF-TEST FAIL: the wrong-certificate case exited $rc2 and said: $(head -3 "$dir/out2" | tr '\n' ' ')"; bad=1
