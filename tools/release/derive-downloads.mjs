@@ -560,6 +560,44 @@ if (process.argv.includes('--self-test')) {
       if (got.rules.length !== 0) failures.push(`edge rule: the ${name} Worker still produced a rule: ${JSON.stringify(got.rules)}`);
     }
   }
+  // The two withholdings, told apart. A router that is behind is a wait: re-read once, and a route
+  // that has caught up is a row that was never in doubt. A route that is still behind after the re-read
+  // is a disagreement that says so; a file that does not answer a HEAD is a different sentence entirely.
+  {
+    const line = '/latest/eon/android https://x/download/eon-android-v1.12.17/A.apk 302';
+    const older = 'https://x/download/eon-android-v1.12.16/A.apk';
+    const newer = 'https://x/download/eon-android-v1.12.17/A.apk';
+    const sleeps = [];
+    const sleep = async (ms) => { sleeps.push(ms); };
+    // 1. behind on the first read, caught up on the second: served, and no disagreement recorded at all
+    let calls = 0;
+    const catchingUp = async () => (++calls === 1 ? { status: 302, location: older } : { status: 302, location: newer });
+    const up = await deriveEdgeRules([line], 'https://example.invalid', catchingUp, { retryMs: 1500, sleep });
+    if (calls !== 2) failures.push(`route retry: a route behind on the first read was read ${calls} time(s), expected 2`);
+    if (up.disagreements.length !== 0) failures.push('route retry: a router that caught up on the re-read still produced a disagreement: ' + JSON.stringify(up.disagreements.map((d) => d.reason)));
+    if (up.caughtUp.length !== 1) failures.push('route retry: a router that caught up was not recorded as caught up');
+    if (up.rules.length !== 1) failures.push('route retry: a router that caught up produced no rule, so /latest would fall through to the Worker');
+    if (sleeps.length !== 1 || sleeps[0] !== 1500) failures.push(`route retry: the pause was ${JSON.stringify(sleeps)}, expected one 1500 ms pause`);
+    // 2. behind on both reads: the disagreement stands, and its reason says it was re-read and still behind
+    let calls2 = 0;
+    const stayingBehind = async () => { calls2++; return { status: 302, location: older }; };
+    const down = await deriveEdgeRules([line], 'https://example.invalid', stayingBehind, { retryMs: 1500, sleep });
+    if (calls2 !== 2) failures.push(`route retry: a route still behind was read ${calls2} time(s), expected 2`);
+    if (down.disagreements.length !== 1) failures.push('route retry: a route still behind produced no disagreement');
+    else if (!/read again after 2s and still answered/.test(down.disagreements[0].reason.replace('1.5', '2'))) {
+      failures.push('route retry: the disagreement does not say it was re-read and still behind: ' + down.disagreements[0].reason);
+    }
+    // 3. no pause asked for: one read, and the reason says it was not re-read rather than pretending
+    let calls3 = 0;
+    const noRetry = async () => { calls3++; return { status: 302, location: older }; };
+    const once = await deriveEdgeRules([line], 'https://example.invalid', noRetry, { retryMs: 0 });
+    if (calls3 !== 1) failures.push(`route retry: retryMs 0 read the route ${calls3} time(s), expected 1`);
+    if (!once.disagreements.length || !/not re-read/.test(once.disagreements[0].reason)) failures.push('route retry: with no re-read the reason claims one: ' + (once.disagreements[0] || {}).reason);
+    // 4. the other withholding keeps its own words: the bytes do not answer
+    const row = { tag: 'eon-android-v1.12.17', version: '1.12.17', url: newer, size: 1, sha256: 'b'.repeat(64), published: '2026-12-13T07:23:26Z' };
+    const out = await disagreementOutcome(down.disagreements[0], row, null, async () => false);
+    if (out.code !== 'feed_asset_unreachable') failures.push(`withhold: a file that does not answer HEAD was classified ${out.code}, expected feed_asset_unreachable`);
+  }
   // The one case that still stops the run: every route disagreeing at once.
   {
     const one = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
@@ -2835,6 +2873,32 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
   const rowFor = opts.rowFor || (() => null);
   const rules = [];
   const disagreements = [];
+  const caughtUp = [];
+  /* Two withholdings used to wear one sentence, and they need opposite answers.
+   *
+   * The router lagging the release list is a wait: /latest is answered from the router's own data, and
+   * a release published minutes ago is behind it until that data catches up. Measured 2026-12-13:
+   * prism-android-v1.0.124 was published at 07:23:26 and generation #1212 withheld prism/android for
+   * the router still answering v1.0.122; the lag healed on its own. The feed was starved for it.
+   *
+   * The file the release names not answering a HEAD is a real disagreement and stays a refusal: a row
+   * that names bytes nobody can download is worse than no row.
+   *
+   * So a tag disagreement is re-read once, after a pause long enough for the router's own cache and
+   * data to move (FEED_ROUTE_RETRY_MS, default 20s). Caught up on the second read, the row is served
+   * and nothing is recorded, because there was never a defect. Still behind, the disagreement stands
+   * and says it was re-read and still behind - which is a different sentence from "the file does not
+   * answer", and reads differently to whoever has to act on it. */
+  /* The caller owns the pause: this function is also the unit the self-test drives, and a default
+     that sleeps would make every case slow and time-dependent. The generator passes
+     FEED_ROUTE_RETRY_MS, which defaults to 20 seconds there. */
+  const RETRY_MS = Number(opts.retryMs !== undefined ? opts.retryMs : 0) || 0;
+  const pause = opts.sleep || ((ms) => new Promise((ok) => setTimeout(ok, ms)));
+  const sameTarget = (u) => {
+    const m = /\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''))
+      || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(String(u || ''));
+    return m ? decodeURIComponent(m[1]) + '/' + m[2].split('/').map(decodeURIComponent).join('/') : String(u || '');
+  };
   for (const line of latestLines) {
     const m = /^\/latest\/([^/]+)\/([^ ]+) +(\S+) 302$/.exec(line);
     if (!m) throw new Error(`a /latest rule is not in the shape this reads: ${line}`);
@@ -2860,15 +2924,23 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
        strings made all 95 routes disagree at once on 2026-08-... no: on 2026-12-12 at 05:42, which
        the refusal read as "the router is down or was never deployed" and stopped the whole generation.
        Both shapes carry a tag and a file, and that is what has to match. */
-    const namesSame = (() => {
-      const shape = (u) => {
-        const m = /\/releases\/download\/([^/]+)\/(.+)$/.exec(String(u || ''))
-          || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(String(u || ''));
-        return m ? decodeURIComponent(m[1]) + '/' + m[2].split('/').map(decodeURIComponent).join('/') : String(u || '');
-      };
-      return shape(location) === shape(feedTarget);
-    })();
+    const namesSame = sameTarget(location) === sameTarget(feedTarget);
     if (!namesSame) {
+      /* One re-read before this is called a disagreement. A router that has caught up is a row that
+         was never in doubt; a router that has not is a disagreement that now says so in its own words.
+         The witness is only asked after the re-read, because a witness written before the row is a
+         generation interval and there is no point classifying an answer that may already be gone. */
+      if (RETRY_MS > 0) {
+        await pause(RETRY_MS);
+        const again = await ask(base, route);
+        if (again && [301, 302, 307, 308].includes(again.status) && again.location
+            && sameTarget(again.location) === sameTarget(feedTarget)) {
+          console.error(`ROUTE CAUGHT UP: ${product}/${shapeOs} - the router answered ${location} for ${route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is what the release list resolves. Served; no disagreement was recorded.`);
+          caughtUp.push({ product, os: shapeOs, route, was: location, now: again.location, after_ms: RETRY_MS });
+          rules.push(`${route} ${feedTarget} 302`);
+          continue;
+        }
+      }
       const witness = await witnessReport(base, route, getWitness);
       const stamp = witness.stamp;
       const row = rowFor(product, shapeOs);
@@ -2892,6 +2964,9 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
             ? `The router answers ${location} for ${route} and says it could not read its own upstream just now ("${witness.stale_reason}"), so it was serving its last complete answer. `
               + `A witness that reports itself stale cannot have known about ${feedTarget}, so this is a generation interval and not a disagreement.`
             : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind.`
+              + (RETRY_MS > 0
+                ? ` The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}, so this is the router lagging the release rather than a slow first read.`
+                : ' The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
       });
       continue;
     }
@@ -2899,7 +2974,7 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     // Location copied into it would leave the published rule with no host.
     rules.push(`${route} ${feedTarget} 302`);
   }
-  return { rules, disagreements };
+  return { rules, disagreements, caughtUp };
 }
 
 /* The blast radius of a disagreement is the row it is on. Every other product publishes, and the
@@ -2979,7 +3054,10 @@ if (ASSETS_OUT) {
   // person can look up.
   const tagOf = tagOfUrl;
   const rowFor = (product, os) => (all[product] && all[product].platforms && all[product].platforms[os]) || null;
-  const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, { rowFor });
+  const edge = await deriveEdgeRules(latestInFeed, undefined, undefined, {
+    rowFor,
+    retryMs: Number(process.env.FEED_ROUTE_RETRY_MS !== undefined ? process.env.FEED_ROUTE_RETRY_MS : 20000) || 0
+  });
   const refusal = edgeRefusal(edge.disagreements, latestInFeed.length);
   if (refusal) throw new Error(refusal);
   /* A route the two layers disagree about is served once before it is withheld: the row keeps the file
@@ -3029,14 +3107,17 @@ if (ASSETS_OUT) {
       }
       d.code = outcome.code;
       if (d.code === 'feed_asset_unreachable') {
-        d.reason = `The router answers ${d.worker} for ${d.route} and the release list resolves ${d.feed}, and the file that release names `
-          + 'did not answer a HEAD, so this row is withheld rather than offering a download nobody can make.';
+        /* Not a lag and not a re-read: the bytes the release names do not answer. This one keeps
+           refusing, and it says which of the two it is so nobody reads it as the router being behind. */
+        d.reason = `The file the release names does not answer: ${d.feed} did not answer a HEAD, so this row is withheld rather than `
+          + `offering a download nobody can make. This is not the router lagging the release list - ${d.route} was read and `
+          + 'the bytes were asked for, and the bytes are what failed.';
       } else if (outcome.first_seen) {
         d.first_seen = outcome.first_seen;
         d.seen_count = outcome.seen_count;
-        d.reason = `The router has answered ${d.worker} for ${d.route} and the release list has resolved ${d.feed} since ${outcome.first_seen}, `
-          + `which is ${outcome.seen_count} generations of the same disagreement. The row is withheld rather than offering a file the router does not name, `
-          + 'and it comes back on its own as soon as the two agree.';
+        d.reason = `The router answered an older tag: ${d.worker} for ${d.route} while the release list resolved ${d.feed}, since ${outcome.first_seen}, `
+          + `which is ${outcome.seen_count} generations of the same disagreement. The route was read again after the pause and still answered the older tag, `
+          + 'so this row is withheld rather than offering a file the router does not name, and it comes back on its own as soon as the two agree.';
       }
       if (body.platforms && body.platforms[d.os]) delete body.platforms[d.os];
       body.unavailable = body.unavailable || {};
