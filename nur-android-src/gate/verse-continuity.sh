@@ -50,14 +50,37 @@ START=$(probe "(function(){
     setTimeout(function(){
       var a=document.querySelector('audio');
       if(!a) return res(JSON.stringify({started:false, why:'no audio element'}));
-      window.__vc={gaps:[],trace:[],t0:performance.now()};
+      /* Every audio element, not the one that happens to exist at startup. The player keeps a second
+         element and swaps which one is playing at the boundary; a probe bound to the first element
+         listens to the idle one after the first verse and reports a gap that is really a silence.
+         Measured 13 Dec: the same mistake in the player made the button and the bar stop following,
+         and this row would have read it as a clean boundary. */
+      window.__vc={gaps:[],trace:[],t0:performance.now(),verses:[],ui:[]};
       var mark=function(k){ window.__vc.trace.push(k+'@'+Math.round(performance.now()-window.__vc.t0)); };
-      ['playing','ended','waiting','loadedmetadata','error'].forEach(function(k){
-        a.addEventListener(k,function(){ mark(k+(k==='playing'?'':' '+(a.currentSrc||'').split('/').pop())); });
-      });
-      a.addEventListener('ended',function(){ window.__vc.endAt=performance.now(); });
-      a.addEventListener('playing',function(){
-        if(window.__vc.endAt){ window.__vc.gaps.push(Math.round(performance.now()-window.__vc.endAt)); window.__vc.endAt=null; }
+      var els=[].slice.call(document.querySelectorAll('audio'));
+      var idx=function(el){ return els.indexOf(el); };
+      var sample=function(){
+        var b=document.querySelector('button.play-btn');
+        var pl=document.getElementById('player');
+        var bar=document.getElementById('barFill');
+        return {
+          btn: b ? (b.getAttribute('aria-label')||'') : '(no button)',
+          on: pl ? pl.classList.contains('is-playing') : null,
+          bar: bar ? bar.style.width : null
+        };
+      };
+      els.forEach(function(el){
+        ['playing','ended','waiting','loadedmetadata','error'].forEach(function(k){
+          el.addEventListener(k,function(){ mark(k+' e'+idx(el)+(k==='playing'?'':' '+(el.currentSrc||'').split('/').pop())); });
+        });
+        el.addEventListener('ended',function(){ window.__vc.endAt=performance.now(); });
+        el.addEventListener('playing',function(){
+          var f=(this.currentSrc||'').split('/').pop();
+          if(window.__vc.verses.indexOf(f)<0) window.__vc.verses.push(f);
+          if(window.__vc.endAt){ window.__vc.gaps.push(Math.round(performance.now()-window.__vc.endAt)); window.__vc.endAt=null; }
+          /* read the page one second into the verse, when a player that is following would have painted */
+          setTimeout(function(){ window.__vc.ui.push({at:window.__vc.verses.length, s:sample()}); }, 1000);
+        });
       });
       var btns=[].slice.call(document.querySelectorAll('button'));
       /* The player bar's own control, found by class, never by shape or position: v237 made the bar a
@@ -80,12 +103,38 @@ echo "--- letting it run across the verse boundaries (${RUN_S}s)"
 sleep "$RUN_S"
 
 echo "--- what the audio element did"
-READ=$(probe "JSON.stringify({gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
+READ=$(probe "JSON.stringify({gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
 printf '%s\n' "$READ"
 
-python3 - "$READ" "$BAR_MS" <<'PY'
+# The control, not the sound: a player that runs on while its own button says play is the state the
+# second element produced on 13 Dec. Press it twice - a toggle that took the play() branch on the
+# element already playing leaves the button dead, and only the second press shows it.
+echo "--- pressing the player's control twice, and reading what the app says after each press"
+TOGGLE=$(probe "(function(){
+  var b=document.querySelector('button.play-btn');
+  if(!b) return JSON.stringify({ok:false, why:'no button.play-btn on this page'});
+  var act=function(){ var e=[].slice.call(document.querySelectorAll('audio')).filter(function(x){return !x.paused;})[0] || document.querySelector('audio'); return e; };
+  var first=act(); var before=first?first.paused:null;
+  b.click();
+  return new Promise(function(res){ setTimeout(function(){
+    var a1=act(); var after1=a1?a1.paused:null;
+    b.click();
+    setTimeout(function(){
+      var a2=act(); res(JSON.stringify({ok:true, before:before, after1:after1, after2:a2?a2.paused:null,
+        label:b.getAttribute('aria-label')||'', ct:a2?+a2.currentTime.toFixed(2):null}));
+    }, 1500);
+  }, 1500); });
+})()") || exit 3
+printf '%s\n' "$TOGGLE"
+
+python3 - "$READ" "$BAR_MS" "$TOGGLE" <<'PY'
 import json, sys
 raw, bar = sys.argv[1], float(sys.argv[2])
+tog = {}
+try:
+    tog = json.loads(sys.argv[3])
+except Exception:
+    tog = {'ok': False, 'why': 'the toggle reading did not parse'}
 try:
     d = json.loads(raw)
 except Exception:
@@ -101,6 +150,43 @@ if len(gaps) < 4:
           'continuity - the run was too short or playback stopped early. Not a verdict.' % len(gaps))
     raise SystemExit(3)
 worst = max(gaps)
+# The three rows the user's own report named, checked before the number, because a gapless measurement
+# of a dead player is the worst outcome available: the sound ran while the button said play.
+bad = []
+ui = d.get('ui') or []
+after = [u for u in ui if (u.get('at') or 0) >= 2]
+if not after:
+    bad.append('the page never reported a state one second into a second verse, so whether the button and '
+               'the bar follow a boundary was not measured')
+else:
+    s0 = after[0].get('s') or {}
+    if not (s0.get('on') is True):
+        bad.append('after a verse boundary the player does not say it is playing (is-playing class %r)' % s0.get('on'))
+    if not s0.get('bar') or s0.get('bar') in ('0%', '0px', ''):
+        bad.append('after a verse boundary the bar reads %r, so the progress is not following the sound' % s0.get('bar'))
+    if 'pause' not in (s0.get('btn') or ''):
+        bad.append('after a verse boundary the button still says %r, so it offers play while the recitation runs' % s0.get('btn'))
+verses = d.get('verses') or []
+if len(verses) < 3:
+    bad.append('only %d verse(s) played (%s), so playback did not carry on past the second boundary'
+               % (len(verses), ', '.join(verses) or 'none'))
+if not tog.get('ok'):
+    bad.append('the player control could not be pressed: %s' % tog.get('why'))
+else:
+    if tog.get('before') is not True:
+        bad.append('before the first press the active element was already not paused (paused=%r), so the toggle was not measured on a playing verse' % tog.get('before'))
+    if tog.get('after1') is not True:
+        bad.append('one press did not stop playback (paused=%r), so the pause control does not control the verse that is playing' % tog.get('after1'))
+    if tog.get('after2') is not False:
+        bad.append('the second press did not resume playback (paused=%r), so the control is one-way' % tog.get('after2'))
+if bad:
+    print('FAIL: the boundary numbers below are not a verdict, because the player around them is wrong:')
+    for b in bad:
+        print('  - ' + b)
+    print('gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps else 'none measured'))
+    print('verses played: ' + (', '.join(verses) if verses else 'none'))
+    print('toggle: ' + json.dumps(tog))
+    raise SystemExit(1)
 if worst < bar:
     print('PASS: %d verse boundaries on the device, worst %d ms, every one under the %d ms bar'
           % (len(gaps), worst, bar))
