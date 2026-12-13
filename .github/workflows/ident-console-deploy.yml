@@ -113,6 +113,18 @@ jobs:
               print('note: the join is %s / %s and the record names %s / %s - expected when the tree changed; the bundle check decides' % (b, s, d['bytes'], d['sha256']))
           PY
 
+      - name: The page this tree builds is the page the record names
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The look lives in the tree, and the tree can build a page nobody chose: on 2026-12-13 main built
+          # 52b868bf while the host served af22fda3, and any push to ident-console/** would have replaced the
+          # page the user was looking at with it. The record holds the digest of the page the host actually
+          # answers with, so the tree has to reproduce that digest before it may deploy. The escapes resolve
+          # here the way the worker resolves them, which is what makes the comparison exact.
+          want=$(python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['page']['sha256'])")
+          node tools/release/console-page-digest.mjs ident-console/dist/worker.mjs --expect "$want"
+
       - name: The bundle this run would upload is the one the record names
         # What Cloudflare serves is wrangler's esbuild bundle of dist/worker.mjs, not dist/worker.mjs. The
         # record therefore holds the BUNDLE's sha, and the only honest comparison is bundle to bundle - the
