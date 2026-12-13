@@ -62,6 +62,9 @@ function walk(dir, acc) {
  * The guard was right and the tool was wrong. Tracked files only, so an untracked output directory cannot
  * change the id of a build it is not part of. */
 function trackedFiles() {
+  // A tree with no git history cannot produce FERRY's id, and that is a refusal rather than a fallback: a
+  // hash of "whatever files are here" is what produced three ids for one commit tonight. The build always
+  // runs in a checkout, so this only ever refuses a source tarball, and it says so in one sentence.
   const r = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) {
     throw new Error('git ls-files failed in ' + ROOT + ', so the build id cannot be derived from the committed tree: ' + String(r.stderr || '').slice(0, 200));
