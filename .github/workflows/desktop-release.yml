@@ -203,6 +203,22 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The version this release publishes under
         shell: bash
         # One code path for every product: a product that declares VERSION-ORDER publishes under it,
@@ -461,6 +477,22 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -732,6 +764,22 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: The commit this platform was built from
+        shell: bash
+        # source_ref can be a branch, so the run's own SHA is not the tree this leg built. Each leg
+        # resolves its own HEAD and hands it to finalize, which writes one line per platform into the
+        # note; a leg that recorded nothing stops the release rather than being quietly left out.
+        run: |
+          set -e
+          SHA=$(git rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$SHA" > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+          echo "this leg built $SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -998,6 +1046,13 @@ jobs:
         with:
           # the product's tree when the caller names one, otherwise the ref this run came from
           ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.sha }}
+      - name: Collect the commit each platform was built from
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-commit-*
+          path: ${{ github.workspace }}/source-commits
+          merge-multiple: true
+
       - name: The tooling this lane carries, which a product branch may not
         # The tree and the tooling are two different things. A product whose code lives on its own
         # branch has that branch's copy of tools/release, which lags main's: on 2026-12-13 FERRY's
@@ -1123,6 +1178,20 @@ jobs:
             ALLOW_UNRECORDED_SITE=1
             echo "note: this product has no site, so the note names the committed tree at $HEAD_SHA"
           fi
+          # One SHA for a release three runners built would claim something none of them can support, so
+          # every leg's own resolved commit goes into the note. A leg that recorded nothing stops the note
+          # rather than being left out of a list that then reads as complete.
+          PLATFORM_COMMITS=$(for f in "$GITHUB_WORKSPACE"/source-commits/*.txt; do
+            [ -s "$f" ] || { echo "::error::$f is empty, so one platform's commit is unknown"; exit 1; }
+            awk '{printf "%s %s; ", $1, $2}' "$f"
+          done)
+          PLATFORM_COMMITS=${PLATFORM_COMMITS%; }
+          if [ -z "$PLATFORM_COMMITS" ]; then
+            echo "::error::no leg handed finalize the commit it built, so the note cannot name what shipped"
+            exit 1
+          fi
+          SOURCE_DESC="$SOURCE_DESC; built by $PLATFORM_COMMITS"
+          echo "note: $SOURCE_DESC"
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
