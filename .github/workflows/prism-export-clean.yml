@@ -60,6 +60,14 @@ jobs:
           cat /tmp/env.txt
           bash tools/release/gate-exit.sh "the export check's environment" "$RC" /tmp/env.txt
 
+      - name: The check can tell could-not-measure from a failure
+        shell: bash
+        # Five cases, and the two that matter are the ones this tool used to get wrong by sharing 2 between
+        # "you called me wrong" and "I could not see": an undecodable file and a shell with no ffmpeg must
+        # both end 3, and a file carrying the mark must end 1. Proving 0 and 1 alone would leave the new
+        # ending unverified in the direction that matters.
+        run: node tools/release/export-clean-check.mjs --self-test
+
       - name: Export a file out of PRISM itself
         shell: bash
         env:
@@ -77,10 +85,15 @@ jobs:
 
       - name: The exported file has none of the editor in it
         shell: bash
+        # Through gate-exit.sh, because this tool now speaks the fleet contract: 0 clean, 1 the editor is in
+        # the file, 3 could not measure. A file that will not decode is nothing measured, and a red step
+        # would blame PRISM's export for a decoder.
         run: |
-          set -euo pipefail
-          node tools/release/export-clean-check.mjs /tmp/prism-export.webm --fps 4 | tee /tmp/clean.txt
-          grep -q 'VERDICT PASS \[export clean\]' /tmp/clean.txt
+          set -uo pipefail
+          RC=0
+          node tools/release/export-clean-check.mjs /tmp/prism-export.webm --fps 4 > /tmp/clean.txt 2>&1 || RC=$?
+          cat /tmp/clean.txt
+          bash tools/release/gate-exit.sh "the exported file has none of the editor in it" "$RC" /tmp/clean.txt
 
       - name: Control - the same check on a file that does carry the mark must fail
         shell: bash

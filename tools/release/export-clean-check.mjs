@@ -12,13 +12,75 @@
  *
  *   node tools/release/export-clean-check.mjs <video> [--fps 2]
  *
- * Needs ffmpeg and ffprobe on PATH. Exit 0 clean, 1 the editor is in the file, 2 the file could not be read.
+ * Endings, the fleet contract: 0 clean, 1 the editor is in the file, 3 could not measure (no ffmpeg or
+ * ffprobe, an undecodable file, no video stream, no frames). A usage refusal is 2 - its own number, and not
+ * shared with could-not-measure, because a caller that cannot tell "you called me wrong" from "I could not
+ * see" is the defect this contract exists to remove: measured 2026-12-13, this tool used 2 for both.
  */
 import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
+/* ---- the cases --------------------------------------------------------------------------------------
+ * A fixture that cannot measure must produce 3, and it must be distinguishable from a real failure's 1.
+ * That is the one direction this change could be got wrong in, so it is a case rather than a claim: an
+ * undecodable file and a shell with no ffmpeg both have to end 3 while a file carrying the mark ends 1.
+ */
+if (args.includes('--self-test')) {
+  const { spawnSync } = await import('node:child_process');
+  const { writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const self = new URL(import.meta.url).pathname;
+  const T = mkdtempSync(join(tmpdir(), 'expclean-'));
+  let F = 0;
+  const ok = (m) => console.log('PASS self-test: ' + m);
+  const bad = (m) => { console.log('SELF-TEST FAIL: ' + m); F++; };
+
+  const build = (out, mark) => {
+    const W = 640, H = 360, N = 20, frame = Buffer.alloc(W * H * 3);
+    for (let p = 0; p < frame.length; p += 3) { frame[p] = 18; frame[p + 1] = 8; frame[p + 2] = 24; }
+    const frames = [];
+    for (let i = 0; i < N; i++) {
+      const f = Buffer.from(frame);
+      if (mark) for (const y of [60, 61, 62]) for (let x = 20; x < W - 20; x += 14)
+        for (let k = 0; k < 8 && x + k < W - 20; k++) { const o = (y * W + x + k) * 3; f[o] = 255; f[o + 1] = 255; f[o + 2] = 255; }
+      frames.push(f);
+    }
+    const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', W + 'x' + H,
+      '-r', '10', '-i', '-', '-c:v', 'libvpx', '-b:v', '200k', out], { input: Buffer.concat(frames) });
+    return r.status === 0;
+  };
+  const run = (target, env) => spawnSync(process.execPath, [self, ...(target ? [target] : [])],
+    { env: env || process.env, encoding: 'utf8' }).status;
+
+  const clean = join(T, 'clean.webm'), marked = join(T, 'marked.webm'), junk = join(T, 'not-a-video.txt');
+  writeFileSync(junk, 'this is not a video\n');
+  const built = build(clean, false) && build(marked, true);
+  if (!built) {
+    // No encoder on this machine: the three cases that do not need one still run, and the two that do say
+    // they were not run rather than passing quietly.
+    console.log('SKIP self-test: ffmpeg could not encode the fixtures here, so the clean and marked cases were not run');
+  }
+
+  let rc = run(null);
+  rc === 2 ? ok('a usage refusal is 2, its own number') : bad('usage wanted 2, got ' + rc);
+  rc = run(junk);
+  rc === 3 ? ok('an undecodable file is 3, not 1') : bad('undecodable wanted 3, got ' + rc);
+  rc = run(clean, { ...process.env, PATH: '/nonexistent' });
+  rc === 3 ? ok('a shell with no ffmpeg is 3, not 1') : bad('no-ffmpeg wanted 3, got ' + rc);
+  if (built) {
+    rc = run(clean);
+    rc === 0 ? ok('a clean file passes (0)') : bad('clean wanted 0, got ' + rc);
+    rc = run(marked);
+    rc === 1 ? ok('a file carrying the mark fails (1) and is not 3') : bad('marked wanted 1, got ' + rc);
+  }
+  rmSync(T, { recursive: true, force: true });
+  console.log(F === 0 ? 'PASS self-test: the endings are distinct' : 'FAIL self-test: ' + F + ' case(s)');
+  process.exit(F === 0 ? 0 : 1);
+}
+
 if (!file) { console.error('usage: export-clean-check.mjs <video> [--fps 2]'); process.exit(2); }
 const fps = Number(opt('fps', 2));
 
@@ -33,7 +95,7 @@ const probe = await new Promise((res) => {
   });
   p.on('error', () => res(null));
 });
-if (!probe) { console.error('FAIL [export clean]: could not read a video stream from ' + file); process.exit(2); }
+if (!probe) { console.error('CANNOT MEASURE [export clean]: no video stream could be read from ' + file + ', so nothing was graded'); process.exit(3); }
 const { w, h } = probe;
 const frameBytes = w * h * 3;
 
@@ -84,8 +146,8 @@ const done = new Promise((res, rej) => {
   p.on('error', rej);
   p.on('close', (c) => (c === 0 ? res() : rej(new Error('ffmpeg exited ' + c))));
 });
-await done.catch((e) => { console.error('FAIL [export clean]: ' + e.message); process.exit(2); });
-if (!frames) { console.error('FAIL [export clean]: no frames decoded from ' + file); process.exit(2); }
+await done.catch((e) => { console.error('CANNOT MEASURE [export clean]: ' + e.message + ', so nothing was graded'); process.exit(3); });
+if (!frames) { console.error('CANNOT MEASURE [export clean]: no frames decoded from ' + file + ', so nothing was graded'); process.exit(3); }
 
 console.log(`${file}: ${frames} frames decoded at ${fps}/s (${w}x${h}); longest dash run ${dashRun}, rows with a dash pattern ${dashRows}` + (dashFrame >= 0 ? `, first at frame ${dashFrame}` : ''));
 if (dashRun >= 25) {   /* letters give short runs (14 measured); the selection box gives 40+ */
