@@ -416,10 +416,21 @@ jobs:
             echo
             cat payload.stamp.txt
           } > notes.txt
+          # EVERY ASSET GETS A .sha256 SIBLING, written here from the bytes about to be uploaded.
+          # The servability gate refuses a release whose asset has no sibling - "its download route would
+          # serve a digest nobody can check" - and it was right to: the release chain published five assets
+          # with no digests at all, twice in one day (prism-payload-v165, lucide-payload-v907), because this
+          # line uploaded the files and nothing wrote the digests. The sibling is generated rather than
+          # hand-made so it cannot disagree with the asset it names, and the glob below carries them up.
+          for f in *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt; do
+            [ -f "$f" ] || { echo "::error::expected asset $f is not in dist/payload, so its digest cannot be written"; exit 1; }
+            sha256sum "$f" > "$f.sha256"
+          done
+          echo "digests written: $(ls -1 *.sha256 | wc -l)"
           gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
             --title "$PRODUCT payload ${{ inputs.tag }}" \
             --notes-file notes.txt \
-            *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt
+            *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt *.sha256
 
       - name: Published means the assets read back, not that the upload returned
         shell: bash
