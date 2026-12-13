@@ -30,6 +30,25 @@ export function shape(u) {
 
 const HOP = [301, 302, 303, 307, 308];
 
+/* Which side is older, in words a reader does not have to work out. "Mismatch" is one sentence for two
+   different failures and they hurt different people:
+     the route is behind the feed  - a person following /latest gets an old build now;
+     the feed is behind the route  - a person following the feed downloads an old build until it catches up.
+   Same underlying lag, different reader, so the line says which. */
+function versionOf(text) {
+  const m = /v?(\d+(?:\.\d+)*)/.exec(String(text || ''));
+  return m ? m[1] : null;
+}
+function cmpVersions(a, b) {
+  if (!a || !b) return null;
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
 /* The whole check, with the network passed in so it can be driven from planted input. Returns the
    counts, the exit the CLI would use, and the lines a reader would see - one function, so the self-test
    and the real run cannot drift apart. */
@@ -88,7 +107,15 @@ export async function proveRoutes({ site, feed, only = null, fetchImpl = fetch, 
       continue;
     }
     if (shape(loc) !== shape(row.url)) {
-      sink.error(say(`MISMATCH ${product}/${os}: the feed serves ${shape(row.url)}, and the live route answers ${shape(loc)}. The row and the route are published by different answers, and the person gets the route.`));
+      const feedTag = shape(row.url).split('/')[0];
+      const routeTag = shape(loc).split('/')[0];
+      const c = cmpVersions(versionOf(routeTag), versionOf(feedTag) || row.version);
+      const how = c === -1
+        ? `THE ROUTE IS BEHIND THE FEED: the live route answers ${routeTag} and the feed serves ${feedTag}, so anyone following /latest gets the older build now.`
+        : c === 1
+          ? `THE FEED IS BEHIND THE ROUTE: the feed serves ${feedTag} and the live route already answers ${routeTag}, so anyone following the feed downloads the older build until it catches up.`
+          : `THE ROUTE NAMES A DIFFERENT FILE AT THE SAME VERSION: the feed serves ${shape(row.url)} and the live route answers ${shape(loc)}. Neither side is newer, so one of them is wrong.`;
+      sink.error(say(`MISMATCH ${product}/${os}: ${how}`));
       bad++;
       continue;
     }
@@ -134,6 +161,23 @@ async function selfTest() {
       fetchImpl: async (url) => (url.includes('versions.json') ? res(200) : res(302, older)) });
     if (out.exit !== 1 || out.bad !== 1) failures.push(`selftest: a route naming an older tag gave exit ${out.exit}, ${out.bad} bad`);
     if (!out.lines.some((l) => l.includes('prism-android-v1.0.122'))) failures.push('selftest: the older-tag mismatch does not name the tag the route answered');
+    if (!out.lines.some((l) => l.includes('THE ROUTE IS BEHIND THE FEED'))) failures.push('selftest: a route naming an older tag is not named as the route being behind');
+  }
+  // 2b. the route answers a NEWER tag than the feed: the other direction, and it must say so in its own words
+  {
+    const newer = row.url.replace('v1.0.124/PRISM-Android-1.0.124', 'v1.0.126/PRISM-Android-1.0.126');
+    const out = await proveRoutes({ site: 'https://site', feed: 'https://site/versions.json', ...quiet,
+      fetchImpl: async (url) => (url.includes('versions.json') ? res(200) : res(302, newer)) });
+    if (out.exit !== 1 || out.bad !== 1) failures.push(`selftest: a route naming a newer tag gave exit ${out.exit}, ${out.bad} bad`);
+    if (!out.lines.some((l) => l.includes('THE FEED IS BEHIND THE ROUTE'))) failures.push('selftest: a route ahead of the feed is not named as that');
+    if (out.lines.some((l) => l.includes('THE ROUTE IS BEHIND THE FEED'))) failures.push('selftest: a route ahead of the feed is reported as the route being behind');
+  }
+  // 2c. a different file at the same version is neither direction
+  {
+    const other = row.url.replace('PRISM-Android-1.0.124-release.apk', 'PRISM-Android-1.0.124-other.apk');
+    const out = await proveRoutes({ site: 'https://site', feed: 'https://site/versions.json', ...quiet,
+      fetchImpl: async (url) => (url.includes('versions.json') ? res(200) : res(302, other)) });
+    if (!out.lines.some((l) => l.includes('SAME VERSION'))) failures.push('selftest: a different file at the same version is not named as that');
   }
   // 3. the route answers 200 instead of a redirect: a different refusal, and it must not read as a lag
   {
@@ -173,7 +217,7 @@ async function selfTest() {
     console.error(`SELF-TEST FAILED: ${failures.length} case(s)`);
     return 1;
   }
-  console.log('SELF-TEST PASS: 7 cases - a route that agrees, a route naming an older tag, a route that does not redirect, an unreadable feed, an unreadable route, a feed with nothing to prove, and --only narrowing to one row');
+  console.log('SELF-TEST PASS: 9 cases - a route that agrees, a route naming an older tag (the route is behind the feed), a route naming a newer tag (the feed is behind the route), a different file at the same version, a route that does not redirect, an unreadable feed, an unreadable route, a feed with nothing to prove, and --only narrowing to one row');
   return 0;
 }
 
