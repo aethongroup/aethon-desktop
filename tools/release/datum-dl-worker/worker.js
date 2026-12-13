@@ -2023,10 +2023,42 @@ function countRequest(env, request, res, started) {
   });
 }
 
+/* THE EDGE IS WHERE THE ALLOWANCE IS SPENT, and until 2026-12-13 nothing told it to hold anything.
+   Measured that morning: /version and /versions.json answered `cache-control: public, max-age=60`, and
+   a second request three seconds later came back with no cf-cache-status header at all - the response
+   never entered the cache layer. max-age is an instruction to browsers; the CDN layer reads
+   Cloudflare-CDN-Cache-Control. The bill for the gap is in the same morning's numbers: 45,736 Function
+   invocations on this project in nine hours, about 1.33 a second, from route walks and update checks
+   asking the same questions over and over.
+
+   s-maxage here is deliberately the same 60 seconds the browser was already told: it buys roughly 60x
+   fewer invocations on a polled route without making a release any slower to appear than it already is.
+   Three answers are never cached: ?refresh=1 (no-store, by design), a stale answer (x-dl-stale), and
+   anything that is not a 200. A release landing inside the 60 seconds is served one generation late at
+   worst, which is the same window the header has claimed since the route was written.
+*/
+var CDN_CACHE_ROUTES = /^\/(?:dl\/)?(?:version|sha256)\//;
+var CDN_CACHE_DOC = /^\/(?:dl\/)?versions(?:\.json)?$/;
+function cdnCache(path, res, method) {
+  try {
+    if (!res || (method !== "GET" && method !== "HEAD")) return res;
+    if (res.status !== 200) return res;
+    if (!CDN_CACHE_ROUTES.test(path) && !CDN_CACHE_DOC.test(path)) return res;
+    if (res.headers.get("x-dl-stale")) return res;
+    if (/no-store/.test(res.headers.get("cache-control") || "")) return res;
+    var h = new Headers(res.headers);
+    h.set("Cloudflare-CDN-Cache-Control", "public, s-maxage=60");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) {
+    return res;
+  }
+}
+
 export default {
   async fetch(request, env) {
     var started = Date.now();
     var res = await handle(request, env);
+    try { res = cdnCache(new URL(request.url).pathname, res, request.method); } catch (e) {}
     try { countRequest(env, request, res, started); } catch (e) {}
     return res;
   }
@@ -2035,4 +2067,4 @@ export default {
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson };
+export { familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache };
