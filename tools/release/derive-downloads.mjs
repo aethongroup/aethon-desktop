@@ -1525,6 +1525,13 @@ const generated = new Date().toISOString();
 // being a plausible reason for the same answers. The page reads this and says so when the moment passes,
 // because a stale feed does not fail: every link on it still resolves, to an older build.
 const STALE_AFTER_MINUTES = 90;
+/* staleAfter is CONSUMER TOLERANCE, not a deploy SLA. It says how old this document may be before a consumer
+   should treat it as broken rather than merely old, and it is sized to how long this generator may
+   legitimately go between runs - the cron floor measured at one and a half to two hours - not to how fast a
+   deploy propagates. Those are separate numbers answering separate questions: max-age=60 is the cache's
+   (how long any cache may reuse this body), and the 180 seconds in latest-vs-version.mjs is the publish's
+   (has the deploy reached the alias). Do not reconcile the three; on 2026-12-13 someone did, and a
+   ninety-minute lag was reported that was really a timestamp labelled Z that was EET. */
 const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1000).toISOString();
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
