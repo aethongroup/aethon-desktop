@@ -71,6 +71,13 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  # Read, and only read. tools/ci/gate-vs-base.py asks GitHub which run last measured this branch, because a
+  # scheduled run has no push behind it to be a base and HEAD^ is another lane's commit. That question is
+  # answered by listing this workflow's own runs, which is an actions: read call. The token is in the
+  # environment for that one question and no step prints it.
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
   no-version-writes:
     runs-on: ubuntu-latest

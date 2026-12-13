@@ -100,8 +100,70 @@ def load_deadlines(path=BASELINE):
     return {str(k): str(v) for k, v in (data.get('deadlines') or {}).items()}
 
 
+def last_completed_run_head():
+    """The head of the newest completed run of this workflow on this branch, for an event that carries no push.
+
+    On a schedule there is no push, so there is no `before` to be a base, and the old fallback was HEAD^ - the
+    previous commit, usually another lane's commit seconds old. Every finding on the tree then read as
+    "introduced by this push" against a base that is not the base the question means. Measured on 2026-12-13:
+    the daily sweep reported 196 findings across 28 files as introduced by one commit, and two gates could not
+    compare at all, because the base run itself failed on a tree that was nobody's push.
+
+    The base such a run means is the head of the last run that completed: that is the commit the tree was last
+    measured at, and everything since it is genuinely unmeasured. A cancelled run is not a base - it measured
+    nothing - so only success and failure count.
+
+    Returns '' when it cannot be read, and says on stderr which question it could not answer. A base that falls
+    back silently is how this file spent a night measuring the wrong object, so the fallback is printed.
+    """
+    event = (os.environ.get('GITHUB_EVENT_NAME') or '').strip()
+    if event not in ('schedule', 'workflow_dispatch', 'workflow_call'):
+        return ''
+    repo = (os.environ.get('GITHUB_REPOSITORY') or '').strip()
+    branch = (os.environ.get('GITHUB_REF_NAME') or 'main').strip()
+    me = (os.environ.get('GITHUB_RUN_ID') or '').strip()
+    if not repo:
+        return ''
+    # The workflow's own file, out of GITHUB_WORKFLOW_REF, so the question is asked of this workflow's runs
+    # rather than of a page of every workflow's runs: at 200 runs a day in this repository a page of the
+    # newest hundred is a couple of hours, and the run this needs to find can be a day old.
+    ref = (os.environ.get('GITHUB_WORKFLOW_REF') or '').strip()
+    wf = ref.split('@')[0].split('/.github/workflows/')[-1] if '/.github/workflows/' in ref else ''
+    name = (os.environ.get('GITHUB_WORKFLOW') or '').strip()
+    if wf:
+        url = 'repos/%s/actions/workflows/%s/runs?branch=%s&per_page=20' % (repo, wf, branch)
+        jq = '.workflow_runs[] | [.id, (.conclusion // ""), .head_sha] | @tsv'
+    elif name:
+        url = 'repos/%s/actions/runs?branch=%s&per_page=100' % (repo, branch)
+        jq = '.workflow_runs[] | select(.name == "%s") | [.id, (.conclusion // ""), .head_sha] | @tsv' % name
+    else:
+        return ''
+    why = ''
+    try:
+        got = subprocess.run(['gh', 'api', url, '--jq', jq], capture_output=True, text=True, timeout=60)
+        if got.returncode != 0:
+            why = (got.stderr.strip().splitlines() or ['no reason given'])[-1][:200]
+        else:
+            for line in got.stdout.splitlines():
+                parts = line.split('\t')
+                if len(parts) != 3:
+                    continue
+                rid, concl, sha = parts
+                if rid == me or concl not in ('success', 'failure'):
+                    continue
+                if sha and usable(sha):
+                    return sha
+            why = 'no completed run of %s on %s is an ancestor of this commit' % (wf or name, branch)
+    except (OSError, subprocess.SubprocessError) as exc:
+        why = str(exc)
+    print('note: the last completed run could not be read (%s), so the base is the previous commit and '
+          '"introduced" means "since the commit before this one", not "since the tree was last measured"'
+          % why, file=sys.stderr)
+    return ''
+
+
 def base_sha():
-    """The commit this push was pushed onto, when the event says so, else the previous commit."""
+    """The commit this run is measured against: the push's base, else the last completed run's head, else HEAD^."""
     sha = (os.environ.get('GATE_BASE') or '').strip()
     if sha:
         return sha
@@ -113,6 +175,9 @@ def base_sha():
             before = ''
         if before and set(before) != {'0'}:
             return before
+    measured = last_completed_run_head()
+    if measured:
+        return measured
     r = subprocess.run(['git', 'rev-parse', '--verify', '-q', 'HEAD^'],
                        cwd=TREE, capture_output=True, text=True)
     return r.stdout.strip()
@@ -240,7 +305,14 @@ def main(argv):
     # silence a clean base. The load failures are named here for the same reason the gates name theirs.
     LOAD_FAILURE = re.compile(r'COULD-NOT-RUN|NOT MEASURED|Cannot find module|No such file or directory|'
                               r"can't open file|ModuleNotFoundError|command not found", re.I)
-    unmeasured = [l for l in bout.splitlines() if LOAD_FAILURE.search(l)]
+    base_ids = findings(bout)
+    # A line that parses as a finding is a finding, whatever words it quotes - and a base run that printed
+    # findings measured something, so its exit 1 is a verdict about the base tree rather than a load failure.
+    # lint-checkout's summary says "...and the shell says \"No such file or directory\"", which is the gate
+    # describing the defect; this wrapper read that as the base failing to load, so the one gate that names a
+    # missing file could never be compared against a base at all. Measured 2026-12-13: that is why checkout
+    # reported COULD-NOT-RUN on every scheduled run while the base was perfectly readable.
+    unmeasured = [] if base_ids else [l for l in bout.splitlines() if LOAD_FAILURE.search(l)]
     if brc not in (0, 1) or unmeasured:
         # The base could not be measured, so whether this push introduced the finding is unknown. That is a
         # verdict of its own: COULD-NOT-RUN, exit 3. Reporting it as a red about this push was wrong in both
@@ -252,7 +324,6 @@ def main(argv):
                  '\n  the base run said: ' + unmeasured[0].strip()[:200] if unmeasured else ''))
         return 3
 
-    base_ids = findings(bout)
     new = [f for f in head if f not in base_ids]
     pre = [f for f in head if f in base_ids]
 
@@ -391,6 +462,21 @@ def self_test():
         r2 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                              os.path.join(tmp, 'gate-unmeasured.sh')], env=env_clean, cwd=tmp,
                             capture_output=True, text=True)
+        # And the other direction: a gate whose finding DESCRIBES a missing file is not a gate that failed to
+        # load. Its summary quotes the shell's words, and the wrapper used to read that as the base being
+        # unreadable - which made the one gate that names a missing file impossible to compare at all.
+        open(os.path.join(tmp, 'gate-describes-missing.sh'), 'w').write(
+            '#!/bin/sh\n'
+            'cat findings.txt\n'
+            'echo "probe: the workspace is empty, so the shell says \\"No such file or directory\\", which is the defect"\n'
+            'exit 1\n')
+        os.chmod(os.path.join(tmp, 'gate-describes-missing.sh'), 0o755)
+        r3 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                             os.path.join(tmp, 'gate-describes-missing.sh')], env=env, cwd=tmp,
+                            capture_output=True, text=True)
+        if r3.returncode != 0:
+            problems.append('a gate whose finding describes a missing file: expected green because the base has '
+                            'the same finding, got %d\n%s' % (r3.returncode, r3.stdout))
         reason = {'probe': 'the self-test carries this one, and says so, which is the point'}
         soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
         late = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
@@ -408,6 +494,33 @@ def self_test():
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green')
         case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason, {'probe': soon})
         case('a clean gate with nothing recorded', '', {}, 'green')
+
+        # The base for a run that has no push behind it. In this fixture HEAD^ is the commit that already
+        # carries the finding and clean_base is the one before it, so the two answers give two different
+        # verdicts and the case can tell them apart. The control is the same environment with an API that
+        # does not answer, which is the fallback a reader has to be told about.
+        sched = dict(os.environ)
+        for k in ('GATE_BASE', 'GITHUB_EVENT_PATH'):
+            sched.pop(k, None)
+        sched.update(GITHUB_EVENT_NAME='schedule', GITHUB_EVENT_PATH='', GITHUB_REPOSITORY='a/b',
+                     GITHUB_REF_NAME='main', GITHUB_RUN_ID='1',
+                     GITHUB_WORKFLOW_REF='a/b/.github/workflows/probe.yml@refs/heads/main')
+        bin_answers = os.path.join(tmp, 'bin-answers')
+        bin_silent = os.path.join(tmp, 'bin-silent')
+        os.makedirs(bin_answers, exist_ok=True)
+        os.makedirs(bin_silent, exist_ok=True)
+        open(os.path.join(bin_answers, 'gh'), 'w').write(
+            '#!/bin/sh\necho "999\tfailure\t%s"\n' % clean_base)
+        open(os.path.join(bin_silent, 'gh'), 'w').write(
+            '#!/bin/sh\necho "gh: Not Found (HTTP 404)" >&2\nexit 1\n')
+        for d in (bin_answers, bin_silent):
+            os.chmod(os.path.join(d, 'gh'), 0o755)
+        case('a scheduled run measured against the head of the last completed run',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red',
+             base_env=dict(sched, PATH=bin_answers + ':' + os.environ.get('PATH', '')))
+        case('the same run when that run cannot be read, so the base is the previous commit',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'green',
+             base_env=dict(sched, PATH=bin_silent + ':' + os.environ.get('PATH', '')))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -416,7 +529,9 @@ def self_test():
         for p in problems:
             print('  ' + p)
         return 1
-    print('SELF-TEST PASS: a finding the base did not have is red; the same finding on both sides is not '
+    print('SELF-TEST PASS: a finding the base did not have is red; a run with no push behind it is measured '
+          'against the head of the last completed run rather than the previous commit, and says so when that '
+          'run cannot be read; the same finding on both sides is not '
           'this push\'s, so it is green whether or not it is recorded, and it is named and counted either '
           'way; a recorded one with no reason written down is red because the record is the defect, and one '
           'whose deadline passed is red because the date is the enforcement; a record left behind after a '
