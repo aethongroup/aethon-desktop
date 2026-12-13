@@ -256,9 +256,15 @@ jobs:
           set -euo pipefail
           TAG="v${{ inputs.version }}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to mirror"; exit 1; }
-          cp "$APK" /tmp/REDLINE-android.apk
-          WANT=$(sha256sum /tmp/REDLINE-android.apk | cut -d' ' -f1)
-          ( cd /tmp && sha256sum REDLINE-android.apk > REDLINE-android.apk.sha256 )
+          # The name carries the version. The desktop packages in this same release already do, and a file
+          # called only REDLINE-android.apk cannot be told apart from last week's once it is mirrored or
+          # cached - which is exactly what the route check caught on v0.8.43: the chain ended on a signed
+          # address whose file named no release. Old releases keep the name they were published under, so
+          # every link anyone saved still resolves; only new releases publish this one.
+          NAME="REDLINE-${{ inputs.version }}-android.apk"
+          cp "$APK" "/tmp/$NAME"
+          WANT=$(sha256sum "/tmp/$NAME" | cut -d' ' -f1)
+          ( cd /tmp && sha256sum "$NAME" > "$NAME.sha256" )
           NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before
           publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider
           present, and the signing certificate checked against the published key.
@@ -266,18 +272,18 @@ jobs:
           which reads the private tree with the same token; this job publishes only the APK.
           installed: this publish installed these bytes on an Android emulator and read versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }} back out of the package before uploading them - $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
           if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber /tmp/REDLINE-android.apk /tmp/REDLINE-android.apk.sha256
+            gh release upload "$TAG" -R "$DOWNLOADS_REPO" --clobber "/tmp/$NAME" "/tmp/$NAME.sha256"
           else
-            gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" /tmp/REDLINE-android.apk /tmp/REDLINE-android.apk.sha256
+            gh release create "$TAG" -R "$DOWNLOADS_REPO" --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
           fi
-          GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq '.assets[] | select(.name=="REDLINE-android.apk") | .size')
-          GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern REDLINE-android.apk -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)
+          GOT=$(gh release view "$TAG" -R "$DOWNLOADS_REPO" --json assets --jq ".assets[] | select(.name==\"$NAME\") | .size")
+          GOT_SHA=$(gh release download "$TAG" -R "$DOWNLOADS_REPO" --pattern "$NAME" -O /tmp/readback.apk >/dev/null 2>&1 && sha256sum /tmp/readback.apk | cut -d' ' -f1 || echo unreadable)
           echo "mirrored: $GOT bytes, read back sha256 ${GOT_SHA}"
           if [ "$GOT_SHA" != "$WANT" ]; then
             echo "FAIL: the file in $DOWNLOADS_REPO is $GOT_SHA and the audited file is $WANT - the download page would serve a different build"
             exit 1
           fi
-          echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG (REDLINE-android.apk, $WANT)"
+          echo "DELIVERED: https://github.com/$DOWNLOADS_REPO/releases/tag/$TAG ($NAME, $WANT)"
 
       - name: The combined checksum list names every file in this release
         # The desktop lane used to write SHA256SUMS.txt before this job had published, so the list named five files and
