@@ -54,6 +54,16 @@ jobs:
             echo "::error::CF_API_TOKEN is not set. The site cannot be deployed without it, and this workflow does not skip."
             exit 1
           fi
+      - name: record the commit this deploy is built from
+        working-directory: datumhq
+        # The ref is a dispatch input, so the run's own SHA is not the tree that gets deployed. Writing the
+        # resolved commit into the deploy record is what lets the site be compared against what shipped:
+        # without it the site and the run's SHA disagree and nothing downstream can tell.
+        run: |
+          mkdir -p "$RUNNER_TEMP/deploy-logs"
+          printf 'source: %s at %s\n' "${{ inputs.repository }}" "$(git rev-parse HEAD)" \
+            | tee "$RUNNER_TEMP/deploy-logs/source-commit.txt"
+
       - name: build, deploy, verify
         working-directory: datumhq
         env:

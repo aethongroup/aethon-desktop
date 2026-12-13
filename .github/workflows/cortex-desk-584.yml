@@ -551,6 +551,10 @@ jobs:
       # first and the downloads go after it.
       - uses: actions/checkout@v4
         if: inputs.publish == 'true'
+        with:
+          # same-repo checkout in a job that stages artifacts: the run's own commit is the only
+          # tree this run can be evidence about
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: setup-CORTEX

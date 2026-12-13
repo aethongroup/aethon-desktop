@@ -36,6 +36,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aethongroup/lucid-island
+          # builds-main: this builds an APK artifact from a branch of lucid-island and publishes no release, so
+          # the newest tree is the point and the artifact names its own commit.
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: island

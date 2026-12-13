@@ -38,6 +38,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # same-repo checkout in a build job: the run's own commit is the only tree it can be
+          # evidence about
+          ref: ${{ github.sha }}
 
       - name: Install makensis
         run: |

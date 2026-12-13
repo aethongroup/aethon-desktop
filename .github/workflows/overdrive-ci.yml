@@ -32,6 +32,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aethongroup/overdrive
+          # builds-main: this builds and tests overdrive from whichever branch is named and publishes no release,
+          # so building the newest tree is the point and the artifacts name their own commit.
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: overdrive
