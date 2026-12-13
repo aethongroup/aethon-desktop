@@ -331,5 +331,6 @@ window.LUCIDTR["ca-ES"] = {
  "Restored — reloading": "Restaurat — recarregant",
  "Save audio": "Desa l'àudio",
  "Saved to codes": "Desat als codis",
- "code": "codi"
+ "code": "codi",
+ "Could not check for updates.": "No puc comprovar les actualitzacions."
 };

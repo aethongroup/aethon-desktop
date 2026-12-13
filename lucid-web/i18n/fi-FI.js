@@ -309,5 +309,6 @@ window.LUCIDTR["fi-FI"] = {
  "The preview did not open.": "Esikatselu ei avautunut.",
  "Mini games": "Mini pelit",
  "Small offline games that run inside the app.": "Pienet offline-pelit, jotka toimivat sovelluksen sisällä.",
- "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen."
+ "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen.",
+ "Could not check for updates.": "En pystynyt tarkistamaan päivityksiä."
 };
