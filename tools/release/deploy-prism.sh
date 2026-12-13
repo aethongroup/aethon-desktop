@@ -81,7 +81,14 @@ deploy_step() {
 # PRISM_PROBE_LINE does the same for a wrangler whose output shape has changed.
 resolve_address_host() {
   local resp sub err probe line
-  : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set, so the Pages project cannot be read and nothing was uploaded}"
+  # An absent token is a could-not-run, not a crash. This was :? which is a parameter expansion error: bash
+  # exits 1, which in this tree is a red, and it printed its complaint without this file's own words. A red
+  # that means "the tool was not there" is the one thing the three endings exist to keep apart, and the
+  # self-test case below could never have passed because it looks for this file's sentence.
+  if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "CANNOT MEASURE: CLOUDFLARE_API_TOKEN is not set, so the Pages project cannot be read, the address a deployment answers on is unknown and nothing was uploaded" >&2
+    return 3
+  fi
   if [ -n "${PAGES_API_CMD:-}" ]; then
     resp=$( $PAGES_API_CMD 2>/dev/null ) \
       || { echo "CANNOT MEASURE: the Pages API could not be reached, so the address a deployment answers on is unknown and nothing was uploaded" >&2; return 3; }
@@ -182,11 +189,11 @@ if [ "${1:-}" = "--self-test" ]; then
     # nothing to deploy. A push always carries new bytes, so the case below is the one a real run takes;
     # this one exists because a self-test run on an unchanged tree would otherwise read as a broken flow.
     st_case "with nothing supplied the script reaches its own no-op decision on a tree that is already live"
-  elif [ "$rc" = "3" ] && grep -q 'CANNOT MEASURE: the Pages API' "$FT/flow.txt"; then
+  elif [ "$rc" = "3" ] && grep -q 'CANNOT MEASURE: CLOUDFLARE_API_TOKEN is not set' "$FT/flow.txt"; then
     # The address pre-flight is the last thing before the deploy step and it reads the Pages API with
     # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
     # and that is a measured refusal rather than a pass, so the case names which ending it got.
-    st_case "with nothing supplied the script stops at the address pre-flight, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
+    st_case "with nothing supplied the script stops at the address pre-flight as a could-not-run, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
   elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
     st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
   elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then

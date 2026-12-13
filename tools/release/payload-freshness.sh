@@ -102,7 +102,7 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       echo "PRE-RELEASE: the tree packs $vt as $idt and the deployment serves $vl as $idl - a payload newer than the deployment is the window before the deploy publishes it, so it is allowed. The files were not compared: the two builds are different by definition, and the fetcher compares them after the deploy."
       rm -rf "$tmp"; return 0
     fi
-    unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is older than the site"; rc=$?; rm -rf "$tmp"; return $rc
+    unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is OLDER than the site"; rc=$?; rm -rf "$tmp"; return $rc
     rm -rf "$tmp"; return 1
   fi
   # 2. the same id, so compare the bytes file by file - an id can agree while files differ
@@ -160,6 +160,27 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
   # a reader cannot tell which one passed, and neither can a later log review.
   echo "PASS: the tree at $tree packs $idl and every one of its $checked file(s) is what the deployment serves ($site)"
   return 0
+}
+
+# Under payload-first ordering the site cannot serve the tree being packed yet - the deploy comes after. In
+# that mode a difference between the tree and the live site is a fact to record, not a reason to refuse:
+# NOT MEASURED (rc 3) with the reason, and the deploy asserts the equality afterwards. Any other product
+# keeps the refusing behaviour, because for it the site still comes first.
+#
+# Defined here, above self_test(), and not where it used to live below it. A bash function does not exist
+# until the line defining it has run, and --self-test is answered at the top of this file: the three cases
+# that reach this helper were calling a command that had not been defined yet, so they died at rc=127 and
+# the suite counted three failures it could never have passed. Nothing ran this self-test, so nothing
+# noticed. The default is spelled out in the function rather than assigned later, because set -u would
+# turn an unset PACK_AHEAD into a crash in exactly the three cases this fixes.
+unmeasured_if_pack_ahead() {
+  if [ "${PACK_AHEAD:-0}" = "1" ]; then
+    echo "NOT MEASURED: $1"
+    echo "  (this product packs ahead of the site: the payload is what the site will be deployed from, so the comparison is recorded, not asserted)"
+    return 3
+  fi
+  echo "FAIL: $1"
+  return 1
 }
 
 self_test() {
@@ -245,19 +266,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 PACK_AHEAD=${PACK_AHEAD:-0}
-# Under payload-first ordering the site cannot serve the tree being packed yet - the deploy comes after. In
-# that mode a difference between the tree and the live site is a fact to record, not a reason to refuse:
-# NOT MEASURED (rc 3) with the reason, and the deploy asserts the equality afterwards. Any other product
-# keeps the refusing behaviour, because for it the site still comes first.
-unmeasured_if_pack_ahead() {
-  if [ "$PACK_AHEAD" = "1" ]; then
-    echo "NOT MEASURED: $1"
-    echo "  (this product packs ahead of the site: the payload is what the site will be deployed from, so the comparison is recorded, not asserted)"
-    return 3
-  fi
-  echo "FAIL: $1"
-  return 1
-}
 [ -n "$PRODUCT" ] || { echo "usage: payload-freshness.sh --product <name> [--site URL] [--tree DIR] [--max-files N]"; exit 2; }
 [ -n "$SITE" ] || SITE=$(jq -r --arg p "$PRODUCT" '.[$p].site // empty' "$HERE/products.json")
 [ -n "$TREE" ] || TREE=$(jq -r --arg p "$PRODUCT" '.[$p].web.dir // empty' "$HERE/products.json")
