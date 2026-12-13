@@ -56,11 +56,11 @@ function draw(){
   const head=$('headbox');if(head&&!$('langsel'))head.append(langPicker());
   const tag=$('tagline');if(tag)tag.textContent=T('Automation, on your device');
   const nav=$('nav');nav.replaceChildren();if(!tab)tab='Workflows';
-  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
+  for(const t of ['Workflows','Templates','Nodes','Runs','Approvals','Dashboard','Settings','Sync','Backup']){const b=btn(T(t),()=>{tab=t;editId=null;draw();},tab===t?'active':'');if(tab===t)b.setAttribute('aria-current','page');nav.append(b);}
   if(!tab)tab='Workflows';
   const v=$('view');v.replaceChildren();
   notice(navigator.onLine?T('Local data ready. Server sync is optional.'):T('Offline · Workflows, runs and approvals stay on this device.'));
-  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
+  if(tab==='Workflows')workflows(v);if(tab==='Templates')templates(v);if(tab==='Nodes')nodesView(v);if(tab==='Runs')runs(v);if(tab==='Approvals')approvals(v);if(tab==='Dashboard')dashboard(v);if(tab==='Settings')settings(v);if(tab==='Sync')syncView(v);if(tab==='Backup')backup(v);
 }
 /* The two reference screens the console had and the app did not: the template library and the node
    reference. Both read window.SXCATALOG, which is bundled in the package (catalog.js) - until today
@@ -120,6 +120,62 @@ function nodesView(v){
   v.append(search,list);
   render();
   v.append(node('footer',T('{n} node types, read from the app itself with no connection.',{n:cat.nodes.length})));
+}
+function dashboard(v){
+  const d=engine.data||{};
+  const runs=d.runs||[],wfs=d.workflows||[],ap=d.approvals||[],ob=d.outbox||[];
+  const ok=runs.filter(r=>r&&(r.status==='ok'||r.status==='success')).length;
+  const bad=runs.filter(r=>r&&r.status==='error').length;
+  const waiting=ap.filter(a=>a&&(a.status==='pending'||!a.status)).length;
+  const grid=node('div',undefined,'stats');
+  const stat=(label,val)=>{const c=card();c.append(node('div',String(val),'stat-n'),node('div',T(label),'stat-l'));grid.append(c);};
+  stat('Workflows',wfs.length);stat('Runs',runs.length);stat('Succeeded',ok);
+  stat('Failed',bad);stat('Waiting for approval',waiting);stat('Outbox',ob.length);
+  v.append(node('h2',T('Dashboard')),grid);
+  const sec=card();sec.append(node('h3',T('Recent runs')));
+  if(!runs.length)sec.append(node('p',T('No runs yet.')));
+  else{
+    const list=node('div',undefined,'list');
+    runs.slice().reverse().slice(0,6).forEach(r=>{
+      const row=node('div',undefined,'row');
+      const good=(r.status==='ok'||r.status==='success');
+      const when=r.at||r.started||r.time||'';
+      let stamp='';try{stamp=when?new Date(when).toLocaleString(LANG==='ar'?'ar-EG':undefined):'';}catch(e){stamp=String(when);}
+      row.append(node('strong',(r.workflowName||r.wf||r.name||T('Run'))+' · '+T(good?'Succeeded':(r.status==='error'?'Failed':'Running'))),node('span',stamp));
+      list.append(row);
+    });
+    sec.append(list);
+  }
+  v.append(sec);
+}
+function settings(v){
+  v.append(node('h2',T('Settings')));
+  const lang=card();lang.append(node('h3',T('Language')));
+  const s=node('select');
+  for(const c of CODES){const o=node('option',langName(c));o.value=c;if(c===LANG)o.selected=true;s.append(o);}
+  s.onchange=()=>{try{localStorage.setItem('sx-app-lang',s.value);}catch(e){}location.reload();};
+  lang.append(s);v.append(lang);
+  const look=card();look.append(node('h3',T('Appearance')));
+  const cur=document.documentElement.getAttribute('data-theme')==='light'?'light':'dark';
+  const pair=node('div',undefined,'pair');
+  [['light','Light'],['dark','Dark']].forEach(([k,label])=>{
+    const b=btn(T(label),()=>{document.documentElement.setAttribute('data-theme',k);
+      try{localStorage.setItem('sx-app-theme',k);}catch(e){}
+      try{const tb=document.getElementById('theme');if(tb)tb.textContent=(k==='light'?'\u25D1':'\u25D0');}catch(e){}
+      draw();},k===cur?'on':'');
+    pair.append(b);
+  });
+  look.append(pair);v.append(look);
+  const acc=card();acc.append(node('h3',T('Account')));
+  const r=(engine.data&&engine.data.remote)||{};
+  acc.append(node('p',T(r.token?'Connected':'Not connected')));
+  acc.append(node('p',T('Manage in Sync'),'muted'));
+  v.append(acc);
+  const about=card();about.append(node('h3',T('About')));
+  const ver=window.SX_VERSION||document.documentElement.getAttribute('data-version')||'';
+  if(ver)about.append(node('p',T('Version')+': '+ver));
+  about.append(node('p','IDENT by DATUM','muted'));
+  v.append(about);
 }
 function workflows(v){
   v.append(node('h2',T('Your workflows')),btn(T('Create workflow'),()=>editor(v,null)));
