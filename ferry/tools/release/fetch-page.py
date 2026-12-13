@@ -90,6 +90,15 @@ def main():
         print('FAIL: the copy is not the committed page - these files differ: %s' % ', '.join(sorted(bad)))
         return 1
 
+    # The address this package came from, written INTO the payload. Every package the shared lane
+    # builds has to be able to say where its page came from; a product with no site says
+    # "committed:<path>", and it says it in a file the package carries rather than only in a log line
+    # the released artefact never sees. Measured 2026-12-13: FERRY's desktop release built all three
+    # platforms and then failed finalize with "does not record  anywhere" - an empty address, on a
+    # product that deliberately has none.
+    with open(os.path.join(DEST, 'source.txt'), 'w', encoding='utf-8') as fh:
+        fh.write('committed:%s\n' % SRC)
+
     index = os.path.join(DEST, 'index.html')
     print('copied %d file(s) from the committed %s, every one byte for byte' % (len(copied), SRC))
     print('index.html sha256 %s' % digest(index))
