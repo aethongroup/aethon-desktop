@@ -3025,6 +3025,27 @@ for (const repo of repos) {
 if (visibilityCacheDirty) writeVisibilityCache(visibilityCache);
 const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
 console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
+
+/* The row's own url is the address an installed app's updater fetches. It named our /gh door, so every
+   update check cost a Worker request and stopped dead when the account's allowance ran out at 12:18Z on
+   2026-12-13 - five Android updaters with nowhere to go while the files were untouched. A public
+   repository's row now names the release asset itself. A repository that is not reachable without our
+   token keeps the door, because a direct URL would answer 404 to the app; the door is written beside
+   the asset as `door`, so the fallback address lives in the row and not in a comment. */
+let assetRows = 0, doorRows = 0;
+for (const product of Object.keys(all)) {
+  const platforms = (all[product] && all[product].platforms) || {};
+  for (const os of Object.keys(platforms)) {
+    const row = platforms[os];
+    if (!row || !row.url) continue;
+    const m = /^https:\/\/[^/]+\/gh\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/.exec(String(row.url));
+    if (!m || !repoPublic[m[1] + '/' + m[2]]) { doorRows++; continue; }
+    row.door = row.url;
+    row.url = githubTarget(m[1] + '/' + m[2], decodeURIComponent(m[3]), m[4]);
+    assetRows++;
+  }
+}
+console.log(`row urls: ${assetRows} name the release asset (what an updater fetches), ${doorRows} keep our /gh door because the repository is not reachable without our token`);
 // The row says it, not only the log. A consumer reading versions.json sees which rows rest on an
 // unreadable visibility answer, why, and that they claim nothing about the repo - rather than a table
 // that was never written, which told a reader nothing about any row.
