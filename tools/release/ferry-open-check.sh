@@ -14,8 +14,8 @@
 #   3 the instrument could not see it - no readable version, no screenshot - which is not a verdict
 set -uo pipefail
 
-verdict() {  # <installed> <version> <frame> <started> <page> <port> <in front>
-  local installed="$1" version="$2" frame="$3" started="$4" page="$5" port="$6" front="$7"
+verdict() {  # <installed> <version> <frame> <started> <page> <laid out> <port> <in front>
+  local installed="$1" version="$2" frame="$3" started="$4" page="$5" laid_out="$6" port="$7" front="$8"
   if [ "$installed" != "yes" ]; then
     echo "FAIL: the published APK did not install: $version"
     return 1
@@ -36,6 +36,10 @@ verdict() {  # <installed> <version> <frame> <started> <page> <port> <in front>
     echo "FAIL: the window opened but the WebView never reported the page finished, so it is a window with nothing in it"
     return 1
   fi
+  if [ "$laid_out" != "yes" ]; then
+    echo "FAIL: the page finished but never reported its layout, so what is on the glass is the splash and not the app"
+    return 1
+  fi
   if [ -z "$port" ]; then
     echo "FAIL: the page finished but the engine never announced a port, so nothing could connect to it"
     return 1
@@ -50,22 +54,23 @@ verdict() {  # <installed> <version> <frame> <started> <page> <port> <in front>
 
 self_test() {
   local ok=0 total=0
-  case_run() {  # <name> <want> <installed> <version> <frame> <started> <page> <port> <front>
+  case_run() {  # <name> <want> <installed> <version> <frame> <started> <page> <laid out> <port> <front>
     local name="$1" want="$2" got
-    verdict "$3" "$4" "$5" "$6" "$7" "$8" "$9" >/dev/null 2>&1
+    verdict "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" >/dev/null 2>&1
     got=$?
     total=$((total+1))
     if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
     else echo "FAIL self-test: $name: exit $got, wanted $want"; fi
   }
-  case_run "installed, opened, loaded, listening and in front"   0 yes 0.1.5 yes yes finished 8099 yes
-  case_run "did not install"                                     1 no  ""    yes no  ""        ""   no
-  case_run "installed but the version could not be read"         3 yes ""    yes yes finished 8099 yes
-  case_run "the screen could not be photographed"                3 yes 0.1.5 no  yes finished 8099 yes
-  case_run "MainActivity did not start"                          1 yes 0.1.5 yes no  finished 8099 yes
-  case_run "the WebView never reported the page finished"        1 yes 0.1.5 yes yes ""        8099 yes
-  case_run "the engine never announced a port"                   1 yes 0.1.5 yes yes finished ""   yes
-  case_run "loaded but not the window in front"                  1 yes 0.1.5 yes yes finished 8099 no
+  case_run "installed, opened, loaded, listening and in front"   0 yes 0.1.5 yes yes finished yes 8099 yes
+  case_run "did not install"                                     1 no  ""    yes no  ""       no  ""   no
+  case_run "installed but the version could not be read"         3 yes ""    yes yes finished yes 8099 yes
+  case_run "the screen could not be photographed"                3 yes 0.1.5 no  yes finished yes 8099 yes
+  case_run "MainActivity did not start"                          1 yes 0.1.5 yes no  finished yes 8099 yes
+  case_run "the WebView never reported the page finished"        1 yes 0.1.5 yes yes ""       no  8099 yes
+  case_run "the page finished but never laid itself out"         1 yes 0.1.5 yes yes finished no  8099 yes
+  case_run "the engine never announced a port"                   1 yes 0.1.5 yes yes finished yes ""   yes
+  case_run "loaded but not the window in front"                  1 yes 0.1.5 yes yes finished yes 8099 no
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
@@ -99,11 +104,21 @@ if [ "$INSTALLED" = yes ]; then
     if adb logcat -d -s FERRY:I 2>/dev/null | grep -q "page finished"; then echo "page finished after ${i}s"; break; fi
     sleep 1
   done
+  # The page reports its own layout a moment later, and the glass needs a moment after that: the first
+  # version of this script photographed a FERRY splash screen, said PASS, and would have handed over a
+  # frame of the app not being drawn. So: wait for the layout, then give the compositor time.
+  for i in $(seq 1 20); do
+    if adb logcat -d -s FERRY:I 2>/dev/null | grep -q "MARK {"; then echo "page laid itself out after ${i}s"; break; fi
+    sleep 1
+  done
+  sleep 3
   adb logcat -d -s FERRY:I > "$EV/logcat-ferry.txt" 2>/dev/null || true
   adb shell dumpsys window | grep -a mCurrentFocus > "$EV/focus.txt" 2>&1 || true
 fi
 PAGE=""
 grep -q "page finished" "$EV/logcat-ferry.txt" 2>/dev/null && PAGE=finished
+LAID=no
+grep -q "MARK {" "$EV/logcat-ferry.txt" 2>/dev/null && LAID=yes
 PORT=$(grep -o "engine listening on [0-9]*" "$EV/logcat-ferry.txt" 2>/dev/null | tail -1 | grep -o "[0-9]*$" || true)
 FRONT=no
 grep -q "$PKG" "$EV/focus.txt" 2>/dev/null && FRONT=yes
@@ -116,4 +131,4 @@ if [ "$INSTALLED" = yes ]; then
   fi
 fi
 
-verdict "$INSTALLED" "$GOT" "$FRAME" "$STARTED" "$PAGE" "$PORT" "$FRONT"
+verdict "$INSTALLED" "$GOT" "$FRAME" "$STARTED" "$PAGE" "$LAID" "$PORT" "$FRONT"
