@@ -37,7 +37,7 @@ on:
 permissions:
   contents: read
 jobs:
-  linux:
+  linux-deb:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -71,6 +71,38 @@ jobs:
           SHOT: ${{ github.workspace }}/ev/deb/frame.png
         run: bash tools/release/ferry-desktop-open-check.sh
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-deb-open-check
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 14
+
+  linux-appimage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tools the check reads a window with
+        shell: bash
+        run: |
+          set -e
+          # xvfb is the display: these runners have no screen, and an Electron app with no display never
+          # draws. xdotool is how the window is seen to exist. Pillow reads the frame's pixels.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
+            || python3 -m pip install --quiet pillow
+
+      - name: The checks' own cases, before they are trusted to judge a download
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-desktop-open-check.sh --self-test
+          python3 tools/release/frame-content.py --self-test
+
       - name: The published AppImage, opened
         shell: bash
         env:
@@ -84,7 +116,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ferry-linux-open-check
+          name: ferry-appimage-open-check
           path: ev/
           if-no-files-found: warn
           retention-days: 14
