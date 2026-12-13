@@ -116,7 +116,13 @@ console.log(`invariant sweep: ${tokens.length} invariant name(s) checked in ${pa
 const recased = findings.filter((x) => x.kind === 'recased');
 console.log(`  ${changed.length} value(s) lost a name that must survive, in ${new Set(changed.map((x) => x.product + '/' + x.locale)).size} pack(s)`);
 const glued = findings.filter((x) => x.kind === 'glued-name');
-console.log(`  ${glued.length} value(s) carry the name only inside a longer word ("Code Canvasis", "DATUMs") - the name is there and is not the name`);
+/* A name with the target language's grammar attached is not a defect. Main ruled on 2026-12-13: a product
+   name keeps its Latin characters and the language's grammar applies to it - "Code Canvas-is" is Estonian
+   carrying a foreign noun, "DATUMs" is a Danish genitive, and neither is a transliteration or a letter-case
+   change. Stripping the grammar to protect the name leaves an ungrammatical sentence, which is worse. So this
+   is counted and printed, and it does not fail the sweep. A name that is not Latin at all is a different
+   thing and is already caught as lost-name. */
+console.log(`  ${glued.length} value(s) carry the name with the language's grammar attached ("Code Canvas-is", "DATUMs") - accepted under the rule, counted so the number is visible`);
 console.log(`  ${recased.length} value(s) keep the name but not its capitals (sentence-initial "Prism") - typography, reported apart, not a defect`);
 
 console.log(`  ${phBad.length} of ${phCells} cell(s) carry a different set of placeholders than their English key`);

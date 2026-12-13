@@ -309,5 +309,6 @@ window.LUCIDTR["hu-HU"] = {
  "Mini games": "Mini játékok",
  "Small offline games that run inside the app.": "Kis offline játékok, amelyek az alkalmazáson belül futnak.",
  "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra.",
- "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket."
+ "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket.",
+ "No project open. Start one in Code Canvas.": "Nincs megnyitott projekt. Indítson el egyet a Code Canvas-ban."
 };

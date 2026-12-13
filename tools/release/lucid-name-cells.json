@@ -348,5 +348,32 @@
    "key": "The project is empty. Open Code Canvas and write something first.",
    "state": "skipped-not-a-case-fix"
   }
- ]
+ ],
+ "native_check": [
+  {
+   "code": "et-EE",
+   "value": "Ei ole avatud projekti. Alusta üht Code Canvas-is.",
+   "state": "written-pending-native-check",
+   "why": "Main, 2026-12-13: the name keeps its Latin characters and the target language grammar applies to it. Finnish, Estonian, Hungarian and Basque carry a foreign proper noun with a case ending; that is not a transliteration and not a letter-case change."
+  },
+  {
+   "code": "eu-ES",
+   "value": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasn.",
+   "state": "written-pending-native-check",
+   "why": "Main, 2026-12-13: the name keeps its Latin characters and the target language grammar applies to it. Finnish, Estonian, Hungarian and Basque carry a foreign proper noun with a case ending; that is not a transliteration and not a letter-case change."
+  },
+  {
+   "code": "fi-FI",
+   "value": "Ei avointa projektia. Aloita yksi Code Canvas:ssa.",
+   "state": "written-pending-native-check",
+   "why": "Main, 2026-12-13: the name keeps its Latin characters and the target language grammar applies to it. Finnish, Estonian, Hungarian and Basque carry a foreign proper noun with a case ending; that is not a transliteration and not a letter-case change."
+  },
+  {
+   "code": "hu-HU",
+   "value": "Nincs megnyitott projekt. Indítson el egyet a Code Canvas-ban.",
+   "state": "written-pending-native-check",
+   "why": "Main, 2026-12-13: the name keeps its Latin characters and the target language grammar applies to it. Finnish, Estonian, Hungarian and Basque carry a foreign proper noun with a case ending; that is not a transliteration and not a letter-case change."
+  }
+ ],
+ "native_check_todo": "todo-01M982V5D0NTBJGH019XH5ACT2"
 }
