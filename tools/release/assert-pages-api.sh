@@ -32,7 +32,7 @@ set -euo pipefail
 # the third proves the control is never consulted for a pass, so a healthy deploy cannot be made
 # unmeasurable by an unhealthy control.
 run_self_test() {
-  command -v python3 >/dev/null 2>&1 || { echo "self-test: no python3, so the planted states cannot be served - could not run, nothing proved"; exit 3; }
+  command -v python3 >/dev/null 2>&1 || { echo "CANNOT MEASURE: the self-test cannot serve its planted states without python3, so nothing here was proved"; exit 3; }
   local tmp; tmp=$(mktemp -d)
   cat > "$tmp/serve.py" <<'PY'
 import http.server, socketserver, sys, json
