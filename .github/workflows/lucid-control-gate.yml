@@ -107,7 +107,14 @@ jobs:
           # The pair script owns the whole decision, including the three states: 0 PASS, 1 FAIL, 3
           # COULD-NOT-RUN. Nothing here reinterprets its exit code, because a wrapper that turns 3 into 1
           # is how a gate stops being able to say "I could not look".
-          script: "set +e; timeout 2400 bash lucid-android-src/gate/control-gate-pair.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+          # The pair script owns the three states - 0 PASS, 1 FAIL, 3 COULD-NOT-RUN - and this wrapper
+          # tells them apart one layer up: it drives again ONLY on 3, never on 1, prints and records the retry,
+          # and maps a persistent 3 to GATE_STATE=could_not_run rather than to a red. On run 49052768863 the
+          # pair said "not measured" on its first drive and the step turned that into a failure of the whole
+          # run, so a build that passed on the second drive went red and only a person could get the truth.
+          # The publish step below requires GATE_STATE=pass, so nothing publishes on a run that measured nothing.
+          # Its own cases: bash lucid-android-src/gate/drive-control-gate-selftest.sh
+          script: "set +e; timeout 4800 bash lucid-android-src/gate/drive-control-gate.sh lucid-android-src/gate/control-gate-pair.sh 2; rc=$?; exit \"$rc\""
 
       - name: What this run is evidence of
         if: always()
@@ -130,7 +137,9 @@ jobs:
       # first. A publish step that lives in one gate can release a build on that gate alone, which is how
       # 1.9.97 went public on a sign-in pass with the control gate never run against it.
       - name: Publish the release, now that this gate and the sign-in gate have both passed
-        if: success() && inputs.publish == 'true'
+        # GATE_STATE=pass, not merely success(): a run whose gate could not measure exits 0 by design
+        # (not measured is not a failure), and it must not publish anything.
+        if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
