@@ -1288,10 +1288,14 @@ jobs:
             echo "FAIL: $SITE/versions/ answered ${fn:-nothing} after following its redirect. It is a rule onto versions.json, so this deployment's _redirects is not live and no route on the site can be trusted."
             exit 1; }
           head -c 1 /tmp/fn-versions.out | grep -qE '[\[{]' || { echo "FAIL: $SITE/versions/ answered 200 with something that is not a JSON document"; exit 1; }
-          dl=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/dl/ferry/windows" || true)
+          # The path below is one of the six /dl rules the generated table holds, so it proves the table is
+          # live without depending on the Worker: since 2026-12-13 only those six are static and every other
+          # /dl path falls through to the Worker, which throttles a probing client with a 429 and would make
+          # this gate blame the deployment for the throttle.
+          dl=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/dl/orion/android" || true)
           case "$dl" in
             30*) ;;
-            *) echo "FAIL: $SITE/dl/ferry/windows answered ${dl:-nothing}. With no Function here, /dl is a rule onto a release asset and a download link that does not redirect is a dead link."
+            *) echo "FAIL: $SITE/dl/orion/android answered ${dl:-nothing}. With no Function here, that path is a rule in the table onto a release asset, and a download link that does not redirect is a dead link."
                exit 1 ;;
           esac
           gh=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$SITE/gh/aethongroup/aethon-desktop/v1.0.126/PRISM-Android-1.0.126-release.apk" || true)
@@ -1327,17 +1331,28 @@ jobs:
           # /versions answered a generation from 08:35 while /versions.json was current.
           # The wait is for a deploy to propagate, not tolerance for drift: the comparison is re-run until it
           # holds, and a copy that is genuinely behind still differs after the window and fails.
+          # /versions and /build are 302s onto their twin since 2026-12-13 (f57faf9): a rule that answers a
+          # document is a redirect, not a rewrite, because the rewrite answered an edge-cached copy of
+          # versions.json while versions.json itself answered the current one - measured 2026-12-12, the
+          # 08:35 generation. The check therefore follows the hop and judges the document at the end of it,
+          # which is what a client gets, instead of demanding a 200 the table deliberately no longer makes.
+          # The hop is checked by name first: a redirect anywhere else would be answering some other document.
           for alias in versions build; do
             if [ "$alias" = "versions" ]; then twin="versions.json"; else twin="build.json"; fi
-            code=$(curl -sS -o "/tmp/alias-$alias.json" -w '%{http_code}' --max-time 20 "$SITE/$alias")
-            test "$code" = "200" || { echo "FAIL: /$alias answered $code, not a 200 carrying the document"; exit 1; }
+            loc=$(curl -sSI --max-time 20 "$SITE/$alias" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2; exit}')
+            case "$loc" in
+              ""|*"/$twin") ;;
+              *) echo "FAIL: /$alias redirects to $loc, not /$twin, so it answers some other document"; exit 1 ;;
+            esac
+            code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+            test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             ok=""
             for i in $(seq 1 12); do
               curl -sS --max-time 20 "$SITE/$twin" -o "/tmp/twin-$alias.json" || true
               if python3 -c "import json,sys; a=json.load(open('/tmp/alias-$alias.json')); b=json.load(open('/tmp/twin-$alias.json')); sys.exit(0 if a==b else 1)" 2>/dev/null; then ok=yes; break; fi
               echo "/$alias is not yet the document /$twin serves ($i)"; sleep 8
-              code=$(curl -sS -o "/tmp/alias-$alias.json" -w '%{http_code}' --max-time 20 "$SITE/$alias")
-              test "$code" = "200" || { echo "FAIL: /$alias answered $code, not a 200 carrying the document"; exit 1; }
+              code=$(curl -sS -o "/tmp/alias-$alias.json" -L --max-redirs 5 -w '%{http_code}' --max-time 20 "$SITE/$alias")
+              test "$code" = "200" || { echo "FAIL: /$alias answered $code after following its redirect, not a 200 carrying the document"; exit 1; }
             done
             test -n "$ok" || { echo "FAIL: /$alias does not answer the same document as /$twin, so the alias is a second copy that can drift"; head -c 200 "/tmp/alias-$alias.json"; exit 1; }
             echo "/$alias answers /$twin exactly"
