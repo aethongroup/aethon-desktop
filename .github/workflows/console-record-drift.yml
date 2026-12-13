@@ -1,0 +1,45 @@
+name: The console record describes what is served
+
+# ident-console/provenance.json is written by the deploy lane at upload time, so it is accurate for
+# deployments that went through that step and blind to every other route. Measured 2026-12-12: the
+# console was deployed twice at 23:18 and 23:23 with source "api" in the Cloudflare deployment list,
+# and the record could not have known. A record that only sees the road it owns is not a record of
+# what is live.
+#
+# This asks the provider, on a schedule, because the drift happens after the upload: the served bytes
+# are true and the record is the thing that is wrong when they disagree. Correct the record to the
+# served bytes, never the other way round.
+on:
+  workflow_dispatch:
+  schedule:
+    # Hourly, a few minutes past the hour so it does not pile onto the top-of-hour fleet.
+    - cron: '7 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - ident-console/provenance.json
+      - tools/release/console-record-drift.mjs
+      - .github/workflows/console-record-drift.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The comparison itself, against fixtures
+        run: node tools/release/console-record-drift.mjs --self-test
+      - name: What production serves, against the record
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: node tools/release/console-record-drift.mjs
