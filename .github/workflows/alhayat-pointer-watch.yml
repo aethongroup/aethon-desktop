@@ -1,0 +1,52 @@
+name: Al-Hayat update pointer - the site's pointer against the release lane
+# Why this exists: site/version.json named 2.7.4 while the download page offered 2.7.5 and the lane
+# had published it, so every installed build was told it was current and nobody was offered the
+# update. The pointer is derived from the lane by tools/write-version-json.mjs, but that derivation
+# lives in the publish script of the site's repository, and the release workflow publishes without
+# running it. One road derived the pointer; the other did not, and nothing was watching the seam.
+#
+# So this reads both sides from production and compares them, whichever road published:
+#   the lane    https://datum-dl.pages.dev/version/alhayat/android
+#   the pointer https://alhayat-789.pages.dev/version.json
+# It also fetches the asset the pointer names and hashes it, because a pointer is a promise about a
+# file and a promise nobody checked is how a phone installs something else.
+#
+# Three endings, printed rather than inferred from a green tick:
+#   POINTER OK      both sides name one build, and the bytes match the digest
+#   POINTER STALE   they disagree - the job fails and names both values
+#   NOT MEASURED    a side could not be read - the job fails too, because a watch that cannot see
+#                   must not report that the site is fine
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alhayat-pointer-watch
+  cancel-in-progress: false
+
+jobs:
+  pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The pointer an installed build reads, against the build the lane published
+        id: check
+        shell: bash
+        run: |
+          set +e
+          bash tools/android/check-update-pointer.sh
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          case "$rc" in
+            0) echo "::notice::the update pointer names the build the lane published" ;;
+            1) echo "::error::the update pointer is stale or names bytes it does not serve - an installed build is told there is nothing to update to" ;;
+            3) echo "::error::NOT MEASURED - one side could not be read, so the pointer was not compared. This is not a pass." ;;
+            *) echo "::error::the check answered $rc, which is not one of its three endings, so nothing about the pointer was established" ;;
+          esac
+          exit "$rc"
