@@ -11,10 +11,17 @@ Two sets, in this order:
   at-rest/  the app as it arrives: every screen with nothing in it. True, and kept for the
             record, but a dashboard of zeros shows an app that has not been used rather than one
             that works.
-  frames/   the app in use. The harness adds two templates from the built-in library, runs one
-            to success, starts the approval template and photographs the queue with a real
-            decision waiting, then takes the decision and photographs what that left behind -
-            real counts on the dashboard, real rows in the audit log, real numbers in Data.
+  frames/   the app in use. The harness adds two templates from the built-in library and runs the
+            approval one twice: the first run is taken to a decision, the second is left waiting so
+            the queue is photographed with a real decision in it and the dashboard is photographed
+            with a real count against Waiting for approval. Then it takes that decision and
+            photographs what it left behind - real counts on the dashboard, real rows in the audit
+            log, real numbers in Data.
+
+  Only "Approval gate" is driven to a run, because in this package it is the only template the
+  device engine can carry to the end: "Filter, sort and total a list" stops at its first node
+  (data.filter is not implemented on device) and "Lead router (hot or cold)" starts on a webhook,
+  which needs the server. All three are labelled "Runs on this device" on the Templates screen.
 
 It taps by accessibility text first and falls back to geometry only when the text is not in the
 tree, and it says which one it used, because a frame taken at the wrong place is worse than no
@@ -191,6 +198,18 @@ def run_first_workflow(outdir, what):
     return dump()
 
 
+def take_decision(outdir):
+    """Press Approve and continue, and read back that the queue is empty."""
+    xml = nav("Approvals", outdir)
+    buttons = hits(xml, "Approve and continue")
+    if not buttons:
+        fail("no waiting decision to take, so nothing was approved", outdir)
+    tap(*buttons[0], settle=2.6)
+    xml = dump()
+    expect(xml, "No pending approvals", "the decision was not taken: the queue still has an item", outdir)
+    return xml
+
+
 def capture(outdir, name, sub=""):
     path = os.path.join(outdir, sub, name.lower() + ".png") if sub else os.path.join(outdir, name.lower() + ".png")
     size = shot(path)
@@ -237,16 +256,23 @@ def main():
         nav(name, at_rest)
         capture(at_rest, name)
 
-    # 2. Drive it: one template run to success, one run stopped at its approval.
-    add_template("total a list", "Filter, sort and total a list", outdir)
-    xml = run_first_workflow(outdir, "the list workflow")
-    expect(xml, "status: success", "the list workflow did not finish successfully", outdir)
-
+    # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
+    #    approval template is run, taken to a decision, and run again so that a decision is really
+    #    waiting when the queue and the dashboard are photographed.
+    add_template("Lead router", "Lead router (hot or cold)", outdir)
     add_template("Approval gate", "Approval gate", outdir)
     xml = run_first_workflow(outdir, "the approval workflow")
     expect(xml, "status: waiting_approval", "the approval workflow did not stop at its approval", outdir)
+    take_decision(outdir)
+    xml = nav("Runs", outdir)
+    if count_of(xml, "status: success") != 1:
+        fail("the approved run did not finish: expected one finished run, saw %d" % count_of(xml, "status: success"), outdir)
 
-    # 3. The app in use, with the approval still waiting.
+    xml = nav("Workflows", outdir)
+    xml = run_first_workflow(outdir, "the second approval run")
+    expect(xml, "status: waiting_approval", "the second approval run did not stop at its approval", outdir)
+
+    # 3. The app in use, with that second decision still waiting.
     xml = nav("Approvals", outdir)
     expect(xml, "Approve and continue", "the approval queue is not showing the waiting decision", outdir)
     capture(outdir, "Approvals")
@@ -254,12 +280,7 @@ def main():
     capture(outdir, "Dashboard")
 
     # Take the decision, then photograph what it left behind.
-    approve = hits(dump(), "Approve and continue")
-    if not approve:
-        fail("the approval button vanished between the frame and the tap", outdir)
-    tap(*approve[0], settle=2.5)
-    xml = dump()
-    expect(xml, "No pending approvals", "the decision was not taken: the queue still has an item", outdir)
+    take_decision(outdir)
 
     xml = nav("Runs", outdir)
     if count_of(xml, "status: success") != 2:
