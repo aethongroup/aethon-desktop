@@ -47,6 +47,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The first version of this job had no checkout, so its only step ran `bash
+      # tools/release/latest-version.sh` in an empty workspace and died with "No such file or
+      # directory" - a NOT MEASURED that looked like a missing script when the script was in the
+      # repository the whole time (run 49061870712, 13 Dec 03:30Z). A job that reads a file has to
+      # fetch the tree it reads it from.
+      - uses: actions/checkout@v4
       - name: The stamp the published APK packages, and the stamp the host serves
         shell: bash
         env:
