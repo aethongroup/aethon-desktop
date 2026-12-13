@@ -1,1 +1,0 @@
-const RTLS=["ar","he","fa","ur","ps","ku","sd","yi"];
