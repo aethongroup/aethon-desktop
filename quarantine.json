@@ -1,0 +1,62 @@
+{
+  "generated": "2026-12-13T17:49:25.537Z",
+  "run": null,
+  "commit": "b262a81933fad0f69448e12dcef6e93519df7e09",
+  "generator": "7442b69e6ba9",
+  "rows": [
+    {
+      "product": "ferry",
+      "os": "windows",
+      "verdict": "missing",
+      "detail": "HTTP 404",
+      "url": "https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v0.1.7/FERRY-0.1.7-x64.exe",
+      "foundBy": {
+        "run": null,
+        "commit": "b262a81933fad0f69448e12dcef6e93519df7e09",
+        "generator": "7442b69e6ba9"
+      },
+      "at": "2026-12-13T17:48:58.384Z",
+      "kept": {
+        "version": "0.1.7",
+        "tag": "ferry-v0.1.7"
+      },
+      "key": "ferry/windows"
+    },
+    {
+      "product": "ferry",
+      "os": "linux",
+      "verdict": "missing",
+      "detail": "HTTP 404",
+      "url": "https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v0.1.7/FERRY-0.1.7-x86_64.AppImage",
+      "foundBy": {
+        "run": null,
+        "commit": "b262a81933fad0f69448e12dcef6e93519df7e09",
+        "generator": "7442b69e6ba9"
+      },
+      "at": "2026-12-13T17:48:58.384Z",
+      "kept": {
+        "version": "0.1.7",
+        "tag": "ferry-v0.1.7"
+      },
+      "key": "ferry/linux"
+    },
+    {
+      "product": "ferry",
+      "os": "linux-deb",
+      "verdict": "missing",
+      "detail": "HTTP 404",
+      "url": "https://github.com/aethongroup/aethon-desktop/releases/download/ferry-v0.1.7/FERRY-0.1.7-amd64.deb",
+      "foundBy": {
+        "run": null,
+        "commit": "b262a81933fad0f69448e12dcef6e93519df7e09",
+        "generator": "7442b69e6ba9"
+      },
+      "at": "2026-12-13T17:48:58.384Z",
+      "kept": {
+        "version": "0.1.7",
+        "tag": "ferry-v0.1.7"
+      },
+      "key": "ferry/linux-deb"
+    }
+  ]
+}

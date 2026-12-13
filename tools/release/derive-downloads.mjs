@@ -187,6 +187,10 @@ function compareVersions(a, b) {
 
 // Applies both rules to the resolved map in place and reports what it did, so the same code can be
 // exercised by --self-test without a network or a release list.
+/* Rows the live feed carries whose file does not answer. They are not a floor: a row nobody can
+   download cannot be the thing a newer answer must not fall below. */
+const DEAD_PREV = new Set();
+
 function applyPrevious(resolvedMap, previousFeed) {
   const report = { compared: 0, kept: 0, unparsed: 0, replaced: [] };
   const products = (previousFeed && previousFeed.products) || {};
@@ -213,6 +217,15 @@ function applyPrevious(resolvedMap, previousFeed) {
       }
       const c = compareVersions(r.version, prev.version);
       if (c === 'unparsed') { r.compare = 'unparsed'; report.unparsed++; continue; }
+      /* The previous row is not a floor when its file does not answer. ferry-v0.1.7 was published,
+         recorded, then set back to draft, so its Windows and Linux assets 404 for everyone; refusing
+         to move below it would freeze those rows on a dead file for as long as the draft stands. The
+         verified file wins and the row records what it took over. */
+      if (c < 0 && DEAD_PREV.has(`${product}/${os}`)) {
+        r.tookOverDead = { version: prev.version, tag: prev.tag };
+        (report.tookOverDead = report.tookOverDead || []).push(`${product}/${os}: ${prev.tag} -> ${r.tag}`);
+        continue;
+      }
       if (c < 0) {
         const lower = { version: r.version, tag: r.tag, published: r.published };
         // The row now describes the release the previous feed served, so its file, size, hash and
@@ -1609,7 +1622,7 @@ for (const product of Object.keys(PRODUCTS)) {
    depth is bounded well under GitHub's 1,000-result ceiling, which is exactly what makes the
    full-list mode unusable here - it answers 422 past it. */
 {
-  const DEEP_PAGE_CAP = 4;
+  const DEEP_PAGE_CAP = 10;
   const deeper = new Set();
   const dead = [];
   for (const product of Object.keys(PRODUCTS)) {
@@ -1621,6 +1634,7 @@ for (const product of Object.keys(PRODUCTS)) {
       if (!prev || !prev.url) continue;
       if (probeAnswers(prev.url)) continue;   // the carry-forward proves it; nothing to read deeper for
       dead.push(`${product}/${os}`);
+      DEAD_PREV.add(`${product}/${os}`);
       deeper.add(PRODUCTS[product].repo || REPO_DEFAULT);
     }
   }
@@ -1723,6 +1737,9 @@ for (const [product, reasons] of Object.entries(AVAILABILITY)) {
       resolved[product][os] = { ok: false, why: 'withheld by declaration', detail: (reasons[os] || {}).reason || '' };
     }
   }
+}
+if (orderReport && orderReport.tookOverDead) {
+  for (const line of orderReport.tookOverDead) console.log(`took over a dead row: ${line} - the row the live feed carried names a file that does not answer, so it is not a floor`);
 }
 if (orderReport && orderReport.kept) {
   for (const product of Object.keys(resolved)) {
