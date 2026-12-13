@@ -37,6 +37,13 @@ jobs:
           # too, which is the point - this probe is about the path after the last provider fails.
           sed -i -E "s/gemini-[a-z0-9][0-9a-z._-]*/no-such-model-for-probe/g; s#@cf/[A-Za-z0-9./_-]+#no-such-model-for-probe#g" /tmp/refusal/_worker.js
           sed -i -E "s/const geminiKey = \(env\) =>[^;]*;/const geminiKey = (env) => '';/" /tmp/refusal/_worker.js
+          # The daily-limit gate answers 503 BEFORE the provider path is reached, and it fails closed when
+          # the counter cannot be read - which a preview alias cannot do. Left in place, this probe measures
+          # the limit gate rather than the refusal this workflow exists for: run 49083226355 answered
+          # "limit_unavailable" in both languages and never reached a provider. So the copy hands back an
+          # unlimited count, and everything after it - the chain, the failure, the message - is the real code.
+          sed -i -E "s/if \(!env \|\| !env\.LUCID_DB\) return \{ unavailable: true \};/return { used: 0, limit: 1000000 };/" /tmp/refusal/_worker.js
+          grep -q 'return { used: 0, limit: 1000000 };' /tmp/refusal/_worker.js || { echo "FAIL: the limit gate was not neutralised, so this probe would measure the limit and not the refusal"; exit 1; }
           BROKEN=$(grep -c 'no-such-model-for-probe' /tmp/refusal/_worker.js || true)
           echo "model names replaced: $BROKEN"
           test "$BROKEN" -ge 1 || { echo "FAIL: no model name was replaced, so this copy can still answer and the probe would measure nothing"; exit 1; }
