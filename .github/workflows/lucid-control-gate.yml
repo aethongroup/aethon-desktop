@@ -212,7 +212,27 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+          # WHAT IS BEING WAITED FOR. Without these the script waits on the run id it dispatched, and a
+          # rebuild superseded by a newer arrival reports completed/cancelled - which is how 1.10.29's
+          # control gate went red at 06:55 after a successful publish, and how the APK lane's did an hour
+          # earlier. With them it never waits on a run: it asks whether the route answers this version,
+          # which is the question a publish actually has, and a cancellation cannot fail it. A red step
+          # everyone learns to read as "that one again" is worse than no step.
+          FEED_TAG: ${{ inputs.tag }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_PRODUCT: lucid
+          FEED_OS: android
+          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
+        run: |
+          set -euo pipefail
+          # The version is read out of the tag rather than typed, and only when the tag is the shape this
+          # gate publishes. A tag of another shape leaves FEED_VERSION unset, so the script asks the
+          # document whether it carries the tag and says nothing about a route it cannot name.
+          case "$FEED_TAG" in
+            lucid-android-v*) export FEED_VERSION="${FEED_TAG#lucid-android-v}"; echo "asking the feed for $FEED_PRODUCT/$FEED_OS $FEED_VERSION (tag $FEED_TAG)" ;;
+            *) echo "note: $FEED_TAG is not a lucid-android tag, so this asks the document about the tag and not a route about a version" ;;
+          esac
+          bash tools/release/ask-feed-rebuild.sh
 
       - name: Keep the evidence, whatever happened
         if: always()
