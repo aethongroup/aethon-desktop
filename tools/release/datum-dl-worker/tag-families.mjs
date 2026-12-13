@@ -34,3 +34,31 @@ export const RETIRED_TAG_FAMILIES = [
   { match: /^omniverse-desktop-v/, why: 'CORTEX desktop tags from before they were renamed cortex-desktop-v' },
   { match: /^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, why: 'bare product-v desktop tags from before the platform was part of the tag' }
 ];
+
+/* Products whose releases live in another repository, declared with the reason they do.
+ *
+ * The router's family prefixes only reach releases in this repository. A product that publishes
+ * elsewhere is served through the repository its family names, and its tags never appear in the release
+ * list this check reads - so the release-classification check cannot see them at all, and a product
+ * that moves to another repository answers 404 on artifacts that exist without anything here noticing.
+ * That is exactly the shape of the 13 Dec stray in reverse: a release nothing could classify was
+ * invisible to every route, and so is a whole product that releases from somewhere else.
+ *
+ * So the set is declared here rather than counted in a log line. Adding a product that releases from
+ * another repository means writing it here with its reason; moving one back to this repository means
+ * removing it. Either way someone writes the sentence, and the check fails until they do.
+ *
+ * tools/release/dl-worker-drift.mjs compares this list to the router's own table: a product in the
+ * table with a repo: line that is not declared here fails, a declaration whose product no longer
+ * carries a repo: line fails, and a declared repo that disagrees with the table fails.
+ */
+export const FOREIGN_REPO_PRODUCTS = [
+  {
+    product: 'redline',
+    repo: 'aethongroup/redline-downloads',
+    why: 'REDLINE builds Android in aethongroup/overdrive and publishes to aethongroup/redline-downloads, '
+      + 'which is the repository its family prefix points at and where his download page and the app\'s own '
+      + 'updater look. A redline-android-v* release cut in this repository matched no family prefix, so it '
+      + 'was invisible to every route until the route watch redded on it (12 Dec 2026, removed 13 Dec).'
+  }
+];
