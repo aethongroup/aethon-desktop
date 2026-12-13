@@ -1057,7 +1057,15 @@ jobs:
           # due to --verify-tag" - a message about the symptom, with the reason gone. On 2026-12-13 that cost
           # a Windows build: every step up to the publish was green and the publish died on a missing tag.
           # Ask the remote whether the tag is there, and print what the push actually said when it is not.
-          TAG_PUSH=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
+          # GitHub can answer a tag push with a transient rejection - "Unable to determine if workflow can be
+          # created or updated due to timeout" - which is about its own bookkeeping, not about this tag. Retry
+          # a few times before believing it; the verification below is what decides.
+          TAG_PUSH=""
+          for attempt in 1 2 3; do
+            TAG_PUSH=$(git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" 2>&1) || true
+            if git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then break; fi
+            echo "note: tag push attempt $attempt did not land, trying again"; sleep 5
+          done
           if ! git ls-remote --tags "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then
             echo "FAIL: $TAG is not on the remote after the push, and the release below is created with --verify-tag, so it would fail there instead of here. The push said:"
             printf '%s\n' "$TAG_PUSH"
