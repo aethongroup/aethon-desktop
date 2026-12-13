@@ -149,11 +149,102 @@ def credit_note(rel, credit):
     return ' (%d case(s) from %s)' % (len(wfs), ', '.join(os.path.basename(w) for w in wfs))
 
 
+def plan_changes(now, was):
+    """What a record refresh would change, entry by entry, and why.
+
+    --write rewrites all 270 entries, which is a bulk rewrite: every lane's improvement lands in one
+    commit that nobody can review, and the history cannot say which change caused which number. This
+    is the same operation restricted to the entries that actually moved, so a refresh is a diff
+    somebody can read. Each entry carries its own reason, because "refusals 11 -> 13" does not say
+    whether a rule was added, a case was added, or the file arrived.
+    """
+    out = []
+    for rel in sorted(now):
+        cur, old = now[rel], was.get(rel)
+        if old is None:
+            out.append((rel, None, cur, 'new to the record'))
+            continue
+        if cur.get('refusals') == old.get('refusals') and cur.get('cases') == old.get('cases') \
+           and cur.get('state') == old.get('state'):
+            continue
+        bits = []
+        if cur.get('refusals') != old.get('refusals'):
+            bits.append('refusals %s -> %s' % (old.get('refusals'), cur.get('refusals')))
+        if cur.get('cases') != old.get('cases'):
+            bits.append('cases %s -> %s' % (old.get('cases'), cur.get('cases')))
+        if cur.get('state') != old.get('state'):
+            bits.append('state %s -> %s' % (old.get('state'), cur.get('state')))
+        if cur.get('refusals', 0) > old.get('refusals', 0):
+            why = 'a rule was added'
+        elif cur.get('cases', 0) > old.get('cases', 0):
+            why = 'a case was added'
+        elif cur.get('refusals', 0) < old.get('refusals', 0):
+            why = 'a refusal was removed'
+        else:
+            why = 'the measurement changed shape'
+        out.append((rel, old, cur, why + ' (' + ', '.join(bits) + ')'))
+    for rel in sorted(set(was) - set(now)):
+        out.append((rel, was[rel], None, 'gone from the tree'))
+    return out
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
     now = snapshot()
     credit = workflow_credit(workflows_on_disk())
+    if '--write-changed' in argv:
+        try:
+            prior = json.load(open(RECORD))
+        except (OSError, ValueError):
+            print('COULD-NOT-RUN: there is no readable record at %s, so there is nothing to refresh. Use --write '
+                  'once to create it.' % os.path.relpath(RECORD, ROOT))
+            return 3
+        was = prior.get('files', {})
+        changes = plan_changes(now, was)
+        if not changes:
+            print('nothing to refresh: every recorded entry already matches the tree')
+            return 0
+        # Say what it is about to do, entry by entry, before it does it. A refresh whose plan cannot be
+        # read is the bulk rewrite with extra steps.
+        print('this refresh would change %d of %d recorded entr%s:' %
+              (len(changes), len(was), 'y' if len(changes) == 1 else 'ies'))
+        for rel, old, cur, why in changes:
+            if cur is None:
+                print('  remove  %s - %s' % (rel, why))
+            elif old is None:
+                print('  add     %s - refusals %d, cases %d (%s)'
+                      % (rel, cur.get('refusals', 0), cur.get('cases', 0), why))
+            else:
+                print('  update  %s - %s' % (rel, why))
+        if '--dry-run' in argv:
+            print('dry run: nothing was written')
+            return 0
+        # The same rule the bulk write enforces, applied to the entries this refresh would add.
+        added_without_case = [rel for rel, old, cur, _ in changes
+                              if old is None and cur and cur.get('cases', 0) == 0]
+        if added_without_case:
+            for rel in added_without_case:
+                print('FAIL: %s is new, has refusals and no self-test case, so this refresh will not record it. '
+                      'A refusal nobody has seen fire is a refusal that may not work.' % rel)
+            print('FAIL: %d new file(s) would enter the record without a case; nothing was written'
+                  % len(added_without_case))
+            return 1
+        fresh = dict(was)
+        for rel, old, cur, _ in changes:
+            if cur is None:
+                fresh.pop(rel, None)
+            else:
+                fresh[rel] = cur
+        json.dump({'note': prior.get('note', ''),
+                   'recorded_at': prior.get('recorded_at') or datetime.date.today().isoformat(),
+                   'recorded_commit': prior.get('recorded_commit') or head_commit(),
+                   'files': fresh}, open(RECORD, 'w'), indent=1, sort_keys=True)
+        open(RECORD, 'a').write('\n')
+        print('refreshed %d entr%s in %s; %d left alone because they did not move'
+              % (len(changes), 'y' if len(changes) == 1 else 'ies',
+                 os.path.relpath(RECORD, ROOT), len(was) - len([c for c in changes if c[1] is not None])))
+        return 0
     if '--write' in argv:
         try:
             prior = json.load(open(RECORD))
@@ -182,6 +273,8 @@ def main(argv):
                    'recorded_commit': prior.get('recorded_commit') or head_commit(),
                    'files': now}, open(RECORD, 'w'), indent=1, sort_keys=True)
         open(RECORD, 'a').write('\n')
+        print('WARNING: --write rewrote every entry, not only the ones that moved. Use --write-changed for '
+              'a refresh somebody can review.')
         print('recorded %d file(s) to %s (recorded_at %s, from %s)'
               % (len(now), os.path.relpath(RECORD, ROOT),
                  prior.get('recorded_at') or 'today', prior.get('recorded_commit') or head_commit()))
@@ -306,6 +399,50 @@ def self_test():
             elif want == 1 and 'refusal' not in buf.getvalue():
                 # Both failure shapes must name the refusals they are about: the growth one and the new-file one.
                 problems.append('%s: failed but did not say why' % name)
+        # The refresh mode: exactly the entries that moved, and nothing else. A mode that rewrote the
+        # whole record would mix every lane's improvement into one unreviewable commit, which is why
+        # --write is not used for a refresh any more.
+        # d.sh is the entry that tells a targeted refresh from a bulk rewrite: its counts did not move,
+        # so a refresh must leave it exactly as it stands - including the field this measurement does not
+        # read. A bulk write replaces every entry with today's shape and would silently drop it.
+        was = {'a.sh': {'refusals': 4, 'cases': 2, 'state': 'cases'},
+               'b.sh': {'refusals': 5, 'cases': 3, 'state': 'cases'},
+               'c.sh': {'refusals': 2, 'cases': 1, 'state': 'cases'},
+               'd.sh': {'refusals': 3, 'cases': 1, 'state': 'cases', 'kept': 'a field a bulk write drops'}}
+        now = {'a.sh': {'refusals': 4, 'cases': 2, 'state': 'cases'},          # unchanged
+               'b.sh': {'refusals': 6, 'cases': 4, 'state': 'cases'},          # moved: a rule and a case
+               'c.sh': {'refusals': 2, 'cases': 1, 'state': 'cases'},          # unchanged
+               'd.sh': {'refusals': 3, 'cases': 1, 'state': 'cases'}}          # unchanged, and must stay as it was
+        snapshot = lambda n=now: n
+        tmp = RECORD + '.refresh'
+        json.dump({'note': 'x', 'recorded_at': '2026-12-11', 'recorded_commit': 'abc1234', 'files': was},
+                  open(tmp, 'w'))
+        saved = globals()['RECORD']
+        globals()['RECORD'] = tmp
+        import contextlib
+        import io as _io
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(['--write-changed'])
+        after = json.load(open(tmp))['files']
+        plan = plan_changes(now, was)
+        globals()['RECORD'] = saved
+        os.unlink(tmp)
+        if rc != 0:
+            problems.append('a refresh with one moved entry exited %d, wanted 0' % rc)
+        if len(plan) != 1 or plan[0][0] != 'b.sh':
+            problems.append('the refresh plan named %r, wanted exactly b.sh' % [c[0] for c in plan])
+        if after.get('a.sh') != was['a.sh'] or after.get('c.sh') != was['c.sh']:
+            problems.append('the refresh changed an entry that had not moved')
+        if after.get('d.sh') != was['d.sh']:
+            problems.append('the refresh rewrote an entry that had not moved, rather than leaving it as it '
+                            'stands - that is the bulk rewrite wearing the refresh\'s name')
+        if after.get('b.sh') != now['b.sh']:
+            problems.append('the refresh did not write the entry that had moved')
+        if 'b.sh' not in buf.getvalue() or 'a.sh' in buf.getvalue():
+            problems.append('the refresh did not print which entry it would change and why')
+        if 'dry run' in buf.getvalue():
+            problems.append('the refresh reported a dry run while it was writing')
     finally:
         snapshot = real
     if problems:
@@ -315,7 +452,9 @@ def self_test():
         return 1
     print('self-test: a refusal added without a case fails the check, the same refusal with a case passes, a '
           'case added on its own passes, a file new to the record fails without a case and passes with one, a '
-          'case living in a workflow that exercises the script is counted and stops counting when it goes')
+          'case living in a workflow that exercises the script is counted and stops counting when it goes, '
+          'and a refresh moves exactly the entries that moved, printing which and why, and leaving the rest '
+          'alone')
     return 0
 
 
