@@ -46,7 +46,7 @@ window.LUCIDTR["it-IT"] = {
  "Waiting animation": "Animazione di attesa",
  "Preview": "Anteprima",
  "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.": "LUCID funziona autonomamente senza configurazione. Questa è un'opzione avanzata: se hai una chiave del provider, aggiungila qui come backup. Rimane solo sul tuo dispositivo.",
- "Auto routing": "Indizzamento automatico",
+ "Auto routing": "Indirizzamento automatico",
  "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.": "Tutto è memorizzato sul tuo dispositivo (il tuo browser). Non esiste ancora un account cloud, quindi le chat non si sincronizzano tra i dispositivi.",
  "Backup": "Backup",
  "Export JSON": "Esporta JSON",
