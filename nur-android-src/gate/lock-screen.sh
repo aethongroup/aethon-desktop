@@ -56,6 +56,13 @@ wakefulness() { adb shell dumpsys power 2>/dev/null | tr -d '\r' | sed -n 's/.*m
 # "sound is still moving". Both are read, because a green that skipped the session would call a playing
 # phone green while the notification a person expects was gone.
 lock_screen_playback() {  # <label>
+  # The tool this row measures with, asserted before it is used. A missing adb and an adb that answers
+  # nothing look identical from inside every read below, and one of them is a defect in the app: the
+  # sweep's tool-absence gate named the two dumpsys reads further down for exactly this.
+  command -v adb >/dev/null 2>&1 || {
+    nm "there is no adb on this machine, so the screen and the sound could not be read at all. Nothing here is a verdict about the app."
+    return
+  }
   local label=$1 before b1 b2 t0 t1 t2 w0 w1 w2 sess svc pkg_sess svc_fg moved rc0
   w0=$(wakefulness)
   if [ "$w0" != "Awake" ]; then
