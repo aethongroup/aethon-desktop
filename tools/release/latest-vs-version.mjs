@@ -117,6 +117,15 @@ export function stampFrom(path, read = readFileSync) {
   return { ok: true, stamp: String(raw.generated) };
 }
 
+/* 180 seconds is a PROPAGATION bound, not the document's freshness contract. It answers one question: has the
+   deploy just made reached the alias. Two other numbers answer two other questions and must not be reconciled
+   with it: the document's max-age=60 is a cache question (how long any cache may reuse this body), and its
+   staleAfter - ninety minutes, set in derive-downloads.mjs - is a consumer-tolerance question (how old a copy
+   may be before a consumer should treat it as broken rather than merely old).
+   On 2026-12-13 the three were compared as though they were one, and a ninety-minute "alias lag" was reported
+   that was really a timestamp labelled Z that was EET: the reads were 02:07Z and 02:48Z, and both were correct
+   answers at those moments. A deploy slower than this bound is a COULD-NOT-RUN for propagation, not evidence
+   that the document is stale. */
 export async function waitForGeneration({ site, deployment = null, want, waitSeconds = 180, fetchJson = getJson, out = say, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const deadline = Date.now() + Math.max(0, waitSeconds) * 1000;
   let seen = null, reads = 0;
