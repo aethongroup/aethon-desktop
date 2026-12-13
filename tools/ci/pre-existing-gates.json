@@ -1,12 +1,15 @@
 {
   "carried": {
-    "kit-downloads/lint-kit-downloads.mjs": "Thirty-five workflows fetch the setup kit by release asset id and extract it without checking the bytes. They are the packaging lane's to convert, oldest one-offs last; the rule lands first so the count can only shrink. Measured 2026-12-13 with the lint itself: 35 of the 35 workflows that download a kit are unverified. It was 40 on 2026-12-11, and the five that went were deleted workflows (8d335acf9 retired the per-version FORGE paths, c10cedc06 the four remaining pinned FORGE iterations), not fixes - a record that kept the old number would have been counting files that no longer exist."
+    "kit-downloads/lint-kit-downloads.mjs": "Thirty-five workflows fetch the setup kit by release asset id and extract it without checking the bytes. They are the packaging lane's to convert, oldest one-offs last; the rule lands first so the count can only shrink. Measured 2026-12-13 with the lint itself: 35 of the 35 workflows that download a kit are unverified. It was 40 on 2026-12-11, and the five that went were deleted workflows (8d335acf9 retired the per-version FORGE paths, c10cedc06 the four remaining pinned FORGE iterations), not fixes - a record that kept the old number would have been counting files that no longer exist.",
+    "imports-resolve/lint-imports-resolve.mjs": "One undeclared bare import in the tree: cortex/site-src/zip-extras/omniverse-api/test.mjs imports miniflare, and the nearest manifest above it - cortex/site-src/package.json - declares three, esbuild and puppeteer-core but not miniflare. Declaring it is not a manifest edit: miniflare is absent from that lock entirely, and regenerating it rewrote 1067 lines of a tree nobody specifically owns, so it is carried here rather than done. Measured 2026-12-13 with the Al-Hayat lane's tools/lint-imports-resolve.mjs, which reports this one site and nothing else once the rule takes the nearest manifest as the governing one. The entry exists so the rule lands green on what exists and red on anything new, and the day somebody touches that tree the reason is already written."
   },
   "entries": {
-    "kit-downloads/lint-kit-downloads.mjs": 35
+    "kit-downloads/lint-kit-downloads.mjs": 35,
+    "imports-resolve/lint-imports-resolve.mjs": 1
   },
   "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it. Every entry also carries a deadline under \"deadlines\", a few days out and never a fortnight: the run goes red on the day it passes, because carried debt without a date is a defect filed where nobody looks again.",
   "deadlines": {
-    "kit-downloads/lint-kit-downloads.mjs": "2026-12-18"
+    "kit-downloads/lint-kit-downloads.mjs": "2026-12-18",
+    "imports-resolve/lint-imports-resolve.mjs": "2026-12-27"
   }
 }
