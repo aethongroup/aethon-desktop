@@ -18,6 +18,13 @@ name: PRISM console is quiet
 # Exit codes follow the fleet's rule: 0 pass, 1 the console is not quiet, 3 could not measure (no browser on
 # the runner, or the page could not be loaded). gate-exit.sh turns 3 into a warning carrying the gate's own
 # sentence, so a runner that cannot drive a browser is never read as a green console.
+#
+# The rule was documented here before it was implemented. Measured 2026-12-13: the first scheduled run
+# (49078817790, 06:52Z) timed out waiting for Chrome's WS endpoint, the script exited 1, and this step
+# printed "FAIL: the live app's console reported a failure" about an app no page had loaded - while the
+# same check against the same site, run by hand eight minutes later, passed with 0 errors, 0 warnings and
+# __I18NFAIL 0. The script now exits 3 for a browser that never started and for a page that never loaded,
+# and the self-test step below asserts both, plus that a page that is not PRISM is still a red.
 
 on:
   workflow_dispatch:
@@ -62,3 +69,11 @@ jobs:
           cat /tmp/console.txt
           set -e
           bash tools/release/gate-exit.sh "the live app's console" "$RC" /tmp/console.txt
+      # The fixture for the step above, and it runs whether or not that step passed: the contract is the
+      # exit code, and the three ways this check can be wrong without the app being at fault are a browser
+      # that never started, a page that never loaded, and a page that is not PRISM. If a future edit makes
+      # "could not measure" exit 1 again, the live step would print "the console reported a failure" about
+      # an app nothing loaded - this is the step that says so first.
+      - name: The check can tell could-not-measure from the app failing
+        if: always()
+        run: node tools/release/console-clean.mjs --self-test

@@ -1357,3 +1357,21 @@ same as the one before it. "The 14:26 deploy never had Functions" is wrong, and 
 built without them" is the same error pointing the other way. The rule: a preview URL isolates a
 deployment only while the project is healthy. When every address gives the same answer, the thing that
 changed is not the deployment - and a reader who has one address to look at will not see that.
+
+## A documented exit code is not an implemented one
+
+`console-clean.mjs` has carried the fleet's contract in its header since it was written - 0 pass, 1 the
+console is not quiet, 3 could not measure - and the workflow that runs it repeated the contract in its own
+comment. The script implemented two of the three numbers. `puppeteer.launch` sat outside the `try`, so a
+browser that never started threw, node exited 1, and `gate-exit.sh` translated that 1 into its own
+sentence: "FAIL: the live app's console reported a failure". Measured 2026-12-13 on the first scheduled
+run (49078817790, 06:52Z): the runner waited 30 s for Chrome's WS endpoint, gave up, and the run went red
+saying the app had failed. The app's console was clean - measured by hand eight minutes later against the
+same URL: 0 errors, 0 warnings, `__I18NFAIL` 0, lang `ar`, dir `rtl`.
+
+So a translation step cannot fix a gate that lies about which of the three answers it gave. `gate-exit.sh`
+grades the code it is handed; it cannot know the code was borrowed. The lesson is the one this file keeps
+repeating in new clothes: the sentence a red prints has to be the sentence the check earned. A check that
+never loaded a page has measured nothing and must say so with 3, and the only way to keep it saying so is
+a fixture that goes red when the number changes - here `--self-test`, three cases, run with `if: always()`
+so it reports even when the live step has already failed.
