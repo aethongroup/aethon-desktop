@@ -454,3 +454,57 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
    interface face there. The code, diff and prompt surfaces keep monospace, where the content is machine text. */
 html[lang^="ar"] .tm-in, html[dir="rtl"] .tm-in, html[lang^="ar"] .tm-log, html[dir="rtl"] .tm-log { font-family: inherit }
 
+
+/* =====================================================================
+   10) ONE SHIFT — the sheet's row 10, "Voice first": a 206px orb as the only saturated thing,
+   the greeting and description under it, the five prompts as CHIPS (rounded pills, two per line,
+   a small icon and a label), and a capsule field. Glass is the surface treatment on top of that -
+   translucent panes, blur, a hairline, colours mixed from the theme so light stays light and dark
+   stays dark. No second colour event anywhere.
+   ===================================================================== */
+html[data-look="oneshift"]{ --radius:26px; }
+
+/* The orb, at the size the sheet names. */
+/* The orb size is one variable so two sizes can be shown at the same state with nothing else moving:
+   he asked for smaller than the sheet's 206px, and the choice is his. */
+html[data-look="oneshift"]{--os-orb:150px}
+html[data-look="oneshift"] .welcome .orb-hero{width:var(--os-orb);height:var(--os-orb);margin-block-start:0 !important}
+html[data-look="oneshift"] .welcome{justify-content:flex-start;padding-top:14px;overflow:hidden;gap:10px}
+html[data-look="oneshift"] .welcome>:first-child{margin-top:0}
+html[data-look="oneshift"] .welcome>:last-child{margin-bottom:0}
+html[data-look="oneshift"] .welcome h1{font-weight:700;letter-spacing:-.012em}
+html[data-look="oneshift"] .welcome p{opacity:.72;max-width:34ch;margin-inline:auto}
+
+/* The prompts are chips, not rows: pills that wrap two per line, each with its small icon, centred.
+   No chevron - a chip is a choice, not a row that navigates. */
+html[data-look="oneshift"] .welcome .suggest{display:flex !important;flex-wrap:wrap;justify-content:center;gap:8px;max-width:360px;margin-top:14px}
+html[data-look="oneshift"] .welcome .suggest .sug{
+  display:inline-flex !important;flex-direction:row !important;flex-wrap:nowrap !important;align-items:center;gap:7px;
+  width:auto !important;max-width:100%;
+  border-radius:999px !important;
+  border:1px solid var(--line2) !important;
+  background:color-mix(in srgb,var(--panel) 55%,transparent) !important;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:none !important;
+  padding:8px 13px !important;
+  font-size:12.5px;text-align:center;
+}
+html[data-look="oneshift"] .welcome .suggest .sug::after{display:none !important}
+html[data-look="oneshift"] .welcome .suggest .sug:hover{transform:none;border-color:color-mix(in srgb,var(--accent) 45%,var(--line2)) !important}
+html[data-look="oneshift"] .welcome .suggest .sug b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-look="oneshift"] .welcome .suggest .sug .s-ico{
+  display:inline-grid !important;place-items:center;width:16px;height:16px;flex:none;opacity:.7;
+  position:static !important;margin:0 2px 0 0;
+  background:none !important;border:0 !important;box-shadow:none !important;
+}
+html[dir="rtl"][data-look="oneshift"] .welcome .suggest .sug .s-ico{margin:0 0 0 2px}
+/* A chip is its label; the second line the row version carried is not part of this shape. */
+html[data-look="oneshift"] .welcome .suggest .sug > span{display:none !important}
+
+/* Glass: translucent panes over the theme's own field. */
+html[data-look="oneshift"] .topbar{background:color-mix(in srgb,var(--bg) 46%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);border-bottom:1px solid var(--line)}
+html[data-look="oneshift"] .composer{background:color-mix(in srgb,var(--panel) 62%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.15);backdrop-filter:blur(22px) saturate(1.15);border:1px solid var(--line2);border-radius:999px}
+html[data-look="oneshift"] .sidebar{background:color-mix(in srgb,var(--bg2) 58%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+html[data-look="oneshift"] .sheet,html[data-look="oneshift"] .modal{background:color-mix(in srgb,var(--bg2) 72%,transparent);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px)}
+html[data-look="oneshift"] .nb-panel{background:color-mix(in srgb,var(--bg2) 74%,transparent);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px)}
+html[data-look="oneshift"] .call-btn,html[data-look="oneshift"] .send-btn{box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 26%,transparent)}

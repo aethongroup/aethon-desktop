@@ -250,7 +250,9 @@ html[data-theme="light"] .sug{background:#FFFFFF !important;border:1px solid rgb
 .sug .s-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--doc-muted)}
 html[data-theme="light"] .sug .s-ico{background:#F4F2FC;border-color:rgba(20,20,40,.07)}
 .sug::after{content:'';width:7px;height:7px;flex:none;opacity:.6;border-inline-end:1.5px solid currentColor;border-block-start:1.5px solid currentColor;transform:rotate(45deg)}
-[dir="rtl"] .sug::after{transform:rotate(-135deg)}
+/* In RTL the two borders above swap sides, so the same rotation points the chevron DOWN - which reads as an
+   accordion, not as a row that opens something. A chevron points the way the row travels: left in RTL. */
+[dir="rtl"] .sug::after{transform:rotate(-45deg)}
 @media (max-width:720px){ .sug span{display:none} }
 
 /* ---------- secondary surfaces: bottom sheets with a grab handle ---------- */
