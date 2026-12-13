@@ -88,6 +88,13 @@ jobs:
           FULL_VC: ${{ inputs.vc_full }}
           GIVEN_STORE_TAG: ${{ inputs.tag_store }}
           GIVEN_FULL_TAG: ${{ inputs.tag_full }}
+          # The guard reads the highest published ident-android-v* tag from the releases API, so it needs a
+          # token like every other gh call in this workflow. Without one, run 49127754396 stopped at this
+          # step with "COULD NOT MEASURE: the release list could not be read: gh: To use GitHub CLI in a
+          # GitHub Actions workflow, set the GH_TOKEN environment variable" - a refusal, not a verdict, and
+          # the build never started. The token is this repository's own, contents: write is already on the
+          # job, and nothing here asks for more than a read of the release list.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # The version and the two tags are decided here, from what the feed says has shipped, rather than
