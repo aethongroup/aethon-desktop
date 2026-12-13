@@ -1,0 +1,68 @@
+name: LUCID notebook grounding
+# The notebook's whole promise is that every answer carries the passage behind it, and that a sentence a
+# passage does not support is dropped rather than shown. Until now the suite that proves that was a file
+# somebody ran by hand: 35 cases that run when someone remembers are 34 cases the day one breaks.
+#
+# Two steps, and the second is the one that makes the first mean anything:
+#   1. the suite as it ships;
+#   2. the same suite against a copy whose citation threshold is 0 - a check that accepts everything - and
+#      the run fails if the suite still passes. A gate nobody has watched refuse is a gate that may not work.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/notebook.js'
+      - 'lucid-web/notebook/**'
+      - 'tests/fixtures/notebook/**'
+      - 'tools/release/notebook-grounding-test.mjs'
+      - '.github/workflows/lucid-notebook.yml'
+permissions:
+  contents: read
+concurrency:
+  group: lucid-notebook-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  grounding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The suite, as it ships
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/notebook-grounding-test.mjs 2>&1 | tee /tmp/suite.txt
+          # The suite prints its own verdict; require the line, not just a zero exit, so a suite that
+          # stopped printing cannot pass by exiting quietly.
+          grep -q 'notebook-grounding-test: PASS' /tmp/suite.txt || {
+            echo "FAIL: the suite exited 0 without printing a PASS verdict - nothing here was measured"
+            exit 1
+          }
+          echo "gate: LUCID's notebook grounding passed"
+
+      - name: The control - a check that accepts everything must make the suite fail
+        shell: bash
+        run: |
+          set -euo pipefail
+          # One token: the support threshold the citation check uses. At 0 every sentence that names a real
+          # passage passes, which is exactly the lie the check exists to catch. If the suite still passes,
+          # it is not testing the check and its PASS above means nothing.
+          sed -i -E 's/^const SUPPORT = 0\.6;/const SUPPORT = 0;/' lucid-web/notebook/verify.mjs
+          grep -q '^const SUPPORT = 0;' lucid-web/notebook/verify.mjs || {
+            echo "FAIL: the threshold was not changed, so this control measured nothing"
+            exit 1
+          }
+          set +e
+          node tools/release/notebook-grounding-test.mjs > /tmp/control.txt 2>&1
+          RC=$?
+          set -e
+          tail -6 /tmp/control.txt
+          if [ "$RC" = 0 ]; then
+            echo "FAIL: with the citation threshold at 0 the suite still passed, so it is not testing the citation check"
+            exit 1
+          fi
+          echo "control: with the threshold at 0 the suite fails (exit $RC), so its PASS is the check running"
