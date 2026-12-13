@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+# Ask the deployment this run made what it published, and say which of three things is true.
+#
+# Why this exists: four deploy paths on 2026-12-12 graded the alias instead of the deployment, and one
+# of them piped wrangler into `tail -3`, so the line carrying the deployment's own address was thrown
+# away and the step's only evidence was an exit code and three lines that read identically whether a
+# Functions bundle went up or not. A deploy that published a static tree with no API passed those steps.
+#
+# The address comes from wrangler's captured output. What it answers is corroboration, and during an
+# account-wide outage it measures the account rather than the deployment - on 2026-12-12 every Pages
+# Function on the account answered the site's HTML 404 for hours, including deployments that had served
+# /api/health as data an hour earlier. So this script separates the deployment's own evidence from the
+# account's state instead of folding them into one verdict:
+#
+# Two facts, two sources, and neither one standing in for the other:
+#   the run's own build.json is the evidence that THIS RUN built a bundle;
+#   the probe is the evidence that the deployment is serving it.
+# Neither is prose from wrangler, which is what this file used to grep and what expired when the wording changed.
+#
+#   no address, or a missing output file              -> FAIL        (nothing can be asked; CANNOT MEASURE 3 if the file is gone)
+#   --expect-functions yes, no --stamp-file           -> CANNOT MEASURE 3 (nothing here knows whether a bundle was built)
+#   --stamp-file named, the file absent or stampless   -> FAIL 1      (the bundle provably did not ship)
+#   stamp present, probe answers as data, stamps agree -> VERIFIED 0
+#   stamp present, probe answers as data, stamps differ-> FAIL 1      (the bundle answering is another generation's)
+#   stamp present, probe does not answer as data       -> NOT VERIFIED 0 (the account, not this deploy: it stays green)
+#   --expect-functions no, probe answers 200           -> VERIFIED 0
+#   --expect-functions no, probe answers anything else -> FAIL 1      (a static project's pages are the thing that must answer)
+#
+# One implementation so four scripts cannot drift apart.
+#
+# Usage:
+#   tools/release/deploy-readback.sh --address https://abc12345.prism.pages.dev \
+#     --output /tmp/deploy.txt --probe /api/health
+#   tools/release/deploy-readback.sh --address ... --output ... --expect-functions no \
+#     --probe / --probe /prism/
+# Exit: 0 verified or not verified, 1 failed, 3 could not measure.
+set -uo pipefail
+
+# The cases, so every rule here has been seen to fire. A refusal nobody has watched fire is a refusal that
+# may not work, and the two that matter most are the ones that look like passes: a bundle that shipped into
+# a broken account (NOT VERIFIED, exit 0) and a static project answering its own pages (VERIFIED, exit 0).
+# The two 200 cases need a server, so they run against a throwaway python one on loopback; if python3 is
+# not here they are reported CANNOT MEASURE and this exits 3 rather than passing them unrun.
+if [ "${1:-}" = "--self-test" ]; then
+  T=$(mktemp -d); FAILS=0
+  printf '✨ Uploading Functions bundle\n✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/up.txt"
+  printf '✨ Deployment complete! at https://abc12345.proj.pages.dev\n' > "$T/noup.txt"
+  case_pass() { echo "PASS self-test: $*"; }
+  case_fail() { echo "SELF-TEST FAIL: $*"; FAILS=$((FAILS+1)); }
+  expect() { # <wanted exit> <label> -- args...
+    want=$1; label=$2; shift 3
+    bash "$0" "$@" >/dev/null 2>&1; got=$?
+    if [ "$got" = "$want" ]; then case_pass "$label (exit $got)"; else case_fail "$label wanted exit $want, got $got"; fi
+  }
+  expect 1 "no address fails" -- --address "" --output "$T/up.txt" --probe /api/health
+  expect 3 "a missing output file is CANNOT MEASURE" -- --address https://x.proj.pages.dev --output "$T/gone.txt" --probe /api/health
+  # The case that used to live here asserted a red when wrangler's prose carried no "Uploading Functions
+  # bundle" line. That assertion was on another program's wording and expired when wrangler 4.173.1 renamed
+  # it, so it reddened a healthy deploy on 2026-12-13. What replaces it is the stamp case below, which reads
+  # the deployment's own answer instead of the deploy log's prose.
+  # Everything that needs an answer runs against a throwaway loopback server, so this suite needs no
+  # network and cannot go red because somebody else's host is down. /api/health answers 200 JSON and
+  # /page answers 200 HTML, which is the difference between a Functions project and a static one.
+  if command -v python3 >/dev/null 2>&1; then
+    PORT=8792
+    python3 - "$PORT" <<'PYS' &
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.startswith('/api/stamp'):
+            b=json.dumps({"generated":"2026-12-13T00:07:58Z"}).encode(); t='application/json; charset=utf-8'; c=200
+        elif self.path.startswith('/api/'):
+            b=json.dumps({"ok":True}).encode(); t='application/json; charset=utf-8'; c=200
+        elif self.path.startswith('/missing'):
+            b=b'<!doctype html><title>Not found</title>'; t='text/html; charset=utf-8'; c=404
+        else:
+            b=b'<!doctype html><title>page</title>'; t='text/html; charset=utf-8'; c=200
+        self.send_response(c); self.send_header('content-type',t)
+        self.send_header('content-length',str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self,*a): pass
+http.server.HTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
+PYS
+    SRV=$!; sleep 1
+    U="http://127.0.0.1:$PORT"
+    printf '{"generated":"2026-12-13T00:07:58Z"}' > "$T/build-same.json"
+    printf '{"generated":"2026-12-12T14:23:00Z"}' > "$T/build-other.json"
+    printf '{"product":"x"}' > "$T/build-stampless.json"
+    expect 0 "a bundle this run built, answered as data with its own stamp, is VERIFIED" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-same.json"
+    # This case used to expect 0 - NOT VERIFIED, "not a red". Main's ruling on 13 December: a deploy that
+    # could not check itself must not look like one that did, so a Functions deployment whose endpoint never
+    # answers is exit 3, could-not-measure. The case name says which ending it got so the change is visible
+    # in the suite rather than only in the diff.
+    expect 3 "a bundle this run built into an account that does not answer is COULD NOT MEASURE, not a green" -- --address "$U" --output "$T/up.txt" --probe /missing --stamp-file "$T/build-same.json"
+    expect 0 "a static project answering its own page is VERIFIED" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /page
+    expect 1 "a static project that does not answer its pages fails" -- --address "$U" --output "$T/noup.txt" --expect-functions no --probe /missing
+    # The stamp rule: the probe's body carries the generation the bundle answering it resolved, and this run's
+    # build.json carries the one it generated. Agreeing means this run's tree and this run's bundle are both
+    # live; a bundle from another generation answers with another stamp, and a static-only deploy cannot answer
+    # the path at all.
+    expect 1 "a bundle answering another generation's stamp fails" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-other.json"
+    # The three outcomes, one fixture each, and the middle one is the one that will be got wrong: it is the case
+    # where a green is correct, so a suite that only proves the two extremes lets somebody collapse it back.
+    expect 1 "a run whose own artifact is not there provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/gone.json"
+    expect 1 "a run whose artifact carries no stamp provably did not ship its bundle" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --stamp-file "$T/build-stampless.json"
+    expect 3 "a Functions deploy that names no artifact has not measured whether the bundle shipped" -- --address "$U" --output "$T/up.txt" --probe /api/stamp
+    # The declared gap: a deploy that produces no artifact at all. It must still print the line that says so, or
+    # the debt is invisible, and it must refuse the flag without a reason, or the list fills with blanks.
+    # Captured first and grepped second: this file runs under pipefail, so a pipeline whose last stage is
+    # grep -q reports the script's exit, not the match, and the case passed or failed for the wrong reason.
+    NOART_OUT=$(bash "$0" --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact "declared for this suite" 2>&1 || true)
+    if printf '%s' "$NOART_OUT" | grep -q 'NOT MEASURED: whether this run.s bundle shipped was not measured'; then
+      case_pass "a declared no-artifact deploy prints that it did not measure the bundle"
+    else
+      case_fail "a declared no-artifact deploy does not print that it did not measure the bundle"
+    fi
+    expect 3 "a no-artifact declaration with no reason is refused" -- --address "$U" --output "$T/up.txt" --probe /api/stamp --no-artifact ""
+    kill $SRV 2>/dev/null; wait $SRV 2>/dev/null
+  else
+    echo "CANNOT MEASURE: python3 is not here, so the four cases that need an answer were not run"; FAILS=$((FAILS+1))
+  fi
+  rm -rf "$T"
+  if [ "$FAILS" = "0" ]; then echo "selftest passed: 12 cases, none of them needing the network"; exit 0; fi
+  echo "SELF-TEST FAIL: $FAILS case(s)"; exit 1
+fi
+
+ADDR=""; OUT=""; EXPECT="yes"; PROBES=(); STAMPFILE=""; NOARTIFACT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --address) ADDR=${2:-}; shift 2 ;;
+    --output) OUT=${2:-}; shift 2 ;;
+    --probe) PROBES+=("${2:-}"); shift 2 ;;
+    --expect-functions) EXPECT=${2:-yes}; shift 2 ;;
+    --stamp-file) STAMPFILE=${2:-}; shift 2 ;;
+    --no-artifact) NOARTIFACT=${2:-}; shift 2 ;;
+    *) echo "CANNOT MEASURE: unknown argument $1"; exit 3 ;;
+  esac
+done
+case "$EXPECT" in yes|no) ;; *) echo "CANNOT MEASURE: --expect-functions is '$EXPECT', not yes or no"; exit 3 ;; esac
+[ -n "$ADDR" ] || { echo "FAIL: no deployment address was given, so nothing here can be asked what it published"; exit 1; }
+[ -n "$OUT" ] || { echo "CANNOT MEASURE: no --output file was given, so the upload line cannot be counted"; exit 3; }
+[ -f "$OUT" ] || { echo "CANNOT MEASURE: $OUT does not exist, so this deploy's own output cannot be read and nothing here knows whether a bundle shipped"; exit 3; }
+[ "${#PROBES[@]}" -gt 0 ] || { echo "CANNOT MEASURE: no --probe path was given, so the deployment would never be asked anything"; exit 3; }
+# The bundle's presence is evidence, not prose.
+#
+# This used to grep the deploy log for "Uploading Functions bundle" and exit 1 when it was absent.
+# wrangler 4.173.1 prints "Uploading Worker bundle" instead, so on 2026-12-13 the check went red on a
+# healthy deploy whose bundle had shipped - the deployment answered /versions/ as JSON while the gate
+# said it provably had not. Asserting on another program's wording is a guard that expires, and the
+# next rename reds a good deploy the same way. Nothing below reads wrangler's output for this.
+#
+# What replaces it: the probe paths below are answered only by _worker.js, and when --stamp-file names
+# this run's generated build.json, the stamp that probe returns must be the one this run generated. A
+# deployment that shipped the static tree without its bundle cannot answer those paths at all, and one
+# that shipped an older bundle answers them with an older stamp. Both are measured, not inferred.
+# The run's own artifact, asked for before anything is probed. A Functions deploy that cannot name its own
+# build.json has not measured whether the bundle shipped, and that is exit 3 - a loud 0 here would be the same
+# defect the three endings exist to kill. A named artifact that is not there, or carries no generated stamp, is
+# the other case: the run produced no bundle to publish, so the bundle provably did not ship.
+WANT=""
+if [ "$EXPECT" = "yes" ] && [ -n "$NOARTIFACT" ] && [ -n "$STAMPFILE" ]; then
+  echo "CANNOT MEASURE: --no-artifact and --stamp-file were both named, and they say opposite things about this run"
+  exit 3
+fi
+if [ "$EXPECT" = "yes" ] && [ -z "$NOARTIFACT" ]; then
+  if [ -z "$STAMPFILE" ]; then
+    echo "CANNOT MEASURE: no --stamp-file was named, so nothing here knows whether this run built a Functions bundle, and a deploy that cannot name its own artifact has not measured whether the bundle shipped"
+    exit 3
+  fi
+  if [ ! -f "$STAMPFILE" ]; then
+    echo "FAIL: the bundle provably did not ship: this run's own artifact $STAMPFILE is not there, so the run produced no bundle to publish"
+    exit 1
+  fi
+  WANT=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("generated",""))' "$STAMPFILE" 2>/dev/null || true)
+  if [ -z "$WANT" ]; then
+    echo "FAIL: the bundle provably did not ship: $STAMPFILE carries no generated stamp, so this run has no bundle whose publication could be checked"
+    exit 1
+  fi
+fi
+
+# A deploy that genuinely produces no artifact carrying a generated stamp. It is a declared gap, not a pass: the
+# line below prints on every run, with the reason the caller gave and the date it was declared, and the only way
+# off this list is for that deploy to start naming its own build.json.
+if [ -n "$NOARTIFACT" ]; then
+  echo "NOT MEASURED: whether this run's bundle shipped was not measured from an artifact - $NOARTIFACT"
+  echo "   The probe below still says whether the deployment answers as data. A deployment that answers without ever having built a bundle reads the same here, which is the gap this line records."
+fi
+
+MISSED=0
+for p in "${PROBES[@]}"; do
+  URL="$ADDR$p"
+  RES=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$URL" 2>/dev/null || true)
+  CODE=${RES%% *}
+  TYPE=${RES#* }
+  [ "$TYPE" = "$RES" ] && TYPE=none
+  echo "   $URL -> ${CODE:-no answer}, content-type '${TYPE:-none}'"
+  # What counts as answered depends on what the project is. A Functions project must answer as data -
+  # a 200 that is the site's own page is the failure this whole script exists to name. A static project
+  # has no API to answer with, so its own page at 200 is exactly right, and requiring JSON there would
+  # red a healthy deploy.
+  if [ "$EXPECT" = "yes" ]; then
+    case "$CODE $TYPE" in "200 "*json*) ;; *) MISSED=$((MISSED + 1)) ;; esac
+  else
+    case "$CODE" in
+      "200") ;;
+      301|302|303|307|308)
+        # The path is answered by a rule that redirects onto a document that exists, which is what
+        # /version, /sha256, /versions and /build are since 2026-12-13: a 302 rather than a 200 rewrite,
+        # because Pages counts a rewrite against its dynamic allowance and the deployment stopped
+        # applying the table about a hundred rewrites in. Following the hop is what a client does, and
+        # what this probe has to prove is that the rule is live - not that it avoids the hop.
+        HOP=$(curl -s -o /dev/null -L --max-redirs 5 -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 25 "$URL" 2>/dev/null || true)
+        HCODE=${HOP%% *}; HTYPE=${HOP#* }
+        echo "     followed -> ${HCODE:-no answer}, content-type '${HTYPE:-none}'"
+        case "$HCODE" in "200") ;; *) MISSED=$((MISSED + 1)) ;; esac ;;
+      *) MISSED=$((MISSED + 1)) ;;
+    esac
+  fi
+done
+# The stamp: the probe above answers from this deployment's own _worker.js, and the body it returns
+# carries the generation stamp that worker resolved. build.json is written by the same generation, so
+# the two agreeing means this run's tree and this run's bundle are both live at the deployment address.
+# The comparison runs whether or not the probe answered as data. It used to run only when every probe answered,
+# which is the case where it is least needed: a deployment that published half of itself is exactly the one whose
+# probes miss, and under the old order that case was never compared at all.
+if [ -n "$WANT" ]; then
+  # POLL, because a Pages Function goes live behind its static assets rather than with them. Measured on
+  # 2026-12-13 by the CORTEX deploy: its own deployment URL answered the site's page with no stamp 14 seconds
+  # after the upload, and answered correctly 56 seconds after it. A single read inside that window called a
+  # healthy deploy broken, which is the same defect as every other one today - an instrument that cannot tell
+  # "not yet" from "not there". The bound is 120 seconds in 15-second steps: the 56 seconds measured, doubled
+  # for margin, rather than whatever number would have made that run pass.
+  # Default ONE read, not eight. Cloudflare quota emergency, 13 December: the account was at 91,080 of
+  # 100,000 free requests and about to cap, and the rule from main is one fetch per URL immediately after a
+  # deploy. The measurement above (56s of Function lag behind static assets) is why polling exists and what
+  # its bound should be when the emergency lifts - set READBACK_ATTEMPTS=8 READBACK_STEP=15 then. Until then
+  # a silent endpoint is a could-not-measure after one read rather than after eight requests.
+  ATTEMPTS=${READBACK_ATTEMPTS:-1}
+  STEP=${READBACK_STEP:-15}
+  GOT=""; LAST=""; i=0
+  while [ "$i" -lt "$ATTEMPTS" ]; do
+    i=$((i+1))
+    BODY=$(curl -s -H 'Cache-Control: no-cache' --max-time 25 "$ADDR${PROBES[0]}" 2>/dev/null || true)
+    GOT=$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)
+    LAST=$(printf '%s' "$BODY" | head -c 140 | tr '\n' ' ')
+    echo "   stamp attempt $i/$ATTEMPTS: this run generated $WANT, the deployment answered ${GOT:-nothing}"
+    [ -n "$GOT" ] && break
+    [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
+  done
+  if [ -z "$GOT" ]; then
+    echo "CANNOT MEASURE: the deployment at $ADDR never answered a stamp in $((ATTEMPTS * STEP))s of polling, so whether this run's bundle is being served was not measured. Last thing it answered: '${LAST:-nothing}'"
+    exit 3
+  fi
+  if [ "$GOT" != "$WANT" ]; then
+    echo "FAIL: the deployment's own Function answered stamp '$GOT' where this run generated '$WANT'. The bundle answering at $ADDR is not the one this run built, or the tree it published is from another generation. That is a deploy that published something, just not this."
+    exit 1
+  fi
+  if [ "$MISSED" != "0" ]; then
+    echo "CANNOT MEASURE: the stamp is this run's own ($GOT), so its bundle is being served, but $MISSED of ${#PROBES[@]} probe path(s) did not answer as data and this run cannot say the deployment is whole. Probes are listed above."
+    exit 3
+  fi
+fi
+if [ "$MISSED" = "0" ]; then
+  if [ "$EXPECT" = "yes" ]; then
+    echo "VERIFIED: every probe above answered 200 as JSON on the deployment this run made, not on the alias."
+  else
+    echo "VERIFIED: every probe above answered 200 on the deployment this run made, not on the alias. This project carries no Functions by design, so its own pages are the answer."
+  fi
+  exit 0
+fi
+if [ "$EXPECT" = "yes" ]; then
+  # The sentence used to say "the Functions bundle shipped (x$UPLOAD)", and when the upload-line grep was
+  # deleted the reference was left behind: under set -u that path died on an unbound variable, so a deploy
+  # that could not answer was a crash instead of the NOT VERIFIED line it is meant to be. The suite caught it
+  # on the first run after the patch, which is the only reason it is not in tonight's deploy.
+  # This used to exit 0 as NOT VERIFIED. Main's ruling, 13 December: a Functions deploy whose endpoint never
+  # answers is exit 3, could-not-measure, naming the address - because "not verified" and "fine" are the same
+  # colour to every reader downstream, and a deploy that could not check itself must not look like one that did.
+  echo "CANNOT MEASURE: the deployment did not answer as data at $MISSED of ${#PROBES[@]} probe path(s), so whether the bundle is being served was not measured. This run built the bundle stamped $WANT and published it to $ADDR (probe answers above); the endpoint's silence is the account's, and it is not a green."
+  exit 3
+  exit 0
+fi
+echo "FAIL: this project has no Functions, so its own pages are the thing that must answer, and $MISSED of ${#PROBES[@]} probe path(s) on the deployment this run made did not."
+exit 1

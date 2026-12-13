@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+# Which published APKs package a web build older than the one their site serves - for every product.
+#
+# The failure (13 Dec, CORTEX): the newest APK packaged web build v88298dc and the site had been serving
+# vc3ab7e9 since 14:26Z. The build-time comparison passed when the artifact was made, and nothing ever
+# read it again. A check that grades once, at the moment of writing, is a receipt. So this runs on a
+# schedule, takes the newest PUBLISHED APK for each family, reads the build id out of the artifact, reads
+# the build id the site serves right now, prints both with the product's name, and fails when the APK is
+# behind.
+#
+#   IN STEP     the APK packages the build the site serves
+#   AHEAD       the APK carries a build the site does not serve yet - printed, and not a failure
+#   BEHIND      the APK packages an older build than the site serves: a failure
+#   NOT MEASURED the family names no site, or a side could not be read - named, never silently skipped
+#
+# usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]
+#                             [--sites FILE] [--apk-dir DIR] [--self-test]
+#   --force-fail  compare the first measurable product against a fixture site whose build differs, so a
+#                 run can prove this check still goes red. A check nobody has seen fail is a receipt too.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=${REPO:-aethongroup/aethon-desktop}
+ONLY=""; FORCE_FAIL=0; DIR=${RUNNER_TEMP:-/tmp}/apk-behind; SITES_OVERRIDE=""; APK_DIR=""; SELFTEST=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only) ONLY=${2:-}; shift 2 ;;
+    --force-fail) FORCE_FAIL=1; shift ;;
+    --repo) REPO=${2:-}; shift 2 ;;
+    --dir) DIR=${2:-}; shift 2 ;;
+    --sites) SITES_OVERRIDE=${2:-}; shift 2 ;;
+    --apk-dir) APK_DIR=${2:-}; shift 2 ;;
+    --self-test) SELFTEST=1; shift ;;
+    *) echo "usage: apk-behind-fleet.sh [--only FAMILY] [--force-fail] [--repo OWNER/REPO] [--dir WORKDIR]" >&2; exit 2 ;;
+  esac
+done
+mkdir -p "$DIR"
+SITES=${SITES_OVERRIDE:-$HERE/apk-behind-sites.tsv}
+# How many families this file names. A run that compared one of them is not a statement about the fleet, and
+# the verdict lines below say how many were compared so a green cannot be read as wider than it was.
+FAMILIES=$(awk '/^[[:space:]]*(#|$)/{next} {n++} END{print n+0}' "$SITES")
+[ -f "$SITES" ] || { echo "COULD-NOT-RUN: $SITES is missing, so no product's site is known"; exit 3; }
+
+if [ "$SELFTEST" = 1 ]; then
+  # The cases. This file can say IN STEP, BEHIND, NOT MEASURED and COULD-NOT-RUN, and the fixture rule is
+  # that every refusal carries a case that makes it fail - so each case here plants an artifact and a site
+  # document and requires one verdict, and then the whole suite runs again against a copy of this file with
+  # the BEHIND refusal taken out, where the behind case must go red.
+  ST=$(mktemp -d); trap 'rm -rf "$ST"' EXIT
+  mkdir -p "$ST/apks" "$ST/run"
+  plant() { # <family> <json>
+    mkdir -p "$ST/x/assets"; printf '%s' "$2" > "$ST/x/assets/version.json"
+    ( cd "$ST/x" && zip -q -r "$ST/apks/$1.apk" assets ); rm -rf "$ST/x"
+  }
+  plant fam-instep  '{"product":"x","build":"vAAAA","version":"1.0.0"}'
+  plant fam-behind  '{"product":"x","build":"vAAAA","version":"1.0.0"}'
+  printf '%s' '{"product":"x","build":"vAAAA","version":"1.0.0"}' > "$ST/site-instep.json"
+  printf '%s' '{"product":"x","build":"vCCCC","version":"1.0.2"}' > "$ST/site-behind.json"
+  PASSED=0; FAILED=0
+  case_run() { # <name> <want_rc> <want_word> <sites file> [extra flags...]
+    local out rc
+    out=$(bash "$0" --sites "$4" --apk-dir "$ST/apks" --dir "$ST/run" "${@:5}" 2>&1); rc=$?
+    if [ "$rc" = "$2" ] && printf '%s' "$out" | grep -qE "$3"; then
+      PASSED=$((PASSED+1)); echo "selftest ok: $1"
+    else
+      FAILED=$((FAILED+1)); echo "selftest FAIL: $1 (wanted exit $2 and /$4/, got exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+    fi
+  }
+  printf 'fam-instep\thttps://example.invalid\tINSTEP\n' > "$ST/s1.tsv"
+  printf '{"product":"x","build":"vAAAA","version":"1.0.0"}' > "$ST/site-instep.json"
+  sed -i "s#https://example.invalid#$ST/site-instep.json#" "$ST/s1.tsv"
+  case_run "a family in step is a pass" 0 "IN STEP" "$ST/s1.tsv"
+
+  printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
+  case_run "a family behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+  # A red has to route itself. The owner column reaches the verdict line, and a row that carries no owner
+  # says "unowned" rather than leaving the reader to work out who builds the product - which is how four
+  # products sat unrouted while the check knew exactly which site each of them had to match.
+  printf 'fam-behind\t%s\tBEHIND\tgate-suite\nfam-none\t-\tNONE\n' "$ST/site-behind.json" > "$ST/s4.tsv"
+  out=$(bash "$0" --sites "$ST/s4.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "\[owner: gate-suite\]" && printf '%s' "$out" | grep -q "\[owner: unowned\]"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a red names the lane that owns the product, and a row without one says unowned"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a red does not name its owner (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
+
+  printf 'fam-nosite\t-\tNOSITE\n' > "$ST/s3.tsv"
+  case_run "a family with no site is NOT MEASURED, and nothing measurable is COULD-NOT-RUN" 3 "NOT MEASURED" "$ST/s3.tsv"
+
+  printf 'fam-missing\t%s\tMISSING\n' "$ST/site-instep.json" > "$ST/s4.tsv"
+  case_run "a family whose artifact is not there is NOT MEASURED" 3 "no artifact was planted" "$ST/s4.tsv"
+
+  # A filter that matches nothing. The keys in the sites file are families (prism-android), not product
+  # names (prism), and a caller who passes the product name gets zero rows: that must be COULD-NOT-RUN with
+  # the key named, not a pass over nothing.
+  case_run "a --only key that matches no family is COULD-NOT-RUN, not a pass" 3 "matched no family" "$ST/s1.tsv" --only no-such-family
+
+  # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red.
+  # The copy sits beside this file, not in the fixture directory: the script finds its reader with
+  # dirname "$0", so a copy elsewhere would look for apk-vs-site.py where there is none and every case
+  # would come back COULD-NOT-RUN - which is what the first version of this proof did.
+  NEUTERED="$HERE/.neutered-$$.sh"
+  sed 's/^  exit 1$/  exit 0/' "$0" > "$NEUTERED"
+  trap 'rm -f "$NEUTERED"; rm -rf "$ST"' EXIT
+  if cmp -s "$0" "$NEUTERED"; then
+    FAILED=$((FAILED+1)); echo "selftest FAIL: the BEHIND refusal could not be taken out, so the suite cannot prove it tests it"
+  else
+    out=$(bash "$NEUTERED" --sites "$ST/s2.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+    if [ "$rc" = 0 ]; then
+      PASSED=$((PASSED+1)); echo "selftest ok: with the BEHIND refusal removed the behind case goes red, so the case tests it"
+    else
+      FAILED=$((FAILED+1)); echo "selftest FAIL: with the BEHIND refusal removed the behind case still failed (exit $rc), so the case does not test the refusal"
+    fi
+  fi
+  # A narrowed run must not read as a fleet verdict. On 2026-12-13 a dispatch with --only measured one product
+  # and passed while five others were behind; the pass line said nothing about the other families, so a green
+  # that meant "I looked at one thing" was read as "the fleet is fine". The line now carries the count.
+  printf 'fam-instep\t%s\tINSTEP\nfam-behind\t%s\tBEHIND\nfam-none\t-\tNONE\n' "$ST/site-instep.json" "$ST/site-behind.json" > "$ST/s3.tsv"
+  out=$(bash "$0" --sites "$ST/s3.tsv" --apk-dir "$ST/apks" --dir "$ST/run" --only fam-instep 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qE "1 of 3 families compared \(--only fam-instep"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a narrowed run says how many families it compared, so a one-product green cannot read as a fleet green"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a narrowed run does not say how many families it compared (exit $rc)"; printf '%s\n' "$out" | tail -4 | sed 's/^/    /'
+  fi
+  echo
+  if [ "$FAILED" = 0 ]; then echo "PASS self-test: $PASSED cases, and the suite fails when the refusal it proves is taken out"; exit 0; fi
+  echo "FAIL self-test: $FAILED case(s) wrong"; exit 1
+fi
+
+BEHIND=0; NOTMEASURED=0; CHECKED=0; FORCED=0; MATCHED=0
+TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
+TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.git" 2>/dev/null | sed 's#.*refs/tags/##' | grep -v '\^{}$' || true)
+[ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
+[ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
+
+while IFS=$'\t' read -r family site label owner; do
+  case "$family" in ''|'#'*) continue ;; esac
+  family=$(printf '%s' "$family" | tr -d ' ')
+  site=$(printf '%s' "$site" | tr -d ' ')
+  label=$(printf '%s' "$label" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  # Who builds this product. A red that does not name an owner routes itself to whoever is reading the log,
+  # which is how four products sat unrouted; "unowned" is a finding and a blank column is not, so a row
+  # without one says so in the verdict rather than leaving the reader to guess.
+  owner=$(printf '%s' "${owner:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  [ -n "$owner" ] || owner=unowned
+  [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
+  # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
+  # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
+  # this counter both printed the same PASS over zero rows.
+  MATCHED=$((MATCHED+1))
+  if [ "$site" = "-" ]; then
+    echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything [owner: $owner]"
+    NOTMEASURED=$((NOTMEASURED+1)); continue
+  fi
+  if [ -n "$APK_DIR" ]; then
+    # A fixture run has no published tag to find: the artifact is the file the caller planted, and the
+    # name of a tag nobody published would be a lie in the output.
+    tag="${family}-vfixture"
+  else
+    tag=$(printf '%s\n' "$TAGS" | grep -E "^${family}-v" | sort -V | tail -1)
+  fi
+  if [ -z "$tag" ]; then
+    echo "NOT MEASURED  $label ($family): no published ${family}-v* tag exists, so there is no APK to read [owner: $owner]"
+    NOTMEASURED=$((NOTMEASURED+1)); continue
+  fi
+  apk="$DIR/$family.apk"
+  if [ -n "$APK_DIR" ]; then
+    # A fixture run: the artifact is a file the caller planted, so nothing is downloaded and the tag is
+    # whatever the caller's sites file says. This is how the self-test exercises the verdicts.
+    if ! cp "$APK_DIR/$family.apk" "$apk" 2>/dev/null; then
+      echo "NOT MEASURED  $label ($tag): no artifact was planted for $family in $APK_DIR [owner: $owner]"
+      NOTMEASURED=$((NOTMEASURED+1)); continue
+    fi
+  else
+    apk_url=$(gh api "repos/$REPO/releases/tags/$tag" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null || true)
+    if [ -z "$apk_url" ] || [ "$apk_url" = "null" ]; then
+      echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read [owner: $owner]"
+      NOTMEASURED=$((NOTMEASURED+1)); continue
+    fi
+    if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
+      echo "NOT MEASURED  $label ($tag): the asset could not be downloaded from $apk_url"
+      NOTMEASURED=$((NOTMEASURED+1)); rm -f "$apk"; continue
+    fi
+  fi
+  echo "== $label ($tag, $(stat -c%s "$apk" 2>/dev/null || echo '?') bytes)"
+  compare_site=$site
+  if [ "$FORCE_FAIL" = 1 ] && [ "$FORCED" = 0 ]; then
+    printf '{"product":"%s","build":"vFORCEDFAIL","version":"0.0.0"}' "$label" > "$DIR/forced.json"
+    compare_site="$DIR/forced.json"
+    FORCED=1
+    echo "   (forced: comparing against a fixture build so this run can prove it goes red)"
+  fi
+  out=$(python3 "$HERE/apk-vs-site.py" --apk "$apk" --site "$compare_site" --product "$label" 2>&1); rc=$?
+  printf '%s\n' "$out" | sed 's/^/   /'
+  case "$rc" in
+    0) CHECKED=$((CHECKED+1)) ;;
+    1) BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]" ;;
+    *) NOTMEASURED=$((NOTMEASURED+1)) ;;
+  esac
+  rm -f "$apk"
+done < "$SITES"
+
+echo
+MEASURED=$((CHECKED+BEHIND))
+SCOPE=""
+if [ -n "$ONLY" ]; then
+  SCOPE=" (--only $ONLY: this run says nothing about the other $((FAMILIES-1)) families)"
+fi
+echo "fleet: $CHECKED in step or ahead, $BEHIND behind, $NOTMEASURED not measured - $MEASURED of $FAMILIES families compared$SCOPE"
+# A --only key that matches no row measured nothing, and a run that measured nothing must not print PASS:
+# measured 2026-12-13, `--only prism` skipped every row (the keys are prism-android and friends, not the
+# product name) and this script ended "fleet: 0 in step or ahead, 0 behind, 0 not measured / PASS". That is
+# the third time tonight an empty measurement has been reported as a green verdict.
+if [ -n "$ONLY" ] && [ "$MATCHED" -eq 0 ]; then
+  echo "COULD-NOT-RUN: --only '$ONLY' matched no family in $SITES, so nothing was measured. The keys are the first column, for example prism-android, lucid-android, eon-windows."
+  exit 3
+fi
+
+if [ "$BEHIND" -gt 0 ]; then
+  echo "FAIL: $BEHIND published APK(s) package a web build older than their site's. The site is ahead of the phone."
+  exit 1
+fi
+if [ "$NOTMEASURED" -gt 0 ] && [ "$CHECKED" -eq 0 ]; then
+  echo "COULD-NOT-RUN: nothing was measurable, so this run says nothing about any product"
+  exit 3
+fi
+echo "PASS: every measured published APK packages the build its site serves - $MEASURED of $FAMILIES families compared$SCOPE"
+exit 0

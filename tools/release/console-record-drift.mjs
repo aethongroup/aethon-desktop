@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/* Does the console's provenance record describe the page production actually serves?
+ *
+ * The record is written by the deploy lane, so it is accurate for deployments that went through that
+ * lane and blind to every other route: measured 2026-12-12, the console was deployed twice at 23:18 and
+ * 23:23 with source "api" in the Cloudflare deployment list, and the record could not have known.
+ *
+ * The first version of this check read /accounts/.../workers/scripts/<name>. That endpoint returns the
+ * most recently UPLOADED script, not the deployed version: on 2026-12-13 it reported one build while the
+ * page served another, and it reported the same bytes before and after a rollback that demonstrably
+ * changed the page. So this check reads the page a person actually receives, over HTTPS, and hashes those
+ * bytes. Whatever route deployed it, this is what is live.
+ *
+ *   PASS              - the record names the served page
+ *   FAIL              - they differ. The served page is true and the record is the thing that is wrong:
+ *                       correct the record to the served page, never the other way round.
+ *   COULD-NOT-MEASURE - the host could not be read, so nothing was compared. Exit 3.
+ */
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+
+const PAGE_URL = process.env.PAGE_URL || 'https://sentrix.aethongroup.workers.dev/';
+const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json';
+
+export function digest(buf) {
+  return { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+}
+
+/* The comparison, as one function, so the self-test exercises the same line the real run does. */
+export function compare(served, record) {
+  const p = record && record.page;
+  if (!p || p.bytes == null || !p.sha256) {
+    return { verdict: 'FAIL', why: `the record at ${PROV_FILE} names no page bytes and sha, so it cannot describe what is served` };
+  }
+  if (served.bytes === p.bytes && served.sha256 === p.sha256) {
+    return { verdict: 'PASS', why: `the record names the served page: ${served.bytes} bytes, sha256 ${served.sha256}` };
+  }
+  return {
+    verdict: 'FAIL',
+    why: `the served page is true and the record is wrong. served ${served.bytes} bytes / ${served.sha256}; record ${p.bytes} bytes / ${p.sha256} (recorded ${p.fetched_at || 'unknown'}, by ${p.fetched_by || 'unknown'}). Correct the record to the served page, never the other way round: a deployment that did not go through the lane is invisible to a record the lane wrote.`,
+  };
+}
+
+function selfTest() {
+  const good = { page: { bytes: 11, sha256: 'a'.repeat(64), fetched_at: 'X', fetched_by: 'Y' } };
+  const cases = [
+    ['the record names the served page', compare({ bytes: 11, sha256: 'a'.repeat(64) }, good), 'PASS'],
+    ['the record names different bytes', compare({ bytes: 12, sha256: 'a'.repeat(64) }, good), 'FAIL'],
+    ['the same size and a different sha', compare({ bytes: 11, sha256: 'b'.repeat(64) }, good), 'FAIL'],
+    ['there is no record at all', compare({ bytes: 11, sha256: 'a'.repeat(64) }, {}), 'FAIL'],
+    ['the record has no page section', compare({ bytes: 11, sha256: 'a'.repeat(64) }, { worker: {} }), 'FAIL'],
+  ];
+  let bad = 0;
+  for (const [label, got, want] of cases) {
+    const ok = got.verdict === want;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${got.verdict}${ok ? '' : ' (wanted ' + want + ')'}`);
+  }
+  const d = digest(Buffer.from('abc'));
+  const okDigest = d.bytes === 3 && d.sha256 === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  if (!okDigest) bad++;
+  console.log(`${okDigest ? 'ok  ' : 'FAIL'} the digest is sha256 over the bytes as served, unmodified`);
+  console.log(bad === 0 ? `SELFTEST PASS (${cases.length + 1} cases)` : `SELFTEST FAIL (${bad} of ${cases.length + 1})`);
+  return bad === 0 ? 0 : 1;
+}
+
+if (process.argv.includes('--self-test')) process.exit(selfTest());
+
+let body;
+try {
+  const r = await fetch(PAGE_URL, { redirect: 'follow' });
+  if (!r.ok) {
+    console.log(`COULD-NOT-MEASURE: ${PAGE_URL} answered HTTP ${r.status}, so nothing was compared`);
+    process.exit(3);
+  }
+  body = Buffer.from(await r.arrayBuffer());
+} catch (e) {
+  console.log(`COULD-NOT-MEASURE: ${PAGE_URL} could not be read (${e.message})`);
+  process.exit(3);
+}
+if (body.length < 1000) {
+  console.log(`COULD-NOT-MEASURE: ${PAGE_URL} answered ${body.length} bytes, which is not a console page, so nothing was compared`);
+  process.exit(3);
+}
+let record = {};
+try {
+  record = JSON.parse(fs.readFileSync(PROV_FILE, 'utf8'));
+} catch (e) {
+  console.log(`FAIL: the record at ${PROV_FILE} could not be read (${e.message}), so it cannot describe what is served`);
+  process.exit(1);
+}
+const got = compare(digest(body), record);
+console.log(`${got.verdict}: ${got.why}`);
+process.exit(got.verdict === 'PASS' ? 0 : 1);

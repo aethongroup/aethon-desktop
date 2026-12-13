@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+// Does the edge answer the /latest rules the feed states?
+//
+// There were three copies of the truth tonight, and the third was answered before any code ran. The
+// download document (datum-dl.pages.dev/versions.json) states a tag per product and platform; the router
+// script answers /version from that document; and dl-worker-deploy.yml generates STATIC /latest rules from
+// the feed into the Worker's public directory, which the edge answers without invoking the Worker at all.
+// Those rules are a snapshot taken at router-deploy time, so a generation that publishes a new row leaves
+// the edge answering the previous one - measured 2026-12-13: prism-android-v1.0.126 published, the document
+// carried it, /version answered it, and /latest/prism/android still answered prism-android-v1.0.125 for
+// twenty minutes because no router deploy had run since the generation.
+//
+// The rules stay: they are answered at the edge without a Worker invocation, and invocations are the
+// resource that ran out today. What must change is that a generation is not finished until the edge answers
+// what the feed says. This is the check that decides that, and it is deliberately a pure comparison with a
+// self-test, so "the edge is behind" cannot be reported as agreement.
+//
+//   node tools/release/latest-rules-agree.mjs [--feed URL] [--router URL] [--json]
+//   node tools/release/latest-rules-agree.mjs --self-test
+//
+// Exit 0 every row agrees, 1 a row's rule names a different tag, 3 could not measure (the feed or the edge
+// could not be read, so nothing is claimed).
+import { pathToFileURL } from 'node:url';
+
+const PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
+const DEFAULT_FEED = 'https://datum-dl.pages.dev/versions.json';
+const DEFAULT_ROUTER = 'https://aethon-dl.aethongroup.workers.dev';
+
+/* The tag a /latest answer names, from its Location. A rule at the edge answers a bare 302 to
+   /gh/<owner>/<repo>/<tag>/<file>, so the tag is the segment after the repo. */
+export function tagOfLocation(location) {
+  const m = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(String(location || ''));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/* The comparison itself: feed rows in, edge answers in, three buckets out. Pure, so the self-test drives
+   it with no network and a fixture can fail when the rule is taken away. */
+export function compareRows(feed, edgeFor) {
+  const agree = [], behind = [], unmeasured = [];
+  const products = (feed && feed.products) || {};
+  for (const product of Object.keys(products).sort()) {
+    const platforms = (products[product] && products[product].platforms) || {};
+    for (const os of PLATFORMS) {
+      const row = platforms[os];
+      if (!row || !row.tag || !row.file) continue;
+      const answer = edgeFor(product, os);
+      const where = product + '/' + os;
+      if (!answer || answer.couldNotMeasure) {
+        unmeasured.push({ row: where, feed_tag: row.tag, reason: (answer && answer.reason) || 'the edge was not read' });
+        continue;
+      }
+      if (answer.tag === row.tag) { agree.push({ row: where, tag: row.tag }); continue; }
+      behind.push({ row: where, feed_tag: row.tag, edge_tag: answer.tag || null, status: answer.status });
+    }
+  }
+  return { agree, behind, unmeasured };
+}
+
+/* Is this generation finished? The rule the workflow implements, as a function, so "a run that skips the
+   router deploy is red" is a case that fails when the rule is taken away rather than a sentence in a
+   comment.
+
+     first       the edge-vs-feed verdict before any router deploy: 0 agree, 1 behind, 3 unmeasured
+     dispatched  whether the router deploy was actually asked for
+     second      the verdict after it landed, when it was asked for
+
+   A generation that finds the edge behind and does NOT deploy the router has not updated the thing that
+   answers /latest, so it is not finished: fail. A deploy that lands and still leaves the edge behind is a
+   failure too, and an unmeasured edge is could-not-run, never a pass. */
+export function generationVerdict({ first, dispatched, second } = {}) {
+  if (first === 0) return { code: 0, why: 'the edge already answered the feed' };
+  if (first === 3) return { code: 3, why: 'the feed or the edge could not be read, so nothing is claimed about any rule' };
+  if (first !== 1) return { code: 1, why: 'the edge-vs-feed verdict was ' + String(first) + ', which is not a state this rule knows' };
+  if (!dispatched) return { code: 1, why: 'the edge was behind the feed and the router deploy was not dispatched, so the /latest rules still answer the previous generation' };
+  if (second === 0) return { code: 0, why: 'the edge answered the feed after the router deploy' };
+  if (second === 3) return { code: 3, why: 'the router deploy landed and the edge could not be read again, so the rules are unproven' };
+  return { code: 1, why: 'the router deploy landed and the edge still does not answer the feed' };
+}
+
+export function verdict(counts) {
+  if (counts.behind.length) return 1;
+  if (counts.unmeasured.length) return 3;
+  return 0;
+}
+
+function selfTest() {
+  const failures = [];
+  const feed = {
+    products: {
+      prism: { platforms: { android: { state: 'build', tag: 'prism-android-v1.0.126', file: 'P.apk' }, windows: { state: 'build', tag: 'prism-desktop-v1.0.126', file: 'P.exe' } } },
+      cortex: { platforms: { linux: { state: 'build', tag: 'cortex-desktop-v5.87.2', file: 'C.AppImage' } } },
+    },
+  };
+  // 1. the edge answers what the feed says
+  const same = compareRows(feed, (p, os) => ({ status: 302, tag: feed.products[p].platforms[os].tag }));
+  if (same.agree.length !== 3 || same.behind.length || same.unmeasured.length) failures.push('all-agree: expected three agreeing rows, got ' + JSON.stringify(same));
+  if (verdict(same) !== 0) failures.push('all-agree: verdict must be 0');
+  // 2. the failure of 2026-12-13: the edge names the previous tag. Delete the comparison and this case
+  //    passes as agreement, which is the whole point of the fixture.
+  const stale = compareRows(feed, (p, os) => ({ status: 302, tag: os === 'android' ? 'prism-android-v1.0.125' : feed.products[p].platforms[os].tag }));
+  if (stale.behind.length !== 1 || stale.behind[0].row !== 'prism/android') failures.push('stale: the behind row must be named, got ' + JSON.stringify(stale.behind));
+  if (!(stale.behind[0].feed_tag === 'prism-android-v1.0.126' && stale.behind[0].edge_tag === 'prism-android-v1.0.125')) failures.push('stale: both tags must be reported, got ' + JSON.stringify(stale.behind[0]));
+  if (verdict(stale) !== 1) failures.push('stale: verdict must be 1');
+  // 3. an edge that could not be read is not agreement and not a mismatch
+  const blind = compareRows(feed, () => ({ couldNotMeasure: true, reason: 'the HEAD answered 503' }));
+  if (blind.unmeasured.length !== 3 || blind.behind.length) failures.push('blind: every row must be unmeasured, got ' + JSON.stringify(blind));
+  if (verdict(blind) !== 3) failures.push('blind: verdict must be 3, not 0 and not 1');
+  // 4. a mismatch outranks an unmeasured row: one row behind is a verdict about the edge
+  const mixed = compareRows(feed, (p, os) => (os === 'android' ? { status: 302, tag: 'prism-android-v1.0.125' } : { couldNotMeasure: true }));
+  if (verdict(mixed) !== 1) failures.push('mixed: a behind row must outrank unmeasured rows, got ' + verdict(mixed));
+  // 4b. the rule the workflow implements: a generation that skips the router deploy is red. Delete the
+  //     dispatched check and this case passes, which is the failure the whole guard exists to prevent.
+  const g = (o) => generationVerdict(o);
+  if (g({ first: 0 }).code !== 0) failures.push('generation: an edge that already agrees is green');
+  if (g({ first: 1, dispatched: false }).code !== 1) failures.push('generation: a behind edge with no router deploy must be RED, got ' + JSON.stringify(g({ first: 1, dispatched: false })));
+  if (!/not dispatched/.test(g({ first: 1, dispatched: false }).why)) failures.push('generation: the red must say the deploy was not dispatched, got ' + g({ first: 1, dispatched: false }).why);
+  if (g({ first: 1, dispatched: true, second: 0 }).code !== 0) failures.push('generation: a landed deploy that catches the edge up is green');
+  if (g({ first: 1, dispatched: true, second: 1 }).code !== 1) failures.push('generation: a landed deploy that leaves the edge behind is RED');
+  if (g({ first: 1, dispatched: true, second: 3 }).code !== 3) failures.push('generation: an unreadable edge after a deploy is could-not-run, not a pass');
+  if (g({ first: 3 }).code !== 3) failures.push('generation: an unmeasured first read is could-not-run');
+  if (g({ first: 7 }).code !== 1) failures.push('generation: a verdict this rule does not know must fail, not pass');
+
+  // 5. the tag is read from the shape the edge actually answers
+  if (tagOfLocation('https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/prism-android-v1.0.126/PRISM-Android-1.0.126-release.apk') !== 'prism-android-v1.0.126') failures.push('location: the tag was not read out of a /gh path');
+  if (tagOfLocation('') !== null || tagOfLocation(null) !== null) failures.push('location: an empty location must read as no tag');
+  if (failures.length) { for (const f of failures) console.log('self-test FAIL: ' + f); process.exit(1); }
+  console.log('self-test: 3 rows agree, a stale rule is named with both tags, an unread edge is could-not-measure and never agreement, a behind row outranks an unmeasured one, a generation that skips the router deploy is RED, a landed deploy that catches up is green, and the tag is read out of the /gh path the edge answers');
+  process.exit(0);
+}
+
+if (process.argv.includes('--self-test')) selfTest();
+
+/* The workflow calls this instead of spelling the branches out in shell, so the rule above is the only
+   implementation and the fixture above is testing the thing that runs. */
+if (process.argv.includes('--verdict')) {
+  const arg = (n) => { const i = process.argv.indexOf('--' + n); return i === -1 ? undefined : Number(process.argv[i + 1]); };
+  const v = generationVerdict({ first: arg('first'), dispatched: arg('dispatched') === 1, second: arg('second') });
+  console.log('generation: ' + v.why);
+  process.exit(v.code);
+}
+
+const opt = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i === -1 ? dflt : process.argv[i + 1]; };
+const FEED = opt('feed', DEFAULT_FEED);
+const ROUTER = opt('router', DEFAULT_ROUTER).replace(/\/+$/, '');
+
+async function readFeed() {
+  const res = await fetch(FEED, { headers: { 'cache-control': 'no-cache' } });
+  if (!res.ok) throw new Error('the feed answered ' + res.status);
+  return res.json();
+}
+
+/* The edge answer for one row. HEAD, because the rule answers a 302 and the body is never read; a 3xx is
+   the answer, a 4xx/5xx or a throw is could-not-measure. */
+const answers = {};
+async function askEdge(product, os) {
+  const key = product + '/' + os;
+  if (answers[key]) return answers[key];
+  try {
+    const res = await fetch(ROUTER + '/latest/' + product + '/' + os, { method: 'HEAD', redirect: 'manual' });
+    const loc = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && loc) return (answers[key] = { status: res.status, tag: tagOfLocation(loc), location: loc });
+    return (answers[key] = { couldNotMeasure: true, reason: 'the edge answered ' + res.status + ' with no location' });
+  } catch (e) {
+    return (answers[key] = { couldNotMeasure: true, reason: 'the edge could not be read: ' + String((e && e.message) || e) });
+  }
+}
+
+let feed;
+try { feed = await readFeed(); } catch (e) {
+  console.log('COULD-NOT-RUN: the feed could not be read (' + String((e && e.message) || e) + '), so no row was compared.');
+  process.exit(3);
+}
+
+/* Every row the feed states is asked once, and the comparison then runs over those answers. Asking first
+   and comparing second is what makes the comparison pure and the fixture able to drive it. */
+const keys = [];
+for (const product of Object.keys(feed.products || {})) {
+  const platforms = (feed.products[product] && feed.products[product].platforms) || {};
+  for (const os of PLATFORMS) if (platforms[os] && platforms[os].tag) keys.push(product + '/' + os);
+}
+const prefetched = {};
+for (const k of keys) {
+  const cut = k.indexOf('/');
+  prefetched[k] = await askEdge(k.slice(0, cut), k.slice(cut + 1));
+}
+const counts = compareRows(feed, (product, os) => prefetched[product + '/' + os] || { couldNotMeasure: true, reason: 'this row was not asked' });
+const code = verdict(counts);
+
+if (process.argv.includes('--json')) {
+  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, agree: counts.agree.length, behind: counts.behind, unmeasured: counts.unmeasured }, null, 2));
+} else {
+  for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})`);
+  for (const u of counts.unmeasured) console.log(`COULD-NOT-MEASURE: ${u.row} - ${u.reason}`);
+  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${counts.unmeasured.length} not measured`);
+}
+process.exit(code);

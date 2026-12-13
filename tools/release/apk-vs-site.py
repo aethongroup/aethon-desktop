@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Is the newest published APK packaging the build the site is serving, now?
+
+The failure this exists for (13 Dec): CORTEX's newest APK packaged web build v88298dc while the site had
+been serving vc3ab7e9 since 14:26Z. The build-time comparison passed when the artifact was made and
+nothing ever read it again - a check that grades once, at the moment of writing, is a receipt.
+
+It reads the build id out of the artifact itself and compares it with the id the site serves right now.
+A product names its build in different files and under different keys (Nur: assets/www/build-stamp.json,
+"stamp"; every payload: assets/version.json, "build"; a build-identity.json carries the commit), so the
+reader collects every id either side offers and compares like with like: stamps with stamps when both
+have one, otherwise builds, otherwise whatever key they share. A key that says "null" is not an id.
+
+  IN STEP       the APK packages the build the site serves                      exit 0
+  AHEAD         the APK carries a build the site does not serve yet (printed)   exit 0
+  BEHIND        the APK packages an older build than the site serves            exit 1
+  BEHIND (order unreadable)  the ids differ and the versions do not order them  exit 1
+  COULD-NOT-RUN either side could not be read                                   exit 3
+
+usage: apk-vs-site.py --apk FILE --site URL|FILE [--product NAME]
+       apk-vs-site.py --self-test      # the ten planted cases, then the suite proves it can fail
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+
+# Every product names its build in its own place: Nur under assets/www/build-stamp.json as a stamp, the
+# payload products under assets/version.json as a build, LUCID under assets/public/version.json, the
+# identity file as a commit. So the reader does not carry a list of three paths and hope - it finds every
+# identity document the package carries and uses the one the site can answer.
+PACKAGED_PATTERN = re.compile(r'(^|/)(version|build-stamp|build-identity)\.json$')
+SITE_DOCS = ['version.json', 'build.json']
+ID_KEYS = ['stamp', 'build', 'payload', 'id']
+
+
+def usable(v):
+    return isinstance(v, str) and v.strip() and v.strip().lower() not in ('null', 'undefined', 'none')
+
+
+def ids_from(doc):
+    out = {}
+    if not isinstance(doc, dict):
+        return out
+    for k in ID_KEYS:
+        if usable(doc.get(k)):
+            out[k] = doc[k].strip()
+    for k in ('version', 'versionName'):
+        if usable(doc.get(k)):
+            out[k] = doc[k].strip()
+    if usable(doc.get('commit')):
+        out['commit'] = doc['commit'].strip()
+    return out
+
+
+def read_packaged(apk):
+    try:
+        zf = zipfile.ZipFile(apk)
+    except Exception as e:
+        return None, 'the artifact could not be opened (%s)' % e
+    found = []
+    for name in zf.namelist():
+        if not name.startswith('assets/') or not PACKAGED_PATTERN.search(name):
+            continue
+        try:
+            doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
+        except Exception:
+            continue
+        ids = ids_from(doc)
+        if ids:
+            found.append((name, ids))
+    if not found:
+        return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/, so the build inside it cannot be read'
+    return found, None
+
+
+def fetch(url):
+    """curl, not urllib: the sites sit behind Cloudflare, which answers urllib's own user agent with 403
+    and would have made this check report that a product serves no build. curl is on every runner and in
+    the tooling everywhere else."""
+    try:
+        r = subprocess.run(['curl', '-fsSL', '--max-time', '25', url],
+                           capture_output=True, timeout=40)
+        if r.returncode != 0:
+            return None
+        return r.stdout
+    except Exception:
+        return None
+
+
+def read_site(site):
+    if site.startswith('http://') or site.startswith('https://'):
+        for doc in SITE_DOCS:
+            url = site.rstrip('/') + '/' + doc
+            raw = fetch(url)
+            if not raw:
+                continue
+            try:
+                ids = ids_from(json.loads(raw.decode('utf-8', 'replace')))
+            except Exception:
+                continue
+            if ids:
+                return ids, url
+        return None, 'it served neither version.json nor build.json with a build id in it'
+    try:
+        with open(site, encoding='utf-8') as f:
+            return ids_from(json.load(f)), site
+    except Exception as e:
+        return None, 'the file could not be read (%s)' % e
+
+
+def vparts(v):
+    out = []
+    for piece in (v or '').replace('-', '.').split('.'):
+        out.append(int(piece) if piece.isdigit() else 0)
+    return out or [0]
+
+
+def order(pv, sv):
+    if not pv or not sv:
+        return 'same'
+    a, b = vparts(pv), vparts(sv)
+    n = max(len(a), len(b))
+    a += [0] * (n - len(a)); b += [0] * (n - len(b))
+    return 'behind' if a < b else ('ahead' if a > b else 'same')
+
+
+
+
+# ---------------------------------------------------------------------------------------------------
+# The cases. They live here, not only in a workflow, because this file is a gate: the fixture-coverage
+# rule is that a refusal without a case that makes it fail has never been seen working. Each case plants
+# an artifact and a site document and requires one of the four verdicts.
+CASES = [
+    # name, apk bytes (zip members), site doc, expected exit, a word the output must carry
+    ('in step', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'IN STEP'),
+    ('behind by version', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vCCCC","version":"1.0.2"}', 1, 'BEHIND'),
+    ('ahead by version', {'assets/version.json': '{"product":"x","build":"vBBBB","version":"1.0.1"}'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 0, 'AHEAD'),
+    ('same version, different build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x","build":"vDDDD","version":"1.0.0"}', 1, 'order unreadable'),
+    ('a stamp against a stamp', {'assets/www/build-stamp.json': '{"stamp":"nur-web-v239","build":"null"}'},
+     '{"stamp":"nur-web-v239","build":"82ba5229"}', 0, 'comparing stamp'),
+    ('a site that names no build', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     '{"product":"x"}', 3, 'COULD-NOT-RUN'),
+    ('an artifact that names no build', {'assets/notes.txt': 'hello'},
+     '{"product":"x","build":"vAAAA","version":"1.0.0"}', 3, 'COULD-NOT-RUN'),
+    ('a site that is not there', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
+     None, 3, 'COULD-NOT-RUN'),
+]
+
+
+def _fixtures(tmp):
+    made = []
+    for i, (name, members, site, want_rc, want_word) in enumerate(CASES):
+        apk = os.path.join(tmp, 'apk-%d.apk' % i)
+        with zipfile.ZipFile(apk, 'w') as zf:
+            for member, body in members.items():
+                zf.writestr(member, body)
+        site_path = os.path.join(tmp, 'site-%d.json' % i)
+        if site is not None:
+            with open(site_path, 'w', encoding='utf-8') as f:
+                f.write(site)
+        else:
+            site_path = os.path.join(tmp, 'no-such-site.json')
+        made.append((name, apk, site_path, want_rc, want_word))
+    return made
+
+
+def suite(script, tmp):
+    """Run every case against one script. Returns (passed, failed) lists of names."""
+    passed, failed = [], []
+    for name, apk, site, want_rc, want_word in _fixtures(tmp):
+        r = subprocess.run([sys.executable, script, '--apk', apk, '--site', site, '--product', 'x'],
+                           capture_output=True, text=True, timeout=120)
+        out = (r.stdout or '') + (r.stderr or '')
+        if r.returncode == want_rc and want_word in out:
+            passed.append(name)
+        else:
+            failed.append('%s (wanted exit %d and %r, got exit %d: %s)'
+                          % (name, want_rc, want_word, r.returncode, out.strip().splitlines()[-1:] or ''))
+    return passed, failed
+
+
+def self_test():
+    tmp = tempfile.mkdtemp()
+    try:
+        passed, failed = suite(os.path.abspath(__file__), tmp)
+        for n in passed:
+            print('selftest ok: %s' % n)
+        for n in failed:
+            print('selftest FAIL: %s' % n)
+        # The suite proves itself: with the BEHIND refusal taken out, the behind case must go red. A case
+        # that passes against a script whose refusal is gone was never testing the refusal.
+        neutered = os.path.join(tmp, 'neutered.py')
+        src = open(os.path.abspath(__file__), encoding='utf-8').read()
+        stripped = src.replace("""    if o == 'behind':
+        print('BEHIND: %s packages""", """    if o == 'behind':
+        print('BEHIND: %s packages""").replace(
+            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        return 1""",
+            """              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        return 0""")
+        open(neutered, 'w', encoding='utf-8').write(stripped)
+        _, nfailed = suite(neutered, tmp)
+        if not nfailed:
+            print('selftest FAIL: with the BEHIND refusal removed every case still passed, so the case '
+                  'never tested the refusal')
+            return 1
+        print('selftest ok: with the BEHIND refusal removed the behind case goes red, so the case tests it')
+        if failed:
+            print('selftest FAIL: %d case(s) wrong' % len(failed))
+            return 1
+        print('PASS self-test: %d cases, and the suite fails when the refusal it proves is taken out' % len(passed))
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    if '--self-test' in sys.argv[1:]:
+        return self_test()
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--apk', required=True)
+    ap.add_argument('--site', required=True)
+    ap.add_argument('--product', default='')
+    a = ap.parse_args()
+    label = a.product or 'this product'
+
+    cands, why = read_packaged(a.apk)
+    if cands is None:
+        print('COULD-NOT-RUN %s: %s' % (label, why))
+        return 3
+    sids, ssrc = read_site(a.site)
+    if sids is None:
+        print('COULD-NOT-RUN %s: %s, so the build the site is serving was not read' % (label, ssrc))
+        return 3
+
+    # Like with like, and the best pair available: a stamp against a stamp, then a build against a build,
+    # then whatever the two sides actually share. The document that answered is printed either way.
+    key = None
+    pids, psrc = None, None
+    for k in ['stamp', 'build', 'payload', 'commit', 'version', 'versionName']:
+        if k not in sids:
+            continue
+        for src, ids in cands:
+            if k in ids:
+                key, pids, psrc = k, ids, src
+                break
+        if key:
+            break
+    if key is None:
+        named = '; '.join('%s names %s' % (src, sorted(ids)) for src, ids in cands)
+        print('COULD-NOT-RUN %s: the artifact (%s) and the site (%s) share no build id, so nothing was '
+              'compared' % (label, named, sorted(sids) or 'no id'))
+        return 3
+
+    P, S = pids[key], sids[key]
+    pver, sver = pids.get('version') or pids.get('versionName'), sids.get('version') or sids.get('versionName')
+    print('packaged: %s%s%s  [%s]' % (P, ' (version %s)' % pver if pver else '',
+                                      ' from commit %s' % pids['commit'] if pids.get('commit') else '', psrc))
+    print('site:     %s%s  [%s]' % (S, ' (version %s)' % sver if sver else '', ssrc))
+    print('comparing %s' % key)
+
+    if P == S:
+        print('IN STEP: %s packages the build its site is serving (%s). What he installs is what the page shows.' % (label, P))
+        return 0
+
+    o = order(pver, sver)
+    if o == 'behind':
+        print('BEHIND: %s packages %s (version %s) and the site serves %s (version %s). Everything shipped '
+              'since %s is on the web and not in this APK.' % (label, P, pver, S, sver, S))
+        return 1
+    if o == 'ahead':
+        print('AHEAD: %s packages %s (version %s) and the site still serves %s (version %s). This APK '
+              'carries a build the site does not serve yet - a legitimate ship order, printed so nobody '
+              'reads it as in step.' % (label, P, pver, S, sver))
+        return 0
+    print('BEHIND (order unreadable): %s packages %s and the site serves %s, and both say version %s. '
+          'The ids differ and the versions do not, so which side is newer cannot be read from the '
+          'artifact - and an APK packaging a different build from the one the site serves is the CORTEX '
+          '5.16.24 shape whatever the order.' % (label, P, S, pver or 'unknown'))
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

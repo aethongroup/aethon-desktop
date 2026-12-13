@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Is this captured window the app's own content, or a surface that merely is not blank?
+
+A frame that is not blank is not evidence that an app painted: FERRY's splash is a wordmark on a dark
+field, and a "not empty" test passes it. On 13 December the Android open check did exactly that and
+photographed the splash while reporting PASS. What separates the two is a fact about the app's own page,
+and for FERRY that fact is its accent colour: the dial, the plus button and the live rows are drawn in it,
+and the splash has none of it.
+
+Measured on the two frames from that night, the same commit:
+  a Windows desktop  1024x768, a wallpaper with the accent in it and a terminal full of colour: it passed
+                     this rule and FERRY was nowhere in the picture - which is why the frame has to be the
+                     app's own window rectangle and why the check now requires the app's own handover line
+                     before a frame counts at all
+  the app's page   1080x1920, 4450 distinct colours, 2117 sampled pixels near the accent
+  the splash       1080x1920,  395 distinct colours,    0 sampled pixels near the accent
+  (distinct colours sampled every second pixel, which is the same separation at a quarter of the work)
+
+So the rule is two numbers, and they are far apart: an accent pixel count above --min-accent and a
+distinct-colour count above --min-colours. Neither alone is enough - a photo of a dark room has thousands
+of colours, and a flat teal rectangle has accent pixels - and this says so rather than pretending one
+number decides.
+
+  0 the frame carries the page's own content
+  1 it does not, and the line says which count failed and by how much
+  3 the frame could not be read, so nothing about it was measured
+"""
+import argparse
+import sys
+
+ACCENTS = ["#3fe0c6", "#12a894", "#35cbb4", "#7df0dd"]
+TOLERANCE = 40          # per channel, so the dial's antialiased edges count and a photograph does not
+SAMPLE_STEP = 2         # every second pixel: the same separation at a quarter of the work
+
+
+def hex_rgb(value):
+    v = value.strip().lstrip("#")
+    return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def measure(path, accents, step=SAMPLE_STEP):
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    px = im.load()
+    wanted = [hex_rgb(a) for a in accents]
+    hits = 0
+    colours = set()
+    for y in range(0, h, step):
+        for x in range(0, w, step):
+            p = px[x, y]
+            colours.add(p)
+            for q in wanted:
+                if (abs(p[0] - q[0]) <= TOLERANCE and abs(p[1] - q[1]) <= TOLERANCE
+                        and abs(p[2] - q[2]) <= TOLERANCE):
+                    hits += 1
+                    break
+    return {"width": w, "height": h, "accent": hits, "colours": len(colours)}
+
+
+def judge(facts, min_accent, min_colours):
+    if facts["accent"] < min_accent:
+        print("FAIL: %d sampled pixels carry the page's accent and this needs %d, so the window is a "
+              "surface and not the app's own content" % (facts["accent"], min_accent))
+        return 1
+    if facts["colours"] < min_colours:
+        print("FAIL: the frame holds %d distinct colours and this needs %d, so it is too flat to be the "
+              "page" % (facts["colours"], min_colours))
+        return 1
+    print("PASS: the frame carries the page's own content - %d sampled accent pixels (needs %d), "
+          "%d distinct colours (needs %d), %dx%d"
+          % (facts["accent"], min_accent, facts["colours"], min_colours, facts["width"], facts["height"]))
+    return 0
+
+
+def self_test():
+    from PIL import Image, ImageDraw
+    import tempfile
+    import os
+    ok = total = 0
+
+    def case(name, build, want, min_accent=100, min_colours=2000):
+        nonlocal ok, total
+        total += 1
+        fd, path = tempfile.mkstemp(suffix=".png")
+        os.close(fd)
+        try:
+            build(path)
+            got = judge(measure(path, ACCENTS), min_accent, min_colours)
+        finally:
+            os.unlink(path)
+        if got == want:
+            ok += 1
+            print("PASS self-test: %s (exit %d)" % (name, got))
+        else:
+            print("FAIL self-test: %s: exit %d, wanted %d" % (name, got, want))
+
+    def splash(path):
+        im = Image.new("RGB", (400, 700), (7, 16, 24))
+        ImageDraw.Draw(im).text((150, 340), "FERRY", fill=(120, 130, 134))
+        im.save(path)
+
+    def page(path):
+        import random
+        rnd = random.Random(7)
+        im = Image.new("RGB", (400, 700))
+        px = im.load()
+        for y in range(700):
+            for x in range(400):
+                px[x, y] = (rnd.randrange(256), rnd.randrange(256), rnd.randrange(256))
+        d = ImageDraw.Draw(im)
+        d.rectangle((40, 300, 140, 400), fill=(63, 224, 198))
+        d.rectangle((250, 500, 350, 600), fill=(18, 168, 148))
+        im.save(path)
+
+    def flat_teal(path):
+        Image.new("RGB", (400, 700), (63, 224, 198)).save(path)
+
+    case("a page with its accent drawn on it", page, 0)
+    case("a splash: a wordmark on a dark field", splash, 1)
+    case("a flat accent rectangle: accent, no content", flat_teal, 1)
+    print("self-test: %d/%d" % (ok, total))
+    return 0 if ok == total else 1
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--frame")
+    ap.add_argument("--accent", action="append", default=[])
+    ap.add_argument("--min-accent", type=int, default=100)
+    ap.add_argument("--min-colours", type=int, default=2000)
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    if not a.frame:
+        print("COULD-NOT-RUN: no --frame was given, so nothing was read")
+        return 3
+    try:
+        facts = measure(a.frame, a.accent or ACCENTS)
+    except Exception as e:  # noqa: BLE001 - any failure to read is "not measured"
+        print("COULD-NOT-RUN: %s could not be read as an image: %s" % (a.frame, e))
+        return 3
+    print("frame %s: %dx%d, %d distinct colours, %d sampled accent pixels"
+          % (a.frame, facts["width"], facts["height"], facts["colours"], facts["accent"]))
+    return judge(facts, a.min_accent, a.min_colours)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
