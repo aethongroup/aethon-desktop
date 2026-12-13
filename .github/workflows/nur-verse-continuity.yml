@@ -41,7 +41,9 @@ jobs:
         run: |
           set -euo pipefail
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -D dl
-          APK=$(find dl -name '*.apk' | head -1)
+          # -print -quit, not a pipe into head: under pipefail a find that is cut off by a closed pipe
+          # reports the signal as the command's status, and a job that found its APK would fail on it.
+          APK=$(find dl -name '*.apk' -print -quit)
           test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to measure"; exit 1; }
           cp "$APK" candidate.apk
           echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
