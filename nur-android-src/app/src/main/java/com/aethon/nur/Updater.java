@@ -48,6 +48,14 @@ final class Updater {
     // requests. An installed build keeps the old address until it updates itself, so the Worker route has to
     // keep answering until the field has moved; do not remove it early.
     private static final String VERSIONS = "https://datum-dl.pages.dev/version/nur/android";
+    // Where a release asset is served, built from the row's tag and file instead of taken from the row's
+    // url. The row's url points at the download router, and the router is a Worker: on a day its daily
+    // allowance is spent it answers 429 to every path, so an app that trusts that url can see that an
+    // update exists and then fail to fetch it until the reset - measured on 13 Dec, 429 from the router
+    // and 200 from this address for the same file in the same minute. This address needs no credentials,
+    // costs the Worker nothing, and serves the identical bytes (checked against the row's sha256).
+    private static final String RELEASE_BASE =
+            "https://github.com/aethongroup/aethon-desktop/releases/download/";
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";
 
@@ -161,7 +169,15 @@ final class Updater {
                     + " carries no version; it has " + keys(root));
         }
         String version = entry.optString("version", "");
+        String tag = entry.optString("tag", "");
+        String file = entry.optString("file", "");
         String url = entry.optString("url", "");
+        // The release asset, not the router: see RELEASE_BASE. A row that names no tag or no file keeps the
+        // url it came with, because a fallback that guesses an address is worse than one that reports the
+        // row it cannot use.
+        if (!tag.isEmpty() && !file.isEmpty()) {
+            url = RELEASE_BASE + tag + "/" + file;
+        }
         if (version.isEmpty() || url.isEmpty()) {
             throw new Exception("products." + PRODUCT + ".platforms." + PLATFORM
                     + " carries no version or no url; it has " + keys(entry));

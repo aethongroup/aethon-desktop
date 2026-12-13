@@ -1106,11 +1106,17 @@ jobs:
           fi
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
 
-      - name: Say in the release body what signed the bytes that are there now
+      - name: Say in the release body what signed the bytes that are there now, what built them, and that they were installed
         # This step uploads with --clobber, so a release that already existed keeps the body an earlier run
         # wrote - including the certificate of whatever was in it before. That is a claim about a file that
-        # may no longer be there. The signing line is rewritten from the certificate this run read out of the
-        # APK, after the upload, and the body is read back from the API with exactly one of it required.
+        # may no longer be there. Three lines are rewritten after the upload: what signed these bytes, the
+        # commit they were built from, and that this run installed them. The body is then read back WHOLE
+        # from the API, not the fragment written here, and each of the three is required exactly once - an
+        # edit that only reads back its own fragment cannot notice what it removed, which is how REDLINE
+        # v0.8.42 kept a body naming a commit that only happened to still be true.
+        #
+        # The commit is the one this run was created for: the step above checked the tree on disk against
+        # GITHUB_SHA, and the APK uploaded here is the artifact the android job built from that tree.
         #
         # The same rule is in nur-publish-from-build.yml and redline-android-release.yml. It is owed in the
         # lanes that also replace their own assets (lucid-build-android, alhayat-android-publish,
@@ -1122,23 +1128,42 @@ jobs:
           set -euo pipefail
           TAG="nur-android-v$VERSION"
           test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ github.repository }} at $GITHUB_SHA, audited before publication: versionCode and versionName read out of the package, the signing certificate required installable, and the assets inside the APK read back for the pages they reference."
+          LINE="installed: this run installed these bytes on an Android emulator and read versionName $VERSION back out of the package before this publish uploaded them - $RUN_URL"
           gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
           test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
-          python3 - /tmp/nur-body.md "signing: $CERT" <<'PY'
+          python3 - /tmp/nur-body.md "signing: $CERT" "$SRC_LINE" "$LINE" <<'PY'
           import sys
-          path, sign = sys.argv[1], sys.argv[2]
-          kept = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith("signing:")]
+          path, sign, src, line = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and any wrapped continuation
+                  continue
+              if l.startswith("signing:") or l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
           while kept and not kept[-1].strip():
               kept.pop()
-          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign]) + "\n")
-          print("release body: %d line(s) kept, then the signing line for this run" % len(kept))
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the signing line, the provenance line and the install line" % len(kept))
           PY
           gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
           BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
           N=$(printf '%s\n' "$BODY" | grep -c '^signing:' || true)
+          S=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          I=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body after the write: ${N:-0} signing line(s), ${S:-0} provenance line(s), ${I:-0} install line(s)"
           [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
-          printf '%s\n' "$BODY" | grep -qF "$CERT" || { echo "FAIL: the body of $TAG does not name the certificate this run read out of the APK"; exit 1; }
-          echo "body after the write: one signing line, naming this run's certificate"
+          [ "${S:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${S:-0} provenance line(s) after the write, so the commit these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${I:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${I:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$GITHUB_SHA" || { echo "FAIL: the body of $TAG does not name $GITHUB_SHA, which is the commit these bytes were built from"; exit 1; }
+          echo "body after the write: one signing line, one provenance line naming $GITHUB_SHA, one install line"
 
       - name: The release's provenance, read back from the release itself
         shell: bash

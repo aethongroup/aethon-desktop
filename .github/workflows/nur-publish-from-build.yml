@@ -136,12 +136,17 @@ jobs:
         run: |
           TAG="nur-android-v$VERSION"
           bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
-      - name: Say in the release body what signed these bytes and that they were installed
+      - name: Say in the release body what signed these bytes, what built them, and that they were installed
         # The same rule as REDLINE's, applied to this lane before somebody else finds it: this path uploads
         # with --clobber, so a body written by an earlier run survives a replacement and keeps claiming the
-        # certificate of whatever was in the release before. Two lines are rewritten here - the signing
-        # certificate and the install line - read back from the API afterwards and each required to appear
-        # exactly once, because a release whose bytes can change has to have its body changed with them.
+        # certificate - and the commit - of whatever was in the release before. Three lines are rewritten
+        # here: the signing certificate, the commit the bytes were built from, and the install line. The
+        # body is read back from the API afterwards as a whole, each line required to appear exactly once,
+        # because a release whose bytes can change has to have its body changed with them.
+        #
+        # The commit is BUILD_SHA, the build run's own head_sha, which this job checked the tree out at and
+        # checked it against. It is not GITHUB_SHA: this workflow's own commit is not what the APK was
+        # built from, and naming it would be the same lie in a new place.
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -149,26 +154,43 @@ jobs:
           set -euo pipefail
           TAG="nur-android-v$VERSION"
           test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          test -n "${BUILD_SHA:-}" || { echo "FAIL: the build run's commit is not in the environment, so the body cannot say what these bytes were built from"; exit 1; }
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          SRC_LINE="Built from ${{ github.repository }} at $BUILD_SHA, the commit build run ${{ inputs.run_id }} was created for, audited before publication: versionCode and versionName read out of the package, the signing certificate required installable, and the assets inside the APK read back for the pages they reference."
           LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
           gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
           test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
-          python3 - /tmp/nur-body.md "$LINE" "signing: $CERT" <<'PY'
+          python3 - /tmp/nur-body.md "signing: $CERT" "$SRC_LINE" "$LINE" <<'PY'
           import sys
-          path, line, sign = sys.argv[1], sys.argv[2], sys.argv[3]
-          kept = [l for l in open(path, encoding="utf-8").read().splitlines()
-                  if not l.startswith("installed:") and not l.startswith("signing:")]
+          path, sign, src, line = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          kept, skipping = [], False
+          for l in open(path, encoding="utf-8").read().splitlines():
+              if l.startswith("Built from "):
+                  skipping = True      # the provenance paragraph: the line and any wrapped continuation
+                  continue
+              if l.startswith("signing:") or l.startswith("installed:"):
+                  continue
+              if skipping:
+                  if l.strip():
+                      continue
+                  skipping = False
+              kept.append(l)
           while kept and not kept[-1].strip():
               kept.pop()
-          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", line]) + "\n")
-          print("release body: %d line(s) kept, then the signing line and the install line" % len(kept))
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign, "", src, "", line]) + "\n")
+          print("release body: %d line(s) kept, then the signing line, the provenance line and the install line" % len(kept))
           PY
           gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
           BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
-          READ=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
-          [ "${READ:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${READ:-0} install line(s) after the write"; exit 1; }
-          printf '%s\n' "$BODY" | grep -q '^signing: ' || { echo "FAIL: the body of $TAG no longer names the certificate that signed these bytes"; exit 1; }
-          echo "body after the write: ${READ} install line, the signing line present"
+          N=$(printf '%s\n' "$BODY" | grep -c '^signing:' || true)
+          S=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
+          I=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
+          echo "body after the write: ${N:-0} signing line(s), ${S:-0} provenance line(s), ${I:-0} install line(s)"
+          [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
+          [ "${S:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${S:-0} provenance line(s) after the write, so the commit these bytes were built from is not stated exactly once"; exit 1; }
+          [ "${I:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${I:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$BUILD_SHA" || { echo "FAIL: the body of $TAG does not name $BUILD_SHA, which is the commit these bytes were built from"; exit 1; }
+          echo "body after the write: one signing line, one provenance line naming $BUILD_SHA, one install line"
 
       - name: Ask the download feed to rebuild
         shell: bash
