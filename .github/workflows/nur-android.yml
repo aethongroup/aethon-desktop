@@ -1117,9 +1117,14 @@ jobs:
           # do with the release. Named here, the step asks whether the route answers this version and goes
           # green when it does, however the rebuild got there.
           FEED_BASE: https://datum-dl.pages.dev
-          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
+          # The Worker host is one fact in one place - the repository variable - and an unset one must
+          # stop the step rather than fall back to a literal that stays correct until somebody changes
+          # the variable and this line does not.
+          FEED_ROUTE_BASE: ${{ vars.DL_WORKER_HOST }}
           FEED_PRODUCT: nur
           FEED_OS: android
           FEED_VERSION: ${{ inputs.version }}
           FEED_TAG: nur-android-v${{ inputs.version }}
-        run: bash tools/release/ask-feed-rebuild.sh
+        run: |
+          : "${FEED_ROUTE_BASE:?DL_WORKER_HOST is not set, so the host the router answers on is unknown and the feed could not be asked}"
+          bash tools/release/ask-feed-rebuild.sh
