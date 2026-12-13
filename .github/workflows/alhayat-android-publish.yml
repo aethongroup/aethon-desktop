@@ -28,6 +28,13 @@ on:
 # The version is not an input. It is read from the page this run wraps, after the page has been
 # hashed and proved to be the one this run was asked for, so the APK cannot carry a version that
 # disagrees with the page inside it - which is how a 2.5 build sat under a 2.6.14 installer.
+#
+# The ordering that follows, and it surprises people: WEB FIRST, THEN APP. Android X needs web X to
+# be live before this can build, because the number comes from the page. A change that touches only
+# this pipeline changes no page bytes and no app bytes, so it is not a reason to cut a version - the
+# cut would produce a second package under a new number that is byte-identical to the last one except
+# for its commit stamp and the signature over it. Measured 2026-12-13:
+# docs/decisions/2026-12-13-app-version-comes-from-the-page.md
       page_sha:
         description: 'sha256 of the page this APK must wrap (prefix is enough). Read from the live site before the build and compared byte for byte.'
         required: true
