@@ -112,6 +112,26 @@ jobs:
       - name: No workflow writes a version over the package it builds
         run: python3 tools/ci/gate-vs-base.py no-version-writes/no-version-writes.mjs node tests/no-version-writes.mjs
 
+  pressed-state-outranked:
+    # A :active rule whose hover sibling outranks it is a pressed state nobody can see: the press happens and
+    # nothing on screen changes. The EON lane built this reader after finding one real instance across sixty
+    # stylesheets, and it landed here as c2ff6999 called by nothing - the same failure as a lint copied into
+    # seventeen repositories that no workflow runs. A check that exists and is not called is indistinguishable
+    # from a check that passes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The reader still finds a pressed state that its hover outranks
+        run: node tools/release/press-outranked.mjs --self-test
+      - name: No pressed state in the tree is outranked by its own hover
+        run: node tools/release/press-outranked.mjs
+
   publisher-call-sites:
     # 10 Dec 2026: e211847c5 routed the three desktop-release publish steps through the shared publisher by
     # a relative path, from steps that had already cd'd into work/app/dist, so the Linux job died with exit
