@@ -247,10 +247,19 @@ jobs:
           # الهوية: نسخة المحتوى اللي الـAPK بيغلفها. بتتاخد من version.json بتاع المتجر (id) وبتتحط
           # جوه الـAPK نفسه، فالباينري بيقول أي صفحة اتبني عليها - وده اللي بيخلي رقم النسخة (1.0.x)
           # مايتقالش على إنه نسخة المنتج.
-          PAGE_STAMP=$(curl -fsS "$SITE/version.json" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")')
+          SITE_DOC=$(curl -fsS "$SITE/version.json")
+          PAGE_STAMP=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or d.get("b") or "")')
           test -n "$PAGE_STAMP" || { echo "FAIL: the store's version.json names no content id, so the APK cannot say which page it wraps"; exit 1; }
-          echo "content id this APK will carry: $PAGE_STAMP"
-          echo "PAGE_STAMP=$PAGE_STAMP" >> "$GITHUB_ENV"
+          # The tag and the id separately: the fleet's apk-vs-site check compares like with like, so the
+          # identity written into the APK carries both, and the tag is what a person reads.
+          SITE_TAG=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("b") or "")')
+          SITE_ID=$(printf '%s' "$SITE_DOC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or "")')
+          echo "content id this APK will carry: $PAGE_STAMP (tag ${SITE_TAG:-none}, id ${SITE_ID:-none})"
+          {
+            echo "PAGE_STAMP=$PAGE_STAMP"
+            echo "SITE_TAG=$SITE_TAG"
+            echo "SITE_ID=$SITE_ID"
+          } >> "$GITHUB_ENV"
 
           # The app opens this page live; it is not packaged into the APK. What
           # is checked here is that the page the app will open is the fixed one:
@@ -408,6 +417,49 @@ jobs:
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
 
+      - name: Write the build's identity into the APK's assets
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code || '10000' }}
+        run: |
+          set -euo pipefail
+          # The artifact has to be able to say what is inside it. Until now the page id lived only in a
+          # BuildConfig field, which nothing outside the app reads, so the fleet's apk-vs-site check
+          # could only answer COULD-NOT-RUN for this product while every other one is compared. These
+          # are the three files that check looks for, written from the same source that stamps the web
+          # build - the store's own version.json - and into the source tree before gradle runs, so they
+          # are packaged into the APK rather than left beside it.
+          A=almahdy-android-src/app/src/main/assets
+          mkdir -p "$A"
+          python3 - "$A" <<'PY'
+          import json, os, sys, datetime
+          a = sys.argv[1]
+          tag = os.environ.get('SITE_TAG', '')
+          sid = os.environ.get('SITE_ID', '')
+          stamp = os.environ.get('PAGE_STAMP', '')
+          if not stamp:
+              print("FAIL: no page stamp reached this step, so the APK would carry no identity")
+              sys.exit(1)
+          built = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          ident = {
+              'product': 'almahdy',
+              'commit': os.environ.get('GITHUB_SHA', ''),
+              'version': os.environ.get('VERSION', ''),
+              'versionCode': os.environ.get('VERSION_CODE', ''),
+              'site': os.environ.get('SITE', ''),
+              'pageTag': tag,
+              'pageId': sid,
+              'pageStamp': stamp,
+              'pageMd5': os.environ.get('PAGE_MD5', ''),
+              'built': built,
+          }
+          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'b': tag, 'id': sid, 'build': stamp, 'version': ident['version']}, indent=2) + '\n')
+          open(os.path.join(a, 'build-stamp.json'), 'w').write(json.dumps({'stamp': stamp, 'product': 'almahdy', 'version': ident['version'], 'built': built}, indent=2) + '\n')
+          open(os.path.join(a, 'build-identity.json'), 'w').write(json.dumps(ident, indent=2) + '\n')
+          for f in ('version.json', 'build-stamp.json', 'build-identity.json'):
+              print(a + '/' + f + ': ' + open(os.path.join(a, f)).read().replace(chr(10), ' '))
+          PY
+
       - name: Build the APK
         id: build
         shell: bash
@@ -454,6 +506,22 @@ jobs:
           echo "APK=$OUT" >> "$GITHUB_ENV"
           echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
 
+      - name: The APK carries the identity it was built with
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Written into the source tree above; this reads them back out of the artifact, because a file
+          # in the tree that never reached the zip is exactly the failure this is here to catch.
+          APK=$(ls almahdy-android-src/app/build/outputs/apk/*/*.apk | head -1)
+          echo "reading $APK"
+          for f in assets/version.json assets/build-stamp.json assets/build-identity.json; do
+            unzip -p "$APK" "$f" > /tmp/id.json 2>/dev/null || { echo "FAIL: $APK carries no $f, so nothing can say which build is inside it"; exit 1; }
+            python3 -c 'import json;json.load(open("/tmp/id.json"))' || { echo "FAIL: $f in the APK is not JSON"; exit 1; }
+            echo "$f: $(tr -d '\n' < /tmp/id.json | head -c 140)"
+          done
+          STAMP=$(unzip -p "$APK" assets/build-stamp.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("stamp",""))')
+          test "$STAMP" = "$PAGE_STAMP" || { echo "FAIL: the APK's stamp is '$STAMP' and this build was ordered for '$PAGE_STAMP'"; exit 1; }
+          echo "identity ok: the APK carries page stamp $STAMP"
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
         run: |
