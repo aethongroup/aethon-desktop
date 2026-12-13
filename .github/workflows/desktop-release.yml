@@ -1,5 +1,18 @@
 name: Desktop release
 
+# Known shape in this file, measured 2026-12-13, not yet linted: 22 references to a variable that is assigned
+# inside one step and read in a different step with no $GITHUB_ENV export, across five names - HEAD_SHA, TAG,
+# VERSION, SHELL_BUILD, FETCHED_FROM. One of them produced a real hole: the release note read "at commit  (no
+# site: ...)" because HEAD_SHA is set in an earlier step's shell and a variable set in one step does not exist in
+# another step's shell at all - it is not empty, it is absent - so nothing was ever going to fill it. That one is
+# fixed by computing the commit where it is used.
+#
+# The rest are unverified. A rough pass cannot tell a variable exported through GITHUB_ENV in a form the pattern
+# did not match from one that is genuinely absent, and a job-level env: block is legitimate. Expect false
+# positives until the lint exists; the number is here so the next person starts from it rather than re-deriving
+# it. The lint's cases must include the legitimate version - assigned in one step, exported to GITHUB_ENV, read in
+# a later step, which must PASS - or it will be turned off within a week.
+
 # One desktop workflow for every product, driven by inputs.
 #
 # EON, CORTEX, LUCID, FORGE and PRISM each have a version-pinned workflow file per release -
