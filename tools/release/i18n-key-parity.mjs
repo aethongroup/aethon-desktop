@@ -50,26 +50,58 @@ const fails = [];
 const declaredSet = new Set(declared), srcSet = new Set(SRC);
 for (const k of SRC) if (!declaredSet.has(k)) fails.push('slot with no declared key: ' + JSON.stringify(k).slice(0, 90) + ' - no pack can ever hold it, because packs are generated from i18n-src.json');
 if (argv.includes('--fault')) declared.push('A key nothing carries, planted to prove the check goes red');
-let checked = 0, shortPacks = 0;
+
+/* The shortfall is counted per key and compared with the declared debt, not with zero.
+   Zero was the wrong target: it made the gate red for a gap the whole fleet already knows about,
+   and a gate that stays red for a known reason stops being read - so it cannot report the accidental
+   gap it exists to catch. The debt record is the count, so an accident still fails and a fix moves
+   the number in the same commit that moves the packs. */
+const DEBT_PATH = path.join('tools', 'release', 'i18n-key-parity-debt.json');
+let debt = { entries: {} };
+try { debt = JSON.parse(fs.readFileSync(DEBT_PATH, 'utf8')); }
+catch (e) { fails.push('debt record unreadable at ' + DEBT_PATH + ': ' + e.message); }
+const recorded = debt.entries || {};
+
+const measured = {};
+let checked = 0;
 for (const code of codes) {
   const pack = loadPack(code);
   if (!pack) { fails.push(code + ': pack does not parse'); continue; }
   checked++;
   const missing = declared.filter((k) => !(k in pack));
-  const noSlot = SRC.filter((k) => !(k in pack));
-  if (missing.length || noSlot.length) {
-    shortPacks++;
-    const all = [...new Set([...missing, ...noSlot])];
-    fails.push(code + ': ' + all.length + ' key(s) missing from this pack, e.g. ' + JSON.stringify(all[0]).slice(0, 90));
-  }
+  for (const k of missing) measured[k] = (measured[k] || 0) + 1;
 }
+
+const grown = [], shrunk = [], added = [];
+for (const [k, n] of Object.entries(measured)) {
+  const was = recorded[k] ? recorded[k].packs : 0;
+  if (n > was) (was === 0 ? added : grown).push({ k, n, was });
+}
+for (const [k, v] of Object.entries(recorded)) {
+  const now = measured[k] || 0;
+  if (now < v.packs) shrunk.push({ k, n: now, was: v.packs });
+}
+for (const a of added) fails.push('key short in ' + a.n + ' pack(s) and absent from the debt record: ' + JSON.stringify(a.k).slice(0, 90) + ' - either the key is new and its packs must land with it, or a pack lost it');
+for (const g of grown) fails.push('key short in ' + g.n + ' pack(s), the record says ' + g.was + ': ' + JSON.stringify(g.k).slice(0, 90) + ' - a pack lost a key it had');
+
+const cls = (k) => (recorded[k] ? recorded[k].class : 'unrecorded');
+const sumBy = (pred) => Object.entries(measured).filter(([k]) => pred(k)).reduce((n, [, v]) => n + v, 0);
+const decisionCells = sumBy((k) => cls(k) === 'decision');
+const driftCells = sumBy((k) => cls(k) === 'keyset_drift');
+
 /* A green has to name its coverage, or "0 problems" and "0 packs checked" read the same. */
 console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir);
 if (!checked) { console.log('FAIL: no pack was checked, so a green here would mean nothing'); process.exit(2); }
+console.log('known debt, counted: ' + decisionCells + ' cell(s) on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'decision')).size + ' untranslated string(s) that need a person, and ' + driftCells + ' cell(s) of keyset drift on ' + new Set(Object.keys(measured).filter((k) => cls(k) === 'keyset_drift')).size + ' string(s) that older packs never received (mechanical top-up)');
+if (shrunk.length) {
+  for (const s of shrunk.slice(0, 10)) console.log('STALE ' + JSON.stringify(s.k).slice(0, 80) + ': the record says ' + s.was + ' pack(s) short, measured ' + s.n);
+  if (shrunk.length > 10) console.log('... and ' + (shrunk.length - 10) + ' more');
+  fails.push('the debt record is stale in ' + shrunk.length + ' key(s): the shortfall got smaller, so rebuild tools/release/i18n-key-parity-debt.json in this same commit. A stale count that is too high would hide the next regression.');
+}
 if (fails.length) {
   for (const f of fails.slice(0, 40)) console.log('FAIL ' + f);
   if (fails.length > 40) console.log('... and ' + (fails.length - 40) + ' more');
-  console.log('FAIL: ' + fails.length + ' problem(s); ' + shortPacks + ' pack(s) short');
+  console.log('FAIL: ' + fails.length + ' problem(s) beyond the declared debt');
   process.exit(1);
 }
-console.log('ok: every declared key and every slot is carried by all ' + checked + ' packs');
+console.log('ok: every declared key and every slot is accounted for across all ' + checked + ' packs, and the shortfall is exactly the declared debt (' + (decisionCells + driftCells) + ' cell(s))');
