@@ -331,5 +331,5 @@ window.LUCIDTR["bs-BA"] = {
  "Save audio": "Sačuvaj audio",
  "Saved to codes": "Sačuvano u kodove",
  "code": "kod",
- "Could not check for updates.": "Ne mogu proveriti za ažuriranje."
+ "Could not check for updates.": "Ne mogu provjeriti ažuriranja."
 };
