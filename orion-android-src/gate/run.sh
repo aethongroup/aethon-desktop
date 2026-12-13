@@ -15,7 +15,7 @@ set -euo pipefail
 # line of its own. Each cost a run to diagnose. The trap names the command, its line and its status, so the next
 # reader knows which row died before opening anything else. It never changes a verdict: every path that prints
 # its own FAIL or COULD-NOT-RUN still does, and this only speaks for the ones that do not.
-trap 'rc=$?; echo "ROW DIED WITHOUT A SENTENCE: exit $rc at line $LINENO, in: $BASH_COMMAND"; echo "         That is the row above. If it printed its own FAIL or COULD-NOT-RUN, that line is the verdict and this one only says where it stopped; if it did not, this run is not a verdict on the app until it does"' ERR
+trap 'rc=$?; case "$BASH_COMMAND" in exit|exit\ *) ;; *) echo "ROW DIED WITHOUT A SENTENCE: exit $rc at line $LINENO, in: $BASH_COMMAND"; echo "         That is the row above. If it printed its own FAIL or COULD-NOT-RUN, that line is the verdict and this one only says where it stopped; if it did not, this run is not a verdict on the app until it does";; esac' ERR
 mkdir -p ev
 # When this run began, so a death the phone remembers can be told from one during this run: an exit
 # record older than this line does not explain the process that is missing now.
@@ -2062,8 +2062,14 @@ adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
 echo "PASS: window.open left the shell: $RESUMED"
 
 if [ "${NM:-0}" = 1 ]; then
-  echo "COULD-NOT-RUN: a row above had nothing to measure (every NOT MEASURED line above says which)."
-  echo "              This run is not green and it is not a verdict on the app: exit 3."
+  # NM is set by any row that could not measure, and those rows say so in their own words - but not always with
+  # the words "NOT MEASURED": some print COULD-NOT-RUN or NOT RUN. The old sentence here promised a NOT MEASURED
+  # line above, and on run 49083654051 the log tail held four PASS lines and no such line, so a reader was sent to
+  # look for a sentence that did not exist. Name the rows that could not measure by the marker each one actually
+  # prints, rather than asserting what the log contains.
+  echo "COULD-NOT-RUN: at least one row could not measure, so this run is not green and it is not a verdict on the app: exit 3."
+  echo "              The row that could not measure says so above, marked NOT MEASURED, COULD-NOT-RUN or NOT RUN."
+  echo "              If none of those markers appears above, the row that set this flag printed nothing: that is a defect in this gate, not a verdict on the app."
   exit 3
 fi
 # The count of bare `exit 1` lines in this gate, printed every run. The EXIT trap asks the ANR question
