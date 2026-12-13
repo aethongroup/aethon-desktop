@@ -13,6 +13,7 @@
 import { emptyCorpus, addDocument, pageOf } from './notebook/corpus.mjs';
 import { ask, study } from './notebook/answer.mjs';
 import { pdfToText } from './notebook/pdf.mjs';
+import { KEY as STORE_KEY, parse as parseStore, serialize as serializeStore, toDoc } from './notebook/store.mjs';
 
 const T = {
   en: {
@@ -30,6 +31,10 @@ const T = {
     notPdf: 'not a PDF',
     imageNotRead: 'pictures cannot be read yet, so this one is not added',
     skipped: 'skipped',
+    storeFull: 'Your files could not be kept for next time: this browser is out of room for them.',
+    storeDropped: 'Not kept for next time, because there is no room for them:',
+    remove: 'Remove from the notebook',
+    restored: 'Your files were still here.',
   },
   ar: {
     open: 'المفكرة', title: 'المفكرة', close: 'إغلاق',
@@ -46,6 +51,10 @@ const T = {
     notPdf: 'ليس ملف PDF',
     imageNotRead: 'الصور لا تُقرأ بعد، لذلك لم تُضف',
     skipped: 'لم يُضف',
+    storeFull: 'ملفاتك لم تُحفظ للمرة القادمة: لا يوجد متسع لها في هذا المتصفح.',
+    storeDropped: 'لم تُحفظ للمرة القادمة لعدم وجود متسع:',
+    remove: 'إزالة من المفكرة',
+    restored: 'ملفاتك كانت لا تزال هنا.',
   },
 };
 
@@ -103,6 +112,40 @@ function el(tag, cls, text) {
 export function mountNotebook(opts) {
   const model = (opts && opts.model) || window.__lucidNotebookModel || chatModel;
   let corpus = emptyCorpus();
+  /* The person's files, kept across a reload: a term's lectures, not one afternoon's. `sources` is what is
+   * stored; the corpus is rebuilt from it, so a restored file's passages get the same ids they had, and a
+   * citation written before the reload still resolves after it. */
+  let sources = [];
+
+  function rebuild() {
+    corpus = emptyCorpus();
+    for (const s of sources) corpus = addDocument(corpus, toDoc(s));
+  }
+
+  function persist() {
+    const r = serializeStore(sources);
+    try {
+      localStorage.setItem(STORE_KEY, r.json);
+    } catch (e) {
+      status(tr('storeFull'));
+      return r;
+    }
+    if (r.dropped.length) status(tr('storeDropped') + ' ' + r.dropped.join(', '));
+    return r;
+  }
+
+  function remember(entry) {
+    sources = sources.filter((s) => s.name !== entry.name);
+    sources.push(entry);
+    persist();
+  }
+
+  try {
+    sources = parseStore(typeof localStorage !== 'undefined' ? localStorage.getItem(STORE_KEY) : '');
+  } catch (e) {
+    sources = [];
+  }
+  if (sources.length) rebuild();
 
   const btn = el('button', 'icon-btn nb-open', '');
   btn.type = 'button';
@@ -151,6 +194,19 @@ export function mountNotebook(opts) {
       const row = el('div', 'nb-doc');
       row.appendChild(el('span', 'nb-docname', d.name));
       row.appendChild(el('span', 'nb-docmeta', d.chars + ' ' + tr('chars')));
+      /* Removing a file has to be possible, or a store that fills up is a store the person cannot empty. */
+      const x = el('button', 'nb-docx', '×');
+      x.type = 'button';
+      x.title = tr('remove');
+      x.setAttribute('aria-label', tr('remove'));
+      x.addEventListener('click', () => {
+        sources = sources.filter((s) => s.name !== d.name);
+        rebuild();
+        persist();
+        drawDocs();
+        status(corpus.passages.length ? corpus.passages.length + ' passages' : '');
+      });
+      row.appendChild(x);
       docs.appendChild(row);
     }
   }
@@ -236,6 +292,7 @@ export function mountNotebook(opts) {
         }
         if (r.verdict === 'ok') {
           corpus = addDocument(corpus, { id: f.name + ':' + r.text.length, name: f.name, text: r.text, pages: r.pageRanges });
+          remember({ name: f.name, text: r.text, pages: r.pageRanges });
         } else {
           refused.push({ name: f.name, why: r.verdict === 'no-text' ? tr('pdfNoText')
             : r.verdict === 'not-pdf' ? tr('notPdf') : tr('pdfUnreadable') });
@@ -252,6 +309,7 @@ export function mountNotebook(opts) {
       }
       const text = await f.text();
       corpus = addDocument(corpus, { id: f.name + ':' + text.length, name: f.name, text });
+      remember({ name: f.name, text });
     }
     drawDocs();
     drawRefused(refused);
@@ -308,10 +366,11 @@ export function mountNotebook(opts) {
    * a person would not - it is the same functions the buttons call. */
   const api = {
     open() { panel.hidden = false; return api; },
-    addText(name, text) { corpus = addDocument(corpus, { id: name + ':' + String(text).length, name, text }); drawDocs(); return api; },
+    addText(name, text) { corpus = addDocument(corpus, { id: name + ':' + String(text).length, name, text }); remember({ name, text }); drawDocs(); return api; },
     ask: askIt,
     study: studyIt,
     corpus: () => corpus,
+    stored: () => sources.map((s) => s.name),
     panel,
   };
   window.__lucidNotebook = api;

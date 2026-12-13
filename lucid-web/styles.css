@@ -1061,6 +1061,8 @@ html[data-theme="light"] .nb-panel{background:rgba(252,251,255,.98);border-top-c
 .nb-doc{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:7px 10px;border-radius:11px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.20)}
 .nb-docname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nb-docmeta{color:var(--muted,#9AA0AE);flex:none}
+.nb-docx{flex:none;background:none;border:0;color:var(--muted,#9AA0AE);font:inherit;font-size:16px;line-height:1;padding:0 2px;cursor:pointer;border-radius:6px}
+.nb-docx:hover,.nb-docx:focus-visible{color:var(--fg,#EDEFF5);background:rgba(124,92,255,.18)}
 .nb-refused{display:flex;flex-direction:column;gap:5px}
 .nb-refused:empty{display:none}
 .nb-refused-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 10px;border-radius:10px;background:rgba(255,120,120,.10);border:1px solid rgba(255,120,120,.28);color:#FFC9C9}
