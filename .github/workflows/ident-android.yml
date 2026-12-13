@@ -181,6 +181,20 @@ jobs:
           set -euo pipefail
           sh tools/release/gate/web-parity.sh --own-page android/sentrix/assets
 
+      - name: The payload says which build it carries
+        shell: bash
+        # assets/build.txt and assets/version.json are written here, not committed: they describe the page and
+        # the tree in this run. build.txt is what tools/release/gate/ident-verify.sh reads back out of the
+        # finished APK, to prove the package carries the page its own build line names; version.json is what
+        # tools/release/apk-vs-site.py reads to compare the APK with the site. Until 2026-12-14 neither file
+        # existed in IDENT's payload - every other product's carries one - so the parity check refused the
+        # APK and the site comparison for IDENT was COULD-NOT-RUN rather than a pass or a fail.
+        run: |
+          set -euo pipefail
+          python3 tools/release/ident-payload-stamp.py --assets android/sentrix/assets \
+            --version-from sentrix-desk-src/package.json --commit "$GITHUB_SHA"
+          cat android/sentrix/assets/build.txt
+
       - name: Build the store APK, then the channel APK
         shell: bash
         run: |
@@ -201,6 +215,31 @@ jobs:
           echo "APK_STORE=$GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" >> "$GITHUB_ENV"
           echo "APK_FULL=$GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk" >> "$GITHUB_ENV"
           echo "the steps below read $GITHUB_WORKSPACE/apk/IDENT-Android-${{ inputs.vn_store }}-store.apk and $GITHUB_WORKSPACE/apk/IDENT-Android-$CHANNEL_VN.apk"
+
+      - name: Both APKs carry the identity they were built with
+        shell: bash
+        # The two files were written into the source tree; this reads them back out of the packages, because a
+        # file in a directory is not a file in an APK. A package that carries no identity document is exactly
+        # what made IDENT's apk-behind-site row COULD-NOT-RUN, and it is invisible from outside: an APK that
+        # names no build looks the same as one that is behind.
+        run: |
+          set -euo pipefail
+          for apk in "$APK_STORE" "$APK_FULL"; do
+            echo "== $apk"
+            unzip -p "$apk" assets/build.txt > /tmp/apk-build.txt || { echo "FAIL: $apk carries no assets/build.txt"; exit 1; }
+            unzip -p "$apk" assets/version.json > /tmp/apk-version.json || { echo "FAIL: $apk carries no assets/version.json"; exit 1; }
+            jq -e '(.product|length>0) and (.build|length>0) and (.payload|length>0) and (.version|length>0) and (.source_commit|length>0)' /tmp/apk-version.json > /dev/null \
+              || { echo "FAIL: $apk carries a version.json that does not name its product, build, payload, version and commit"; cat /tmp/apk-version.json; exit 1; }
+            jq -r '"   build \(.build) payload \(.payload) version \(.version) commit \(.source_commit[0:12])"' /tmp/apk-version.json
+            grep -q '^build=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no build= line"; exit 1; }
+            grep -q '^sha256=' /tmp/apk-build.txt || { echo "FAIL: $apk carries a build.txt with no sha256= line"; exit 1; }
+            cat /tmp/apk-build.txt
+          done
+          # The comparison with the site, printed rather than enforced: this build is not the moment to decide
+          # that the payload's page is older than the web build the site serves, and a check that fails a build
+          # for a fact it did not cause teaches people to ignore it. The sweep that owns this row
+          # (apk-behind-site) is where it belongs, and it can now read the artifact instead of guessing.
+          python3 tools/release/apk-vs-site.py --apk "$APK_FULL" --site ident-web/version.json || true
 
       - name: Verify the store APK
         shell: bash
