@@ -1213,7 +1213,7 @@ jobs:
             # used is what stops it recurring, because a value read at the moment of use cannot go stale.
             SOURCE_DESC="committed:${PRODUCT} tree at commit $(git rev-parse HEAD) (no site: the page ships inside the package)"
             ALLOW_UNRECORDED_SITE=1
-            echo "note: this product has no site, so the note names the committed tree at $HEAD_SHA"
+            echo "note: this product has no site, so the note names the committed tree at $(git rev-parse HEAD)"
           fi
           # One SHA for a release three runners built would claim something none of them can support, so
           # every leg's own resolved commit goes into the note. A leg that recorded nothing stops the note
