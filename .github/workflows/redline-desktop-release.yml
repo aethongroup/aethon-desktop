@@ -1,0 +1,205 @@
+name: REDLINE desktop release - build, gate, publish
+# The desktop's only publishing lane.
+#
+# It exists because aethongroup/overdrive is private and a private repository in this org cannot start a job: its own
+# build.yml has run at zero steps since 9 December ("recent account payments have failed"). That is why 0.8.41 came
+# out on 8 December and no desktop build has shipped since, while the Android lane here kept going.
+#
+# The shape is the Android lane's: this public repository's minutes are free, the private tree is checked out with the
+# stored read token, and the bytes go to one place only - aethongroup/redline-downloads, which is what his download
+# page points at. Nothing is published unless every platform the build claims to cover is present and readable.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version this release is, e.g. 0.8.43 (the tree must agree)'
+        required: true
+        type: string
+      ref:
+        description: 'Commit, branch or tag of aethongroup/overdrive to build'
+        required: true
+        default: 'main'
+        type: string
+      publish:
+        description: 'Publish the built files to aethongroup/redline-downloads'
+        required: true
+        default: 'false'
+        type: string
+permissions: { contents: write }
+concurrency:
+  group: redline-desktop-${{ inputs.version }}
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+jobs:
+  win:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: This repository, for the tooling
+        uses: actions/checkout@v4
+        with: { path: tooling }
+      - name: REDLINE's source, read with the stored token
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/overdrive
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: redline
+      - name: The version this release is, out of the tree
+        shell: bash
+        run: |
+          set -e
+          V=$(python3 -c "import json;print(json.load(open('redline/package.json'))['version'])")
+          echo "the tree says $V; this release is ${{ inputs.version }}"
+          [ "$V" = "${{ inputs.version }}" ] || { echo "::error::the tree is $V and this release is ${{ inputs.version }}"; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: redline/package-lock.json }
+      - run: npm ci
+        working-directory: redline
+      - run: npm test
+        working-directory: redline
+      - name: Install-location check for the elevated helper task
+        run: pwsh -NoProfile -File redline/test/win/location-check.test.ps1
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build the Windows installer
+        working-directory: redline
+        run: npm run dist:win
+      - name: Every language the desktop asks for is in the Windows package
+        run: python3 redline/tools/i18n/release-gate.py --surface desktop --asar redline/dist/win-unpacked/resources/app.asar
+      - name: Hand the Windows installer to the release job
+        working-directory: redline
+        run: bash tools/release/exchange.sh put 'dist/*.exe'
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tooling }
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/overdrive
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: redline
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: redline/package-lock.json }
+      - run: npm ci
+        working-directory: redline
+      - run: npm test
+        working-directory: redline
+      - run: npm run dist:linux
+        working-directory: redline
+      - name: Every language the desktop asks for is in the packaged app
+        run: python3 redline/tools/i18n/release-gate.py --surface desktop --asar redline/dist/linux-unpacked/resources/app.asar
+      - name: Window dots are three, round, in order, physically left in Arabic, and all three work
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xfwm4 wmctrl x11-utils
+          BIN=$(find redline/dist/linux-unpacked -maxdepth 1 -type f -executable -name 'redline*' | head -1)
+          if [ -z "$BIN" ]; then echo "::error::the packaged Linux build has no executable to measure"; exit 1; fi
+          cd redline && REDLINE_DOTS_SHOT_DIR="$RUNNER_TEMP/dots" bash tools/release/dots-audit.sh "$BIN"
+      - name: Hand the Linux packages to the release job
+        working-directory: redline
+        run: bash tools/release/exchange.sh put 'dist/*.AppImage' 'dist/*.deb'
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tooling }
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/overdrive
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: redline
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: redline/package-lock.json }
+      - run: npm ci
+        working-directory: redline
+      - run: npm test
+        working-directory: redline
+      - run: npm run dist:mac
+        working-directory: redline
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Every language the desktop asks for is in both macOS packages
+        run: |
+          set -e
+          for a in redline/dist/mac-arm64/REDLINE.app/Contents/Resources/app.asar redline/dist/mac/REDLINE.app/Contents/Resources/app.asar; do
+            test -f "$a" || { echo "::error::no packaged app at $a"; exit 1; }
+            python3 redline/tools/i18n/release-gate.py --surface desktop --asar "$a"
+          done
+      - name: Hand the macOS images to the release job
+        working-directory: redline
+        run: bash tools/release/exchange.sh put 'dist/*.dmg'
+  release:
+    needs: [win, linux, mac]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tooling }
+      - uses: actions/checkout@v4
+        with:
+          repository: aethongroup/overdrive
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: redline
+      - name: Collect what this run built
+        working-directory: redline
+        run: bash tools/release/exchange.sh get out
+      - name: Every artifact the build produced is here, or this release does not happen
+        run: |
+          set -euo pipefail
+          cd redline/out
+          miss=0
+          check() { if ! ls $1 >/dev/null 2>&1; then echo "::error::the build produced no $2, so the release would publish without it"; miss=1; fi; }
+          check '*.exe' 'Windows installer'
+          check '*.AppImage' 'Linux AppImage'
+          check '*.deb' 'Linux deb'
+          check '*mac-arm64.dmg' 'macOS arm64 dmg'
+          check '*mac-x64.dmg' 'macOS x64 dmg'
+          ls -la
+          exit $miss
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd redline/out
+          for f in *; do
+            case "$f" in *.sha256|SHA256SUMS.txt) continue;; esac
+            [ -f "$f" ] || continue
+            sha256sum "$f" > "$f.sha256"
+          done
+          sha256sum $(ls -1 | grep -vE '\.sha256$' | grep -v '^SHA256SUMS.txt$') > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Release notes are the newest changelog section
+        run: |
+          set -euo pipefail
+          awk 'BEGIN{n=0} /^## /{n++} n==1' redline/CHANGELOG.md > notes.md
+          head -5 notes.md
+          test -s notes.md
+      - name: The downloads repository can be written before anything is published
+        if: inputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          CAN=$(gh api "repos/aethongroup/redline-downloads" --jq '.permissions.push' 2>/tmp/dl.err || echo "")
+          if [ "$CAN" != "true" ]; then echo "::error::RELEASE_TOKEN cannot write to aethongroup/redline-downloads (push=$CAN, $(head -1 /tmp/dl.err 2>/dev/null))"; exit 1; fi
+          echo "PASS: the token can write where his page points"
+      - name: Publish to aethongroup/redline-downloads
+        if: inputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          TAG="v${{ inputs.version }}"
+          if gh release view "$TAG" -R aethongroup/redline-downloads >/dev/null 2>&1; then
+            gh release upload "$TAG" -R aethongroup/redline-downloads --clobber redline/out/*
+          else
+            gh release create "$TAG" -R aethongroup/redline-downloads --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+          fi
+          gh release view "$TAG" -R aethongroup/redline-downloads --json assets -q '.assets[].name' | sort > /tmp/published.txt
+          (cd redline/out && ls -1) | sort > /tmp/produced.txt
+          echo '--- produced'; cat /tmp/produced.txt
+          echo '--- published'; cat /tmp/published.txt
+          diff -u /tmp/produced.txt /tmp/published.txt || { echo "::error::the release does not carry the same files the build produced"; exit 1; }
+          echo "PUBLISHED https://github.com/aethongroup/redline-downloads/releases/tag/$TAG"
