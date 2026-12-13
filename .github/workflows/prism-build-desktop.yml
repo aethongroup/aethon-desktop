@@ -318,6 +318,16 @@ jobs:
         with:
           name: prism-desk-webfiles
           path: wf
+      # This job stages the app from artifacts and has never checked the repository out, so
+      # $GITHUB_WORKSPACE/tools/... did not exist and the package-require check died with "Cannot find
+      # module .../tools/desktop/shell/check-package-requires.mjs" on all three legs. Measured
+      # 2026-12-13 on runs 49081924047 and 49085500434. A sparse checkout of the one directory the
+      # checker lives in gives the absolute path below something real, without a full tree per leg.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/desktop/shell
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
