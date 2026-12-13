@@ -43,6 +43,13 @@ ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SEL
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
 SUITE = re.compile(r'--self-?test\b', re.I)
+# Who owns which part, because two lanes edit this file. The record's write path - --write, --write-changed,
+# plan_changes and what a refresh prints - belongs to the Al-Hayat lane. The coverage rule - what counts as a
+# refusal and a case, the case-region credit, the fragments, and the fields this adds to each record entry -
+# belongs to the hygiene lane. Proposed by hygiene on 2026-12-13 and NOT yet confirmed by that lane, which is
+# why it is written here rather than assumed: if the split changes, change it here first, so the next person
+# reads one owner per part instead of two lanes' proofs colliding in a rebase nobody reads.
+#
 # What the no-refusal-without-a-case rule guarantees now, and what it does not. A file that adds a refusal must
 # also change the part of itself that runs its cases: the record carries a hash of that part, so one new refusal
 # answered by a case that moved is credited instead of failed. That is not proof of dependence. It was measured
@@ -275,6 +282,24 @@ def main(argv):
         return self_test()
     now = snapshot()
     credit = workflow_credit(workflows_on_disk())
+    # One place decides whether anything is written. --dry-run used to be checked inside the refresh path only,
+    # so `--write --dry-run` printed "dry run: nothing was written" and then rewrote all 270 entries: a flag
+    # whose whole purpose is to prevent a write performed one, inside the lint that exists to catch exactly that
+    # kind of claim. It is handled here now, before either write path is reachable, and the case in self_test
+    # asserts the record's bytes did not change rather than that the output said so.
+    if '--dry-run' in argv and ('--write' in argv or '--write-changed' in argv):
+        try:
+            was = json.load(open(RECORD)).get('files', {})
+        except (OSError, ValueError):
+            print('COULD-NOT-RUN: there is no readable record at %s, so there is nothing to plan'
+                  % os.path.relpath(RECORD, ROOT))
+            return 3
+        changes = plan_changes(now, was)
+        print('dry run: %d of %d recorded entr%s would change, and nothing is written'
+              % (len(changes), len(was), 'y' if len(changes) == 1 else 'ies'))
+        for rel, old, cur, why in changes:
+            print('  %s %s - %s' % ('remove' if cur is None else ('add' if old is None else 'update'), rel, why))
+        return 0
     if '--write-changed' in argv:
         try:
             prior = json.load(open(RECORD))
@@ -299,9 +324,6 @@ def main(argv):
                       % (rel, cur.get('refusals', 0), cur.get('cases', 0), why))
             else:
                 print('  update  %s - %s' % (rel, why))
-        if '--dry-run' in argv:
-            print('dry run: nothing was written')
-            return 0
         # The same rule the bulk write enforces, applied to the entries this refresh would add.
         added_without_case = [rel for rel, old, cur, _ in changes
                               if old is None and cur and cur.get('cases', 0) == 0]
@@ -516,6 +538,27 @@ def self_test():
              {'a.sh': {'refusals': 5, 'cases': 2, 'region': 'r2', 'unreadable': ['echo nope']}},
              {'a.sh': {'refusals': 4, 'cases': 2, 'region': 'r1'}}, 1),
         ]
+        # --dry-run must not write, and the assertion is the record's own bytes. The snapshot below would
+        # change the record if a write path were reached, so this case fails the day the guard stops guarding.
+        import contextlib as _ctx
+        import io as _io
+        dry_tmp = RECORD + '.selftest-dry'
+        json.dump({'files': {'a.sh': {'refusals': 4, 'cases': 2}}}, open(dry_tmp, 'w'))
+        dry_before = hashlib.sha256(open(dry_tmp, 'rb').read()).hexdigest()
+        saved_dry = globals()['RECORD']
+        globals()['RECORD'] = dry_tmp
+        snapshot = lambda: {'a.sh': {'refusals': 9, 'cases': 9}}
+        dry_buf = _io.StringIO()
+        with _ctx.redirect_stdout(dry_buf):
+            dry_rc = main(['--write', '--dry-run'])
+        dry_after = hashlib.sha256(open(dry_tmp, 'rb').read()).hexdigest()
+        globals()['RECORD'] = saved_dry
+        os.unlink(dry_tmp)
+        if dry_rc != 0 or dry_before != dry_after:
+            problems.append('--dry-run wrote the record: exit %d, record %s'
+                            % (dry_rc, 'changed' if dry_before != dry_after else 'unchanged'))
+        if 'dry run' not in dry_buf.getvalue():
+            problems.append('--dry-run did not say it was a dry run')
         for name, now, was, want in cases:
             snapshot = lambda n=now: n
             tmp = RECORD + '.selftest'
@@ -590,7 +633,7 @@ def self_test():
           'be read is never credited, a case added on its own passes, a file new to the record fails without a '
           'case and passes with one, a case living in a workflow that exercises the script is counted and stops '
           'counting when it goes, and a refresh moves exactly the entries that moved, printing which and why, '
-          'and leaving the rest alone')
+          'and leaving the rest alone, and a dry run that leaves the record byte-for-byte as it was')
     return 0
 
 
