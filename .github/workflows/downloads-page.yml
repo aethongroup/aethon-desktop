@@ -1022,6 +1022,17 @@ jobs:
           echo "generation ${GITHUB_SHA} built by run ${GITHUB_RUN_ID}"
           echo "concurrency group edge-deploy: one deploy runs, one waits, a newly queued deploy replaces the waiting one"
 
+      - name: A clean output directory, before anything is put in it
+        # The directory this job deploys is not the directory the page job built: it is whatever this
+        # job's workspace happens to hold when the artifact lands in it. On 2026-12-13 a deployment
+        # carried two files the generation did not have and a rule table from an earlier generation, so
+        # a file that was already sitting here outlived the run that was supposed to replace it. Remove
+        # it first, so what is published is the generation and nothing else.
+        run: |
+          set -euo pipefail
+          rm -rf downloads
+          test ! -e downloads || { echo "FAIL: downloads/ still exists after rm -rf, so the deploy would publish something older than this generation"; exit 1; }
+
       - uses: actions/download-artifact@v4
         if: inputs.restore_from_run == ''
         with:
@@ -1116,6 +1127,34 @@ jobs:
           # The gate answers 0, 1 or 3; the runner only knows red or green. The translation lives in
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
+
+      - name: The last rules in the table are live, not only the first hundred
+        # A deployment applied 130 of 461 rules for hours while every earlier assertion passed, because
+        # they all asked about paths near the top of the file. This asks the bottom of it: the last
+        # twenty rules are read out of the tree that was just published, and each one must answer
+        # something other than the site's HTML 404. That is the difference between "the site works" and
+        # "the site works up to where the table stops".
+        if: ${{ steps.newer.outputs.deployed == 'yes' }}
+        env:
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          # Plain paths only: a splat or a placeholder is a family, not a rule a GET can settle.
+          TAIL=$(grep -vE '^#|^$' downloads/_redirects | awk 'NF>=3 && $1 !~ /\*/ && $1 !~ /:/ {print $1}' | tail -20)
+          TOTAL=$(grep -vcE '^#|^$' downloads/_redirects)
+          echo "the tree carries $TOTAL rule(s); asking the last 20 plain ones"
+          MISS=0; ASKED=0
+          for src in $TAIL; do
+            ASKED=$((ASKED + 1))
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$src" || echo 000)
+            case "$CODE" in
+              200|301|302|303|307|308) ;;
+              *) MISS=$((MISS + 1)); echo "   MISS $src -> $CODE" ;;
+            esac
+          done
+          echo "asked $ASKED tail rule(s), $MISS did not answer"
+          test "$ASKED" -ge 5 || { echo "FAIL: only $ASKED tail rule(s) were asked, so this proves nothing about where the table stops"; exit 1; }
+          test "$MISS" -eq 0 || { echo "FAIL: $MISS rule(s) at the end of the table do not answer on the live site, so the deployment is applying less of the table than this generation wrote"; exit 1; }
 
       - name: Every product's version and its download link name the same build
         # A release that does not update the feed is not finished, and a feed that is updated while the link
