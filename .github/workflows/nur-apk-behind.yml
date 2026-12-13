@@ -53,6 +53,10 @@ jobs:
       # repository the whole time (run 49061870712, 13 Dec 03:30Z). A job that reads a file has to
       # fetch the tree it reads it from.
       - uses: actions/checkout@v4
+        with:
+          # Pinned to the commit this run was created for. A same-repo checkout with no ref follows the
+          # branch, so the tree a job reads can move under it between the dispatch and the checkout.
+          ref: ${{ github.sha }}
       - name: The stamp the published APK packages, and the stamp the host serves
         shell: bash
         env:
