@@ -86,19 +86,34 @@ WINDOW=no
 FRAME=no
 CONTENT=no
 
-# 1. the published file, held to the hash the release publishes beside it
-[ -n "$URL" ] || { echo "COULD-NOT-RUN: no URL was given, so there is nothing to install"; exit 3; }
-FILE="$EV/$(basename "${URL%%\?*}")"
-CODE=$(curl -sSL -o "$FILE" -w '%{http_code}' "$URL" || true)
-echo "download: HTTP $CODE, $(stat -c%s "$FILE" 2>/dev/null || echo 0) bytes from $URL"
-if [ "$CODE" = "200" ]; then
+# 1. the file to install. Either a URL - the published file, held to the hash the release publishes beside
+# it - or FILE, the package this build just produced. FILE is what makes this check able to measure before
+# anything is public: a check that needs a public release to run will either be skipped or leak, and on
+# 2026-12-13 a two-minute window opened for one was read by another system and left the company site with
+# three dead rows. The build leg has the package in hand; it should measure it there.
+if [ -n "${FILE:-}" ]; then
+  [ -f "$FILE" ] || { echo "COULD-NOT-RUN: FILE is '$FILE' and no such file exists, so there is nothing to install"; exit 3; }
   GOT=$(sha256sum "$FILE" | cut -d' ' -f1)
-  echo "download sha256: $GOT"
-  if [ -z "$WANT" ]; then
-    echo "no sha256 was given, so this run measures whatever the link served and does not hold it to the release"
-    SHA=yes
+  echo "file: $FILE, $(stat -c%s "$FILE") bytes, sha256 $GOT (built here, not downloaded)"
+  if [ -n "$WANT" ]; then
+    case "$GOT" in "$WANT"*) SHA=yes; echo "PASS: the bytes are the ones this build names ($WANT)" ;; esac
   else
-    case "$GOT" in "$WANT"*) SHA=yes; echo "PASS: the bytes are the ones the release names ($WANT)" ;; esac
+    SHA=yes
+  fi
+else
+  [ -n "$URL" ] || { echo "COULD-NOT-RUN: no URL and no FILE was given, so there is nothing to install"; exit 3; }
+  FILE="$EV/$(basename "${URL%%\?*}")"
+  CODE=$(curl -sSL -o "$FILE" -w '%{http_code}' "$URL" || true)
+  echo "download: HTTP $CODE, $(stat -c%s "$FILE" 2>/dev/null || echo 0) bytes from $URL"
+  if [ "$CODE" = "200" ]; then
+    GOT=$(sha256sum "$FILE" | cut -d' ' -f1)
+    echo "download sha256: $GOT"
+    if [ -z "$WANT" ]; then
+      echo "no sha256 was given, so this run measures whatever the link served and does not hold it to the release"
+      SHA=yes
+    else
+      case "$GOT" in "$WANT"*) SHA=yes; echo "PASS: the bytes are the ones the release names ($WANT)" ;; esac
+    fi
   fi
 fi
 
