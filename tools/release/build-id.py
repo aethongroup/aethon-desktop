@@ -34,6 +34,20 @@ ID_DEF = 3
 
 # Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
 # derivation and the stamp cannot disagree about where a product keeps its build id.
+# --file-list-from <tree>: hash the bytes under the path being asked about, but take the LIST of files from
+# git in <tree>. A build output is not a git tree and never will be, so a stamper that verifies the id of the
+# directory it just wrote has no repository to ask. The bytes that ship are the output's; the fact about which
+# files belong in the build is the source tree's. This keeps both true instead of moving one to the wrong place.
+#   missing from the output -> refusal: the stamp did not write everything it claims
+#   present in the output and not in the list -> reported, not part of the id
+FILE_LIST_FROM = None
+if "--file-list-from" in sys.argv:
+    _i = sys.argv.index("--file-list-from")
+    if _i + 1 >= len(sys.argv):
+        sys.exit("FAIL: --file-list-from needs the tree to read the file list from, and none was given")
+    FILE_LIST_FROM = sys.argv[_i + 1]
+    del sys.argv[_i:_i + 2]
+
 def _build_fields():
     here = os.path.dirname(os.path.abspath(__file__))
     try:
@@ -248,6 +262,43 @@ def _walk_roots(roots, repo_root, excluded, include=None):
             continue
         if not os.path.isdir(base):
             _missing_root(root)
+        if FILE_LIST_FROM:
+            # The file list is the source tree's git; the bytes are the ones under `base`. Nothing about the
+            # output directory has to be a repository for this to hold.
+            fl_base = os.path.abspath(FILE_LIST_FROM)
+            top, tracked = _tracked(fl_base)
+            listed = set()
+            for rel_repo in sorted(tracked):
+                src_path = os.path.join(top, rel_repo)
+                rel = os.path.relpath(src_path, fl_base).replace(os.sep, "/")
+                listed.add(rel)
+                if _excluded(rel, excluded):
+                    continue
+                if include and not _match(rel, include):
+                    continue
+                path = os.path.join(base, rel)
+                if not os.path.isfile(path):
+                    sys.exit("FAIL: %s is a tracked file of %s and is not in %s, so this output did not write "
+                             "everything the file list says it should - the id would describe a build that is "
+                             "missing a file it claims" % (rel, FILE_LIST_FROM, base))
+                files.append((rel, path))
+            extras = []
+            for cur, dirs, names in os.walk(base):
+                dirs.sort()
+                for n in sorted(names):
+                    p = os.path.join(cur, n)
+                    rel = os.path.relpath(p, base).replace(os.sep, "/")
+                    if rel in listed:
+                        continue
+                    if _excluded(rel, excluded):
+                        continue
+                    if include and not _match(rel, include):
+                        continue
+                    extras.append(rel)
+            for rel in sorted(extras):
+                sys.stderr.write("note [build-id]: %s is in %s and not in the file list of %s, so it is not part "
+                                 "of the id\n" % (rel, base, FILE_LIST_FROM))
+            continue
         top, tracked = _tracked(base)
         for rel_repo in sorted(tracked):
             path = os.path.join(top, rel_repo)

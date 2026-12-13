@@ -245,7 +245,10 @@ if (specEmitPackScripts) { emitPacks(out); } else { console.log('locale packs: t
 const buildFilePath = path.join(out, spec.file);
 const specRe = new RegExp(spec.regex);
 if (spec.content_addressed) {
-  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out], { encoding: 'utf8' }).trim();
+  // The output directory is not a git tree, and it must not pretend to be one: the bytes hashed are the
+  // output's, and the list of files that belong in the build comes from the source tree's git. Without
+  // this the derivation refuses on the very directory the stamp just wrote (PRISM deploy 49161849435).
+  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
   if (!/^v[0-9a-f]{7}$/.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id`); process.exit(1); }
   const before = fs.readFileSync(buildFilePath, 'utf8');
   const hit = before.match(specRe);
@@ -321,7 +324,7 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * pass - but they still ship, and a change to the worker alone moves what the site does without moving
  * the id. So the identity is the pair, and the guard keys on both. Same definition as the id: this calls
  * build-id.py rather than hashing here, so there is one implementation and not two. */
-const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out], { encoding: 'utf8' }).trim();
+const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out, '--file-list-from', src], { encoding: 'utf8' }).trim();
 if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
 /* The definition the id came from, written beside it. A derivation is only comparable with another id
  * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition
