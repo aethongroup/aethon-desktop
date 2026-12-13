@@ -1469,4 +1469,6 @@ produce two releases of one version number and a feed that cannot say which one 
 identical-version-different-build fault the fleet check reports.
 
 The enforcement belongs in the release path - a group keyed on the version rather than the run - and it is
-not here yet. Until it is, the check is a person looking at the runs list.
+not here yet. Until it is, nothing prevents a second dispatch. A person reading the runs list first is not a
+check: it is someone who happens to be awake. The note exists so the next person knows the failure is
+possible, rather than concluding they did something wrong when two releases of one version appear.
