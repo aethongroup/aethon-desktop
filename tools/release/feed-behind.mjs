@@ -46,7 +46,14 @@ const stable = (v) => {
   return JSON.stringify(v);
 };
 
-const STRIP = new Set(['generated', 'checkedAt', 'checkedSha256']);
+/* `staleAfter` is generated + STALE_AFTER_MINUTES, so it is the same timestamp as `generated` wearing a
+   different hat, and it has to be stripped for the same reason. It was not, and on 2026-12-13 that made the
+   freshness job red for a feed that was not behind at all: run 49060802161 compared the feed it had just
+   published (staleAfter 04:48:29.650Z) against the live copy (staleAfter 04:49:20.880Z), found the only
+   difference in the document was that field, and reported "the live feed is still behind the release feed"
+   about a live feed that was 51 seconds NEWER. A comparison that reds on the clock is a comparison that can
+   never be green twice in a row. */
+const STRIP = new Set(['generated', 'staleAfter', 'checkedAt', 'checkedSha256']);
 const strip = (v) => {
   if (Array.isArray(v)) return v.map(strip);
   if (v && typeof v === 'object') {
@@ -134,6 +141,9 @@ function selfTest() {
   ok(r.behind === false, 'a different `generated` stamp alone is not a difference');
   r = behind(doc({ checkedAt: '2020-01-01T00:00:00Z', checkedSha256: 'bb' }), doc());
   ok(r.behind === false, 'a different link-check record alone is not a difference');
+  /* The case that made this job red on 2026-12-13: same content, a later generation's staleAfter. */
+  r = behind(doc({ staleAfter: '2026-12-13T04:49:20.880Z' }), doc());
+  ok(r.behind === false, 'a different staleAfter alone is not a difference');
 
   // Key order is not content either.
   const reordered = JSON.stringify({ products: JSON.parse(doc()).products, generated: '2026-12-12T06:47:11Z' });
