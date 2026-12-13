@@ -1,0 +1,103 @@
+name: PRISM export is clean
+# The editor must not be inside the file PRISM exports. PRISM's WebM path once recorded the preview canvas,
+# so every overlay the preview painted shipped in the file and a dashed selection box went out with it.
+# export-clean-check.mjs answers that by decoding the file and looking for the mark; until now nothing ran it,
+# and nothing produced a file for it to look at. This does both: it drives PRISM's own export (add the sample
+# clip the app ships, Export, WebM, Export, Download), then runs the check on the file that came out.
+#
+# Dispatch-only plus a weekly run: the export is a real render, so it costs a couple of minutes and there is
+# nothing to gain from running it on every push to a style sheet.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: The site to drive (defaults to production)
+        required: false
+        default: 'https://prism-axd.pages.dev'
+        type: string
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  export-clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Chrome and ffmpeg are here
+        shell: bash
+        run: |
+          set -e
+          command -v google-chrome >/dev/null || { echo "FAIL: no google-chrome on this runner, so nothing can be driven and nothing measured"; exit 3; }
+          command -v ffmpeg >/dev/null || { echo "FAIL: no ffmpeg on this runner, so an exported file cannot be decoded"; exit 3; }
+          google-chrome --version
+          ffmpeg -version | head -1
+
+      - name: Export a file out of PRISM itself
+        shell: bash
+        env:
+          SITE: ${{ inputs.site || 'https://prism-axd.pages.dev' }}
+        run: |
+          set -euo pipefail
+          # The file comes out of the product, not out of a fixture: a fixture would answer the question
+          # about the fixture. The driver presses the app's own controls and waits for the download.
+          node tools/release/prism-export-drive.mjs --url "$SITE" --out /tmp/prism-export.webm --deadline 240000
+
+      - name: The exported file has none of the editor in it
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/export-clean-check.mjs /tmp/prism-export.webm --fps 4 | tee /tmp/clean.txt
+          grep -q 'VERDICT PASS \[export clean\]' /tmp/clean.txt
+
+      - name: Control - the same check on a file that does carry the mark must fail
+        shell: bash
+        # A check nobody has seen go red is a receipt. This plants the mark the check exists for - a dashed
+        # light outline, 8 px on and 6 px off, across three straight rows - and requires exit 1. If this step
+        # ever passes, the check above has stopped meaning anything.
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          W, H, N = 640, 360, 30
+          def frame():
+              f = bytearray(W * H * 3)
+              for p in range(0, len(f), 3):
+                  f[p] = 18; f[p + 1] = 8; f[p + 2] = 24
+              for y in (60, 61, 62):
+                  x = 20
+                  while x < W - 20:
+                      for k in range(8):
+                          if x + k < W - 20:
+                              i = (y * W + x + k) * 3
+                              f[i] = 255; f[i + 1] = 255; f[i + 2] = 255
+                      x += 14
+              return bytes(f)
+          p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+                                '-s', f'{W}x{H}', '-r', '10', '-i', '-', '-c:v', 'libvpx', '-b:v', '200k',
+                                '/tmp/marked.webm'], stdin=subprocess.PIPE)
+          for _ in range(N):
+              p.stdin.write(frame())
+          p.stdin.close(); p.wait()
+          PY
+          rc=0
+          node tools/release/export-clean-check.mjs /tmp/marked.webm --fps 4 > /tmp/marked.txt 2>&1 || rc=$?
+          cat /tmp/marked.txt
+          if [ "$rc" != "1" ]; then
+            echo "FAIL: the check passed a file with the editor's dashed outline in it (exit $rc), so it cannot be trusted on the export above"
+            exit 1
+          fi
+          echo "PASS: the control file with the mark is refused (exit 1), so the check above means something"
