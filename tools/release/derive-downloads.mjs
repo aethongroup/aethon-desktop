@@ -3038,10 +3038,21 @@ for (const product of Object.keys(all)) {
   for (const os of Object.keys(platforms)) {
     const row = platforms[os];
     if (!row || !row.url) continue;
-    const m = /^https:\/\/[^/]+\/gh\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/.exec(String(row.url));
-    if (!m || !repoPublic[m[1] + '/' + m[2]]) { doorRows++; continue; }
-    row.door = row.url;
-    row.url = githubTarget(m[1] + '/' + m[2], decodeURIComponent(m[3]), m[4]);
+    /* The row can arrive either way: as the release asset (what this generation writes) or as the /gh
+       door (what a row carried forward from an older feed still says). Both name the same repository, so
+       both are read for it - the first version of this block only matched a /gh url, so once every row
+       named the asset it matched nothing and `door` stopped being written for anybody, while the live
+       feed still carried it on 73 rows. That is a dropped field, and the gate was right to call it one. */
+    const asset = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/[^/]+\/.+$/.exec(String(row.url));
+    const doorM = /^https:\/\/[^/]+\/gh\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/.exec(String(row.url));
+    const repo = asset ? asset[1] : (doorM ? doorM[1] : null);
+    if (!repo || !repoPublic[repo]) { doorRows++; continue; }
+    if (!asset) row.url = githubTarget(repo, decodeURIComponent(doorM[2]), doorM[3]);
+    /* The fallback address, kept beside the primary: the asset is what a person and an updater fetch,
+       and the door is the same bytes under our own name if the repository ever stops answering
+       anonymously. A fallback that vanishes because the primary got better is a fallback lost. */
+    const door = doorFromUrl(row.url);
+    if (door) row.door = door;
     assetRows++;
   }
 }

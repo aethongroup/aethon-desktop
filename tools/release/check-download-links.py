@@ -30,6 +30,7 @@ import urllib.parse
 GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|latest/download)/[^"\s]*')
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
+ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
 PAGE_ANCHOR = re.compile(r'href="(https://github\.com/[^"]*releases/download/[^"]*)"')
 
 # Two names for one row, both of them true and neither of them a drift:
@@ -119,6 +120,11 @@ def main():
         if GITHUB_LINK.match(dst):
             m = LATEST_RULE.match(src) or DL_RULE.match(src)
             if not m:
+                # A bare /dl/<product> is the product's rollup, and it names the asset too now. It
+                # carries no platform row, so there is nothing for the feed to disagree with.
+                if ROLLUP_RULE.match(src):
+                    direct.append((src, dst, ('rollup', src.rsplit('/', 1)[-1])))
+                    continue
                 bad.append((src, dst, 'an asset target on a rule that is neither /latest/<product>/<os> '
                                        'nor /dl/<product>/<os>'))
                 continue
