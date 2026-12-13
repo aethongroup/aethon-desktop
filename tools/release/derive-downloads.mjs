@@ -3775,7 +3775,12 @@ if (ASSETS_OUT) {
     // moved, because the edge read is the last thing that can change a row and the earlier write is
     // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
     // one generation.
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
+    /* `parts` belongs in this write as much as in the first one. It was missing here on 2026-12-13 and
+       the page job's link check said so - "the feed carries no part-1 row for orion-iso" - because this is
+       the write that runs when --edge-from-worker is passed, which is exactly what the publisher passes.
+       Two writers of one document is the shape that lets a field exist in the generation and vanish from
+       the artifact; both write the same body now. */
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all, parts }, null, 2) + '\n');
     /* The page was rendered before the Worker was asked, so it offered rows the feed had not judged yet:
        on 2026-12-12 one generation's page advertised the FORGE 1.0.38 installer eleven times while its
        own versions.json withheld windows, linux and linux-deb for that product. Two projections of one
