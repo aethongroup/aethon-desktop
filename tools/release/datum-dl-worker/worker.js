@@ -1570,6 +1570,15 @@ async function handle(request, env) {
          newest one we know, rather than an error page. /version is the opposite by design: an app gets an
          honest failure rather than a wrong answer. */
       var isLatest = /^\/latest\//.test(path);
+      /* WHICH WRITER CHANGES THIS ANSWER, because it is not the one everybody assumes. The document names
+         the file; the walk below is a second guess. So /latest moves when the PAGE deploy publishes
+         versions.json, not when the router deploy lands a new table - a router deploy can go green with
+         this route unchanged, and a router deploy can fail with this route already correct. A stale
+         document looks exactly like a broken router: on 2026-12-13 /latest/prism/android answered
+         prism-android-v1.0.122 for 47 minutes after v1.0.124 was published, because the document row was
+         withheld, not because this code was wrong - and every guard that assumed a deploy is what changes
+         the answer was watching the wrong writer. If a route here disagrees with a release, read the
+         document first, then this file. */
       /* /latest answers from the download document's own row, because that row names the exact file.
 
          It used to resolve through the walk, which matches an asset by its NAME PATTERN. That works only
