@@ -74,14 +74,37 @@ await ready();
 await evaluate(`window.__lucidApiBase = ${JSON.stringify(API_BASE)}; true`);
 
 const text = readFileSync(DOC, 'utf8');
-await evaluate(`window.__lucidNotebook.addText('photosynthesis-lecture.txt', ${JSON.stringify(text)}); true`);
+/* NEAR_CAP=1 seeds a corpus close to the store's computed share instead of one lecture. A restore that
+ * keeps nine files and cites the tenth is the failure the naming rule exists to make impossible, so the
+ * proof has to run with the store under pressure, not only with room to spare. */
+if (process.env.NEAR_CAP === '1') {
+  const files = Number(process.env.NEAR_CAP_FILES || 28);
+  const size = Number(process.env.NEAR_CAP_CHARS || 32000);
+  /* The payload goes in as JSON and is parsed in the page: nested escaping inside a template literal is how
+   * this threw a SyntaxError the first time, and a proof that breaks on its own quoting proves nothing. */
+  const payload = JSON.stringify({ base: text, files, size });
+  await evaluate(`(() => {
+    const p = JSON.parse(${JSON.stringify(payload)});
+    const filler = p.base.repeat(Math.ceil(p.size / p.base.length)).slice(0, p.size);
+    /* Every file gets one sentence nobody else has, so a citation can be checked against the file it came
+     * from. 28 copies of one lecture make every passage a plausible source for every sentence, which is a
+     * degenerate corpus and proves nothing about which file an answer came out of. */
+    for (let i = 1; i <= p.files; i++) {
+      window.__lucidNotebook.addText('lecture-' + i + '.txt', filler + String.fromCharCode(10, 10) +
+        'This lecture is the only one that mentions ZEBRAFISH-' + i + ', and it says ZEBRAFISH-' + i + ' lives in the dark.');
+    }
+    return true;
+  })()`);
+} else {
+  await evaluate(`window.__lucidNotebook.addText('photosynthesis-lecture.txt', ${JSON.stringify(text)}); true`);
+}
 const beforeReload = await evaluate("JSON.stringify({ stored: window.__lucidNotebook.stored(), passages: window.__lucidNotebook.corpus().passages.length })");
 
 /* The reload is the whole test. */
 await send('Page.reload', { ignoreCache: true });
 await ready();
 await evaluate(`window.__lucidApiBase = ${JSON.stringify(API_BASE)}; true`);
-const afterReload = await evaluate("JSON.stringify({ stored: window.__lucidNotebook.stored(), passages: window.__lucidNotebook.corpus().passages.length, ids: window.__lucidNotebook.corpus().passages.slice(0,3).map(p=>p.id), listed: [...document.querySelectorAll('.nb-docname')].map(n=>n.textContent) })");
+const afterReload = await evaluate("JSON.stringify({ stored: window.__lucidNotebook.stored(), passages: window.__lucidNotebook.corpus().passages.length, ids: window.__lucidNotebook.corpus().passages.slice(0,3).map(p=>p.id), listed: [...document.querySelectorAll('.nb-docname')].map(n=>n.textContent), docs: window.__lucidNotebook.corpus().docs.map(d=>d.name), emptyDocs: window.__lucidNotebook.corpus().docs.filter(d=>!window.__lucidNotebook.corpus().passages.some(p=>p.docId===d.id)).map(d=>d.name), status: (document.querySelector('.nb-status')||{}).textContent })");
 
 /* Ask after the reload: the citation has to come out of the restored corpus. */
 await evaluate("window.__lucidNotebook.open(); true");

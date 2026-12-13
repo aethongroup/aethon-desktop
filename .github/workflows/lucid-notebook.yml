@@ -62,8 +62,12 @@ jobs:
           set -euo pipefail
           # One token: the budget. At 0 nothing fits, so every round-trip case must fail. If the suite still
           # passes, it is not testing the store and its PASS above means nothing.
-          sed -i -E 's/^export const BUDGET = 2000000;/export const BUDGET = 0;/' lucid-web/notebook/store.mjs
-          grep -q '^export const BUDGET = 0;' lucid-web/notebook/store.mjs || {
+          # The mutation is on the hard cap, which is the line that decides how much fits. The first version
+          # of this control patched the old fixed BUDGET line; when the budget became computed that line went
+          # away, the sed matched nothing, and this step failed with "the budget was not changed" - the
+          # control catching its own staleness, which is the behaviour wanted, in a place it did not belong.
+          sed -i -E 's/^export const HARD_CAP = 1000000;/export const HARD_CAP = 0;/' lucid-web/notebook/store.mjs
+          grep -q '^export const HARD_CAP = 0;' lucid-web/notebook/store.mjs || {
             echo "FAIL: the budget was not changed, so this control measured nothing"
             exit 1
           }
@@ -73,16 +77,16 @@ jobs:
           set -e
           tail -4 /tmp/store-control.txt
           if [ "$RC" = 0 ]; then
-            echo "FAIL: with the budget at 0 the store suite still passed, so it is not testing the store"
+            echo "FAIL: with the cap at 0 the store suite still passed, so it is not testing the store"
             exit 1
           fi
           # A crash is also non-zero, so require the suite's own verdict: the control has to be the cases
           # failing, not the file stopping before it reached them.
           grep -q 'notebook-store-test: FAIL' /tmp/store-control.txt || {
-            echo "FAIL: the store suite did not reach its verdict with the budget at 0 - it broke before it could report, so this control proves nothing"
+            echo "FAIL: the store suite did not reach its verdict with the cap at 0 - it broke before it could report, so this control proves nothing"
             exit 1
           }
-          echo "control: with the budget at 0 the store suite fails (exit $RC) and says so, so its PASS is the store running"
+          echo "control: with the cap at 0 the store suite fails (exit $RC) and says so, so its PASS is the store running"
 
       - name: The control - a check that accepts everything must make the suite fail
         shell: bash
