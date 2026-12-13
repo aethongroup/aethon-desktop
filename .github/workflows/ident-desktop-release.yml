@@ -166,7 +166,12 @@ jobs:
           # cause, read as seven product faults. A 429 now exits 3 with COULD-NOT-MEASURE and is never
           # counted as the host not answering; a 404, a 500 or a connection failure still is.
           node tools/release/updater-host-check.mjs --selftest
-          node tools/release/updater-host-check.mjs --source sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel
+          rc=0
+          node tools/release/updater-host-check.mjs --source sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel > /tmp/updater-host.txt 2>&1 || rc=$?
+          cat /tmp/updater-host.txt
+          # Through the adapter, so the code this step's own comment calls COULD-NOT-MEASURE cannot land
+          # as a red. A 429 exits 3; the adapter keeps the step green and carries the tool's sentence.
+          bash tools/release/gate-exit.sh "the updater host answers for every OS the app runs on" "$rc" /tmp/updater-host.txt || exit $? sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel
 
       - name: The NSIS hooks are defined once, with commands the pinned NSIS has
         # Two builds went on this on 12 December: a duplicate !macro customInit ("macro named customInit already

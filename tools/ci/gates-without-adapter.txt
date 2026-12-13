@@ -19,7 +19,6 @@ cortex-desk-581.yml
 cortex-desk-583-linux.yml
 cortex-desk-584.yml
 cortex-desk-mac.yml
-cortex-desk-publish.yml
 cortex-site-behind.yml
 cortex-stamp-invariant.yml
 datum-oauth-single-source.yml

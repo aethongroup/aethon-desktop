@@ -85,7 +85,13 @@ jobs:
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
           echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
           # Exit 0 published, 3 waiting for a leg, 1 this gate cannot pass. A refusal never exits 0.
-          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW"
+          rc=0
+          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW" > /tmp/publish-gate.txt 2>&1 || rc=$?
+          cat /tmp/publish-gate.txt
+          # Through the adapter. The gate's own comment says 3 means "waiting for a leg" - it has not
+          # judged the publish, it has said it cannot yet. Read as a runner red, that became "the CORTEX
+          # desktop publish failed" when the truth was one leg had not landed.
+          bash tools/release/gate-exit.sh "the publish gate for $TAG" "$rc" /tmp/publish-gate.txt || exit $?
 
       - name: The routes agree with what was just published
         shell: bash

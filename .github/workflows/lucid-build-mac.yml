@@ -219,7 +219,12 @@ jobs:
           # Inspect the package before launching it: a missing module reads at the probe as "no window", and
           # the module check that used to run after the probe never got a turn (1.10.12, three runs).
           bash ../tools/release/package-requires-guard.sh --dist dist --expect agent-client.js
-          rc=0; bash ../tools/release/mac-launch-check.sh || rc=$?; [ "$rc" = 0 ] || exit "$rc"
+          rc=0; bash ../tools/release/mac-launch-check.sh > /tmp/mac-launch.txt 2>&1 || rc=$?; cat /tmp/mac-launch.txt
+          # The comment above says 3 is could-not-measure - an x64 runner asked for the arm64 bundle - and
+          # that the run before this one printed "MAC LAUNCH NOT MEASURED" and then exited 1, so the one
+          # code that says "nothing was measured" was reported as "the app is broken". It still exited 3
+          # here, which the runner reads as a red. The adapter is what makes that comment true.
+          bash ../tools/release/gate-exit.sh "the packaged app launches and paints a window" "$rc" /tmp/mac-launch.txt || exit $?
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           # Measure an app this step launched, with a user-data-dir of its own. The launch check leaves its
