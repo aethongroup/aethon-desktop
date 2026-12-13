@@ -43,13 +43,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: The checks' own cases, before they are trusted to judge a download
-        shell: bash
-        run: |
-          set -e
-          bash tools/release/ferry-desktop-open-check.sh --self-test
-          python3 tools/release/frame-content.py --self-test
-
       - name: The tools the check reads a window with
         shell: bash
         run: |
@@ -60,6 +53,13 @@ jobs:
           sudo apt-get install -y -qq xvfb xdotool
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
             || python3 -m pip install --quiet pillow
+
+      - name: The checks' own cases, before they are trusted to judge a download
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-desktop-open-check.sh --self-test
+          python3 tools/release/frame-content.py --self-test
 
       - name: The published .deb, installed and opened
         shell: bash
