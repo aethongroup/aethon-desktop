@@ -51,9 +51,13 @@ permissions:
   contents: write
   actions: write
 
+# Queue, never cancel. A leg dispatched while another was finalizing cancelled that finalize, and the
+# windows leg's green build was thrown away after it had built and uploaded its installer: the release was
+# left with nothing on it and the run that died was not the run a person was watching. Two dispatches of one
+# product are a queue, not a race, so a second one waits its turn.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   guard:

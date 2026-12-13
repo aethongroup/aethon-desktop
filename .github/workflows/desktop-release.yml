@@ -1084,7 +1084,18 @@ jobs:
           fi
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$@"
           # The note is written here, from the payload that is on the release.
-          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" \
+          # A product whose page is committed into its tree has no address to name, and the note writer
+          # refuses an empty one - correctly, because a blank inside a sentence reads like the package is at
+          # fault. Name what is true instead: the tree, and the commit the package was built from. The
+          # unrecorded-site allowance is the writer's own escape for exactly this shape, and it prints the
+          # allowance in the note rather than hiding it.
+          SOURCE_DESC="${FETCHED_FROM:-$SITE}"
+          if [ -z "$SOURCE_DESC" ]; then
+            SOURCE_DESC="committed:${PRODUCT} tree at commit $HEAD_SHA (no site: the page ships inside the package)"
+            ALLOW_UNRECORDED_SITE=1
+            echo "note: this product has no site, so the note names the committed tree at $HEAD_SHA"
+          fi
+          bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "$SOURCE_DESC" \
             '*.exe' '*.deb' '*.AppImage' '*.dmg'
 
       - name: Publish only when every platform's assets are on the release
