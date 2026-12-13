@@ -32,6 +32,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/refusal && cp -r lucid-web /tmp/refusal
+          # The fixture's own cases first: every refusal in it is fired on planted input, and the clean case must
+          # pass. A fixture nobody has watched refuse is a fixture that may quietly stop transforming anything.
+          node tools/release/build-refusal-fixture.mjs --self-test
           # Every model name the worker can call, replaced by one that does not exist. The list is derived
           # by the shape of the names rather than by naming each one: a model added later is broken here
           # too, which is the point - this probe is about the path after the last provider fails.
