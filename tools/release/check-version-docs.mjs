@@ -75,18 +75,54 @@ const feedRows = {};
 const feedUrls = {};
 for (const [prod, body] of Object.entries(feed.products || {})) {
   const rows = Object.entries((body && body.platforms) || {}).filter(([, r]) => r && r.state === 'build');
-  if (rows.length) feedRows[prod] = rows.length;
+  if (rows.length) feedRows[prod] = { count: rows.length, rows: Object.fromEntries(rows) };
   feedUrls[prod] = Object.fromEntries(rows.map(([plat, r]) => [plat, r && r.url]));
 }
-console.log(`FEED: generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
+console.log(`FEED: generated ${feed.generated || 'unknown'} | ${Object.values(feedRows).reduce((a, b) => a + b.count, 0)} build row(s) over ${Object.keys(feedRows).length} product(s)`);
 
 const shown = EXPECTED.filter((label) => new RegExp(`<h2[^>]*>([^<]* )?${label}`, 'i').test(html));
 for (const label of EXPECTED) {
   if (shown.includes(label)) continue;
-  const carried = feedRows[SLUG[label]] || 0;
+  const carried = (feedRows[SLUG[label]] || {}).count || 0;
   fails.push(`FAIL page: no row for ${label}` + (carried ? `, while the feed carries ${carried} build row(s) for ${SLUG[label]}` : ''));
 }
 
+/* The path that matters is the one the updaters use: /version/<product>/<os>, with the OS in the path.
+   Measured 2026-12-13 13:38 EET: all 27 product/platform pairs answered 200 on both
+   aethon-dl.aethongroup.workers.dev and datum-dl.pages.dev, with the version the feed carried. The
+   whole-product document /version/<product> answered 503 {"error":"incomplete"} on both hosts, so an
+   assertion on that path would have called a working updater broken. */
+const perPlatform = {};
+for (const label of EXPECTED) {
+  const slug = SLUG[label];
+  if (!feedRows[slug]) continue;
+  for (const [plat, row] of Object.entries(feedRows[slug].rows)) {
+    let r;
+    try {
+      r = await getJson(`${WORKER}/version/${slug}/${plat}?cb=${cb}`);
+    } catch (e) {
+      couldNotRun.push(`COULD-NOT-RUN: /version/${slug}/${plat} could not be read (${e.message})`);
+      continue;
+    }
+    const doc = r.body || {};
+    const serves = r.status === 200 && !doc.error;
+    perPlatform[`${slug}/${plat}`] = { serves, doc };
+    if (!serves) {
+      fails.push(`FAIL version ${label}/${plat}: the updater's own path answered ${r.status} while the feed carries ${row.tag} - error ${doc.error || 'unknown'}`);
+      continue;
+    }
+    const served = String(doc.version || doc.tag || '');
+    const stated = String(row.version || row.tag || '');
+    if (served && stated && served !== stated) {
+      fails.push(`FAIL version ${label}/${plat}: the updater is told ${served} while the feed carries ${stated}`);
+    }
+  }
+}
+
+/* The aggregate document is printed, and it stops being informational the moment its own claim
+   disagrees with what the per-platform paths serve: a document that says a platform failed while that
+   platform answers 200 is telling a lie about itself, and the day something depends on it that lie
+   becomes an outage. */
 for (const label of EXPECTED) {
   const slug = SLUG[label];
   if (!feedRows[slug]) continue;
@@ -98,35 +134,16 @@ for (const label of EXPECTED) {
     continue;
   }
   const doc = r.body || {};
-  if (r.status === 200 && !doc.error) continue;
-  const failedPlatforms = (Array.isArray(doc.failed) ? doc.failed : []).filter((plat) => feedUrls[slug] && feedUrls[slug][plat]);
-  const failed = failedPlatforms.length ? `, failed platforms: ${failedPlatforms.join(', ')}` : '';
-  const per = Object.values(doc.platforms || {}).map((v) => v && v.error).filter(Boolean);
-  const line = `the worker answered ${r.status} for ${slug} while the feed carries ${feedRows[slug]} build row(s) - error ${doc.error || 'unknown'}${failed}${per.length ? `, per-platform: ${per[0]}` : ''}`;
-  /* A resolver that cannot read the bucket reports a real file as not available, and that is not a
-     product defect: it is a credential or read gap, and calling it red sends someone to the wrong
-     place. So before a platform the worker could not name is called a fault, the file the feed points
-     at is fetched. Bytes that serve mean the row is real and the resolver could not see it -
-     could-not-measure. Bytes that do not serve are a real fault. 2026-12-13: the R2 token in the vault
-     cannot see the bucket at all, so this is the expected shape of that gap, not an exception. */
-  const unread = [];
-  for (const plat of failedPlatforms) {
-    const url = feedUrls[slug][plat];
-    if (!url) continue;
-    let serves = false;
-    try {
-      const res = await fetch(url, { headers: { range: 'bytes=0-0', 'user-agent': 'check-version-docs' }, redirect: 'follow' });
-      const ct = String(res.headers.get('content-type') || '');
-      const len = Number(res.headers.get('content-length') || 0);
-      serves = (res.status === 200 || res.status === 206) && !ct.toLowerCase().startsWith('text/html') && (res.status === 206 || len > 0);
-    } catch { serves = false; }
-    if (serves) unread.push(plat);
+  const claims = new Set([...(Array.isArray(doc.failed) ? doc.failed : []), ...(Array.isArray(doc.absent) ? doc.absent : [])]);
+  for (const [plat, entry] of Object.entries(doc.platforms || {})) {
+    if (entry && entry.error) claims.add(plat);
   }
-  if (unread.length === failedPlatforms.length && unread.length > 0) {
-    couldNotRun.push(`COULD-NOT-MEASURE version ${label} (${slug}): ${line}, and every one of those files serves its bytes at the feed's own URL, so the row is real and the resolver could not see it - a bucket or read gap, not a product defect`);
-    continue;
+  const wrong = [...claims].filter((plat) => (perPlatform[`${slug}/${plat}`] || {}).serves);
+  if (wrong.length) {
+    fails.push(`FAIL aggregate /version/${slug} disagrees with its own per-platform answers: it calls ${wrong.join(', ')} unavailable or failed while /version/${slug}/<os> serves each of them`);
+  } else if (r.status !== 200) {
+    console.log(`INFO whole-product /version/${slug} answers ${r.status} (${doc.error || 'unknown'}); no per-platform answer contradicts it`);
   }
-  fails.push(`FAIL version ${label} (${slug}): ${line}`);
 }
 
 for (const line of couldNotRun) console.log(line);

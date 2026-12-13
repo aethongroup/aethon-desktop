@@ -1529,41 +1529,57 @@ async function handle(request, env) {
       if (!os) {
         var p = PRODUCTS[product];
         if (!p) return jsonOut({ error: "unknown_product", product, products: productNames() }, 404);
-        var out = {};
-        // One feed read for all seven platforms. Each describe used to read the feed on its own, so
-        // with ?refresh=1 this route made seven feed walks of up to ten pages each and blew the
-        // subrequest ceiling: the later platforms came back lookup_failed and the route answered 200
-        // with a hole in it, which reads to one caller as "no build" and to another as "not asked".
-        var memo = {};
-        var jobs = PLATFORMS.map(function (pl) {
-          return describe(product, pl, env, origin, refresh, memo, true).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
-        });
-        await Promise.all(jobs);
-        // A platform whose lookup failed is not an answer about the release, so it may not be folded
-        // into a 200. Say 503 and name what could not be read; a caller that retries then gets the
-        // whole set or an error, never half a set that looks complete.
-        var unread = [];
-        PLATFORMS.forEach(function (pl) {
-          if (out[pl] && out[pl].error === "lookup_failed") unread.push(pl);
-        });
-        if (unread.length) {
-          /* No last-good here, and that is a decision rather than an omission: this route's caller is an
-             update check, and a machine does not read stale:true. An older row tells it the install is
-             current when a newer build may be published - the same silent lie the document guard exists
-             to prevent, arriving through the fallback instead. "Could not check" is honest and the app
-             retries; "you are current" is wrong and the app does not. Last-good still serves the routes
-             that hand a person bytes. */
+        /* Answer from the same document the per-platform route answers from.
+
+           The aggregate used to walk the release feed with light=true, which reads the FIRST page and
+           nothing else, so any product whose newest release had fallen off that page came back
+           lookup_failed - and lookup_failed says the feed could not be read, which was false. Measured
+           2026-12-13: /version/forge listed all seven platforms as failed while /version/forge/<os>
+           answered 200 with the right version for every one of them, and the 503 made a healthy fleet
+           look like an outage to anyone reading it.
+
+           One document read, one answer, and the answer cannot disagree with the site because the
+           document is what the site shows. `generated` travels with it so a caller can see how old the
+           answer is; `absent` names the platforms this product does not offer, which is a fact about the
+           product rather than a failure; and past the document's own staleAfter this refuses instead of
+           answering, because an update check told it is current on a document the generator says is too
+           old is the one lie this route must never tell. */
+        var read = await documentRows(env, refresh);
+        if (!read.ok) {
           return jsonOut({
-            error: "incomplete",
+            error: "document_unreadable",
             product: product,
             repo: repoFor(product),
-            failed: unread,
-            platforms: out,
-            message: "the release feed could not be read for " + unread.join(", ") + ", so this is not an answer about what " + product + " has on those platforms. An update check that guesses here would tell an app it is current when it may not be, so it refuses instead; retry."
+            message: "the download document could not be read (" + read.error + "), so this is not an answer about what " + product + " has. Retry."
           }, 503);
         }
-        await writeLastGood(env, "product", product, { product: product, repo: repoFor(product), platforms: out });
-        return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
+        var docOut = {}, absent = [];
+        PLATFORMS.forEach(function (pl) {
+          var row = rowFromDocument(read.doc, product, pl, repoFor(product));
+          if (row) docOut[pl] = row; else absent.push(pl);
+        });
+        var staleAt = Date.parse(String(read.doc.staleAfter || ""));
+        if (Number.isFinite(staleAt) && Date.now() > staleAt) {
+          return jsonOut({
+            error: "document_stale",
+            product: product,
+            repo: repoFor(product),
+            generated: read.doc.generated || null,
+            staleAfter: read.doc.staleAfter || null,
+            platforms: docOut,
+            message: "the download document was generated at " + (read.doc.generated || "an unknown time") + " and is past its own staleAfter, so it is not an answer about the newest build. Retry."
+          }, 503);
+        }
+        var docBody = {
+          product: product,
+          repo: repoFor(product),
+          generated: read.doc.generated || null,
+          platforms: docOut,
+          absent: absent,
+          source: "versions.json"
+        };
+        await writeLastGood(env, "product", product, docBody);
+        return jsonOut(docBody, 200);
       }
       var one = await describe(product, os, env, origin, refresh);
       var oneJson = null;
