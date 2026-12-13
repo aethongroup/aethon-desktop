@@ -387,6 +387,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          # WHAT IS BEING WAITED FOR: the route answering this version, not a run id. Without these the
+          # script waits on the rebuild it dispatched, and a rebuild superseded by a newer arrival reports
+          # completed/cancelled - which is how 1.10.29's control gate and an APK lane before it went red
+          # after a successful publish. A rebuild's cancellation cannot fail a question about the route.
+          FEED_TAG: ${{ inputs.tag }}
+          FEED_BASE: https://datum-dl.pages.dev
+          FEED_PRODUCT: lucid
+          FEED_OS: windows
+          FEED_VERSION: ${{ inputs.version }}
+          FEED_ROUTE_BASE: https://aethon-dl.aethongroup.workers.dev
         run: |
           bash tools/release/ask-feed-rebuild.sh
           # The ask proves a request was made; this proves the feed agrees afterwards. A step that
