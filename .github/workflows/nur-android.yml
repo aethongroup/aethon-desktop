@@ -1033,6 +1033,7 @@ jobs:
           CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
           echo "$CERT"
           test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
           NOTES=$(mktemp)
           {
             echo "نور $VERSION for Android."
@@ -1054,6 +1055,39 @@ jobs:
           fi
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
 
+      - name: Say in the release body what signed the bytes that are there now
+        # This step uploads with --clobber, so a release that already existed keeps the body an earlier run
+        # wrote - including the certificate of whatever was in it before. That is a claim about a file that
+        # may no longer be there. The signing line is rewritten from the certificate this run read out of the
+        # APK, after the upload, and the body is read back from the API with exactly one of it required.
+        #
+        # The same rule is in nur-publish-from-build.yml and redline-android-release.yml. It is owed in the
+        # lanes that also replace their own assets (lucid-build-android, alhayat-android-publish,
+        # forge-desktop2) and each of those is its own lane's to add.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="nur-android-v$VERSION"
+          test -n "${CERT:-}" || { echo "FAIL: the certificate this run read out of the APK is not in the environment, so the body cannot say what signed these bytes"; exit 1; }
+          gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/nur-body.md
+          test -s /tmp/nur-body.md || { echo "FAIL: $TAG has no readable body, so what signed these bytes cannot be written into it"; exit 1; }
+          python3 - /tmp/nur-body.md "signing: $CERT" <<'PY'
+          import sys
+          path, sign = sys.argv[1], sys.argv[2]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith("signing:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", sign]) + "\n")
+          print("release body: %d line(s) kept, then the signing line for this run" % len(kept))
+          PY
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/nur-body.md
+          BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
+          N=$(printf '%s\n' "$BODY" | grep -c '^signing:' || true)
+          [ "${N:-0}" = "1" ] || { echo "FAIL: the body of $TAG carries ${N:-0} signing line(s) after the write, so what signed these bytes is not stated exactly once"; exit 1; }
+          printf '%s\n' "$BODY" | grep -qF "$CERT" || { echo "FAIL: the body of $TAG does not name the certificate this run read out of the APK"; exit 1; }
+          echo "body after the write: one signing line, naming this run's certificate"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
