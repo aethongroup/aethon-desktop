@@ -15,6 +15,19 @@ on:
   workflow_dispatch:
   repository_dispatch:
     types: [release-published]
+  # AND AFTER THE ROUTES CATCH UP, which is the case that was missing. Measured 2026-12-13: PRISM
+  # desktop 1.0.124 published at 08:23:00Z, this workflow was dispatched at 08:28:07Z (run 49087204190),
+  # read the routes, found `prism: prism-desktop-v1.0.123 -> prism-desktop-v1.0.123` and exited green with
+  # "no pin moved: every row already names the release its route serves" - because the route it reads is
+  # updated by the downloads-page deploy, which had not finished yet. Nothing looked again, and the front
+  # door went on telling a person to install 1.0.123 for two hours.
+  #
+  # A release event fires before the route exists. This fires after the run that creates the route, which
+  # is the only moment the comparison can be true. It is not a second mechanism: same job, same gate,
+  # same commit path, and the concurrency group below still serialises it against the release dispatch.
+  workflow_run:
+    workflows: ["Download page and update feeds"]
+    types: [completed]
 permissions:
   contents: read
 concurrency:
@@ -24,6 +37,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pins:
+    # A workflow_run event carries the conclusion of the run that triggered it, and a failed generation
+    # has not moved any route: there is nothing to follow, and running would commit a pin the site does
+    # not serve yet.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
