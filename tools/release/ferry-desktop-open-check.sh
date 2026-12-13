@@ -140,7 +140,11 @@ if [ "$INSTALLED" = yes ]; then
   # Without it, stopping the app meant pkill -f "ferry", which matched the check's own command line - the
   # shell running this script has "ferry" in it - and the script killed itself. On 2026-12-13 the linux leg
   # printed "Terminated" a hundred seconds into the deb check and the verdict never came out.
-  ( setsid xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+  # dbus-run-session: an Electron main process under a bare xvfb-run has no session bus, and FERRY's main
+  # process sits on "Failed to connect to the bus" until the poll gives up - it installed, it ran, and it
+  # never reached the line that starts its engine. Measured 2026-12-13 on the linux leg, whose app.log held
+  # 2344 bytes of nothing but bus errors and no "on 0.0.0.0:<port>" line at all.
+  ( setsid dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
       > "$EV/app.log" 2>&1; echo $? > "$EV/app.rc" ) &
   APPJOB=$!
   # The engine says which port it took, and the app quits itself a few seconds after it photographs the
@@ -174,7 +178,8 @@ if [ "$INSTALLED" = yes ]; then
   # started its engine. This says why it could not be seen, in the same breath.
   if [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; then
     echo "diagnostics: app.log $(stat -c%s "$EV/app.log" 2>/dev/null || echo 0) bytes; ${APP_CMD[0]} on PATH: $(command -v "${APP_CMD[0]}" || echo no); xvfb-run: $(command -v xvfb-run || echo no); app.rc: $(cat "$EV/app.rc" 2>/dev/null || echo 'not written')"
-    head -5 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
+    head -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
+    tail -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
   fi
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
