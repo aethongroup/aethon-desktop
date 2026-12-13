@@ -182,6 +182,13 @@ sleep 5
 # is the defect ORION's gate carried until 12 Dec, where one empty pidof read was reported as a dead
 # app. When the two reads disagree, the transition itself is printed and neither read is used: that
 # is a could-not-measure (exit 3), not a pass and not a failure.
+# The tool these reads use, asserted before them: an adb that is missing and an adb that answers nothing
+# both come back as an empty pidof, and only one of those is a fact about the app. The sweep's
+# tool-absence gate named these two reads for that reason.
+command -v adb >/dev/null 2>&1 || {
+  echo "COULD-NOT-RUN: there is no adb on this machine, so whether the app is still running could not be read. Nothing here is a verdict about the app."
+  exit 3
+}
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 sleep 1
 PID_AGAIN=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
