@@ -2,7 +2,7 @@
  * real translation with the name transliterated, and four are real translations that lost the product name at
  * the end. Each is handled by what it is, not by a single rule. */
 import fs from 'node:fs';
-import { verdictTwo } from '/tmp/m15/tools/release/i18n_roundtrip_prover.mjs';
+import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 /* The token helpers live on refs/heads/lang/gates-and-tokens-kotb; this branch carries its own copy of the
    same three functions rather than importing from a branch that is not merged. */
