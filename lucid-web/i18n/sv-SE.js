@@ -37,7 +37,7 @@ window.LUCIDTR["sv-SE"] = {
  "Data": "Data",
  "About Lucid": "Om Lucid",
  "Interface language": "Gränssnittsspråk",
- "Lucid reply language (98 languages)": "Lucidssvarets språk (98 språk)",
+ "Lucid reply language (98 languages)": "Språk för Lucids svar (98 språk)",
  "Auto": "Automatiskt",
  "Changes Lucid's replies only. The interface stays in the language above.": "Ändrar bara Lucids svar. Gränssnittet stannar på språket ovan.",
  "Your name": "Ditt namn",
