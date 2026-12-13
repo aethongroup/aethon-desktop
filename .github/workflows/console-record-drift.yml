@@ -39,7 +39,16 @@ jobs:
       - name: The comparison itself, against fixtures
         run: node tools/release/console-record-drift.mjs --self-test
       - name: What production serves, against the record
+        # Through the shared adapter, so a Worker that cannot be read - the daily allowance answers 429 and
+        # 1027 until 02:00 - arrives as NOT VERIFIED with the gate's own sentence instead of a red that
+        # blames the record. On 2026-12-13 this run printed "COULD-NOT-MEASURE: ... answered HTTP 429, so
+        # nothing was compared" and went red anyway, which reads as a defect in the console.
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
-        run: node tools/release/console-record-drift.mjs
+        run: |
+          set +e
+          node tools/release/console-record-drift.mjs > /tmp/record-drift.txt 2>&1
+          rc=$?
+          cat /tmp/record-drift.txt
+          bash tools/release/gate-exit.sh "the console record drift" "$rc" /tmp/record-drift.txt
