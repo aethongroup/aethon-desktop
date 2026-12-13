@@ -5,7 +5,7 @@ still unknown, so a later cut can pick it up without re-deriving it.
 
 ## A version document can be answered a generation old, and the `.json` form for a day (measured 2026-12-13)
 
-Measured on `datum-dl.pages.dev` at 04:08Z on 13 December, with the feed at generation
+Measured on `datum-dl.pages.dev` at 02:08Z on 13 December, with the feed at generation
 2026-12-13T01:52:01.539Z:
 
 - `/version/<product>/<os>` answered `cache-control: public, max-age=60`.
