@@ -1477,6 +1477,74 @@ jobs:
   # people to ignore red"). This repository is public, so the work runs here: check datumhq out and
   # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
   # so even the built-but-not-served gate runs in full.
+  edge:
+    # A generation is not finished until the edge answers what the feed says.
+    #
+    # /latest is answered by STATIC rules that dl-worker-deploy.yml generates from the feed into the
+    # Worker's public directory, and the edge answers them before any code runs. So a generation that
+    # publishes a new row leaves the edge naming the previous build, and no fix to the router script can
+    # reach it. Measured 2026-12-13: prism-android-v1.0.126 was in the document, /version answered it, and
+    # /latest/prism/android answered prism-android-v1.0.125 for twenty minutes because no router deploy had
+    # run since the generation. Three copies of the truth, and the third was answered before the code.
+    #
+    # The rules stay - they cost no Worker invocation, and invocations are the resource that ran out today.
+    # What is added is the thing that updates them, named in the same breath: this job asks the edge what
+    # the feed states, dispatches the router deploy when they disagree, and fails the generation if the edge
+    # still disagrees afterwards. A generation that leaves the edge serving a snapshot has not happened.
+    needs: [decide, page, deploy]
+    if: needs.page.result == 'success' && inputs.skip_deploy != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: edge-deploy
+      cancel-in-progress: false
+    env:
+      SITE: https://datum-dl.pages.dev
+      WORKER: https://aethon-dl.aethongroup.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The comparison itself, before it is used on a real row
+        run: node tools/release/latest-rules-agree.mjs --self-test
+      - name: The edge answers the /latest rules the feed states
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            node tools/release/latest-rules-agree.mjs --feed "$SITE/versions.json" --router "$WORKER" | tee /tmp/agree.txt
+            return "${PIPESTATUS[0]}"
+          }
+          # The rule itself lives in the script, with its fixture, so this shell cannot drift from it.
+          decide() { node tools/release/latest-rules-agree.mjs --verdict "$@"; }
+          ask; first=$?
+          if [ "$first" = 0 ] || [ "$first" = 3 ]; then decide --first "$first"; exit $?; fi
+          echo "the edge is behind the feed; regenerating the router's static rules and deploying it"
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-worker-deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          id=""
+          if gh workflow run dl-worker-deploy.yml --repo "$GITHUB_REPOSITORY"; then
+            for i in $(seq 1 30); do
+              id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-worker-deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              [ -n "$id" ] && [ "$id" != "$before" ] && break
+              sleep 10
+            done
+          fi
+          if [ -z "$id" ] || [ "$id" = "$before" ]; then
+            # Not dispatched, or dispatched and never appeared: either way the thing that answers /latest was
+            # not updated, so this generation is not finished. The rule names it.
+            decide --first 1 --dispatched 0
+            exit $?
+          fi
+          echo "router deploy run $id"
+          if ! timeout 900 gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+            echo "router deploy run $id did not finish green; the edge is asked again below and the verdict is the edge's, not the run's."
+          fi
+          ask; second=$?
+          decide --first 1 --dispatched 1 --second "$second"
+          exit $?
+
   site:
     # Page success, not deploy success. The site job is the one that carries the pin table, and the pins
     # move on a release even when the generated page is byte-identical to live - which is exactly the run
