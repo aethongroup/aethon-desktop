@@ -1615,8 +1615,20 @@ jobs:
             echo "FAIL: this run published the page and the feed, and its downloads-site deploy was replaced in the edge-deploy group before it started - and no newer run of this workflow has concluded success since. The site is behind the feed, and a reader would have seen 'cancelled' and concluded the opposite."
             exit 1
           fi
+          # One cause, not two findings. The site job carries `needs: [decide, page, deploy]`, and GitHub
+          # skips a job whose needs failed before the job's own `if:` is evaluated - so a refused deploy
+          # makes the site job `skipped` without the `if: needs.page.result == 'success'` ever getting a
+          # say. That skip is correct: deploying the pin table from a generation the deploy just refused
+          # would publish pins from a feed that was not allowed to publish. But the old sentence below
+          # read it as a second, separate defect and sent two people looking for a skipped-job cause when
+          # the cause was the red row above it. On 2026-12-13 that was one cause and four shadows: deploy
+          # refused, site skipped, generation red, every lane's feed rebuild red, pin never moved.
+          if [ "${{ needs.deploy.result }}" = "failure" ] && [ "${{ needs.site.result }}" = "skipped" ]; then
+            echo "FAIL: the site job was skipped because the deploy job failed. That red is the cause and this skip is its consequence, not a second problem: the deploy refused this generation, so the pin table and the page are unproven until it passes."
+            exit 1
+          fi
           if [ "${{ needs.site.result }}" != "success" ]; then
-            echo "FAIL: the site job ended as '${{ needs.site.result }}' with the page reporting deployed='${{ needs.page.outputs.deployed }}' - the site was not deployed, or its deploy failed. A run whose site job did not pass is not a green run: the pin table and the page are unproven."
+            echo "FAIL: the site job ended as '${{ needs.site.result }}' with every job it needs concluding success and the page reporting deployed='${{ needs.page.outputs.deployed }}'. This is the hole this gate exists to catch: nothing upstream failed, and the site was still not deployed."
             exit 1
           fi
           if [ "${{ needs.deploy.result }}" = "skipped" ]; then
