@@ -162,14 +162,28 @@ try:
     root = ET.parse(path).getroot()
 except Exception:
     sys.exit(0)
+# Case-insensitive, and a control before a sentence. Android draws its own dialog buttons in capitals -
+# the package installer's is 'UPDATE', not 'Update' - so a case-sensitive match reported "no node on
+# screen carries that text" for a screen that was showing the button, which is how run 49070809048 ended
+# one tap short of the install. Matching without case alone would then pick the sentence "Do you want to
+# update this app?" because it comes first and also contains the word, so the candidates are ordered:
+# a clickable node first, then the shortest text, which is the control rather than the prose about it.
+hits = []
 for node in root.iter("node"):
-    hay = (node.get("text") or "") + " " + (node.get("content-desc") or "")
-    if want in hay:
+    hay = ((node.get("text") or "") + " " + (node.get("content-desc") or "")).strip()
+    if want.lower() in hay.lower():
         m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-        if m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            print(f"{(x1+x2)//2} {(y1+y2)//2}")
-            break
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        if x2 <= x1 or y2 <= y1:
+            continue
+        hits.append((0 if node.get("clickable") == "true" else 1, len(hay), (x1+x2)//2, (y1+y2)//2, hay))
+hits.sort()
+if hits:
+    print(f"{hits[0][2]} {hits[0][3]}")
+    if len(hits) > 1:
+        print(f"    {len(hits)} node(s) matched '{want}'; tapped the {'control' if hits[0][0]==0 else 'first text'}: {hits[0][4][:60]!r}", file=sys.stderr)
 PY
 )
   if [ -z "$BOUNDS" ]; then
