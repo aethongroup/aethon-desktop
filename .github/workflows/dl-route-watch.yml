@@ -13,15 +13,19 @@ on:
   # The check that matters is the one at the moment of change. A walk every thirty minutes was 6,144
   # walks a day of 128 routes, before anybody verified anything by hand, and it spent the same free
   # request budget it exists to protect - on 9 Dec the router's own traffic was 95% checks. So: when
-  # a release is published, when the worker changes, once a day as a backstop for a deploy nobody
-  # told us about, and by hand.
+  # the worker changes, every six hours as a backstop for a deploy nobody told us about, and by hand.
+  #
+  # 2026-12-13: the release trigger is gone. Measured with the Actions API over the previous 24 hours,
+  # this workflow ran 139 times and its own walk is 144 routes, so it was asking the download site for
+  # about 20,000 requests a day - the largest single consumer in the repo, larger than every agent
+  # habit and every app's update check combined, against a free allowance of 100,000. The cost is
+  # named rather than hidden: a route that breaks on a release is now caught within six hours instead
+  # of within minutes. The owner chose that trade explicitly (six hours now, a changed-rows walk
+  # later, daily-only never), because a walk that spends the allowance it exists to protect is not a
+  # guard. Six hours is the most this account can afford to be wrong about a storefront route.
   schedule:
     - cron: '17 4 * * *'
-  # Measured 2026-12-10 with the Actions API: this trigger has fired 8 times, most recently
-  # 2026-12-10T01:17Z. (An earlier note here said it had never fired; that was wrong.) The daily cron
-  # below and a push to the worker paths run this watch as well.
-  release:
-    types: [published]
+    - cron: '17 */6 * * *'
   push:
     # Main only. A push to a product branch re-ran this workflow against a tree that is not the one it
     # checks: measured 2026-12-12, 106 of 200 runs in ninety minutes came from three product branches,
