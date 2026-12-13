@@ -171,7 +171,7 @@
  "page": {
   "bytes": 397116,
   "sha256": "de3c70ff1c9ed6984905402698666d5302e0554c121663a90e7cdf5641c2aa15",
-  "fetched_at": "2026-12-13T01:06:46Z",
-  "fetched_by": "read from https://sentrix.aethongroup.workers.dev/ after the aurora cleanup was deployed as version 08b6a4bf at 03:06Z; the served page, not the uploaded script"
+  "fetched_at": "2026-12-13T01:55:20Z",
+  "fetched_by": "read from the deployed host by ident-console-deploy.yml after the page check passed"
  }
 }
