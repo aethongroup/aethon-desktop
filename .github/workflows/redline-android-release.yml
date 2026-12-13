@@ -215,6 +215,7 @@ jobs:
             exit 1
           fi
           echo "PASS: RELEASE_TOKEN can write to $DOWNLOADS_REPO, so the file will reach the place his page points at"
+          echo "one repository: $DOWNLOADS_REPO and no other. This run publishes no release in $GITHUB_REPOSITORY - a redline-android-v* tag here matches no router family, so a copy cut here would be reachable by nobody and noticed by nothing (redline-android-v0.8.42, 12 Dec 2026, removed 13 Dec)."
 
       - name: The same bytes reach the downloads repository
         # One address for downloads, and it is this one. A REDLINE release is published here and nowhere
