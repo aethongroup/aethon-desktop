@@ -126,6 +126,18 @@
   "due": "2026-12-20",
   "plan": "The top twenty locales get real values first, ground at 600 neurons an hour with a read-back in front of every write; the tail gets a hand pass for the locales anyone reaches and stays English until it can be filled properly. About 202 cells at roughly 21 neurons each is 4,200 neurons, which is about a week at the pacing cap - said out loud rather than implied.",
   "why_not_a_fill": "A single m2m pass filled 80 packs on 2026-12-13 and the sample of ten read back five clean; Belarusian had 'I cannot look at the publication' for 'Could not check for updates.' and 'I hope for the phone' for 'Follow the phone'. All 80 were reverted. A wrong string in a language someone speaks natively reads as the product being broken, which is worse than an English one.",
-  "english_is_not_an_outcome": "English here is a dated temporary state, not an accepted result. The gate does not go green while it remains."
+  "english_is_not_an_outcome": "English here is a dated temporary state, not an accepted result. The gate does not go green while it remains.",
+  "three_states": {
+   "decided": "2026-12-13, main",
+   "why": "A route that answers 200 with translated 0 for a read-back has not shown that a string cannot be translated; it has shown that the round-trip cannot measure it. Those are different facts and only the first is about the language.",
+   "states": {
+    "verified": "the round-trip read back and agreed",
+    "unverified": "written, with a round-trip that could not measure it - the translator produced a value and the check could not confirm it",
+    "missing": "English still"
+   },
+   "gate_target": "read X verified, Y unverified, Z missing; the target is Y and Z both zero, and Y reaches zero only through the hand pass",
+   "constraint": "an unverified value is never counted as complete; if it is, the number stops meaning anything",
+   "status_now": "not implemented. The fill still writes only what the read-back verifies, so every value in a pack today is verified and the 14 read-back-refused locales are missing, not unverified."
+  }
  }
 }
