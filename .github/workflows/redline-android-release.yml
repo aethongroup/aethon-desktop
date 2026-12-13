@@ -13,6 +13,12 @@ name: REDLINE Android release - build, audit, publish
 #
 # Nothing is published unless the audit passes. A release that cannot install over what people already have is
 # worse than no release: it looks like an update and then demands an uninstall.
+#
+# One repository, and it is aethongroup/redline-downloads: that is where his download page points and where the
+# app's own updater looks. This workflow used to cut a redline-android-v* release here as well, and that tag
+# family matches no router family, so the copy was invisible to every route - reachable by nobody and noticed by
+# nothing until the route watch redded on it (redline-android-v0.8.42, 12 Dec). The file now goes to one place,
+# with the audit and the source commit in its notes.
 on:
   workflow_dispatch:
     inputs:
@@ -188,10 +194,10 @@ jobs:
           echo "APK=$APK" >> "$GITHUB_ENV"
 
       - name: The downloads repository can be written before anything is published
-        # His download page points at aethongroup/redline-downloads, so a release that lands only in this
-        # repository is a file nobody is sent to. The token is asked for its permission first: if it cannot
-        # write there, this run stops before publishing anywhere, rather than leaving a release behind that
-        # his page does not point at.
+        # His download page points at aethongroup/redline-downloads, and that is now the only place a
+        # REDLINE release is published. The token is asked for its permission first: if it cannot write
+        # there, this run stops before publishing anywhere, rather than failing after a build that looked
+        # like it shipped.
         if: inputs.publish == 'true'
         shell: bash
         env:
@@ -210,25 +216,14 @@ jobs:
           fi
           echo "PASS: RELEASE_TOKEN can write to $DOWNLOADS_REPO, so the file will reach the place his page points at"
 
-      - name: Publish the audited file
-        if: inputs.publish == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          TAG="redline-android-v${{ inputs.version }}"
-          test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
-          gh release create "$TAG" "$APK" "$APK.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "REDLINE Android ${{ inputs.version }}" \
-            --notes "Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
-          echo "published $TAG"
-
       - name: The same bytes reach the downloads repository
-        # One address for downloads: the release here carries the audit and the source commit, and the same
-        # file goes to the repository the download page points at, under the name its cards and the app's own
-        # updater feed expect. Byte for byte, and read back afterwards.
+        # One address for downloads, and it is this one. A REDLINE release is published here and nowhere
+        # else: this repository's own redline-android-v* tag family is unknown to the router, so a release
+        # cut there was invisible to every route - it existed, nobody was sent to it, and nothing would have
+        # noticed it (13 Dec 2026: redline-android-v0.8.42 sat in aethon-desktop until the route watch went
+        # red on it). The audit and the source commit travel with the file in the notes below, so nothing
+        # that used to be recorded here is lost by publishing only where people are sent.
+        # Byte for byte, and read back afterwards.
         if: inputs.publish == 'true'
         shell: bash
         env:
@@ -241,7 +236,9 @@ jobs:
           cp "$APK" /tmp/REDLINE-android.apk
           WANT=$(sha256sum /tmp/REDLINE-android.apk | cut -d' ' -f1)
           ( cd /tmp && sha256sum REDLINE-android.apk > REDLINE-android.apk.sha256 )
-          NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt").
+          NOTES="Built from ${{ inputs.repository }} at $(cat "$GITHUB_WORKSPACE/source-sha.txt"), audited before
+          publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider
+          present, and the signing certificate checked against the published key.
           Android only: the desktop packages are built by this product's own workflow, which cannot run while that
           repository's private minutes are refused, so this release carries no Windows, macOS or Linux file."
           if gh release view "$TAG" -R "$DOWNLOADS_REPO" >/dev/null 2>&1; then
