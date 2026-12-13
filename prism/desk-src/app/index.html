@@ -4999,6 +4999,13 @@ function finishExport(blob,ext,withAudio){
   const label=(ext==="gif"?T("downloadGif"):ext==="webm"?T("downloadWebm"):T("download"))+" ("+isoTag(sz+(codecName?" \u00b7 "+codecName:""))+")";
   const fname=(S.name||"PRISM")+"."+ext;
   const fmime=blob.type||"application/octet-stream";
+  /* The test seam, in the one place every format passes through with the finished file in hand. It assigns
+     and returns - nothing about what is exported, when or how changes - and it is reachable only on a page
+     loaded with ?prism-export-test=1, which the app itself never sets. tools/release/prism-export-drive.mjs
+     reads it; tools/release/export-clean-check.mjs grades the bytes it hands over. */
+  if(new URLSearchParams(location.search).has("prism-export-test")){
+    try{window.__prismExport={blob:blob,name:fname,mime:fmime};}catch(e){}
+  }
   if(window.PrismNative&&window.PrismNative.saveBegin){
     /* In the app the browser's own download does nothing: a WebView has no download listener, so the
        button looked like success and wrote no file. The shell writes it into the public Movies or
