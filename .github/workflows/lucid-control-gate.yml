@@ -220,12 +220,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          # The deploy's dispatch requires both of these, even when a deploy adds or removes nothing from
-          # index.html - GitHub answers 422 "Required input 'expect_absent' not provided" and the whole gate
-          # went red AFTER the release had already been published (run 49106389099, 12:06Z: gate pass, release
-          # public, then this line failed). Empty is the documented way to say "this deploy changes no page".
+          # Both of these are required by the deploy, and an EMPTY value is not a value: GitHub answers
+          # 422 "Required input 'expect_absent' not provided" and the whole gate goes red AFTER the release
+          # has already been published. Measured twice - 49106389099 at 12:06Z on 1.10.33 and 49170866247 at
+          # 22:32Z on 1.10.34, both with the release already public and both with -f expect_absent= - which
+          # is why the previous repair did not hold: it passed an empty string and called that "provided".
+          # The deploy has its own word for "this catch-up asserts nothing about index.html", and it is none:
+          # both steps below read `inputs.expect_present || 'none'` and print NOT CHECKED for it.
           gh workflow run lucid-web-deploy.yml --repo "${{ github.repository }}" --ref main \
-            -f expect_present= -f expect_absent=
+            -f expect_present=none -f expect_absent=none
           echo "dispatched the LUCID web deploy now that ${{ inputs.tag }} is published"
 
       - name: Ask the download feed to rebuild
