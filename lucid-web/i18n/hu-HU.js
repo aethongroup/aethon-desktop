@@ -309,5 +309,6 @@ window.LUCIDTR["hu-HU"] = {
  "The preview did not open.": "Az előnézet nem nyílt meg.",
  "Mini games": "Mini játékok",
  "Small offline games that run inside the app.": "Kis offline játékok, amelyek az alkalmazáson belül futnak.",
- "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra."
+ "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra.",
+ "Could not check for updates.": "Nem tudtam ellenőrizni a frissítéseket."
 };

@@ -328,5 +328,6 @@ window.LUCIDTR["bg-BG"] = {
  "Restored — reloading": "Възстановено — презареждане",
  "Save audio": "Запази аудиото",
  "Saved to codes": "Запазено в кодове",
- "code": "код"
+ "code": "код",
+ "Could not check for updates.": "Не можах да проверя за актуализации."
 };
