@@ -209,6 +209,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
+          # The daily rebuild reads every page of the release list. Every other run reads only back to
+          # the previous generation and carries the rest, which is right for cost and wrong as a
+          # permanent state: a carried row is a claim nothing re-checked. One full read a day reconciles
+          # every carried row and every carried duplicate-name entry against the real list, so nothing
+          # stays carried for more than a day. Costs about twelve requests, once.
+          DATUM_FULL_RELEASE_LIST: ${{ github.event.schedule == '37 3 * * *' && '1' || '' }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
         # the check before anything is uploaded, so this generation is never the one published. That is why
         # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
@@ -385,6 +391,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FEED_LINK_FAULT: ${{ inputs.link_fault }}
           VISIBILITY_CACHE: ${{ runner.temp }}/visibility.json
+          # Same as the decide probe above: the daily rebuild is the full read that reconciles
+          # everything the other runs carried forward.
+          DATUM_FULL_RELEASE_LIST: ${{ github.event.schedule == '37 3 * * *' && '1' || '' }}
         run: |
           set -uo pipefail
           # A row whose file is not there is quarantined, not fatal: the generator writes every other row

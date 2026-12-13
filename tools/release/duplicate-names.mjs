@@ -73,6 +73,107 @@ export function duplicateNames(releases, reposRead) {
   return { repos_read: [...reposRead].sort(), duplicate_names: out, identicalRepeated: identical, identicalExample, assets, releases: releases.length };
 }
 
+/**
+ * Carry forward what this run could not read.
+ *
+ * The release list is read only back to the previous generation (feed()'s stop rule in
+ * derive-downloads.mjs, commit 76d77781 "read the release list only back to the previous generation,
+ * and carry the rest"). The version rows handle that by carrying the row the live feed already serves.
+ * This report had no such rule, and on 2026-12-13 that showed: versions.json stayed complete - 73 rows,
+ * 18 of them carried - while duplicate-names.json fell from 161 differing names to 15 in one generation,
+ * because it was built from the truncated list alone. Same read, one file carried, the other blind.
+ *
+ * The rule here is a union of copies, not a choice between two reports:
+ *   - every copy this run read is in;
+ *   - every copy the previous report has whose release tag this run did not read is in, and the entry
+ *     is marked carriedForward, because that copy is a claim nothing re-checked this run;
+ *   - a name whose copies are all inside this run's pages is re-derived and carries no mark;
+ *   - a name left with fewer than two distinct contents after the union is not a duplicate and is
+ *     dropped, exactly as duplicateNames() drops it.
+ * The union can only add copies to a name, so a name this run or the previous one called a duplicate
+ * stays one; what it cannot do is prove a copy still exists, which is why the caller publishes
+ * covers_releases_since beside it and a full read runs on a fixed cadence to reconcile every carried
+ * entry against reality.
+ */
+export function carryForwardDuplicates(current, previous, readTags) {
+  const classes = ['payload', 'installer'];
+  const seen = new Map();
+  const slot = (cls, e) => {
+    if (!e || !e.name) return null;
+    let rec = seen.get(e.name);
+    if (!rec) { rec = { cls, prev: null, cur: null }; seen.set(e.name, rec); }
+    return rec;
+  };
+  for (const cls of classes) {
+    for (const e of ((previous && previous.duplicate_names && previous.duplicate_names[cls]) || [])) {
+      const rec = slot(cls, e);
+      if (rec) rec.prev = e;
+    }
+  }
+  for (const cls of classes) {
+    for (const e of ((current && current[cls]) || [])) {
+      const rec = slot(cls, e);
+      if (rec) { rec.cur = e; rec.cls = cls; }
+    }
+  }
+
+  const out = { payload: [], installer: [] };
+  const carried = { payload: 0, installer: 0, partiallyRead: 0 };
+  const reads = readTags instanceof Set ? readTags : new Set(readTags || []);
+
+  for (const rec of seen.values()) {
+    const copies = [];
+    const seenTags = new Set();
+    // take(e, allow) adds every copy of e whose tag is not already in and that `allow` accepts,
+    // keeping digests and sizes index-aligned with releases; returns how many it added.
+    const take = (e, allow) => {
+      if (!e) return 0;
+      let added = 0;
+      const tags = e.releases || [];
+      for (let i = 0; i < tags.length; i++) {
+        const tag = tags[i];
+        if (!tag || seenTags.has(tag)) continue;
+        if (allow && !allow(tag)) continue;
+        seenTags.add(tag);
+        copies.push({
+          tag,
+          digest: (e.digests && e.digests[i]) || null,
+          size: e.sizes && e.sizes[i] != null ? e.sizes[i] : null,
+        });
+        added++;
+      }
+      return added;
+    };
+    take(rec.cur, null);
+    const prevAdded = take(rec.prev, (t) => !reads.has(t));
+
+    const anyNoDigest = copies.some((c) => !c.digest);
+    const basis = anyNoDigest ? 'size' : 'sha256';
+    const key = (c) => (basis === 'sha256' ? c.digest : String(c.size));
+    const distinct = new Set(copies.map(key));
+    if (copies.length < 2 || distinct.size < 2) continue;
+
+    const entry = {
+      name: (rec.cur || rec.prev).name,
+      releases: copies.map((c) => c.tag),
+      digests: copies.map((c) => (basis === 'sha256' ? c.digest : null)),
+      sizes: copies.map((c) => c.size),
+      basis,
+    };
+    if (prevAdded > 0) {
+      entry.carriedForward = true;
+      carried[rec.cls] = (carried[rec.cls] || 0) + 1;
+      if (rec.cur) carried.partiallyRead++;
+    }
+    out[rec.cls].push(entry);
+  }
+
+  const weight = (a, b) => b.releases.length - a.releases.length || a.name.localeCompare(b.name);
+  out.payload.sort(weight);
+  out.installer.sort(weight);
+  return { duplicate_names: out, carried };
+}
+
 // Both files carry the same `generated` and are written together through temp names, so a reader
 // never sees one without the other and never sees two stamps that disagree.
 export function writeFeedPair(outDir, versionsBody, duplicateBody) {
@@ -90,12 +191,17 @@ export function writeFeedPair(outDir, versionsBody, duplicateBody) {
   return vStamp;
 }
 
-export function summaryLine(dup) {
+export function summaryLine(dup, carried) {
   const worst = dup.duplicate_names.installer[0] || dup.duplicate_names.payload[0];
   return 'duplicate-names.json: ' + dup.duplicate_names.installer.length + ' installer name(s) and ' +
     dup.duplicate_names.payload.length + ' payload name(s) published more than once with different contents' +
     (worst ? ' (worst ' + worst.name + ' in ' + worst.releases.length + ' releases, ' + worst.basis + ')' : '') +
     '; ' + dup.identicalRepeated + ' name(s) published more than once with identical bytes, left out' +
     (dup.identicalExample ? ' (largest ' + dup.identicalExample.name + ' in ' + dup.identicalExample.n + ' releases)' : '') +
-    '; ' + dup.assets + ' assets across ' + dup.releases + ' releases';
+    '; ' + dup.assets + ' assets across ' + dup.releases + ' releases' +
+    (carried && (carried.payload + carried.installer)
+      ? '; ' + (carried.installer + carried.payload) + ' name(s) carried forward unread this run ('
+        + carried.installer + ' installer, ' + carried.payload + ' payload, ' + carried.partiallyRead
+        + ' of them also read)'
+      : '');
 }

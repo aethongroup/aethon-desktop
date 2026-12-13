@@ -52,7 +52,7 @@
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mjs';
+import { duplicateNames, summaryLine, writeFeedPair, carryForwardDuplicates } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -859,6 +859,63 @@ if (process.argv.includes('--self-test')) {
   const uGood = unknownStoreNames(['forge'], { forge: {} });
   if (uGood.length !== 0) failures.push('a store list of real products was refused: ' + JSON.stringify(uGood));
 
+  // The carry-forward, from the incident it exists for: on 2026-12-13 the release list was read only
+  // back to the previous generation, versions.json stayed complete by carrying 18 rows, and the
+  // duplicate report fell from 161 names to 15 because it had no such rule.
+  {
+    const prevDup = { duplicate_names: {
+      payload: [],
+      installer: [
+        { name: 'SHA256SUMS.txt', releases: ['eon-web-v1', 'lucid-web-v1'], digests: ['sha256:a', 'sha256:b'], sizes: [1, 2], basis: 'sha256' },
+        { name: 'audio-manifest-64k.tsv', releases: ['old-x', 'new-x'], digests: ['sha256:c', 'sha256:dd'], sizes: [3, 4], basis: 'sha256' },
+        { name: 'app.js', releases: ['new-a', 'new-b'], digests: ['sha256:e', 'sha256:f'], sizes: [5, 6], basis: 'sha256' },
+        { name: 'same.bin', releases: ['old-y', 'new-y'], digests: ['sha256:11', 'sha256:11'], sizes: [7, 7], basis: 'sha256' },
+      ],
+    } };
+    const fresh = {
+      payload: [],
+      installer: [
+        { name: 'app.js', releases: ['new-a', 'new-b'], digests: ['sha256:e', 'sha256:f'], sizes: [5, 6], basis: 'sha256' },
+        { name: 'audio-manifest-64k.tsv', releases: ['new-x'], digests: ['sha256:dd'], sizes: [4], basis: 'sha256' },
+        { name: 'fresh-only.zip', releases: ['new-a', 'new-b'], digests: ['sha256:22', 'sha256:33'], sizes: [8, 9], basis: 'sha256' },
+        { name: 'same.bin', releases: ['new-y'], digests: ['sha256:11'], sizes: [7], basis: 'sha256' },
+      ],
+    };
+    const readTags = new Set(['new-a', 'new-b', 'new-x', 'new-y']);
+    const got = carryForwardDuplicates(fresh, prevDup, readTags);
+    const byName = new Map(got.duplicate_names.installer.map((e) => [e.name, e]));
+
+    const sums = byName.get('SHA256SUMS.txt');
+    if (!(sums && sums.carriedForward === true && sums.releases.length === 2)) {
+      failures.push('a duplicate name whose releases were all outside the read was not carried: ' + JSON.stringify(sums));
+    }
+    const audio = byName.get('audio-manifest-64k.tsv');
+    if (!(audio && audio.carriedForward === true && audio.releases.length === 2
+      && audio.releases.includes('old-x') && audio.releases.includes('new-x'))) {
+      failures.push('a half-read duplicate name was not kept as a union of both reports: ' + JSON.stringify(audio));
+    }
+    const app = byName.get('app.js');
+    if (!(app && !app.carriedForward && app.releases.length === 2 && app.releases.every((t) => t.startsWith('new-')))) {
+      failures.push('a duplicate name fully re-read was not taken from this run: ' + JSON.stringify(app));
+    }
+    const freshOnly = byName.get('fresh-only.zip');
+    if (!(freshOnly && !freshOnly.carriedForward)) {
+      failures.push('a duplicate name only this run saw was dropped: ' + JSON.stringify(freshOnly));
+    }
+    if (byName.has('same.bin')) {
+      failures.push('a name with the same bytes in every copy was published as a duplicate: ' + JSON.stringify(byName.get('same.bin')));
+    }
+    if (!(got.carried.installer === 2 && got.carried.payload === 0 && got.carried.partiallyRead === 1)) {
+      failures.push('the carried counts do not describe what was carried: ' + JSON.stringify(got.carried));
+    }
+    // without a previous report the window is all there is: two names still have two differing copies
+    // inside it, and the two names with a single copy inside it are not duplicates
+    const alone = carryForwardDuplicates(fresh, null, readTags);
+    if (alone.duplicate_names.installer.length !== 2 || alone.carried.installer !== 0) {
+      failures.push('a run with no previous report did not fall back to its own pages: ' + JSON.stringify(alone.carried));
+    }
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
@@ -1188,7 +1245,8 @@ const NO_PREVIOUS = process.argv.includes('--no-previous');
 // Read every page of the release list even when the previous generation says where to stop. This exists
 // to prove the stop rule changes nothing: run the generator both ways on the same data and compare the
 // feeds. It is not for publishing.
-const FULL_RELEASE_LIST = process.argv.includes('--full-release-list');
+const FULL_RELEASE_LIST = process.argv.includes('--full-release-list')
+  || process.env.DATUM_FULL_RELEASE_LIST === '1';
 
 // The previous generation decides how much of the release list this run has to read, so it is loaded
 // before the list rather than after it. Anything published since that generation is on the pages read
@@ -1456,6 +1514,35 @@ async function loadPrevious() {
     return JSON.parse(readFileSync(PREVIOUS, 'utf8'));
   } catch (e) {
     console.log(`previous feed: could not be read (${(e && e.message) || e}), so no row was compared`);
+    return null;
+  }
+}
+
+/* The duplicate report the live feed serves, read from the same origin as the previous feed with the
+   file name swapped: versions.json and duplicate-names.json are written as a pair, so the report that
+   belongs beside a given feed has the same stamp. It is what the carry-forward reconciles against when
+   this run stops before the older releases. Never fatal: without it the report is this run's pages
+   alone, and the body says so through covers_releases_since. */
+function previousDuplicateWhere() {
+  if (!PREVIOUS) return '';
+  if (/^https?:/i.test(PREVIOUS)) return PREVIOUS.replace(/versions\.json([?#].*)?$/i, 'duplicate-names.json$1');
+  return join(dirname(PREVIOUS), 'duplicate-names.json');
+}
+
+async function loadPreviousDuplicates() {
+  if (NO_PREVIOUS) return null;
+  const where = previousDuplicateWhere();
+  if (!where) return null;
+  try {
+    if (/^https?:/i.test(where)) {
+      const bust = /\?/.test(where) ? '&' : '?';
+      const res = await fetch(where + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
+      if (!res.ok) { console.log(`previous duplicate report: ${where} answered ${res.status}, so nothing was carried forward`); return null; }
+      return await res.json();
+    }
+    return JSON.parse(readFileSync(where, 'utf8'));
+  } catch (e) {
+    console.log(`previous duplicate report: could not be read (${(e && e.message) || e}), so nothing was carried forward`);
     return null;
   }
 }
@@ -2702,13 +2789,19 @@ console.log(`routes: ${pendingRoutes.length} per-platform file(s) written over $
 // products and platforms the page does not show. The store lane's check needs it to tell which feed
 // rows are behind, and it would otherwise read both repos' release lists to find out - anonymously,
 // four requests an hour, on a budget that was spent in 13 separate hours last week.
+// Read out of the rows this run wrote, not resolved a second time. Resolving again asks the truncated
+// release list whether a build exists, and a row carried forward from the live feed is not in that list,
+// so the second pass answered "no build" for 18 rows the feed serves - which is how this list came to
+// carry 55 entries against 73 in the feed on 2026-12-13. One derivation of "newest", the same one the
+// page and the worker serve.
 const ROUTER_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
 const newest = [];
 for (const product of Object.keys(PRODUCTS)) {
+  const platforms = ((all[product] || {}).platforms) || {};
   for (const os of ROUTER_PLATFORMS) {
-    const r = resolveOne(product, os);
-    if (!r.ok) continue;
-    newest.push({ product, platform: os, tag: r.tag, file: r.file, published: r.published, sha256: r.sha256 });
+    const row = platforms[os];
+    if (!row || row.state !== 'build' || !row.tag) continue;
+    newest.push({ product, platform: os, tag: row.tag, file: row.file, published: row.published, sha256: row.sha256 });
   }
 }
 newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCompare(b.platform));
@@ -2820,17 +2913,37 @@ for (const product of Object.keys(all)) {
     all[product].platforms[os].visibilityReason = `the visibility of ${repo} could not be read (${visibilityUnknownReason[repo]}) and no cached answer exists, so this row does not claim the repo is public`;
   }
 }
-const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
+const releasesRead = [].concat(...Object.values(feeds));
+const dupes = duplicateNames(releasesRead, repos);
+// Every release tag this run actually read. A copy whose tag is not in here was not re-read, so the
+// entry that holds it is carried forward from the previous report and marked as such.
+const readTags = new Set(releasesRead.map((r) => r && r.tag_name).filter(Boolean));
+const previousDup = await loadPreviousDuplicates();
+const carried = carryForwardDuplicates(dupes.duplicate_names, previousDup, readTags);
+// How far back this report actually knows. This run reached to the oldest release it read; the previous
+// report may reach further, and anything carried from it keeps that reach. The earlier of the two is the
+// honest boundary, and it is published so a reader can tell a complete report from a windowed one.
+const oldestRead = releasesRead.reduce((m, r) => {
+  const t = Date.parse(r.created_at || r.published_at || 0);
+  return Number.isFinite(t) ? Math.min(m, t) : m;
+}, Infinity);
+const previousReach = Date.parse(String((previousDup && previousDup.covers_releases_since) || ''));
+const reach = [Number.isFinite(oldestRead) ? oldestRead : null, Number.isFinite(previousReach) ? previousReach : null]
+  .filter((t) => t !== null);
 const duplicateBody = {
   generated,
   basis: 'sha256',
   repos_read: dupes.repos_read,
+  full_read: !STOP_BEFORE,
+  covers_releases_since: reach.length ? new Date(Math.min(...reach)).toISOString() : null,
+  releases_read: releasesRead.length,
+  carried_forward: carried.carried,
   newest,
-  duplicate_names: dupes.duplicate_names
+  duplicate_names: carried.duplicate_names
 };
 const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n';
 writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
-console.log(summaryLine(dupes));
+console.log(summaryLine(dupes, carried.carried));
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
 // poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
