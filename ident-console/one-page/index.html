@@ -1014,6 +1014,20 @@ ref(v,r,scope){
   const got=m[1].split('.').reduce((o,k)=>(o==null?undefined:o[k]),root);
   return got;
 }
+// Text a person will read: every {{path}} filled from the run, or nothing. A title is never handed to a
+// screen with a placeholder still in it - if one cannot be filled the whole string is refused, because
+// "Approve ?" and "Approve {{trigger.what}}?" both read as a broken program rather than a missing value.
+fill(v,r){
+  if(typeof v!=='string'||!v.trim())return {text:'',complete:true};
+  const root={trigger:r.payload,nodes:Object.fromEntries(Object.entries(r.outputs||{}).map(([k,val])=>[k,{output:val}]))};
+  let complete=true;
+  const text=v.replace(/\{\{\s*([\w.]+)\s*\}\}/g,(_,path)=>{
+    const got=path.split('.').reduce((o,k)=>(o==null?undefined:o[k]),root);
+    if(got===undefined||got===null||typeof got==='object'){complete=false;return '';}
+    return String(got);
+  }).replace(/\s{2,}/g,' ').trim();
+  return {text:complete?text:'',complete};
+}
 // The types this engine can actually finish on the device. A template's "runs here" claim is derived
 // from this list rather than written by hand: a hand-kept flag is how three templates came to promise
 // the device could run them when one could.
@@ -1023,7 +1037,7 @@ log(kind,extra){try{const a=Object.assign({id:this.id(),at:new Date().toISOStrin
  put(w){if(!w.name||!Array.isArray(w.graph?.nodes)||!Array.isArray(w.graph?.edges))throw Error('Name, nodes and edges are required');const ids=new Set(w.graph.nodes.map(n=>n.id));if(ids.size!==w.graph.nodes.length)throw Error('Node IDs must be unique');for(const e of w.graph.edges)if(!ids.has(e.from)||!ids.has(e.to))throw Error('An edge points to a missing node');const old=this.data.workflows.find(x=>x.id===w.id);const item={...w,id:w.id||this.id(),version:(old?.version||0)+1,updatedAt:new Date().toISOString(),dirty:true};this.data.workflows=this.data.workflows.filter(x=>x.id!==item.id);this.data.workflows.unshift(item);this.save();return item;}
  remove(id){this.data.workflows=this.data.workflows.filter(w=>w.id!==id);this.save();}
  async run(id,payload={}){const w=this.data.workflows.find(w=>w.id===id);if(!w)throw Error('Workflow missing');const r={id:this.id(),workflowId:id,name:w.name,graph:JSON.parse(JSON.stringify(w.graph)),payload,status:'running',startedAt:new Date().toISOString(),steps:[],outputs:{},pending:[],completed:[]};this.data.runs.unshift(r);this.save();this.log('run.started',{runId:r.id,workflow:r.name});return this.execute(r);}
- async execute(r){r.status='running';try{const nodes=r.graph.nodes;let remaining=nodes.filter(n=>!r.completed.includes(n.id));while(remaining.length){let moved=false;for(const n of [...remaining]){const incoming=r.graph.edges.filter(e=>e.to===n.id);if(incoming.some(e=>!r.completed.includes(e.from)))continue;moved=true;const input=incoming.length?r.outputs[incoming[incoming.length-1].from]:r.payload;const p=n.params||{};const ty=ALIAS[n.type]||n.type;if(ty==='approval'){const a={id:this.id(),runId:r.id,nodeId:n.id,title:p.title||'Review this run',status:'pending',at:new Date().toISOString(),input};this.data.approvals.unshift(a);r.status='waiting_approval';r.pending=[n.id];this.save();return r;}
+ async execute(r){r.status='running';try{const nodes=r.graph.nodes;let remaining=nodes.filter(n=>!r.completed.includes(n.id));while(remaining.length){let moved=false;for(const n of [...remaining]){const incoming=r.graph.edges.filter(e=>e.to===n.id);if(incoming.some(e=>!r.completed.includes(e.from)))continue;moved=true;const input=incoming.length?r.outputs[incoming[incoming.length-1].from]:r.payload;const p=n.params||{};const ty=ALIAS[n.type]||n.type;if(ty==='approval'){const tf=this.fill(p.title||'',r),mf=this.fill(p.message||'',r);const a={id:this.id(),runId:r.id,nodeId:n.id,title:(tf.complete&&tf.text)?tf.text:'Approval needed',asked:(mf.complete&&mf.text)?mf.text:'',status:'pending',at:new Date().toISOString(),input};this.data.approvals.unshift(a);r.status='waiting_approval';r.pending=[n.id];this.save();return r;}
  let output=input;
  if(ty==='trigger.manual'){if(p.payload!==undefined&&(!r.payload||!Object.keys(r.payload).length))r.payload=p.payload;output=r.payload;}
  else if(ty==='set')output={...(typeof input==='object'&&input!==null?input:{}),...(p.values||{})};
@@ -1159,19 +1173,10 @@ window.sxLocalApprovals=function(v){
   var wrap=document.createElement('div');
   pend.forEach(function(a){
     var c=document.createElement('div'); c.className='card';
-    /* A title that still carries {{trigger.what}} is a title nobody filled. Resolve what the approval
-       can resolve and drop the rest, so the screen never shows braces to a person. */
-    function fill(t){
-      t=String(t||'');
-      t=t.replace(/\{\{\s*([\w.]+)\s*\}\}/g,function(_,path){
-        var cur=a.trigger||a.ctx||a.data||{},parts=path.split('.');
-        for(var i=0;i<parts.length;i++){if(cur==null)return '';cur=cur[parts[i]];}
-        return (cur==null||typeof cur==='object')?'':String(cur);
-      });
-      return t.replace(/\s{2,}/g,' ').replace(/^[\s:\-\u2014]+|[\s:\-\u2014]+$/g,'').trim();
-    }
-    var shown=fill(a.title)||fill(a.message)||a.workflowName||'Approval needed';
-    var b=document.createElement('b'); b.textContent=shown;
+    /* The engine fills the title from the run and hands over "Approval needed" when it cannot, so the
+       screen shows what it was given. A screen that resolves placeholders gets it wrong the moment a
+       template says something it did not expect. */
+    var b=document.createElement('b'); b.textContent=a.title||'Approval needed';
     var m=document.createElement('div'); m.className='mut'; m.style.fontSize='12px';
     m.textContent=(a.asked||'')+(a.at?(' \u00b7 '+new Date(a.at).toLocaleString()):'');
     var out=document.createElement('div'); out.className='mut'; out.style.fontSize='12px';
@@ -1526,7 +1531,7 @@ async Nodes(v){const resp=await api('GET','/api/node-help').catch(()=>({}));cons
 async Approvals(v){const{approvals}=await api('GET','/api/approvals');if(!approvals.length){v.replaceChildren(el('div',{class:'mut'},'Nothing is waiting for a decision.'));return}
  v.replaceChildren(...approvals.map(a=>{const c=el('input',{placeholder:'Comment (optional)'}),by=el('input',{placeholder:'Your name'}),m=el('div',{class:'mut'});const dec=d=>async()=>{try{await api('POST','/api/runs/'+a.runId+'/decision',{decision:d,comment:c.value,by:by.value||'console'});show()}catch(e){m.textContent=e.message;m.className='failed'}};
   const cx=async()=>{if(!confirm('Cancel this run?'))return;try{await api('POST','/api/runs/'+a.runId+'/cancel',{});show()}catch(e){m.textContent=e.message;m.className='failed'}};
-  return el('div',{class:'card',style:'margin-bottom:10px'},el('h3',{},a.title),el('div',{},a.message),el('div',{class:'mut'},(a.workflowName||a.workflowId)+' · waiting since '+when(a.requestedAt)+(a.assignee?' · assigned to '+a.assignee:'')),a.kind==='webhook'?el('div',{},el('div',{class:'mut'},'Waiting for an event. POST to this URL to continue:'),el('code',{style:'word-break:break-all;display:block;margin-top:4px'},location.origin+'/hooks/resume/'+a.token),el('div',{class:'row',style:'margin-top:8px'},el('button',{class:'g',onclick:cx},'Cancel run'))):el('div',{class:'row',style:'margin-top:8px'},by,c,el('button',{onclick:dec('approved')},'Approve'),el('button',{class:'g',onclick:dec('rejected')},'Reject'),el('button',{class:'g',onclick:cx},'Cancel run')),m)}));if(window.sxLocalApprovals)window.sxLocalApprovals(v);},
+  return el('div',{class:'card',style:'margin-bottom:10px'},el('h3',{},a.title),el('div',{},a.message),el('div',{class:'mut'},[(a.workflowName||a.workflowId),a.nodeId?('w'+String(a.nodeId)):'',when(a.requestedAt)?('waiting since '+when(a.requestedAt)):'waiting for a decision',a.assignee?('assigned to '+a.assignee):''].filter(Boolean).join(' · ')),a.kind==='webhook'?el('div',{},el('div',{class:'mut'},'Waiting for an event. POST to this URL to continue:'),el('code',{style:'word-break:break-all;display:block;margin-top:4px'},location.origin+'/hooks/resume/'+a.token),el('div',{class:'row',style:'margin-top:8px'},el('button',{class:'g',onclick:cx},'Cancel run'))):el('div',{class:'row',style:'margin-top:8px'},by,c,el('button',{onclick:dec('approved')},'Approve'),el('button',{class:'g',onclick:dec('rejected')},'Reject'),el('button',{class:'g',onclick:cx},'Cancel run')),m)}));if(window.sxLocalApprovals)window.sxLocalApprovals(v);},
 async Secrets(v){const{secrets}=await api('GET','/api/secrets');const n=el('input',{placeholder:'NAME (UPPER_CASE)',style:'width:190px'}),val=el('input',{type:'password',placeholder:'Value',autocomplete:'off'}),m=el('div',{class:'mut'});
  v.replaceChildren(el('div',{class:'mut'},'Keys your workflows use as {{secrets.NAME}}. Stored encrypted. A saved value is never shown again.'),el('table',{},el('tr',{},...['Name',''].map(h=>el('th',{},h))),...secrets.map(k=>el('tr',{},el('td',{},k),el('td',{},el('button',{class:'g',onclick:async()=>{if(!confirm('Delete '+k+'?'))return;try{await api('DELETE','/api/secrets/'+k);show()}catch(x){alert(x.message)}}},'Delete'))))),
  el('h3',{style:'margin-top:14px'},'Add a secret'),el('div',{class:'row'},n,val,el('button',{onclick:async()=>{try{await api('PUT','/api/secrets/'+n.value.trim(),{value:val.value});show()}catch(x){m.textContent=T(x.message);m.className='failed'}}},'Save')),m)},
