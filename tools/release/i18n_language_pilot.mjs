@@ -56,9 +56,32 @@ const CHARS = {
   it: 'ìòù', ro: 'șțăî', fi: 'äö', et: 'õäöü', hu: 'őűáé', id: '', ms: '', vi: 'ơưăđ',
   tr: 'ğışç', az: 'ğışçə', sw: '',
 };
-const CONFUSABLE = { cs: ['sk'], sk: ['cs'], pt: ['es', 'gl', 'ca'], es: ['pt', 'gl', 'ca'], gl: ['pt', 'es', 'ca'],
+const CONFUSABLE = { hr: ['bs', 'sr'], bs: ['hr', 'sr'], sr: ['hr', 'bs'], cs: ['sk'], sk: ['cs'], pt: ['es', 'gl', 'ca'], es: ['pt', 'gl', 'ca'], gl: ['pt', 'es', 'ca'],
   ca: ['es', 'pt', 'gl'], hr: ['sr', 'bs'], sr: ['hr', 'bs'], bs: ['hr', 'sr'], da: ['no', 'sv'], no: ['da', 'sv'],
   sv: ['da', 'no'], nl: ['af'], af: ['nl'], id: ['ms'], ms: ['id'], tr: ['az'], az: ['tr'], fi: ['et'], et: ['fi'] };
+
+/* The hr/bs/sr cluster needs a different feature, and it is a mechanical one: the ijekavian and ekavian
+ * reflexes of the same word. Bosnian and Croatian write "provjeriti", "mlijeko", "vrijeme", "lijepo"; Serbian
+ * writes "proveriti", "mleko", "vreme", "lepo". So an ekavian form in an hr or bs pack is a defect, and the same
+ * form in sr is ordinary Serbian - the rule has to know which locale it is judging, not just which form it sees.
+ * A pack may carry both, so an ijekavian form in sr is not a defect either. */
+const REFLEX = [
+  ['provjeriti', 'proveriti'], ['provjera', 'provera'], ['mlijeko', 'mleko'], ['vrijeme', 'vreme'],
+  ['lijepo', 'lepo'], ['dijete', 'dete'], ['rijeka', 'reka'], ['snijeg', 'sneg'], ['vjera', 'vera'],
+  ['mjesto', 'mesto'], ['prije', 'pre'], ['poslije', 'posle'], ['nedjelja', 'nedelja'], ['srijeda', 'sreda'],
+  ['cijena', 'cena'], ['bijelo', 'belo'], ['lijek', 'lek'], ['mjesec', 'mesec'],
+];
+const ijekavian = new Set(REFLEX.map((p) => p[0]));
+const ekavian = new Set(REFLEX.map((p) => p[1]));
+const MUST_BE_IJEKAVIAN = new Set(['hr', 'bs']);
+function reflexCheck(lang, text) {
+  const words = new Set(String(text).toLowerCase().replace(/[.,!?;:„“”"']/g, ' ').split(/\s+/).filter(Boolean));
+  const ek = [...words].filter((w) => ekavian.has(w));
+  const ij = [...words].filter((w) => ijekavian.has(w));
+  if (MUST_BE_IJEKAVIAN.has(lang) && ek.length) return { ok: false, why: 'ekavian form in a ' + lang + ' value: ' + ek.join(',') };
+  return { ok: true, ekavian: ek, ijekavian: ij };
+}
+
 const norm = (s) => String(s).toLowerCase().replace(/[.,!?;:„“”"']/g, ' ').split(/\s+/).filter(Boolean);
 function score(lang, text) {
   const words = norm(text);
@@ -68,21 +91,38 @@ function score(lang, text) {
   for (const ch of new Set(chars)) if (String(text).toLowerCase().includes(ch)) s += 1;
   return s;
 }
-const codes = ['af-ZA', 'az-AZ', 'bs-BA', 'ca-ES', 'cs-CZ', 'da-DK', 'de-DE', 'es-ES', 'et-EE', 'fi-FI', 'fr-FR', 'gl-ES', 'hr-HR', 'hu-HU', 'id-ID', 'it-IT', 'nl-NL', 'pl-PL', 'pt-BR', 'ro-RO', 'sw-KE', 'vi-VN'];
+/* What this can and cannot judge, printed with every run so a green is never read as coverage. */
+const JUDGED = [
+  ['cs', 'sk'], ['pt', 'es'], ['pt', 'gl'], ['es', 'gl'], ['ca', 'es'], ['da', 'no'], ['da', 'sv'], ['no', 'sv'],
+  ['id', 'ms'], ['tr', 'az'], ['fi', 'et'], ['nl', 'af'], ['hr', 'bs'], ['hr', 'sr'], ['bs', 'sr'],
+];
+const NOT_JUDGED = 'every pair not in that list, every locale whose confusable neighbour has no value, and every '
+  + 'script this signature does not read (Arabic, Cyrillic, Devanagari, Han and the rest). One string per language '
+  + 'is not a corpus: this catches one class of invisible error on some pairs, and it is not verification.';
+
+const plantIdx = process.argv.indexOf('--plant');
+const planted = plantIdx >= 0 ? process.argv[plantIdx + 1] : null;   // "<code>:<text>"
+
+const codes = ['hr-HR', 'bs-BA', 'sr-RS', 'af-ZA', 'az-AZ', 'bs-BA', 'ca-ES', 'cs-CZ', 'da-DK', 'de-DE', 'es-ES', 'et-EE', 'fi-FI', 'fr-FR', 'gl-ES', 'hr-HR', 'hu-HU', 'id-ID', 'it-IT', 'nl-NL', 'pl-PL', 'pt-BR', 'ro-RO', 'sw-KE', 'vi-VN'];
 function parse(t) { const a = /window\.LUCIDTR\[/.exec(t); if (!a) return null; let i = t.indexOf('{', a.index), d = 0, e = -1; for (let j = i; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (!d) { e = j; break; } } } try { return JSON.parse(t.slice(i, e + 1)); } catch (err) { return null; } }
 let right = 0, wrong = [], noSignal = [];
 for (const code of codes) {
   const base = code.split('-')[0];
   const map = parse(fs.readFileSync('lucid-web/i18n/' + code + '.js', 'utf8'));
-  const v = map && map[K];
+  let v = map && map[K];
+  if (planted && planted.startsWith(code + ':')) v = planted.slice(code.length + 1);
   if (!v) { console.log(`${code}: no value`); continue; }
-  const own = score(base, v);
+  const reflex = reflexCheck(base, v);
+  const own = score(base, v) + ((reflex.ekavian && reflex.ekavian.length) || (reflex.ijekavian && reflex.ijekavian.length) ? 1 : 0);
   const rivals = (CONFUSABLE[base] || []).map((l) => [l, score(l, v)]).sort((a, b) => b[1] - a[1]);
   const best = rivals[0];
-  const flag = best && best[1] > own;
+  const flag = (best && best[1] > own) || !reflex.ok;
   if (!own && (!best || !best[1])) noSignal.push(code);
-  if (flag) wrong.push({ code, own, rival: best[0], rivalScore: best[1], v });
+  if (!reflex.ok) wrong.push({ code, own, rival: 'reflex', rivalScore: 0, v, why: reflex.why });
+  else if (flag) wrong.push({ code, own, rival: best[0], rivalScore: best[1], v });
   else right++;
-  console.log(`${code.padEnd(7)} own ${own}  best rival ${best ? best[0] + ' ' + best[1] : '-'}  ${flag ? 'FLAG' : 'ok'}  ${JSON.stringify(v).slice(0, 44)}`);
+  console.log(`${code.padEnd(7)} own ${own}  best rival ${best ? best[0] + ' ' + best[1] : '-'}  ${!reflex.ok ? 'FLAG reflex: ' + reflex.why : flag ? 'FLAG' : 'ok'}  ${JSON.stringify(v).slice(0, 40)}`);
 }
 console.log(`\n${right}/${codes.length} score highest for their own locale; ${wrong.length} flagged; ${noSignal.length} with no signal at all`);
+console.log('judged pairs: ' + JUDGED.map((p) => p.join('/')).join(', '));
+console.log('not judged: ' + NOT_JUDGED);
