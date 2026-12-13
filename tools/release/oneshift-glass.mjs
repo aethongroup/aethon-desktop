@@ -23,6 +23,8 @@ const send = (method, params = {}) => { const mid = ++id; ws.send(JSON.stringify
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result && r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result && r.result.result ? r.result.result.value : undefined; };
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: W < 900 });
+/* The theme is set before the shot as well as after, so a light frame is light from its first paint. */
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: THEME === 'light' ? 'light' : 'dark' }] });
 await send('Page.navigate', { url: `${APP}?lang=${LANG}` });
 for (let i = 0; i < 60; i++) { if (await ev("!!document.querySelector('.composer') && !!document.querySelector('.welcome')")) break; await sleep(200); }
 await ev(`(() => { const h = document.documentElement; h.dataset.look = 'oneshift'; h.dataset.theme = '${THEME}'; h.style.setProperty('--os-orb','206px'); return true; })()`);
