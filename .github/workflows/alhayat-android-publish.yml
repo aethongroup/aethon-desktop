@@ -512,18 +512,30 @@ jobs:
           [ -n "$STAMP" ] || { echo "FAIL: the page inside the APK carries no alhayat-web-<major>.<minor>.<patch> stamp, so the pointer would leave the update sheet unable to prove anything"; exit 1; }
           [ "$STAMP" = "$VERSION" ] || { echo "FAIL: the page inside the APK carries alhayat-web-$STAMP and this run is publishing $VERSION"; exit 1; }
           echo "the page inside the APK stamps itself alhayat-web-$STAMP, which is what the pointer will carry"
-          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" <<'PY'
+          # A content-derived id for the web tree, the way the other products carry one: the page a person
+          # loads, hashed, so the pointer names the bytes it serves instead of only repeating a version
+          # number that a human wrote down twice. The pointer itself is left out because this id is being
+          # written into it, and the APK is left out because it changes on every release and would make the
+          # id a restatement of the version rather than of the page.
+          PAGE_ID=$(cd site-src/site && find . -type f ! -name version.json ! -name 'AlHayat.apk' \
+                     -not -path './.git/*' -print0 | LC_ALL=C sort -z \
+                     | xargs -0 sha256sum | sha256sum | cut -c1-12)
+          echo "pageId: the served site tree hashes to $PAGE_ID"
+          python3 - "$VCODE" "$VERSION" "$APK_URL" "$SHA" "$SIZE" "$STAMP" "$PAGE_ID" <<'PY'
           import json, sys
-          code, name, url, sha, size, stamp = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
-                                               int(sys.argv[5]), sys.argv[6])
+          code, name, url, sha, size, stamp, page_id = (int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4],
+                                                        int(sys.argv[5]), sys.argv[6], sys.argv[7])
           p = 'site-src/site/version.json'
           feed = {}
           try:
               feed = json.load(open(p, encoding='utf-8'))
           except Exception:
               feed = {}
+          # pageStamp is the page's own hand-written version; pageId is what the tree actually hashes to.
+          # They can disagree - a page edited without its stamp moving - and both are in the file so that
+          # disagreement is visible rather than impossible to see.
           feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size,
-                       'pageStamp': stamp})
+                       'pageStamp': stamp, 'pageId': page_id})
           open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
           print('pointer: ' + json.dumps(feed))
           PY
@@ -533,7 +545,7 @@ jobs:
           # The deployment is not believed: it is read back from the host a person uses.
           P=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/version.json)
           echo "$P"
-          echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE; sys.exit(0 if ok else 1)" \
+          echo "$P" | python3 -c "import json,sys; d=json.load(sys.stdin); ok = d.get('versionName')=='$VERSION' and d.get('sha256')=='$SHA' and d.get('size')==$SIZE and d.get('pageId')=='$PAGE_ID'; sys.exit(0 if ok else 1)" \
             || { echo "FAIL: the live pointer does not name $VERSION / $SHA after this deploy. The release stays a draft."; exit 1; }
           D=$(curl -sSL --max-time 30 https://alhayat-789.pages.dev/AlHayat.apk | sha256sum | cut -d' ' -f1)
           [ "$D" = "$SHA" ] || { echo "FAIL: the site serves an APK hashing to $D and the pointer promises $SHA. The release stays a draft."; exit 1; }
