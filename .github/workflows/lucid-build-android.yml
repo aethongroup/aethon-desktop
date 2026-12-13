@@ -328,8 +328,31 @@ jobs:
             fi
             return 1
           }
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
+          # A PREVIEW PACK HAS NO RELEASE TO READ FROM. It was handed over as the artifact of the run that
+          # packed it, and nothing was published - which is the point of the preview route - so both assets
+          # are already on disk and a release URL for them is a 404 by construction. Run 49074876817 died
+          # here after the freshness check had passed: six re-reads of a URL that could never exist. The
+          # bytes are proved against the same manifest hashes, with the same three outcomes (no hash named,
+          # no bytes read, wrong bytes) and both values printed when they differ; the only difference is
+          # where they are read from.
+          prove_local() { # file want what
+            local out="$1" want="$2" what="$3" got
+            got=$(sha256sum "$out" 2>/dev/null | cut -d' ' -f1)
+            if [ -z "$want" ]; then echo "FAIL: the manifest never named a hash for the $what, so its bytes were never compared with anything. That is an unknown, not a difference."; return 1; fi
+            if [ -z "$got" ]; then echo "FAIL: no bytes were ever read back for the $what, so its hash is unknown. That is an unknown, not a difference."; return 1; fi
+            if [ "$got" != "$want" ]; then echo "FAIL: the $what is not the one the manifest names (read $got, manifest says $want)"; return 1; fi
+            echo "  $what reads back as $want"
+          }
+          if [ -n '${{ inputs.payload_run_id }}' ]; then
+            WP=$(find /tmp/payload-preview -name "$WEB_NAME" | head -1)
+            test -n "$WP" || { echo "FAIL: the artifact of run ${{ inputs.payload_run_id }} carries no $WEB_NAME, so the web payload cannot be proved"; find /tmp/payload-preview -maxdepth 3 | head; exit 1; }
+            cp "$WP" /tmp/web.tar.gz
+            prove_local /tmp/android.tar.gz "$AND_SHA" "android payload" || exit 1
+            prove_local /tmp/web.tar.gz "$WEB_SHA" "web payload" || exit 1
+          else
+            fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
+            fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
+          fi
 
       - name: The version comes from the web tree inside the app, not from a second counter
         # Two numbers for one product is what broke twice today: 1.10.24 was published at versionCode
