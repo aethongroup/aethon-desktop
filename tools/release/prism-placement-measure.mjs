@@ -26,9 +26,11 @@ const argv = process.argv.slice(2);
 const arg = (n, d = '') => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
 const URL_ = arg('url', 'https://prism-axd.pages.dev/');
 const WIDTHS = arg('widths', '390,1440').split(',').map(Number);
+const HEIGHT = Number(arg('height', '0')) || null;
 const LOCALE = arg('locale', 'en');
 const THEME = arg('theme', 'light');
 const OUT = arg('json', '');
+const SCROLL_SHEET = argv.includes('--scroll-sheet');
 const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome';
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const profile = mkdtempSync(join(tmpdir(), 'placement-'));
@@ -80,9 +82,54 @@ const MEASURE = `(() => {
   };
   const overhang = [];
   const scrolled = [];
+  const unreachable = [];
+  const covered = [];
+  /* A control inside a scroll window must be able to come fully into view: there has to be a scroll position
+     where its top is at or below the window's top and its bottom at or above the window's bottom. A row that
+     can never be brought clear of the edge is a control a person cannot press, however good the numbers
+     around it look - at 390x844 ADD SAMPLE CLIP sat at 814..844 in an 844-tall viewport under a bar whose
+     top edge is 788, and a tap aimed at it opened the tab underneath. */
+  const scrollerOf = (el) => {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (/(auto|scroll)/.test(cs.overflowX + cs.overflowY) && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) return n;
+    }
+    return null;
+  };
+  const reachable = (el, sc) => {
+    const w = sc.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    const top = r.top - w.top + sc.scrollTop;          /* offset inside the scroll content */
+    const bottom = r.bottom - w.top + sc.scrollTop;
+    const lowest = Math.min(max, Math.max(0, top));
+    return bottom - lowest <= sc.clientHeight + 0.5 && bottom - lowest > 0;
+  };
   for (const el of btns) {
     const p = el.parentElement; if (!p) continue;
-    if (inScroller(el)) { scrolled.push(label(el)); continue; }
+    const sc = scrollerOf(el);
+    if (sc) {
+      scrolled.push(label(el));
+      if (!reachable(el, sc)) unreachable.push({ button: label(el), window: label(sc), scrollTop: sc.scrollTop, max: sc.scrollHeight - sc.clientHeight, rect: [Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().bottom)] });
+      continue;
+    }
+    /* Nothing may sit on top of a control that a person can see right now. A fixed bar over it turns a tap
+       into the bar's own action: at 390x664 with the sheet scrolled to its last rows, ADD SAMPLE CLIP was
+       visible in the band the mode bar paints over, and a tap aimed at it opened the BROADCAST tab. */
+    const w = sc ? sc.getBoundingClientRect() : null;
+    const r = el.getBoundingClientRect();
+    const visible = r.top >= 0 && r.bottom <= innerHeight && (!w || (r.top >= w.top - 0.5 && r.bottom <= w.bottom + 0.5));
+    if (visible) {
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {
+        const bar = (hit.closest && hit.closest('#modeBar,#topbar')) || (getComputedStyle(hit).position === 'fixed' ? hit : null);
+        if (bar) covered.push({ button: label(el), coveredBy: label(bar), rect: [Math.round(r.top), Math.round(r.bottom)] });
+      }
+    }
+  }
+  for (const el of btns) {
+    const p = el.parentElement; if (!p) continue;
+    if (scrollerOf(el)) continue;   /* scrolled, not overhanging */
     const b = el.getBoundingClientRect(); const box = padBox(p);
     const o = { right: +(b.right - box.right).toFixed(1), left: +(box.left - b.left).toFixed(1), top: +(box.top - b.top).toFixed(1), bottom: +(b.bottom - box.bottom).toFixed(1) };
     const worst = Math.max(o.right, o.left, o.top, o.bottom);
@@ -118,7 +165,21 @@ const MEASURE = `(() => {
     const box = padBox(p);
     insets.push({ parent: label(p), count: kids.length, first: +(kids[0].getBoundingClientRect().left - box.left).toFixed(1), last: +(box.right - kids[kids.length - 1].getBoundingClientRect().right).toFixed(1), tag: p.tagName.toLowerCase() + (p.id ? '#' + p.id : '') });
   }
-  return { scrolledCount: scrolled.length, buttons: btns.length, dir: document.documentElement.dir || getComputedStyle(document.body).direction, lang: document.documentElement.lang, overhangCount: overhang.length, overhang, rows, insets, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth };
+  /* The column that holds the content must end at or above a fixed bottom bar, whatever the viewport height.
+     When it does not, the last rows of a panel come to rest in the band the bar paints over: at 390x664 the
+     sheet's window ran to 674 in a 664 viewport whose bar starts at 608, so its final row was under the bar
+     and a tap aimed at ADD SAMPLE CLIP opened the BROADCAST tab. */
+  const bar = document.querySelector('#modeBar');
+  let columnOverBar = null;
+  if (bar) {
+    const bs = getComputedStyle(bar), br = bar.getBoundingClientRect();
+    if (bs.position === 'fixed' && br.top > innerHeight / 2) {
+      const col = document.getElementById('app') || document.body;
+      const cr = col.getBoundingClientRect();
+      columnOverBar = { column: label(col), columnBottom: Math.round(cr.bottom), barTop: Math.round(br.top), over: Math.round(cr.bottom - br.top) };
+    }
+  }
+  return { columnOverBar, unreachable, covered, scrolledCount: scrolled.length, buttons: btns.length, dir: document.documentElement.dir || getComputedStyle(document.body).direction, lang: document.documentElement.lang, overhangCount: overhang.length, overhang, rows, insets, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth };
 })()`;
 
 const url = await wsUrl();
@@ -130,9 +191,13 @@ await send('Page.enable');
 await send('Runtime.enable');
 const results = [];
 for (const width of WIDTHS) {
-  await send('Emulation.setDeviceMetricsOverride', { width, height: width < 600 ? 844 : 900, deviceScaleFactor: 1, mobile: width < 600 });
+  await send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT || (width < 600 ? 844 : 900), deviceScaleFactor: 1, mobile: width < 600 });
   await send('Page.navigate', { url: URL_ + (URL_.includes('?') ? '&' : '?') + 'lang=' + LOCALE + '&theme=' + THEME });
   await sleep(3500);
+  if (SCROLL_SHEET) {
+    await send('Runtime.evaluate', { expression: `(()=>{const tb=document.getElementById('tabBody');if(tb)tb.scrollTop=tb.scrollHeight;return tb?tb.scrollTop:null})()`, returnByValue: true });
+    await sleep(350);
+  }
   const r = await send('Runtime.evaluate', { expression: MEASURE, returnByValue: true });
   const v = r && r.result && r.result.value;
   if (!v) { console.log('COULD-NOT-MEASURE: the page did not evaluate at ' + width + ' (' + JSON.stringify(r && r.result) + ')'); ws.close(); chrome.kill(); process.exit(3); }
@@ -145,6 +210,10 @@ ws.close(); chrome.kill();
 for (const r of results) {
   console.log(`== ${r.width}px, ${r.locale}, ${r.theme} - ${r.buttons} buttons, dir=${r.dir}, scrollWidth ${r.scrollW} vs client ${r.clientW}`);
   console.log(`   overhang: ${r.overhangCount} (and ${r.scrolledCount} button(s) inside a scroll container, not counted)`);
+  console.log(`   unreachable inside its own scroll window: ${r.unreachable.length}; covered by a fixed bar: ${r.covered.length}`);
+  if (r.columnOverBar) console.log(`   column vs bottom bar: ${r.columnOverBar.column} ends at ${r.columnOverBar.columnBottom}, bar top ${r.columnOverBar.barTop}, over by ${r.columnOverBar.over}${r.columnOverBar.over > 0 ? '  <-- FAIL' : ''}`);
+  for (const u of r.unreachable.slice(0, 6)) console.log(`     ${u.button} in ${u.window}: rect ${u.rect.join('..')} at scrollTop ${u.scrollTop} of max ${u.max}`);
+  for (const c of r.covered.slice(0, 6)) console.log(`     ${c.button} at ${c.rect.join('..')} is under ${c.coveredBy}`);
   for (const o of r.overhang.slice(0, 8)) console.log(`     ${o.button} in ${o.parent}: worst ${o.worst}px (L${o.l} R${o.r} T${o.t} B${o.b})`);
   console.log(`   rows with buttons: ${r.rows.length}, height spread > 0.5: ${r.rows.filter((x) => x.heightSpread > 0.5).length}, more than one gap value: ${r.rows.filter((x) => x.distinctGaps > 1).length}`);
   for (const row of r.rows.filter((x) => x.heightSpread > 0.5 || x.distinctGaps > 1).slice(0, 6)) console.log(`     ${row.parent}: heights ${row.heights.join(',')} gaps ${row.gaps.join(',')}`);

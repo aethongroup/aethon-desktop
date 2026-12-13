@@ -8284,6 +8284,15 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
      is not a control. */
   #app>#panel,#panel{max-height:20dvh}
   #tabBody{padding-bottom:12px}
+  /* The sheet's scroll window ended at the viewport's bottom, where the fixed mode bar paints over it.
+     Measured at 390x844 with the sheet at rest: ADD SAMPLE CLIP sat at y 814..844 in an 844-tall viewport,
+     26px of it under a bar whose top edge is 788, and elementFromPoint at the middle of that button
+     returned the BROADCAST tab - a tap aimed at the button opened the tab underneath it. The app column
+     now ends at the bar's top edge instead of the viewport's, and the sheet's own scroll content reserves
+     the bar's height so its last row can be scrolled clear of the edge rather than coming to rest on it.
+     Nothing here changes a control's look: same heights, same labels, same colours. */
+  #app{height:calc(100dvh - 56px - var(--sab))!important;min-height:0!important;padding-bottom:0!important}
+  #tabBody{padding-bottom:calc(12px + 56px + var(--sab))!important}
   /* "the buttons look nicer than this and are not stuck to anything else" - his words, 2026-12-12, the
      half of that pass the sizes did not cover. Nothing about a control changes here: same height, same
      label size, same colours, same cut corner. This is the space around and between them, measured at 390
