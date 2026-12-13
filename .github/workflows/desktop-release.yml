@@ -433,6 +433,27 @@ jobs:
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
           KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" \
             bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
+      - name: The package started the engine its caller named
+        # Guarded on the input, not on the log: EON names no engine and its package is supposed to say exactly
+        # "engine: none configured", so the check below would red the one product it should leave alone. The
+        # guard reads inputs.engine, the same input the assembler reads, rather than a second list.
+        #
+        # Why it exists: three engine inputs were dropped twice over - a shell that never read CONFIG.engine and
+        # an assembler that never wrote it - so a caller passing engine: got nothing, silently, with every other
+        # check green. A missing log is not a pass and the absence of a listening line is a failure rather than
+        # a skip: both mean the product shipped without the engine it names.
+        if: inputs.engine != ''
+        shell: bash
+        run: |
+          set -e
+          log="$GITHUB_WORKSPACE/ev/deb/app.log"
+          test -s "$log" || { echo "FAIL: no startup log at $log, so nothing about the engine was observed"; exit 1; }
+          if grep -q 'engine: none configured' "$log"; then
+            echo "FAIL: this product names an engine, and the package that was built says none was configured"; exit 1
+          fi
+          grep -q 'engine: listening on' "$log" || {
+            echo "FAIL: the package names an engine and its own log never says it started one"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
