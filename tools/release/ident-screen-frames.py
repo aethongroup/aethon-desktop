@@ -512,7 +512,11 @@ def main():
                  "Data", "Settings"]:
         nav(arabic.get(name, name), at_rest_ar)
         capture(at_rest_ar, name)
-    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en", anchor=lang_anchor,
+    # The return trip finds the control by what it is: the language selector, which in an Arabic page
+    # reads العربية - the language's own name for itself. The remembered point cannot be used here,
+    # because the page mirrors in Arabic and the control moves to the other side of the screen; run
+    # 49145176127 tapped that old point on a Settings screen that was reading العربية all along.
+    set_language("العربية", ["English", "الإنجليزية"], at_rest_ar, "en",
                  settings_label=arabic.get("Settings", "Settings"))
 
     # 2. Drive it. A second workflow is saved and left unrun so the list is not one row, then the
