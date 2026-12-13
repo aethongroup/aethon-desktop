@@ -337,5 +337,8 @@ window.LUCIDTR["ar-SA"] = {
   "Preparing…": "جارٍ التحضير…",
   "Audio saved ✓": "تم حفظ الصوت ✓",
   "Save audio": "حفظ الصوت",
- "The preview did not open. Try again.": "لم تُفتح المعاينة. حاول مرة أخرى."
+ "The preview did not open. Try again.": "لم تُفتح المعاينة. حاول مرة أخرى.",
+ "More": "المزيد",
+ "Attach a file": "أرفق ملفًا",
+ "Notebook": "المفكرة",
 };

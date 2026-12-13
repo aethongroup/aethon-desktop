@@ -333,5 +333,8 @@ window.LUCIDTR["ar-EG"] = {
   "Preparing…": "بجهّز…",
   "Audio saved ✓": "اتحمّل الصوت ✓",
   "Save audio": "تنزيل الصوت",
- "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني."
+ "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
+ "More": "المزيد",
+ "Attach a file": "أرفق ملفًا",
+ "Notebook": "المفكرة",
 };

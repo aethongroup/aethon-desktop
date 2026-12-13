@@ -333,5 +333,8 @@ window.LUCIDTR["ar"] = {
   "Audio saved ✓": "تم حفظ الصوت ✓",
   "Save audio": "حفظ الصوت",
  "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني.",
- "Could not check for updates.": "تعذّر التحقق من التحديثات."
+ "Could not check for updates.": "تعذّر التحقق من التحديثات.",
+ "More": "المزيد",
+ "Attach a file": "أرفق ملفًا",
+ "Notebook": "المفكرة",
 };

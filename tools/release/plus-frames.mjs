@@ -14,7 +14,15 @@ const send = (method, params = {}) => { const i = ++id; ws.send(JSON.stringify({
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result && r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result && r.result.result ? r.result.result.value : undefined; };
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-const shoot = async (n) => { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${OUT}/${n}.png`, Buffer.from(s.result.data, 'base64')); console.log('wrote', `${OUT}/${n}.png`); };
+/* The update prompt is the app's own card and must never be in a still: it tells a person the app they are
+   looking at is out of date. It is re-checked before every capture because it appears asynchronously, and the
+   service worker is unregistered so it cannot come back mid-capture. */
+const clean = async () => {
+  await ev("(() => { try { navigator.serviceWorker && navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); } catch (e) {} return true; })()");
+  await ev("(() => { let n = 0; [...document.querySelectorAll('button')].forEach(b => { if (/^(Refresh|Update)$/.test((b.textContent || '').trim())) { const card = b.closest('[id],section,div'); if (card) { card.style.display = 'none'; n++; } } }); return n; })()");
+  await sleep(250);
+};
+const shoot = async (n) => { await clean(); const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${OUT}/${n}.png`, Buffer.from(s.result.data, 'base64')); console.log('wrote', `${OUT}/${n}.png`); };
 for (const theme of ['dark', 'light']) {
   await send('Page.navigate', { url: APP + '?lang=en' });
   for (let i = 0; i < 60; i++) { if (await ev("!!document.getElementById('plusBtn')")) break; await sleep(200); }
