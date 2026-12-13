@@ -403,6 +403,24 @@ jobs:
       - name: No listing is read for a fixed number of pages
         run: python3 tools/ci/gate-vs-base.py pagination/lint-pagination.py python3 tools/ci/lint-pagination.py
 
+  id-def-record:
+    # A product's id definition and the record of it must move together. ident moved in products.json and the
+    # baseline never learned it, and five hours later LUCID's cut was refused for it with a message about a
+    # new store, because the ratchet that said so runs at release time and cannot tell the two apart. This
+    # runs on every push, so the lane that changes a definition is the one that hears about it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The check still catches a planted case
+        if: always()
+        run: python3 tools/ci/lint-id-def-record.py --self-test
+      - name: No definition moves without its record
+        run: python3 tools/ci/gate-vs-base.py id-def-record/lint-id-def-record.py python3 tools/ci/lint-id-def-record.py
+
   web-release-selftest:
     # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
     # pair - the 9 December fault, where lucid-web-vfb7d905 and lucid-web-vfb7d905-s72227a6 recorded
