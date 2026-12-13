@@ -67,19 +67,51 @@ export function sha256(buf) { return createHash('sha256').update(buf).digest('he
 
 /* The verification, as a pure function so the selftest can drive it with fixture responses and prove
    it can fail. `resolved` is the parsed /version/<product>/web body, `located` is the Location header
-   of /latest/<product>/web, and `file` is {size, sha256} of what actually came down. */
-export function judge({ product, build, tag, resolved, located, file, wantSize, wantSha }) {
-  const bad = (why) => ({ ok: false, why });
-  if (!resolved || typeof resolved !== 'object') return bad('the worker gave no version body for ' + product + '/web');
-  if (resolved.error) return bad(`the worker answers "${resolved.error}" for ${product}/web (tag it named: ${resolved.tag || 'none'})`);
-  if (resolved.tag !== tag) return bad(`/version/${product}/web names ${resolved.tag || 'nothing'}, not ${tag}`);
-  if (!resolved.file) return bad(`/version/${product}/web names no file for ${tag}`);
-  if (!located) return bad(`/latest/${product}/web did not redirect, so the route a person taps is dead`);
-  if (!String(located).includes('/' + tag + '/')) return bad(`/latest/${product}/web redirects into another tag: ${located}`);
-  if (!file) return bad('the file did not come down from the route');
-  if (Number(file.size) !== Number(wantSize)) return bad(`the file came down as ${file.size} bytes, not ${wantSize}`);
-  if (file.sha256 !== wantSha) return bad(`the file came down with sha256 ${file.sha256}, not ${wantSha}`);
-  return { ok: true, why: `${tag} resolves through /version and /latest, and the file comes down with the right size and sha256` };
+   of /latest/<product>/web, `file` is {size, sha256} of what actually came down, and `documentTag` /
+   `documentGenerated` are the product's web row and the document's own timestamp.
+
+   It grades nothing on one reading. /version answers from the release lookup and /latest from the static
+   download document, so a document that has not been rebuilt yet makes a correct publish look like a wrong
+   redirect - measured on EON 2026-12-13, /version naming eon-web-ve2a6eb7-s2acb5bf while /latest still sent
+   to eon-web-v4e5c40b-s2acb5bf from a document generated fifteen minutes before the publish. Three answers,
+   never two:
+     pass    both readings name this tag and the bytes are right
+     fail    both readings name the same older tag (the release really is not published), or the bytes are wrong
+     measure the two readings disagree, one is missing, or the document is behind - exit 3, not a verdict */
+export function judge({ product, build, tag, resolved, located, file, wantSize, wantSha, documentTag = null, documentGenerated = null }) {
+  const pass = (why) => ({ ok: true, code: 0, why });
+  const fail = (why) => ({ ok: false, code: 1, why });
+  const measure = (why) => ({ ok: false, code: 3, why });
+  const docNote = documentTag
+    ? ` the document names ${documentTag}${documentGenerated ? ` (generated ${documentGenerated})` : ''};`
+    : ' the document was not read;';
+  const tagIn = (url) => {
+    const m = String(url || '').match(/\/([a-z0-9][a-z0-9-]*-web-v[^/]+)\//);
+    return m ? m[1] : null;
+  };
+  if (!resolved || typeof resolved !== 'object') return measure(`the worker gave no version body for ${product}/web, so there is no reading to grade`);
+  if (resolved.error) {
+    /* "nothing is published" is a verdict; "could not ask" is not. The worker already draws that line
+       for its own /latest answers, and grading a rate limit as a missing release is how a red teaches
+       people to ignore reds. */
+    const transient = /lookup_failed|rate|timeout|unavailable/i.test(String(resolved.error));
+    if (transient) return measure(`the worker could not look this up ("${resolved.error}"), so this is not a verdict;${docNote}`);
+    return fail(`the worker answers "${resolved.error}" for ${product}/web (tag it named: ${resolved.tag || 'none'});${docNote}`);
+  }
+  const latestTag = tagIn(located);
+  if (resolved.tag !== tag) {
+    /* Both readings on the same older tag is the one shape that is a verdict: the publish did not land. */
+    if (latestTag && latestTag === resolved.tag) return fail(`the release is not published: /version and /latest both name ${resolved.tag}, not ${tag};${docNote}`);
+    return measure(`the readings disagree - /version names ${resolved.tag || 'nothing'}, /latest sends to ${latestTag || 'nothing'} - so neither is a verdict;${docNote}`);
+  }
+  if (!located) return measure(`/version names ${tag} and /latest did not redirect, so there is no second reading to agree with it;${docNote}`);
+  if (latestTag !== tag) return measure(`/version names ${tag} and /latest sends to ${latestTag || 'a path that is not a tag'}, so one reading has moved and the other has not;${docNote}`);
+  if (documentTag && documentTag !== tag) return measure(`both live readings name ${tag} but the document still names ${documentTag}${documentGenerated ? ` (generated ${documentGenerated})` : ''}, so the document has not caught up;`);
+  if (!resolved.file) return fail(`/version/${product}/web names ${tag} but no file for it`);
+  if (!file) return measure(`both readings name ${tag} but the file did not come down, so its bytes were not read`);
+  if (Number(file.size) !== Number(wantSize)) return fail(`the file came down as ${file.size} bytes, not ${wantSize}`);
+  if (file.sha256 !== wantSha) return fail(`the file came down with sha256 ${file.sha256}, not ${wantSha}`);
+  return pass(`${tag} resolves through /version and /latest, and the file comes down with the right size and sha256`);
 }
 
 async function gh(path, { token, method = 'GET', body, accept = 'application/vnd.github+json', raw = false } = {}) {
@@ -440,9 +472,25 @@ async function verifyRoutes({ product, tag, worker, wantSize, wantSha }) {
       file = { size: buf.length, sha256: sha256(buf) };
     }
   }
-  const verdict = judge({ product, build: tag, tag, resolved: version, located, file, wantSize, wantSha });
-  console.log('[web-release] ' + (verdict.ok ? 'PASS' : 'FAIL') + ': ' + verdict.why);
-  if (!verdict.ok) process.exit(1);
+  /* The third reading. /latest answers from this document, so without it a stale row and a wrong redirect
+     are the same sentence - and on 2026-12-13 that sentence sent a reader to EON's release tags when the
+     answer was a feed fifteen minutes behind. Unreadable is not a failure of the release: the judge says
+     the document was not read and grades nothing on it. */
+  let documentTag = null;
+  let documentGenerated = null;
+  try {
+    const docRes = await fetch(`${process.env.DL_DOC_ORIGIN || 'https://datum-dl.pages.dev'}/versions.json?cb=${cb}`, { headers: { 'cache-control': 'no-cache' } });
+    if (docRes.ok) {
+      const doc = await docRes.json();
+      documentGenerated = doc.generated || null;
+      const row = doc && doc.products && doc.products[product] && doc.products[product].platforms ? doc.products[product].platforms.web : null;
+      documentTag = row ? row.tag || null : null;
+    }
+  } catch (e) { /* unreadable: named in the verdict, never assumed */ }
+  const verdict = judge({ product, build: tag, tag, resolved: version, located, file, wantSize, wantSha, documentTag, documentGenerated });
+  console.log(`[web-release] readings: /version ${version && version.tag ? version.tag : 'nothing'}; /latest ${located || 'no redirect'}; document ${documentTag || 'not read'}${documentGenerated ? ' (generated ' + documentGenerated + ')' : ''}`);
+  console.log('[web-release] ' + (verdict.ok ? 'PASS' : verdict.code === 3 ? 'COULD-NOT-MEASURE' : 'FAIL') + ': ' + verdict.why);
+  if (!verdict.ok) process.exit(verdict.code);
 } 
 
 /* The selftest drives judge() with fixtures. A guard that has never been seen to fail is not a guard,
@@ -454,22 +502,31 @@ async function selftest() {
     located: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucid-web-v814/lucid-v814-web.zip',
     file: { size: 100, sha256: 'aa' },
   };
+  const old = { tag: 'lucid-web-v61', file: 'lucid-web-v61.tar.gz' };
+  const oldLocated = 'https://x/gh/o/r/lucid-web-v61/lucid-v61-web.zip';
+  /* Each case is a shape the check has actually met, and the code is what the caller acts on: 0 pass,
+     1 a verdict of failure, 3 could-not-measure. The disagreement cases are the ones this table was
+     missing when a stale document was graded as a wrong redirect. */
   const cases = [
-    ['a publish the router resolves', good, true],
-    ['the router still names the old tag', { ...good, resolved: { tag: 'lucid-web-v61', file: 'lucid-web-v61.tar.gz' } }, false],
-    ['the router has no asset for the platform', { ...good, resolved: { error: 'no_asset', tag: 'lucid-web-v61' } }, false],
-    ['latest redirects into another tag', { ...good, located: 'https://x/gh/o/r/lucid-web-v61/lucid-v61-web.zip' }, false],
-    ['latest does not redirect at all', { ...good, located: null }, false],
-    ['the file never came down', { ...good, file: null }, false],
-    ['the file is the right name but the wrong bytes', { ...good, file: { size: 100, sha256: 'bb' } }, false],
-    ['the file is the wrong size', { ...good, file: { size: 99, sha256: 'aa' } }, false],
+    ['a publish the router resolves', good, 0],
+    ['both readings name the old tag, so the release is not published', { ...good, resolved: old, located: oldLocated }, 1],
+    ['the router has no asset for the platform', { ...good, resolved: { error: 'no_asset', tag: 'lucid-web-v61' } }, 1],
+    ['the readings disagree: /version has moved, /latest has not', { ...good, located: oldLocated }, 3],
+    ['the document has not regenerated yet', { ...good, located: oldLocated, documentTag: 'lucid-web-v61', documentGenerated: '2026-12-13T08:50:58Z' }, 3],
+    ['both live readings agree but the document is behind', { ...good, documentTag: 'lucid-web-v61', documentGenerated: '2026-12-13T08:50:58Z' }, 3],
+    ['a lookup that failed is not a verdict', { ...good, resolved: { error: 'lookup_failed' } }, 3],
+    ['latest does not redirect at all', { ...good, located: null }, 3],
+    ['the file never came down', { ...good, file: null }, 3],
+    ['the file is the right name but the wrong bytes', { ...good, file: { size: 100, sha256: 'bb' } }, 1],
+    ['the file is the wrong size', { ...good, file: { size: 99, sha256: 'aa' } }, 1],
   ];
   let failed = 0;
-  for (const [name, fixture, expectOk] of cases) {
+  for (const [name, fixture, expectCode] of cases) {
     const got = judge({ ...base, ...fixture });
-    const ok = got.ok === expectOk;
+    const ok = got.code === expectCode;
     if (!ok) failed++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${got.ok ? 'pass' : 'fail'} (${got.why})`);
+    const word = got.code === 0 ? 'pass' : got.code === 3 ? 'could-not-measure' : 'fail';
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${word} (${got.why})`);
   }
   const A = 'lucid-v814-web.zip';
   const asset = (id, sha) => [A, { id, digest: sha ? 'sha256:' + sha : undefined }];
