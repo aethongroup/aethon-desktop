@@ -43,3 +43,26 @@ Comparing the route's isolated rendering of a term with what a pack uses inside 
 on 2026-12-13 and refused the same day: run against pt-BR it flagged 12 of 14 correct values, because
 the isolated rendering was itself the defect. Any check whose reference comes from this route's
 term behaviour measures the route, not the pack.
+
+## No pack is filled in a language where nothing can check the result
+
+Policy set by main on 2026-12-13, after the prover proved "Removido; gatos mantidos" for
+"Removed; chats kept". The prover compares content words and polarity, and a substitution the
+model makes consistently survives both, so the prover is a formality and not a check. What
+stands behind a written cell is a person reading it, or a dictionary and an animal-word scan
+over the language - and where neither exists, the cell is not written.
+
+The measurements behind that, from the first drift batch on 2026-12-13:
+
+| | cells attempted | proved | kept after reading |
+| --- | --- | --- | --- |
+| six packs, batch one | 132 | 29 (22%) | 24 (18%) |
+
+Of the 132, 54 were short labels the prover refuses to judge and 14 were refused by the route,
+so of the 64 cells it could actually judge, 29 proved - about 45%. Ten of those 29 were then
+thrown away on reading, which is the definition of done this lane uses: a cell is done when a
+person read it.
+
+A second batch of six ran immediately afterwards and proved nothing: the route refused about
+half of every pack's cells with model_error. That is the route's budget, not the languages, and
+it is recorded here so the next session does not read a zero as a measurement of those locales.
