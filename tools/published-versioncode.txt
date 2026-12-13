@@ -22,15 +22,32 @@
 # PRISM release so far is 1.0.x, where the two formulas agree (1.0.62 is 10062 either way), so nothing in
 # its published codes has ever said which one it uses. Left unrecorded it would have been read as the
 # default, and the first 1.1.x build would have been checked against 10100 while shipping 11000.
-app.sentrix 33
+# 20233 is the versionCode read out of the published ident-android-v2.2.33 APK. This line read 33,
+# which is below every IDENT code ever published, so the guard could not fail for this package.
+app.sentrix 20233
+# Unverified 2026-12-13: Al-Mahdi's APKs are built and published from the aethongroup/almahdy repo,
+# which cannot run a job while the account's Actions billing is blocked, so there is no published APK
+# here to read this number out of. Left as it was rather than guessed at.
 com.aethon.almahdy 10018
 com.aethon.eon 11221
-com.aethon.lucid 19095 minor1000
-com.aethon.nur 10002
-com.aethon.omniverse 51618
+# 20030 is the versionCode read out of the published lucid-android-v1.10.30 APK. This line read
+# 19095, so a build stamped 19096 would have passed this guard and been refused by every phone
+# already on 1.10.30 - the exact failure this file exists to prevent.
+com.aethon.lucid 20030 minor1000
+# 10008 is the versionCode read out of the published nur-android-v1.0.8 APK. The line read 10002.
+com.aethon.nur 10008
+# 51624 is the versionCode read out of the published cortex-android-v5.16.24 APK. The line read 51618.
+com.aethon.omniverse 51624
+# Legacy: no release in this repository has ever carried com.aethon.omniverse.full, so 54 is not a
+# floor read from a package - it is the only number this file has a record of. It is left in place
+# rather than removed, and it should not be treated as evidence that the package shipped.
 com.aethon.omniverse.full 54
+# Verified 2026-12-13 against the published orion-android-v0.5.1 APK: versionCode 501, so this line is
+# exact. The newer orion-android-v0.5.2 is a DRAFT - a draft is on nobody's phone, so it must not
+# raise this floor.
 com.aethon.orion 501
-dev.aethongroup.forge 12
+# 10039 is the versionCode read out of the published forge-android-v1.0.39 APK. The line read 12.
+dev.aethongroup.forge 10039
 # 10124 is the versionCode read out of the published prism-android-v1.0.124 APK
 # (versionName 1.0.124, versionCode 10124), not a number chosen here. Until 2026-12-13 this
 # line read 1106, which is below every PRISM code ever published, so the guard could not
