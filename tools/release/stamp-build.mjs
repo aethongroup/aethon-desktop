@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 /* Stamp the served page with the build it belongs to.
  *
+ * NAME COLLISION, and it cost a wrong instruction on 2026-12-13: there is a second stamp-build.mjs in this
+ * repository - ferry/tools/stamp-build.mjs, on the ferry branch - which stamps FERRY's own id from FERRY's own
+ * tree and carries --print and --verify. This file is the shared tool for products whose page is served from a
+ * web directory, and it has --src, --out and --product and no --verify. A note that says "run stamp-build
+ * --verify" is therefore ambiguous, and the wrong reading is a usage refusal at best. If you are looking for a
+ * mode this file does not list in its usage line below, you are probably in the wrong file.
+ *
+ *
  * The point of <meta name="build"> is that anyone can ask a browser which build it is holding and get an
  * answer that came from the build, not from a release note. That only works if the value is written when
  * the build is made. A number typed into index.html drifts the first time someone bumps the service worker
