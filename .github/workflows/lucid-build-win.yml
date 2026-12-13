@@ -257,6 +257,13 @@ jobs:
           ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' || true)
           grep -qx "$NAME" <<< "$ASSETS" || { echo "FAIL: $NAME is not among the release's assets after the upload"; exit 1; }
           echo "$NAME is on $TAG"
+          # THE UPLOAD CLOBBERS, SO THE BODY IS REWRITTEN AND READ BACK WHOLE - the same rule as the APK publish,
+          # and the same helper: this run owns two lines (where the bytes came from, and what it measured about
+          # them), everything else in the body stays, and a duplicate, a missing line or a lost line is red.
+          SHA_INST=$(grep -o 'sha256 [0-9a-f]\{64\}' "$OUT" | head -1 | cut -d' ' -f2 || true)
+          bash tools/release/rewrite-body.sh --repo "$REPO" --tag "$TAG" --require "$GITHUB_SHA" \
+            --line "provenance: LUCID for Windows $VERSION, built at commit $GITHUB_SHA on a GitHub runner; installer sha256 ${SHA_INST:-not read from the probe log}" \
+            --line "installed: this publish installed the installer twenty times on a Windows runner and attached the probe log as $NAME"
 
       - uses: actions/upload-artifact@v4
         if: always()

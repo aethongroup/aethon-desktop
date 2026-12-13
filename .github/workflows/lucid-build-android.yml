@@ -969,16 +969,19 @@ jobs:
             echo "::warning::the APK carries no packaged build id or version (build='$PKG' version='$PKGV'), so the record could not say what it ships. The artifact is the record."
             exit 0
           fi
-          cat > /tmp/note.md <<NOTE
-          LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG - that is the build the site serves, and the number to compare if the app's version and the site's ever differ.
+          # THE UPLOAD CLOBBERS, SO THE BODY IS REWRITTEN AND READ BACK WHOLE. The asset above went up with
+          # --clobber: a re-publish replaces the bytes and leaves whatever the body said about the old ones.
+          # Two lines are this run's to own - where the bytes came from, and what this run measured about them -
+          # and everything else in the body (the sign-in paragraph the control gate writes, for one) must
+          # survive. rewrite-body.sh strips only the lines with these two prefixes, appends this run's, then
+          # reads the whole body back and refuses if a line is duplicated, missing, or if anything the body had
+          # before is gone. This used to write a fresh note over the entire body, which silently deleted the
+          # gate's sentence the next time an APK was re-published.
+          bash tools/release/rewrite-body.sh --repo ${{ github.repository }} --tag "$TAG" --require "$GITHUB_SHA" \
+            --line "provenance: LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner; packages web build $PKG" \
+            --line "verified: this run read version $PKGV and web build $PKG back out of the APK's own assets/public/version.json, signed it with LUCID's release key, and attached it with sha256 $SHA"
+          echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA, and the body was read back whole"
 
-          APK sha256 $SHA, read from the file this run attached.
-          NOTE
-          if gh release edit "$TAG" --repo ${{ github.repository }} --notes-file /tmp/note.md >/dev/null; then
-            echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA"
-          else
-            echo "::warning::the release $TAG exists but its note could not be written; the APK is unchanged and the artifact is the record"
-          fi
 
       - name: Verify the published APK bytes
         id: published
