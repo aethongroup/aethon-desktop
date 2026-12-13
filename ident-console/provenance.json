@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "7400540ab09f80b099747b0f73edf2c3132e259b39055374843589f3c2ea55b9",
-  "bytes": 1426021,
-  "fetched_at": "2026-12-13T01:54:40Z",
-  "fetched_by": "read from the Cloudflare API by the deploy gate of run 49053450103, which refused on the difference; the script changed when the cleaned aurora worker was deployed at 03:06Z",
+  "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
+  "bytes": 1406344,
+  "fetched_at": "2026-12-13T01:55:14Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 49053568503; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -160,6 +160,12 @@
    "bytes": 1426021,
    "sha256": "7400540ab09f80b099747b0f73edf2c3132e259b39055374843589f3c2ea55b9",
    "note": "the deployed script after the 03:06 aurora cleanup. The page digest did not move; only the bundle did, because the cleanup was deployed as a file rather than through the lane."
+  },
+  {
+   "at": "2026-12-13T01:55:14Z",
+   "bytes": 1406344,
+   "sha256": "2859b77e022ad206ec3146ae7bc62d9bb859489c1683bed018a3b2521ae12583",
+   "note": "recorded at upload time by deploy run 49053568503"
   }
  ],
  "page": {
