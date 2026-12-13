@@ -97,7 +97,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xfwm4 wmctrl x11-utils
-          BIN=$(find redline/dist/linux-unpacked -maxdepth 1 -type f -executable -name 'redline*' | head -1)
+          # Absolute: the audit runs from inside redline/, so a path relative to the workspace root would point at
+          # redline/redline/... and the audit would refuse it as not executable (run 49137312990).
+          BIN=$(find "$GITHUB_WORKSPACE/redline/dist/linux-unpacked" -maxdepth 1 -type f -executable -name 'redline*' | head -1)
           if [ -z "$BIN" ]; then echo "::error::the packaged Linux build has no executable to measure"; exit 1; fi
           cd redline && REDLINE_DOTS_SHOT_DIR="$RUNNER_TEMP/dots" bash tools/release/dots-audit.sh "$BIN"
       - name: Hand the Linux packages to the release job
