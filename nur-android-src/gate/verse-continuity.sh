@@ -114,14 +114,19 @@ TOGGLE=$(probe "(function(){
   var b=document.querySelector('button.play-btn');
   if(!b) return JSON.stringify({ok:false, why:'no button.play-btn on this page'});
   var act=function(){ var e=[].slice.call(document.querySelectorAll('audio')).filter(function(x){return !x.paused;})[0] || document.querySelector('audio'); return e; };
-  var first=act(); var before=first?first.paused:null;
+  /* The label in each of the three states, because the words are the app's and not this gate's: the
+     dictionary maps play to one string and pause to another, in two languages, and a gate that looks for
+     the English word 'pause' reports a correct player as dead in Arabic. What is checked is that the label
+     differs between playing and stopped and comes back, which is the button following the player. */
+  var first=act(); var before=first?first.paused:null; var l0=b.getAttribute('aria-label')||'';
   b.click();
   return new Promise(function(res){ setTimeout(function(){
-    var a1=act(); var after1=a1?a1.paused:null;
+    var a1=act(); var after1=a1?a1.paused:null; var l1=b.getAttribute('aria-label')||'';
     b.click();
     setTimeout(function(){
-      var a2=act(); res(JSON.stringify({ok:true, before:before, after1:after1, after2:a2?a2.paused:null,
-        label:b.getAttribute('aria-label')||'', ct:a2?+a2.currentTime.toFixed(2):null}));
+      var a2=act(); var l2=b.getAttribute('aria-label')||'';
+      res(JSON.stringify({ok:true, before:before, after1:after1, after2:a2?a2.paused:null,
+        l0:l0, l1:l1, l2:l2, ct:a2?+a2.currentTime.toFixed(2):null}));
     }, 1500);
   }, 1500); });
 })()") || exit 3
@@ -164,8 +169,7 @@ else:
         bad.append('after a verse boundary the player does not say it is playing (is-playing class %r)' % s0.get('on'))
     if not s0.get('bar') or s0.get('bar') in ('0%', '0px', ''):
         bad.append('after a verse boundary the bar reads %r, so the progress is not following the sound' % s0.get('bar'))
-    if 'pause' not in (s0.get('btn') or ''):
-        bad.append('after a verse boundary the button still says %r, so it offers play while the recitation runs' % s0.get('btn'))
+    # the label itself is judged below, against the player's own two states, because the word is the app's
 verses = d.get('verses') or []
 if len(verses) < 3:
     bad.append('only %d verse(s) played (%s), so playback did not carry on past the second boundary'
@@ -173,12 +177,25 @@ if len(verses) < 3:
 if not tog.get('ok'):
     bad.append('the player control could not be pressed: %s' % tog.get('why'))
 else:
-    if tog.get('before') is not True:
-        bad.append('before the first press the active element was already not paused (paused=%r), so the toggle was not measured on a playing verse' % tog.get('before'))
+    # Before the first press the element that was playing must read paused=False. The first version of this
+    # row asked for True, which is the opposite, and on 13 Dec it failed a player whose toggle was correct
+    # (before=False, after1=True, after2=False): the gate was wrong, not the app.
+    if tog.get('before') is not False:
+        bad.append('before the first press the element that should have been playing read paused=%r, so the toggle was not measured on a playing verse' % tog.get('before'))
     if tog.get('after1') is not True:
         bad.append('one press did not stop playback (paused=%r), so the pause control does not control the verse that is playing' % tog.get('after1'))
     if tog.get('after2') is not False:
         bad.append('the second press did not resume playback (paused=%r), so the control is one-way' % tog.get('after2'))
+    l0, l1, l2 = tog.get('l0'), tog.get('l1'), tog.get('l2')
+    if not (l0 and l1):
+        bad.append('the player button carries no label in one of its states (%r while playing, %r while stopped), so whether it offers pause could not be read' % (l0, l1))
+    else:
+        if l0 == l1:
+            bad.append('the button says %r both while the verse plays and while it is stopped, so it does not offer pause while the recitation runs' % l0)
+        if l2 and l2 != l0:
+            bad.append('the button says %r once playback resumes and %r while it plays, so its label does not follow the player' % (l2, l0))
+        if s0.get('btn') and s0.get('btn') != l0:
+            bad.append('one second into a verse after the boundary the button said %r, and while playing it says %r, so the boundary sample and the control disagree' % (s0.get('btn'), l0))
 if bad:
     print('FAIL: the boundary numbers below are not a verdict, because the player around them is wrong:')
     for b in bad:
@@ -186,6 +203,7 @@ if bad:
     print('gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps else 'none measured'))
     print('verses played: ' + (', '.join(verses) if verses else 'none'))
     print('toggle: ' + json.dumps(tog))
+    print('button labels: playing=%r stopped=%r resumed=%r' % (tog.get('l0'), tog.get('l1'), tog.get('l2')))
     raise SystemExit(1)
 if worst < bar:
     print('PASS: %d verse boundaries on the device, worst %d ms, every one under the %d ms bar'
