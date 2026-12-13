@@ -63,6 +63,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.repository }}
+          # builds-main: this run photographs a branch of the REDLINE tree and produces artifacts only, which
+          # carry their own provenance; the newest tree is the point, so a moving ref costs nothing here.
           ref: ${{ inputs.ref }}
           token: ${{ secrets[inputs.token_secret] }}
           path: redline
