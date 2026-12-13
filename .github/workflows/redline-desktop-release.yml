@@ -50,6 +50,22 @@ jobs:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: redline
+      - name: The commit this platform was built from
+        shell: bash
+        # The ref is a dispatch input and can be a branch, so the run's own SHA is not the tree that was
+        # built. Each leg records the commit it actually built and hands it to the release job, because
+        # one SHA written on a release assembled from three runners would claim something none of them
+        # can support.
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$(git -C redline rev-parse HEAD)" \
+            > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - name: The version this release is, out of the tree
         shell: bash
         run: |
@@ -91,6 +107,18 @@ jobs:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: redline
+      - name: The commit this platform was built from
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$(git -C redline rev-parse HEAD)" \
+            > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: redline/package-lock.json }
       - run: npm ci
@@ -129,6 +157,18 @@ jobs:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.RELEASE_TOKEN }}
           path: redline
+      - name: The commit this platform was built from
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/source-commit"
+          printf '%s %s\n' "${{ github.job }}" "$(git -C redline rev-parse HEAD)" \
+            > "$RUNNER_TEMP/source-commit/${{ github.job }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-commit-${{ github.job }}
+          path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
+          if-no-files-found: error
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: redline/package-lock.json }
       - run: npm ci
@@ -200,6 +240,30 @@ jobs:
           awk 'BEGIN{n=0} /^## /{n++} n==1' redline/CHANGELOG.md > notes.md
           head -5 notes.md
           test -s notes.md
+
+      - name: Collect the commit each platform was built from
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-commit-*
+          path: source-commits
+          merge-multiple: true
+
+      - name: Every platform's commit goes into the notes
+        # A release that names one commit while three runners built it is worse than a release that names
+        # none, so every leg's own resolved commit is written here, and a leg that recorded nothing stops
+        # the release instead of being left out of the list.
+        run: |
+          set -e
+          ls -l source-commits
+          {
+            echo ""
+            echo "Built from ${{ inputs.repository }} at the commit each platform resolved:"
+            for f in source-commits/*.txt; do
+              [ -s "$f" ] || { echo "::error::$f is empty, so one platform's commit is unknown"; exit 1; }
+              echo "- $(cat "$f")"
+            done
+          } >> notes.md
+          cat notes.md
       - name: The downloads repository can be written before anything is published
         if: inputs.publish == 'true'
         run: |
