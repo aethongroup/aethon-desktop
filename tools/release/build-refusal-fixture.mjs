@@ -17,7 +17,12 @@
         the provider path never entered. The worker's fail-closed rule is correct and is not touched
         here - only this throwaway copy steps past it, so the probe reaches the refusal it is about.
 
-   Exit 0: all three applied. Exit 1: a change did not apply (the fixture is not what this probe needs).
+   With --marker <id> it also stamps that id into the CORS headers the worker sends, so a probe can tell
+   "this copy's worker answered" from "something else answered and looked like a refusal". Run 49091992191
+   graded a surface that answered HTML, and a probe cannot know that without a marker only the copy can
+   produce.
+
+   Exit 0: all changes applied. Exit 1: a change did not apply (the fixture is not what this probe needs).
    Exit 3: the file does not look like the worker at all (nothing was measured).
 
    --self-test runs every refusal above against planted input and the clean case that must pass, through
@@ -39,7 +44,7 @@ function looksLikeWorker(src) {
 
 /* The whole mutation, pure: source in, source out, with every problem collected rather than thrown, so the
    self-test can plant one fault at a time and name what it saw. */
-function mutate(src) {
+function mutate(src, marker) {
   const problems = [];
   let n = 0;
   const fake = () => `no-such-model-for-probe-${++n}`;
@@ -56,6 +61,17 @@ function mutate(src) {
   if (!gate.test(out)) problems.push('the daily-limit gate was not found, so it could not be stepped past');
   out = out.replace(gate, GATE_NEUTRAL);
 
+  /* The marker: a header only this copy's worker can send, carrying the run that made it. The probe
+     refuses to grade without it, because "x-lucid-build is null" is the same reading whether the refusal
+     path failed or no worker answered at all. */
+  if (marker) {
+    const before = out;
+    out = out.replace(/const CORS = \{/, `const CORS = { 'x-lucid-probe': '${String(marker).replace(/'/g, '')}',`);
+    if (out === before) problems.push('the CORS headers were not found, so the probe marker could not be stamped');
+    else if (!out.includes("'x-lucid-probe'")) problems.push('the probe marker was not stamped');
+    out = out.replace(/'access-control-expose-headers': '([^']*)'/, "'access-control-expose-headers': '$1, x-lucid-probe'");
+  }
+
   /* A duplicate key would still break every provider, but it warns in the deploy log. Check it here
      rather than discovering it in a run. */
   const keys = [...out.matchAll(/^\s*'([^']*no-such-model-for-probe[^']*)':/gm)].map((m) => m[1]);
@@ -65,7 +81,7 @@ function mutate(src) {
   return { out, problems, replaced: n };
 }
 
-function transform(path) {
+function transform(path, marker) {
   if (!path) {
     console.error('usage: build-refusal-fixture.mjs <path to _worker.js>');
     return 3;
@@ -81,7 +97,7 @@ function transform(path) {
     console.error(`FAIL: ${path} does not look like LUCID's worker (no x-lucid-build / checkLimit) - nothing was measured`);
     return 3;
   }
-  const { out, problems, replaced } = mutate(src);
+  const { out, problems, replaced } = mutate(src, marker);
   if (problems.length) {
     for (const p of problems) console.error(`FAIL: ${p}`);
     return 1;
@@ -90,6 +106,7 @@ function transform(path) {
   console.log(`fixture: ${replaced} model name(s) replaced with numbered names that do not exist`);
   console.log('fixture: API key forced empty');
   console.log('fixture: daily-limit gate stepped past in this copy only (the worker keeps failing closed)');
+  if (marker) console.log(`fixture: probe marker stamped into the worker's headers: ${marker}`);
   return 0;
 }
 
@@ -190,4 +207,6 @@ const argv = process.argv.slice(2);
 if (argv.includes('--self-test')) {
   process.exit(selfTest());
 }
-process.exit(transform(argv[0]));
+const markerAt = argv.indexOf('--marker');
+const marker = markerAt > -1 ? String(argv[markerAt + 1] || '') : (process.env.PROBE_MARKER || '');
+process.exit(transform(argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--marker'), marker));

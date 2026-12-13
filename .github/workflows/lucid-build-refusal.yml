@@ -38,7 +38,7 @@ jobs:
           # Every model name the worker can call, replaced by one that does not exist. The list is derived
           # by the shape of the names rather than by naming each one: a model added later is broken here
           # too, which is the point - this probe is about the path after the last provider fails.
-          node tools/release/build-refusal-fixture.mjs /tmp/refusal/_worker.js
+          node tools/release/build-refusal-fixture.mjs /tmp/refusal/_worker.js --marker "$GITHUB_RUN_ID"
           # The daily-limit gate answers 503 BEFORE the provider path is reached, and it fails closed when
           # the counter cannot be read - which a preview alias cannot do. Left in place, this probe measures
           # the limit gate rather than the refusal this workflow exists for: run 49083226355 answered
@@ -67,7 +67,10 @@ jobs:
         shell: bash
         run: |
           set +e
-          node tools/release/build-refusal-probe.mjs --base "$SITE" | tee /tmp/probe.txt
+          # --marker is the surface proof: the copy stamps this run's id into its headers, and a probe that
+          # does not see it says COULD-NOT-RUN instead of calling the refusal missing. Run 49091992191 graded
+          # an HTML page that no worker had answered, and read it as "the refusal did not fire".
+          node tools/release/build-refusal-probe.mjs --base "$SITE" --marker "$GITHUB_RUN_ID" | tee /tmp/probe.txt
           RC=${PIPESTATUS[0]}
           set -e
           echo "--- probe against the broken copy exited $RC"
@@ -75,6 +78,18 @@ jobs:
           # report PASS there, or the PASS above says nothing about the refusal path.
           set +e
           node tools/release/build-refusal-probe.mjs --base https://lucid-aethon.pages.dev > /tmp/control.txt 2>&1
+          # The second control: the same copy under test, asked to prove a marker that is not its own. It must
+          # refuse to grade - exit 3 - or the marker check is decoration and the first control proves nothing.
+          set +e
+          node tools/release/build-refusal-probe.mjs --base "$SITE" --marker "not-this-run" > /tmp/marker-control.txt 2>&1
+          MRC=$?
+          set -e
+          cat /tmp/marker-control.txt
+          if [ "$MRC" != 3 ]; then
+            echo "FAIL: with a marker that cannot match, the probe exited $MRC instead of 3 - it graded a surface it could not prove, so its PASS above means nothing"
+            exit 1
+          fi
+          echo "control: with a marker that cannot match the probe refuses to grade (exit 3), so a pass against the marked copy is that surface answering"
           CRC=$?
           set -e
           cat /tmp/control.txt

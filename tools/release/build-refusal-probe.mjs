@@ -12,18 +12,32 @@
  *
  *   node tools/release/build-refusal-probe.mjs --base https://<preview>.lucid-aethon.pages.dev
  *
+ * And it will not grade a surface it cannot prove it is on. --marker <id> is the value the copy under test
+ * stamps into a response header; when the answer does not carry it, this probe says COULD-NOT-RUN and exits
+ * 3 instead of calling the refusal missing. Run 49091992191 is why: the copy answered HTML for /api/chat,
+ * x-lucid-build was null, and that reads exactly like "the refusal did not fire" - it was "no worker here".
+ *
  * Usage:
- *   node tools/release/build-refusal-probe.mjs --base URL
+ *   node tools/release/build-refusal-probe.mjs --base URL [--marker RUN_ID]
+ *
+ * Exit: 0 every case refused visibly on the marked surface. 1 a case was graded on the marked surface and
+ * did not refuse. 3 the surface could not be proved (no marker, or the request failed) - never a pass.
  */
-const base = (process.argv.find(a => a.startsWith('--base=')) || '').split('=')[1]
-  || (() => { const i = process.argv.indexOf('--base'); return i > 0 ? process.argv[i + 1] : ''; })();
+const argOf = (name) => {
+  const eq = process.argv.find(a => a.startsWith(name + '='));
+  if (eq) return eq.slice(name.length + 1);
+  const i = process.argv.indexOf(name);
+  return i > 0 ? String(process.argv[i + 1] || '') : '';
+};
+const base = argOf('--base');
+const marker = argOf('--marker');
 if (!base) { console.log('usage: node tools/release/build-refusal-probe.mjs --base https://preview.example'); process.exit(2); }
 
 const cases = [
   ['English', 'make me a landing page for a coffee shop', 'The build is busy right now'],
   ['Arabic', 'اعمل لي صفحة هبوط لمقهى', 'البناء مشغول']
 ];
-let bad = 0;
+let bad = 0, unmeasured = 0;
 for (const [name, prompt, expected] of cases) {
   const t0 = Date.now();
   try {
@@ -33,15 +47,36 @@ for (const [name, prompt, expected] of cases) {
     });
     const body = await r.text();
     const flag = r.headers.get('x-lucid-build');
+    const surface = r.headers.get('x-lucid-probe');
+    /* The marker is the difference between "this copy's worker answered and did not refuse" and "something
+     * answered here". Without it, nothing about the refusal path can be concluded. */
+    if (marker && surface !== marker) {
+      const type = r.headers.get('content-type') || 'no content-type';
+      console.log('COULD-NOT-RUN ' + name + ': the answer did not come from the copy under test (x-lucid-probe='
+        + JSON.stringify(surface) + ', expected ' + JSON.stringify(marker) + ', HTTP ' + r.status + ', ' + type
+        + '), so nothing here is a verdict on the refusal path. It said ' + JSON.stringify(body.slice(0, 60)));
+      unmeasured++;
+      continue;
+    }
     let text = '';
     try { text = JSON.parse(body).choices[0].message.content || ''; } catch (e) { text = body; }
     const ok = flag === 'unavailable' && text.includes(expected);
     console.log((ok ? 'ok   ' : 'FAIL ') + name + ': x-lucid-build=' + flag + ', ' + (Date.now() - t0) + 'ms, says ' + JSON.stringify(text.slice(0, 80)));
     if (!ok) bad++;
   } catch (e) {
-    console.log('FAIL ' + name + ': ' + e.message);
-    bad++;
+    console.log('COULD-NOT-RUN ' + name + ': ' + e.message);
+    unmeasured++;
   }
 }
-if (bad) { console.log('\nFAIL: ' + bad + ' refusal case(s) did not refuse visibly'); process.exit(1); }
+if (unmeasured && !bad) {
+  console.log('\nCOULD-NOT-RUN: ' + unmeasured + ' case(s) could not be proved to be on the surface under test'
+    + (marker ? ' (marker ' + marker + ' absent)' : '') + ', so this run says nothing about the refusal path');
+  process.exit(3);
+}
+if (bad) {
+  console.log('\nFAIL: ' + bad + ' refusal case(s) did not refuse visibly'
+    + (unmeasured ? ', and ' + unmeasured + ' could not be measured' : ''));
+  process.exit(1);
+}
+if (unmeasured) { console.log('\nCOULD-NOT-RUN: ' + unmeasured + ' case(s) could not be measured'); process.exit(3); }
 console.log('\nPASS: with no provider able to build, the user is told the build is busy, in both languages');

@@ -714,8 +714,19 @@ jobs:
             # refuse loudly and name the layer that is behind, which is a red somebody can read.
             ok=0
             for i in $(seq 1 12); do
-              if node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1; then ok=1; break; fi
-              echo "read $i of 12: the router has not caught up yet, waiting 15 s"
+              # Three outcomes, not two. Exit 3 means the reader could not measure - the document was behind,
+              # or the request could not be made - and retrying that twelve times then calling it a red sends
+              # somebody chasing a deploy that was fine. It stops here and says COULD NOT MEASURE. Exit 0 is
+              # caught up; anything else is "not yet", which is the only case worth waiting on.
+              _rc=0
+              node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only > /tmp/router-catchup.txt 2>&1 || _rc=$?
+              case "$_rc" in
+                0) ok=1; break ;;
+                3) echo "COULD NOT MEASURE: the router could not be read, so whether it resolves $PUBLISHED_TAG is unknown and this is not a verdict on the deploy."
+                   tail -3 /tmp/router-catchup.txt || true
+                   exit 3 ;;
+                *) echo "read $i of 12: the router has not caught up yet (exit $_rc), waiting 15 s" ;;
+              esac
               sleep 15
             done
             if [ "$ok" = 1 ]; then
