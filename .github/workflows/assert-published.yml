@@ -1,0 +1,66 @@
+name: A published release is servable
+
+# A tag existing is not a release being published. Two shapes of "the artifact is there but nobody can get
+# it" shipped in one night: a stale draft that a route pointed at (REDLINE), and a draft left behind by an
+# older workflow while the live route quietly resolved to a different tag (FORGE desktop v1.0.7, superseded
+# by v1.0.16). Both look healthy from inside the repo - the tag is there, the assets are there, the build log
+# is green - and both are invisible until somebody outside tries to download.
+#
+# tools/release/assert-published.mjs asks the release itself: not a draft, a published_at, every asset
+# answering bytes from outside, and every asset carrying its .sha256 sibling. It runs here on every release
+# published in this repository, and on dispatch for any tag.
+#
+# Measured 2026-12-13 before wiring, on two real releases: ident-v2.2.33 and lucid-android-v1.10.26 both
+# passed, every asset answering 206 from outside with its .sha256 sibling beside it.
+#
+# What this does not check, and where that is checked instead: the route a person is handed. The tag a
+# /latest redirect lands on against the version document is tools/release/latest-vs-version.mjs, which runs
+# inside the downloads-page deploy. Two gates, two objects - a release that is public is not the same fact
+# as a link that points at it.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the release tag to assert
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assert-published-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Which tag this is about
+        id: which
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG="${{ inputs.tag }}"; fi
+          if [ -z "$TAG" ]; then
+            echo "FAIL: neither a release event nor an input named a tag, so there is nothing to assert"
+            exit 1
+          fi
+          echo "asserting $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: The release is published and its bytes answer from outside
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          node tools/release/assert-published.mjs --tag "${{ steps.which.outputs.tag }}" > /tmp/published.txt 2>&1
+          RC=$?
+          cat /tmp/published.txt
+          set -e
+          bash tools/release/gate-exit.sh "release ${{ steps.which.outputs.tag }} being servable" "$RC" /tmp/published.txt
