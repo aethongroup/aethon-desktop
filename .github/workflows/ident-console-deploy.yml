@@ -273,10 +273,11 @@ jobs:
           b,s,run=int(sys.argv[1]),sys.argv[2],sys.argv[3]
           d=json.load(open('provenance.json'))
           if d['worker']['bytes']==b and d['worker']['sha256']==s:
-              # A record that already matches what production serves is a measured match, not an
-              # unmeasured one: exit 3 means "could not measure" everywhere else in this repo, and
-              # leaving the step red on a match made a green deploy read as a failure.
-              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(0)
+              # Nothing to write. 3 is this step's own "nothing to record", handled below; the handler
+              # was unreachable while set -e killed the script on this exit, which is what the || rc=$?
+              # above fixes. Do not make this 0: the step would then fall through to a git commit with
+              # nothing staged, which is red for a different reason.
+              print('the record already names the deployed bytes (%d / %s)' % (b,s)); raise SystemExit(3)
           d['worker']['bytes']=b; d['worker']['sha256']=s
           d['worker']['fetched_at']=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           d['worker']['fetched_by']='read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run %s; this is the script production serves' % run
