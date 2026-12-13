@@ -397,10 +397,15 @@ jobs:
           print("release body: %d line(s) kept, then the provenance line and the install line" % len(kept))
           PY
           gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file /tmp/body.md
+          # Two facts, printed as two lines, because they are not the same fact: the edit returning is the
+          # WRITE, and only the read-back below is the GATE. A run that wrote and read back wrong has to be
+          # visibly red rather than visibly written, so the write says what it wrote and the read-back says
+          # what the release now holds - read from the API, never from the file that was just sent.
+          echo "body WRITTEN: gh release edit returned 0 for $TAG, $(printf '%s' "$(cat /tmp/body.md)" | wc -c) bytes sent"
           BODY=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body')
           SRC=$(printf '%s\n' "$BODY" | grep -c '^Built from ' || true)
           INS=$(printf '%s\n' "$BODY" | grep -c '^installed:' || true)
-          echo "body after the write: ${SRC:-0} provenance line(s), ${INS:-0} install line(s), $(printf '%s' "$BODY" | wc -c) bytes"
+          echo "body READ BACK from the API: ${SRC:-0} provenance line(s), ${INS:-0} install line(s), $(printf '%s' "$BODY" | wc -c) bytes - this, not the write above, is what the gate is"
           [ "${SRC:-0}" = "1" ] || { echo "FAIL: the body carries ${SRC:-0} provenance line(s) after the write, so what these bytes were built from is not stated exactly once"; exit 1; }
           [ "${INS:-0}" = "1" ] || { echo "FAIL: the body carries ${INS:-0} install line(s) after the write, so the sentence a reader needs is not there exactly once"; exit 1; }
           printf '%s\n' "$BODY" | grep -qF "$AH_COMMIT" || { echo "FAIL: the body does not name $AH_COMMIT, which is the commit these bytes were built from"; exit 1; }
