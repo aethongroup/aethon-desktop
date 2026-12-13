@@ -797,6 +797,12 @@ for PSIZE in 360x800 390x844; do
       PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE reserved ${PB} px at the bottom against ${BOTWANT} px reported"
     fi
   fi
+  # Said once, in the log and not only beside the row, because the person reading a green run is the one who
+  # needs to know what it did not check. A comment is for the next editor; this line is for whoever wonders why
+  # two rows say NOT APPLICABLE.
+  if [ -n "$PT" ] && [ "$TOPWANT" -le 0 ] && [ "$BOTWANT" -le 0 ]; then
+    echo "  NOTE: the page's own reservation is inert on this app and matters on the browser and the desktop app, so no page change will turn these rows green - what turns green is the grading of a row that had nothing to measure"
+  fi
   # The other half of the pair: the platform reported bars, so the PAGE must have reserved them. The
   # wrapper's padding is measured above; this reads the page's own [insets] line, which is the only
   # evidence that the CSS reservation happened rather than the wrapper hiding the problem. On the
