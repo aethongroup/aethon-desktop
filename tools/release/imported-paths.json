@@ -1,0 +1,13 @@
+{
+ "id": "imported-paths",
+ "what": "Every path in this repository that was copied in from a branch instead of merged, with the ref and sha it came from. The check beside this file diffs each one against its source and reports every line that exists here and not in the source, because a branch that forked before a fix will silently undo that fix, and the commit message saying 'undo this when it merges' does not cover the things nobody remembered were in the file.",
+ "entries": [
+  {
+   "path": "tools/release/i18n_roundtrip_prover.mjs",
+   "from_ref": "refs/heads/lang/gates-and-tokens-kotb",
+   "from_sha": "f1783ff41",
+   "imported_in": "2c43b2e1",
+   "note": "The import restored a default route host that had been removed on 11 Dec (197a9f11c), because the branch forked before that commit. The guard was restored on 2026-12-13 and a self-test now proves it. The imported copy also differs from this sha by 16 lines, so the sha recorded here is the branch tip at import time rather than a byte-exact source."
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 /* i18n_roundtrip_prover.mjs - prove a machine translation kept its sense before it is allowed into a pack.
 
 Why this exists: the deployed /translate route has no back-translation gate. It returns {in, out} or
@@ -40,7 +41,16 @@ pack carries, and a hygiene check would count this file's fixture as a missing t
 
 Endings: 0 every measured cell proven, 1 at least one drift, 3 the route refused, so nothing was proven.
 */
-const BASE = process.env.DATUM_TR || 'https://datum-tr.aethongroup.workers.dev';
+/* No default host. A prover that talks to a real deployment by default is a test whose result depends on
+   the internet, and its green means "the network was up" as much as "the translations are right".
+
+   This line was decided on 11 Dec (197a9f11c) and silently reverted on 12 Dec, when this file was imported
+   from a branch that had forked before that commit: the import brought the whole file back, including the
+   default host, and nothing failed. It is restored here, and --selftest now runs a CLI invocation with the
+   variable unset and refuses to pass unless that invocation exits 3. The refusal lives in main() rather
+   than at the top of the file so that importing verdictTwo from another tool still works: a top-level exit
+   would kill every importer, which is why the branch copy survived as long as it did. */
+const BASE = process.env.DATUM_TR;
 
 /* The self-test's own strings, and deliberately not a product string: a scanner that walks .mjs files for
    translatable text picked the old fixture, which read like a real product sentence, out of this file and a hygiene check
@@ -501,11 +511,20 @@ function selftest() {
   ok(verdict('Photo {n}', 'ja', { out: '写真 {n}' }, null).state !== 'proven', 'a short label with a placeholder is never proven on the label rule');
   ok(!near('payment', 'payslip'), 'near() must not match unrelated words that share a prefix by accident of length');
   ok(senseKept('Total amount due', 'Total amount due'), 'an identical back-translation must keep sense');
+  /* The guard is proved, not asserted: run this file as a CLI with DATUM_TR unset and require the refusal.
+     A future import that restores a default host fails this case instead of quietly spending neurons. */
+  try {
+    const env = { ...process.env };
+    delete env.DATUM_TR;
+    const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, '--cells', '/dev/null', '--target', 'ja'], { env, encoding: 'utf8' });
+    if (r.status !== 3) bad.push('with DATUM_TR unset the prover exited ' + r.status + ', not 3: a default host is back');
+    else if (!/COULD-NOT-RUN: DATUM_TR is not set/.test(r.stdout || '')) bad.push('with DATUM_TR unset the prover exited 3 but did not say which input was missing');
+  } catch (e) { bad.push('the refusal case could not be run: ' + e.message); }
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
   console.log('self-test passed: two readers must agree to prove or to condemn, an instruct refusal is a hold and never a drift, '
     + 'a paraphrase in another modal or person proves while an answer about something else drifts, a synonym or a partly '
     + 'shared answer is held, a flipped polarity never proves, a refusal is refused and never drift, '
-    + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, and the comparison '
+    + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, a CLI run with DATUM_TR unset refuses instead of guessing a host, and the comparison '
     + 'does not prove an unrelated word, a placeholder that is renamed, dropped or added is a drift with its own reason, and a name that is only part of a longer word is a drift before any reader is asked');
   return 0;
 }
@@ -514,6 +533,10 @@ async function main() {
   const argv = process.argv.slice(2);
   const arg = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
   if (argv.includes('--selftest')) return selftest();
+  if (!BASE) {
+    console.log('COULD-NOT-RUN: DATUM_TR is not set, so which route this proves against is unknown. Name it: DATUM_TR=https://<worker> node tools/release/i18n_roundtrip_prover.mjs ...');
+    return 3;
+  }
   const cellsPath = arg('cells');
   const target = arg('target');
   if (!cellsPath || !target) { console.error('COULD-NOT-RUN: --cells and --target are required'); return 3; }
