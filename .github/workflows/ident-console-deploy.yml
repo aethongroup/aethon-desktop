@@ -158,7 +158,18 @@ jobs:
           # includes the closing delimiter, so it hashed 68 bytes of boundary together with the script and
           # reported a live script of 1,284,177 / c3a80ad5 that production has never served. Two readers of
           # one endpoint gave two answers; there is one reader now.
-          node tools/release/console-drift.mjs --write /tmp/live.mjs
+          # The read itself is graded through the shared adapter, so a 429 from the Worker's daily allowance
+          # arrives as could-not-measure with the gate's own sentence rather than as a red step blaming this
+          # deploy. On 2026-12-13 that is exactly what happened: the Worker answered 429, the record could
+          # not match it, and the run read as a defect in the console.
+          drift_rc=0
+          node tools/release/console-drift.mjs --write /tmp/live.mjs > /tmp/console-drift.txt 2>&1 || drift_rc=$?
+          cat /tmp/console-drift.txt
+          bash tools/release/gate-exit.sh "the console drift read" "$drift_rc" /tmp/console-drift.txt || exit $?
+          if [ "$drift_rc" != 0 ]; then
+            echo "the drift read could not measure the live script (exit $drift_rc), so the provenance comparison below was not made"
+            exit 0
+          fi
           served_bytes=$(stat -c%s /tmp/live.mjs)
           served_sha=$(sha256sum /tmp/live.mjs | cut -d' ' -f1)
           # Three numbers, and only one comparison is a verdict. The record must equal what the provider

@@ -117,9 +117,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -euo pipefail
           B="${{ inputs.build }}"; TAG="ident-web-$B"
+          # The host is a repository variable, not a literal, so it can be empty - and a wait loop against
+          # an empty host would poll "/latest/ident/web" on nothing and call that a slow feed. Refuse to
+          # run instead, the way downloads-page.yml does, so an unset variable reads as could-not-run.
+          if [ -z "${DL_WORKER_HOST}" ]; then
+            echo "COULD-NOT-RUN: DL_WORKER_HOST is not set in this run, so the route this publish has to move cannot be read and nothing here may be called a pass"; exit 3
+          fi
           gh workflow run feed-freshness.yml --repo ${{ github.repository }} \
             || echo "note: the feed workflow refused the dispatch; the cron in feed-freshness.yml is the backstop"
           ask_code=0
@@ -132,7 +139,7 @@ jobs:
           esac
           WAITED=0; LOC=""
           while [ "$WAITED" -lt 1200 ]; do
-            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "${{ vars.DL_WORKER_HOST }}/latest/ident/web?refresh=1&cb=$WAITED" || true)
+            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "${DL_WORKER_HOST}/latest/ident/web?refresh=1&cb=$WAITED" || true)
             case "$LOC" in *"/$TAG/"*) echo "PASS: /latest/ident/web points at $TAG after waiting ${WAITED}s ($LOC)"; exit 0;; esac
             echo "  ${WAITED}s: /latest/ident/web still points at ${LOC:-nothing}, waiting for $TAG"
             sleep 15; WAITED=$((WAITED + 15))
