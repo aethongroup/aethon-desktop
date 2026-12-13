@@ -209,25 +209,56 @@ def _missing_root(root):
     sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product_name, root))
 
 
+def _tracked(base):
+    """The files git tracks under an absolute path, and the repository root they are relative to.
+
+    The id used to hash whatever was on disk, and on 2026-12-13 that produced three ids from one commit:
+    v7bc421d locally, v96fad7b in CI and in a git-archive extraction of the same tree, because an untracked
+    build output sat inside the product directory and walked into the hash. A hash of "whatever is on disk"
+    is not a fact about the build, and a commit that cannot produce the same id twice is the failure content
+    ids exist to prevent. FERRY found it in its own stamper (5ca6542376); this is the shared tool's copy.
+
+    The repository is found from the path rather than assumed to be the one this script runs in, so a
+    checked-out work tree anywhere on disk answers for itself - which is what the fleet check uses.
+    """
+    try:
+        top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"],
+                             capture_output=True, check=True).stdout.decode("utf-8", "replace").strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit("FAIL: %s's tree at %s is not in a git work tree (git rev-parse failed: %s), so the id "
+                 "cannot be a fact about the committed bytes. Run this in a checkout - falling back to a "
+                 "disk walk would hash untracked files and give the same commit two ids."
+                 % (product_name, base, e))
+    rel = os.path.relpath(base, top)
+    try:
+        out = subprocess.run(["git", "-C", top, "ls-files", "-z", "--", rel],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit("FAIL: git could not list the tracked files of %s (%s), so the id cannot be derived"
+                 % (base, e))
+    return top, [n for n in out.decode("utf-8", "replace").split("\0") if n]
+
+
 def _walk_roots(roots, repo_root, excluded, include=None):
     files = []
     for root in roots:
-        base = os.path.join(repo_root, root)
+        base = root if os.path.isabs(root) else os.path.join(repo_root, root)
         if os.path.isfile(base):
             files.append((os.path.basename(root), base))
             continue
         if not os.path.isdir(base):
             _missing_root(root)
-        for cur, dirs, names in os.walk(base):
-            dirs.sort()
-            for n in sorted(names):
-                path = os.path.join(cur, n)
-                rel = os.path.relpath(path, base).replace(os.sep, "/")
-                if _excluded(rel, excluded):
-                    continue
-                if include and not _match(rel, include):
-                    continue
-                files.append((rel, path))
+        top, tracked = _tracked(base)
+        for rel_repo in sorted(tracked):
+            path = os.path.join(top, rel_repo)
+            if not os.path.isfile(path):
+                continue  # tracked and deleted in the working tree: not part of the committed bytes
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            if _excluded(rel, excluded):
+                continue
+            if include and not _match(rel, include):
+                continue
+            files.append((rel, path))
     return files
 
 

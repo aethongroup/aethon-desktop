@@ -76,18 +76,12 @@ for (const [name, spec] of Object.entries(products)) {
   const work = mkdtempSync(join(tmpdir(), `fleet-id-${name}-`));
   let row = { product: name, id: '', idempotent: 'not run', moves: 'not run', why: '' };
   try {
-    /* Each product's stamp expects the tree to sit where it really sits: LUCID's reads
-       ../lucid-desk-src/package.json, the others read ../package.json. So the copy keeps the layout. */
-    let tree;
-    if (name === 'lucid') {
-      cpSync(src, join(work, 'lucid-web'), { recursive: true });
-      cpSync(join(root, 'lucid-desk-src'), join(work, 'lucid-desk-src'), { recursive: true });
-      tree = join(work, 'lucid-web');
-    } else {
-      const parent = dirname(src);
-      cpSync(parent, join(work, 'base'), { recursive: true });
-      tree = join(work, 'base', src.slice(parent.length + 1));
-    }
+    /* A git work tree, not a copy. The id is a hash of the files git tracks, so a plain copy has no git
+       to ask and the derivation refuses - which is the fix working, not a broken check. A work tree also
+       keeps each product's real layout (LUCID reads ../lucid-desk-src/package.json, the others
+       ../package.json), because it is the repository at HEAD, checked out somewhere else. */
+    execFileSync('git', ['-C', root, 'worktree', 'add', '--detach', work, 'HEAD'], { stdio: 'pipe' });
+    const tree = join(work, web.dir);
     const idFile = join(tree, web.build.file);
     /* A product whose id is content-addressed is asked for the derivation, not for whatever value its
        service worker happens to hold: the value in the file is what the stamp wrote, so reading it back
@@ -111,10 +105,20 @@ for (const [name, spec] of Object.entries(products)) {
       const after = contentAddressed ? derive() : idFromFile(name, idFile);
       row.moves = after !== row.id ? 'yes' : 'no';
       if (row.moves === 'no') row.why = `the id ${row.id} is a value in ${web.build.file} and does not move with the content`;
+
+      /* And the property FERRY found missing on 2026-12-13: an untracked file in the tree must not move the
+         id. The id hashed whatever was on disk, so a build output sitting in the directory gave one commit
+         three ids - v7bc421d locally, v96fad7b in CI and in a git-archive extraction. This case fails on a
+         disk walk and passes on a list of tracked files, which is the difference being fixed. */
+      appendFileSync(join(tree, 'untracked-build-output.txt'), 'not in git\n');
+      const withJunk = contentAddressed ? derive() : idFromFile(name, idFile);
+      row.untracked = withJunk === after ? 'yes' : `no (${after} -> ${withJunk})`;
+      if (row.untracked !== 'yes') row.why = 'an untracked file in the tree moved the id, so the id is a hash of the disk rather than of the build';
     }
   } catch (e) {
     row.why = String(e.message || e).split('\n')[0];
   } finally {
+    try { execFileSync('git', ['-C', root, 'worktree', 'remove', '--force', work], { stdio: 'pipe' }); } catch (e) {}
     rmSync(work, { recursive: true, force: true });
   }
   rows.push(row);
@@ -131,11 +135,11 @@ for (const r of rows) {
     continue;
   }
   const claims = !!(products[r.product]?.web?.build?.content_addressed);
-  const ok = r.idempotent === 'yes' && r.moves === 'yes';
+  const ok = r.idempotent === 'yes' && r.moves === 'yes' && (r.untracked === undefined || r.untracked === 'yes');
   if (!ok && claims) failed++;
   if (!ok && !claims) typed++;
   const label = ok ? 'ok  ' : (claims ? 'FAIL' : 'typed');
-  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}${r.why ? '   ' + r.why : ''}`);
+  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}   untracked file leaves it: ${r.untracked === undefined ? 'not run' : r.untracked}${r.why ? '   ' + r.why : ''}`);
 }
 if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
 if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
