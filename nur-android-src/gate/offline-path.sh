@@ -97,6 +97,12 @@ else
   if [ -z "${X:-}" ] || [ -z "${Y:-}" ]; then
     cnr "the download control's own rect could not be read from the page ($CTRL)"
   else
+    # What the screen looked like before the press, so "nothing happened" can be told apart from
+    # "the download happened and the player is broken". A byte-identical frame before and after is
+    # not a playback reading; it is a press that did nothing, and it has to say so.
+    shot offline-before-press
+    BEFORE_SHA=$(sha256sum "$OUT/offline-before-press.png" 2>/dev/null | cut -d' ' -f1)
+    BEFORE_TXT=$(probe "String((document.body.innerText||'').length)" 2>/dev/null || echo could-not-ask)
     "$ADB" shell input tap "$X" "$Y"
     note "pressed the download control at $X,$Y; waiting up to 180s for it to finish"
     DONE=no
@@ -107,6 +113,21 @@ else
     done
     [ "$DONE" = yes ] || note "the card never said offline; the play below still runs, because the question is what plays, not what the card says"
     shot offline-after-download
+    AFTER_SHA=$(sha256sum "$OUT/offline-after-download.png" 2>/dev/null | cut -d' ' -f1)
+    AFTER_TXT=$(probe "String((document.body.innerText||'').length)" 2>/dev/null || echo could-not-ask)
+    # The press has to have done something before the playback verdict means anything. Two signals,
+    # because either alone can miss: the frame's bytes, and the page's own text length (a card that
+    # goes from "download" to "downloading"/"offline" changes its text without necessarily changing
+    # the pixels much on a still screen).
+    if [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" = "${AFTER_SHA:-}" ] && [ "${BEFORE_TXT:-}" = "${AFTER_TXT:-}" ]; then
+      fail "the press produced no change: the frame after 180s is byte-identical to the frame before it ($BEFORE_SHA) and the page's text did not change, so the download control did not react and the playback row below would be reading a screen nobody moved"
+      PLAYED=not-run-press-did-nothing
+    else
+      note "the screen changed after the press (frame ${BEFORE_SHA%${BEFORE_SHA#???????}} -> ${AFTER_SHA%${AFTER_SHA#???????}}, text length $BEFORE_TXT -> $AFTER_TXT)"
+    fi
+    if [ "${PLAYED:-}" = "not-run-press-did-nothing" ]; then
+      echo "--- flight mode on, then play: NOT RUN - the press produced no change, so a playback reading would be about a screen nobody moved"
+    else
     echo "--- flight mode on, then play"
     airplane on
     networks
@@ -136,6 +157,7 @@ print("playing" if ok else "not-playing")' 2>/dev/null || echo could-not-read)
       not-playing) fail "no verse played with the phone in flight mode: the download stored nothing the player uses, so 'Available offline' is a claim the package cannot keep" ;;
       *) cnr "whether a verse played could not be read from the page ($STATE)" ;;
     esac
+    fi
   fi
 fi
 

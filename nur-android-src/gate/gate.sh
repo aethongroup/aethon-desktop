@@ -919,9 +919,19 @@ echo "--- cold relaunch: the first screen the user would actually get"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
+# The launch itself has to have been delivered before a missing pagepaint means anything. A device
+# that has gone offline, or an am start that errored, leaves no pagepaint for a reason that is not
+# the app - so that case is named, not scored.
+START_OUT=$(adb shell am start -n "$ACT" --ez webdebug true 2>&1 | tr -d '\r')
+echo "  am start: ${START_OUT:-no output}"
+case "$START_OUT" in
+  *Error*|*error*|*offline*|*"no devices"*) COLD_UNREACHED=1; echo "  the launch was not delivered, so this row cannot be about the app: $START_OUT";;
+esac
 COLD=""
-for i in $(seq 1 20); do
+# 90 s, not 40: the bar is that the page paints, and the window is how long the instrument waits for
+# it. A cold start on a loaded emulator can pass 40 s, and a window that closes early turns a slow
+# start into a blank screen.
+for i in $(seq 1 45); do
   adb logcat -d -s ${TAG}:I > /tmp/nur-cold.log 2>/dev/null || true
   if grep -q "pagepaint ms=" /tmp/nur-cold.log; then COLD=1; break; fi
   sleep 2
@@ -932,7 +942,15 @@ if [ -n "$COLD" ]; then
   grep -m1 -o "pagepaint ms=[0-9]* url=[^ ]*" /tmp/nur-cold.log | sed 's/^/    /' || true
 else
   adb logcat -d > /tmp/nur-cold-full.log 2>/dev/null || true
-  if grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
+  # What was on the screen when this row gave up, so the row carries its own picture instead of
+  # only a claim about one.
+  mkdir -p "$EV"
+  adb exec-out screencap -p > "$EV/cold-first-screen.png" 2>/dev/null || true
+  COLD_SHOT=$(stat -c%s "$EV/cold-first-screen.png" 2>/dev/null || echo 0)
+  echo "  the first screen at the verdict: $EV/cold-first-screen.png ($COLD_SHOT bytes)"
+  if [ "${COLD_UNREACHED:-0}" = 1 ]; then
+    echo "NOT MEASURED: the cold launch was never delivered to a device, so a missing pagepaint says nothing about the app"
+  elif grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
     NM=1
     echo "NOT MEASURED: the cold relaunch never painted, and the renderer reported tile memory limits,"
     echo "              so this is the emulator running out of room and not a blank screen on a phone"
