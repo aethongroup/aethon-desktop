@@ -359,7 +359,38 @@ jobs:
                   print('  ' + m)
               raise SystemExit(1)
           if waiting and age_min > 30:
-              print('FAIL: the feed is %.0f minutes old with releases waiting, so the refresh is not running' % age_min)
+              # Before calling the refresh broken, read the same document past the edge cache. On 13 Dec
+              # at 04:47 this step failed with "the refresh is not running" while the origin had already
+              # regenerated the feed at 04:45:26 and the refresh itself was in flight (runs 1188, 1189):
+              # the edge was still serving the 03:19 copy. A red that names the wrong cause sends
+              # somebody to restart a cron that is running, so the second read decides this.
+              import os, subprocess, time
+              origin = None
+              try:
+                  origin = json.loads(subprocess.run(
+                      ['curl', '-fsS', '--max-time', '20',
+                       os.environ['SITE'].rstrip('/') + '/versions.json?cb=%d' % int(time.time())],
+                      capture_output=True, text=True, check=True).stdout)
+              except Exception as e:
+                  print('note: the cache-busted read of the origin failed (%s), so only the edge copy is known' % e)
+              ogen = (origin or {}).get('generated') or ''
+              if ogen and ogen > gen:
+                  owhen = datetime.fromisoformat(ogen.replace('Z', '+00:00'))
+                  oage = (datetime.now(timezone.utc) - owhen).total_seconds() / 60
+                  owaiting = []
+                  for prod, body in (origin.get('products') or {}).items():
+                      for os_, v in (body.get('platforms') or {}).items():
+                          s = ((origin.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
+                          if s.get('url') == v.get('url'):
+                              continue
+                          pub = v.get('published') or ''
+                          if pub and pub > ogen:
+                              owaiting.append('%s/%s published %s' % (prod, os_, pub))
+                  if oage <= 30:
+                      print('ok: the edge served a feed generated %s; the origin already has %s (%.1f min old)%s - propagation lag, not a stopped refresh' % (gen, ogen, oage, (', waiting on ' + ', '.join(owaiting)) if owaiting else ' with nothing waiting'))
+                      raise SystemExit(0)
+                  print('the origin feed is behind too: generated %s (%.1f min old), waiting on %s' % (ogen, oage, ', '.join(owaiting) or 'nothing'))
+              print('FAIL: the feed is %.0f minutes old with releases waiting, and a cache-busted read of the origin did not clear it, so the refresh is not running' % age_min)
               raise SystemExit(1)
           print('ok: the site feed is current, or waiting on releases it cannot have yet')
           PY
