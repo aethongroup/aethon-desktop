@@ -155,25 +155,40 @@ function selftest() {
     const unlisted = candidates;
     if (unlisted.length) bad.push('this file uses ' + unlisted.length + ' word(s) that pair with a Croatian or Bosnian word by the reflex, and the ekavian list does not carry: ' + unlisted.join(', ') + ' - the rule cannot see them in a pack either');
   } catch (e) { bad.push('the self-scan could not run: ' + e.message); }
-  /* The fixture for the failure this file had: a surface whose path does not exist. Run the rule itself in an
-     empty directory, where every surface is missing, and require exit 3 with COULD NOT RUN rather than a clean
-     zero. Then the other direction, so a zero cannot come from a rule that stopped matching either: a tree with
-     one pack carrying an ekavian form must exit 1. */
+  /* A fixture for every refusal this file can raise on a run, fired through the file's own entry point so the
+     exit code is the product's and not a re-implementation. A refusal nobody has watched fire is a refusal that
+     may not work, and tools/ci/lint-fixture-coverage.py counts these lines: each case prints its own PASS line.
+     The sentences the refusals build are dynamic (a path, a count), so each case asserts the exit code and a
+     fragment of the sentence rather than the whole message - the fragments below are the fixed part of each. */
   try {
     const self = new URL(import.meta.url).pathname;
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ijekavian-missing-'));
-    const a = spawnSync(process.execPath, [self, '--gate'], { cwd: empty, encoding: 'utf8' });
-    if (a.status !== 3 || !/COULD NOT RUN/.test(String(a.stdout) + String(a.stderr))) bad.push('a run whose surfaces are all missing must exit 3 and say COULD NOT RUN, not report a clean zero (got exit ' + a.status + ')');
-    const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'ijekavian-hit-'));
+    const run = (args, cwd) => spawnSync(process.execPath, [self, ...args], { cwd, encoding: 'utf8', env: { ...process.env, FORGE_I18N_DIR: '' } });
+    const said = (r) => String(r.stdout) + String(r.stderr);
+    const expect = (label, r, code, fragment) => {
+      if (r.status === code && said(r).includes(fragment)) console.log('PASS self-test: ' + label + ' -> exit ' + r.status + ' saying ' + JSON.stringify(fragment));
+      else bad.push(label + ' - expected exit ' + code + ' saying ' + JSON.stringify(fragment) + ', got exit ' + r.status + ' saying ' + JSON.stringify(said(r).trim().slice(0, 200)));
+    };
+    /* One level deeper than the temp root on purpose: the surface candidates include ../forge/public/i18n, and
+       a fixture in /tmp/<dir> found a real copy at /tmp/forge/public/i18n on this machine, so the "empty"
+       directory was not empty and the case measured FORGE's packs instead of nothing. A fixture that can be
+       satisfied by a directory it did not create is not a fixture. */
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ijekavian-fixture-'));
+    const empty = path.join(root, 'empty');
+    fs.mkdirSync(empty);
+    expect('a run whose surfaces are all missing refuses instead of reporting a clean zero', run(['--gate'], empty), 3, 'COULD-NOT-RUN');
+    expect('naming every missing surface with --allow-missing still refuses when no pack was read', run(['--gate', '--allow-missing', 'lucid source,lucid shipped,prism,forge site'], empty), 3, 'no pack was read');
+    expect('--extra pointed at a path that is not a file refuses', run(['--extra', path.join(empty, 'nope.json')], empty), 3, 'is not a file');
+    const tree = path.join(root, 'tree');
     const packDir = path.join(tree, 'prism/desk-src/app/i18n');
     fs.mkdirSync(packDir, { recursive: true });
     fs.writeFileSync(path.join(packDir, 'hr.json'), JSON.stringify({ 'a': 'Ne mogu provjeriti ažuriranja.' }));
     fs.writeFileSync(path.join(packDir, 'bs.json'), JSON.stringify({ 'a': 'Ne mogu proveriti ažuriranja.' }));
-    const b = spawnSync(process.execPath, [self, '--gate', '--allow-missing', 'lucid source,lucid shipped,forge site'], { cwd: tree, encoding: 'utf8' });
-    if (b.status !== 1) bad.push('a pack carrying an ekavian form must exit 1 with the other surfaces skipped out loud (got exit ' + b.status + ')');
-    const c = spawnSync(process.execPath, [self, '--gate'], { cwd: tree, encoding: 'utf8' });
-    if (c.status !== 3) bad.push('a run that leaves a surface unaccounted for must exit 3 even when another surface found a hit (got exit ' + c.status + ')');
-  } catch (e) { bad.push('the missing-surface fixture could not run: ' + e.message); }
+    const skipped = ['--gate', '--allow-missing', 'lucid source,lucid shipped,forge site'];
+    expect('a pack carrying an ekavian form fails the gate', run(skipped, tree), 1, 'ekavian form in an hr or bs value: 1');
+    expect('a surface left unaccounted for refuses even when another surface found a hit', run(['--gate'], tree), 3, 'cannot say the packs are clean');
+    fs.writeFileSync(path.join(packDir, 'bs.json'), JSON.stringify({ 'a': 'Ne mogu provjeriti ažuriranja.' }));
+    expect('the same tree with the ijekavian form passes, so the hit above was the form and not the harness', run(skipped, tree), 0, 'ekavian form in an hr or bs value: 0');
+  } catch (e) { bad.push('a fixture could not run: ' + e.message); }
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
   console.log('self-test passed: "proveriti" is matched and "provjeriti" is not, none of the forms that are the same word in both variants is in the list, and this file uses no word that only the Serbian packs have without the list carrying it');
   return 0;
