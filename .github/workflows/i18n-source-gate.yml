@@ -30,6 +30,7 @@ on:
       - 'eon-android-src/www/i18n/**'
       - 'tools/i18n/source-gate.py'
       - 'tools/i18n/known-gaps.json'
+      - 'tools/release/i18n-script-gate.mjs'
       - '.github/workflows/i18n-source-gate.yml'
   # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
   # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
@@ -82,6 +83,20 @@ jobs:
         run: node tools/i18n/pack_source.mjs tracked --tree prism/desk-src/app
       - name: every pack key must exist in the product's English source
         run: python3 tools/i18n/source-gate.py
+      - name: Every translated value is in the language's own script
+        # 48,306 of these values are machine-made and no person can read them. A machine can still prove one
+        # thing about each without knowing the language: a value in a pack for a non-Latin script is in that
+        # script. That is the failure that actually happened - on 2026-12-07 a fill returned another language's
+        # text and the packs looked full - and it is invisible to every key and count check above.
+        #
+        # Measured 2026-12-13 on this tree: 97 packs, 37 script-checkable locales, 15,263 values checked, 0 in
+        # the wrong script. The line that matters as much is the one it prints about what it cannot see:
+        # 38,007 values in 60 Latin-script locales, where no codepoint tells Czech from Polish. Read a pass here
+        # as "no value is in the wrong alphabet", never as "the translations are verified".
+        #
+        # Exit 3 is could-not-run and stays distinct from a pass: a gate that cannot read the packs must not
+        # arrive at the runner as a green step.
+        run: node tools/release/i18n-script-gate.mjs --gate
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns

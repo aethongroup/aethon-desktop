@@ -1251,10 +1251,10 @@
   "tools/release/i18n-script-gate.mjs": {
    "cases": 0,
    "covered": [],
-   "kind": "reached-through-a-runner",
+   "kind": "inline-checked",
    "refusals": 6,
    "region": null,
-   "state": "reached",
+   "state": "none",
    "unreadable": []
   },
   "tools/release/i18n-served-gate.mjs": {
