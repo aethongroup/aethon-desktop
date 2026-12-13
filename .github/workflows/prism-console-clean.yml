@@ -1,0 +1,64 @@
+name: PRISM console is quiet
+
+# A standing rule that has never been enforced: after a deploy, the console must have no errors. Done by eye
+# it is skipped exactly when a release is rushed, which is when it matters. tools/release/console-clean.mjs
+# loads the live app in a real Chrome profile, exercises first paint, a mode switch and two language switches
+# through the app's own picker, and fails on an uncaught exception, a console error, or a non-empty
+# window.__I18NFAIL - the app's own record of a surface it could not translate.
+#
+# Measured 2026-12-13 against https://prism-axd.pages.dev with --expect-lang ar: PASS, 0 console errors, 0
+# uncaught exceptions, __I18NFAIL 0, lang ar, dir rtl. So this costs nothing today and catches the shape the
+# rule was written for: a deploy that ships a broken surface while every other gate stays green.
+#
+# What this does not do, said plainly: it does not run after the PRISM deploy. That step belongs in
+# prism-web-deploy.yml, which is another lane's file, so until that lane adds it this catches a bad deploy
+# within the schedule below rather than at the moment it lands. The check and the step are here; the wiring
+# at the deploy is a one-line handover.
+#
+# Exit codes follow the fleet's rule: 0 pass, 1 the console is not quiet, 3 could not measure (no browser on
+# the runner, or the page could not be loaded). gate-exit.sh turns 3 into a warning carrying the gate's own
+# sentence, so a runner that cannot drive a browser is never read as a green console.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */2 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prism-console-clean
+  cancel-in-progress: false
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "reading $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # --ignore-scripts: puppeteer's postinstall downloads its own Chromium, and this gate drives the
+      # runner's own browser. A download that is not needed is a minute of runner time on every fire.
+      - name: Install the driver
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The live app's console is quiet
+        run: |
+          set +e
+          node tools/release/console-clean.mjs https://prism-axd.pages.dev --expect-lang ar > /tmp/console.txt 2>&1
+          RC=$?
+          cat /tmp/console.txt
+          set -e
+          bash tools/release/gate-exit.sh "the live app's console" "$RC" /tmp/console.txt

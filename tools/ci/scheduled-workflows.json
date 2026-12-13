@@ -80,6 +80,10 @@
     "hygiene-checks.yml": {
       "owner": "the workflow-hygiene lane (this one)",
       "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
+    },
+    "prism-console-clean.yml": {
+      "owner": "the PRISM lane, wired by the workflow-hygiene lane",
+      "why": "The live app's console, every two hours: no uncaught exception, no console error, and an empty __I18NFAIL. A deploy that ships a broken surface leaves every other gate green, and nobody sees it until a person opens the app and the console by hand."
     }
   }
 }
