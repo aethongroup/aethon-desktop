@@ -73,6 +73,37 @@ function existsAnywhere(dir, rel, depth = 0) {
   return false;
 }
 
+// The page is the second half of this question and it was the half nobody asked. A packaged FERRY opens the
+// engine's origin, which serves resources/page, and that page names its own scripts: dial.js and phases.js
+// arrived in the tree with the phase/Radar look and nothing would have noticed them missing from the package,
+// because main.js never mentions them. A file the page loads by name is opened by name exactly as much as the
+// splash is, and it fails the same way: the page throws on a 404 and the window paints nothing.
+const PAGE_REF = /<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g;
+
+function pageRefs(html) {
+  const refs = [];
+  for (const m of html.matchAll(PAGE_REF)) {
+    const v = m[1];
+    if (!v || /^[a-z]+:|^\/\//i.test(v)) continue; // a URL is not a file in the box
+    refs.push(v.replace(/^\.\//, ''));
+  }
+  return refs;
+}
+
+function checkPage(dir) {
+  const candidates = ['page/index.html', 'renderer/index.html'];
+  let found = null;
+  for (const rel of candidates) {
+    const abs = path.join(dir, rel);
+    if (fs.existsSync(abs)) { found = abs; break; }
+  }
+  if (!found) return { asked: [], missing: [] };
+  const refs = pageRefs(fs.readFileSync(found, 'utf8'));
+  const pageDir = path.dirname(found);
+  const missing = refs.filter((rel) => !fs.existsSync(path.join(pageDir, rel)));
+  return { asked: refs, missing };
+}
+
 function checkDir(dir) {
   const main = path.join(dir, 'main.js');
   if (!fs.existsSync(main)) return { error: `cannot check: no main.js in ${dir}, so what the package opens is unknown` };
@@ -88,7 +119,8 @@ function checkDir(dir) {
     if (/\btry\b/.test(line) && /\bcatch\b/.test(line)) continue;
     missing.push(rel);
   }
-  return { asked: [...asked].sort(), missing };
+  const page = checkPage(dir);
+  return { asked: [...asked].sort(), missing, page };
 }
 
 if (process.argv.includes('--selftest')) {
@@ -112,6 +144,15 @@ if (process.argv.includes('--selftest')) {
     fs.writeFileSync(path.join(d, 'icon.png'), '');
   }
   fs.writeFileSync(path.join(good, 'splash.html'), '');
+  // The page's own scripts: dial.js and phases.js are the case that arrived with the phase/Radar look.
+  for (const d of [good, bad]) {
+    fs.mkdirSync(path.join(d, 'page'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'page', 'index.html'),
+      '<link rel="stylesheet" href="ferry.css"><script src="dial.js"></script><script src="phases.js"></script>');
+    fs.writeFileSync(path.join(d, 'page', 'ferry.css'), '');
+    fs.writeFileSync(path.join(d, 'page', 'dial.js'), '');
+  }
+  fs.writeFileSync(path.join(good, 'page', 'phases.js'), '');
   let bad_cases = 0;
   const g = checkDir(good), b = checkDir(bad);
   if (g.missing.length === 0) { console.log('PASS self-test: a package carrying every file it opens is accepted'); }
@@ -120,7 +161,11 @@ if (process.argv.includes('--selftest')) {
   else { bad_cases++; console.log(`FAIL self-test: expected exactly splash.html missing, got ${JSON.stringify(b.missing)}`); }
   if (!b.missing.includes('index.html') && !b.missing.includes('app-config.json')) { console.log('PASS self-test: the files that are there are not reported'); }
   else { bad_cases++; console.log('FAIL self-test: files that exist were reported missing'); }
-  console.log(bad_cases === 0 ? 'self-test: 3/3' : `self-test: ${3 - bad_cases}/3`);
+  if (b.page.missing.length === 1 && b.page.missing[0] === 'phases.js') { console.log('PASS self-test: a page missing the script it loads is refused, and phases.js is the name printed'); }
+  else { bad_cases++; console.log(`FAIL self-test: expected exactly phases.js missing from the page, got ${JSON.stringify(b.page.missing)}`); }
+  if (g.page.missing.length === 0) { console.log('PASS self-test: a page carrying every file it loads is accepted'); }
+  else { bad_cases++; console.log(`FAIL self-test: a page carrying every file it loads was refused for ${g.page.missing.join(', ')}`); }
+  console.log(bad_cases === 0 ? 'self-test: 5/5' : `self-test: ${5 - bad_cases}/5`);
   process.exit(bad_cases === 0 ? 0 : 1);
 }
 
@@ -131,11 +176,15 @@ const lane = laneIdx >= 0 ? args[laneIdx + 1] : 'this lane';
 if (!dir) { console.log('COULD-NOT-RUN: no package directory given, so nothing was checked'); process.exit(3); }
 const res = checkDir(dir);
 if (res.error) { console.log(`COULD-NOT-RUN: ${res.error}`); process.exit(3); }
-if (res.missing.length) {
-  for (const m of res.missing) {
-    console.log(`FAIL: the app opens ${m} by name and it is not in the package (lane ${lane}) - it is in the repository and in the assembled tree, and the electron-builder files allowlist in package.json.tmpl does not name it`);
-  }
-  process.exit(1);
+// Two separate questions, two separate reports. The page loop was first written inside the app's `if`, so a
+// package whose app files were all present reported nothing about a page missing a script and exited 0 - the
+// check ran, the name was in it, and the answer was still "fine". A miss on either side is a failure.
+for (const m of res.missing) {
+  console.log(`FAIL: the app opens ${m} by name and it is not in the package (lane ${lane}) - it is in the repository and in the assembled tree, and the electron-builder files allowlist in package.json.tmpl does not name it`);
 }
-console.log(`package ${dir}: every file the app opens by name is in it (${res.asked.length} checked, lane ${lane})`);
+for (const m of res.page.missing) {
+  console.log(`FAIL: the page loads ${m} by name and it is not beside it in the package (lane ${lane}) - the page ships as resources/page, so the file has to be in the page directory the build copies, not only in the repository`);
+}
+if (res.missing.length || res.page.missing.length) process.exit(1);
+console.log(`package ${dir}: every file the app and its page open by name are in it (${res.asked.length} the app, ${res.page.asked.length} the page, lane ${lane})`);
 process.exit(0);
