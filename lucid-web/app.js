@@ -3023,19 +3023,30 @@ async function init() {
    at least once before the overlay is allowed to count frames on it. A paint the browser records
    for a box is not this - the overlay once faded on one and left four empty frames behind it. */
 function markReady() {
-  /* The opening state is the state he picked, and it has to be seen to be an opening state. Measured on a local
-     load, the cover lifts and this layer left on the same signal, so the state never appeared at all: the
-     interface was already painted underneath and nobody saw it. It now holds for BOOT_HOLD after the app is
-     ready, then fades over the interface it has been covering. The hold is the whole cost - the app is painted
-     and interactive underneath it the entire time. */
+  /* The opening state has to be a state, not a cross-fade. Measured on a local load: the cover (#lucidopen)
+     lifted at 633 ms and this layer left at 1,147 ms, both tied to the same ready signal, so the state was only
+     ever visible while it was already fading out and the interface showed through it.
+     So the hold is tied to the cover, not to a timer from ready: while #lucidopen is on screen this layer waits
+     under it; the moment the cover is gone it is the only thing painted, and it stays for BOOT_HOLD before it
+     fades onto the interface it has been covering. The app is painted and interactive underneath the whole time.
+     The 4 s ceiling exists so a cover that never appears cannot leave this layer on a working app. */
   var BOOT_HOLD = 380;
   try {
     var b = document.getElementById('lucidBoot');
     if (b && !b.classList.contains('gone')) {
-      setTimeout(function () {
-        b.classList.add('gone');
-        setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 320);
-      }, BOOT_HOLD);
+      var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+      var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+      var leave = function () {
+        setTimeout(function () {
+          b.classList.add('gone');
+          setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 320);
+        }, BOOT_HOLD);
+      };
+      (function waitCover() {
+        var cover = document.getElementById('lucidopen');
+        if (!cover || now() - t0 > 4000) { leave(); return; }
+        setTimeout(waitCover, 40);
+      })();
     }
   } catch (e) {}
   requestAnimationFrame(function () {
