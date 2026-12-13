@@ -31,17 +31,14 @@ const argOf = (name) => {
 };
 const base = argOf('--base');
 const marker = argOf('--marker');
-if (!base) { console.log('usage: node tools/release/build-refusal-probe.mjs --base https://preview.example'); process.exit(2); }
 
-const cases = [
-  ['English', 'make me a landing page for a coffee shop', 'The build is busy right now'],
-  ['Arabic', 'اعمل لي صفحة هبوط لمقهى', 'البناء مشغول']
-];
-let bad = 0, unmeasured = 0;
-for (const [name, prompt, expected] of cases) {
+/* One case, graded. Returns ['ok'|'fail'|'unmeasured', the line to print]. Pulled out of the loop so the
+ * self-test can drive it against a local server: a refusal path nobody has run is the shape this file
+ * exists to catch, and that includes its own three verdicts. */
+async function gradeCase(baseUrl, marker, name, prompt, expected) {
   const t0 = Date.now();
   try {
-    const r = await fetch(base.replace(/\/+$/, '') + '/api/chat', {
+    const r = await fetch(baseUrl.replace(/\/+$/, '') + '/api/chat', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'user', content: prompt }] })
     });
@@ -52,21 +49,77 @@ for (const [name, prompt, expected] of cases) {
      * answered here". Without it, nothing about the refusal path can be concluded. */
     if (marker && surface !== marker) {
       const type = r.headers.get('content-type') || 'no content-type';
-      console.log('COULD-NOT-RUN ' + name + ': the answer did not come from the copy under test (x-lucid-probe='
+      return ['unmeasured', 'COULD-NOT-RUN ' + name + ': the answer did not come from the copy under test (x-lucid-probe='
         + JSON.stringify(surface) + ', expected ' + JSON.stringify(marker) + ', HTTP ' + r.status + ', ' + type
-        + '), so nothing here is a verdict on the refusal path. It said ' + JSON.stringify(body.slice(0, 60)));
-      unmeasured++;
-      continue;
+        + '), so nothing here is a verdict on the refusal path. It said ' + JSON.stringify(body.slice(0, 60))];
     }
     let text = '';
     try { text = JSON.parse(body).choices[0].message.content || ''; } catch (e) { text = body; }
     const ok = flag === 'unavailable' && text.includes(expected);
-    console.log((ok ? 'ok   ' : 'FAIL ') + name + ': x-lucid-build=' + flag + ', ' + (Date.now() - t0) + 'ms, says ' + JSON.stringify(text.slice(0, 80)));
-    if (!ok) bad++;
+    return [ok ? 'ok' : 'fail', (ok ? 'ok   ' : 'FAIL ') + name + ': x-lucid-build=' + flag + ', ' + (Date.now() - t0) + 'ms, says ' + JSON.stringify(text.slice(0, 80))];
   } catch (e) {
-    console.log('COULD-NOT-RUN ' + name + ': ' + e.message);
-    unmeasured++;
+    return ['unmeasured', 'COULD-NOT-RUN ' + name + ': ' + e.message];
   }
+}
+
+const cases = [
+  ['English', 'make me a landing page for a coffee shop', 'The build is busy right now'],
+  ['Arabic', 'اعمل لي صفحة هبوط لمقهى', 'البناء مشغول']
+];
+
+/* The three verdicts, fired against a local server that answers each shape on purpose. Without this the
+ * probe had no case that made any of its own refusals fire: every one of them was reached for the first
+ * time by whoever pointed it at a real build. */
+async function selfTest() {
+  const { createServer } = await import('node:http');
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.log('FAIL: ' + what); process.exitCode = 1; } else { console.log('  ok ' + what); n++; } };
+  const server = createServer((req, res) => {
+    req.on('data', () => {});
+    req.on('end', () => {
+      if (req.url.startsWith('/norefusal')) {
+        res.writeHead(200, { 'content-type': 'application/json', 'x-lucid-probe': 'run-1', 'x-lucid-build': 'ok' });
+        res.end(JSON.stringify({ choices: [{ message: { content: 'Here is your page' } }] }));
+      } else if (req.url.startsWith('/unmarked')) {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.end('<html>not the worker</html>');
+      } else {
+        res.writeHead(503, { 'content-type': 'application/json', 'x-lucid-probe': 'run-1', 'x-lucid-build': 'unavailable' });
+        res.end(JSON.stringify({ choices: [{ message: { content: 'The build is busy right now' } }] }));
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const local = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const [good] = await gradeCase(local, 'run-1', 'English', 'x', 'The build is busy right now');
+    ok(good === 'ok', 'a marked surface that refuses in the expected words grades ok');
+    const [bad, badLine] = await gradeCase(local + '/norefusal', 'run-1', 'English', 'x', 'The build is busy right now');
+    ok(bad === 'fail' && badLine.startsWith('FAIL '), 'a marked surface that answers a build instead of refusing grades FAIL, which is what makes the run say the refusal case(s) did not refuse visibly');
+    const [unmarked, unmarkedLine] = await gradeCase(local + '/unmarked', 'run-1', 'English', 'x', 'The build is busy right now');
+    ok(unmarked === 'unmeasured' && unmarkedLine.includes('did not come from the copy under test'),
+      'an unmarked surface is COULD-NOT-RUN and not a missing refusal: the answer did not come from the copy under test');
+    const [dead] = await gradeCase('http://127.0.0.1:1', 'run-1', 'English', 'x', 'The build is busy right now');
+    ok(dead === 'unmeasured', 'a request that cannot be made is COULD-NOT-RUN, so a dead host is never read as a pass');
+  } finally {
+    server.close();
+  }
+  console.log('\nself-test: ' + n + ' case(s) passed');
+}
+
+if (process.argv.includes('--self-test')) {
+  await selfTest();
+  process.exit(process.exitCode || 0);
+}
+
+if (!base) { console.log('usage: node tools/release/build-refusal-probe.mjs --base https://preview.example'); process.exit(2); }
+
+let bad = 0, unmeasured = 0;
+for (const [name, prompt, expected] of cases) {
+  const [verdict, line] = await gradeCase(base, marker, name, prompt, expected);
+  console.log(line);
+  if (verdict === 'fail') bad++;
+  if (verdict === 'unmeasured') unmeasured++;
 }
 if (unmeasured && !bad) {
   console.log('\nCOULD-NOT-RUN: ' + unmeasured + ' case(s) could not be proved to be on the surface under test'
