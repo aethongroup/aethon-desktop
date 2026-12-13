@@ -604,7 +604,9 @@ jobs:
           test -n "$STAMP" || { echo "FAIL: the build job did not report the live build it packaged"; exit 1; }
           # A body that only names the cut build cannot tell a reader it is already behind. Read the
           # site's stamp again now, at publish time, and say which of the two this binary is.
-          NOW=$(curl -fsS https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9]*\)".*/\1/p' | head -1)
+          # The id is not a number: v-hex ids made a [0-9]* pattern match nothing, so every release body said
+          # "Current or stale: not checked" while the site answered fine. Third time this class has bitten us.
+          NOW=$(curl -fsS https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9a-z]*\)".*/\1/p' | head -1)
           if [ -z "$NOW" ]; then
             STATE="**Current or stale: not checked.** The site's build stamp could not be read at publish time."
           elif [ "$NOW" = "$STAMP" ]; then
@@ -638,7 +640,10 @@ jobs:
           ASSET="CORTEX-Setup-$VERSION-${{ github.run_number }}.exe"
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$ASSET"
           rc=0
-          bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" || rc=$?
+          # --built: the installer the build produced, from the artifact this job downloaded. A Windows Setup.exe
+          # cannot be unpacked into a comparable tree, so publish time answers the question it can: are the
+          # bytes on the release the bytes the build made. The package's contents are proven by the build job.
+          bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" --built win/CORTEX-Setup.exe || rc=$?
           case "$rc" in
             0) echo "PASS: the published $ASSET carries every file its main.js loads" ;;
             3) echo "COULD-NOT-RUN: the published $ASSET could not be measured (guard-published.sh exited 3, reason above). This run does not claim the package people download is intact, and the release is already up - it needs a person, not a re-run."; exit 1 ;;

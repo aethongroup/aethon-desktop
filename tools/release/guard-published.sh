@@ -18,10 +18,20 @@
 set -euo pipefail
 URL=${1:?asset url}
 LABEL=${2:-artifact}
+# --built <file>: the installer this release was made from, as the build produced it. A Windows Setup.exe
+# cannot be unpacked into a comparable tree - its app lives in an NSIS blob ($R0) that 7z's NSIS handler
+# extracts only partially - so the question publish time can actually answer is "are these the bytes the
+# build produced". The package's contents are proven by the build job, which installs it.
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=${W:-/tmp/guardpub/$LABEL}
 rm -rf "$W" && mkdir -p "$W/dl"
 
+BUILT=""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "--built" ] && BUILT=$a
+  prev=$a
+done
 NAME=$(basename "${URL%%\?*}")
 echo "== $LABEL: $NAME"
 # A download that failed on the network is not a verdict about the artifact. On 10 Dec a Maven 429 turned
@@ -50,23 +60,22 @@ case "$NAME" in
     RES="$W/squashfs-root/resources"
     ;;
   *.exe)
-    # -tNsis is not optional on Linux. p7zip 16.02 given a bare `7z x` reads an NSIS installer as
-    # `Type = PE` and extracts NOTHING, exit 0 - so the guard found no resources directory in a package
-    # that was byte-identical to the one the build had just passed (sha256 98cf3018... on run 49089482890,
-    # measured 2026-12-13). With `-tNsis` the same file extracts $PLUGINSDIR, $R0 and resources. Windows
-    # 7-Zip detects NSIS by itself, which is why the build-time guard passed the identical bytes.
-    7z x -tNsis -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
-    # `|| true` on the three find-driven lookups here: find exits 1 when the path it was given is gone,
-    # and under set -e with pipefail that killed the unpack before the test below could say the archive
-    # carried no resources directory.
-    RES=$(find "$W/exe" -maxdepth 3 -type d -name resources 2>/dev/null | head -1 || true)
-    if [ -z "$RES" ]; then
-      # An NSIS installer keeps the app in a nested archive; unpack that layer too before giving up.
-      for n in $(find "$W/exe" -maxdepth 3 -name '*.7z' | head -3); do
-        7z x -y -o"$W/exe/$(basename "$n").d" "$n" >/dev/null 2>&1 || true
-      done
-      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
+    # No unpacking. Measured 2026-12-13 on cortex-desktop-v5.87.2-r37: the published Setup.exe extracted as
+    # PE sections, or as a partial NSIS tree of $PLUGINSDIR, $R0 and resources/app/app/anim - the app payload
+    # is inside $R0, so there is no resources/main.js and no app.asar to grade. The guard reported "no
+    # resources directory" and then "no main.js" about a package whose own build job had installed it three
+    # times and read the packaged web build back from the installed app. That is a guard measuring something
+    # it cannot measure and calling the answer a failure.
+    [ -n "$BUILT" ] || { echo "CANNOT MEASURE: $NAME is a Windows installer and no --built file was given, so there is nothing to compare its bytes with. Unpacking a Setup.exe does not produce a comparable tree - see the comment in this file."; exit 3; }
+    [ -f "$BUILT" ] || { echo "CANNOT MEASURE: --built $BUILT does not exist, so the published bytes cannot be compared with the built ones"; exit 3; }
+    WANT=$(sha256sum "$BUILT" | cut -d' ' -f1)
+    GOT=$(sha256sum "$W/dl/$NAME" | cut -d' ' -f1)
+    if [ "$WANT" = "$GOT" ]; then
+      echo "PASS: the published $NAME is byte for byte the installer the build produced ($GOT)"
+      exit 0
     fi
+    echo "FAIL: the published $NAME is not the installer the build produced - built $WANT, published $GOT"
+    exit 1
     ;;
   *.deb)
     ( cd "$W" && ar x "dl/$NAME" && mkdir -p deb && tar xf data.tar.* -C deb )
