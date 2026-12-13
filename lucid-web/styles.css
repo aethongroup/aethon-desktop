@@ -1090,3 +1090,89 @@ html[dir="rtl"] .nb-cite{padding:4px 10px 4px 0}
 .nb-dropped{font-size:11.5px;color:var(--muted,#9AA0AE)}
 .nb-status{font-size:11.5px;color:var(--muted,#9AA0AE);min-height:14px}
 .nb-open{flex:none}
+
+/* ---------- the waiting word ----------
+   A word that breathes, not bouncing dots. Claude's is the reference he named: the word itself carries the
+   motion - a soft highlight travelling through it while its opacity rises and falls - at the interface's own
+   weight, with no spinner and no skeleton bars. It is drawn inside the answer's own element, so when the first
+   token arrives the text does not move: the word is replaced where it stood. */
+.waitword{
+  display:inline-block;font:inherit;font-weight:600;letter-spacing:.005em;
+  background:linear-gradient(100deg,
+    color-mix(in srgb,var(--muted) 78%,transparent) 0%,
+    var(--txt) 45%,
+    color-mix(in srgb,var(--muted) 78%,transparent) 90%);
+  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:waitShimmer 2.1s linear infinite, waitBreathe 4.2s ease-in-out infinite;
+}
+@keyframes waitShimmer{from{background-position:120% 0}to{background-position:-40% 0}}
+@keyframes waitBreathe{0%,100%{opacity:.68}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){
+  .waitword{animation:none;color:var(--muted);background:none;-webkit-text-fill-color:currentColor}
+}
+
+/* ---------- eight waiting animations ----------
+   He picks animations by watching them, so the app carries eight directions rather than one, selected by
+   html[data-waitanim="1..8"]. Every one draws inside .waitword - the element that becomes the answer - so the
+   layout cannot shift when the first token lands. The status text is the honest one in all of them. */
+
+/* 1. the word breathes and a highlight travels through it (already the default) */
+
+/* 2. a soft pulsing dot trio, after the word */
+html[data-waitanim="2"] .waitword{background:none;color:var(--muted);animation:waitBreathe 3.2s ease-in-out infinite}
+html[data-waitanim="2"] .waitword::after{
+  content:'';display:inline-block;width:1.5em;height:.34em;margin-inline-start:.5em;vertical-align:middle;
+  background:radial-gradient(circle, currentColor 0 38%, transparent 42%) 0 50%/0.5em 0.34em repeat-x;
+  animation:waitDots 1.5s ease-in-out infinite;opacity:.85;
+}
+@keyframes waitDots{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(-.06em)}}
+
+/* 3. one dot that grows into the answer line */
+html[data-waitanim="3"] .waitword{background:none;color:var(--muted)}
+html[data-waitanim="3"] .waitword::after{
+  content:'';display:inline-block;height:.42em;width:.42em;margin-inline-start:.6em;vertical-align:middle;
+  border-radius:999px;background:currentColor;animation:waitGrow 1.8s cubic-bezier(.4,0,.2,1) infinite;
+}
+@keyframes waitGrow{0%{width:.42em;opacity:.55}55%{width:5.5em;opacity:.9;border-radius:999px}100%{width:.42em;opacity:.55}}
+
+/* 4. a thin filament travelling along the field's edge */
+html[data-waitanim="4"] .waitword{background:none;color:var(--muted)}
+html[data-waitanim="4"] .composer::after{
+  content:'';position:absolute;inset-inline:14%;bottom:0;height:1.5px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  animation:waitFilament 2.4s linear infinite;
+}
+@keyframes waitFilament{0%{transform:translateX(-60%);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(60%);opacity:0}}
+
+/* 5. a small orb breathing and dimming */
+html[data-waitanim="5"] .waitword{background:none;color:var(--muted)}
+html[data-waitanim="5"] .waitword::before{
+  content:'';display:inline-block;width:.95em;height:.95em;margin-inline-end:.5em;vertical-align:-.12em;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #C9B6FF, var(--accent) 55%, #3B2A8F);
+  box-shadow:0 0 12px color-mix(in srgb,var(--accent) 55%,transparent);
+  animation:waitOrb 2.6s ease-in-out infinite;
+}
+@keyframes waitOrb{0%,100%{transform:scale(.82);opacity:.6}50%{transform:scale(1);opacity:1}}
+
+/* 6. the status word fills in from the left, letter by letter */
+html[data-waitanim="6"] .waitword{
+  background:none;color:transparent;-webkit-text-fill-color:transparent;
+  background-image:linear-gradient(90deg,var(--txt) 0 50%, color-mix(in srgb,var(--muted) 35%,transparent) 50% 100%);
+  background-size:200% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;
+  animation:waitFill 2.2s steps(22,end) infinite;
+}
+@keyframes waitFill{0%{background-position:100% 0}70%,100%{background-position:0 0}}
+
+/* 7. a gradient sweep across the status text */
+html[data-waitanim="7"] .waitword{
+  background-image:linear-gradient(100deg, color-mix(in srgb,var(--muted) 60%,transparent) 35%, #FFFFFF 50%, color-mix(in srgb,var(--muted) 60%,transparent) 65%);
+  background-size:260% 100%;animation:waitSweep 1.7s linear infinite;
+}
+@keyframes waitSweep{from{background-position:130% 0}to{background-position:-30% 0}}
+
+/* 8. completely still, with an ellipsis that fades in and out */
+html[data-waitanim="8"] .waitword{background:none;color:var(--muted);animation:none}
+html[data-waitanim="8"] .waitword::after{
+  content:'';display:inline-block;width:1.1em;text-align:start;animation:waitEllipsis 1.6s steps(4,end) infinite;
+}
+@keyframes waitEllipsis{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}

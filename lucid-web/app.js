@@ -1099,7 +1099,7 @@ function msgNode(m, c) {
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${m.wait ? `<span class="waitword" data-wait="${esc(m.wait)}">${esc(t(m.wait))}</span>` : isolateHtml(mdToHtml(m.content))}</div>
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
@@ -1483,19 +1483,37 @@ async function sendMessage(text, attachments) {
     return;
   }
 
+  /* THE WAITING LINE SAYS WHAT IS ACTUALLY HAPPENING. His words: the waiting state must not claim it is
+     searching the web when it is not - and the old build could, because S.web is a toggle that persists
+     across messages, so a switch left on made every reply claim a search. The word is now set from the step
+     that is running: thinking by default, searching only across the actual dispatch, and back to thinking
+     when the search returns. Nothing invents a step to fill the space. */
+  /* The word lives on the message, not only in the DOM: every re-render rebuilds the bubble from the message,
+     so a waiting state written straight into the element was wiped by the next render - which is exactly what
+     the first recording captured: an empty bubble and the word only in the header. */
+  const waitWord = (kind) => {
+    aiMsg.wait = kind;
+    const md0 = node.querySelector('.md');
+    if (!md0) return;
+    md0.innerHTML = '<span class="waitword" data-wait="' + kind + '">' + t(kind) + '</span>';
+  };
+  const clearWait = () => { if (aiMsg.wait) { aiMsg.wait = ''; } };
+
   const aiMsg = { id: uid(), role: 'assistant', content: '', time: nowTime(), ts: Date.now() };
   c.messages.push(aiMsg);
   renderAll();
   const node = $('#messages').lastElementChild;
-  node.querySelector('.md').innerHTML = `<span class="wait anim-${S.anim}"><i></i><i></i><i></i></span>`;
+  waitWord('Thinking…');
   const mt = node.querySelector('.msg-meta'); if (mt) mt.hidden = true;
   scrollBottom(true);
 
   generating = true; setSendState(true);
   const md = node.querySelector('.md');
   if (wantWeb && !imageIntent(text)) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (t('Searching the web…'));
+    waitWord('Searching the web…');
     const res = await webSearch(text.replace(/^\/(search|web)\s+/i, ''));
+    /* The search is over the moment it returns; the answer is being written after that, and that is thinking. */
+    waitWord('Thinking…');
     if (res.length) { userMsg.webctx = webContext(res); aiMsg.sources = res; }
     else {
       /* A lookup that came back empty is not a licence to answer from memory as though it were
@@ -1506,7 +1524,7 @@ async function sendMessage(text, attachments) {
   }
   const ip = imageIntent(text);
   if (ip) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (t('Drawing…'));
+    waitWord('Drawing…');
     try {
       const g = await generateImage(ip);
       aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = t('Here you go. Tell me what to change.');
@@ -1566,6 +1584,7 @@ async function sendMessage(text, attachments) {
        a question the app already has. The button re-issues the same request through the same path the
        Regenerate pill uses. */
     aiMsg.stalled = true;
+    aiMsg.wait = '';
     aiMsg.content = acc.trim() + '\n\n' + t('The answer stopped arriving. What is above is what came through - send again to continue.');
     aiMsg.provider = (used && used.provider) || 'lucid';
     aiMsg.model = (used && used.model) || 'lucid';
@@ -1600,6 +1619,7 @@ async function sendMessage(text, attachments) {
       if (retry.trim() && scriptOk(retry, wantLang)) acc = retry;
       else acc = cleanScript(retry, wantLang) || cleanScript(acc, wantLang) || t('The reply came back in the wrong script for that language. Ask again, or pick another language.');
     }
+    aiMsg.wait = '';
     aiMsg.content = acc.trim();
     aiMsg.provider = used.provider;
     aiMsg.model = used.model;
