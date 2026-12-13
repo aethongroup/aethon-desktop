@@ -32,7 +32,7 @@ set -euo pipefail
 # the third proves the control is never consulted for a pass, so a healthy deploy cannot be made
 # unmeasurable by an unhealthy control.
 run_self_test() {
-  command -v python3 >/dev/null 2>&1 || { echo "CANNOT MEASURE: the self-test cannot serve its planted states without python3, so nothing here was proved"; exit 3; }
+  command -v python3 >/dev/null 2>&1 || { echo "self-test: no python3, so the planted states cannot be served and this is unmeasured, not a pass"; exit 3; }
   local tmp; tmp=$(mktemp -d)
   cat > "$tmp/serve.py" <<'PY'
 import http.server, socketserver, sys, json
@@ -48,6 +48,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/health' and mode == 'up': return self.send(200, 'application/json', json.dumps({"ok": 1}).encode())
         if p == '/probe' and mode == 'data':    return self.send(200, 'application/json', b'{"ok":1}')
         if p == '/txt':                         return self.send(200, 'text/plain', b'ok')
+        if p == '/err':                         return self.send(500, 'text/html', HTML)
         return self.send(404, 'text/html; charset=utf-8', HTML)
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(('127.0.0.1', port), H) as s: s.serve_forever()
@@ -74,6 +75,7 @@ PY
   check "a target serving HTML while the account is down is a COULD NOT MEASURE, not a FAIL" 3 "http://127.0.0.1:$DOWN" /probe --control "http://127.0.0.1:$DOWN/api/health"
   check "a target answering as data passes without consulting the control at all" 0 "http://127.0.0.1:$DATA" /probe --control "http://127.0.0.1:$DOWN/api/health"
   check "a control that is the target's own URL does not launder a real failure" 1 "http://127.0.0.1:$DOWN" /probe --control "http://127.0.0.1:$DOWN/probe"
+  check "a target answering 5xx while the account answers as data is a FAIL" 1 "http://127.0.0.1:$UP" /err --control "http://127.0.0.1:$UP/api/health"
   check "--expect-json still refuses a 200 text/plain body" 1 "http://127.0.0.1:$UP" /txt --expect-json --control "http://127.0.0.1:$UP/api/health"
   # the could-not-measure sentence has to carry what it measured, or the next reader cannot tell a guess
   out=$(bash "$0" "http://127.0.0.1:$DOWN" /probe --control "http://127.0.0.1:$DOWN/api/health" 2>&1) || :
@@ -82,7 +84,7 @@ PY
     *) echo "FAIL self-test: the could-not-measure sentence does not print what it measured"; printf '%s\n' "$out" | sed 's/^/    /'; fails=$((fails+1)) ;;
   esac
   if [ "$fails" -gt 0 ]; then echo "SELFTEST FAIL: $fails case(s)"; exit 1; fi
-  echo "self-test: 6 cases, each state told apart from the others"
+  echo "self-test: 7 cases, each state told apart from the others"
   exit 0
 }
 
