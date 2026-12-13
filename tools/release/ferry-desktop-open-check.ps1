@@ -104,6 +104,19 @@ if ($installed -eq 'yes') {
       }
     }
     try { $proc.Refresh(); if ($proc.MainWindowTitle -eq 'FERRY by DATUM') { $window = 'yes' } } catch { }
+    # The shell does not implement FERRY_SHOT - that was FERRY's own desktop app, not this shared shell - so
+    # the frame is taken from the screen the window is on, the way the Windows install check already does.
+    if ($window -eq 'yes' -and $info -eq 'yes' -and -not (Test-Path $shot)) {
+      try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+        $bmp.Save($shot)
+        Write-Host "frame: captured the screen at $($b.Width)x$($b.Height)"
+      } catch { Write-Host "COULD-NOT-RUN: the screen could not be captured: $_" }
+    }
     if (Test-Path $shot) { $frame = 'yes' }
     if ($frame -eq 'yes' -and $info -eq 'yes' -and $window -eq 'yes') { break }
     if ($proc.HasExited) { break }
