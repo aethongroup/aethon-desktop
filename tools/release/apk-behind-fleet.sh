@@ -72,6 +72,16 @@ if [ "$SELFTEST" = 1 ]; then
 
   printf 'fam-behind\t%s\tBEHIND\n' "$ST/site-behind.json" > "$ST/s2.tsv"
   case_run "a family behind is a failure" 1 "BEHIND" "$ST/s2.tsv"
+  # A red has to route itself. The owner column reaches the verdict line, and a row that carries no owner
+  # says "unowned" rather than leaving the reader to work out who builds the product - which is how four
+  # products sat unrouted while the check knew exactly which site each of them had to match.
+  printf 'fam-behind\t%s\tBEHIND\tgate-suite\nfam-none\t-\tNONE\n' "$ST/site-behind.json" > "$ST/s4.tsv"
+  out=$(bash "$0" --sites "$ST/s4.tsv" --apk-dir "$ST/apks" --dir "$ST/run" 2>&1); rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "\[owner: gate-suite\]" && printf '%s' "$out" | grep -q "\[owner: unowned\]"; then
+    PASSED=$((PASSED+1)); echo "selftest ok: a red names the lane that owns the product, and a row without one says unowned"
+  else
+    FAILED=$((FAILED+1)); echo "selftest FAIL: a red does not name its owner (exit $rc)"; printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
+  fi
 
   printf 'fam-nosite\t-\tNOSITE\n' > "$ST/s3.tsv"
   case_run "a family with no site is NOT MEASURED, and nothing measurable is COULD-NOT-RUN" 3 "NOT MEASURED" "$ST/s3.tsv"
@@ -122,18 +132,23 @@ TAGS=$(git ls-remote --tags "https://x-access-token:${TOKEN}@github.com/${REPO}.
 [ -n "$TAGS" ] || TAGS=$(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null || true)
 [ -n "$TAGS" ] || { echo "COULD-NOT-RUN: no tags could be read from $REPO, so no published APK could be found"; exit 3; }
 
-while IFS=$'\t' read -r family site label; do
+while IFS=$'\t' read -r family site label owner; do
   case "$family" in ''|'#'*) continue ;; esac
   family=$(printf '%s' "$family" | tr -d ' ')
   site=$(printf '%s' "$site" | tr -d ' ')
   label=$(printf '%s' "$label" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  # Who builds this product. A red that does not name an owner routes itself to whoever is reading the log,
+  # which is how four products sat unrouted; "unowned" is a finding and a blank column is not, so a row
+  # without one says so in the verdict rather than leaving the reader to guess.
+  owner=$(printf '%s' "${owner:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  [ -n "$owner" ] || owner=unowned
   [ -n "$ONLY" ] && [ "$family" != "$ONLY" ] && continue
   # A row the filter kept. Counted so that a filter which keeps nothing can be told apart from a filter
   # that measured nothing: the first is a caller's mistake and the second is a product's gap, and before
   # this counter both printed the same PASS over zero rows.
   MATCHED=$((MATCHED+1))
   if [ "$site" = "-" ]; then
-    echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything"
+    echo "NOT MEASURED  $label ($family): no site build id is known for this product, so what its APK packages cannot be compared with anything [owner: $owner]"
     NOTMEASURED=$((NOTMEASURED+1)); continue
   fi
   if [ -n "$APK_DIR" ]; then
@@ -144,7 +159,7 @@ while IFS=$'\t' read -r family site label; do
     tag=$(printf '%s\n' "$TAGS" | grep -E "^${family}-v" | sort -V | tail -1)
   fi
   if [ -z "$tag" ]; then
-    echo "NOT MEASURED  $label ($family): no published ${family}-v* tag exists, so there is no APK to read"
+    echo "NOT MEASURED  $label ($family): no published ${family}-v* tag exists, so there is no APK to read [owner: $owner]"
     NOTMEASURED=$((NOTMEASURED+1)); continue
   fi
   apk="$DIR/$family.apk"
@@ -152,13 +167,13 @@ while IFS=$'\t' read -r family site label; do
     # A fixture run: the artifact is a file the caller planted, so nothing is downloaded and the tag is
     # whatever the caller's sites file says. This is how the self-test exercises the verdicts.
     if ! cp "$APK_DIR/$family.apk" "$apk" 2>/dev/null; then
-      echo "NOT MEASURED  $label ($tag): no artifact was planted for $family in $APK_DIR"
+      echo "NOT MEASURED  $label ($tag): no artifact was planted for $family in $APK_DIR [owner: $owner]"
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
   else
     apk_url=$(gh api "repos/$REPO/releases/tags/$tag" --jq '[.assets[] | select(.name|test("\\.apk$"))][0].browser_download_url' 2>/dev/null || true)
     if [ -z "$apk_url" ] || [ "$apk_url" = "null" ]; then
-      echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read"
+      echo "NOT MEASURED  $label ($tag): the release carries no .apk asset, so there is nothing to read [owner: $owner]"
       NOTMEASURED=$((NOTMEASURED+1)); continue
     fi
     if ! curl -fsSL --max-time 300 -o "$apk" "$apk_url"; then
@@ -178,7 +193,7 @@ while IFS=$'\t' read -r family site label; do
   printf '%s\n' "$out" | sed 's/^/   /'
   case "$rc" in
     0) CHECKED=$((CHECKED+1)) ;;
-    1) BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves" ;;
+    1) BEHIND=$((BEHIND+1)); echo "   VERDICT $label: BEHIND - the APK he would install is not the build the site serves [owner: $owner]" ;;
     *) NOTMEASURED=$((NOTMEASURED+1)) ;;
   esac
   rm -f "$apk"

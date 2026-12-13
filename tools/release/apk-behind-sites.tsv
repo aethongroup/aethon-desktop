@@ -1,17 +1,20 @@
 # Which published APK families package a web build, and the site whose build they must match.
 # family		site						label
+# owner			the lane that builds this product, so a red routes itself. "unowned" is a finding:
+#			nothing in this repo names an owner for that product, and a blank column would read as
+#			"not filled in yet" instead of "nobody".
 # A family whose site serves no build id is listed with a dash and the reason, never left out: a product
 # that is not in this file is a product nobody is watching, and the fleet reads that as NOT MEASURED.
-nur-android		https://nur-bpc.pages.dev			NUR
-cortex-android		https://cortex-datum.pages.dev			CORTEX
-prism-android		https://prism-axd.pages.dev			PRISM
-lucid-android		https://lucid-aethon.pages.dev			LUCID
-eon-android		https://aethon-eon.pages.dev			EON
-forge-android		https://aethonforge.pages.dev			FORGE
-almahdy-android		https://almahdy-store.pages.dev			ALMAHDY
-alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT
-ident-android		-						IDENT
-redline-android		-						REDLINE
-stash-android		-						STASH
-sentrix-android		-						SENTRIX
-orion-android		-						ORION
+nur-android		https://nur-bpc.pages.dev			NUR	unowned
+cortex-android		https://cortex-datum.pages.dev			CORTEX	unowned
+prism-android		https://prism-axd.pages.dev			PRISM	unowned
+lucid-android		https://lucid-aethon.pages.dev			LUCID	lucid lane
+eon-android		https://aethon-eon.pages.dev			EON	eon-datum-release lane
+forge-android		https://aethonforge.pages.dev			FORGE	eon-datum-release lane
+almahdy-android		https://almahdy-store.pages.dev			ALMAHDY	al-mahdi lane
+alhayat-android		https://alhayat-789.pages.dev			AL-HAYAT	al-hayat lane
+ident-android		-						IDENT	sentrix lane
+redline-android		-						REDLINE	unowned
+stash-android		-						STASH	unowned
+sentrix-android		-						SENTRIX	sentrix lane
+orion-android		-						ORION	unowned
