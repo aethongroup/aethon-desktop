@@ -331,5 +331,6 @@ window.LUCIDTR["el-GR"] = {
  "Restored — reloading": "Αποκαταστάθηκε — επανενεργοποίηση",
  "Save audio": "Αποθήκευση ήχου",
  "Saved to codes": "Αποθηκεύτηκε στους κώδικες",
- "code": "κώδικας"
+ "code": "κώδικας",
+ "Could not check for updates.": "Δεν μπορώ να ελέγξω για ενημερώσεις."
 };
