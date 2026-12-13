@@ -52,8 +52,20 @@ final class Updater {
     // The router answers one row for this product and platform, so the nesting this file used to walk
     // is gone. (The published 0.5.1 asks an older Worker route, /dl/versions, which still answers; this
     // fixes the next build, and the installed copy keeps working until it is replaced.)
+    //
+    // 2026-12-13: the constant below still named the Worker while the comment above said Pages, so the
+    // intent and the address had drifted apart. Measured at 13:09Z today: datum-dl.pages.dev/version/
+    // orion/android answered 200 application/json naming orion android 0.5.1, and the Worker answered 429
+    // to that path and to /dl/versions. So every installed ORION was reading a host that was refusing it,
+    // which is the exact failure the paragraph above records and was written to end. The address is the
+    // Pages route now, the same host every other updater in the family asks.
+    // What this does NOT do: an installed build keeps asking the address compiled into it, so the Worker
+    // route has to keep answering until the copies in the field have replaced themselves. The change
+    // reaches a phone only through an update, and the update can only be fetched from the address the old
+    // copy already has. Leave the Worker route in place; it costs one static answer, and removing it before
+    // the field has moved strands every copy that has not.
     private static final String VERSIONS =
-            "https://aethon-dl.aethongroup.workers.dev/version/orion/android";
+            "https://datum-dl.pages.dev/version/orion/android";
     private static final String PRODUCT = "orion";
     private static final String PLATFORM = "android";
 
