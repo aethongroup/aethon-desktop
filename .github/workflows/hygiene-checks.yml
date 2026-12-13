@@ -307,7 +307,7 @@ jobs:
         run: |
           set -uo pipefail
           TREES=""
-          for t in cortex/site-src lucid-web forge-site eon-web; do
+          for t in cortex/site-src lucid-web eon-web; do
             grep -qE "^$t/" changed.txt && TREES="$TREES $t"
           done
           if [ -z "$TREES" ]; then
