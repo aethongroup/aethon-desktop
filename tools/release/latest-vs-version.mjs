@@ -19,6 +19,7 @@
 // exit: 0 every product's two URLs name the same tag and size / 1 one disagrees, named with both stamps and
 // both sizes / 3 a URL could not be measured, so nothing is claimed about it.
 
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -45,6 +46,15 @@ async function sizeOf(url) {
   const h = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'cache-control': 'no-cache' } });
   const hl = h.headers.get('content-length');
   return hl ? Number(hl) : null;
+}
+
+// The sha256 of the bytes a URL serves. Only called when a size disagrees, because it is the only way to tell
+// a stale row in the feed from a tag serving different bytes, and it costs a download.
+async function shaOf(url) {
+  const r = await fetch(url, { redirect: 'follow' });
+  if (!r.ok) throw new Error(`${url} answered ${r.status}`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 // Where /latest/<product>/<os> finally lands, following the chain the host serves.
@@ -105,9 +115,29 @@ export async function check({ site = DEFAULT_SITE, products = null, fetchJson = 
       let servedSize = null;
       try { servedSize = await size(latest.url); } catch { servedSize = null; }
       const wantSize = Number(want.size) || null;
-      if (latestTag === versionTag && (!wantSize || !servedSize || wantSize === servedSize)) {
+      // A size that disagrees with the feed row is not the same defect as a link that hands out another build,
+      // and the difference matters to whoever has to fix it: eon/web on 2026-12-13 served 2,195,390 bytes under
+      // the tag the feed named, hashing to the sha256 the feed named, while the feed's row said 2,195,367. Same
+      // build, wrong row. So the bytes are only hashed when the sizes disagree, and the sentence says which of
+      // the two it is.
+      let sizeNote = null;
+      if (latestTag === versionTag && wantSize && servedSize && wantSize !== servedSize) {
+        let served = null;
+        try { served = want.sha256 ? await shaOf(latest.url) : null; } catch { served = null; }
+        if (served && want.sha256 && served === want.sha256) {
+          sizeNote = `the same build - the served bytes hash to the sha256 the feed names - but the feed states ${wantSize} bytes and the host serves ${servedSize}, so the feed's row is wrong by ${servedSize - wantSize}`;
+        } else if (served && want.sha256) {
+          sizeNote = `the same tag serving different bytes: the feed names sha256 ${want.sha256.slice(0, 12)} and the host serves ${served.slice(0, 12)} (${wantSize} vs ${servedSize} bytes)`;
+        } else {
+          sizeNote = `the same tag with ${wantSize} bytes in the feed and ${servedSize} served, and the sha256 could not be read to say which it is`;
+        }
+      }
+      if (latestTag === versionTag && !sizeNote && (!wantSize || !servedSize || wantSize === servedSize)) {
         out(`  ok   ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes, feed row says ${wantSize ?? 'no size'})`);
         agreed += 1;
+      } else if (sizeNote) {
+        out(`  FAIL ${name}/${os}: /version says ${versionTag} and /latest serves ${latestTag}: ${sizeNote}`);
+        disagree += 1;
       } else {
         out(`  FAIL ${name}/${os}: /version says ${versionTag} (${wantSize ?? 'no size'} bytes) and /latest serves ${latestTag} (${servedSize ?? 'size unread'} bytes) - the link a person taps gives them ${latestTag}`);
         disagree += 1;

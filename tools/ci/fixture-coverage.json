@@ -798,6 +798,12 @@
    "refusals": 23,
    "state": "none"
   },
+  "tools/release/deploy-readback.sh": {
+   "cases": 5,
+   "kind": "suite",
+   "refusals": 13,
+   "state": "cases"
+  },
   "tools/release/deploy-version-has-release.sh": {
    "cases": 14,
    "kind": "suite",
