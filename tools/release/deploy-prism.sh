@@ -534,7 +534,14 @@ done
 # download is a fact that can be read in a second, so it is read instead of inferred.
 if [ -z "$CONC" ]; then
   ZIPNAME="prism-$B-web.zip"
-  HAVE=$(gh api "repos/$REPO/releases/tags/prism-web-$B" 2>/dev/null \
+  # Resolved by name through gh release view, not through GET /releases/tags/<tag>. That endpoint answers 404
+  # for a draft - measured 2026-12-13: a draft release answered under its untagged alias with the right
+  # tag_name while the same tag answered 404 - so a release that is still a draft would read here as absent,
+  # and this step would say "the site is live with nothing to download" about a release that has the file.
+  # Today prism-web-$B is created published (prism-web-release.yml creates it with no --draft), so the old
+  # read worked in the normal case; this is the strict improvement that removes the dependence on which of
+  # the two it is, and it is the same resolution publish-release-asset.sh uses.
+  HAVE=$(gh release view "prism-web-$B" --repo "$REPO" --json assets 2>/dev/null \
          | jq -r --arg n "$ZIPNAME" '.assets[]? | select(.name == $n) | .name' | head -1 || true)
   if [ "$HAVE" = "$ZIPNAME" ]; then
     echo "   run $ID has not concluded yet, but prism-web-$B already carries $ZIPNAME: the download is published and"
