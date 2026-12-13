@@ -32,13 +32,12 @@ import { join, relative, basename } from 'node:path';
 const HOST = 'aethon-dl.aethongroup.workers.dev';
 
 /* Files that may not name the host yet, each with the reason it is still there and who owns it. Printed
-   on every run, never silent: an exception nobody sees is the same as no rule. */
-const KNOWN = [
-  {
-    path: 'nur-android-src/app/src/main/java/com/aethon/nur/Updater.java',
-    why: 'the nur lane owns this tree; the same one-line host move is owed there and this scanner will keep naming it until that lane makes it',
-  },
-];
+   on every run, never silent: an exception nobody sees is the same as no rule.
+   EMPTY since 2026-12-13 16:12, and the emptiness is printed rather than left as an absent list - an
+   empty list says the rule covers every shipped updater, and a reader can see that it was a decision.
+   The last entry was nur-android-src, whose lane moved its constant in its own patch; it was removed in
+   the same commit that applied that patch, together with the self-test case that read KNOWN[0]. */
+const KNOWN = [];
 
 const ROOTS = (dir) => readdirSync(dir)
   .filter((n) => !n.startsWith('.') && n !== 'node_modules')
@@ -86,8 +85,12 @@ function selfTest() {
   const worker = scan([{ path: 'mirror/_worker.js', text: `const WORKER = 'https://${HOST}';` }]);
   say(worker.length === 0, 'Worker code that names the Worker is ignored, because it runs there');
 
-  const known = scan([{ path: KNOWN[0].path, text: `"https://${HOST}/version/nur/android"` }]);
-  say(known.length === 1, 'the known exception is still detected by the scanner (the exception is applied by the caller, not by hiding the hit)');
+  // The exception list is empty, so this case proves the property that matters now: a hit on any path is
+  // a hit, with nothing filtered out before the caller decides. The case that used to read KNOWN[0] went
+  // with the entry, in the same commit - a fixture pinned to an exception that no longer exists is how a
+  // self-test starts passing for the wrong reason.
+  const nur = scan([{ path: 'nur-android-src/app/src/main/java/com/aethon/nur/Updater.java', text: `"https://${HOST}/version/nur/android"` }]);
+  say(nur.length === 1 && nur[0].path.startsWith('nur-android-src/'), 'with the exception list empty, the path that used to be excepted is reported like any other');
 
   const mixed = scan([
     { path: 'a-src/x.js', text: 'ok\nfine\n"' + HOST + '"' },
@@ -111,6 +114,9 @@ const unexpected = hits.filter((h) => !knownPaths.has(h.path));
 const stillKnown = KNOWN.filter((k) => hits.some((h) => h.path === k.path));
 
 console.log(`scanned ${files.length} file(s) in ${ROOTS(cwd).length} shipped source tree(s) for ${HOST}`);
+console.log(KNOWN.length === 0
+  ? '  known exceptions: none - the list is empty, so this rule covers every shipped updater with nothing hidden'
+  : `  known exceptions: ${KNOWN.length}`);
 for (const k of KNOWN) {
   console.log(`  known exception: ${k.path}${stillKnown.includes(k) ? '' : ' (no longer names the host - remove the exception)'} - ${k.why}`);
 }

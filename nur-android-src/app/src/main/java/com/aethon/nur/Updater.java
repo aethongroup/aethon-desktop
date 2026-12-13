@@ -40,7 +40,14 @@ final class Updater {
     private static final String TAG = "NUR";
     // The router answers one row for this product and platform: product, os, version, tag, repo, file,
     // url, sha256. Asking it for the row directly means the nesting this file used to walk is gone.
-    private static final String VERSIONS = "https://aethon-dl.aethongroup.workers.dev/version/nur/android";
+    // 2026-12-13: this named the Worker host. Measured at 16:12 EET today: datum-dl.pages.dev/version/nur/
+    // android answered 200 application/json naming nur android 1.0.8, and the Worker answered 429 to that
+    // path - it is a routing layer that has been rate-limited and allowance-limited twice this week, and an
+    // address compiled into a shipped app is the worst thing to point at one, because the app cannot change
+    // it from the field. datum-dl.pages.dev answers the same flat row as a static route and costs no Worker
+    // requests. An installed build keeps the old address until it updates itself, so the Worker route has to
+    // keep answering until the field has moved; do not remove it early.
+    private static final String VERSIONS = "https://datum-dl.pages.dev/version/nur/android";
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";
 
