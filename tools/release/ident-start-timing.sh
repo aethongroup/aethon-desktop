@@ -9,7 +9,60 @@
 #
 # The settle window is not widened anywhere: this reports, the gate still decides.
 set -u
-APK=${1:?usage: ident-start-timing.sh <apk>}
+if [ "${1:-}" = "--self-test" ]; then
+  # Each refusal in this file, fired once. The adb calls are stubbed, so the cases run anywhere.
+  d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+  bad=0
+  say() { printf '%s %s\n' "$1" "$2"; [ "$1" = FAIL ] && bad=1; return 0; }
+  mkdir -p "$d/bin"
+  # a device that never focuses: dumpsys prints another package forever
+  cat > "$d/bin/adb" <<'EOF'
+#!/bin/sh
+case "$1" in
+  install) exit 0 ;;
+  uninstall|logcat|force-stop) exit 0 ;;
+  shell)
+    shift
+    case "$1" in
+      cmd) echo "app.sentrix/.MainActivity" ;;
+      am) echo "Status: ok" ;;
+      dumpsys) echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/com.android.launcher3.Launcher}" ;;
+    esac ;;
+esac
+exit 0
+EOF
+  chmod +x "$d/bin/adb"
+  out=$(ADB="$d/bin/adb" sh "$0" "$d/missing.apk" app.sentrix 5 2>&1); rc=$?
+  [ "$rc" = 3 ] && printf '%s' "$out" | grep -q "CANNOT MEASURE: no APK" && say PASS "no APK refuses with CANNOT MEASURE and exit 3" || say FAIL "no APK: exit $rc, said $out"
+  : > "$d/app.apk"
+  out=$(ADB="$d/bin/adb" sh "$0" "$d/app.apk" app.sentrix 1 2>&1); rc=$?
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "NEVER FOCUSED" && say PASS "a device that never focuses reports NEVER FOCUSED and exits 1" || say FAIL "never-focused: exit $rc, said $out"
+  # a device that focuses on the second read
+  cat > "$d/bin/adb2" <<'EOF'
+#!/bin/sh
+case "$1" in
+  install) exit 0 ;;
+  uninstall|logcat|force-stop) exit 0 ;;
+  shell)
+    shift
+    case "$1" in
+      cmd) echo "app.sentrix/.MainActivity" ;;
+      am) echo "Status: ok" ;;
+      dumpsys)
+        n=$(cat "$D/f" 2>/dev/null || echo 0); echo $((n+1)) > "$D/f"
+        if [ "$n" -ge 1 ]; then echo "  mCurrentFocus=Window{2 u0 app.sentrix/app.sentrix.MainActivity}"
+        else echo "  mCurrentFocus=Window{1 u0 com.android.launcher3/com.android.launcher3.Launcher}"; fi ;;
+    esac ;;
+esac
+exit 0
+EOF
+  chmod +x "$d/bin/adb2"
+  out=$(D="$d" ADB="$d/bin/adb2" sh "$0" "$d/app.apk" app.sentrix 5 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "TIME-TO-FOCUS:" && say PASS "a device that focuses reports TIME-TO-FOCUS" || say FAIL "focusing device: exit $rc, said $out"
+  [ "$bad" = 0 ] && echo "ident-start-timing self-test: the three outcomes are all reachable - no APK, never focused, focused"
+  exit "$bad"
+fi
+APK=${1:?usage: ident-start-timing.sh <apk> [package] [seconds] | --self-test}
 PKG=${2:-app.sentrix}
 LIMIT=${3:-120}
 ADB=${ADB:-adb}

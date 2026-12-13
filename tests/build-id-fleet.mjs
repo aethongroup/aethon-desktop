@@ -36,7 +36,11 @@ function stamp(p, dir, id) {
   /* --product, because this test copies each tree to a temp directory: stamp-build recognises a product by
      its web.dir inside the repo, and a copied tree is not at that path. The product is the one this check is
      already looping over, so it is named rather than guessed from a path that does not exist here. */
-  return execFileSync('node', [join(root, 'tools/release/stamp-build.mjs'), '--src', dir, '--product', p], { encoding: 'utf8', stdio: 'pipe' });
+  /* --version-authority-is-this-tree, because this check measures the content id and not the number: the
+     tree it copies is the only place the version it stamps can come from, and naming that is what the
+     stamper now requires instead of preserving silently. Passing a product's package.json here would
+     make the id check depend on a file it does not measure. */
+  return execFileSync('node', [join(root, 'tools/release/stamp-build.mjs'), '--src', dir, '--product', p, '--version-authority-is-this-tree'], { encoding: 'utf8', stdio: 'pipe' });
 }
 
 function biggestShippedJs(dir) {
