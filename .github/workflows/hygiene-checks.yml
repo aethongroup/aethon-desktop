@@ -99,6 +99,37 @@ jobs:
               *)    bash "$f" --self-test ;;
             esac
           done
+      - name: The export checker still sees the editor's selection box, and passes a file without one
+        # tools/release/export-clean-check.mjs reads the picture rather than the source: it decodes the video and
+        # looks for a dashed white outline, 8 px on and 6 px off, repeated along a straight row - the mark only
+        # the editor draws. A grep for a function name is a check on a string that goes green or red on a
+        # comment, which is why this looks at pixels.
+        #
+        # No workflow produces a PRISM export, so this proves the checker rather than any shipped file: one
+        # frame is built with the mark and one without, and the first must fail while the second passes. A
+        # checker nobody has watched fail is the defect it exists to catch, one level up.
+        shell: bash
+        run: |
+          set -e
+          D=$(mktemp -d)
+          F=""
+          for i in $(seq 0 28); do F="${F}drawbox=x=$((i*14)):y=50:w=8:h=2:color=white:t=fill,"; done
+          ffmpeg -v error -y -f lavfi -i color=c=black:s=400x100:d=1 -vf "${F%,}" -r 2 -pix_fmt yuv420p "$D/marked.mp4"
+          ffmpeg -v error -y -f lavfi -i color=c=black:s=400x100:d=1 -r 2 -pix_fmt yuv420p "$D/clean.mp4"
+          set +e
+          node tools/release/export-clean-check.mjs "$D/marked.mp4" > "$D/marked.txt" 2>&1; M=$?
+          node tools/release/export-clean-check.mjs "$D/clean.mp4" > "$D/clean.txt" 2>&1; C=$?
+          set -e
+          cat "$D/marked.txt" "$D/clean.txt"
+          if [ "$M" != "1" ]; then
+            echo "FAIL: the export checker did not flag a frame carrying the editor's dashed mark (exit $M), so its pass on a real file would mean nothing"
+            exit 1
+          fi
+          if [ "$C" != "0" ]; then
+            echo "FAIL: the export checker failed a file with no mark on it (exit $C)"
+            exit 1
+          fi
+          echo "the export checker sees the mark, and passes a clean file"
 
   touched:
     name: The files this push changed, and the two lints that read them
