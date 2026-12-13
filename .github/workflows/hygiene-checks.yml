@@ -40,6 +40,10 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+  # Called by hygiene-full.yml, the hourly run that no push can cancel. The gates below are the per-push
+  # verdict; the full run needs the same set inside a run that is guaranteed to finish, so it calls this file
+  # rather than keeping a second copy of these steps that would drift.
+  workflow_call:
 
 permissions:
   contents: read
@@ -53,7 +57,7 @@ jobs:
       # six, because main is linear and the newest tree contains every earlier commit. A pull request is
       # the case the no-cancel rule was written for - a cancelled check there means a merge was never
       # checked - so the expression keeps that: never cancel a PR, always supersede a push.
-      group: gate-rules-${{ github.ref }}
+      group: gate-rules-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -137,9 +141,13 @@ jobs:
   touched:
     name: The files this push changed, and the two lints that read them
     concurrency:
-      group: hygiene-push-${{ github.ref }}
+      group: hygiene-push-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: true
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Anything but a pull request. A pull request is the case this job's lints are not scoped for - they read
+    # the whole tree - and a scheduled or called run has no push to diff against, which the step already handles
+    # by treating every file as in scope. Leaving the schedule out meant the daily sweep ran these lints on
+    # nothing: the condition read as if it covered the schedule and did not.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -307,7 +315,7 @@ jobs:
     concurrency:
       # Same rule as gate-rules above, for the same reason: a superseded push run is a run whose answer
       # the next commit already carries. A pull request run is never cancelled.
-      group: hygiene-coverage-${{ github.ref }}
+      group: hygiene-coverage-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: ${{ github.event_name == 'push' }}
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

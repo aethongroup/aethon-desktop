@@ -61,6 +61,10 @@
       "owner": "the workflow-hygiene lane (this one)",
       "why": "The hygiene coverage record: it reads the runs of every other hygiene job. If this stops, the record that proves the gates ran stops with it, and nothing else reads this file."
     },
+    "hygiene-full.yml": {
+      "owner": "the workflow-hygiene lane (this one)",
+      "why": "Every gate in the tree, hourly, in a run no push can cancel, and a record on the commit it measured. The per-push verdict loses a race it cannot win - measured 2026-12-11, one push every 110 seconds against a 142-second run - and the daily sweep that did finish was red in seventeen jobs for a day with nothing on any commit saying so. If this stops running, commits stop getting a full verdict and the records stop being written."
+    },
     "installer-sweep.yml": {
       "owner": "the installer/release lane",
       "why": "Every published Windows installer, swept daily. If the sweep stops, an installer that no longer installs goes unnoticed until someone tries it."

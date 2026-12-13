@@ -29,6 +29,9 @@ on:
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
+  # Called by hygiene-full.yml, the hourly run that no push can cancel, so the full run runs this sweep inside a
+  # run that is guaranteed to finish rather than keeping a second copy of thirty gate steps.
+  workflow_call:
 # Red means "this push broke something". Every check step below runs its gate through
 # tools/ci/gate-vs-base.py, which runs the same gate on the base this push was pushed onto. A gate that
 # fails on the base as well is not red for this push: the job stays green, names the findings as
