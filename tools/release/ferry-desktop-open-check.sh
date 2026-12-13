@@ -173,8 +173,12 @@ if [ "$INSTALLED" = yes ]; then
       # inside app.asar, which is read-only once packaged, so waiting for the app to hand over a file waits
       # forever on Linux. The window is the evidence either way, and this is the same window the title test
       # just found.
-      if [ ! -s "$SHOT" ] && command -v import >/dev/null 2>&1; then
-        import -window "$WINID" "$SHOT" 2>/dev/null || true
+      if [ ! -s "$SHOT" ]; then
+        if command -v import >/dev/null 2>&1; then
+          import -window "$WINID" "$SHOT" 2> "$EV/import.err" || true
+        else
+          echo "note: no import (imagemagick) on this machine, so the window could not be photographed" > "$EV/import.err"
+        fi
       fi
     fi
     if [ -s "$SHOT" ]; then FRAME=yes; fi
@@ -197,7 +201,8 @@ if [ "$INSTALLED" = yes ]; then
   # An empty log is a fact worth printing, not a blank. On 2026-12-13 the linux leg said "installed: yes"
   # and then nothing for ninety seconds: the app wrote zero bytes, and the verdict could only say it never
   # started its engine. This says why it could not be seen, in the same breath.
-  if [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; then
+  if [ "$FRAME" = no ] || { [ "$ENGINE" = no ] && [ "$INFO" = no ] && [ "$WINDOW" = no ]; }; then
+    echo "diagnostics: import on PATH: $(command -v import || echo no); window id: ${WINID:-none}; import said: $(head -2 "$EV/import.err" 2>/dev/null | tr '\n' ' ' || echo nothing)" 
     echo "diagnostics: app.log $(stat -c%s "$EV/app.log" 2>/dev/null || echo 0) bytes; ${APP_CMD[0]} on PATH: $(command -v "${APP_CMD[0]}" || echo no); xvfb-run: $(command -v xvfb-run || echo no); app.rc: $(cat "$EV/app.rc" 2>/dev/null || echo 'not written')"
     head -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
     tail -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
