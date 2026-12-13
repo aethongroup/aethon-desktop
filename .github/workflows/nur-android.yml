@@ -376,6 +376,30 @@ jobs:
           set -e
           cd nur-android-src
           chmod +x gradlew
+          # A repository refusing a dependency is not a verdict on the app. This function runs gradle,
+          # keeps its output, and when the build fails it separates "a host would not serve us" from
+          # "the app does not build": the first is COULD-NOT-MEASURE with the host named and the number
+          # of failed resolutions, the second is a plain failure. Measured 2026-12-13, run 49089320213:
+          # repo.maven.apache.org returned 429 for four dependencies and the run read as a red on NUR.
+          build_apk() {
+            echo "repository retries: $(grep -E 'repository.max.retries|repository.initial.backoff' gradle.properties | tr '\n' ' ')"
+            set +e
+            ./gradlew --no-daemon "$1" 2>&1 | tee /tmp/gradle-build.log
+            local status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -ne 0 ]; then
+              local hosts attempts
+              hosts=$(grep -oE "Could not GET 'https://[^/']+" /tmp/gradle-build.log | sed "s|.*//||" | sort -u | paste -sd, -)
+              attempts=$(grep -cE "Could not GET 'https://|status code (429|5[0-9][0-9])" /tmp/gradle-build.log || true)
+              if [ -n "$hosts" ]; then
+                echo "::error::COULD-NOT-MEASURE - ${hosts} refused this build's dependencies (${attempts} failed resolution line(s)). Nothing was measured about the app: this is a repository refusing to serve, not a defect in NUR."
+                echo "COULD-NOT-MEASURE: ${hosts} refused the build's dependencies" >> "$GITHUB_STEP_SUMMARY"
+                exit 3
+              fi
+              echo "::error::FAIL - the build failed and no repository refusal is in the log, so this is the app or the build itself. The log is above."
+              exit 1
+            fi
+          }
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/nur-release.keystore
             cat >> app/build.gradle <<'GRADLE'
@@ -394,11 +418,11 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
+            build_apk assembleRelease
             APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
-            ./gradlew --no-daemon assembleDebug
+            build_apk assembleDebug
             APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
