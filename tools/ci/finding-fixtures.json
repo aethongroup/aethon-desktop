@@ -2,12 +2,12 @@
   "checkout/lint-checkout.py": {
     "findings": [
       {
-        "line": 106,
-        "objection": "job where-this-would-have-been-caught step 1 \"The same rules run in the lane, before the push\" runs tools/release/site-zip.mjs with no actions/checkout before it",
+        "line": 163,
+        "objection": "job where-this-would-have-been-caught step 1 \"The same rules run in the lane, before the push\" runs tools/release/verify-site.mjs with no actions/checkout before it",
         "path": ".github/workflows/lucid-site-guard.yml"
       }
     ],
-    "recorded": "recorded 2026-12-11 from the tree at ab9228db5"
+    "recorded": "recorded 2026-12-13 from the tree at 2aaa0c6ce: the step now runs verify-site.mjs where it ran site-zip.mjs on 2026-12-11, so the recorded wording followed the step rather than the step following the record"
   },
   "empty-verdict-empty-read/lint-empty-verdict.py": {
     "findings": [

@@ -1,15 +1,7 @@
 {
   "why": "Publishers that today ship an APK with no install evidence and no statement that it was not measured. This list may only shrink: fixing a lane means removing its row in the same commit, and a new silent publisher fails tools/ci/lint-apk-install-evidence.py the day it is written. Measured from the workflows themselves, not from memory.",
-  "measured_at": "2026-12-11",
+  "measured_at": "2026-12-13",
   "silent": [
-    {
-      "workflow": "cortex-android-build.yml",
-      "job": "android"
-    },
-    {
-      "workflow": "ident-android.yml",
-      "job": "build"
-    },
     {
       "workflow": "lucid-build-android.yml",
       "job": "android"

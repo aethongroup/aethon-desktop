@@ -12,11 +12,6 @@
 # lines, it does not add them.
 eon-windows-install-check.yml:install  # $exe until 2027-01-15
 flash-win.yml:flash  # Start-Process until 2027-01-15
-forge-desk-1012.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
-forge-desk-1013.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
-forge-desk-1014.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
-forge-desk-1015.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
-forge-desk-1016.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
 forge-main-source-check.yml:check  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
 gpu-sweep-win.yml:sweep  # Start-Process until 2027-01-15
 hub-aethon.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15

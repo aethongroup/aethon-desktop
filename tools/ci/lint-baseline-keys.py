@@ -152,6 +152,42 @@ BASELINES = {
     'job-writers-baseline.txt': dict(
         parts=[('lines', None)],
         note='key is <workflow>:<job>'),
+    'actionlint-baseline.json': dict(
+        parts=[('records', 'entries')],
+        note='key is the file, the rule kind and the message - the defect, not the line it sits on'),
+    'apk-install-evidence-baseline.json': dict(
+        parts=[('records', 'silent')],
+        note='key is <workflow>:<job>, which is the publisher; a publisher that starts measuring is a row to '
+             'delete in the commit that made it measure'),
+    'fixture-coverage.json': dict(
+        parts=[('counts', 'files')],
+        note='a count per gate file, not a key: how many refusals and cases that file has. The refresh reads the '
+             'file itself, and a rule that moved is re-pointed rather than counted twice '
+             '(tools/ci/refresh-fixture-coverage.mjs)'),
+    'fixture-red-proof.json': dict(
+        parts=[('records', 'proofs')],
+        identity=['gate', 'case'],
+        note='key is the gate and the case. The run id, the job id and the date beside it are the evidence that '
+             'the case was seen red, which is a fact about one execution and is frozen on purpose - naming the '
+             'execution is the point of a proof, so those fields are named here as evidence and are not identity'),
+    'flattened-exit-exceptions.json': dict(
+        parts=[('map', 'exceptions')],
+        note='key is the caller file and the script it calls, which is the pair that loses the exit code'),
+    'keystore-environment-exceptions.json': dict(
+        parts=[('records', 'entries')],
+        note='key is <workflow>:<job> that reads a keystore name without declaring the signing environment'),
+    'pipefail-pipes-baseline.json': dict(
+        parts=[('counts', '.')],
+        note='a count per file, not a key: fails on growth, prompts on shrink (lint-pipefail-pipes.py)'),
+    'scheduled-workflows.json': dict(
+        parts=[('map', 'watched')],
+        note='key is the workflow file path; the owner and the reason it is watched are prose beside it'),
+    'step-token-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>::<job>::<step>; the comment on the same line carries why that step is accepted'),
+    'workflow-needs-baseline.json': dict(
+        parts=[('records', 'offenders')],
+        note='key is the job and the need it names, which is the pair the lint reads'),
 }
 
 # No `@N` here: `wrangler@4` is a version pin in the pipeline text, not a line, and a check that reds on a
@@ -169,11 +205,16 @@ POSITION = [
 ]
 
 
-def keys_of(doc, kind, where):
+def keys_of(doc, kind, where, identity_fields=None):
     """The identity strings of one part of one baseline document.
 
     Each item is (key, shape) and, for a record, the record's non-prose fields as a third element, because a
     field called "line" is a claim about how the gate matches and not just another word in the key.
+
+    identity_fields names the fields that ARE the key, for a record whose other fields are evidence about one
+    execution. A proof that a case was seen red has to say which run it was seen in, and that run id is a
+    fact about the proof rather than a position in the tree - so the file says which two fields name the
+    thing, and the rest is allowed to be a date or a run id without this check calling it stale.
     """
     if kind == 'lines':
         # The key is what sits before a trailing comment. windows-image-baseline.txt writes
@@ -218,6 +259,12 @@ def keys_of(doc, kind, where):
             if not isinstance(rec, dict):
                 out.append((str(rec), 'record', ()))
                 continue
+            if identity_fields:
+                key = ' | '.join(str(rec.get(f, '')).strip() for f in identity_fields)
+                line_fields = [(n, str(v)) for n, v in rec.items()
+                               if n.lower() == 'line' or n.lower().endswith('_line')]
+                out.append((key, 'record', tuple(('LINE_FIELD', v) for _, v in line_fields)))
+                continue
             fields = []
             for name, value in rec.items():
                 if name.lower() in PROSE:
@@ -228,8 +275,8 @@ def keys_of(doc, kind, where):
                     fields.append(('LINE_FIELD', str(value)))
                 elif isinstance(value, (str, int)):
                     fields.append((name, str(value)))
-            identity = [v for n, v in fields if n != 'LINE_FIELD']
-            out.append((' | '.join(identity), 'record', tuple(fields)))
+            vals = [v for n, v in fields if n != 'LINE_FIELD']
+            out.append((' | '.join(vals), 'record', tuple(fields)))
         return out
     return []
 
@@ -243,7 +290,7 @@ def scan_file(path, spec):
     except Exception as exc:  # a baseline that cannot be read is a 3, never a pass
         return [('COULD NOT READ %s: %s' % (path, exc), 3)], [], 0
     for kind, where in spec['parts']:
-        got = keys_of(doc, kind, where)
+        got = keys_of(doc, kind, where, spec.get('identity'))
         if not got and where is not None and kind in ('records', 'paths', 'strings', 'map', 'counts') and (
                 doc if where == '.' else doc.get(where)) is None:
             fails.append(('%s: the part %r named in BASELINES is not in the file' % (path, where), 1))
@@ -256,6 +303,10 @@ def scan_file(path, spec):
             fields = item[2] if len(item) > 2 else ()
             keys += 1
             if kind == 'counts':
+                continue
+            if not key.replace('|', '').strip():
+                fails.append(('%s: a record names nothing - the fields this file says are its identity are all '
+                              'empty, so the entry cannot be matched to anything: %r' % (path, key[:160]), 1))
                 continue
             for pattern, why in POSITION:
                 if pattern.search(key):
@@ -354,6 +405,25 @@ SELFTEST = [
      {'a.json': dict(parts=[('counts', 'files')], note='x')},
      {'a.json': {'files': {'a.sh': 3}}}, 0),
     ('a baseline nobody classified', {}, {'a.json': {'entries': ['anything']}}, 1),
+    # The exception this file grew on 2026-12-13, and the case that keeps it narrow. A proof record says which
+    # run the case was seen red in, and that is a fact about one execution: allowed only for the fields the file
+    # declares as evidence, never for the fields that name the thing.
+    ('a proof record whose run id is evidence, in a file that names its identity',
+     {'a.json': dict(parts=[('records', 'proofs')], identity=['gate', 'case'], note='x')},
+     {'a.json': {'proofs': [{'gate': 'tools/x.sh', 'case': 'a reader that accepts a refusal',
+                             'run_id': '48777026579', 'job_id': '150930457071', 'date': '2026-12-12'}]}}, 0),
+    ('the same file with the run id in a field that names the thing',
+     {'a.json': dict(parts=[('records', 'proofs')], identity=['gate', 'run_id'], note='x')},
+     {'a.json': {'proofs': [{'gate': 'tools/x.sh', 'run_id': '48777026579'}]}}, 1),
+    # A file with no identity named must not let the first record's key leak into the second: the parameter
+    # that names the identity fields and the local that collects them were the same word, and a two-record
+    # fixture is what shows it.
+    ('two records in a file with no identity named, the second of which must not inherit the first key',
+     {'a.json': dict(parts=[('records', 'entries')], note='x')},
+     {'a.json': {'entries': [{'workflow': 'a.yml', 'job': 'one'}, {'workflow': 'b.yml', 'job': 'two'}]}}, 0),
+    ('a proof record whose identity fields are all empty',
+     {'a.json': dict(parts=[('records', 'proofs')], identity=['gate', 'case'], note='x')},
+     {'a.json': {'proofs': [{'gate': '', 'case': '', 'run_id': '48777026579'}]}}, 1),
 ]
 
 
