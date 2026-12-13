@@ -57,13 +57,17 @@ jobs:
           LANE_URL: ${{ vars.DL_WORKER_HOST }}/version/alhayat/android
         run: |
           set +e
-          bash tools/android/check-update-pointer.sh
+          bash tools/android/check-update-pointer.sh > /tmp/pointer.txt 2>&1
           rc=$?
+          cat /tmp/pointer.txt
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           case "$rc" in
             0) echo "::notice::the update pointer names the build the lane published" ;;
             1) echo "::error::the update pointer is stale or names bytes it does not serve - an installed build is told there is nothing to update to" ;;
-            3) echo "::error::NOT MEASURED - one side could not be read, so the pointer was not compared. This is not a pass." ;;
+            3) echo "::warning::NOT MEASURED - one side could not be read, so the pointer was not compared. The adapter below turns this into NOT VERIFIED rather than a red." ;;
             *) echo "::error::the check answered $rc, which is not one of its three endings, so nothing about the pointer was established" ;;
           esac
-          exit "$rc"
+          # Through the adapter: exit 3 used to mean a red step that had already said, in its own words, that
+          # nothing was compared - on 2026-12-13 the release lane answered 429 and this run went red on it.
+          bash tools/release/gate-exit.sh "the update pointer against the lane's build" "$rc" /tmp/pointer.txt || exit $?
+          exit 0
