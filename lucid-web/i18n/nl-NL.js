@@ -311,5 +311,6 @@ window.LUCIDTR["nl-NL"] = {
  "The preview did not open.": "Het voorbeeld is niet geopend.",
  "Mini games": "Minispellen",
  "Small offline games that run inside the app.": "Kleine offline games die in de app draaien.",
- "The preview did not open. Try again.": "Het voorbeeld is niet geopend. Probeer het opnieuw."
+ "The preview did not open. Try again.": "Het voorbeeld is niet geopend. Probeer het opnieuw.",
+ "Could not check for updates.": "Ik kon niet controleren op updates."
 };

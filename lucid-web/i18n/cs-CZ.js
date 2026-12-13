@@ -331,5 +331,6 @@ window.LUCIDTR["cs-CZ"] = {
  "Restored — reloading": "Obnoveno – načítá se",
  "Save audio": "Uložit zvuk",
  "Saved to codes": "Uloženo do kódů",
- "code": "kód"
+ "code": "kód",
+ "Could not check for updates.": "Nemohl jsem zkontrolovat aktualizace."
 };
