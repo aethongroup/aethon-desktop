@@ -157,6 +157,35 @@ jobs:
             [ "$c" = "success" ] && GREEN=yes
           done
           [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
+          # THE RETURN LEG, AND WHY ITS ABSENCE IS NOT A REFUSAL. The sign-in gate proves the sheet opens
+          # inside the app and the screen changes; it cannot prove the account control shows a real email,
+          # because that needs a password and a password does not go into CI. Evidence for that half is a
+          # person's own sign-in, recorded once against the tag as <tag>-signin-return-evidence, and once is
+          # enough while the half itself does not change. Holding the release for it would put a step on the
+          # user's side every release; saying nothing would let a sheet-level pass read as "sign-in works".
+          # So this looks, prints which half it saw, and writes that sentence into the release body. The
+          # stub-provider proof (lucid-signin-return-stub todo) is the automated fix; until then this is the
+          # honest record, not a gate.
+          RETURN_RUNS=$(gh api "/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-return-evidence&per_page=100" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          RETURN_STATE=""
+          for r in ${RETURN_RUNS:-}; do
+            c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
+            echo "return-leg evidence run $r: conclusion ${c:-unknown}"
+            [ "$c" = "success" ] && RETURN_STATE="run $r"
+          done
+          if [ -n "$RETURN_STATE" ]; then
+            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate), and the return leg is recorded in $RETURN_STATE."
+          else
+            SIGNIN_LINE="Sign-in: the sheet opens inside the app and the screen changes (sign-in gate). The return leg - the account control showing a real email after a real sign-in - is NOT VERIFIED for this tag: no ${{ inputs.tag }}-signin-return-evidence artifact exists. That is not a failure of this release; it is the part no workflow can drive without a password."
+          fi
+          echo "$SIGNIN_LINE"
+          # The body carries it, so the claim travels with the download rather than living in a run log
+          # that expires. Any earlier line of this shape is replaced, never duplicated.
+          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json body -q .body 2>/dev/null \
+            | grep -v '^Sign-in: ' > /tmp/body.txt || true
+          printf '%s\n%s\n' "$(cat /tmp/body.txt)" "$SIGNIN_LINE" > /tmp/body-new.txt
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --notes-file /tmp/body-new.txt
+
           # Exact or nothing, and read from the release rather than from the build log. gate-lessons.md
           # records that every LUCID Android tag before 10 December named a commit its APK was not built
           # from (1.9.95, 1.9.97, 1.9.98). The tag, the asset's bytes and the build identity inside the
