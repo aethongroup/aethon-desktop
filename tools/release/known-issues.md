@@ -3,6 +3,33 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+
+## 313 of 769 jobs declare no timeout, and 36 declare one too long to catch a hang (measured 2026-12-13)
+
+Two runs hung for two hours on the morning of 13 December - `feed-on-release` on "Ask the feed workflow to run
+now", and the downloads-page `page` job on "Ask datumhq to move the pins this generation changed" - and nothing
+alerted. A hung run is `in_progress`, not `failed`, so every alarm that watches conclusions stayed quiet while
+the feed sat a release behind and looked scheduled.
+
+Measured on the tree at `01160912d`:
+
+- **769 jobs in 434 workflows. 313 declare no `timeout-minutes`, across 190 workflows.** All 313 are recorded
+  in `tools/ci/job-timeouts-baseline.json`; the rule (`tools/ci/lint-job-timeouts.py`, wired into
+  `hygiene-checks.yml` with its own fixture) reds on a new job without one and on a recorded job that has since
+  gained one, so the baseline can only shrink.
+- **59 of the 313 poll, dispatch or wait** - `gh run view`, `gh run list`, `gh workflow run`, `sleep`, a retry
+  loop, a bounded `curl`. Those are the ones that can hang, and they are the order to pay the 313 down in. A job
+  that runs a script and exits needs a timeout to catch a runaway, which is a different defect.
+- **36 jobs declare more than 60 minutes**, which is longer than a hang check can catch anything. Two measured:
+  `windows-installer-first-install-sweep.yml::sweep` declares 180 minutes against 14 completed runs whose
+  maximum was 35 and whose median was 4; `ident-desktop-release.yml::build` declares 150 against 20 runs,
+  maximum 26, median 6. A timeout is satisfied by writing 360, and at that point every job has one and none of
+  them catches a hang.
+
+**What was fixed, and what is only recorded.** `feed-on-release` now has a 15-minute job timeout and `timeout 30`
+on each `gh` call in its dispatch step; downloads-page's `page` job has 25 minutes and the same bound on its
+pins step. The other 311 gaps and the 36 long timeouts are recorded, not fixed.
+
 ## A version document can be answered a generation old, and the `.json` form for a day (measured 2026-12-13)
 
 Measured on `datum-dl.pages.dev` at 02:08Z on 13 December, with the feed at generation
