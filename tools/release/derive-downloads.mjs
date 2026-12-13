@@ -1237,7 +1237,7 @@ function classifyRefusal(status, getHeader) {
   if (status >= 500) return 'the server: ' + status + ', which is not about this run';
   return 'HTTP ' + status;
 }
-async function feed(repo, stopBefore = null) {
+async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
   //
@@ -1248,7 +1248,7 @@ async function feed(repo, stopBefore = null) {
   // generation is carried forward from that feed instead of being re-derived from a page that no
   // longer reaches back to it (the obvious stop rule - stop once every family's tag has been seen -
   // does not work: it needed all 11 pages and still had two families unseen).
-  const CAP = 50;
+  const CAP = cap;
   const all = [];
   for (let page = 1; page <= CAP; page++) {
     const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
@@ -1302,7 +1302,11 @@ async function feed(repo, stopBefore = null) {
         break;
       }
     }
-    if (page === CAP) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
+    if (page === CAP) {
+      if (!allowCapHit) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
+      console.log(`deeper read for ${repo}: stopped at the ${CAP}-page ceiling, which is as far as this read goes without crossing GitHub's 1,000-result limit`);
+      break;
+    }
   }
   return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
     const ta = Date.parse(a.published_at || a.created_at || 0);
@@ -1568,10 +1572,65 @@ function everShipped(product, os) {
   return (feeds[p.repo || REPO_DEFAULT] || []).some((rel) => prefixes.some((pre) => R.familyMatch(rel.tag_name, pre)));
 }
 
+/* Does this file answer? The one question that separates a row from a record of a row. */
+function probeAnswers(url) {
+  if (!url) return false;
+  try {
+    const out = execFileSync('curl', ['-sS', '-L', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '25', '--retry', '2', url], { encoding: 'utf8' }).trim();
+    return out === '200';
+  } catch { return false; }
+}
+
 const resolved = {};
 for (const product of Object.keys(PRODUCTS)) {
   resolved[product] = {};
   for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
+}
+
+/* A platform that resolves to nothing is not always a product leaving a platform. The stop rule above
+   stops paging as soon as a page is older than the previous generation, so a release published before
+   that generation - or a release that was published and then set back to draft, taking its page with
+   it - is never read, and the row the live feed carries is the only thing left to fall back to. When
+   that row's file does not answer either, the run has nothing and refuses to write at all: on
+   2026-12-13 ferry's Windows and Linux rows named ferry-v0.1.7 files that answered 404 after the
+   release went back to draft, while the newest published ferry release, v0.1.5, sat past the stop and
+   served its files to anyone who asked. So when a row fails and the live row fails with it, that
+   repository is read deeper on purpose and the cells are resolved again from the fuller list. The
+   depth is bounded well under GitHub's 1,000-result ceiling, which is exactly what makes the
+   full-list mode unusable here - it answers 422 past it. */
+{
+  const DEEP_PAGE_CAP = 4;
+  const deeper = new Set();
+  const dead = [];
+  for (const product of Object.keys(PRODUCTS)) {
+    const prevRows = ((((previousFeed || {}).products || {})[product]) || {}).platforms || {};
+    for (const os of PAGE_PLATFORMS) {
+      const r = resolved[product] && resolved[product][os];
+      if (r && r.ok) continue;
+      const prev = prevRows[os];
+      if (!prev || !prev.url) continue;
+      if (probeAnswers(prev.url)) continue;   // the carry-forward proves it; nothing to read deeper for
+      dead.push(`${product}/${os}`);
+      deeper.add(PRODUCTS[product].repo || REPO_DEFAULT);
+    }
+  }
+  if (deeper.size) {
+    for (const repo of deeper) {
+      feeds[repo] = await feed(repo, null, DEEP_PAGE_CAP, true);
+      console.log(`deeper read for ${repo}: ${dead.join(', ')} name files that do not answer, so the release list was read up to ${DEEP_PAGE_CAP} pages deep instead of stopping at the previous generation`);
+    }
+    for (const product of Object.keys(PRODUCTS)) {
+      for (const os of PAGE_PLATFORMS) {
+        const r = resolved[product] && resolved[product][os];
+        if (r && r.ok) continue;
+        const again = resolveOne(product, os);
+        if (again && again.ok) {
+          resolved[product][os] = again;
+          console.log(`${product}/${os}: the deeper read resolves it to ${again.tag || again.version}, and the file behind it answers`);
+        }
+      }
+    }
+  }
 }
 
 // ---- the previous feed, so a row can never move backwards -----------------------------------------
@@ -2484,6 +2543,15 @@ function assertDirection(html) {
    heading, no row, no note - and the next generation read its release inside the window and it came
    back, which made it look like a flake. It was not a flake: the page and the feed were built from the
    same variable at two different moments. Carrying first means both read the same rows. */
+/* Does this row's file answer? Used only for a row about to be carried forward: the generator reads a
+   window of release pages, and a release that has gone back to draft is invisible to a read-only token, so
+   the row the live feed carries can name a file that stopped existing. On 2026-12-13 ferry-v0.1.7 was
+   published, recorded, and set back to draft minutes later; the feed kept the three Linux and Windows rows
+   pointing at files that answer 404, and every deploy of the site was refused for it. A row is carried
+   forward only when its file still answers; otherwise the platform resolves from the newest release this
+   run can read, which is the same rule the rest of the feed already follows. */
+const urlAnswers = probeAnswers;
+
 function carryForwardRows() {
   if (!STOP_BEFORE || !previousFeed) return 0;
   let carried = 0;
@@ -2497,6 +2565,10 @@ function carryForwardRows() {
       const carryRow = prevRows[os];
       if (!carryRow || !carryRow.version || !carryRow.tag) continue;
       if (readTags.has(carryRow.tag)) continue;          // it was in the pages read: an absence, not an absence of reading
+      if (!urlAnswers(carryRow.url)) {
+        console.log(`${product}/${os}: the live feed carries ${carryRow.tag}, and its file does not answer, so it is not carried - this platform resolves from the newest release this run can read`);
+        continue;
+      }
       resolved[product][os] = Object.assign({ ok: true, carriedForward: true }, carryRow);
       console.log(`${product}/${os}: the release this row names (${carryRow.tag}) was not in the pages read this run, so the row the live feed already carries is carried forward unchanged`);
       carried++;
