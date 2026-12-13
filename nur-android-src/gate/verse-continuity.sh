@@ -91,6 +91,33 @@ START=$(probe "(function(){
       var how='play-btn';
       if(!play){ play=[].slice.call(document.querySelectorAll('button.js-play'))[0]; how='verse-row js-play'; }
       if(!play) return res(JSON.stringify({started:false, why:'no play control: neither button.play-btn nor button.js-play exists'}));
+      /* The control is pressed while the recitation is playing, not after it has finished. On run
+         49070595837 the toggle ran after 34 seconds, by which time surah 113 had ended: the active element
+         was paused, the label read the play word, and the row reported its own late press as a failure of
+         the app. What the user asked for is the pause pressed mid-second-verse, so it fires one second
+         into the second verse from inside the same probe that counts the verses, and the reading travels
+         back with the gaps. */
+      var pressToggle=function(){
+        var b=document.querySelector('button.play-btn');
+        if(!b){ window.__vc.tog={ok:false, why:'no button.play-btn'}; return; }
+        var act=function(){ return [].slice.call(document.querySelectorAll('audio')).filter(function(x){return !x.paused;})[0] || document.querySelector('audio'); };
+        var first=act(); var before=first?first.paused:null; var l0=b.getAttribute('aria-label')||'';
+        b.click();
+        setTimeout(function(){
+          var a1=act(); var after1=a1?a1.paused:null; var l1=b.getAttribute('aria-label')||'';
+          b.click();
+          setTimeout(function(){
+            var a2=act();
+            window.__vc.tog={ok:true, before:before, after1:after1, after2:a2?a2.paused:null,
+              l0:l0, l1:l1, l2:b.getAttribute('aria-label')||'', ct:a2?+a2.currentTime.toFixed(2):null,
+              atVerse:window.__vc.verses.length};
+          },1500);
+        },1500);
+      };
+      var watch=setInterval(function(){
+        if(window.__vc.tog){ clearInterval(watch); return; }
+        if(window.__vc.verses.length>=2){ clearInterval(watch); setTimeout(pressToggle,1000); }
+      },250);
       play.click();
       res(JSON.stringify({started:true, control:how, rows:document.querySelectorAll('.q-ayat li, .ayah').length}));
     },1200);
@@ -103,48 +130,24 @@ echo "--- letting it run across the verse boundaries (${RUN_S}s)"
 sleep "$RUN_S"
 
 echo "--- what the audio element did"
-READ=$(probe "JSON.stringify({gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
+READ=$(probe "JSON.stringify({gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
 printf '%s\n' "$READ"
 
-# The control, not the sound: a player that runs on while its own button says play is the state the
-# second element produced on 13 Dec. Press it twice - a toggle that took the play() branch on the
-# element already playing leaves the button dead, and only the second press shows it.
-echo "--- pressing the player's control twice, and reading what the app says after each press"
-TOGGLE=$(probe "(function(){
-  var b=document.querySelector('button.play-btn');
-  if(!b) return JSON.stringify({ok:false, why:'no button.play-btn on this page'});
-  var act=function(){ var e=[].slice.call(document.querySelectorAll('audio')).filter(function(x){return !x.paused;})[0] || document.querySelector('audio'); return e; };
-  /* The label in each of the three states, because the words are the app's and not this gate's: the
-     dictionary maps play to one string and pause to another, in two languages, and a gate that looks for
-     the English word 'pause' reports a correct player as dead in Arabic. What is checked is that the label
-     differs between playing and stopped and comes back, which is the button following the player. */
-  var first=act(); var before=first?first.paused:null; var l0=b.getAttribute('aria-label')||'';
-  b.click();
-  return new Promise(function(res){ setTimeout(function(){
-    var a1=act(); var after1=a1?a1.paused:null; var l1=b.getAttribute('aria-label')||'';
-    b.click();
-    setTimeout(function(){
-      var a2=act(); var l2=b.getAttribute('aria-label')||'';
-      res(JSON.stringify({ok:true, before:before, after1:after1, after2:a2?a2.paused:null,
-        l0:l0, l1:l1, l2:l2, ct:a2?+a2.currentTime.toFixed(2):null}));
-    }, 1500);
-  }, 1500); });
-})()") || exit 3
-printf '%s\n' "$TOGGLE"
+# The control, not the sound. Its reading is in the payload above: it was pressed one second into the
+# second verse, while the recitation was playing, so the three labels and the three paused states describe
+# the same control the user presses.
 
-python3 - "$READ" "$BAR_MS" "$TOGGLE" <<'PY'
+python3 - "$READ" "$BAR_MS" <<'PY'
 import json, sys
 raw, bar = sys.argv[1], float(sys.argv[2])
-tog = {}
-try:
-    tog = json.loads(sys.argv[3])
-except Exception:
-    tog = {'ok': False, 'why': 'the toggle reading did not parse'}
 try:
     d = json.loads(raw)
 except Exception:
     print('COULD-NOT-RUN: the page did not return a reading this row can parse')
     raise SystemExit(3)
+tog = d.get('tog') or {}
+if not tog:
+    tog = {'ok': False, 'why': 'the control was never pressed - playback never reached a second verse, so the press was never due'}
 gaps = d.get('gaps') or []
 trace = d.get('trace') or []
 print('verse boundary gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps else 'none measured'))
