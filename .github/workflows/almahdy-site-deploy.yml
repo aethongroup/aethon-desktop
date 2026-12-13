@@ -413,9 +413,27 @@ jobs:
           # Functions bundle answers /api/* with index.html, 200, and no error anywhere.
           U=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/users")
           S=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/state")
-          echo "api/users=$U api/state=$S"
+          # The liveness route: public, answers ok and nothing else, and reads no state. Without it a
+          # monitor gets 401 for "down" and for "not allowed to ask", which is the same reading.
+          H=$(curl -s -o /tmp/apihealth -w '%{http_code}' "$BASE/api/health")
+          HC=$(curl -s -o /dev/null -w '%{content_type}' "$BASE/api/health")
+          HB=$(head -c 80 /tmp/apihealth | tr -d '\n')
+          echo "api/users=$U api/state=$S api/health=$H ($HC) $HB"
           test "$U" = "401" || { echo "FAIL: /api/users is $U (must refuse without a session - it lists people)"; exit 2; }
           test "$S" = "401" || { echo "FAIL: /api/state is $S (worker missing or broken)"; exit 2; }
+          test "$H" = "200" || { echo "FAIL: /api/health is $H without a token (it is the liveness route and must answer 200)"; exit 2; }
+          case "$HC" in
+            application/json*) ;;
+            *) echo "FAIL: /api/health answers '$HC', not JSON"; exit 2 ;;
+          esac
+          # The body carries ok and nothing about the yard: no counts, no names, no state.
+          case "$HB" in
+            *'"ok"'*) ;;
+            *) echo "FAIL: /api/health body does not carry ok: $HB"; exit 2 ;;
+          esac
+          case "$HB" in
+            *'count'*|*'users'*|*'items'*|*'sales'*) echo "FAIL: /api/health leaks state: $HB"; exit 2 ;;
+          esac
           bash rel/tools/release/assert-pages-api.sh "$BASE" /api/health --expect-json \
             || { echo "FAIL: the API assert failed - the site is answering an API path as the shell page"; exit 4; }
           echo "deploy verified: $BASE serves $TAG ($BUILT_ID)"
