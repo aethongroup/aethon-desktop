@@ -376,6 +376,8 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
       - name: Stage the Linux assets for the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -598,6 +600,8 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
       - name: The update file electron-updater reads, built from the installer itself
         shell: bash
         run: |
@@ -877,6 +881,8 @@ jobs:
           set -e
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
       - name: Stage the macOS images for the release
         env:
           GH_TOKEN: ${{ github.token }}
