@@ -364,6 +364,18 @@ jobs:
           grep -q "titleBarStyle: 'hiddenInset'" rb/main.js || { echo "FAIL: main.js has no macOS title bar branch"; exit 1; }
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK linux app=$APPV"
+      - name: Every module the packaged main.js asks for is in the package
+        # This instrument already existed, at tools/desktop/shell/check-package-requires.mjs, and this lane
+        # never called it. That is the whole reason six products shipped a binary that dies at
+        # main.js:472 with "Cannot find module './updatelog.cjs'": the shell requires the file, the template
+        # has it, and neither the copy list in assemble.mjs nor the files allowlist in package.json.tmpl
+        # named it. A check nobody runs is not a check, so it runs here, on every leg, and it can fail the
+        # build. The selftest runs first: a checker that cannot fail cannot pass a package.
+        shell: bash
+        run: |
+          set -e
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
       - name: Stage the Linux assets for the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -574,6 +586,18 @@ jobs:
           echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK windows app=$APPV"
+      - name: Every module the packaged main.js asks for is in the package
+        # This instrument already existed, at tools/desktop/shell/check-package-requires.mjs, and this lane
+        # never called it. That is the whole reason six products shipped a binary that dies at
+        # main.js:472 with "Cannot find module './updatelog.cjs'": the shell requires the file, the template
+        # has it, and neither the copy list in assemble.mjs nor the files allowlist in package.json.tmpl
+        # named it. A check nobody runs is not a check, so it runs here, on every leg, and it can fail the
+        # build. The selftest runs first: a checker that cannot fail cannot pass a package.
+        shell: bash
+        run: |
+          set -e
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-windows
       - name: The update file electron-updater reads, built from the installer itself
         shell: bash
         run: |
@@ -841,6 +865,18 @@ jobs:
           echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK mac app=$APPV"
+      - name: Every module the packaged main.js asks for is in the package
+        # This instrument already existed, at tools/desktop/shell/check-package-requires.mjs, and this lane
+        # never called it. That is the whole reason six products shipped a binary that dies at
+        # main.js:472 with "Cannot find module './updatelog.cjs'": the shell requires the file, the template
+        # has it, and neither the copy list in assemble.mjs nor the files allowlist in package.json.tmpl
+        # named it. A check nobody runs is not a check, so it runs here, on every leg, and it can fail the
+        # build. The selftest runs first: a checker that cannot fail cannot pass a package.
+        shell: bash
+        run: |
+          set -e
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" --selftest
+          node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-mac
       - name: Stage the macOS images for the release
         env:
           GH_TOKEN: ${{ github.token }}
