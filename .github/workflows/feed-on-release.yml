@@ -93,7 +93,14 @@ jobs:
     # working: on 2026-12-13 this job hung for two hours on the dispatch below and nothing alerted. The
     # bound here is the backstop; the `timeout 30` on each gh call is what makes a single hung request fail
     # the step instead of swallowing the whole job budget.
-    timeout-minutes: 15
+    #
+    # 45, and the arithmetic rather than a round number: the feed step now gives up after 600s of its own, the
+    # router step's two loops are 30 x 6s and 80 x 6s with one retry of the second - about 19 minutes at the
+    # very worst - and the other steps are seconds. That is ~30 minutes of honest worst case, so 45 leaves a
+    # third of the budget spare. The first number here was 15, which was below the work the job could do: a
+    # refresh that was working would have been cancelled by GitHub, and a cancelled run reads as somebody
+    # stopping it rather than as a job too short for its own work.
+    timeout-minutes: 45
     # Not gated on the publishing run's conclusion, and the reason is measured rather than cautious: on
     # 9 Dec the PRISM web release run (4835..., dispatched 23:39:13) created prism-web-v147e584 at
     # 23:39:36 and then failed its own post-publish check. This workflow fired at 23:39:40 - so the event
@@ -195,10 +202,17 @@ jobs:
           # read below would be the same bytes as the "before" read and every firing would skip. A
           # refresh that never appears or never finishes is not a reason to skip a deploy: it is the
           # one case where the answer is unknown, and unknown dispatches.
+          # One deadline for the whole step, not two loops each with their own opinion. Measured 2026-12-13:
+          # the two loops could wait 40 x 10s and then 60 x 10s - about 17 minutes - inside a job whose
+          # timeout-minutes was 15, so a refresh that was working could have its job cancelled by GitHub, and
+          # a cancelled run reads as somebody stopping it rather than as a job too short for its own work.
+          # A dispatch appears in seconds and a refresh takes a couple of minutes, so 10 minutes for the whole
+          # wait is generous; past that the answer is unknown and unknown dispatches.
+          DEADLINE=$(( SECONDS + 600 ))
           id=0
-          for i in $(seq 1 40); do
+          while [ "$SECONDS" -lt "$DEADLINE" ]; do
             sleep 10
-            id=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            id=$(timeout 30 gh run list --repo "$GITHUB_REPOSITORY" --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)
             if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
           echo "feed run id: $id"
@@ -207,8 +221,8 @@ jobs:
             echo "the refresh never started: the feed is unknown, so the router will be asked" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          for i in $(seq 1 60); do
-            s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+          while [ "$SECONDS" -lt "$DEADLINE" ]; do
+            s=$(timeout 30 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"' 2>/dev/null || echo unreadable)
             case "$s" in
               completed/*) echo "feed refresh $id concluded: $s"; echo "feed=done" >> "$GITHUB_OUTPUT"; exit 0;;
             esac
