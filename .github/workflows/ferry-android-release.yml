@@ -59,10 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: This repository, for the tooling
+      - name: This repository, at the root, for the tooling and for the emulator gate
+        # No `path:` here, and that is a change with a reason. The emulator gate this job now runs is the
+        # repository's own composite action, and it drives tools/release/gate/*.sh and
+        # tools/ci/require-binaries.sh by path from the workspace root. A tooling checkout under here/
+        # left those paths empty, so the gate would have stopped on a missing file and read like a
+        # broken runner instead of a workflow that asked for the wrong shape.
         uses: actions/checkout@v4
-        with:
-          path: here
 
       - name: FERRY's source, read with the stored token
         uses: actions/checkout@v4
@@ -94,7 +97,7 @@ jobs:
           # second release under a second name for the same number, which is exactly the split the
           # version work exists to prevent. It found no such release, tried to create it, and the
           # --verify-tag refused the tag it had just failed to push.
-          OUT=$(node here/tools/release/resolve-version.mjs --product ferry --family ferry --file "$FILE")
+          OUT=$(node tools/release/resolve-version.mjs --product ferry --family ferry --file "$FILE")
           echo "$OUT"
           echo "VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version=//p')" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$(printf '%s\n' "$OUT" | sed -n 's/^versionCode=//p')" >> "$GITHUB_ENV"
@@ -195,8 +198,31 @@ jobs:
           # the source this build came from.
           grep -q 'openSession' ferry-src/ferry/android/src/app/ferry/Update.java \
             || { echo "FAIL: no PackageInstaller session write in Update.java and no provider either, so the downloaded APK could never be installed"; exit 1; }
-          INSTALL_PATH=session bash here/tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
+          INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
+
+      - name: Install the APK this job is about to publish, and read its version back
+        # The audit reads the file. This opens it. Until now this job published an APK with nothing
+        # behind it: the build run measures nothing on a device either, so the release page was the only
+        # thing anyone could read and it said nothing about installation. The sweep named this job -
+        # "Every APK publish installs what it publishes" - and it was right.
+        #
+        # It runs on every dispatch, not only the publishing ones. The same file is built and audited
+        # either way, so a build-only run that skipped the install would be the same silence one step
+        # earlier, and the one run nobody watches is the one that would have caught a package Android
+        # refuses. The endings are the script's: 0 installed and reads what the release is named for,
+        # 1 did not install or reads something else, 3 installed but its version could not be read - a
+        # fact about this harness, not about the APK.
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ env.APK }}
+          VERSION: ${{ env.VERSION }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+        with:
+          script: bash tools/release/ferry-publish-install.sh
+          target: default
+          memory: '4096'
 
       - name: Publish the audited file
         if: inputs.publish == 'true'
@@ -207,6 +233,11 @@ jobs:
           set -e
           TAG="${TAG:-ferry-android-v$VERSION}"
           test -s "$APK" || { echo "FAIL: nothing audited, so nothing to publish"; exit 1; }
+          # The sentence a reader of the release page needs, with the run that measured it. The step
+          # below writes it into the body of a release that already exists, which is FERRY's usual
+          # case; this is the shape for the one this job creates itself.
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          INSTALL_LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
           # One tag per version, for every platform this product ships. The desktop release for the
           # same number already exists, so the APK is uploaded to it: a second release under a second
           # name would be the same version in two places, and an update check reading the tag family
@@ -241,10 +272,15 @@ jobs:
                 || { echo "FAIL: could not create the tag $TAG on $SRC_SHA, so there is no tag to publish under"; exit 1; }
               echo "created $TAG on $SRC_SHA"
             fi
+            {
+              echo "Built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+              echo ""
+              echo "$INSTALL_LINE"
+            } > "$GITHUB_WORKSPACE/release-notes.md"
             gh release create "$TAG" "$APK" "$APK.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "FERRY $VERSION" \
-              --notes "Built from ${{ inputs.repository }} at $SRC_SHA, audited before publication: no cleartext traffic, INTERNET and REQUEST_INSTALL_PACKAGES declared, an update provider present, and the signing certificate checked against the published key."
+              --notes-file "$GITHUB_WORKSPACE/release-notes.md"
           fi
           # Prove the release carries the file, by name, rather than trusting the upload's exit code:
           # an upload that lands nowhere looks exactly like one that worked.
@@ -252,6 +288,42 @@ jobs:
           grep -qx "$(basename "$APK")" "$GITHUB_WORKSPACE/release-assets.txt" \
             || { echo "FAIL: $TAG does not carry $(basename "$APK") after the upload; it carries:"; cat "$GITHUB_WORKSPACE/release-assets.txt"; exit 1; }
           echo "published $TAG, which carries $(basename "$APK")"
+
+      - name: Say in the release body that these bytes were installed
+        # A release page is what a person reads before deciding to install, and the desktop legs create
+        # the release for a version before the APK exists - so the APK usually lands on a body somebody
+        # else wrote, and a note that only the create path carried would never appear on it. This puts
+        # the line in afterwards, in both shapes, and keeps exactly one of it: any earlier install line
+        # is dropped and the current run's is the one that stays.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${TAG:-ferry-android-v$VERSION}"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}"
+          LINE="installed: this publish installed these bytes on an Android emulator and read versionName $VERSION back out of the package before uploading them - $RUN_URL"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId' > "$GITHUB_WORKSPACE/release-id.txt"
+          test -s "$GITHUB_WORKSPACE/release-id.txt" || { echo "FAIL: $TAG has no release id, so its body cannot be updated"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$GITHUB_WORKSPACE/release-body.md"
+          python3 - "$GITHUB_WORKSPACE/release-body.md" "$LINE" <<'PY'
+          import sys
+          path, line = sys.argv[1], sys.argv[2]
+          kept = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith("installed:")]
+          while kept and not kept[-1].strip():
+              kept.pop()
+          open(path, "w", encoding="utf-8").write("\n".join(kept + ["", line]) + "\n")
+          print(f"release body: {len(kept)} line(s) kept, then the install line for this run")
+          PY
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(cat "$GITHUB_WORKSPACE/release-id.txt")" \
+            -f body="$(cat "$GITHUB_WORKSPACE/release-body.md")" > /dev/null
+          # Read it back from the API rather than trusting the write: a body that did not change looks
+          # exactly like one that did, and this is the line the release page is judged on.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$GITHUB_WORKSPACE/release-body-after.md"
+          grep -qF "installed: this publish installed these bytes" "$GITHUB_WORKSPACE/release-body-after.md" \
+            || { echo "FAIL: $TAG's body does not carry the install line after the update"; exit 1; }
+          echo "$TAG says where these bytes were installed: $RUN_URL"
 
       - name: Keep the audited artefact and its hash
         if: always()
