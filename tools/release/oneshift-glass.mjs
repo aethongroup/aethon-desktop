@@ -28,6 +28,10 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-sch
 await send('Page.navigate', { url: `${APP}?lang=${LANG}` });
 for (let i = 0; i < 60; i++) { if (await ev("!!document.querySelector('.composer') && !!document.querySelector('.welcome')")) break; await sleep(200); }
 await ev(`(() => { const h = document.documentElement; h.dataset.look = 'oneshift'; h.dataset.theme = '${THEME}'; h.style.setProperty('--os-orb','206px'); return true; })()`);
+/* The saved theme wins over the attribute on the next render, so the stored choice is cleared first: without this
+   a light frame came out dark at 1280 and only the computed fill said so. */
+await ev("(() => { try { localStorage.removeItem('lucid.v1'); } catch (e) {} return true; })()");
+await ev(`(() => { document.documentElement.dataset.theme = '${THEME}'; return true; })()`);
 /* The opening state holds for 380ms after the app is ready and fades over the interface: a still taken before it
    leaves photographs the opening screen, not the look. */
 for (let i = 0; i < 40; i++) { if (!(await ev("!!document.getElementById('lucidBoot')"))) break; await sleep(100); }
