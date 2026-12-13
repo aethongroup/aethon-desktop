@@ -7,6 +7,16 @@
  * proof rather than claimed here.
  *
  * Run: node tools/release/notebook-store-test.mjs
+ *
+ * A note on the CI control beside this suite, because it taught something worth keeping. The control makes
+ * one mutation - the cap to 0 - and requires this file to print its FAIL verdict. Its first version patched
+ * the fixed BUDGET line, and when the budget became computed at write time that line stopped existing: the
+ * sed matched nothing, the suite passed, and the step went red with "the budget was not changed, so this
+ * control measured nothing". A control that silently measures nothing is the third state in its purest
+ * form - not green, not red, just absent - and the only reason it was noticed is that the step treats
+ * "nothing changed" as a failure. Any mutation a control makes has to be checked for having happened, and
+ * the thing it requires afterwards has to be the suite's own verdict rather than an exit code, because a
+ * crash also exits non-zero without any case having seen anything.
  */
 import { KEY, BUDGET, HARD_CAP, RESERVE, QUOTA_CHARS, parse, serialize, toDoc, budgetFor, save } from '../../lucid-web/notebook/store.mjs';
 import { addDocument, emptyCorpus } from '../../lucid-web/notebook/corpus.mjs';
