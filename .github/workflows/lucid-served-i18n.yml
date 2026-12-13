@@ -73,10 +73,20 @@ jobs:
       # item: ..."). The fleet packs shipped 95 of the second kind on 2026-12-11. This sweep reads every
       # cell of every pack in this tree, so it is where both belong.
       - name: Every pack keeps its names Latin and its placeholders intact
-        run: node tools/release/i18n_invariant_sweep.mjs
+        # The exit code is recorded before it is passed on, because the verdict step at the end has to be able
+        # to say WHICH check failed. On 2026-12-13 this step was red in eight consecutive runs and four steps
+        # after it never ran at all - including the two controls that prove this sweep and the debt gate can go
+        # red. A red step that hides its own proof is worse than no step.
+        run: |
+          set +e
+          node tools/release/i18n_invariant_sweep.mjs
+          rc=$?
+          echo "$rc" > /tmp/res-brand
+          exit $rc
       # A green that cannot go red is decoration: plant a dropped placeholder in a real pack and the sweep
       # has to name the cell and exit non-zero, or the gate above is a decoration too.
       - name: The sweep must go red on a planted dropped placeholder
+        if: always()
         shell: bash
         run: |
           set -e
@@ -111,6 +121,7 @@ jobs:
           fi
           echo "the sweep went red on a planted dropped placeholder, as it must"
           tail -3 /tmp/sweep-control.log
+          echo 0 > /tmp/res-planted
       # The site is served from this checkout. The packs, i18n.js, app.js and i18n-src.json are static
       # files under lucid-web/, so this hands the gate the same bytes production hands a browser without
       # spending the shared free plan's Function quota on every run - ten pack fetches a run took every
@@ -118,20 +129,28 @@ jobs:
       # purpose: it asks what the edge does with cache headers across a deploy, and a local server would
       # invent its own answer.
       - name: Serve the checkout the way the site serves it
+        if: always()
         run: |
           set -e
           python3 -m http.server 8788 --directory lucid-web > /tmp/http.log 2>&1 &
           for i in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:8788/i18n.js -o /dev/null 2>/dev/null; then
-              echo "the checkout is served on 127.0.0.1:8788"; exit 0
+              echo "the checkout is served on 127.0.0.1:8788"; echo 0 > /tmp/res-served; exit 0
             fi
             sleep 0.5
           done
           echo "::error::no local server answered on 127.0.0.1:8788, so nothing was measured"
           cat /tmp/http.log; exit 1
       - name: The served packs carry every string the app asks for
-        run: node tools/release/i18n-served-gate.mjs --selftest
+        if: always()
+        run: |
+          set +e
+          node tools/release/i18n-served-gate.mjs --selftest
+          rc=$?
+          echo "$rc" > /tmp/res-debt
+          exit $rc
       - name: The same gate must go red where there is no LUCID pack
+        if: always()
         run: |
           set +e
           EMPTY=$(mktemp -d)
@@ -148,6 +167,31 @@ jobs:
             exit 1
           fi
           echo "control ok: the gate went red where there is no pack (exit $rc)"
+          echo 0 > /tmp/res-nopack
+
+      # The verdict, from what the steps recorded rather than from whichever one happened to fail first. A step
+      # that never ran is not a pass: it is "did not report", and that is a failure of this job, because the
+      # whole point of the four controls above is that they run every time.
+      - name: The verdict, from every check's own result
+        if: always()
+        run: |
+          rc=0
+          row() {
+            if [ -f "/tmp/res-$1" ]; then
+              v=$(cat "/tmp/res-$1")
+              if [ "$v" = "0" ]; then printf '  %-10s pass\n' "$1"; else printf '  %-10s FAIL (exit %s)\n' "$1" "$v"; rc=1; fi
+            else
+              printf '  %-10s DID NOT REPORT - the step did not reach its own result line\n' "$1"; rc=1
+            fi
+          }
+          echo "verdict, check by check:"
+          row brand
+          row planted
+          row served
+          row debt
+          row nopack
+          if [ "$rc" -ne 0 ]; then echo "::error::at least one check above failed or did not report; the table names which"; fi
+          exit $rc
 
   where-this-would-have-been-caught:
     # A red run should teach the lane something it can use next time. This is the one sentence that turns
