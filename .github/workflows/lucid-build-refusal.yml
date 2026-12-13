@@ -35,8 +35,7 @@ jobs:
           # Every model name the worker can call, replaced by one that does not exist. The list is derived
           # by the shape of the names rather than by naming each one: a model added later is broken here
           # too, which is the point - this probe is about the path after the last provider fails.
-          sed -i -E "s/gemini-[a-z0-9][0-9a-z._-]*/no-such-model-for-probe/g; s#@cf/[A-Za-z0-9./_-]+#no-such-model-for-probe#g" /tmp/refusal/_worker.js
-          sed -i -E "s/const geminiKey = \(env\) =>[^;]*;/const geminiKey = (env) => '';/" /tmp/refusal/_worker.js
+          node tools/release/build-refusal-fixture.mjs /tmp/refusal/_worker.js
           # The daily-limit gate answers 503 BEFORE the provider path is reached, and it fails closed when
           # the counter cannot be read - which a preview alias cannot do. Left in place, this probe measures
           # the limit gate rather than the refusal this workflow exists for: run 49083226355 answered
