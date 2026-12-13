@@ -531,9 +531,14 @@ jobs:
               feed = json.load(open(p, encoding='utf-8'))
           except Exception:
               feed = {}
-          # pageStamp is the page's own hand-written version; pageId is what the tree actually hashes to.
-          # They can disagree - a page edited without its stamp moving - and both are in the file so that
-          # disagreement is visible rather than impossible to see.
+          # Two ids that are allowed to move independently, on purpose:
+          #   versionName names the RELEASE. It is derived from the page when the release is built and it
+          #     moves only when a release is published.
+          #   pageId names the PAGE. It is a hash of the tree that is being served, so it moves when the
+          #     page changes, whether or not a release happened.
+          # pageStamp is the page's own hand-written version and can lag the tree; both are written here so
+          # a page edited without its stamp moving, a page changed without a release, and a release with no
+          # page change are all visible in this file rather than impossible to see.
           feed.update({'versionCode': code, 'versionName': name, 'apk': url, 'sha256': sha, 'size': size,
                        'pageStamp': stamp, 'pageId': page_id})
           open(p, 'w', encoding='utf-8').write(json.dumps(feed, separators=(',', ':')))
