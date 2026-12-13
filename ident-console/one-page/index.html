@@ -966,10 +966,8 @@ window.sxCatalogSection=function(v){
     m.textContent=nn+' nodes'+((t.needs&&t.needs.length)?(' \u00b7 needs: '+t.needs.join(', ')):' \u00b7 no keys needed');
     var btn=document.createElement('button'); btn.className='g'; btn.textContent='Use on this device';
     btn.onclick=function(){
-      var d2=window.SX_LOCAL.load()||{workflows:[],runs:[],approvals:[],outbox:[],remote:{},syncAt:null,audit:[]};
-      d2.workflows=d2.workflows||[];
-      d2.workflows.push({id:'local-'+Math.random().toString(36).slice(2,10),name:t.name,version:1,graph:t.graph});
-      window.SX_LOCAL.save(d2);
+      var w={id:'local-'+Math.random().toString(36).slice(2,10),name:t.name,version:1,graph:t.graph};
+      if(window.sxLocalPut)window.sxLocalPut(w);
       btn.textContent='Added to this device'; btn.disabled=true;
     };
     c.appendChild(b); c.appendChild(d); c.appendChild(m);
@@ -1072,11 +1070,7 @@ window.sxRunHere=async function(w,out){
   // pushing into a separately loaded copy and saving it leaves the engine's data untouched, which is
   // how the first press of this said "Workflow missing" about a row on the screen.
   var e=window.SX_ENGINE;
-  e.data.workflows=e.data.workflows||[];
-  if(!e.data.workflows.some(function(x){return x.id===w.id;})){
-    e.data.workflows.push({id:w.id,name:w.name,version:w.version||1,graph:JSON.parse(JSON.stringify(graph))});
-    e.save();
-  }
+  window.sxLocalPut({id:w.id,name:w.name,version:w.version,graph:graph});
   out.textContent='Running on this device...';
   try{
     var r=await e.run(w.id,{});
@@ -1095,6 +1089,20 @@ window.sxRunServer=async function(w,out){
   }catch(e){
     out.textContent='The server did not run it: '+((e&&e.message)||e)+'. Nothing was started on this device.';
   }
+};
+/* One place that puts a workflow where the engine looks. The catalogue button wrote through a separate
+   copy of the store and the engine never saw it, so a template added there would have said "Workflow
+   missing" on its first run - the same fault as the first press of Run, one screen over. */
+window.sxLocalPut=function(w){
+  var e=window.SX_ENGINE;
+  if(!e)return null;
+  e.data.workflows=e.data.workflows||[];
+  var have=e.data.workflows.filter(function(x){return x.id===w.id;})[0];
+  if(have)return have;
+  var local={id:w.id,name:w.name,version:w.version||1,graph:JSON.parse(JSON.stringify(w.graph||{nodes:[],edges:[]}))};
+  e.data.workflows.push(local);
+  e.save();
+  return local;
 };
 window.sxDeviceLabel=function(w){
   var e=window.SX_ENGINE;
@@ -1273,7 +1281,26 @@ async function loadList(){try{const{workflows:every}=await api('GET','/api/workf
     // would arrive one click later than it should.
     const b=el('button',{class:'g',style:'padding:3px 10px;min-height:0;font-size:12px'},d.ok?'Run on this device':'Run on the server');
     b.onclick=function(ev){ev.stopPropagation();if(d.ok)window.sxRunHere(w,out);else window.sxRunServer(w,out);};
-    return el('div',{},el('div',{class:'mut',style:'font-size:12px'},d.text),el('div',{style:'margin-top:4px'},b),out);})(),w.lastRun?el('div',{class:'mut'},'Last run: ',el('span',{class:'pill '+w.lastRun.status},w.lastRun.status),w.lastRun.at?' '+ago(w.lastRun.at):'',w.failed24h?el('span',{class:'pill failed',style:'margin-inline-start:6px'},w.failed24h+' failed in 24h'):''):'',(w.tags||[]).length?el('div',{class:'row'},...w.tags.map(t=>el('span',{class:'pill'},t))):''));guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
+    return el('div',{},el('div',{class:'mut',style:'font-size:12px'},d.text),el('div',{style:'margin-top:4px'},b),out);})(),w.lastRun?el('div',{class:'mut'},'Last run: ',el('span',{class:'pill '+w.lastRun.status},w.lastRun.status),w.lastRun.at?' '+ago(w.lastRun.at):'',w.failed24h?el('span',{class:'pill failed',style:'margin-inline-start:6px'},w.failed24h+' failed in 24h'):''):'',(w.tags||[]).length?el('div',{class:'row'},...w.tags.map(t=>el('span',{class:'pill'},t))):''));
+ // The workflows that live only on this device - added from the library, or run here and never synced.
+ // They belong on the list of workflows, not only in Data: a workflow a person added and cannot see is
+ // a workflow they will add again.
+ try{const e=window.SX_ENGINE;const seen=new Set(all.map(x=>x.id));
+   const localOnly=((e&&e.data&&e.data.workflows)||[]).filter(x=>!seen.has(x.id));
+   if(localOnly.length){
+     l.append(el('div',{class:'mut',style:'margin:10px 0 4px'},'On this device'));
+     for(const w of localOnly){
+       const d=window.sxDeviceLabel?window.sxDeviceLabel(w):null;
+       const out=el('div',{class:'mut',style:'font-size:12px'});
+       const b=el('button',{class:'g',style:'padding:3px 10px;min-height:0;font-size:12px'},'Run on this device');
+       b.onclick=function(ev){ev.stopPropagation();window.sxRunHere(w,out);};
+       l.append(el('div',{class:'wf'},el('b',{},w.name),' ',el('span',{class:'pill'},'local'),
+         el('div',{class:'mut'},(((w.graph||{}).nodes||[]).length)+' nodes, v'+(w.version||1)),
+         el('div',{class:'mut',style:'font-size:12px'},d?d.text:''),
+         el('div',{style:'margin-top:4px'},b),out));
+     }
+   }}catch(err){console.warn(err);}
+ guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function guide(){const d=$('#detail');if(cur||!d||d.dataset.open)return;d.classList.remove('mut');
  const go=n=>()=>{tab=n;show()};
