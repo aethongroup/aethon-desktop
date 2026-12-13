@@ -331,5 +331,6 @@ window.LUCIDTR["hr-HR"] = {
  "Restored — reloading": "Vraćeno — ponovno učitavanje",
  "Save audio": "Spremi zvuk",
  "Saved to codes": "Spremljeno u kodove",
- "code": "kod"
+ "code": "kod",
+ "Could not check for updates.": "Ne mogu provjeriti ažuriranje."
 };
