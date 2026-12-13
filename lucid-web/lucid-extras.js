@@ -215,7 +215,11 @@
   });
 })();
 
-/* ---- Download button (web only): links to /dl/<os>, which the site Worker resolves to the latest release.
+/* ---- Download button (web only): links to the DOWNLOADS host's /dl/lucid/<os>, absolutely.
+   It used to be a relative /dl/<os>, which resolved against the LUCID host - and that host carries no /dl rules,
+   so every download link on the live page answered 404 (measured 23:16, 13 Dec: the same paths on
+   https://datum-dl.pages.dev/dl/lucid/<os> answer 302 to the release asset). The route lives on the downloads
+   host, so the link has to name it.
    On a Mac the build differs by chip: arm64 and Intel dmgs are separate files and an arm64 dmg does not
    run on an Intel Mac. The button picks by the browser's own architecture report and says on its face
    which build it picked, so the choice is never a silent guess; the two links under it are the manual
@@ -235,7 +239,8 @@
   /* Chip names stay as they are in every language, the way the sheet below already shows them. */
   var CHIP = { arm64: 'Apple silicon', x86: 'Intel' };
   var arch = null;   // null means this browser did not say, not that the Mac is unknown
-  function macHref() { return arch === 'x86' ? '/dl/mac-intel' : '/dl/mac'; }
+  var DL_BASE = 'https://datum-dl.pages.dev/dl/lucid/';
+  function macHref() { return DL_BASE + (arch === 'x86' ? 'mac-intel' : 'mac'); }
   function label() {
     var base = NAMES[os] ? tt(NAMES[os]) : '';
     if (os === 'mac' && arch && CHIP[arch]) base += ' · ' + CHIP[arch];
@@ -247,7 +252,7 @@
       document.querySelectorAll('[data-dl-arch]').forEach(function (row) { row.hidden = true; });
       return;
     }
-    var href = os === 'mac' ? macHref() : '/dl/' + os;
+    var href = os === 'mac' ? macHref() : DL_BASE + os;
     document.querySelectorAll('[data-dl]').forEach(function (b) {
       if (os && os !== 'ios') b.href = href;
       var o = b.querySelector('.dl-os'); if (o) o.textContent = label();
@@ -279,7 +284,7 @@
       sheet = document.createElement('div'); sheet.className = 'dl-sheet'; sheet.hidden = true;
       var c = document.createElement('div'); c.className = 'dl-card';
       var h = document.createElement('h4'); h.textContent = tt('Download app'); c.appendChild(h);
-      ALL.forEach(function (a) { if (OFF.indexOf(a[1]) >= 0) return; var l = document.createElement('a'); l.href = '/dl/' + a[1]; l.setAttribute('data-code', a[0]); l.textContent = tt(a[0]); c.appendChild(l); });
+      ALL.forEach(function (a) { if (OFF.indexOf(a[1]) >= 0) return; var l = document.createElement('a'); l.href = DL_BASE + a[1]; l.setAttribute('data-code', a[0]); l.textContent = tt(a[0]); c.appendChild(l); });
       sheet.appendChild(c); sheet.onclick = function (ev) { if (ev.target === sheet) sheet.hidden = true; };
       document.body.appendChild(sheet);
     }
