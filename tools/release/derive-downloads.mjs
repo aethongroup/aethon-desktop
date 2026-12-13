@@ -1228,7 +1228,7 @@ function classifyRefusal(status, getHeader) {
       const when = Number.isFinite(reset) && reset > 0
         ? `, and it resets at ${new Date(reset * 1000).toISOString()}`
         : ', and the response named no reset time';
-      return `the rate limit: x-ratelimit-remaining=0, so the quota is spent${when}`;
+      return `x-ratelimit-remaining=0${when} - which is a spent budget or a secondary burst limit, and only the body or /rate_limit tells them apart`;
     }
     if (remaining === null || remaining === undefined) return 'a permission: 403 with no rate-limit headers, so the token cannot do this at all';
     return `a permission: 403 with x-ratelimit-remaining=${remaining}, so the quota is not the reason`;
@@ -1261,7 +1261,7 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
       const reset = res.headers.get('x-ratelimit-reset');
       const remaining = res.headers.get('x-ratelimit-remaining');
       const retryAfter = res.headers.get('retry-after');
-      why = `HTTP ${res.status} (${classifyRefusal(res.status, (h) => res.headers.get(h))})`
+      why = `api.github.com answered HTTP ${res.status} (${classifyRefusal(res.status, (h) => res.headers.get(h))})`
         + `; x-ratelimit-remaining=${remaining === null ? 'none' : remaining}`
         + `; x-ratelimit-reset=${reset === null ? 'none' : reset}`
         + `; retry-after=${retryAfter === null ? 'none' : retryAfter}`
@@ -1274,9 +1274,19 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
         const resetAt = reset === null ? NaN : Number(reset);
         const seconds = Number.isFinite(resetAt) ? Math.max(0, resetAt - Math.floor(Date.now() / 1000)) : null;
         if (seconds === null || seconds > 60) {
-          console.log(`COULD-NOT-RUN: the release feed for ${repo} could not be read because the account's API quota is spent`
-            + (seconds === null ? ' and the response named no reset time' : ` and it resets at ${new Date(resetAt * 1000).toISOString()} (${seconds}s away)`)
-            + `. Nothing was generated and nothing was said about the releases: ${why}`);
+          /* Two different causes wear the same header, and they are fixed in different places: a spent
+             account budget (5,000 core requests an hour) and a secondary limit on a burst of requests.
+             On 2026-12-13 this line called a secondary limit "the account's API quota is spent" while
+             /rate_limit reported 4,797 of 5,000 left, and the person reading the log was sent to the
+             wrong place. So the message now names the host, what it answered, what the body said, and
+             the one request that tells the two apart. */
+          const secondary = /secondary rate limit/i.test(why);
+          console.log(`COULD-NOT-RUN: the release feed for ${repo} could not be read`
+            + (seconds === null ? ' and the response named no reset time' : ` until ${new Date(resetAt * 1000).toISOString()} (${seconds}s away)`)
+            + `. ${secondary
+              ? 'The body names a secondary rate limit, so this is a burst limit on the token, not a spent account budget - the budget itself is unaffected and re-running later is the whole fix'
+              : 'The body names no secondary limit, so a spent account budget is the likelier cause; https://api.github.com/rate_limit says which, and it is one request'}
+            . Nothing was generated and nothing was said about the releases. The read that was refused: ${why}`);
           process.exit(3);
         }
       }
