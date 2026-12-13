@@ -185,15 +185,32 @@ def add_template(query, name, outdir):
     tap(*(below[0] if below else buttons[0]))
     xml = dump()
     expect(xml, "Your workflows", "using %r did not land on the workflow list" % name, outdir)
+    # Read back what was actually added. On 2026-12-13 this step added "Webhook to Slack" while it
+    # was asked for "Approval gate" - the tap landed on the neighbouring card - and the run only
+    # found out three steps later, when a template that needs the server came back 'status: failed'.
+    # The added workflow carries the template's own name, so the list says which one it got.
+    expect(xml, name, "the workflow list does not carry %r, so the tap added the wrong template" % name, outdir)
     return xml
 
 
-def run_first_workflow(outdir, what):
-    """Tap Run on the first workflow card. The newest workflow is listed first."""
+def run_first_workflow(outdir, what, expected, known):
+    """Tap Run on the first workflow card, after checking that card is the one meant.
+
+    The newest workflow is listed first, and the first Run button belongs to the title nearest above
+    it. Reading that title back is the difference between running the workflow this harness asked
+    for and running whichever card the tap happened to land in.
+    """
     xml = dump()
     runs = hits(xml, "Run")
     if not runs:
         fail("no Run button on the workflow list, so %s could not be started" % what, outdir)
+    first_y = runs[0][1]
+    above = [(n, hits(xml, n)[0][1]) for n in known if hits(xml, n) and hits(xml, n)[0][1] < first_y]
+    if not above:
+        fail("the first Run button has no workflow title above it, so %s cannot be named" % what, outdir)
+    top = max(above, key=lambda t: t[1])[0]
+    if top != expected:
+        fail("the first Run button belongs to %r, not %r, so %s would have run the wrong workflow" % (top, expected, what), outdir)
     tap(*runs[0], settle=2.2)
     return dump()
 
@@ -261,7 +278,8 @@ def main():
     #    waiting when the queue and the dashboard are photographed.
     add_template("Lead router", "Lead router (hot or cold)", outdir)
     add_template("Approval gate", "Approval gate", outdir)
-    xml = run_first_workflow(outdir, "the approval workflow")
+    known = ["Approval gate", "Lead router (hot or cold)"]
+    xml = run_first_workflow(outdir, "the approval workflow", "Approval gate", known)
     expect(xml, "status: waiting_approval", "the approval workflow did not stop at its approval", outdir)
     take_decision(outdir)
     xml = nav("Runs", outdir)
@@ -269,7 +287,7 @@ def main():
         fail("the approved run did not finish: expected one finished run, saw %d" % count_of(xml, "status: success"), outdir)
 
     xml = nav("Workflows", outdir)
-    xml = run_first_workflow(outdir, "the second approval run")
+    xml = run_first_workflow(outdir, "the second approval run", "Approval gate", known)
     expect(xml, "status: waiting_approval", "the second approval run did not stop at its approval", outdir)
 
     # 3. The app in use, with that second decision still waiting.
