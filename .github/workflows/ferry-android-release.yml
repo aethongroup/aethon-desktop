@@ -201,6 +201,17 @@ jobs:
           INSTALL_PATH=session bash tools/android/apk-release-audit.sh "$APK" "${{ inputs.expected_cert }}"
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
 
+      - name: The install check's own cases, before it is trusted to judge a package
+        # The script can refuse in five ways, and this step is what makes each of those refusals one that
+        # has been seen fire. It runs before the emulator because a broken case should cost seconds rather
+        # than a boot. The APK lane's publisher script carries the same suite and no step that runs it,
+        # which is a fact about that file and not a reason to leave this one quiet.
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -e
+          bash tools/release/ferry-publish-install.sh --self-test
+
       - name: Install the APK this job is about to publish, and read its version back
         # The audit reads the file. This opens it. Until now this job published an APK with nothing
         # behind it: the build run measures nothing on a device either, so the release page was the only
