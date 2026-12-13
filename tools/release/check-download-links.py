@@ -22,6 +22,7 @@ asks the Worker nothing, because nothing it checks depends on the Worker.
 Usage: check-download-links.py <downloads-dir>
 """
 import json
+import os
 import re
 import sys
 import urllib.parse
@@ -66,7 +67,7 @@ def load_feed(out):
     except Exception as e:  # noqa: BLE001 - a feed that cannot be read is a failed check, said plainly
         print('FAIL: the generation carries no readable versions.json (%s), so no link can be checked '
               'against what the feed names' % e)
-        return None, None
+        return None, None, None
     for product, pdata in (d.get('products') or {}).items():
         for os_name, row in ((pdata or {}).get('platforms') or {}).items():
             url = (row or {}).get('url') or ''
@@ -82,12 +83,12 @@ def load_feed(out):
             rows[(product, os_name)] = (url, asset)
             urls[shape(url)] = (product, os_name)
             urls[shape(asset)] = (product, os_name)
-    return rows, urls
+    return rows, urls, d
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'downloads'
-    rows, urls = load_feed(out)
+    rows, urls, d = load_feed(out)
     if rows is None:
         return 1
     bad, direct, doors = [], [], 0
@@ -127,19 +128,59 @@ def main():
                 bad.append((src, dst, 'the feed carries no %s row for %s, so this rule points at an asset '
                                        'nothing here names' % (os_name, product)))
                 continue
-            if shape(named[1]) == shape(dst) or shape(named[0]) == shape(dst):
+            if shape(named[0]) == shape(dst):
                 direct.append((src, dst, key))
+            elif shape(named[1]) == shape(dst):
+                # The rule and the row are two projections of one measurement, and an app that follows
+                # the rule would get a different address than an app that reads the row. That is the
+                # drift this file exists to name, so it names both sides.
+                bad.append((src, dst, 'this rule names the release asset while the feed row for %s/%s names %s - '
+                                       'a client following the rule and a client reading the feed are sent to '
+                                       'different addresses' % (key[0], key[1], named[0])))
             else:
                 bad.append((src, dst, 'the feed names %s for %s/%s, which is not this asset - a person '
                                        'gets a different file than the one the page describes'
                             % (named[1], product, os_name)))
             continue
         if '/gh/' in dst:
-            doors += 1
+            # A door target is legitimate only for a row whose own url is that door. Counting it as
+            # "ours" without asking the feed is how a rule that names the door while the feed names the
+            # asset stayed green.
+            m = LATEST_RULE.match(src) or DL_RULE.match(src)
+            if not m:
+                # A bare /dl/<product> is the product's rollup - one hop to the router's own /version,
+                # which answers with the release asset. It names no platform row, so there is nothing
+                # for the feed to disagree with.
+                doors += 1
+                continue
+            key, named = feed_row(rows, m.group(1), m.group(2))
+            if not named:
+                bad.append((src, dst, 'a /gh/ door on a rule the feed carries no row for'))
+            elif shape(named[0]) == shape(dst):
+                doors += 1
+            else:
+                bad.append((src, dst, 'this rule names our /gh door while the feed row for %s/%s names %s - '
+                                       'the router is in the path of a download the feed says does not need it'
+                            % (key[0], key[1], named[0])))
             continue
         if dst.startswith('/'):
             continue
         bad.append((src, dst, 'a redirect target that is neither a release asset nor our /gh/ door'))
+
+    # The aggregate document is the table; each product's own document is what /version/<product>
+    # answers. A product the table carries and the tree has no document for is a route that answers
+    # 404 for a build the page offers, and it is named here by the product, not counted.
+    versions_rule = any(l.split()[:1] == ['/versions'] for l in open(out + '/_redirects', encoding='utf8'))
+    if not versions_rule:
+        bad.append(('/versions', '-', 'no rule answers /versions, so the aggregate document has no address '
+                                       'on this host'))
+    for product in sorted(d.get('products') or {}):
+        if not any((row or {}).get('url') for row in (((d['products'][product] or {}).get('platforms')) or {}).values()):
+            continue
+        if not os.path.exists('%s/version/%s.json' % (out, product)):
+            bad.append(('/version/%s' % product, '-', 'the feed carries %s but this tree has no '
+                                                      'version/%s.json, so /version/%s answers 404 for a '
+                                                      'product the table lists' % (product, product, product)))
 
     print('%d link(s) name the release asset the feed names for their product and platform '
           '(%d on the page, %d in the rules); %d go through our /gh/ door for a repository that is not public'

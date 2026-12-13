@@ -561,6 +561,11 @@ jobs:
           # that shape, and the script below requires each one to be the asset the feed names for that
           # product and platform - the same bytes, not merely a URL that looks like a download.
           grep -q 'github\.com/aethongroup/[^"]*/releases/download/' downloads/index.html || { echo "FAIL: the page carries no release-asset download link, so a person has nothing to click that does not depend on the router"; exit 1; }
+          # Proved on planted shapes first, then judged on the real tree: a gate that has only ever
+          # been seen green is not a gate, and this one was green on rules that named the router for a
+          # day. The self-test plants a rule that names the door while the feed names the asset, and a
+          # product with no document, and requires the gate to go red naming each.
+          python3 tools/release/test-download-links.py
           python3 tools/release/check-download-links.py downloads
 
       - name: The feed URL rule, proved on planted shapes before it judges a real one
