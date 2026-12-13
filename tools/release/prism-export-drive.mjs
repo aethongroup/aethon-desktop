@@ -138,8 +138,11 @@ if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
    WEBM", measured 2026-12-13), so the driver presses that when it appears. Without this the render finishes,
    the dialog says 100%, and no file is ever written - which is what the first version of this driver
    reported as "no file appeared". */
+/* Five minutes, not two: measured 2026-12-13, the same 4 s sample took about 70 s in a local sandbox and had
+   not finished inside 120 s on a shared runner (run 49085277910). The render is real work on a machine with
+   no GPU, so the wait is generous and the step timeout above it is what bounds the run. */
 let downloadPressed = false;
-for (let i = 0; i < 120; i++) {
+for (let i = 0; i < 300; i++) {
   const pressed2 = await evaluate(`(() => {
     const scope = document.getElementById('xmodal') || document;
     const b = [...scope.querySelectorAll('button,[role=button]')]
@@ -151,7 +154,7 @@ for (let i = 0; i < 120; i++) {
   if (pressed2) { downloadPressed = true; break; }
   await sleep(1000);
 }
-if (!downloadPressed) finish(1, 'FAIL: the export reached no DOWNLOAD button within two minutes, so the app never offered the file it rendered');
+if (!downloadPressed) finish(1, 'FAIL: the export reached no DOWNLOAD button within five minutes, so the app never offered the file it rendered');
 
 /* The render is real work in the page, so the file is waited for rather than assumed: a fixed sleep would
    pass on a slow runner by reading a file that does not exist yet, and fail on a fast one by reading it
