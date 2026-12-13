@@ -66,8 +66,19 @@ node tools/release/web-tree-stamp.mjs --tree ident-web
 
 ## Publishing
 
-The web row is a release, not a deploy: `tools/release/publish-web-release.mjs --product ident --build <id>
---server <server id> --zip ident-v<id>-web.zip --version <product version>`, which creates
-`ident-web-v<id>-s<server>` and lets the router resolve `/version/ident/web`. Publish with `--publish-only`,
-then `--verify-only` after the download feed has been regenerated from the new tag; `/latest` is answered from
-static rules generated from that feed and cannot name a tag before the feed exists.
+The web row is a release, not a deploy. The artifact is built from a list of what ships, deterministically, so
+the same tree always produces the same bytes:
+
+```
+python3 tools/release/ident-web-zip.py --tree ident-web --out /tmp/ident-artifact
+GITHUB_TOKEN=... node tools/release/publish-web-release.mjs --product ident \
+  --build <id> --server <server id> --version <product version> \
+  --zip /tmp/ident-artifact/ident-v<id>-web.zip
+```
+
+That creates `ident-web-v<id>-s<server>` and lets the router resolve `/version/ident/web`. Publish with
+`--publish-only`, then `--verify-only` after the download feed has been regenerated from the new tag;
+`/latest` is answered from static rules generated from that feed and cannot name a tag before it exists.
+
+The zip does not carry `build.mjs` or this file: they are the tree's tooling and documentation, not part of
+what a person installs, and they are excluded from the build id for the same reason.
