@@ -190,7 +190,12 @@ if [ "$INSTALLED" = yes ]; then
       # inside app.asar, which is read-only once packaged, so waiting for the app to hand over a file waits
       # forever on Linux. The window is the evidence either way, and this is the same window the title test
       # just found.
-      if [ ! -s "$SHOT" ]; then
+      # Not before the splash is gone. The capture is the display cropped to the window, and the splash is a
+      # second window drawn on top of it: the first frame this check ever took on Linux was the splash - a
+      # dark rectangle with the mark on a black field - which is exactly the picture the frame rule exists to
+      # refuse. Wait for the app's own handover line, then a moment for the splash to drop.
+      if [ ! -s "$SHOT" ] && grep -q 'handover: window shown' "$EV/app.log" 2>/dev/null; then
+        sleep 1.5
         : > "$EV/import.err"
         # Two ways, because the first one answered "import: missing an image filename" for a path that was
         # there - ImageMagick 6 refuses an output name it cannot place a format on. png: names the format;
