@@ -52,6 +52,12 @@ globalThis.fetch = async (input) => {
     }
     return new Response(BYTES[tag], { status: 200, headers: { 'content-type': 'application/octet-stream' } });
   }
+  /* The generated document. /latest reads this and nothing else now, so the fixture has to carry the row:
+     without it the route answers document_unreadable and every /latest case here would be measuring the
+     stub rather than the rule. It states the newer stash build, which is what the three surfaces agree on. */
+  if (u.pathname.endsWith('/versions.json')) {
+    return json({ generated: '2026-12-13T00:00:00Z', products: { stash: { platforms: { android: { state: 'build', version: '1.0.13', tag: 'stash-android-v1.0.13', file: 'stash.apk', size: 1, sha256: B, published: '2026-12-10T23:00:00Z' } } } } });
+  }
   if (u.hostname !== 'api.github.com') return json({ message: 'not stubbed: ' + u.href }, 500);
   if (FEED_DOWN) return json({ message: 'upstream is having a moment' }, 500);
   if (u.pathname.endsWith('/releases')) {

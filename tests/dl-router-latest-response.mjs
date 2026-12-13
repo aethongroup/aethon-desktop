@@ -25,14 +25,21 @@ async function invoke(status, payload, cached, path='/latest/ident/android') {
   assert.equal(r.bodyUsed,false,'Worker must return an unread response');
   return {r,read,write};
 }
-const a=await invoke(502,{error:'lookup_failed'},null); assert.equal(a.r.status,502); assert.equal((await a.r.json()).error,'lookup_failed');
+/* /latest no longer consults the injected describe at all: it reads the document, and a document with no
+   row is a refusal. These three cases hold that, and hold that the injected walk is never called for it. */
+const a=await invoke(502,{error:'lookup_failed'},null); assert.equal(a.r.status,404); assert.equal((await a.r.json()).error,'no_document_row'); assert.equal(a.read,0,'the walk was not consulted for /latest');
+const c0=await invoke(404,{error:'not_available'},saved); assert.equal(c0.r.status,404); assert.equal(c0.read,0); assert.equal(c0.r.headers.get('location'),null);
+const d0=await invoke(502,{error:'lookup_failed'},{url:saved.url,file:saved.file}); assert.equal(d0.r.status,404); assert.equal(d0.read,0,'a last-good answer is not replayed for /latest'); assert.equal(d0.r.headers.get('location'),null);
+
+/* /dl keeps the walk and the last-complete-answer replay, which is the half of this file that still tests
+   them. Same assertions as before, on the route that still makes the call. */
 for (const status of [403,502,503]) {
  const x=await invoke(status,{error:'lookup_failed'},saved,'/dl/ident/android'); assert.equal(x.r.status,302); assert.equal(x.r.headers.get('x-dl-stale'),'1'); assert.match(x.r.headers.get('location'),/ident-android-v2\.2\.29\/IDENT-Android-2\.2\.29\.apk$/);
 }
-const c=await invoke(404,{error:'not_available'},saved); assert.equal(c.r.status,404); assert.equal(c.read,0); assert.equal(c.r.headers.get('location'),null);
-const d=await invoke(502,{error:'lookup_failed'},{url:saved.url,file:saved.file}); assert.equal(d.r.status,502); assert.equal(d.r.headers.get('location'),null);
-const e=await invoke(200,{url:saved.url,file:saved.file,version:saved.version},null); assert.equal(e.r.status,502); assert.equal(e.write,0); assert.equal(e.r.headers.get('location'),null);
-const f=await invoke(200,saved,null); assert.equal(f.r.status,302); assert.equal(f.write,1); assert.equal(f.r.headers.get('x-dl-stale'),null); assert.match(f.r.headers.get('location'),/ident-android-v2\.2\.29\/IDENT-Android-2\.2\.29\.apk$/);
+const c=await invoke(404,{error:'not_available'},saved,'/dl/ident/android'); assert.equal(c.r.status,404); assert.equal(c.read,0); assert.equal(c.r.headers.get('location'),null);
+const d=await invoke(502,{error:'lookup_failed'},{url:saved.url,file:saved.file},'/dl/ident/android'); assert.equal(d.r.status,502); assert.equal(d.r.headers.get('location'),null);
+const e=await invoke(200,{url:saved.url,file:saved.file,version:saved.version},null,'/dl/ident/android'); assert.equal(e.r.status,502); assert.equal(e.write,0); assert.equal(e.r.headers.get('location'),null);
+const f=await invoke(200,saved,null,'/dl/ident/android'); assert.equal(f.r.status,302); assert.equal(f.write,1); assert.equal(f.r.headers.get('x-dl-stale'),null); assert.match(f.r.headers.get('location'),/ident-android-v2\.2\.29\/IDENT-Android-2\.2\.29\.apk$/);
 /* 9. The document carries a row: /latest answers it, and says so, without consulting the injected
    describe at all. This is the policy change of 2026-12-13 - the document states the exact file, so it
    wins over a walk that matches assets by name pattern. */
@@ -41,4 +48,4 @@ const g = await invoke(502, { error: 'lookup_failed' }, null);
 assert.equal(g.r.status, 302, 'the document row answers even when the walk fails');
 assert.match(g.r.headers.get('location'), /ident-android-v2\.2\.33\/IDENT-Android-2\.2\.33\.apk$/);
 assert.equal(g.r.headers.get('x-dl-source'), 'document');
-console.log('PASS: 9 cases (cold failure, 3 warm failures, definitive absence, unbound stale and fresh records, valid fresh redirect, and the document row winning)');
+console.log('PASS: 10 cases (/latest refuses from the document alone and never calls the walk; /dl keeps the walk, the 3 warm failures, definitive absence, unbound stale and fresh records, and a valid fresh redirect; and the document row wins for /latest)');

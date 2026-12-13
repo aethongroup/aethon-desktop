@@ -45,11 +45,14 @@ async function ask(p) {
 /* The property this case exists for is not the number: it is that a consumer can tell "could not ask"
    from "nothing published". The body carries that distinction and the status carries it too, but the
    numbers moved on purpose - /version answers 503 could_not_check when the release feed cannot be read,
-   which is a more precise sentence than a 502 lookup_failed, and /latest answers 502 only when both it
-   and the document are blind, because a person clicking Download gets the document's row otherwise.
-   Updated 2026-12-12 with that policy rather than left red: a test that expects a status the route
-   deliberately stopped sending is a test that teaches everyone to ignore the colour. */
-const NOT_AN_ANSWER = ['lookup_failed', 'could_not_check'];
+   which is a more precise sentence than a 502 lookup_failed.
+   Updated again on 2026-12-13, when /latest stopped calling GitHub at all: it reads the generated
+   document and nothing else, so with every upstream call refused the document is unreadable and the
+   route answers 503 document_unreadable. That is the same property this file exists for - a consumer
+   can tell "could not read the row" from "nothing is published" - expressed on the route's new path.
+   A test that expects a status the route deliberately stopped sending teaches everyone to ignore the
+   colour, so the expectation moves with the policy and the reason is written here. */
+const NOT_AN_ANSWER = ['lookup_failed', 'could_not_check', 'document_unreadable'];
 for (const p of ['/latest/orion/windows', '/latest/nur/android', '/version/orion/windows']) {
   const r = await ask(p);
   ok(!r.readError, p + ' returns a body that can still be read', r.readError ? String(r.readError.message || r.readError) : r.body.slice(0, 120));

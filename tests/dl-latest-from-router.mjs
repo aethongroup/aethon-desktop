@@ -18,14 +18,19 @@
 // against /version - and /version reads the releases live - so a stale document shows up as a red
 // generation rather than as a silent wrong download.
 //
-// What these cases hold: the document's row wins when it has one; a route the document does not carry
-// still answers from the walk, and says so; and neither path is silent about which one answered.
+// What these cases hold: the document's row answers when it has one; a route the document does not carry
+// is refused with no_document_row rather than walked; and an unreadable document is a different refusal
+// (document_unreadable) from a missing row. Since 2026-12-13 there is no fallback on this route at all -
+// verification happens at generation time, so an exhausted token cannot hand a person an older build
+// behind a 302 that reads as success.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const SRC = 'tools/release/datum-dl-worker/worker.js';
+/* --worker points these cases at another version of the file, so the rule they hold can be shown to fail
+   when it is taken away: run them against a copy with the walk fallback restored and they go red. */
+const SRC = process.argv.includes('--worker') ? process.argv[process.argv.indexOf('--worker') + 1] : 'tools/release/datum-dl-worker/worker.js';
 const DOC = 'https://datum-dl.pages.dev/versions.json';
 
 const OLD = {
@@ -75,7 +80,10 @@ const ok = (cond, what) => { if (!cond) failures++; console.log((cond ? 'PASS: '
 const ask = async (p) => {
   calls = [];
   const res = await worker.fetch(new Request('https://dl.example.invalid' + p), {}, { waitUntil() {} });
-  return { status: res.status, location: res.headers.get('location') || '', source: res.headers.get('x-dl-source') || '', calls: calls.slice() };
+  const body = await res.text();
+  let json = null;
+  try { json = JSON.parse(body); } catch (e) { json = null; }
+  return { status: res.status, location: res.headers.get('location') || '', source: res.headers.get('x-dl-source') || '', calls: calls.slice(), body, json };
 };
 
 // 1. The document names a row. /latest answers it, with the file name the document states - even though
@@ -106,17 +114,21 @@ ok(renamed.location.includes('ident-v2.2.33'), 'and it names 2.2.33, the release
 ok(renamed.location.includes('IDENT-Linux-x64-2.2.33.AppImage'), 'with the versioned file name, not the old one (' + renamed.location + ')');
 ok(renamed.source === 'document', 'and says the document answered (x-dl-source: ' + renamed.source + ')');
 
-// 3. The document carries no row for the route. /latest still answers, from the walk, and says which
-//    fallback it used rather than leaving the reader to guess.
+// 3. The document carries no row for the route. Since 2026-12-13 that is a refusal, not a walk: /latest
+//    reads the document and nothing else, so there is no older build to hand out and no GitHub call to
+//    make at the moment somebody taps Download. The refusal names the case so the next reader knows which
+//    half is missing - the row the generation should have written.
 const noRow = await ask('/latest/ferry/windows');
-ok(noRow.status === 302 || noRow.status === 404, 'a route the document does not carry still answers (got ' + noRow.status + ')');
-ok(noRow.source === 'router_no_document_row' || noRow.source === 'router', 'and names the fallback it used (x-dl-source: ' + noRow.source + ')');
+ok(noRow.status === 404, 'a route the document does not carry is refused (got ' + noRow.status + ')');
+ok(noRow.json && noRow.json.error === 'no_document_row', 'and the refusal says the document has no row (' + (noRow.json && noRow.json.error) + ')');
+ok(!noRow.location, 'and issues no redirect to an older build (' + noRow.location + ')');
+ok(noRow.calls.filter((c) => String(c).includes('api.github.com')).length === 0, 'and makes no releases call looking for one (' + noRow.calls.join(' ') + ')');
 
-// 4. The document cannot be read at all. Different problem, different name.
+// 4. The document cannot be read at all. Different problem, different name, and still no fallback.
 routerDownDoc = true;
 const docDown = await ask('/latest/ferry/linux');
-ok(docDown.status === 302 || docDown.status === 404, 'with the document unreadable /latest still answers (got ' + docDown.status + ')');
-ok(docDown.source === 'router_document_unreadable' || docDown.source === 'router', 'and says the document was unreadable rather than that it had no row (x-dl-source: ' + docDown.source + ')');
+ok(docDown.status === 503, 'with the document unreadable /latest answers a could-not-read (got ' + docDown.status + ')');
+ok(docDown.json && docDown.json.error === 'document_unreadable', 'and says the document was unreadable rather than that it had no row (' + (docDown.json && docDown.json.error) + ')');
 routerDownDoc = false;
 
 if (failures) { console.log('\n' + failures + ' failure(s)'); process.exit(1); }

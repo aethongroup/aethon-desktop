@@ -100,7 +100,30 @@ ok(r.json && r.json.error === 'document_unreadable', 'and the error says so', r.
 ok(r.calls === 0, 'and it does not fall back to GitHub', r.calls + ' upstream call(s)');
 documentMode = 'ok';
 
-// 5. The control: /dl still resolves through the walk, so the counter above is not simply broken.
+// 5. A cell the document records as not offered: refused with the document's own words, not a bare 404.
+//    This is the orion-sim shape - a hidden product whose only release is a prerelease, so the document
+//    carries no build row for it and an "unavailable" entry that says why. The refusal must quote that,
+//    because "no row" and "we do not offer this, here is the reason" are different sentences to a person.
+document = {
+  products: {
+    "orion-sim": {
+      product: "orion-sim",
+      platforms: {},
+      unavailable: {
+        windows: { state: "withheld", status: "not_available", code: "prerelease_only", kind: "release_policy", reason: "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads" },
+      },
+      no_builds: { reason: "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads", platforms_checked: 7 },
+    },
+  },
+};
+r = await ask('/latest/orion-sim/windows');
+ok(r.status === 404, 'a cell the document withholds is a refusal', r.status);
+ok(r.json && r.json.error === 'not_available', 'and it is not_available, not no_document_row', r.json && r.json.error);
+ok(r.json && r.json.code === 'prerelease_only', 'and it carries the document code', r.json && r.json.code);
+ok(r.json && /prerelease/.test(r.json.message || ''), 'and quotes the document reason', r.json && r.json.message);
+ok(r.calls === 0, 'and asks nobody', r.calls + ' upstream call(s)');
+
+// 6. The control: /dl still resolves through the walk, so the counter above is not simply broken.
 document = { products: {} };
 r = await ask('/dl/prism/android');
 ok(r.calls > 0, '/dl still asks the releases, which is where the change was not made', r.calls + ' upstream call(s)');

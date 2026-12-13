@@ -145,6 +145,21 @@ function rawRowFromDocument(doc, key, os) {
   return (p && p.platforms && p.platforms[os]) || null;
 }
 
+/* The state the document records for a cell it deliberately does not offer. Every product the generator
+   serves has one of these for every platform it has no build for - a withheld row, a prerelease-only
+   family, a platform the product left - so a route with no build row is not the same thing as a product
+   that is gone. The refusal quotes what the document says instead of inventing a reason. */
+function unavailableFromDocument(doc, key, os) {
+  var p = doc && doc.products && doc.products[key];
+  if (!p) return null;
+  if (p.unavailable && p.unavailable[os]) return p.unavailable[os];
+  var empty = !p.platforms || !Object.keys(p.platforms).length;
+  if (p.no_builds && empty) {
+    return { state: "withheld", status: "not_available", code: "no_builds", reason: p.no_builds.reason };
+  }
+  return null;
+}
+
 function rowFromDocument(doc, key, os, repo) {
   var row = rawRowFromDocument(doc, key, os);
   if (!row || !row.tag || !row.file) return null;
@@ -201,6 +216,21 @@ function latestFromDocument(docRead, key, os, repo) {
         os: os,
         state: raw.state,
         message: "The download document states " + key + "/" + os + " as '" + raw.state + "', not a build, so /latest has no file to hand out. The generation withheld the row on purpose and an older build is not offered in its place."
+      }
+    };
+  }
+  var un = unavailableFromDocument(docRead.doc, key, os);
+  if (un) {
+    return {
+      status: 404,
+      body: {
+        error: un.status || "not_available",
+        product: key,
+        os: os,
+        state: un.state,
+        code: un.code,
+        kind: un.kind,
+        message: un.reason || ("The download document records " + key + "/" + os + " as not offered.")
       }
     };
   }
