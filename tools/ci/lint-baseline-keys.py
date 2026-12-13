@@ -188,6 +188,11 @@ BASELINES = {
     'workflow-needs-baseline.json': dict(
         parts=[('records', 'offenders')],
         note='key is the job and the need it names, which is the pair the lint reads'),
+    'hygiene-full-known-reds.json': dict(
+        parts=[('map', 'reds')],
+        note='key is the job name as the full run names it, with the calling job\'s prefix dropped, so the same '
+             'job keeps one identity whether it runs in the sweep alone or inside the full run; the owner and the '
+             'reason are prose beside it'),
 }
 
 # No `@N` here: `wrangler@4` is a version pin in the pipeline text, not a line, and a check that reds on a

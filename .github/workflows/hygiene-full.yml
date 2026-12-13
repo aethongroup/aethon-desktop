@@ -19,9 +19,15 @@ name: Hygiene full run
 #   2. Its own concurrency group, cancel-in-progress false. A push cannot enter this group at all: the per-push
 #      verdict lives in hygiene-checks.yml, which cancels itself on purpose because a verdict an hour late is
 #      worse than none. This run is the opposite trade - it is late on purpose, and it must not be killed.
-#   3. tools/ci/record-full-runs.sh writes hygiene/full on the head with the state the two sets reached, and on
-#      every commit since the last completed full run, naming the run that covered its tree. "No record" reads as
-#      "nothing to see"; a record that says which run covered a commit reads as what it is.
+#   3. tools/ci/record-full-runs.sh writes hygiene/full on the head, and on every commit since the last completed
+#      full run, naming the run that covered its tree. "No record" reads as "nothing to see"; a record that says
+#      which run covered a commit reads as what it is.
+#   4. The head's state comes from the measured red set against tools/ci/hygiene-full-known-reds.json: a declared
+#      red that is still red is green WITH the count in the line, so green never reads as all clear; a red the
+#      record does not know is red naming itself; and a declared red that is gone is red too, because a fix has to
+#      move the number rather than be absorbed by it. Without this, main's head would have carried the same ten
+#      reds every hour until they were fixed, and an alarm that is always red is one nobody reads - which is the
+#      state this workflow was built to end.
 #
 # The base for the gates inside is the head of the last completed full run, not the previous commit:
 # tools/ci/gate-vs-base.py asks for it, because on a schedule there is no push to be a base and the previous

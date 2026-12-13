@@ -46,13 +46,37 @@ verdict_of() {
   if [ "$any_nothing" = 1 ]; then echo error; else echo success; fi
 }
 
-head_description() {  # verdict, per-push result, sweep result
-  case "$1" in
-    success) printf 'the full set passed: the per-push gates and the sweep, run %s' "$RUN" ;;
-    failure) printf 'the full set failed on this commit: per-push gates %s, sweep %s' "$2" "$3" ;;
-    *)       printf 'nothing was measured on this commit: per-push gates %s, sweep %s' "$2" "$3" ;;
-  esac
+RECORD=tools/ci/hygiene-full-known-reds.json
+
+# The red jobs of this run, minus the reporter. The identity is the job name as the caller run names it, with the
+# calling job's prefix dropped: the same job keeps the same identity whether it runs inside the sweep alone or
+# inside the full run, and a rename of the calling job does not rewrite the record.
+measured_reds() {
+  # The read is the only thing that can fail here: grep -v selects nothing when a run has no red jobs, and under
+  # pipefail that exit code would read as "the jobs could not be read" - a green run reported as could-not-run.
+  local out
+  out=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+    --jq '.jobs[] | select(.conclusion == "failure") | .name') || return 1
+  printf '%s\n' "$out" | grep -v -e 'Publish a red receipt' -e 'Publish a cancelled receipt' \
+    | sed 's|^.* / ||' | sed '/^$/d' | sort -u
+  return 0
 }
+
+# The declared reds. A record that cannot be read is not "no reds": that would turn every declared red into a new
+# one, and the run would go red for the record rather than for the tree.
+recorded_reds() {
+  python3 - "$RECORD" <<'PYEOF'
+import json, sys
+try:
+    doc = json.load(open(sys.argv[1]))
+except (OSError, ValueError):
+    sys.exit(3)
+for k in sorted(doc.get('reds') or {}):
+    print(k)
+PYEOF
+}
+
+first_few() { printf '%s\n' "$1" | awk 'NF' | head -n 2 | paste -sd ', ' -; }
 
 covered_description() {  # covering run id, covering head, its conclusion
   printf 'no full run of its own; the tree was covered by run %s on %s, which concluded %s' "$1" "$2" "$3"
@@ -86,12 +110,13 @@ self_test() {
   stub="$tmp/bin"; mkdir -p "$stub"
   log="$tmp/writes.log"
 
-  # A stub gh that answers the run list from $tmp/runs.tsv and appends every write to $tmp/writes.log. The
-  # script under test is the script that ships: only the network is replaced.
+  # A stub gh that answers the run list from $GH_STUB_RUNS, the failed-job list from $GH_STUB_JOBS, and appends
+  # every write to $GH_STUB_WRITES. The script under test is the script that ships: only the network is replaced.
   cat > "$stub/gh" <<'STUB'
 #!/bin/sh
 for a in "$@"; do case "$a" in
   *actions/workflows/*/runs*) cat "$GH_STUB_RUNS" 2>/dev/null; exit 0 ;;
+  *actions/runs/*/jobs*) cat "$GH_STUB_JOBS" 2>/dev/null; exit 0 ;;
 esac; done
 for a in "$@"; do case "$a" in
   *statuses/*)
@@ -108,10 +133,10 @@ esac; done
 exit 0
 STUB
   chmod +x "$stub/gh"
-  export GH_STUB_RUNS="$tmp/runs.tsv" GH_STUB_WRITES="$log"
+  export GH_STUB_RUNS="$tmp/runs.tsv" GH_STUB_JOBS="$tmp/jobs.txt" GH_STUB_WRITES="$log"
 
   local repo="$tmp/tree"
-  mkdir -p "$repo"
+  mkdir -p "$repo/tools/ci"
   ( cd "$repo" && git init -q . && git config user.email a@b && git config user.name a
     for n in 0 1 2 3; do echo "$n" > "f$n"; git add -A; git commit -qm "c$n"; done ) >/dev/null 2>&1
   local c1 c2 c3
@@ -119,13 +144,20 @@ STUB
   c2=$( cd "$repo" && git rev-parse HEAD~1 )
   c3=$( cd "$repo" && git rev-parse HEAD )
 
-  run_case() {  # name, runs.tsv content, FAST, SWEEP, expected writes (as sha state pairs), want exit
-    local name=$1 runs=$2 fast=$3 sweep=$4 want=$5 wantrc=$6 out rc
+  # name, runs.tsv, failed jobs (as the caller run names them), declared reds, FAST, SWEEP, expected writes, exit
+  run_case() {
+    local name=$1 runs=$2 jobs=$3 reds=$4 fast=$5 sweep=$6 want=$7 wantrc=$8 out rc got
     printf '%s' "$runs" > "$GH_STUB_RUNS"
+    printf '%s' "$jobs" > "$GH_STUB_JOBS"
+    python3 - "$repo/tools/ci/hygiene-full-known-reds.json" "$reds" <<'PYREC'
+import json, sys
+names = [n for n in sys.argv[2].splitlines() if n.strip()]
+json.dump({'why': 'self-test', 'reds': {n: {'owner': 'x', 'reason': 'y'} for n in names}},
+          open(sys.argv[1], 'w'))
+PYREC
     : > "$log"
     out=$( cd "$repo" && PATH="$stub:$PATH" GITHUB_REPOSITORY=a/b GITHUB_SHA="$c3" GITHUB_RUN_ID=999 \
       GITHUB_REF_NAME=main FAST_RESULT="$fast" SWEEP_RESULT="$sweep" bash "$abs" 2>&1 ); rc=$?
-    local got
     got=$(awk -F'\t' '{ printf "%s %s;", substr($1,1,7), $2 }' "$log" 2>/dev/null)
     if [ "$got" != "$want" ] || [ "$rc" != "$wantrc" ]; then
       bad=$((bad + 1))
@@ -133,32 +165,53 @@ STUB
     fi
   }
 
-  # A covering run that concluded, so the commit before the head gets a record naming it and the head gets the
-  # verdict. Two writes, in that order, and the covered one is error whatever the verdict was.
-  run_case 'a head with a verdict and one commit covered by a completed run' \
-    "$(printf '77\tfailure\t%s\n999\t\t%s\n' "$c1" "$c3")" success success \
+  local covering
+  covering=$(printf '77\tfailure\t%s\n999\t\t%s\n' "$c1" "$c3")
+
+  # Nothing red, nothing declared: a plain green, and the commit before the head is still recorded as covered by
+  # the last completed full run.
+  run_case 'a green run with nothing declared' "$covering" '' '' success success \
     "$(printf '%s error;%s success;' "${c2:0:7}" "${c3:0:7}")" 0
-  # A failed set is a failed commit, and the covered commit is still error rather than inheriting the failure.
-  run_case 'a failed set' \
-    "$(printf '77\tfailure\t%s\n' "$c1")" failure success \
+  # The case this record exists for: a red that is declared is green WITH the count, so the hourly status means
+  # "something happened" rather than "the same ten again".
+  run_case 'a declared red that is still red' "$covering" 'sweep / commit-lands
+' 'commit-lands
+' failure success \
+    "$(printf '%s error;%s success;' "${c2:0:7}" "${c3:0:7}")" 0
+  # A red the record does not know about is red, and names itself.
+  run_case 'a red that is not declared' "$covering" 'sweep / commit-lands
+sweep / lost-reason
+' 'commit-lands
+' success success \
     "$(printf '%s error;%s failure;' "${c2:0:7}" "${c3:0:7}")" 0
-  # A set that never ran measured nothing: error on the head, and the description says which one.
-  run_case 'a set that was cancelled' \
-    "$(printf '77\tfailure\t%s\n' "$c1")" success cancelled \
+  # A declared red that is gone has to move the number, or the record is a licence for the next one.
+  run_case 'a declared red that is no longer red' "$covering" '' 'commit-lands
+lost-reason
+' success success \
+    "$(printf '%s error;%s failure;' "${c2:0:7}" "${c3:0:7}")" 0
+  # The reporter going red because the run is red is the reporter working, not a defect, and counting it would make
+  # the record self-referential.
+  run_case 'a red reporter and nothing else' "$covering" 'Publish a red receipt (files an issue) / report
+' '' success success \
+    "$(printf '%s error;%s success;' "${c2:0:7}" "${c3:0:7}")" 0
+  # A set that never ran measured nothing, and no record can make that a pass.
+  run_case 'a set that was cancelled' "$covering" '' 'commit-lands
+' success cancelled \
     "$(printf '%s error;%s error;' "${c2:0:7}" "${c3:0:7}")" 0
   # The first completed full run has no base, so it records its own verdict and claims nothing about what came
   # before it - an empty list is not the same fact as a list of covered commits.
-  run_case 'no earlier completed full run' '' success success \
+  run_case 'no earlier completed full run' '' '' '' success success \
     "$(printf '%s success;' "${c3:0:7}")" 0
 
   if [ "$bad" -ne 0 ]; then
     echo 'SELF-TEST FAIL'
     return 1
   fi
-  echo 'SELF-TEST PASS: a completed run before this one becomes the base and every commit since it is recorded as' \
-       'covered by it, naming the run and its conclusion; a commit this run measured carries the verdict of the' \
-       'sets that ran, failure when one failed and error when one measured nothing; and a first full run records' \
-       'only itself rather than claiming the commits before it'
+  echo 'SELF-TEST PASS: a declared red that is still red is green with the count in the line; a red the record does' \
+       'not know is failure and names itself; a declared red that is gone is failure, so a fix has to move the' \
+       'number; a red reporter is not counted, because counting it would make the record self-referential; a set' \
+       'that never ran is error whatever the record says; and every commit since the last completed full run is' \
+       'recorded as covered by it, while the head carries the verdict instead'
   return 0
 }
 
@@ -175,8 +228,32 @@ BRANCH=${GITHUB_REF_NAME:-main}
 FAST=${FAST_RESULT:-unknown}
 SWEEP=${SWEEP_RESULT:-unknown}
 
-state=$(verdict_of "$FAST" "$SWEEP")
-desc=$(trim "$(head_description "$state" "$FAST" "$SWEEP")")
+state=''; desc=''
+if [ "$(verdict_of "$FAST" "$SWEEP")" = error ]; then
+  # A set that never ran measured nothing, and no record can make that a pass.
+  state=error; desc="nothing measured: per-push gates $FAST, sweep $SWEEP"
+elif ! measured=$(measured_reds); then
+  state=error; desc="the jobs of this run could not be read, so what failed here is unknown"
+elif ! recorded=$(recorded_reds); then
+  state=error; desc="the known-red record could not be read, so a declared red cannot be told from a new one"
+else
+  new_reds=$(comm -23 <(printf '%s\n' "$measured") <(printf '%s\n' "$recorded") | sed '/^$/d')
+  gone_reds=$(comm -13 <(printf '%s\n' "$measured") <(printf '%s\n' "$recorded") | sed '/^$/d')
+  n_measured=$(printf '%s\n' "$measured" | awk 'NF { c++ } END { print c + 0 }')
+  n_new=$(printf '%s\n' "$new_reds" | awk 'NF { c++ } END { print c + 0 }')
+  n_gone=$(printf '%s\n' "$gone_reds" | awk 'NF { c++ } END { print c + 0 }')
+  if [ "$n_new" -gt 0 ]; then
+    state=failure; desc="new red not in the record: $(first_few "$new_reds")"
+  elif [ "$n_gone" -gt 0 ]; then
+    state=failure; desc="$n_gone declared red(s) no longer red, so lower the record: $(first_few "$gone_reds")"
+  elif [ "$n_measured" -eq 0 ]; then
+    state=success; desc="the full set passed with nothing declared red"
+  else
+    state=success; desc="green with $n_measured declared red(s), none new: $(first_few "$measured")"
+  fi
+  echo "full run record: $n_measured red job(s) measured, $n_new not in the record, $n_gone declared and no longer red"
+fi
+desc=$(trim "$desc")
 echo "full run record: this run measured $SHA on $BRANCH; per-push gates $FAST, sweep $SWEEP, so $state"
 
 # The newest completed full run, which is the commit the tree was last fully measured at. A cancelled run
