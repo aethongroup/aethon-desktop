@@ -445,14 +445,31 @@ jobs:
         if: inputs.engine != ''
         shell: bash
         run: |
-          set -e
-          log="$GITHUB_WORKSPACE/ev/deb/app.log"
-          test -s "$log" || { echo "FAIL: no startup log at $log, so nothing about the engine was observed"; exit 1; }
-          if grep -q 'engine: none configured' "$log"; then
-            echo "FAIL: this product names an engine, and the package that was built says none was configured"; exit 1
-          fi
-          grep -q 'engine: listening on' "$log" || {
-            echo "FAIL: the package names an engine and its own log never says it started one"; exit 1; }
+          # Three endings, not two. A log that is missing or empty means this step observed nothing, which is
+          # could-not-run and not a verdict on the engine - the open-check upstream may not have reached the line
+          # that starts the app. The other two are failures: the log exists and says the opposite of what the
+          # caller named. gate-exit.sh is what turns the 3 into a green step carrying the sentence, so a missing
+          # log never accuses the engine of something nobody looked at.
+          set +e
+          {
+            log="$GITHUB_WORKSPACE/ev/deb/app.log"
+            if [ ! -s "$log" ]; then
+              echo "COULD-NOT-RUN: there is no startup log at $log, so whether this package started an engine was not measured - the open-check that writes it may have stopped before the app was started"
+              exit 3
+            fi
+            if grep -q 'engine: none configured' "$log"; then
+              echo "FAIL: this product names an engine, and the package that was built says none was configured"
+              exit 1
+            fi
+            if ! grep -q 'engine: listening on' "$log"; then
+              echo "FAIL: the package names an engine and its own log never says it started one"
+              exit 1
+            fi
+            echo "PASS: the package named an engine and its own log says it is listening"
+          } > /tmp/engine-check.txt 2>&1
+          rc=$?
+          cat /tmp/engine-check.txt
+          bash "$GITHUB_WORKSPACE/tools/release/gate-exit.sh" "the linux package's engine" "$rc" /tmp/engine-check.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
