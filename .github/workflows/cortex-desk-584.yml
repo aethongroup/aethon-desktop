@@ -543,6 +543,8 @@ jobs:
         with:
           name: setup-CORTEX
           path: win
+      - uses: actions/checkout@v4
+        if: inputs.publish == 'true'
       - name: Publish the public release
         if: inputs.publish == 'true'
         env:
@@ -605,6 +607,33 @@ jobs:
           printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://cortex-datum.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"
+      - name: The package on the release carries every file its main.js loads
+        # Every gate above this ran on the build, in this workspace. None of them ran on the bytes on the
+        # release, and a package that installs a window whose main.js loads a file the installer does not
+        # carry is something a person finds, not something a build finds. tools/release/guard-published.sh
+        # was written for exactly this and never ran anywhere. It downloads the published asset, unpacks
+        # it, finds main.js (inside app.asar if the product packs one) and runs requires-guard.mjs on it.
+        #
+        # Every answer is a different sentence and none of them is a pass: 1 is the package failing the
+        # guard its build passed, 3 is could-not-run (the host refused, or the unpacker is missing on this
+        # runner) which is printed as what it is and still fails this run - a gate that goes quiet when it
+        # cannot measure is the shape this repository keeps paying for.
+        if: inputs.publish == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.payload_version }}
+        run: |
+          set -uo pipefail
+          TAG="cortex-desktop-v$VERSION-r${{ github.run_number }}"
+          ASSET="CORTEX-Setup-$VERSION-${{ github.run_number }}.exe"
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$ASSET"
+          rc=0
+          bash tools/release/guard-published.sh "$URL" "cortex-windows-$TAG" || rc=$?
+          case "$rc" in
+            0) echo "PASS: the published $ASSET carries every file its main.js loads" ;;
+            3) echo "COULD-NOT-RUN: the published $ASSET could not be measured (guard-published.sh exited 3, reason above). This run does not claim the package people download is intact, and the release is already up - it needs a person, not a re-run."; exit 1 ;;
+            *) echo "FAIL: the published $ASSET does not pass the guard its build passed (guard-published.sh exited $rc). The release is already up and carries a package this run cannot vouch for."; exit 1 ;;
+          esac
       # Unconditional, on failure as well as success: a tag whose run never published must not survive, and
       # a tag that outlives its release is an invisible thing that reads as a version. It deletes the tag
       # only when no release exists behind it, because deleting a tag a release points at would leave the
