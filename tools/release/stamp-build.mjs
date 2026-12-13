@@ -135,6 +135,26 @@ try {
   if (prev && typeof prev.version === 'string' && prev.version) productVersion = prev.version;
 } catch (e) { /* no previous version.json, or not JSON: null is the honest answer */ }
 
+/* Where the number comes from, when a caller names it. This tool preserves the version already in the
+ * tree, which is right for a tree that is the only place the number lives - and wrong for a product
+ * whose number has an authority elsewhere. IDENT's does: sentrix-desk-src/package.json is what ships,
+ * and the APK guard says so in as many words ("the store build carries the product's number: bump the
+ * tree, commit it, then release"). On 2026-12-13 the desk source said 2.2.40 and this tool wrote
+ * 2.2.38, because 2.2.38 was what the tree already carried: a preserve tool cannot notice that the
+ * thing it preserves is behind. So a caller can name the source, and the number it writes is that
+ * one - still refusing to move backwards when --served-version says what the site serves. */
+const versionFrom = opt('--version-from');
+if (versionFrom) {
+  let srcVersion = null;
+  try { srcVersion = JSON.parse(fs.readFileSync(versionFrom, 'utf8')).version || null; }
+  catch (e) { console.error(`FAIL: --version-from ${versionFrom} could not be read (${e.code || e.message}), so there is no authority to take the number from`); process.exit(1); }
+  if (!srcVersion) { console.error(`FAIL: --version-from ${versionFrom} carries no version field`); process.exit(1); }
+  if (productVersion && productVersion !== srcVersion) {
+    console.log(`the tree carries ${productVersion} and ${versionFrom} says ${srcVersion}; the authority wins and this writes ${srcVersion}`);
+  }
+  productVersion = srcVersion;
+}
+
 /* The version this tool preserves is the one already in the tree, and a tree can be behind the site it
  * deploys to. On 12 Dec LUCID's tree carried 1.10.17 while the site served 1.10.18, so a person following a
  * FIX line that named this stamper would have written 1.10.17 into version.json and moved the advertised

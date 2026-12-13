@@ -277,7 +277,8 @@ if (check) {
     if (stamp.length) {
       console.log('[ident-web] FAIL: the tree carries a stamp problem, which this build does not write:');
       for (const p of stamp) console.log('  - ' + p);
-      console.log('[ident-web] run: node tools/release/stamp-build.mjs --src ident-web --product ident, and if the number it writes is not the one sentrix-desk-src carries, settle which source of the product number is right before re-stamping');
+      console.log('[ident-web] run: node tools/release/stamp-build.mjs --src ident-web --product ident --version-from sentrix-desk-src/package.json');
+      console.log('[ident-web] the desk source is the authority for the number - the APK guard says the store build carries the product number - so the stamper is told where to read it rather than preserving whatever the tree already had');
     }
     process.exit(1);
   }
