@@ -76,7 +76,9 @@ for k in sorted(doc.get('reds') or {}):
 PYEOF
 }
 
-first_few() { printf '%s\n' "$1" | awk 'NF' | head -n 2 | paste -sd ', ' -; }
+# paste cycles its delimiter characters, so a delimiter of ", " comes out as "a,b c" - the comma and the space land
+# in different gaps. Join with a comma and add the spaces after, because this string is read by a person.
+first_few() { printf '%s\n' "$1" | awk 'NF' | head -n 2 | paste -sd, - | sed 's/,/, /g'; }
 
 covered_description() {  # covering run id, covering head, its conclusion
   printf 'no full run of its own; the tree was covered by run %s on %s, which concluded %s' "$1" "$2" "$3"
@@ -146,7 +148,7 @@ STUB
 
   # name, runs.tsv, failed jobs (as the caller run names them), declared reds, FAST, SWEEP, expected writes, exit
   run_case() {
-    local name=$1 runs=$2 jobs=$3 reds=$4 fast=$5 sweep=$6 want=$7 wantrc=$8 out rc got
+    local name=$1 runs=$2 jobs=$3 reds=$4 fast=$5 sweep=$6 want=$7 wantrc=$8 wantdesc=${9:-} out rc got desc
     printf '%s' "$runs" > "$GH_STUB_RUNS"
     printf '%s' "$jobs" > "$GH_STUB_JOBS"
     python3 - "$repo/tools/ci/hygiene-full-known-reds.json" "$reds" <<'PYREC'
@@ -159,9 +161,13 @@ PYREC
     out=$( cd "$repo" && PATH="$stub:$PATH" GITHUB_REPOSITORY=a/b GITHUB_SHA="$c3" GITHUB_RUN_ID=999 \
       GITHUB_REF_NAME=main FAST_RESULT="$fast" SWEEP_RESULT="$sweep" bash "$abs" 2>&1 ); rc=$?
     got=$(awk -F'\t' '{ printf "%s %s;", substr($1,1,7), $2 }' "$log" 2>/dev/null)
+    desc=$(awk -F'\t' 'END { print $3 }' "$log" 2>/dev/null)
     if [ "$got" != "$want" ] || [ "$rc" != "$wantrc" ]; then
       bad=$((bad + 1))
       printf '  WRONG %s: wanted [%s] exit %s, got [%s] exit %s\n%s\n' "$name" "$want" "$wantrc" "$got" "$rc" "$out"
+    elif [ -n "$wantdesc" ] && ! printf '%s' "$desc" | grep -qF "$wantdesc"; then
+      bad=$((bad + 1))
+      printf '  WRONG %s: the record says %s, which does not contain %s\n' "$name" "$desc" "$wantdesc"
     fi
   }
 
@@ -178,6 +184,11 @@ PYREC
 ' 'commit-lands
 ' failure success \
     "$(printf '%s error;%s success;' "${c2:0:7}" "${c3:0:7}")" 0
+  # Two names in one line, separated the way a person reads them: the delimiter bug made it "a,b c".
+  run_case 'two new reds, named in one readable line' "$covering" 'sweep / commit-lands
+sweep / lost-reason
+' '' success success \
+    "$(printf '%s error;%s failure;' "${c2:0:7}" "${c3:0:7}")" 0 'commit-lands, lost-reason'
   # A red the record does not know about is red, and names itself.
   run_case 'a red that is not declared' "$covering" 'sweep / commit-lands
 sweep / lost-reason
