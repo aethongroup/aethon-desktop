@@ -51,7 +51,6 @@ ident-web-release.yml
 installer-sweep.yml
 lucid-brand-names.yml
 lucid-build-android.yml
-lucid-build-linux.yml
 lucid-control-gate.yml
 lucid-desktop.yml
 lucid-diag-mac-launch.yml
