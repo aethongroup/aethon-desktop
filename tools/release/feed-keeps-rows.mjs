@@ -48,6 +48,25 @@ export function rowsOf(feed) {
   return out;
 }
 
+// A row that is withheld is not a row that vanished. products.<p>.unavailable.<os> is a row the generator
+// wrote on purpose, with a code and a reason, saying it will not offer this build - the page keeps a cell
+// there that explains itself. Counting only `platforms` made a deliberate withhold read as a silent drop,
+// and that is what closed a loop on 2026-12-13: prism-android-v1.0.124 was withheld because /latest still
+// answered v1.0.122, the withhold failed this check, the page deploy that would have published the row
+// never happened, and /latest went on answering v1.0.122 for 47 minutes. The refusal below still catches a
+// row that is in neither map, which is the thing it was built for.
+export function withheldOf(feed) {
+  const out = new Map();
+  const products = (feed && feed.products) || {};
+  for (const [name, row] of Object.entries(products)) {
+    for (const [os, spec] of Object.entries((row && row.unavailable) || {})) {
+      if (!spec) continue;
+      out.set(`${name}/${os}`, spec.code || 'withheld');
+    }
+  }
+  return out;
+}
+
 export async function check({ live, next, read = readFeed, out = say } = {}) {
   let liveFeed, nextFeed;
   try { liveFeed = await read(live); } catch (e) {
@@ -60,9 +79,12 @@ export async function check({ live, next, read = readFeed, out = say } = {}) {
   }
   const before = rowsOf(liveFeed);
   const after = rowsOf(nextFeed);
-  out(`reading: the rows in the feed the site serves now (${before.size}) against the rows in the feed this run generated (${after.size}). A row present in the first and absent from the second is a build that would leave the page.`);
+  const withheld = withheldOf(nextFeed);
+  out(`reading: the rows in the feed the site serves now (${before.size}) against the rows in the feed this run generated (${after.size}, plus ${withheld.size} withheld with a reason). A row present in the first and absent from both is a build that would leave the page.`);
   const gone = [];
-  for (const [pair, tag] of before) if (!after.has(pair)) gone.push([pair, tag]);
+  for (const [pair, tag] of before) if (!after.has(pair) && !withheld.has(pair)) gone.push([pair, tag]);
+  const heldOver = [...before.keys()].filter((k) => !after.has(k) && withheld.has(k));
+  if (heldOver.length) out(`  note: ${heldOver.length} row(s) are withheld in this generation with a reason, so the page keeps a cell that says why: ${heldOver.join(', ')}`);
   const added = [...after.keys()].filter((k) => !before.has(k));
   if (added.length) out(`  note: ${added.length} row(s) are new in this generation: ${added.join(', ')}`);
   if (!gone.length) {
@@ -100,11 +122,28 @@ async function selfTest() {
   else if (!named.includes('nur-android-v1.0.7')) fail('a generation that drops a row is refused', `it did not name the tag the site serves: ${named}`);
   else pass('a generation that drops a row is refused, naming the product/platform and the tag it serves');
 
+  // A withheld row is a row the generator wrote on purpose. It must not read as a disappearance, or the
+  // deploy that would publish the row (and let /latest agree) is the one it blocks.
+  const withheldNext = JSON.parse(JSON.stringify(live));
+  delete withheldNext.products.nur.platforms.android;
+  withheldNext.products.nur.unavailable = { android: { state: 'withheld', code: 'layers_disagree', reason: 'the router still names the previous build' } };
+  const wlines = [];
+  rc = await check({ live: 'l', next: 'n', read: readPair(live, withheldNext), out: (s2) => wlines.push(s2) });
+  if (rc !== 0) fail('a row withheld with a reason is not a disappearance', `exit ${rc}, wanted 0; it said: ${wlines.slice(-1)[0] || ''}`);
+  else if (!wlines.some((l) => l.includes('withheld in this generation with a reason') && l.includes('nur/android'))) fail('a row withheld with a reason is not a disappearance', 'it passed without naming the withheld row');
+  else pass('a row withheld with a reason is not a disappearance, and the note names it');
+
+  const goneEverywhere = JSON.parse(JSON.stringify(live));
+  delete goneEverywhere.products.nur.platforms.android;
+  goneEverywhere.products.nur.unavailable = { linux: { state: 'withheld', code: 'x' } };
+  rc = await check({ live: 'l', next: 'n', read: readPair(live, goneEverywhere), out: () => {} });
+  if (rc === 1) pass('a row in neither map is still refused'); else fail('a row in neither map is still refused', `exit ${rc}, wanted 1`);
+
   rc = await check({ live: 'l', next: 'n', read: async () => { throw new Error('403'); }, out: () => {} });
   if (rc === 3) pass('a feed that cannot be read is could-not-run, not a pass'); else fail('a feed that cannot be read is could-not-run, not a pass', `exit ${rc}, wanted 3`);
 
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
-  say(`self-test: ${n}/${n} - a generation that keeps every row passes, one that drops a row is refused naming the pair and the tag, and an unreadable feed is could-not-run rather than a pass`);
+  say(`self-test: ${n}/${n} - a generation that keeps every row passes, one that drops a row is refused naming the pair and the tag, a row withheld with a reason is not a disappearance, a row in neither map is still refused, and an unreadable feed is could-not-run rather than a pass`);
   return 0;
 }
 
