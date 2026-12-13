@@ -3,6 +3,31 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## A version document can be answered a generation old, and the `.json` form for a day (measured 2026-12-13)
+
+Measured on `datum-dl.pages.dev` at 04:08Z on 13 December, with the feed at generation
+2026-12-13T01:52:01.539Z:
+
+- `/version/<product>/<os>` answered `cache-control: public, max-age=60`.
+- `/versions.json` answered `public, max-age=60`.
+- The `_headers` rule for `/version/*/*.json` sets `max-age=300, stale-while-revalidate=86400`, so the
+  `.json` form of the same document may be answered from a copy up to a day old while the client
+  revalidates behind the user's back. That rule sits directly under a comment saying stale-while-revalidate
+  is deliberately not used on a version row, because a stale row reads as "no update available". The
+  comment and the rule disagree; the derive lane owns reconciling them.
+
+What that means for anything that reads `/version` and acts on it: the answer may be one generation
+behind, and on the `.json` form it may be a day behind. Ask the deployment address when the question is
+"did this deploy land" - it is uncached by construction and answers this run's own generation stamp. Ask
+the alias when the question is "what does a client see", and say which of the two you asked.
+
+The lag is real and was measured the same night: run 49053256118 deployed at 01:54:08Z and its own
+address `a6eb7997.datum-dl.pages.dev` answered this run's stamp at 01:54:08Z, while the alias still
+served the previous generation at 01:54:58Z. The link gate read the alias in that window and redded a
+deploy that had landed. It now reads the version document from the deployment address, the link from the
+alias, and holds until the alias reports this run's generation - and a wait that times out is
+could-not-run, not a failure.
+
 ## A lane pinning an older setup kit than the one already shipped (recorded 2026-12-12)
 
 The Windows lane in `ident-desktop-release.yml` embedded **kit-v6** while the lane that published `ident-v2.2.24`
