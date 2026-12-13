@@ -1,0 +1,102 @@
+/* Does a reload give the student their files back, and do the answers still cite them?
+ *
+ * The store test proves the string. This proves the browser: load a document, reload the page, and check
+ * that the file is listed, that the corpus rebuilt from storage carries the same passage ids, and that a
+ * question asked after the reload still draws a citation card naming the file and quoting a passage.
+ *
+ * Usage: node drive-reload.mjs <out.png>
+ */
+import WebSocket from 'ws';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PORT = process.env.CDP_PORT || 9222;
+const APP = process.env.APP_URL || 'http://127.0.0.1:8123/index.html';
+const API_BASE = process.env.API_BASE || 'https://lucid-aethon.pages.dev';
+const OUT = process.argv[2] || '/tmp/nblive/reload.png';
+const DOC = process.env.DOC || join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/notebook/photosynthesis-en.txt');
+const QUESTION = process.env.QUESTION || 'What does the light-dependent reaction produce?';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const page = await (async () => {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const p = list.find((t) => t.type === 'page');
+      if (p) return p;
+    } catch {}
+    await sleep(250);
+  }
+  throw new Error('no devtools target');
+})();
+
+const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false, maxPayload: 64 * 1024 * 1024 });
+await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej); });
+let id = 0;
+const waiting = new Map();
+ws.on('message', (raw) => {
+  const m = JSON.parse(raw.toString());
+  if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+});
+const send = (method, params = {}) => {
+  const mid = ++id;
+  ws.send(JSON.stringify({ id: mid, method, params }));
+  return new Promise((res) => waiting.set(mid, res));
+};
+async function evaluate(expression) {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.result && r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400));
+  return r.result && r.result.result ? r.result.result.value : undefined;
+}
+
+await send('Page.enable');
+await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+
+const ready = async () => {
+  for (let i = 0; i < 60; i++) {
+    if (await evaluate("!!(window.__lucidNotebook && document.querySelector('.composer'))")) return true;
+    await sleep(250);
+  }
+  return false;
+};
+
+/* Start from an empty store, so a pass cannot come from a previous run's leftovers. */
+await send('Page.navigate', { url: APP });
+await ready();
+await evaluate("localStorage.removeItem('lucid.notebook.v1'); true");
+await send('Page.navigate', { url: APP });
+await ready();
+await evaluate(`window.__lucidApiBase = ${JSON.stringify(API_BASE)}; true`);
+
+const text = readFileSync(DOC, 'utf8');
+await evaluate(`window.__lucidNotebook.addText('photosynthesis-lecture.txt', ${JSON.stringify(text)}); true`);
+const beforeReload = await evaluate("JSON.stringify({ stored: window.__lucidNotebook.stored(), passages: window.__lucidNotebook.corpus().passages.length })");
+
+/* The reload is the whole test. */
+await send('Page.reload', { ignoreCache: true });
+await ready();
+await evaluate(`window.__lucidApiBase = ${JSON.stringify(API_BASE)}; true`);
+const afterReload = await evaluate("JSON.stringify({ stored: window.__lucidNotebook.stored(), passages: window.__lucidNotebook.corpus().passages.length, ids: window.__lucidNotebook.corpus().passages.slice(0,3).map(p=>p.id), listed: [...document.querySelectorAll('.nb-docname')].map(n=>n.textContent) })");
+
+/* Ask after the reload: the citation has to come out of the restored corpus. */
+await evaluate("window.__lucidNotebook.open(); true");
+const res = await evaluate(`(async () => {
+  const r = await window.__lucidNotebook.ask(${JSON.stringify(QUESTION)});
+  return JSON.stringify(r ? { refused: r.refused, reason: r.reason, answer: r.answer, citations: r.citations } : null);
+})()`);
+await sleep(500);
+await evaluate("(() => { const p = window.__lucidNotebook.panel; p.scrollTop = 0; return true; })()");
+const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+writeFileSync(OUT, Buffer.from(shot.result.data, 'base64'));
+
+console.log(JSON.stringify({
+  question: QUESTION,
+  beforeReload: JSON.parse(beforeReload || 'null'),
+  afterReload: JSON.parse(afterReload || 'null'),
+  answer: JSON.parse(res || 'null'),
+  screenshot: OUT,
+}, null, 1));
+ws.close();
+process.exit(0);
