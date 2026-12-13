@@ -42,7 +42,7 @@ const worker = (arg('worker', 'https://aethon-dl.aethongroup.workers.dev')).repl
 /* Pages answers the first matching rule, so these go first. The splat keeps the path, which is what
    a mirror does: /version/eon/windows answers the Worker's /version/eon/windows. 302 and not 301,
    because a permanent redirect in a client's cache would outlive the day the Worker moves. */
-const MARK = '# the mirror answers these from the Worker: it is the only thing that knows what is current';
+const MARK = '# the mirror answers /latest from the Worker; /version and /sha256 are generated from the feed';
 /* /dl used to have no rule on purpose: mirror/_worker.js answered it and streamed the file, so a rule
    in front of that worker would have put the release host back in the address bar. The tree no longer
    ships a _worker.js - a Pages Function is an invocation per request and the allowance is what ran out
@@ -50,12 +50,20 @@ const MARK = '# the mirror answers these from the Worker: it is the only thing t
    is only a /dl rule that names our own door: that one hands a person to the router and then to a
    throttle. A /dl rule naming the release asset is the download and it stays. */
 const DROPPED = /^\/dl\/\S+\s+https?:\/\/[^ ]*(?:workers\.dev|pages\.dev)\/gh\//;
+/* /version and /sha256 are NOT splatted to the Worker any more. Both are a fact the feed already knows
+   at generation time - the tag and the digest - so the generator writes one rule per product and
+   platform onto its own document, and an app checking for an update reads that. Deferring them to the
+   Worker put a Function in the path of every update check, which is why five Android updaters died
+   whenever the account's allowance was spent, with the answer sitting in the feed all along.
+   /latest stays a splat on the account owner's decision of 2026-12-13: a request-time /latest would
+   put the Worker back in the path of every download click, and a one-generation lag that a gate
+   catches beats an outage a gate cannot see. */
 const rules = () => [
-  `/version/* ${worker}/version/:splat 302`,
-  `/sha256/* ${worker}/sha256/:splat 302`,
   `/latest/* ${worker}/latest/:splat 302`,
 ];
-const COVERED = /^\/(version|sha256|latest)\//;
+/* Only the per-product /latest lines are superseded by the splat. The generated /version and /sha256
+   rules are what this host is supposed to answer, so they are kept. */
+const COVERED = /^\/latest\//;
 
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
@@ -83,17 +91,17 @@ function selfTest() {
   const { body, stale } = applyRedirects(fixture);
   const out = body.split('\n');
   ok(out[0] === MARK, 'the mark is the first line');
-  ok(out[1].startsWith('/version/* ') && out[1].endsWith(' 302'), '/version is a splat to the Worker');
-  ok(out[2].startsWith('/sha256/* '), '/sha256 is a splat to the Worker');
-  ok(out[3].startsWith('/latest/* ') && out[3].endsWith(' 302'), '/latest is a splat to the Worker, not a line per product');
+  ok(out[1].startsWith('/latest/* ') && out[1].endsWith(' 302'), '/latest is a splat to the Worker, not a line per product');
   ok(!out.some((l) => /^\/latest\/[a-z]/.test(l)), 'no per-product /latest line survives');
-  ok(!out.some((l) => /^\/(version|sha256)\/[a-z]/.test(l)), 'no per-product /version or /sha256 line survives');
+  ok(out.some((l) => l.startsWith('/version/lucid/windows /version/lucid/windows.json 200')), 'the generated /version rule survives: the feed knows the answer, so no Function is in an update check');
+  ok(out.some((l) => l.startsWith('/sha256/lucid/windows /sha256/lucid/windows.txt 200')), 'the generated /sha256 rule survives');
+  ok(!out.some((l) => /^\/version\/\* /.test(l)), 'no /version splat to the Worker is written');
   ok(out.some((l) => l.startsWith('/dl/lucid/windows https://github.com/')), 'a /dl rule naming the release asset survives: with no _worker.js it is the only thing that answers the download');
   const doorFixture = fixture + '\n/dl/eon/windows https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/eon-desktop-v1.0.0/EON.exe 302';
   const doorOut = applyRedirects(doorFixture).body.split('\n');
   ok(!doorOut.some((l) => l.includes('/gh/')), 'a /dl rule naming our own door is dropped: it would send a person through the router');
   ok(out.some((l) => l.startsWith('/lucid/windows /latest/lucid/windows 301')), 'a legacy 301 shape is not mistaken for a /latest rule');
-  ok(stale.length === 4, 'every dropped or replaced line is counted (' + stale.length + ') - the three mirror shapes and the door rule, and the asset /dl rule is not among them');
+  ok(stale.length === 2, 'every dropped or replaced line is counted (' + stale.length + ') - the two per-product /latest lines, and the /version, /sha256 and asset /dl rules are not among them');
   const again = applyRedirects(body).body;
   ok(again === body, 'running twice changes nothing');
   ok((again.match(new RegExp(MARK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1, 'the mark appears once');

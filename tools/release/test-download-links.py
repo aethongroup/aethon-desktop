@@ -27,7 +27,7 @@ ASSET = 'https://github.com/aethongroup/aethon-desktop/releases/download/alpha-v
 DOOR = 'https://datum-dl.pages.dev/gh/aethongroup/aethon-desktop/alpha-v1.0.0/Alpha-1.0.0.exe'
 
 
-def build(root, rule_target=ASSET, product_doc=True):
+def build(root, rule_target=ASSET, product_doc=True, version_target=None):
     os.makedirs(os.path.join(root, 'version'), exist_ok=True)
     feed = {'generated': '2026-12-13T00:00:00.000Z', 'products': {'alpha': {'platforms': {
         'windows': {'state': 'build', 'version': '1.0.0', 'tag': 'alpha-v1.0.0',
@@ -38,7 +38,8 @@ def build(root, rule_target=ASSET, product_doc=True):
         '<html><body><a href="%s">Download</a></body></html>\n' % ASSET)
     open(os.path.join(root, '_redirects'), 'w', encoding='utf8').write(
         '# fixture\n/dl/alpha/windows %s 302\n/latest/alpha/windows %s 302\n/versions /versions.json 302\n'
-        % (rule_target, ASSET))
+        '/version/alpha/windows %s\n/sha256/alpha/windows /sha256/alpha/windows.txt 200\n'
+        % (rule_target, ASSET, version_target or '/version/alpha/windows.json 200'))
     if product_doc:
         open(os.path.join(root, 'version', 'alpha.json'), 'w', encoding='utf8').write(
             json.dumps({'product': 'alpha', 'platforms': feed['products']['alpha']['platforms']}) + '\n')
@@ -59,6 +60,9 @@ def main():
         cases.append(('a rule naming the door while the feed names the asset is red', door, 1, 'alpha/windows'))
         nodoc = os.path.join(tmp, 'nodoc'); build(nodoc, product_doc=False)
         cases.append(('a product with no document is red', nodoc, 1, 'alpha'))
+        worker = os.path.join(tmp, 'worker'); build(
+            worker, version_target='https://aethon-dl.aethongroup.workers.dev/version/alpha/windows 302')
+        cases.append(('an update route naming the Worker for a public row is red', worker, 1, 'alpha/windows'))
         bad = 0
         for name, root, want, must_name in cases:
             code, out = run(root)

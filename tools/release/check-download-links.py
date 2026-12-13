@@ -31,6 +31,7 @@ GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|lates
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
+UPDATE_RULE = re.compile(r'^/(?:version|sha256)/([^/]+)/([^/]+)$')
 # A rule whose target is the router host itself rather than the /gh door - the /artifacts splat today.
 ROUTER_RULE = re.compile(r'^https://[a-z0-9.-]*(?:workers\.dev|pages\.dev)/')
 PAGE_ANCHOR = re.compile(r'href="(https://github\.com/[^"]*releases/download/[^"]*)"')
@@ -96,6 +97,7 @@ def main():
         return 1
     bad, direct, doors = [], [], 0
     router_rules = []
+    update_rules = []
 
     page = open(out + '/index.html', encoding='utf8').read()
     anchors = PAGE_ANCHOR.findall(page)
@@ -120,6 +122,27 @@ def main():
             bad.append(('_redirects:%d' % n, line, 'not a rule'))
             continue
         src, dst = parts[0], parts[1]
+        # An update check is a question the feed already answers: the tag and the digest. If the route
+        # that answers it names the Worker, every installed app's update check is a Function invocation
+        # and dies with the allowance - which is what happened to five Android updaters on 2026-12-13
+        # while the answer sat in versions.json. A row whose own url is a release asset is a public
+        # repository, and there is no reason for its route to go anywhere but its own document.
+        up = UPDATE_RULE.match(src)
+        if up:
+            key, named = feed_row(rows, up.group(1), up.group(2))
+            if ROUTER_RULE.match(dst):
+                if named and shape(named[0])[0].endswith('github.com'):
+                    bad.append((src, dst, 'this update route names the Worker while the feed row for %s/%s is a '
+                                           'public release asset, so an app checking for an update dies with the '
+                                           'Worker allowance' % (key[0], key[1])))
+                else:
+                    doors += 1
+                continue
+            if dst.startswith('/'):
+                update_rules.append(src)
+                continue
+            bad.append((src, dst, 'an update route that points neither at its own document nor at the Worker'))
+            continue
         if GITHUB_LINK.match(dst):
             m = LATEST_RULE.match(src) or DL_RULE.match(src)
             if not m:
@@ -198,6 +221,7 @@ def main():
                                                       'version/%s.json, so /version/%s answers 404 for a '
                                                       'product the table lists' % (product, product, product)))
 
+    print('%d update route(s) answer from this host and its own documents, no Function in the path' % len(update_rules))
     if router_rules:
         print('%d rule(s) hand their path to the router and are not download rows (they die with the router): %s'
               % (len(router_rules), ', '.join(r[0] for r in router_rules[:5])))

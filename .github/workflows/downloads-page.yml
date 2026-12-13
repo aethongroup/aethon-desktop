@@ -942,10 +942,19 @@ jobs:
           node tools/release/datum-dl-theme.mjs --dir downloads
           node tools/release/datum-dl-theme.mjs --dir downloads --check
           head -3 downloads/_redirects
-          grep -qE '^/version/\* https://aethon-dl\.aethongroup\.workers\.dev/version/:splat 302$' downloads/_redirects \
-            || { echo "FAIL: the generated _redirects does not carry the /version rule, so the mirror would answer those paths itself"; exit 1; }
-          grep -qE '^/sha256/\* https://aethon-dl\.aethongroup\.workers\.dev/sha256/:splat 302$' downloads/_redirects \
-            || { echo "FAIL: the generated _redirects does not carry the /sha256 rule"; exit 1; }
+          # /version and /sha256 are generated from the feed now, one rule per product and platform, and
+          # an update check reads this host rather than a Function. What must be true is the opposite of
+          # what this step used to require: the per-product rules are present and no splat sends the
+          # whole family to the Worker, because a Worker out of allowance would then answer every update
+          # check with a throttle while the answer sat in the feed.
+          VCOUNT=$(grep -cE '^/version/[a-z0-9-]+/[a-z0-9-]+ /version/[a-z0-9-]+/[a-z0-9-]+\.json 200$' downloads/_redirects || true)
+          SCOUNT=$(grep -cE '^/sha256/[a-z0-9-]+/[a-z0-9-]+ /sha256/[a-z0-9-]+/[a-z0-9-]+\.txt 200$' downloads/_redirects || true)
+          echo "generated update rules: $VCOUNT /version, $SCOUNT /sha256"
+          test "$VCOUNT" -ge 40 || { echo "FAIL: only $VCOUNT /version rules, so an app checking for an update would fall through to something else - the feed knows every row at generation time"; exit 1; }
+          test "$SCOUNT" -ge 40 || { echo "FAIL: only $SCOUNT /sha256 rules"; exit 1; }
+          if grep -qE '^/version/\* |^/sha256/\* ' downloads/_redirects; then
+            echo "FAIL: a splat sends /version or /sha256 to the Worker, so every update check is a Function invocation and dies with the allowance"; exit 1
+          fi
           grep -qE '^/latest/\* https://aethon-dl\.aethongroup\.workers\.dev/latest/:splat 302$' downloads/_redirects \
             || { echo "FAIL: the generated _redirects does not carry the /latest splat, so the products the generator forgot would answer 404 again"; exit 1; }
           # /dl rules are the site's now. With no _worker.js, a /dl/<product>/<os> that has no rule
