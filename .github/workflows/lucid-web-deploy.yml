@@ -319,7 +319,17 @@ jobs:
         run: |
           set -e
           V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
-          bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
+          # A PREVIEW IS NOT A CLAIM. This requirement exists so a label a user can see never runs ahead of
+          # an installable release. A preview URL is not shown to anyone and cannot publish - the publish,
+          # feed and router steps refuse a preview outright - so holding it to that requirement only makes
+          # the documented route impossible: on 2026-12-13 the preview of 1.10.30 could not be measured
+          # because 1.10.30 had no APK yet, and the APK could not be cut until the site served the
+          # payload's build. Production runs still enforce it, unchanged, one line below.
+          if [ "${PREVIEW:-0}" = "1" ]; then
+            echo "PREVIEW: not requiring a published build for $V - a preview publishes nothing and its label is not a claim to anyone. Production runs still require it."
+          else
+            bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
+          fi
 
       - name: version.json names the commit this deploy ships
         # The scope job decides whether a push deploys by comparing the commit the live site says it
