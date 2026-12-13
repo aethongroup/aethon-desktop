@@ -1084,15 +1084,26 @@ jobs:
           if [ -z "${SITE:-}" ]; then
             echo "this product carries its own page: no site to compare the body against, and the package's shell was proved in the build"
           else
-            site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
-              echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
-              exit 1; }
-            [ "$body_shell" = "$site_shell" ] || {
-              echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
-              echo "      A release whose shell the site does not serve hands people a page that does not match"
-              echo "      the app it came in. $TAG stays a draft."
-              exit 1; }
-            echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+            # A product with no site of its own records committed:<path> as the address its package came
+            # from - FERRY's page is committed into its tree and copied in. There is no host to ask for a
+            # shell, so the comparison is skipped with a named reason instead of curling a label, getting
+            # 000 and failing closed. That is what a site-less product hit on its first desktop release.
+            case "$SITE" in
+              committed:*)
+                echo "the site input is $SITE - a committed page, not a host, so there is no served shell to compare the note against; the package carries its own copy and the note names the path it was packed from"
+                ;;
+              *)
+                site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
+                  echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
+                  exit 1; }
+                [ "$body_shell" = "$site_shell" ] || {
+                  echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+                  echo "      A release whose shell the site does not serve hands people a page that does not match"
+                  echo "      the app it came in. $TAG stays a draft."
+                  exit 1; }
+                echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
+                ;;
+            esac
           fi
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."

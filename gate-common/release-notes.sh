@@ -209,6 +209,17 @@ site_shell() {
   local version site vj sv sb code page pcode keys
   version="${1:-}"; site="${2:-}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
+  # A product with no site of its own records committed:<path> as the address it came from - FERRY's page is
+  # committed into its tree and copied in. Asking that string for /version.json is asking a label to answer
+  # HTTP: it curls "committed:ferry/page/version.json", gets 000, and fails closed, so a product built from a
+  # committed page could not finalise a desktop release at all. The shape has a name and this says it: there is
+  # no served shell to compare against, the package carries its own copy, and the caller is told which of the
+  # two it is looking at rather than that the site is down.
+  case "$site" in
+    committed:*)
+      echo "COULD-NOT-RUN: $site is a committed path, not a host, so there is no served shell to read at $version - the package carries its own copy and the note names the path it was packed from" >&2
+      return 3 ;;
+  esac
   site="${site%/}"
   code=$(curl -sS -m 30 -o /tmp/site-shell.$$.json -w '%{http_code}' "$site/version.json" 2>/dev/null) || code="000"
   case "$code" in
@@ -537,6 +548,9 @@ if [ "${1:-}" = "--self-test" ]; then
   cli_run write-with-no-site-names-the-absence 1 'no site configured for this product' write tag-x ferry 0.1.5 ''
   cli_run recorded-address-of-a-url 0 'datum-dl.pages.dev' recorded-address 'https://datum-dl.pages.dev/gh/a/b'
   cli_run recorded-address-of-a-committed-tree 0 'committed:ferry/page' recorded-address 'committed:ferry/page'
+  # The second half of the same shape: the version probe in finalise asked a committed path for
+  # /version.json, got 000 and failed closed, so a site-less product could not finalise at all.
+  cli_run site-shell-of-a-committed-path-is-could-not-run 3 'is a committed path, not a host' site-shell 1.0.0 committed:ferry/page
   # And the same reader against a real asar, which is the only shape that has files to name. A text blob
   # wearing the name app.asar cannot show whether the page is the subject or whether a doc line is being
   # counted, and that is the bug this was built for.
