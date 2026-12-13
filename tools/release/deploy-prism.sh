@@ -118,9 +118,25 @@ resolve_address_host() {
   printf '%s\n' "$sub"
 }
 
+# The forward-only question only has an answer when there are two builds to order. A content id is a hash
+# of the tree, so the same commit deployed twice derives the same id; when the live build IS this build
+# there is nothing to compare, and asking "is the published build ahead of this one" about a build that is
+# this one refused a deploy whose bytes were already live and whose release row was the only thing missing
+# (2026-12-13: the site served va9121b3 built from a0bb826df, prism-web-va9121b3 was never published, and
+# the run died on "its id differs from va9121b3" while /version.json said the id was va9121b3).
+# Three answers, and the caller decides what each costs:
+#   same-build   the live build is this build, from this commit: nothing to order, publish the row
+#   id-mismatch  the live build names this commit and is a different id: one of the two derivations is wrong
+#   compare      different builds: the commit order decides, and that is the caller's existing path
+forward_only_verdict(){ # live-build live-commit head tree-build
+  if [ "$2" = "$3" ] && [ "$1" = "$4" ]; then printf '%s\n' same-build; return 0; fi
+  if [ "$2" = "$3" ]; then printf '%s\n' id-mismatch; return 0; fi
+  printf '%s\n' compare; return 0
+}
+
 if [ "${1:-}" = "--self-test" ]; then
-  ST=0
-  st_case() { echo "PASS self-test: $*"; }
+  ST=0; OK=0
+  st_case() { OK=$((OK+1)); echo "PASS self-test: $*"; }
   st_bad() { echo "SELF-TEST FAIL: $*"; ST=$((ST+1)); }
   printf 'Deployment complete!\n' > /tmp/st-noaddr.txt
   printf 'Uploading Functions bundle\nDeployment complete! Take a peek over at https://abc12345.prism-axd.pages.dev\n' > /tmp/st-ok.txt
@@ -172,6 +188,13 @@ if [ "${1:-}" = "--self-test" ]; then
   else
     st_bad "a wrangler whose output shape cannot be read refuses with nothing shipped (wanted exit 1, got exit $rc: $(printf '%s' "$out" | tail -1))"
   fi
+  # The forward-only question, on its own. The site serving this very build from this very commit is the
+  # case that refused a real deploy: the ids agree, so there is no order to compare, and asking the order
+  # question anyway turned "the release row is missing" into "one of the two ids is wrong".
+  fv_case(){ _name=$1; _want=$2; shift 2; _got=$(forward_only_verdict "$@"); if [ "$_got" = "$_want" ]; then st_case "$_name"; else st_bad "$_name (wanted $_want, got $_got)"; fi; }
+  fv_case "the site already serving this very build from this very commit has no order to compare" same-build va9121b3 a0bb a0bb va9121b3
+  fv_case "the same commit under a different id is a mismatch, not an order question" id-mismatch va9121b3 a0bb a0bb vdeadbee
+  fv_case "two different builds are decided by the commit order" compare va9121b3 a0bb c0ffee vdeadbee
   rm -f /tmp/st-api-ok.json /tmp/st-api-nf.json /tmp/st-api-nosub.json /tmp/st-api-badhost.json
   # THE WHOLE SCRIPT, WITH NOTHING SUPPLIED. On 2026-12-12 9f9705354 deleted the 204 lines that run before
   # the deploy - the build id derivation and its refusal, the placeholder guard, the stamp and
@@ -243,7 +266,7 @@ GHEOF
     st_bad "the gate did not run at all in the passing case (exit $rc: $(tail -2 "$GS/yes.txt" | tr '\n' ' '))"
   fi
   rm -rf "$GS"
-  [ "$ST" = "0" ] && { echo "selftest passed: 13 cases"; exit 0; }
+  [ "$ST" = "0" ] && { echo "selftest passed: $OK cases"; exit 0; }
   echo "SELF-TEST FAIL: $ST case(s)"; exit 1
 fi
 
@@ -381,9 +404,17 @@ case "$_liveb" in
     [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward (looked for source_commit and commit)"; exit 1; }
     _head="$(git rev-parse HEAD)"
     if [ -z "$_refuse" ]; then
-      if [ "$_livec" = "$_head" ]; then
-        echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1
-      fi
+      _fv="$(forward_only_verdict "$_liveb" "$_livec" "$_head" "$B")"
+      case "$_fv" in
+        same-build)
+          # The site already serves exactly this tree, so the published build is this build. There is no
+          # order to compare and no rollback to refuse; the only thing that can be missing is the row.
+          echo "   same build: the site already serves $B built from this very commit ($_head), so there is no order to compare"
+          _order=ahead; _by="the ids agree" ;;
+        id-mismatch)
+          echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1 ;;
+      esac
+      if [ -z "$_order" ]; then
       # The order is a question about two commits that are usually both in this checkout, so it is
       # answered here first: `git merge-base --is-ancestor` exits 0 when the published commit is an
       # ancestor of this tree, which is what forward-only means, and exits 1 when it is not. Asking
@@ -412,6 +443,7 @@ case "$_liveb" in
         _by="the GitHub compare API"
         _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
         case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
+      fi
       fi
       case "$_order" in
         ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec), answered by $_by" ;;
