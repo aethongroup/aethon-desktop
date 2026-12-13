@@ -164,72 +164,34 @@ const pressed = await evaluate(`(() => {
 })()`);
 if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
 
-/* The app renders first and then offers the file behind its own DOWNLOAD button ("Export ready ... DOWNLOAD
-   WEBM", measured 2026-12-13), so the driver presses that when it appears. Without this the render finishes,
-   the dialog says 100%, and no file is ever written - which is what the first version of this driver
-   reported as "no file appeared". */
-/* Ten minutes, not two: measured 2026-12-13, the same 4 s sample took about 70 s in a local sandbox and had
-   not finished inside 120 s on a shared runner (run 49085277910). The render is real work on a machine with
-   no GPU, so the wait is generous and the step timeout above it is what bounds the run. */
-let downloadPressed = false;
+/* The finished file is read from the anchor the dialog builds for it, not by clicking DOWNLOAD: in the
+   browser path the dialog wraps a <button> inside <a href="blob:..." download>, and a click on the inner
+   button does not activate the anchor - which is why every earlier version of this driver drove the export
+   to "Export ready 100%" and then found no file. The anchor is in the DOM as soon as the render finishes, so
+   the bytes are fetched straight from it. */
+let got = null;
 for (let i = 0; i < 600; i++) {
-  const pressed2 = await evaluate(`(() => {
-    /* Measured 2026-12-13 on a runner: the dialog read "Export ready | 100% | DOWNLOAD WEBM (1 KB) | x" and
-       this selector found nothing, because the DOWNLOAD is not a <button> inside #xmodal. So the whole
-       document is searched for anything that behaves like a link or a button and whose text starts with
-       DOWNLOAD, the deepest such element wins (a wrapper's text contains the label too), and an anchor
-       carrying the download attribute is the last resort. */
-    /* Any element whose own text starts with DOWNLOAD, not only a/button: the dialog renders this as plain
-       markup with a handler, and a selector limited to links and buttons clicked nothing at all - which is
-       why the download never began. Leaf elements win, because a wrapper's text contains the label too. */
-    const all = [...document.querySelectorAll('*')]
-      .filter((x) => /^download\b/i.test((x.textContent || '').trim()));
-    const leaf = all.filter((x) => x.children.length === 0).pop() || all.pop();
-    let el = leaf;
-    if (!el) el = document.querySelector('a[download]');
-    if (!el) return false;
-    el.click();
-    return true;
+  const b64 = await evaluate(`(async () => {
+    const toB64 = async (blob) => {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let s = '';
+      for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+      return btoa(s);
+    };
+    const seam = window.__prismExport && window.__prismExport.blob;
+    if (seam && typeof seam.arrayBuffer === 'function') { try { return await toB64(seam); } catch (e) {} }
+    const a = [...document.querySelectorAll('a[href^="blob:"]')].pop();
+    if (a) { try { return await toB64(await (await fetch(a.href)).blob()); } catch (e) {} }
+    return '';
   })()`);
-  if (pressed2) { downloadPressed = true; break; }
+  if (b64 && b64.length > 0) { got = b64; break; }
   await sleep(1000);
 }
-if (!downloadPressed) {
-  /* What the dialog said at the end, because "no DOWNLOAD button" alone cannot tell a stalled encode from a
-     button this driver cannot find: a dialog still at 0% is the renderer, one at 100% with a DOWNLOAD in it
-     is the driver. Measured 2026-12-13: run 49085536315 failed here and the message did not say which. */
-  const state = await evaluate(`(document.getElementById('xmodal')||{}).innerText || '(no dialog)'`);
-  finish(1, 'FAIL: the export reached no DOWNLOAD button within ten minutes, so the app never offered the file it rendered. The dialog says: ' + String(state).replace(/\n/g, ' | ').slice(0, 400));
-}
-
-/* The blob the app just produced, read out of the page. This is the primary path: it does not depend on the
-   browser writing a download, and it names the exact bytes the app handed to its own save function. */
-const b64 = await evaluate(`(async () => {
-  const toB64 = async (blob) => {
-    const buf = new Uint8Array(await blob.arrayBuffer());
-    let s = '';
-    for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
-    return btoa(s);
-  };
-  /* The app's own save path leaves the object URL in the document as an anchor with a blob: href, which is
-     the one place the finished file is reachable without depending on how the URL was created - a build that
-     keeps its own reference to createObjectURL (so a hook on URL.createObjectURL never sees it) still shows
-     the anchor. Measured 2026-12-13: the hook alone read nothing while the dialog said the file was ready. */
-  const seam = window.__prismExport && window.__prismExport.blob;
-  if (seam && typeof seam.arrayBuffer === 'function') { try { return await toB64(seam); } catch (e) {} }
-  const a = [...document.querySelectorAll('a[href^="blob:"],a[href^="data:"]')].pop();
-  if (a) {
-    try { return await toB64(await (await fetch(a.href)).blob()); } catch (e) {}
-  }
-  const b = window.__prismBlob;
-  if (b && typeof b.arrayBuffer === 'function') { try { return await toB64(b); } catch (e) {} }
-  return '';
-})()`);
-if (b64 && b64.length > 0) {
+if (got) {
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(OUT, Buffer.from(b64, 'base64'));
+  writeFileSync(OUT, Buffer.from(got, 'base64'));
   const size = statSync(OUT).size;
-  if (size > 0) finish(0, 'EXPORTED: ' + OUT + ' (' + size + ' bytes) from ' + URL_ + ', read from the blob the app produced');
+  if (size > 0) finish(0, 'EXPORTED: ' + OUT + ' (' + size + ' bytes) from ' + URL_ + ', read from the file the app produced');
 }
 
 /* Fallback: the browser's own download. The render is real work in the page, so the file is waited for rather
