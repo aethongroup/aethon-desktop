@@ -421,6 +421,30 @@ jobs:
       - name: No definition moves without its record
         run: python3 tools/ci/gate-vs-base.py id-def-record/lint-id-def-record.py python3 tools/ci/lint-id-def-record.py
 
+  web-tree-stamp-all:
+    # Every web tree, not only the ones this push touched. The per-push check in hygiene-checks.yml measures a
+    # tree only when a commit changes it, so a tree whose carriers went stale while nobody touched it is green
+    # by not being looked at - which is the defect the check exists for. IDENT's tree sat at v43f2f8f in all
+    # three carriers while its bytes derived v0275d27, and nothing said so.
+    #
+    # Deliberately NOT wrapped in gate-vs-base: a stale tree is not this push's fault, and excusing it as
+    # pre-existing would record another lane's debt to keep the run green. It stays red until the tree is
+    # re-stamped, and the log says which tree and both numbers.
+    #
+    # Cheap and local - no API calls, so the hourly cadence costs nothing but runner seconds.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The check still catches a planted case
+        if: always()
+        run: node tools/release/web-tree-stamp.mjs --selftest
+      - name: Every web tree that carries a stamp carries its own bytes
+        run: node tools/release/web-tree-stamp.mjs --tree all
+
   web-release-selftest:
     # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
     # pair - the 9 December fault, where lucid-web-vfb7d905 and lucid-web-vfb7d905-s72227a6 recorded

@@ -289,15 +289,26 @@ if (!want) { console.log('COULD-NOT-RUN: no --tree given (or --tree all), so no 
 const trees = want === 'all' ? Object.keys(TREES) : [want];
 let failed = 0;
 let couldNot = 0;
+/* Counted, not assumed: a green run has to be evidence of looking, and "no output" is what silence looks like.
+   measured = compared and agreed; generated = a build replaces it, so it is not evidence; byDesign = the tree
+   has no content id to compare against (FORGE types a number, eon-web is a reconstruction); absent = not in
+   this checkout. */
+let measured = 0, generated = 0, byDesign = 0, absent = 0;
 for (const t of trees) {
-  if (!existsSync(join(process.cwd(), t))) { console.log(`note: ${t} is not in this checkout, so it was not measured`); continue; }
+  if (!existsSync(join(process.cwd(), t))) { console.log(`note: ${t} is not in this checkout, so it was not measured`); absent++; continue; }
   const r = checkTree(process.cwd(), t);
-  if (r.generated) { console.log(`generated: ${t} is not measured - ${r.generated}`); continue; }
+  if (r.generated) { console.log(`generated: ${t} is not measured - ${r.generated}`); generated++; continue; }
   if (r.couldNotRun) { console.log(`COULD-NOT-RUN: ${r.couldNotRun}`); couldNot++; continue; }
   for (const a of r.absent || []) console.log(`note: ${a}`);
   if (!r.ok) { for (const f of r.fails || []) console.log(`FAIL: ${f}`); failed++; continue; }
+  if (TREES[t].deriveProduct) measured++;
+  else { byDesign++; console.log(`by design: ${t} carries no content id to derive, so it is checked on its carriers alone`); }
   console.log(`web tree stamp: ${t} agrees on ${r.build} across ${r.carriers.map((c) => c.where).join(', ')}`);
 }
+console.log(`covered: ${trees.length} tree(s) in the table - ${measured} measured against their own bytes, `
+  + `${generated} generated so not evidence, ${byDesign} with no content id by design, ${absent} not in this checkout`
+  + (failed ? `, ${failed} carrying a stamp that is not the tree` : '')
+  + (couldNot ? `, ${couldNot} that could not be measured` : ''));
 if (failed) { console.log(`FAIL: ${failed} web tree(s) carry a stamp that is not the tree. The build that writes all the carriers is named by each product's own build script; for CORTEX it is \`npm ci && npm run build\` in cortex/site-src.`); process.exit(1); }
 if (couldNot) { console.log(`COULD-NOT-RUN: ${couldNot} web tree(s) could not be measured, which is not the same as agreeing`); process.exit(3); }
 process.exit(0);
