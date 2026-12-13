@@ -207,6 +207,19 @@ jobs:
           fi
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
+      - name: The site may carry this label now that a build is installable behind it
+        # The chain is payload, then APK, then the site. This is the third step, and it is here rather than on
+        # the push that bumped the label: a deploy started by that push finds no installable build, so it can
+        # only wait or go red. Dispatching it now means the site starts when the thing it advertises exists.
+        if: success() && inputs.publish == 'true' && env.GATE_STATE == 'pass'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh workflow run lucid-web-deploy.yml --repo "${{ github.repository }}" --ref main
+          echo "dispatched the LUCID web deploy now that ${{ inputs.tag }} is published"
+
       - name: Ask the download feed to rebuild
         if: success()
         shell: bash
