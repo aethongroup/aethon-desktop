@@ -1472,3 +1472,30 @@ The enforcement belongs in the release path - a group keyed on the version rathe
 not here yet. Until it is, nothing prevents a second dispatch. A person reading the runs list first is not a
 check: it is someone who happens to be awake. The note exists so the next person knows the failure is
 possible, rather than concluding they did something wrong when two releases of one version appear.
+
+## A function that cannot say "I do not know" answers zero, and zero is a date (measured 2026-12-13)
+
+EON's `tools/release/wait-for-route.sh` compared route stamps with
+`[ "$(epoch "$gen")" -gt "$(epoch "${newest_gen:-1970-01-01T00:00:00Z}")" ]`. The defaulted-inputs lint flagged the
+fallback; the hazard is one layer down and the lint's sentence does not reach it. `epoch()` returns 0 for anything
+it cannot parse, so a missing stamp and an unparseable stamp were the same value, and both compared as older than
+every possible generation. The wait then either returned at once or never returned, and neither of them said which.
+
+The rule: a function that cannot answer must return something that cannot be mistaken for an answer - empty, or a
+distinct failure - never a zero that is also a legal value. A date of 1970, a count of 0, a duration of 0 and a
+path of "" are all "I do not know" wearing a plausible number, and every comparison downstream will believe them.
+`defaulted-inputs` catches the assignment; nothing catches the function that made the wrong answer plausible.
+
+## A change is not finished until the number that pays for it moves (measured 2026-12-13)
+
+A Worker was deployed with `Cloudflare-CDN-Cache-Control: public, s-maxage=60`. `curl -I` showed the header, so it
+looked done. `cf-cache-status` appeared on neither of two requests two seconds apart, and the invocation count did
+not move: a Worker response does not enter the CDN cache on the strength of that header, and a `caches.default`
+hit still costs an invocation because the request has already reached the Worker. The full measurements are in
+`tools/release/CACHE-AND-THE-METER.md`.
+
+The rule for anyone writing or reviewing a gate: a header, a log line, a green step and a printed verdict are all
+evidence that something ran. None of them is evidence that the thing worked. Ask what number would move if the
+change were real, and make the gate read that number. This is the same sentence as every defect in this file
+wearing a different coat - the deploy that graded the alias, the freshness check that read its own output, the
+lint that counted the wrong word for a case, the seventeen repositories carrying a check nothing calls.
