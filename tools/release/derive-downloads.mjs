@@ -185,7 +185,7 @@ function applyPrevious(resolvedMap, previousFeed) {
         // The row now describes the release the previous feed served, so its file, size, hash and
         // notes come with it; `regression` names what the release list offered and was not taken.
         Object.assign(r, {
-          version: prev.version, tag: prev.tag, file: prev.file, url: prev.url,
+          version: prev.version, tag: prev.tag, file: prev.file, url: prev.url, door: prev.door,
           size: prev.size, published: prev.published, sha256: prev.sha256,
           notes: prev.notes === undefined ? r.notes : prev.notes,
           regression: Object.assign(lower, { detected: NOW })
@@ -2525,7 +2525,10 @@ for (const product of Object.keys(PRODUCTS)) {
       // newer than yours" looks like once it has been compared - so a route that could not be
       // vouched for reached the person as "you are up to date". state is that distinction, in the
       // row and in the route, so no reader has to infer it from a missing field.
-      platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      /* door beside url from the moment the row exists: the field-drop check runs before the pass that
+         turns url into the release asset, so a row that only gained door there was a row that had lost it
+         as far as that check could see - which is exactly how 73 rows came to be reported as dropped. */
+      platforms[os] = { state: 'build', version: r.version, tag: r.tag, file: r.file, url: r.url, door: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
       // Why this row is not the newest release of its product, when a newer one published without it. Absent
       // on a normal row, so a consumer that ignores the field sees exactly what it saw before.
       if (r.held) platforms[os].held = r.held;

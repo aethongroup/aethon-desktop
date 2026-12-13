@@ -31,6 +31,8 @@ GITHUB_LINK = re.compile(r'https://github\.com/[^"\s]*releases/(?:download|lates
 LATEST_RULE = re.compile(r'^/latest/([^/]+)/([^/]+)$')
 DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 ROLLUP_RULE = re.compile(r'^/dl/[a-z0-9][a-z0-9-]*$')
+# A rule whose target is the router host itself rather than the /gh door - the /artifacts splat today.
+ROUTER_RULE = re.compile(r'^https://[a-z0-9.-]*(?:workers\.dev|pages\.dev)/')
 PAGE_ANCHOR = re.compile(r'href="(https://github\.com/[^"]*releases/download/[^"]*)"')
 
 # Two names for one row, both of them true and neither of them a drift:
@@ -93,6 +95,7 @@ def main():
     if rows is None:
         return 1
     bad, direct, doors = [], [], 0
+    router_rules = []
 
     page = open(out + '/index.html', encoding='utf8').read()
     anchors = PAGE_ANCHOR.findall(page)
@@ -171,6 +174,13 @@ def main():
             continue
         if dst.startswith('/'):
             continue
+        if ROUTER_RULE.match(dst):
+            # A route that hands the whole path to the router - /artifacts/* today - is not a product
+            # download row, so the feed has nothing to say about it. It is counted and printed rather
+            # than refused, because it is another lane's route and this gate grades the download rows;
+            # but it is also a route that dies with the router, and printing it is how that stays visible.
+            router_rules.append((src, dst))
+            continue
         bad.append((src, dst, 'a redirect target that is neither a release asset nor our /gh/ door'))
 
     # The aggregate document is the table; each product's own document is what /version/<product>
@@ -188,6 +198,9 @@ def main():
                                                       'version/%s.json, so /version/%s answers 404 for a '
                                                       'product the table lists' % (product, product, product)))
 
+    if router_rules:
+        print('%d rule(s) hand their path to the router and are not download rows (they die with the router): %s'
+              % (len(router_rules), ', '.join(r[0] for r in router_rules[:5])))
     print('%d link(s) name the release asset the feed names for their product and platform '
           '(%d on the page, %d in the rules); %d go through our /gh/ door for a repository that is not public'
           % (len(direct), len(anchors), len(direct) - len(anchors), doors))
