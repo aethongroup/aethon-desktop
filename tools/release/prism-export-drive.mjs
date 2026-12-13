@@ -23,6 +23,8 @@ const OUT = arg('out', '/tmp/prism-export.webm');
 const WAIT = parseInt(arg('wait', '6000'), 10);
 const FORMAT = arg('format', 'webm');
 const DEADLINE = parseInt(arg('deadline', '180000'), 10);   /* how long the app is given to produce the file */
+const SCALE = arg('scale', '50');      /* the dialog's own resolution chip: 100, 75 or 50 */
+const QUALITY = arg('quality', 'small');   /* the dialog's own quality chip: small, balanced or best */
 const CHROME = arg('chrome', process.env.CHROME_BIN || '/usr/bin/google-chrome');
 const PORT = parseInt(arg('port', String(9500 + Math.floor(Math.random() * 300))), 10);
 
@@ -138,11 +140,11 @@ if (pressed !== 'clicked') finish(1, 'FAIL: ' + pressed);
    WEBM", measured 2026-12-13), so the driver presses that when it appears. Without this the render finishes,
    the dialog says 100%, and no file is ever written - which is what the first version of this driver
    reported as "no file appeared". */
-/* Five minutes, not two: measured 2026-12-13, the same 4 s sample took about 70 s in a local sandbox and had
+/* Ten minutes, not two: measured 2026-12-13, the same 4 s sample took about 70 s in a local sandbox and had
    not finished inside 120 s on a shared runner (run 49085277910). The render is real work on a machine with
    no GPU, so the wait is generous and the step timeout above it is what bounds the run. */
 let downloadPressed = false;
-for (let i = 0; i < 300; i++) {
+for (let i = 0; i < 600; i++) {
   const pressed2 = await evaluate(`(() => {
     const scope = document.getElementById('xmodal') || document;
     const b = [...scope.querySelectorAll('button,[role=button]')]
@@ -154,7 +156,13 @@ for (let i = 0; i < 300; i++) {
   if (pressed2) { downloadPressed = true; break; }
   await sleep(1000);
 }
-if (!downloadPressed) finish(1, 'FAIL: the export reached no DOWNLOAD button within five minutes, so the app never offered the file it rendered');
+if (!downloadPressed) {
+  /* What the dialog said at the end, because "no DOWNLOAD button" alone cannot tell a stalled encode from a
+     button this driver cannot find: a dialog still at 0% is the renderer, one at 100% with a DOWNLOAD in it
+     is the driver. Measured 2026-12-13: run 49085536315 failed here and the message did not say which. */
+  const state = await evaluate(`(document.getElementById('xmodal')||{}).innerText || '(no dialog)'`);
+  finish(1, 'FAIL: the export reached no DOWNLOAD button within ten minutes, so the app never offered the file it rendered. The dialog says: ' + String(state).replace(/\n/g, ' | ').slice(0, 400));
+}
 
 /* The render is real work in the page, so the file is waited for rather than assumed: a fixed sleep would
    pass on a slow runner by reading a file that does not exist yet, and fail on a fast one by reading it
