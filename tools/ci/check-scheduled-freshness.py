@@ -147,6 +147,13 @@ def verdict(workflow, cron, runs, now, owner=''):
     decided by the newest run that actually concluded something, and a cancelled run above it is said out
     loud in the same message rather than counted or ignored."""
     who = f" (owner: {owner})" if owner else ""
+    # A run of any other event proves the file parses and proves nothing about the cron. hygiene-full on
+    # 2026-12-13 passed this check on dispatches it had never fired on its schedule, which is the alarm failing
+    # in exactly the way the alarm exists to catch: existence is not execution, one level out from a gate that
+    # reads a file it never checked was there. A run that does not say which event it was is counted, because the
+    # only caller that omits it is the self-test's own fixture.
+    all_runs = runs
+    runs = [r for r in all_runs if not r.get('event') or r.get('event') == 'schedule']
     interval = cadence_hours(cron)
     if interval is None:
         return 3, (f"COULD-NOT-RUN: the cron {cron!r} on {workflow} could not be turned into a cadence, so "
@@ -170,6 +177,13 @@ def verdict(workflow, cron, runs, now, owner=''):
     if not runs:
         # Zero runs is different from zero verdicts: a scheduled alarm that has never fired is the alarm that
         # is not there, and that is a finding about the workflow rather than a measurement nobody could take.
+        # Zero SCHEDULED runs is a third fact, and the one that was invisible until 2026-12-13: the workflow
+        # exists, runs, and its cron has never fired once.
+        if all_runs:
+            return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and GitHub returns no "
+                       f"scheduled run of it at all - its {len(all_runs)} run(s) are pushes or dispatches, which "
+                       f"prove the file parses and prove nothing about the cron. A cron that has never fired is "
+                       f"not a gate with debt, it is no gate at all")
         return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and GitHub returns no run "
                    f"of it at all, so the thing it is supposed to notice has never been noticed")
     if not verdicts:
@@ -196,8 +210,12 @@ def verdict(workflow, cron, runs, now, owner=''):
 
 def gh_runs(workflow, limit=12):
     """The recent runs of one workflow, or (None, reason)."""
-    cmd = ['gh', 'run', 'list', '--workflow', workflow, '--limit', str(limit),
-           '--json', 'databaseId,createdAt,conclusion,status,url']
+    # --event schedule, so the question is asked of GitHub rather than of a page of every run. Asking for the newest
+    # runs and filtering here answers "no scheduled run in the newest twelve", which is not the same fact as "the
+    # cron has never fired" - a workflow pushing more often than it ticks would look broken forever. Asking GitHub
+    # for scheduled runs only makes an empty list mean what this check's message says it means.
+    cmd = ['gh', 'run', 'list', '--workflow', workflow, '--event', 'schedule', '--limit', str(limit),
+           '--json', 'databaseId,createdAt,conclusion,status,url,event']
     try:
         p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     except FileNotFoundError:
@@ -239,6 +257,13 @@ def self_test():
         ('every run cancelled means no verdict was read', '0 */2 * * *', [run(1, 'cancelled'), run(2, 'cancelled')], 3, 'COULD-NOT-RUN'),
         ('a red run older than a green one', '0 */2 * * *', [run(1), run(1, 'failure')], 0, 'PASS'),
         ('a scheduled workflow that has never run at all', '17 4 * * *', [], 1, 'no run of it at all'),
+        # The case that was missing, and the one that would have caught hygiene-full on 2026-12-13: the workflow
+        # runs, and every run of it is a dispatch. Freshness is about the cron, not the file.
+        ('a scheduled workflow whose only runs are dispatches', '23 * * * *',
+         [dict(run(1), event='workflow_dispatch'), dict(run(2), event='workflow_dispatch')], 1,
+         'no scheduled run of it at all'),
+        ('a scheduled workflow whose cron fired an hour ago and whose pushes are newer',
+         '23 * * * *', [dict(run(0.2), event='push'), dict(run(1), event='schedule')], 0, 'PASS'),
         ('a scheduled workflow whose runs never completed', '17 4 * * *', [{'createdAt': None, 'conclusion': None}], 3, 'COULD-NOT-RUN'),
         ('a cron that cannot be read', 'not a cron', [run(1)], 3, 'COULD-NOT-RUN'),
         ('a run whose createdAt is not a time', '17 4 * * *', [{'createdAt': 'yesterday', 'conclusion': 'success'}], 3, 'COULD-NOT-RUN'),
