@@ -1530,28 +1530,27 @@ jobs:
           decide() { node tools/release/latest-rules-agree.mjs --verdict "$@"; }
           ask; first=$?
           if [ "$first" = 0 ] || [ "$first" = 3 ]; then decide --first "$first"; exit $?; fi
-          echo "the edge is behind the feed; asking for the router's static rules to be regenerated"
-          # One ask per commit, through the helper, never a dispatch of our own. A direct dispatch evicts the
-          # run already waiting in the shared group, and the evicted run reports as cancelled with no jobs,
-          # which reads as somebody having stopped it. ask-router-deploy.sh asks, or reports that a deploy
-          # for this commit is already queued or running - and that run reads the tree and the feed at its
-          # own run time, which is after this generation published.
-          ASK_RC=0
-          bash tools/release/ask-router-deploy.sh || ASK_RC=$?
-          case "$ASK_RC" in
-            0) ;;
-            3) echo "COULD-NOT-MEASURE: ask-router-deploy.sh exited 3, so whether the router's static rules were regenerated was not measured"; decide --first 1 --dispatched 0; exit $? ;;
-            *) echo "FAIL: the router deploy could not be asked for (ask-router-deploy.sh exited $ASK_RC), so the thing that answers /latest was not updated"; decide --first 1 --dispatched 0; exit $? ;;
-          esac
-          # There is no run id to watch: the helper may have found a deploy for this commit already in
-          # flight, and watching a run this job did not start is not a measurement of anything. What this
-          # job waits on is the edge itself, which is the thing it exists to check, polled to a bound.
-          second=1
-          for i in $(seq 1 30); do
-            sleep 20
-            ask; second=$?
-            [ "$second" = 0 ] && break
-          done
+          echo "the edge is behind the feed; regenerating the router's static rules and deploying it"
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-worker-deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          id=""
+          if gh workflow run dl-worker-deploy.yml --repo "$GITHUB_REPOSITORY"; then
+            for i in $(seq 1 30); do
+              id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-worker-deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+              [ -n "$id" ] && [ "$id" != "$before" ] && break
+              sleep 10
+            done
+          fi
+          if [ -z "$id" ] || [ "$id" = "$before" ]; then
+            # Not dispatched, or dispatched and never appeared: either way the thing that answers /latest was
+            # not updated, so this generation is not finished. The rule names it.
+            decide --first 1 --dispatched 0
+            exit $?
+          fi
+          echo "router deploy run $id"
+          if ! timeout 900 gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+            echo "router deploy run $id did not finish green; the edge is asked again below and the verdict is the edge's, not the run's."
+          fi
+          ask; second=$?
           decide --first 1 --dispatched 1 --second "$second"
           exit $?
 

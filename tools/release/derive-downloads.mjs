@@ -910,6 +910,14 @@ if (process.argv.includes('--self-test')) {
     }
     // without a previous report the window is all there is: two names still have two differing copies
     // inside it, and the two names with a single copy inside it are not duplicates
+    // the size rule: MB always, one decimal, a stated absence, and a mismatch that is a fault
+    if (bytes(50529920) !== '48.2 MB') failures.push('a size in MB was not formatted as one decimal: ' + bytes(50529920));
+    if (bytes(838860) !== '0.8 MB') failures.push('a size under a megabyte did not stay in MB: ' + bytes(838860));
+    if (bytes(null) !== 'size not read') failures.push('a row with no size did not say so: ' + bytes(null));
+    if (!sizeDisagrees(50529920, 50529921)) failures.push('a size that differs by one byte was not a disagreement');
+    if (sizeDisagrees(50529920, 50529920)) failures.push('the same size was reported as a disagreement');
+    if (sizeDisagrees(null, 50529920) || sizeDisagrees(50529920, 0)) failures.push('an unmeasured size was reported as a disagreement');
+
     const alone = carryForwardDuplicates(fresh, null, readTags);
     if (alone.duplicate_names.installer.length !== 2 || alone.carried.installer !== 0) {
       failures.push('a run with no previous report did not fall back to its own pages: ' + JSON.stringify(alone.carried));
@@ -1772,10 +1780,22 @@ mkdirSync(OUT, { recursive: true });
 // site after the row recovered would be worse than no file at all.
 const QUARANTINE_OUT = String(arg('quarantine-out', join(OUT, '..', 'quarantine.json')));
 
+/* The size a person reads, in MB, always, one decimal. He asked for it on 2026-12-13 (the size has to
+   be on the site in MB) and the rule that matters is one unit: a mixed set of MB and KB makes a size
+   column unscannable, so a row under a megabyte still reads in MB ("0.8 MB"). A row whose size was not
+   read says so rather than showing an empty cell, because an empty cell reads like a row with no file. */
+/* Whether a stated size and a served length disagree. Pure, and driven by --self-test: a check nobody
+   has seen fire is a check that may not work. A row with no stated size, and a fetch that reported no
+   length (the FAKE_SHA path never reads the body), are both "not measured", not a disagreement. */
+function sizeDisagrees(stated, served) {
+  if (typeof stated !== 'number' || !Number.isFinite(stated) || stated <= 0) return false;
+  if (typeof served !== 'number' || !Number.isFinite(served) || served <= 0) return false;
+  return stated !== served;
+}
+
 function bytes(n) {
-  if (!n) return '';
-  const mb = n / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(n / 1024).toFixed(0)} KB`;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return 'size not read';
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 function day(iso) {
   if (!iso) return '';
@@ -1794,7 +1814,9 @@ function staleLine(s) {
     ? `the file it names answers ${reason.slice('missing: '.length)}`
     : (reason.startsWith('sha256: ')
       ? 'the file at that link is not the file the release feed describes'
-      : reason);
+      : (reason.startsWith('size: ')
+        ? 'the file at that link is not the size the release feed states, so the size shown would be wrong'
+        : reason));
   return `Newest release unverified (${why}). This is the last build we published.`;
 }
 function esc(s) {
@@ -1880,7 +1902,7 @@ function productSection(product) {
       const line = (why && String(why.reason || '').trim()) || 'no build published';
       return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(line)}</span></li>`;
     }
-    const meta = [r.size ? bytes(r.size) : '', day(r.published)].filter(Boolean).join(' · ');
+    const meta = [bytes(r.size), day(r.published)].filter(Boolean).join(' · ');
     // A web build is tagged by build number (lucid-web-v816), and its version field is either the
     // app's own version or null when the app does not carry one. Show the tag when there is no
     // version to show: a bare build number reads like a version, which is exactly the thing that was
@@ -2204,7 +2226,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
     const target = useProxy ? (PROXY_OF.get(url) || url) : directUrl(url);
     const injected = (FAULT === 'mismatch' || FAULT === 'missing') && i === 0;
     if (useProxy) proxyRows++; else directRows++;
-    let verdict = null, detail = '', gotSha = '';
+    let verdict = null, detail = '', gotSha = '', gotLen = 0;
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       let status = null, err = '';
       try {
@@ -2232,7 +2254,7 @@ if (CHECK_LINKS || SAMPLE > 0) {
             else if (FAKE_SHA) gotSha = FAKE_SHA;
             else {
               const h = createHash('sha256');
-              for await (const chunk of res.body) h.update(chunk);
+              for await (const chunk of res.body) { gotLen += chunk.length; h.update(chunk); }
               gotSha = h.digest('hex');
             }
           }
@@ -2295,6 +2317,15 @@ if (CHECK_LINKS || SAMPLE > 0) {
         quarantine(product, os, 'sha256', `the row states ${row.sha256} and the bytes hash to ${gotSha}`, url);
         continue;
       }
+      /* The size is shown to a person on the page, so a number that is not the file's size is a claim
+         about the file. Not a rounding difference and not a warning: the row is quarantined. A size
+         nobody measured is the same defect as a digest nobody read. */
+      if (sizeDisagrees(row.size, gotLen)) {
+        console.log(`MISMATCH ${product}/${os} the row states ${row.size} bytes and the file serves ${gotLen}: ${url}`);
+        console.error(`FAIL: the feed row ${product}/${os} states a size the file it names does not have (${row.size} against ${gotLen}). The page shows that number, so it is quarantined rather than published.`);
+        quarantine(product, os, 'size', `the row states ${row.size} bytes and the file serves ${gotLen}`, url);
+        continue;
+      }
     }
     if (verdict === 'unfetchable') {
       unfetchable++;
@@ -2345,8 +2376,57 @@ function assertDirection(html) {
 }
 
 {
+/* The carry-forward runs here, before the page is rendered, and that ordering is the whole point.
+   Until 2026-12-13 it ran inside the loop that assembles the update feed, which is after renderPage():
+   a row carried forward appeared in versions.json and nowhere on the page. ALMAHDY was one of the 18
+   carried rows on the 11:00:29Z generation and was absent from the page for that generation - no
+   heading, no row, no note - and the next generation read its release inside the window and it came
+   back, which made it look like a flake. It was not a flake: the page and the feed were built from the
+   same variable at two different moments. Carrying first means both read the same rows. */
+function carryForwardRows() {
+  if (!STOP_BEFORE || !previousFeed) return 0;
+  let carried = 0;
+  for (const product of Object.keys(PRODUCTS)) {
+    const prevRows = (((previousFeed.products || {})[product] || {}).platforms) || {};
+    const readTags = new Set(((feeds[(PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT]) || []).map((rel) => rel.tag_name));
+    for (const os of PLATFORMS) {
+      const r = resolved[product] && resolved[product][os];
+      if (!r || r.ok) continue;
+      if ((AVAILABILITY[product] || {})[os]) continue;   // a declared withdrawal is a decision, never overridden
+      const carryRow = prevRows[os];
+      if (!carryRow || !carryRow.version || !carryRow.tag) continue;
+      if (readTags.has(carryRow.tag)) continue;          // it was in the pages read: an absence, not an absence of reading
+      resolved[product][os] = Object.assign({ ok: true, carriedForward: true }, carryRow);
+      console.log(`${product}/${os}: the release this row names (${carryRow.tag}) was not in the pages read this run, so the row the live feed already carries is carried forward unchanged`);
+      carried++;
+    }
+  }
+  return carried;
+}
+const carriedRowCount = carryForwardRows();
+
   const html = renderPage();
   assertDirection(html);
+  /* A page that silently loses a product is the one failure he would notice first, and it is what
+     happened on 2026-12-13. The page is refused rather than published short: exit 3 leaves the previous
+     page live, which is a late page and not a page missing a product. Defence in depth behind the
+     ordering fix above - this is the assertion that would have caught it from the outside. */
+  {
+    const missing = [];
+    for (const product of visible) {
+      const builds = PAGE_PLATFORMS.filter((os) => resolved[product] && resolved[product][os] && resolved[product][os].ok);
+      if (!builds.length) continue;
+      const label = LABEL[product] || product;
+      if (!html.includes(`<h2>${esc(label)}</h2>`)) {
+        missing.push(`${product} (${builds.length} build row(s) resolved, no section on the page)`);
+      }
+    }
+    if (missing.length) {
+      console.error('FAIL: the page would publish without a product the feed carries: ' + missing.join('; ')
+        + '. The previous page stays live and this generation is refused - a short page is worse than a late one.');
+      process.exit(3);
+    }
+  }
   writeFileSync(join(OUT, 'index.html'), html);
 }
 
@@ -2385,13 +2465,6 @@ for (const product of Object.keys(PRODUCTS)) {
     // decision about what the page offers, and carrying a row into it would be the page contradicting
     // its own reason (and the availability check refuses a cell with both).
     const declaredHere = (AVAILABILITY[product] || {})[os];
-    const carryRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
-      && previousFeed.products[product].platforms) || {})[os] || null;
-    const readTags = new Set(((feeds[(PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT]) || []).map((rel) => rel.tag_name));
-    if (STOP_BEFORE && !r.ok && !declaredHere && carryRow && carryRow.version && carryRow.tag && !readTags.has(carryRow.tag)) {
-      r = Object.assign({ ok: true, carriedForward: true }, carryRow);
-      console.log(`${product}/${os}: the release this row names (${carryRow.tag}) was not in the pages read this run, so the row the live feed already carries is carried forward unchanged`);
-    }
     resolved[product][os] = r;
     if (late) console.log(`LATE-RESOLVE ${product}/${os}: resolved after the link check, so its bytes were never fetched; the row carries checkOwed`);
     const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
