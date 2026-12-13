@@ -1577,11 +1577,7 @@ jobs:
           # digest against the row for that product and platform. It used to demand the bytes from our own
           # host with nothing naming GitHub - the 11 December shape, when a Function streamed them - which
           # called a working redirect a failure. Host identity was never the guarantee.
-          row=$(curl -sS --max-time 25 "$SITE/versions.json" | python3 -c '
-import json,sys
-d=json.load(sys.stdin)
-r=((d.get("products") or {}).get("orion",{}).get("platforms") or {}).get("android") or {}
-print(json.dumps({k:r.get(k) for k in ("url","size","sha256","file")}))' 2>/dev/null || echo '{}')
+          row=$(curl -sS --max-time 25 "$SITE/versions.json" | python3 -c 'import json,sys;d=json.load(sys.stdin);r=((d.get("products") or {}).get("orion",{}).get("platforms") or {}).get("android") or {};print(json.dumps({k:r.get(k) for k in ("url","size","sha256","file")}))' 2>/dev/null || echo '{}')
           field(){ python3 -c 'import json,sys;print(json.loads(sys.argv[1]).get(sys.argv[2]) or "")' "$1" "$2"; }
           ROW_URL=$(field "$row" url)
           ROW_SIZE=$(field "$row" size)
