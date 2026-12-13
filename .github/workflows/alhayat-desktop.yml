@@ -62,3 +62,58 @@ jobs:
       fetcher: alhayat-desktop/fetch-alhayat-web.py
       background: '#0a0d12'
       publish: ${{ inputs.publish }}
+
+  payload-vs-deployment:
+    # The page inside the package must be the page the deployment serves. The release reads the packaged
+    # page back and compares its <meta name="build"> stamp with the shell the site served at fetch time,
+    # and a stamp is a claim the page makes about itself: a page edited without its stamp moving passes
+    # that check, and the manifest beside it is never read at all. tools/release/check-package-matches-
+    # deployment.py compares bytes instead, and until now nothing ran it.
+    #
+    # It runs here rather than inside desktop-release.yml because that workflow is the shared shell every
+    # desktop product goes through; the Al-Hayat caller is the place this product's payload rule lives.
+    # The linux asset is the one read because all three legs assemble from the same fetched page, so the
+    # payload question has one answer per release, not three.
+    needs: release
+    if: inputs.platforms == 'all' || inputs.platforms == 'linux'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tooling is main's, not the product branch's: the package came out of the artifact and
+          # this job only reads it back.
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: dist
+      - name: Read the page out of the package the release built
+        run: |
+          set -e
+          deb=$(ls dist/*.deb 2>/dev/null | head -1)
+          [ -n "$deb" ] || { echo "::error::no .deb in the release artifact, so there is no package to read"; ls -la dist; exit 1; }
+          echo "reading $deb"
+          mkdir -p unpack && cd unpack
+          ar x "../$deb"
+          tar xf data.tar.xz
+          ASAR=$(find . -name app.asar -path '*resources*' | head -1)
+          [ -n "$ASAR" ] || { echo "::error::the package carries no resources/app.asar"; find . -name '*.asar'; exit 1; }
+          echo "asar: $ASAR"
+          npx --yes @electron/asar@3 extract "$ASAR" rb
+          test -f rb/renderer/index.html || { echo "::error::the package carries no renderer/index.html"; ls -la rb; exit 1; }
+          echo "packaged page: $(wc -c < rb/renderer/index.html) bytes, version.json $(node -p "require('./rb/renderer/version.json').version")"
+      - name: The page in the package is the page the deployment serves
+        run: |
+          set -e
+          # The address comes from the package, not from this file: version.json records the site the
+          # shell was fetched from, which is the address the package says it wraps. A constant here
+          # would be a second copy of that fact and could compare against a site this build never read.
+          site=$(node -p "require('./unpack/rb/renderer/version.json').site")
+          echo "the package says it wraps: $site"
+          rc=0
+          python3 tools/release/check-package-matches-deployment.py --asar-dir unpack/rb --site "$site" || rc=$?
+          case "$rc" in
+            0) ;;
+            1) echo "::error::the package carries a page the deployment does not serve - an installed app would show a page the site has moved past"; exit 1 ;;
+            *) echo "::error::the comparison could not be made, so nothing in this run says the package matches the deployment"; exit 1 ;;
+          esac

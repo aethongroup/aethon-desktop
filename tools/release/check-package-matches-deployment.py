@@ -79,17 +79,17 @@ def fetch(url):
     return 0, None, url, "more than 5 redirects (%s)" % ", ".join(seen)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--asar-dir", required=True, help="directory the asar was extracted into")
-    ap.add_argument("--site", required=True, help="the address the package says it wraps")
-    ap.add_argument("--json", action="store_true")
-    a = ap.parse_args()
+def compare(asar_dir, site, as_json=False):
+    """Compare every path in PATHS: the package's copy against the bytes the deployment serves.
 
+    Returns 0 every compared path agrees, 1 one differs, 3 nothing was compared. It prints as it goes,
+    so the caller's log carries the hashes the verdict was made from.
+    """
     rows, verdict = [], 0
+    compared = 0
     for path in PATHS:
-        local = "%s/renderer/%s" % (a.asar_dir.rstrip("/"), path)
-        url = "%s/%s" % (a.site.rstrip("/"), path)
+        local = "%s/renderer/%s" % (asar_dir.rstrip("/"), path)
+        url = "%s/%s" % (site.rstrip("/"), path)
         try:
             with open(local, "rb") as f:
                 packed = f.read()
@@ -110,6 +110,7 @@ def main():
             print("%-22s COULD-NOT-RUN: %s did not answer (%s), so the package's copy was not compared" % (path, url, why))
             continue
         same = sha(packed) == sha(live)
+        compared += 1
         rows.append({"path": path, "state": "match" if same else "differs", "url": final_url,
                      "package_sha256": sha(packed), "package_bytes": len(packed),
                      "site_sha256": sha(live), "site_bytes": len(live)})
@@ -119,16 +120,131 @@ def main():
         if not same and verdict == 0:
             verdict = 1
 
-    if a.json:
-        print(json.dumps({"site": a.site, "verdict": verdict, "rows": rows}, ensure_ascii=False))
-    if verdict == 0:
-        print("PASS: the package carries the bytes %s serves, read from that address" % a.site)
+    if as_json:
+        print(json.dumps({"site": site, "verdict": verdict, "rows": rows}, ensure_ascii=False))
+    # A run that compared nothing is not a pass. Two NOT MEASURED rows and no comparison used to
+    # fall through to "PASS: the package carries the bytes ... serves", which is a verdict about a
+    # comparison that never happened - and a wrong --site, or a package whose page lives somewhere
+    # else, reaches it without any fault being present. The whole point of keeping 0 and 3 apart is
+    # that silence is not agreement, so a run with no comparison returns 3 and says so.
+    if verdict == 0 and compared == 0:
+        verdict = 3
+        print("COULD-NOT-RUN: not one path was compared - the package and the deployment had no file in "
+              "common, so nothing here says whether they agree. This is not a pass.")
+    elif verdict == 0:
+        print("PASS: the package carries the bytes %s serves, read from that address (%d path(s) compared)" % (site, compared))
     elif verdict == 1:
-        print("FAIL: the package carries bytes %s does not serve - an installed app would show a page the deployment has moved past" % a.site)
+        print("FAIL: the package carries bytes %s does not serve - an installed app would show a page the deployment has moved past" % site)
     else:
         print("COULD-NOT-RUN: the comparison could not be made, which is not a pass and not a difference")
     return verdict
 
 
+def selftest():
+    """The cases this file exists for, each one a fault, run without the internet.
+
+    The deployment is a directory served on localhost: a fixture that reaches a real site proves the
+    network was up as much as it proves the comparison works. The four answers are exercised by the
+    faults that produce them, including the one this file used to get wrong - a run that compared
+    nothing, which printed PASS until 2026-12-13.
+    """
+    import contextlib
+    import functools
+    import io
+    import http.server
+    import os
+    import tempfile
+    import threading
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    def serve(directory):
+        handler = functools.partial(Quiet, directory=directory)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv, "http://127.0.0.1:%d" % srv.server_address[1]
+
+    def write(path, data):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data.encode("utf-8") if isinstance(data, str) else data)
+
+    def run(asar_dir, site):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            verdict = compare(asar_dir, site)
+        return verdict, buf.getvalue()
+
+    cases = failures = 0
+
+    def case(name, want_verdict, want_text, asar_dir, site):
+        nonlocal cases, failures
+        cases += 1
+        verdict, out = run(asar_dir, site)
+        if verdict == want_verdict and want_text in out:
+            print("PASS self-test %s" % name)
+        else:
+            failures += 1
+            print("FAIL self-test %s: verdict %d (wanted %d), and %r is not in the output"
+                  % (name, verdict, want_verdict, want_text))
+            print(out)
+
+    page = '<!doctype html><meta name="build" content="alhayat-web-0.0.1">'
+    with tempfile.TemporaryDirectory() as d:
+        site_dir = os.path.join(d, "site")
+        pkg = os.path.join(d, "pkg", "rb")
+        write(os.path.join(site_dir, "index.html"), page)
+        write(os.path.join(site_dir, "manifest.webmanifest"), '{"name":"alhayat"}')
+        write(os.path.join(pkg, "renderer", "index.html"), page)
+        write(os.path.join(pkg, "renderer", "manifest.webmanifest"), '{"name":"alhayat"}')
+        srv, base = serve(site_dir)
+        try:
+            case("a package built from what the site serves agrees with it", 0,
+                 "2 path(s) compared", pkg, base)
+
+            write(os.path.join(pkg, "renderer", "index.html"), page + " ")
+            case("one changed byte is a difference, not a pass", 1,
+                 "an installed app would show a page the deployment has moved past", pkg, base)
+            write(os.path.join(pkg, "renderer", "index.html"), page)
+
+            empty = os.path.join(d, "empty")
+            os.makedirs(empty, exist_ok=True)
+            srv2, base2 = serve(empty)
+            try:
+                case("a deployment that serves nothing is not a pass", 3,
+                     "not one path was compared", pkg, base2)
+            finally:
+                srv2.shutdown()
+
+            case("a package whose page is somewhere else is not a pass", 3,
+                 "not one path was compared", os.path.join(d, "no-such-package"), base)
+
+            os.remove(os.path.join(site_dir, "manifest.webmanifest"))
+            case("a path the deployment does not serve is not measured, and the compared path decides", 0,
+                 "answers 404, so this path was not compared", pkg, base)
+        finally:
+            srv.shutdown()
+
+    print("self-test: %d case(s), %d failure(s)" % (cases, failures))
+    return 0 if failures == 0 else 1
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--asar-dir", help="directory the asar was extracted into")
+    ap.add_argument("--site", help="the address the package says it wraps")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--selftest", action="store_true",
+                    help="run the cases in this file against a local deployment and exit")
+    a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if not a.asar_dir or not a.site:
+        ap.error("--asar-dir and --site are both required unless --selftest is given")
+    return compare(a.asar_dir, a.site, a.json)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

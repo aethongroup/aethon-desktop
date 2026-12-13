@@ -902,10 +902,13 @@
    "unreadable": []
   },
   "tools/release/check-package-matches-deployment.py": {
-   "cases": 0,
-   "kind": "nobody-runs-it",
-   "refusals": 3,
-   "state": "none"
+   "cases": 7,
+   "covered": [],
+   "kind": "suite",
+   "refusals": 5,
+   "region": "a70108b3cd6a9ce2",
+   "state": "cases",
+   "unreadable": []
   },
   "tools/release/check-signer.sh": {
    "cases": 11,
