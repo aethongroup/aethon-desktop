@@ -8,6 +8,10 @@ and for FERRY that fact is its accent colour: the dial, the plus button and the 
 and the splash has none of it.
 
 Measured on the two frames from that night, the same commit:
+  a Windows desktop  1024x768, a wallpaper with the accent in it and a terminal full of colour: it passed
+                     this rule and FERRY was nowhere in the picture - which is why the frame has to be the
+                     app's own window rectangle and why the check now requires the app's own handover line
+                     before a frame counts at all
   the app's page   1080x1920, 4450 distinct colours, 2117 sampled pixels near the accent
   the splash       1080x1920,  395 distinct colours,    0 sampled pixels near the accent
   (distinct colours sampled every second pixel, which is the same separation at a quarter of the work)
