@@ -238,6 +238,47 @@ export function nameGlued(source, out) {
   }
   return null;
 }
+/* A product name keeps its Latin letters and takes the target language's grammar - that is the owner's rule, not
+   a preference. Estonian, Finnish, Hungarian and Basque have no separate preposition for "in", so the ending is
+   attached to the word: "Code Canvas-is", "Code Canvas:ssa", "Code Canvas-ban", "Code Canvasen". Refusing those
+   was the guard being too strict: a name that will not take an ending is the thing that reads as foreign.
+
+   So the guard's rule is now: the Latin stem must survive intact, and an ending the language actually requires may
+   be attached, with or without a separator. Anything else attached is a changed word and stays drift - "PRISMA"
+   for PRISM is the case this must keep catching, and no Spanish or Italian ending list exists for it to slip
+   through.
+
+   The lists hold case endings, not letter sequences: fi -ssa/-ssä is the inessive, et -s, hu -ban/-ben, eu -(e)n
+   with the epenthetic vowel Basque inserts after a consonant. Sources are recorded in the commit that added this. */
+export const NAME_ENDINGS = {
+  fi: ['ssa', 'ssä', 'sta', 'stä', 'lla', 'llä', 'lta', 'ltä', 'lle', 'ksi', 'tta', 'ttä', 'han', 'hän', 'ssa', 'ssä'],
+  /* "is" as well as "s": Estonian puts an -i- between a foreign name and the case ending, so the inessive of a
+     Latin name is written "Canvas-is", not "Canvas-s". */
+  et: ['s', 'is', 'st', 'ist', 'le', 'lt', 'ks', 'ni', 'ga', 'ta', 'sse'],
+  hu: ['ban', 'ben', 'ba', 'be', 'ból', 'ből', 'nak', 'nek', 'val', 'vel', 'hoz', 'hez', 'höz', 'nál', 'nél', 'tól', 'től', 'ként', 'ig'],
+  eu: ['n', 'en', 'an', 'ean', 'ren', 'ri', 'ra', 'tik', 'ko', 'arekin', 'ekin'],
+};
+/* The suffix a name carries, with or without a separator, and whether the target language has it as an ending. */
+export function nameEndingInfo(out, name, target) {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('(?<!\\p{L})' + esc + '(\\s?[-:’\']?)([\\p{L}]{1,8})(?![\\p{L}])', 'u');
+  const m = re.exec(String(out));
+  if (!m) return null;
+  const suffix = m[2].toLowerCase();
+  const lang = String(target).split('-')[0];
+  const list = NAME_ENDINGS[lang] || [];
+  let allowed = list.includes(suffix);
+  /* Basque inserts an epenthetic -e- between a consonant-final name and the inessive -n: "Madrilen", not
+     "Madriln". So for eu the ending depends on the last letter of the name, and that is mechanical:
+     a vowel-final name takes -n, a consonant-final one takes -en. Reference: Euskaltzaindia's grammar and the
+     LibreLingo course both give the proper-name inessive as -(E)N, the capital marking the epenthetic vowel. */
+  if (lang === 'eu' && allowed) {
+    const lastLetter = (name.match(/\p{L}/gu) || []).pop() || '';
+    const vowel = /[aeiou]/i.test(lastLetter);
+    allowed = vowel ? suffix === 'n' : suffix === 'en';
+  }
+  return { name, separator: m[1] || '', suffix, allowed };
+}
 /* A case ending can also be attached with a separator, which is how Finnish, Estonian and Basque inflect a
    foreign proper noun: "PRISM:in", "PRISM-i", "PRISM-ra". That is not the same defect as "PRISMu" - the
    letters are untouched and the convention is deliberate - but it is also not the name as the company
@@ -262,7 +303,7 @@ export function nameMissing(source, out) {
 /* Everything a verdict can decide before any reader is consulted: the answer itself, the placeholders it
    carries, and whether a back-check can mean anything at this length. Shared by the one-reader and
    two-reader verdicts so the two can never disagree about the easy cases. */
-function precheck(source, answer) {
+function precheck(source, answer, target) {
   if (answer && answer.rejected) return { state: 'refused', why: answer.rejected, message: answer.message || '' };
   if (answer && (answer.out == null || String(answer.out).trim() === '')) return { state: 'refused', why: 'empty', message: answer.message || '' };
   const out = String(answer.out);
@@ -276,26 +317,37 @@ function precheck(source, answer) {
   /* A name that vanished entirely is the case the writers check by hand and this function did not: an
      Amharic repair came back with CORTEX transliterated as ኮርቴክስ, which keeps no name at all, and it passed
      because only the glued shape was checked here. */
+  let nameEnding = null;
   const missing = nameMissing(source, out);
   if (missing) return { state: 'drift', why: 'name-dropped:' + missing, out };
   const glued = nameGlued(source, out);
-  if (glued) return { state: 'drift', why: 'name-not-its-own-word:' + glued, out };
+  if (glued) {
+    const end = nameEndingInfo(out, glued, target);
+    if (!end || !end.allowed) return { state: 'drift', why: 'name-not-its-own-word:' + glued, out };
+    /* Allowed: the stem is intact and the ending is one this language requires. It does not decide the cell -
+       the readers still judge the sense - it is recorded on the result so the ending is visible. */
+    nameEnding = { name: end.name, form: end.name + end.separator + end.suffix, separator: end.separator, suffix: end.suffix };
+  }
   const inflected = nameInflected(source, out);
-  if (inflected) return { state: 'drift', why: 'name-inflected-pending-rule:' + inflected.form, out };
+  if (inflected) {
+    const end = nameEndingInfo(out, inflected.name, target);
+    if (!end || !end.allowed) return { state: 'drift', why: 'name-inflected-not-an-ending:' + inflected.form, out };
+    nameEnding = { name: end.name, form: end.name + end.separator + end.suffix, separator: end.separator, suffix: end.suffix };
+  }
   if (shortLabel(source, out)) return { state: 'skipped', why: 'short-label', out };
   /* Two different skips, said apart. needsBackcheck refuses a source over 48 characters, and until
      2026-12-12 both refusals reported "too-short-to-backcheck": a long sentence was skipped for being
      too long while the reason on the row said the opposite, which is how two EON sentences were counted
      as proven-by-skip. A skip is not a proof either way, and the reason has to name the right one. */
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
-  return { out };
+  return nameEnding ? { out, ending: nameEnding } : { out };
 }
 
 /* One cell's verdict, from the answer and one back-translation. A rejection is checked before anything
    else, because that is the bug the first run had. Kept for the cases where only one reader answered, and
    for the self-test that pins the comparison itself. */
 export function verdict(source, target, answer, back) {
-  const pre = precheck(source, answer);
+  const pre = precheck(source, answer, target);
   if (pre.state) return pre;
   const { out } = pre;
   const b = back && back.out != null ? String(back.out) : '';
@@ -316,9 +368,12 @@ export function verdict(source, target, answer, back) {
  * exactly as it is. An uncertain reader never produces a verdict on its own.
  */
 export function verdictTwo(source, target, answer, backs) {
-  const pre = precheck(source, answer);
+  const pre = precheck(source, answer, target);
   if (pre.state) return pre;
   const { out } = pre;
+  /* A name that took an ending the language requires is not a defect, but it is a fact about the value, so it
+     travels with every verdict this cell can reach. */
+  const withEnding = (r) => (pre.ending ? { ...r, ending: pre.ending } : r);
   const say = (b) => (b && b.out != null && String(b.out).trim() ? String(b.out) : null);
   const ins = say(backs && backs.instruct);
   const m2 = say(backs && backs.m2m);
@@ -327,10 +382,10 @@ export function verdictTwo(source, target, answer, backs) {
   const both = { instruct: ins, m2m: m2 };
   if (!ins) {
     /* The reader that is allowed a verdict did not answer. That is a hold: a refusal is not a drift. */
-    if (!m2) return { state: 'refused', why: 'no-back-translation', out, backs: both };
-    return { state: 'unproven', why: 'instruct-silent', out, backs: both };
+    if (!m2) return withEnding({ state: 'refused', why: 'no-back-translation', out, backs: both });
+    return withEnding({ state: 'unproven', why: 'instruct-silent', out, backs: both });
   }
-  if (insKept && (m2Kept === true || m2 === null)) return { state: 'proven', out, back: ins, backs: both };
+  if (insKept && (m2Kept === true || m2 === null)) return withEnding({ state: 'proven', out, back: ins, backs: both });
   if (insKept === false && m2Kept === false) {
     /* Both readers say the sense did not survive. That still does not make the cell wrong: a synonym the
        comparison cannot see ("Cannot verify the updates") is condemned by both readers for the same reason
@@ -340,11 +395,11 @@ export function verdictTwo(source, target, answer, backs) {
        Partial overlap is a wording question, and it is held. */
     const overlapIns = contentHit(source, ins);
     const overlapM2 = m2 ? contentHit(source, m2) : 0;
-    if (overlapIns === 0 && overlapM2 === 0) return { state: 'drift', out, back: ins, backs: both };
-    return { state: 'unproven', why: 'partial-overlap', out, backs: both };
+    if (overlapIns === 0 && overlapM2 === 0) return withEnding({ state: 'drift', out, back: ins, backs: both });
+    return withEnding({ state: 'unproven', why: 'partial-overlap', out, backs: both });
   }
-  if (insKept === false && m2 === null) return { state: 'unproven', why: 'one-reader-only', out, backs: both };
-  return { state: 'unproven', why: 'readers-disagree', out, backs: both };
+  if (insKept === false && m2 === null) return withEnding({ state: 'unproven', why: 'one-reader-only', out, backs: both });
+  return withEnding({ state: 'unproven', why: 'readers-disagree', out, backs: both });
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -510,6 +565,15 @@ function selftest() {
   ok(keptPh.state === 'proven', 'a kept placeholder must still be proven');
   ok(verdict('Photo {n}', 'ja', { out: '写真 {n}' }, null).state !== 'proven', 'a short label with a placeholder is never proven on the label rule');
   ok(!near('payment', 'payslip'), 'near() must not match unrelated words that share a prefix by accident of length');
+  /* The name rule: the Latin stem survives and an ending the language requires may be attached. */
+  ok(nameEndingInfo('Code Canvas-is', 'Code Canvas', 'et')?.allowed === true, 'an Estonian inessive on a Latin name is allowed');
+  ok(nameEndingInfo('Code Canvas:ssa', 'Code Canvas', 'fi')?.allowed === true, 'a Finnish inessive with a separator is allowed');
+  ok(nameEndingInfo('Code Canvas-ban', 'Code Canvas', 'hu')?.allowed === true, 'a Hungarian inessive is allowed');
+  ok(nameEndingInfo('Code Canvasen', 'Code Canvas', 'eu')?.allowed === true, 'a Basque inessive with the epenthetic vowel is allowed');
+  ok(nameEndingInfo('Code Canvasn', 'Code Canvas', 'eu')?.allowed === false, 'a Basque inessive with the epenthetic vowel missing is not allowed');
+  ok(nameEndingInfo('PRISMA', 'PRISM', 'es')?.allowed === false, 'a different word built on the name is still drift');
+  ok(nameEndingInfo('PRISMA', 'PRISM', 'it')?.allowed === false, 'and in Italian too');
+  ok(nameEndingInfo('Code Canvasx', 'Code Canvas', 'fi')?.allowed === false, 'letters that are not an ending are still drift');
   ok(senseKept('Total amount due', 'Total amount due'), 'an identical back-translation must keep sense');
   /* The guard is proved, not asserted: run this file as a CLI with DATUM_TR unset and require the refusal.
      A future import that restores a default host fails this case instead of quietly spending neurons. */
@@ -524,7 +588,7 @@ function selftest() {
   console.log('self-test passed: two readers must agree to prove or to condemn, an instruct refusal is a hold and never a drift, '
     + 'a paraphrase in another modal or person proves while an answer about something else drifts, a synonym or a partly '
     + 'shared answer is held, a flipped polarity never proves, a refusal is refused and never drift, '
-    + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, a CLI run with DATUM_TR unset refuses instead of guessing a host, and the comparison '
+    + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, a CLI run with DATUM_TR unset refuses instead of guessing a host, a name that takes the ending its language requires is allowed while PRISMA for PRISM is not, and the comparison '
     + 'does not prove an unrelated word, a placeholder that is renamed, dropped or added is a drift with its own reason, and a name that is only part of a longer word is a drift before any reader is asked');
   return 0;
 }

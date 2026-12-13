@@ -331,5 +331,5 @@ window.LUCIDTR["eu-ES"] = {
  "Save audio": "Gorde audioa",
  "Saved to codes": "Kodeetan gordeta",
  "code": "code",
- "No project open. Start one in Code Canvas.": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasn."
+ "No project open. Start one in Code Canvas.": "Ez dago proiekturik irekia. Hasieratu bat Code Canvasen."
 };
