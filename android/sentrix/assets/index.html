@@ -1373,7 +1373,13 @@ async function loadList(){try{const{workflows:every}=await api('GET','/api/workf
          el('div',{style:'margin-top:4px'},b),out));
      }
    }}catch(err){console.warn(err);}
- guide()}catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}
+ guide()}catch(e){console.warn(e);const _l=$('#list');
+  // Signed out with no token is a state, not a failure. A brand-new install read "The server could not
+  // answer just now. Try again." as its first sentence, which sounds like a broken app when nothing is
+  // broken - there is simply nobody signed in. It says what to do instead, and only reports a server
+  // failure when there is a session and the server really did not answer.
+  if(!KEY){_l.replaceChildren(el('div',{class:'mut'},'Local work needs no sign-in; connecting with the link, code or key in the field above turns on the server features and shows the workflows in your account.'));}
+  else{_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function guide(){const d=$('#detail');if(cur||!d||d.dataset.open)return;d.classList.remove('mut');
  const go=n=>()=>{tab=n;show()};
