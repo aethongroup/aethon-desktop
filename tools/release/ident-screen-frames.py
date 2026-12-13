@@ -481,9 +481,17 @@ def set_language(current_label, wanted_labels, outdir, why, anchor=None, setting
         if opts:
             USED["language-control"] = "role"
         else:
-            opts = hits(xml, current_label)
-            if opts:
-                USED["language-control"] = "label"
+            # The console page's select carries aria-label="Language", which does not change with the
+            # language and is what a screen reader announces. That is a stable attribute, so it is a
+            # better locator than the class name the WebView may not expose.
+            named = hits(xml, "Language")
+            if named:
+                opts = named
+                USED["language-control"] = "aria-label"
+            else:
+                opts = hits(xml, current_label)
+                if opts:
+                    USED["language-control"] = "label"
         if not opts:
             where = nearest_text(xml, (W // 2, int(H * 0.55)))
             fail("no combobox on this screen and nothing carrying %r, so the language could not be changed. "
