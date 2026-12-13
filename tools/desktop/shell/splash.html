@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>opening</title>
+<!-- The opening screen: the product's own mark on the product's own background, nothing else.
+     It is a file in the package rather than a data: URL built in main.js, because the data URL did not
+     render - run 48760922632 caught a plain white rectangle where this should be - and a packaged page
+     with a relative image is the shape that cannot fail that way. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
+  .w { height: 100%; display: flex; align-items: center; justify-content: center; }
+  /* 29.6% of the short side, the proportion the Android launch drawable uses. */
+  img { width: 29.6vh; height: 29.6vh; object-fit: contain; }
+</style>
+</head>
+<body>
+<div class="w"><img id="mark" src="icon.png" alt=""></div>
+<script>
+  // The background is the product's, handed over in the query string so this file stays one file.
+  try {
+    var bg = new URLSearchParams(location.search).get('bg');
+    if (bg && /^#[0-9a-fA-F]{6}$/.test(bg)) document.body.style.background = bg;
+  } catch (e) { /* the default above is the shell's own background */ }
+</script>
+</body>
+</html>

@@ -10,6 +10,20 @@
 try {
   const _fs0 = require('fs'), _os0 = require('os'), _path0 = require('path');
   const _crashLog = process.env.DATUM_CRASH_LOG || _path0.join(_os0.tmpdir(), '__PRODUCT__-main-crash.log');
+  // The start marker, written before anything else in this file can fail - including the crash handler
+  // below. Every question about a blank window was ambiguous without it: a capture that shows twelve
+  // blank seconds cannot tell "the app painted nothing" from "the app did not exist yet", and those are a
+  // broken product and a broken harness. This file says when the process started, in the same clock the
+  // capture uses, so a frame can be attributed instead of guessed at.
+  try {
+    _fs0.writeFileSync(_path0.join(__dirname, 'app-start.json'), JSON.stringify({
+      t: Date.now(),
+      uptime_ms: Math.round(process.uptime() * 1000),
+      pid: process.pid,
+      platform: process.platform,
+      argv: process.argv.slice(1)
+    }) + '\n');
+  } catch (_) { /* a marker that cannot be written must not stop the app from starting */ }
   process.on('uncaughtException', (e) => {
     const line = JSON.stringify({
       at: new Date().toISOString(), pid: process.pid, platform: process.platform, arch: process.arch,
@@ -30,6 +44,8 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol, d
 const https = require('https');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
@@ -102,9 +118,121 @@ ipcMain.handle('app:open', (ev, u) => {
   if (typeof u === 'string' && /^https:\/\//.test(u) && u.length <= 2048) shell.openExternal(u);
 });
 
+// The opening screen.
+//
+// Every product that uses this shell opened on the window background with no mark at all - main.js
+// read product, site, background and serveScheme and nothing else - while the Android half has had one
+// for weeks. This is that half, in the shell, so every product that uses the shell gets it rather than
+// each product growing its own again.
+//
+// It is the product's own icon.png - the same per-product icon the package already carries and the
+// installer already gates - on the product's own background, at 29.6% of the short side, which is the
+// proportion the Android launch drawable uses. Nothing new is invented and nothing is downloaded.
+//
+// Two rules make it safe to have at all. It never blocks: the main window is created hidden and the
+// splash goes the moment that window has painted, so a fast page shows no splash worth noticing. And
+// it never holds the product back: if the page has not painted by SPLASH_CAP_MS the splash is taken
+// away and the window is shown anyway, because an opening screen that delays a product is worse than
+// no opening screen.
+const SPLASH_CAP_MS = 2500;
+// The opening screen shows for at least this long, and never delays a product by more than this.
+//
+// The first version dropped it the moment the page had painted, which on a local page is under one
+// frame - so on the path every real product takes, the thing the owner asked for was never seen. A
+// splash that only appears on a slow machine is not a feature. 400ms is below the point where a person
+// feels they are waiting, and long enough that the mark is seen; a slower page keeps it as long as it
+// needs, up to the cap above.
+const SPLASH_MIN_MS = 400;
+let splash = null;
+let splashShownAt = 0;
+
+function showSplash() {
+  // A packaged page, not a data: URL. The data URL did not render at all - run 48760922632 captured a
+  // plain white rectangle with no mark - and a file with a relative <img src="icon.png"> cannot fail
+  // that way, because it is the same icon the window and the installer already use.
+  const iconPath = path.join(__dirname, 'icon.png');
+  const splashPath = path.join(__dirname, 'splash.html');
+  // Both files are named out loud before they are used. A splash that silently renders nothing is what
+  // cost three runs: the window was there, the page was not, and nothing said which of the two files was
+  // missing from the package.
+  console.log('opening screen: splash=' + splashPath + ' exists=' + fs.existsSync(splashPath)
+    + ' icon=' + iconPath + ' exists=' + fs.existsSync(iconPath));
+  try { fs.accessSync(iconPath); fs.accessSync(splashPath); } catch (e) {
+    console.error('opening screen: a file it needs is not in the package, so none is shown (' + e.message + ')');
+    return;
+  }
+  const W = 360, H = 240;
+  splash = new BrowserWindow({
+    // Hidden until its own page has painted. Shown immediately, the window is a white surface for the
+    // first second - the captured frames were white even though the page reported its background as
+    // rgb(5, 7, 15) with the mark loaded (run 48763469633) - and a white flash on a dark product is the
+    // exact defect this screen exists to prevent.
+    width: W, height: H, frame: false, resizable: false, movable: true, show: false,
+    center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  splash.once('ready-to-show', () => {
+    if (splash && !splash.isDestroyed()) { splash.show(); splashShownAt = Date.now(); }
+  });
+  // What Electron itself thinks this window looks like, written where the capture can fetch it. The X11
+  // frame and this file disagreeing is the difference between "the window is white" and "the screen is
+  // showing a white surface while the window is dark", and those have different fixes.
+  splash.webContents.on('did-finish-load', () => {
+    splash.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync(path.join(__dirname, 'splash-window.png'), img.toPNG()); } catch (e) {}
+    }).catch(() => {});
+    splash.webContents.executeJavaScript(
+      "JSON.stringify({bg:getComputedStyle(document.body).backgroundColor,mark:(function(){var i=document.getElementById('mark');return i?{w:i.naturalWidth,h:i.naturalHeight}:null})()})"
+    ).then((r) => console.log('opening screen painted: ' + r)).catch((e) => console.error('opening screen probe failed: ' + e.message));
+  });
+  splash.webContents.on('did-fail-load', (e, code, desc, url) => {
+    console.error('opening screen failed to load: ' + code + ' ' + desc + ' ' + url);
+    dropSplash();
+  });
+  // The product's background is baked into a copy rather than handed over in the query string. A file
+  // URL with a query failed to load in one dispatch out of two - ERR_FAILED (-2) on
+  // splash.html?bg=%2305070f in run 48768113577, EON dark, while LUCID loaded and painted from the same
+  // file in the same run - and the renderer page, which is a plain file URL with no query, loaded every
+  // time. Baking it in leaves the splash loading the same shape as the page that never fails, and it
+  // keeps this file one file.
+  const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(BACKGROUND)) ? BACKGROUND : '#05070f';
+  const runtimeSplash = path.join(__dirname, 'splash-runtime.html');
+  const loadSplash = (file) => splash.loadFile(file);
+  let splashFile = splashPath;
+  try {
+    fs.writeFileSync(runtimeSplash, fs.readFileSync(splashPath, 'utf8')
+      .replace(/background: #[0-9a-fA-F]{6}/, 'background: ' + safeBg));
+    splashFile = runtimeSplash;
+  } catch (e) {
+    console.error('opening screen: could not prepare the runtime copy, loading the packaged one (' + e.message + ')');
+  }
+  loadSplash(splashFile)
+    .catch((e) => {
+      // One retry, then gone. A splash that cannot load must not sit there as a white rectangle: that is
+      // worse than no splash at all, and it is what shipped in run 48762711168 because assemble.mjs did
+      // not copy this file.
+      console.error('opening screen could not be loaded: ' + (e && e.message) + ' - retrying once with ' + splashPath);
+      return loadSplash(splashPath).catch((e2) => {
+        console.error('opening screen could not be loaded twice: ' + (e2 && e2.message) + ', so none is shown');
+        dropSplash();
+      });
+    });
+}
+
+function dropSplash() {
+  if (splash) { try { splash.destroy(); } catch (e) { /* already gone */ } splash = null; }
+}
+
 function create() {
+  // When the main window was created. The window-frame series and the handover line measure from this,
+  // and they were written against a name that did not exist: a ReferenceError inside the capture timer
+  // killed the main process, so the window never mapped and every product looked like it painted
+  // nothing. The start marker and the crash log named it in one run.
+  const createdMs = Date.now();
+  showSplash();
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 420, minHeight: 600,
+    show: false,
     backgroundColor: BACKGROUND, title: PRODUCT,
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 } }
@@ -132,6 +260,68 @@ function create() {
     if (/^https:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // The handover: the splash goes at the moment the window has something to show, not on a timer.
+  // 'ready-to-show' is fired by Chromium after the first paint is ready, which is the gap a splash
+  // exists to cover; showing the window first and closing the splash after would leave the blank
+  // frame visible between the two.
+  // Show first, drop second. The other order leaves one frame in which neither window is mapped, and
+  // the capture caught it: run 48760159605 read the sequence splash x9, one blank, then page. Showing
+  // the already-painted window before destroying the splash means the screen goes from the mark to the
+  // page with nothing between them.
+  // What the page did, in the page's own words. A window that never paints and a renderer that died look
+  // identical from outside - LUCID's twelve seconds of blank with the process still alive is exactly
+  // that ambiguity - and these three events tell them apart instead of leaving it to be inferred.
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+    console.error('page failed to load: ' + code + ' ' + desc + ' ' + url + (isMainFrame ? ' (main frame)' : ''));
+  });
+  win.webContents.on('render-process-gone', (e, details) => {
+    console.error('page renderer gone: ' + JSON.stringify(details));
+  });
+  win.webContents.on('console-message', (e, level, message, line, source) => {
+    console.log('page console [' + level + '] ' + source + ':' + line + ' ' + message);
+  });
+  win.webContents.on('did-finish-load', () => console.log('page finished loading'));
+  // The handover waits out the minimum, then shows the page and drops the splash on the next tick, so
+  // the screen goes from the mark to the page with nothing between them.
+  const handover = () => {
+    const held = splashShownAt ? Date.now() - splashShownAt : SPLASH_MIN_MS;
+    const wait = Math.max(0, SPLASH_MIN_MS - held);
+    setTimeout(() => {
+      if (win.isDestroyed()) return;
+      win.show();
+      console.log('handover: window shown after ' + (Date.now() - createdMs) + 'ms, visible=' + win.isVisible());
+      // Not on the next tick: the window has to reach the screen before the splash goes, and on a
+      // software-rendered display that took about seven frames (350ms) in run 48765347132 - the screen
+      // went splash, seven empty frames, page. The splash stays until the page has had time to appear
+      // underneath it.
+      setTimeout(dropSplash, 200);
+    }, wait);
+  };
+  win.once('ready-to-show', () => {
+    win.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync(path.join(__dirname, 'main-window-first.png'), img.toPNG()); } catch (e) {}
+    }).catch(() => {});
+    handover();
+  });
+  // The cap. A page that never paints still gets a window, because a splash that waits forever is a
+  // product that never opens.
+  const cap = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); setImmediate(dropSplash); }, SPLASH_CAP_MS);
+  // A frame-by-frame picture of the window itself, not of the screen: a blank window with a live
+  // renderer and a blank window with a dead one look the same in a screen recording, and this is the
+  // instrument that tells them apart (LUCID stays blank for twelve seconds and nobody knows which yet).
+  // Switchable, because a capture every 400ms is an instrument that touches the thing it measures.
+  // DATUM_WIN_FRAMES=0 turns it off so a run can ask whether the window reaches the screen without the
+  // capture in the way - the first run that had this series is also the first run where the window
+  // stopped presenting, and one variable at a time is the only way to know which of the two did it.
+  const shots = process.env.DATUM_WIN_FRAMES === '0' ? null : setInterval(() => {
+    if (win.isDestroyed()) return;
+    const n = String(Math.round((Date.now() - createdMs) / 400)).padStart(2, '0');
+    win.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync(path.join(__dirname, 'win-' + n + '.png'), img.toPNG()); } catch (e) {}
+    }).catch(() => {});
+  }, 400);
+  if (shots) setTimeout(() => clearInterval(shots), 8000);
+  win.on('closed', () => { clearTimeout(cap); if (shots) clearInterval(shots); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
 }
@@ -147,14 +337,23 @@ function menu() {
   ]));
 }
 
-// Updates: noticed, offered, never taken.
+// Updates: noticed, offered, and taken only when the person says so.
 //
-// The package carries a feed address (app-config.json's updateFeed, which assemble.mjs writes from the
-// product's own slug). Once a launch it asks that feed whether a newer version exists for this
-// platform, and if one does it says so in a dialog that names both versions. "Download" opens that
-// release in the system browser. Nothing here replaces the app on its own: an update the user did not
-// take is a change that happened under them, and this shell does not do that.
-const UPDATE_FEED = String(CONFIG.updateFeed || '').trim();
+// The package carries the router's address and its own slug (app-config.json's updateBase and slug,
+// which assemble.mjs writes). Once a launch it asks the router for this product's row on this platform
+// - /version/<slug>/<platform>, one flat object - and if the version there is newer it says so in a
+// dialog that names both versions.
+//
+// "Update now" is the whole point of this file, and it is a tap: the bytes are downloaded, hashed and
+// compared against the sha256 the feed row publishes BEFORE anything runs, then the installer is run
+// silently and the app relaunches on the new version. Nothing is replaced on its own - an update the
+// person did not take is a change that happened under them - but nothing asks them to find and run an
+// installer either, which is the other half of the same rule.
+//
+// A hash that does not match installs nothing, and every failure is said out loud: an update path that
+// fails quietly is how an app stops updating and nobody finds out.
+const UPDATE_BASE = String(CONFIG.updateBase || '').trim();
+const SLUG = String(CONFIG.slug || '').trim();
 const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
   : 'linux';
@@ -196,6 +395,85 @@ function fetchJson(url, redirects) {
   });
 }
 
+/* Download, verify, run, relaunch. The hash is checked before the file is executed and a mismatch
+   deletes it: installing bytes that are not the bytes the feed named is worse than not updating. */
+function downloadTo(url, dest, redirects) {
+  const hops = redirects || 0;
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: 60000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
+        res.resume();
+        resolve(downloadTo(new URL(res.headers.location, url).toString(), dest, hops + 1));
+        return;
+      }
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode + ' from ' + url)); return; }
+      const out = fs.createWriteStream(dest);
+      const hash = crypto.createHash('sha256');
+      res.on('data', (c) => hash.update(c));
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve(hash.digest('hex'))));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out downloading ' + url)));
+    req.on('error', reject);
+  });
+}
+
+async function applyUpdate(entry) {
+  const url = String(entry.url || '');
+  const want = String(entry.sha256 || '').toLowerCase();
+  const name = String(entry.file || path.basename(url) || (SLUG + '-update'));
+  if (!/^https:\/\//.test(url)) throw new Error('the feed row names no https url to download');
+  if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('the feed row carries no sha256, so the bytes could not be checked - nothing was installed');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), SLUG + '-update-'));
+  const dest = path.join(dir, name);
+  ulog('downloading ' + url);
+  const got = await downloadTo(url, dest, 0);
+  if (got !== want) {
+    try { fs.unlinkSync(dest); } catch (e) {}
+    throw new Error('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
+  }
+  ulog('sha256 matches ' + want + ' (' + name + ', ' + fs.statSync(dest).size + ' bytes)');
+  if (process.platform === 'win32') {
+    // An installer cannot replace an executable that is running, and this app is that executable. So
+    // the install is handed to a detached command that waits for this process to go, runs the
+    // installer silently (/S is what every NSIS build here supports, and both the one-click and the
+    // assisted template land in the same per-user directory), and then starts the app again. The app
+    // quits as soon as that command exists, so the person sees the window close and reopen on the new
+    // version instead of a dialog over a half-replaced install.
+    const script = path.join(dir, 'apply-update.cmd');
+    const q = (v) => '"' + v + '"';
+    fs.writeFileSync(script, [
+      '@echo off',
+      'ping -n 5 127.0.0.1 >nul',
+      'start "" /wait ' + q(dest) + ' /S',
+      'start "" ' + q(process.execPath),
+      ''
+    ].join('\r\n'));
+    ulog('verified; handing the install to a detached command and quitting');
+    const p = spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true });
+    p.on('error', (e) => ulog('the detached command could not start: ' + e.message));
+    p.unref();
+    setTimeout(() => app.exit(0), 400);
+    return;
+  }
+  // macOS and Linux packages are not silent-installable the same way, so the verified file is opened
+  // for the person instead of being run under them - the hash check still happened.
+  await shell.openPath(dest);
+}
+
+/* The updater's own record. A packaged Windows app has no stdout anyone can read, and "it did not
+   update" without a reason is the state this whole path exists to end: every step below writes a line
+   here as well as to the console, so a machine that did not update can say which step it stopped at. */
+// One implementation, shared with every product shell that does not use this template:
+// tools/desktop/shell/updatelog.cjs. Each shell used to grow its own, and four products could not say
+// what they did during a real update because theirs wrote nothing.
+const { createUpdateLog } = require('./updatelog.cjs');
+const updateLog = createUpdateLog({ app, product: PRODUCT });
+const UPDATE_LOG = updateLog.file();
+function ulog(m) { updateLog.write(m); }
+
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
 function dismissedVersion() {
   try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')).version || ''; } catch (e) { return ''; }
@@ -207,19 +485,22 @@ function rememberDismissed(v) {
 async function checkForUpdate(opts) {
   const quiet = !opts || opts.quiet !== false;
   const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
-  if (!UPDATE_FEED) {
+  if (!UPDATE_BASE || !SLUG) {
     console.log('[update] this package carries no update feed');
     return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
   }
   let entry = null;
   try {
-    const feed = await fetchJson(UPDATE_FEED, 0);
-    entry = (feed && feed.platforms ? feed.platforms[PLATFORM_KEY] : null) || null;
+    // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
+    // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
+    const row = await fetchJson(UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY, 0);
+    entry = (row && row.version ? row : null) || null;
   } catch (e) {
     console.log('[update] ' + e.message);
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + '\n' + UPDATE_FEED });
   }
   const current = app.getVersion();
+  ulog('feed ' + UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY + ' lists ' + (entry && entry.version ? entry.version : 'nothing') + '; this build is ' + current);
   if (!entry || !entry.version) {
     console.log('[update] the feed lists nothing for ' + PLATFORM_KEY);
     return say({ type: 'info', message: 'The feed lists no build for this platform.', detail: 'Checked ' + UPDATE_FEED + ' for ' + PLATFORM_KEY + '.' });
@@ -230,17 +511,35 @@ async function checkForUpdate(opts) {
   }
   if (quiet && dismissedVersion() === String(entry.version)) return;
   const url = String(entry.url || '');
+  /* The button says what it does on this platform. Windows installs the update in place and reopens
+     the app; macOS and Linux packages are not silent-installable the same way, so there the verified
+     file is opened for the person. A button that says "Update now" and then asks someone to
+     double-click an installer is the kind of half-promise this file exists to avoid. */
+  const selfInstalls = process.platform === 'win32';
+  ulog('offering ' + entry.version + ' (' + (selfInstalls ? 'Update now' : 'Open the download') + ' / Later)');
   const r = await dialog.showMessageBox(win, {
     type: 'info',
-    buttons: ['Download', 'Later'],
+    buttons: [selfInstalls ? 'Update now' : 'Open the download', 'Later'],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
     message: PRODUCT + ' ' + entry.version + ' is ready. You are on ' + current + '.',
-    detail: (entry.notes ? entry.notes + '\n\n' : '') + 'Nothing changes until you install it. Download opens the release in your browser.'
+    detail: (entry.notes ? entry.notes + '\n\n' : '') + (selfInstalls
+      ? 'Nothing changes until you press Update now. It downloads the update, checks it against the hash the feed publishes, installs it and reopens ' + PRODUCT + ' on the new version.'
+      : 'Nothing changes until you press Open the download. It downloads the update, checks it against the hash the feed publishes, and opens it for you to finish - this platform cannot install in place.')
   });
-  if (r.response === 0 && /^https:\/\//.test(url)) shell.openExternal(url);
-  else if (r.response === 1) rememberDismissed(String(entry.version));
+  if (r.response === 0) {
+    try {
+      await applyUpdate(entry);
+    } catch (e) {
+      console.log('[update] failed: ' + e.message);
+      await dialog.showMessageBox(win, {
+        type: 'error', buttons: ['OK'], noLink: true,
+        message: PRODUCT + ' could not update itself.',
+        detail: e.message + '\n\nYour ' + current + ' install is untouched. The release is at ' + url
+      });
+    }
+  } else if (r.response === 1) rememberDismissed(String(entry.version));
 }
 
 const lock = app.requestSingleInstanceLock();
@@ -249,6 +548,11 @@ if (!lock) {
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    /* The startup line. Every product must be able to say what it is, in a file, from the moment it runs -
+       a build that cannot say its own version is a build nobody can prove updated, and proving an update
+       then comes down to reading exit codes and guessing. One line, one path (the resolver knows the
+       directory), three facts: what it is, which build, on what. Required of every cut. */
+    ulog('start ' + PRODUCT + ' ' + app.getVersion() + ' build ' + (process.env.BUILD_ID || (CONFIG && CONFIG.build) || 'unlabelled') + ' on ' + process.platform + '-' + process.arch + ' (electron ' + (process.versions.electron || '?') + ')');
     menu();
     create();
     // Noticed after the window is up, so the first thing on screen is the product and not a dialog.

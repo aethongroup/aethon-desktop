@@ -19,9 +19,14 @@ window.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('datum-winbar')) return;
   const st = document.createElement('style');
   st.textContent = `
+/* The bar's own row is left-to-right whatever the page's language is. macOS draws its lights at the left
+   in every language and Windows draws its buttons at the right in every language; neither moves them when
+   the interface switches to Arabic. Without this the row followed the document, so in RTL the dots were
+   laid out from the right edge - measured at 1183-1265 on a 1280 window - and the window's controls moved
+   to the other side of the screen because the language changed. */
 #datum-winbar{position:fixed;top:0;left:0;right:0;height:30px;z-index:2147483600;display:flex;
-  align-items:center;-webkit-app-region:drag;user-select:none;background:transparent}
-#datum-winbar .datum-dots{display:flex;gap:8px;padding:0 6px 0 12px;-webkit-app-region:no-drag}
+  align-items:center;-webkit-app-region:drag;user-select:none;background:transparent;direction:ltr}
+#datum-winbar .datum-dots{display:flex;direction:ltr;gap:8px;padding:0 6px 0 12px;-webkit-app-region:no-drag}
 #datum-winbar .datum-dot{width:12px;height:12px;min-width:12px;border:0;border-radius:50%;padding:0;
   cursor:pointer;-webkit-app-region:no-drag}
 #datum-winbar .datum-dot-close{background:#ff5f57}
