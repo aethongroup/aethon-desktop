@@ -396,6 +396,34 @@ jobs:
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-requires.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" --selftest
           node "$GITHUB_WORKSPACE/tools/desktop/shell/check-package-opens.mjs" "$GITHUB_WORKSPACE/work/app/rb" --lane desktop-release-linux
+      - name: The deb and the AppImage this leg just built, installed and opened
+        # Measured here, before anything is public, on the files this job made. A check that needs a public
+        # release either gets skipped or leaks: on 2026-12-13 a two-minute window opened so a download-based
+        # check could run, another system read the release list during it, and the site was left with three
+        # rows pointing at files that went back to being drafts. This job has the packages in hand.
+        shell: bash
+        run: |
+          set -e
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq xvfb xdotool || true
+          python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null \
+            || python3 -m pip install --quiet pillow
+          bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh" --self-test
+          python3 "$GITHUB_WORKSPACE/tools/release/frame-content.py" --self-test
+          DEB=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.deb | head -1)
+          APPIMAGE=$(ls "$GITHUB_WORKSPACE"/work/app/dist/*.AppImage | head -1)
+          echo "measuring $DEB and $APPIMAGE before they are public"
+          KIND=deb FILE="$DEB" EV="$GITHUB_WORKSPACE/ev/deb" SHOT="$GITHUB_WORKSPACE/ev/deb/frame.png" \
+            bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
+          KIND=appimage FILE="$APPIMAGE" EV="$GITHUB_WORKSPACE/ev/appimage" SHOT="$GITHUB_WORKSPACE/ev/appimage/frame.png" \
+            bash "$GITHUB_WORKSPACE/tools/release/ferry-desktop-open-check.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pre-publish-open-check
+          path: ${{ github.workspace }}/ev/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Stage the Linux assets for the release
         env:
           GH_TOKEN: ${{ github.token }}
