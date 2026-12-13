@@ -85,6 +85,12 @@ jobs:
         # twice on 2026-12-13. The debt is declared in tools/ci/gates-without-adapter.txt and this fails any
         # workflow that adds to it, or that leaves a line behind after paying it off.
         run: python3 tools/ci/lint-gate-adapter.py
+      - name: The adapter lint itself has been seen to fail on a planted offender
+        # It is a gate too, and until 2026-12-13 it had four refusals and no case at all - the fixture
+        # coverage lint said so. Five cases now: an undeclared offender fails, a declared one passes, a
+        # converted line is stale, one converted step does not convert a workflow, and a tree with no gate
+        # script cannot pass.
+        run: python3 tools/ci/lint-gate-adapter.py --self-test
       - name: The publish script's page-sha rule still refuses what is not a sha256
         # tools/alhayat-publish.sh is run by a person, not by a workflow, so nothing would ever run its
         # self-test. Its eleventh refusal - the page-sha shape - was added with no case, and the push-path
