@@ -68,12 +68,16 @@ const COVERED = /^\/latest\//;
 /* One decider per shape: whatever the generator wrote for these three paths is dropped, and the three
    rules go in front of everything else. /dl is left alone - the generator's lines there point straight
    at the release asset, which is the same place the Worker's /dl points. */
-/* THE RULE BUDGET, measured on this project on 2026-12-13: 120 rules apply in full, 125 cut at 100, so the
-   boundary is between 121 and 125. A _redirects over the boundary is not rejected - it is applied up to
-   the hundredth entry and the rest is dropped in silence, which is how /versions, /build and every legacy
-   alias answered the HTML 404 while the deploy reported success. So the count is a gate here, in the one
-   file that writes the table that actually ships. */
-export const MAX_RULES = 120;
+/* THE RULE BUDGET, measured on this project three times on 2026-12-13, on the live deployment and not a
+   preview: on a 232-rule table the last applied rule was #99 of 232; on a 461-rule table, #99 of 461; and
+   on the 113-rule table, the last plain rule applied was #96 (/dl/cortex/mac-x64, total entry 100) while
+   #97 (/dl/redline/mac-arm64) was dropped. The cut is at the hundredth entry, so the safe count is what
+   fits below it, not the 120 an earlier reading suggested. A _redirects over the boundary is not
+   rejected - it is applied up to the hundredth entry and the rest dropped in silence, which is how
+   /versions, /build and every legacy alias answered the HTML 404 while the deploy reported success. So
+   the count is a gate here, in the one file that writes the table that actually ships: 96 leaves four
+   entries of headroom under the last measurement. */
+export const MAX_RULES = 96;
 
 export function applyRedirects(current) {
   const lines = current.split('\n');

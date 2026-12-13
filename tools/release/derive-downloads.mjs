@@ -3798,6 +3798,16 @@ lines.push('/dl/versions.json /versions.json 302');
 /* The catch-all for every /dl path that is not one of the six held ones. It sits after them in the file,
    so a held path is answered by its own rule and never by the Worker. What it costs: one Function
    invocation per click, for links only. */
+/* The ORION ISO is not a product build: it is one release with two parts, each under the 2 GiB a
+   release asset may be, and both links were handed to people. Held static for the same reason as the
+   six above, and written here - before the catch-all - so a click on either never reaches the Worker
+   and works when the allowance is spent. The cost, stated where it is paid: a rule cannot stream, so
+   for these two the address bar and the download manager name github.com. The Worker's own
+   /dl/orion-iso route streamed them from behind our own name; that is the trade being made. */
+for (const [isoPath, isoUrl] of [
+  ['orion-iso/part-1', 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.001'],
+  ['orion-iso/part-2', 'https://github.com/aethongroup/orion-os/releases/download/orion-v0.9.0-b158/orion-os-0.9-amd64.iso.7z.002'],
+]) lines.push(`/dl/${isoPath} ${isoUrl} 302`);
 lines.push('/dl/* https://aethon-dl.aethongroup.workers.dev/dl/:splat 302');
 lines.push('/latest/* https://aethon-dl.aethongroup.workers.dev/latest/:splat 302');
 lines.push('/latest/:product https://aethon-dl.aethongroup.workers.dev/latest/:product 302');
