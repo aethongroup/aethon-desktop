@@ -332,20 +332,38 @@ jobs:
       # already deploys the download feed. A failure here - a missing token, a wrangler refusal, a
       # pointer that does not name what was deployed - leaves the release a draft. That is the point:
       # the pointer and the release cannot disagree in public, because the release is not public yet.
+      # A guard's own failure has to be distinguishable from its verdict. Both leave the release a
+      # draft, and a draft that proves nothing looks exactly like a close that worked - which is how
+      # the apostrophe in the guard below nearly certified a close nobody had watched. So a refusal is
+      # named: it writes verdict=refused, prints its reason, and the step after this one turns a
+      # non-refusal failure into CRASHED with the words "this proves nothing".
       - name: The read-only token this step needs, or a refusal that names the consequence
+        id: site_token
         shell: bash
         env:
           SITE_READ_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
         run: |
           if [ -z "$SITE_READ_TOKEN" ]; then
+            echo "verdict=refused" >> "$GITHUB_OUTPUT"
             echo "FAIL: SITE_READ_TOKEN is not set, so this run cannot read the site's source and cannot"
             echo "      deploy the pointer. The release stays a draft: publishing it now would offer a"
             echo "      build that every installed app is told it is already current with - the"
             echo "      2.7.4/2.7.5 silence, for the third time."
             echo "      The token needs contents:read on the site repository and nothing else."
+            echo "REFUSED: a deliberate refusal, not a crash. Nothing was deployed and the release is a draft."
             exit 1
           fi
+          echo "verdict=present" >> "$GITHUB_OUTPUT"
           echo "the read-only site token is present"
+
+      - name: A failure here that is not the refusal above is a crash, and a crash proves nothing
+        if: failure() && steps.site_token.outputs.verdict != 'refused'
+        shell: bash
+        run: |
+          echo "::error::CRASHED - the guard that keeps the release a draft failed without refusing."
+          echo "This is not the close working: nothing was decided, so nothing is proven. Read the step"
+          echo "above for its own error, and do not read the draft release as a refusal."
+          exit 1
 
       # The committed pointer in the site's repository is a validated input, not a source of truth.
       # With a read-only token this run writes the pointer on the host and cannot write it back to the
