@@ -72,6 +72,13 @@ jobs:
           test -f ferry/page/index.html || { echo "FAIL: ferry/page/index.html is missing, so the package would carry no page"; exit 1; }
           python3 ferry/tools/release/fetch-page.py "" "$RUNNER_TEMP/page-check"
           echo "OK: version $FILE_VERSION, and the committed page copies byte for byte"
+          # FERRY's own invariant, in FERRY's own guard: the page, VERSION and the tree must agree before
+          # anything is built. On 2026-12-13 the tree went unstamped at 19:04 and three builds shipped a page
+          # stamped with an id the tree no longer produced, because --verify was only ever run by hand.
+          # Note the path: this is ferry/tools/stamp-build.mjs, FERRY's version id, not the shared
+          # tools/release/stamp-build.mjs, which stamps a web directory and has no --verify.
+          node ferry/tools/stamp-build.mjs --verify || {
+            echo "FAIL: the page, VERSION and the tree disagree, so this build would carry an id the tree does not produce"; exit 1; }
 
   release:
     needs: guard

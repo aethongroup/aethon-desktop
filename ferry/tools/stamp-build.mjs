@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 /* FERRY's version, derived from the product itself.
  *
+ * Not tools/release/stamp-build.mjs. That one stamps a page in a web directory (--src, --out, --product)
+ * for products served from a site, and has no --verify. This one owns FERRY's id: no flag writes VERSION
+ * and stamps the page, --print prints the id, --verify exits 1 when VERSION and the tree disagree. Two
+ * files with the same name doing different jobs cost an hour on 2026-12-13 because a report about one was
+ * read against the other.
+ *
  * There is no hand-bumped number anywhere. The id is the first seven hex characters of a SHA-256
  * over every source file that ends up in a build - the page, both engines, the desktop shell, the
  * Android sources, the locale packs, the documents - taken with the build placeholder still in

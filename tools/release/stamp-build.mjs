@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 /* Stamp the served page with the build it belongs to.
  *
+ * Not ferry/tools/stamp-build.mjs. That one derives FERRY's own version id from a hash of FERRY's tree and
+ * has --print and --verify; this one stamps a page directory (--src, --out, --product) and has neither.
+ * Two files with the same name doing different jobs cost an hour on 2026-12-13 because a report about one
+ * was read against the other.
+ *
  * The point of <meta name="build"> is that anyone can ask a browser which build it is holding and get an
  * answer that came from the build, not from a release note. That only works if the value is written when
  * the build is made. A number typed into index.html drifts the first time someone bumps the service worker
