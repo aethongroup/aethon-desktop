@@ -83,7 +83,14 @@ START=$(probe "(function(){
         el.addEventListener('playing',function(){
           var f=(this.currentSrc||'').split('/').pop();
           if(window.__vc.verses.indexOf(f)<0) window.__vc.verses.push(f);
-          if(window.__vc.endAt){ window.__vc.gaps.push(Math.round(performance.now()-window.__vc.endAt)); window.__vc.endAt=null; }
+          if(window.__vc.endAt){ var __g=Math.round(performance.now()-window.__vc.endAt); window.__vc.gaps.push(__g);
+            /* Which boundary, which file, and what the element said just before it: a gap with no
+               attribution is a number nobody can act on the second time it appears. */
+            window.__vc.gapDetail=window.__vc.gapDetail||[];
+            window.__vc.gapDetail.push({ms:__g, boundary:window.__vc.verses.length, to:f,
+              from:(window.__vc.verses[window.__vc.verses.length-2]||''), el:idx(el),
+              src:(this.currentSrc||''), before:window.__vc.trace.slice(-5)});
+            window.__vc.endAt=null; }
           /* read the page one second into the verse, when a player that is following would have painted */
           setTimeout(function(){ window.__vc.ui.push({at:window.__vc.verses.length, s:sample()}); }, 1000);
         });
@@ -136,7 +143,7 @@ echo "--- letting it run across the verse boundaries (${RUN_S}s)"
 sleep "$RUN_S"
 
 echo "--- what the audio element did"
-READ=$(probe "JSON.stringify({gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
+READ=$(probe "JSON.stringify({gapDetail:window.__vc?window.__vc.gapDetail||[]:[],gaps:window.__vc?window.__vc.gaps:[],trace:window.__vc?window.__vc.trace:[],verses:window.__vc?window.__vc.verses:[],ui:window.__vc?window.__vc.ui:[],tog:window.__vc?window.__vc.tog||null:null,ct:(function(){var a=document.querySelector('audio');return a?+a.currentTime.toFixed(2):null;})(),paused:(function(){var a=document.querySelector('audio');return a?a.paused:null;})(),highlight:[].slice.call(document.querySelectorAll('.is-playing')).map(function(e){return e.id||e.className;}).slice(0,3)})") || exit 3
 printf '%s\n' "$READ"
 
 # The control, not the sound. Its reading is in the payload above: it was pressed one second into the
@@ -156,7 +163,14 @@ if not tog:
     tog = {'ok': False, 'why': 'the control was never pressed - playback never reached a second verse, so the press was never due'}
 gaps = d.get('gaps') or []
 trace = d.get('trace') or []
+detail = d.get('gapDetail') or []
 print('verse boundary gaps: ' + (', '.join('%d ms' % g for g in gaps) if gaps else 'none measured'))
+for g in detail:
+    print('  %d ms at boundary %s -> %s (element e%s), file %s'
+          % (g.get('ms', -1), g.get('from') or '?', g.get('to') or '?', g.get('el'), (g.get('src') or '').split('/')[-1]))
+    before = g.get('before') or []
+    if before:
+        print('      the element just before it: ' + ' | '.join(before))
 if trace:
     print('element trace: ' + ' | '.join(trace[:40]))
 if len(gaps) < 4:
