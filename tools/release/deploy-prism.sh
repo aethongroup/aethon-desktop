@@ -195,6 +195,12 @@ if [ "${1:-}" = "--self-test" ]; then
     # CLOUDFLARE_API_TOKEN. In a shell without that token the script must stop there rather than upload,
     # and that is a measured refusal rather than a pass, so the case names which ending it got.
     st_case "with nothing supplied the script stops at the address pre-flight as a could-not-run, before any upload (exit 3; no CLOUDFLARE_API_TOKEN in this shell)"
+  elif [ "$rc" = "1" ] && grep -q 'has anything installable behind it could not be read' "$FT/flow.txt"; then
+    # The version gate is before the deploy step and reads the release list with gh. A shell where gh is
+    # installed but not authenticated cannot answer, and the gate stops rather than uploads a label nobody
+    # measured - the same honest ending as the address pre-flight below, one step earlier. CI sets GH_TOKEN,
+    # so a real run takes the branch after this one.
+    st_case "with nothing supplied the script stops at the version gate as a could-not-look, before any upload (exit 1; gh is present and not authenticated in this shell)"
   elif [ "$rc" != "0" ] || [ -z "$GOT" ]; then
     st_bad "the script did not reach the deploy step with nothing supplied (exit $rc); it stopped at: $(tail -3 "$FT/flow.txt" | tr '\n' ' ')"
   elif ! printf '%s' "$GOT" | grep -q 'OUT=/tmp/deploy-v.* PROJECT=prism B=v'; then
@@ -203,7 +209,41 @@ if [ "${1:-}" = "--self-test" ]; then
     st_case "the whole script runs with nothing supplied and reaches the deploy step: $GOT"
   fi
   rm -rf "$FT"
-  [ "$ST" = "0" ] && { echo "selftest passed: 10 cases"; exit 0; }
+  # ---- the version gate, both directions, through the whole script ------------------------------------
+  # The gate that stops a site advertising a version with nothing installable behind it is only worth having
+  # if a disagreement actually stops the deploy. These two cases run the script itself with a stubbed gh, so
+  # the only thing that differs between them is the release list: one has prism-android-v<version> with an
+  # APK, the other does not. The stub is the release API and nothing else.
+  PVN=$(jq -r .version prism/desk-src/package.json)
+  GS=$(mktemp -d)
+  cat > "$GS/gh" <<'GHEOF'
+#!/usr/bin/env bash
+cat "$GH_LIST"
+GHEOF
+  chmod +x "$GS/gh"
+  printf '[{"tag_name":"prism-android-v%s","draft":false,"assets":[{"name":"PRISM-Android-%s-release.apk"}]}]' "$PVN" "$PVN" > "$GS/with.json"
+  printf '[{"tag_name":"prism-android-v0.0.1","draft":false,"assets":[{"name":"PRISM-Android-0.0.1-release.apk"}]}]' > "$GS/without.json"
+  rc=0; PATH="$GS:$PATH" GH_LIST="$GS/without.json" bash "$0" > "$GS/no.txt" 2>&1 || rc=$?
+  if [ "$rc" = "1" ] && grep -q 'would advertise PRISM .* with no published Android release carrying an APK' "$GS/no.txt"; then
+    st_case "a version with no Android release stops the deploy, naming the version (exit 1, nothing uploaded)"
+  else
+    st_bad "a version with no Android release must stop the deploy (wanted exit 1 and the refusal, got exit $rc: $(tail -2 "$GS/no.txt" | tr '\n' ' '))"
+  fi
+  if grep -q 'Uploading Functions bundle\|Deployment complete!' "$GS/no.txt"; then
+    st_bad "the refused run reached an upload anyway"
+  else
+    st_case "the refused run never reaches an upload"
+  fi
+  rc=0; PATH="$GS:$PATH" GH_LIST="$GS/with.json" bash "$0" > "$GS/yes.txt" 2>&1 || rc=$?
+  if grep -q 'would advertise PRISM .* with no published Android release' "$GS/yes.txt"; then
+    st_bad "with the Android release published the gate still refused: $(tail -2 "$GS/yes.txt" | tr '\n' ' ')"
+  elif grep -q '== 2b/6' "$GS/yes.txt"; then
+    st_case "with the Android release published the gate passes and the script carries on past it (exit $rc)"
+  else
+    st_bad "the gate did not run at all in the passing case (exit $rc: $(tail -2 "$GS/yes.txt" | tr '\n' ' '))"
+  fi
+  rm -rf "$GS"
+  [ "$ST" = "0" ] && { echo "selftest passed: 13 cases"; exit 0; }
   echo "SELF-TEST FAIL: $ST case(s)"; exit 1
 fi
 
@@ -259,6 +299,24 @@ if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z 
 fi
 jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
+# ---- the advertised version must have something a person can install -------------------------------
+# A site deploy is the moment a version becomes a claim: /version.json names it and every download button on
+# the page is about it. A payload at that version says the bytes were packed; it does not say anyone can
+# download them. The check requires a published Android release carrying an APK (main's ruling, 13 December;
+# see the comment in tools/release/version-has-release.sh). It runs here - after the build id is proved and
+# the version is in the bytes, before anything is uploaded - so a version with nothing installable behind it
+# stops the deploy instead of becoming the label a visitor reads.
+# Exit 3 is could-not-look and stops too: a label nobody could check is not a measured deploy.
+echo "== 2b/6 the version this deploy advertises has a published release behind it"
+set +e
+VHR_OUT=$(bash tools/release/version-has-release.sh --version "$PV" --product prism --repo "${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}" 2>&1); VHR_RC=$?
+set -e
+printf '%s\n' "$VHR_OUT"
+case "$VHR_RC" in
+  0) ;;
+  3) echo "FAIL: whether PRISM $PV has anything installable behind it could not be read, so this deploy was not judged and nothing was uploaded." >&2; exit 1 ;;
+  *) echo "FAIL: this deploy would advertise PRISM $PV with no published Android release carrying an APK behind it, so the site would claim a build nobody can install. Publish it, or move the label back. Nothing was uploaded." >&2; exit 1 ;;
+esac
 # VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
 # shipping new bytes under an old cache name leaves phones on the old ones. That is the right rule for every
 # real build and the wrong one for a deploy that adds a field to /version.json and changes nothing else:
