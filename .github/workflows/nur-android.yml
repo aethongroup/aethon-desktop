@@ -154,9 +154,21 @@ jobs:
             *) echo "FAIL: $S/build.json names no immutable deployment address (deployment_url='${PACK}'), so a build from here could only package a moving alias"; exit 1 ;;
           esac
           echo "entry point $S is $(printf '%s' "$LIVE" | jq -r '.stamp') at $PACK; packaging $PACK"
+          # The build id, not only the stamp. 1.0.8 published a build-stamp.json whose build field read
+          # "null": the step that writes it reads .build.build out of the pinned manifest, and a manifest
+          # written by nur-manifest-from-deploy.sh carries the stamp, count, bytes and digest but no build
+          # id. The deployment's own build.json does carry it, so the id is taken from the same document
+          # this step already pins to, and a deployment naming no build id refuses the run rather than
+          # publishing a stamp that can be matched on one field only.
+          BUILD_ID=$(printf '%s' "$LIVE" | jq -r '.build // empty')
+          case "$BUILD_ID" in
+            ''|null) echo "FAIL: $S/build.json names no build id (build='${BUILD_ID:-nothing}'), so the package could not say which build it holds"; exit 1 ;;
+          esac
+          echo "the deployment's build id is $BUILD_ID"
           {
             echo "PACK_SITE=$PACK"
             echo "ENTRY_SITE=$S"
+            echo "BUILD_ID=$BUILD_ID"
           } >> "$GITHUB_ENV"
           if ! curl -fsSL "$PACK/nur-files.json" -o /tmp/site-manifest.json; then
             echo "FAIL: $PACK publishes no nur-files.json, so this deployment cannot say which files it holds"
@@ -307,8 +319,16 @@ jobs:
           # was on the day of the build, and a stale one streams the voice the device already has.
           BUNDLED_RECITER=$(cat "$GITHUB_WORKSPACE/bundled-audio.txt.reciter" 2>/dev/null || true)
           test -n "$BUNDLED_RECITER" || { echo "FAIL: the build did not record which reciter it bundled, so the app could not tell the bundled voice from a streamed one"; exit 1; }
+          # The build id comes from the deployment this run pinned to, captured in the pin step. A
+          # manifest that carries one of its own has to agree with it: two documents in one package that
+          # name different builds is the same defect as naming none.
+          test -n "${BUILD_ID:-}" || { echo "FAIL: this run captured no build id from the pinned deployment, so the stamp would name the cut and not the build"; exit 1; }
+          MBUILD=$(jq -r '.build.build // empty' "$M")
+          if [ -n "$MBUILD" ]; then
+            test "$MBUILD" = "$BUILD_ID" || { echo "FAIL: the pinned manifest names build $MBUILD and the deployment's build.json names $BUILD_ID"; exit 1; }
+          fi
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
+          {"stamp":"$STAMP","build":"$BUILD_ID","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M"),"deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
