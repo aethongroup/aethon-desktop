@@ -138,7 +138,7 @@ def parse_time(s):
     return t
 
 
-def verdict(workflow, cron, runs, now, owner=''):
+def verdict(workflow, cron, runs, now, owner='', created=None):
     """(code, message). The only place the rule lives, so the self-test drives the same path the run does.
 
     `runs` is the list of run objects gh returns, newest first: createdAt, conclusion, status, url.
@@ -187,6 +187,15 @@ def verdict(workflow, cron, runs, now, owner=''):
         # is not there, and that is a finding about the workflow rather than a measurement nobody could take.
         # Zero SCHEDULED runs is a third fact, and the one that was invisible until 2026-12-13: the workflow
         # exists, runs, and its cron has never fired once.
+        # Too young to judge is its own state, not a pass and not a silence: a workflow registered ten minutes ago
+        # has not failed to fire, it has not had the chance. Printing it with the time left keeps the list readable
+        # without teaching anyone that a missing line means fine - "we are waiting" is a different sentence from
+        # "it is fine", and a finding that vanishes when it is inconvenient is how an alarm stops being read.
+        if created is not None and (now - created).total_seconds() / 3600.0 < allowed:
+            age_created = (now - created).total_seconds() / 3600.0
+            return 0, (f"PENDING: {workflow}{who} was registered {age_created:.1f}h ago and its cron allows "
+                       f"{allowed:g}h before a missing run means anything, so it has {allowed - age_created:.1f}h "
+                       f"left before it can be judged - not a pass, and not a finding yet")
         if all_runs:
             return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and GitHub returns no "
                        f"scheduled run of it at all - its {len(all_runs)} run(s) are pushes or dispatches, which "
@@ -249,6 +258,21 @@ def gh_runs(workflow, limit=12):
     return out, ''
 
 
+def registered_at(workflow):
+    """When GitHub first saw this workflow, or None. The age decides whether a missing run is a finding yet."""
+    try:
+        p = subprocess.run(['gh', 'api', f"repos/{REPO}/actions/workflows/{workflow}"],
+                           cwd=ROOT, capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    if p.returncode != 0:
+        return None
+    try:
+        return parse_time(json.loads(p.stdout or '{}').get('created_at'))
+    except (ValueError, AttributeError):
+        return None
+
+
 def load_declaration():
     try:
         with open(DECLARATION, encoding='utf8') as fh:
@@ -277,6 +301,10 @@ def self_test():
         ('every run cancelled means no verdict was read', '0 */2 * * *', [run(1, 'cancelled'), run(2, 'cancelled')], 3, 'COULD-NOT-RUN'),
         ('a red run older than a green one', '0 */2 * * *', [run(1), run(1, 'failure')], 0, 'PASS'),
         ('a scheduled workflow that has never run at all', '17 4 * * *', [], 1, 'no run of it at all'),
+        # Too young to judge: registered an hour ago, hourly cron, no run yet - a countdown, not a finding and not a
+        # pass. The second case is the same workflow two days later, which is a finding.
+        ('a workflow registered an hour ago with no run yet', '23 * * * *', [], 0, 'PENDING', 1),
+        ('the same workflow two days after it was registered', '23 * * * *', [], 1, 'no run of it at all', 48),
         # The case that was missing, and the one that would have caught hygiene-full on 2026-12-13: the workflow
         # runs, and every run of it is a dispatch. Freshness is about the cron, not the file.
         ('a scheduled workflow whose only runs are dispatches', '23 * * * *',
@@ -291,8 +319,11 @@ def self_test():
         ('a finding names the lane that owns the workflow', '17 4 * * *', [run(96)], 1, '(owner: the datum lane)'),
     ]
     bad = 0
-    for label, cron, runs, want, must in cases:
-        code, msg = verdict('x.yml', cron, runs, now, 'the datum lane' if 'owns' in label else '')
+    for case in cases:
+        label, cron, runs, want, must = case[:5]
+        registered = case[5] if len(case) > 5 else None
+        created = None if registered is None else now - dt.timedelta(hours=registered)
+        code, msg = verdict('x.yml', cron, runs, now, 'the datum lane' if 'owns' in label else '', created)
         if code != want:
             print(f"FAIL: {label} returned {code}, expected {want} ({msg})")
             bad = 1
@@ -388,7 +419,7 @@ def main(argv):
             continue
         entry = watched.get(name) or {}
         owner = entry.get('owner', '') if isinstance(entry, dict) else ''
-        code, msg = verdict(name, cron, runs, now, owner)
+        code, msg = verdict(name, cron, runs, now, owner, registered_at(name))
         print(msg)
         if code == 1:
             bad = 1; findings += 1
