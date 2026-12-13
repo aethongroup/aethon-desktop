@@ -1,1 +1,0 @@
-const TL=localStorage.getItem('sx-tl')||'';

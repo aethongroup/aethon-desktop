@@ -1,1 +1,0 @@
-const cur=TL||LANG;

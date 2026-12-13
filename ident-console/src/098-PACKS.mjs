@@ -1,1 +1,0 @@
-const PACKS=['de','fa','ug'];

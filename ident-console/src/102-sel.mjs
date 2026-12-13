@@ -1,1 +1,0 @@
-const sel=el('select',{class:'g',translate:'no','aria-label':'Language',style:'margin-inline-start:8px;max-width:9rem',onchange:e=>pick(e.target.value)});
