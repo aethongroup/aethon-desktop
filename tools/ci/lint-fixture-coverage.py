@@ -43,8 +43,14 @@ REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,
 # names a verdict in a returned or assigned field is a refusal site too.
 VERDICT_LINE = re.compile(r'(?:line|why|message|detail|reason)\s*:\s*[`\'"][^`\'"\n]{0,160}?'
                           r'(?:FAIL|COULD-NOT-RUN|COULD NOT MEASURE|CANNOT MEASURE|COULD NOT LOOK|COULD-NOT-MEASURE)')
+# `st_case` and `st_bad` are how deploy-prism.sh and the other deploy scripts record their cases: every case
+# is a call to one of the two, and neither word was in this pattern. On 2026-12-13 deploy-prism's own suite
+# printed "selftest passed: 10 cases" while the record said 4 - the counter was reading the file correctly and
+# counting the wrong words. A file's own case count disagreeing with the number this gate records is the same
+# defect as a refusal nobody has watched fire, one layer down: the thing measuring was wrong, not the thing
+# measured. The spellings below are the ones the tree actually uses, taken from the files, not invented here.
 ASSERT = re.compile(r'(?:PASS self-test|selftest|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
-                    r'self_test|assert |problems\.append|failures\.push)', re.I)
+                    r'self_test|assert |problems\.append|failures\.push|st_case|st_bad|ap_case|st_ok)', re.I)
 # A suite that exists but prints nothing the record recognises is not a suite with no cases: it is one whose
 # count could not be read. That is the same blindness-as-absence defect the gates spent a night clearing,
 # sitting inside the thing that counts the fixtures.
@@ -558,6 +564,14 @@ def self_test():
     # same commit and this gate counted the case as absent.
     if not ASSERT.search('failures.push("a rule with no fixture");'):
         problems.append('the assertion pattern does not count a failures.push case')
+    # And the two words the deploy scripts use for the same thing. Both directions: a case recorded by calling
+    # st_case counts, and a line that mentions neither does not.
+    for spelling in ('st_case "a wrangler that exits non-zero refuses"', 'st_bad "no address wanted exit 1"',
+                     'ap_case "an API that cannot be reached"', 'st_ok "a case that passed"'):
+        if not ASSERT.search(spelling):
+            problems.append('the assertion pattern does not count a case recorded with %r' % spelling.split()[0])
+    if ASSERT.search('echo "this line records no case at all"'):
+        problems.append('the assertion pattern counts a line that records no case')
     # The attribution, both directions: a workflow that names the script and asserts something is a case for it,
     # and the same workflow with its assertion removed is not. The second half is the one that matters - a
     # measurement that only ever credits is a measurement that cannot be watched failing.
