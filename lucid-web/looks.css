@@ -506,6 +506,12 @@ html[dir="rtl"][data-look="oneshift"] .welcome .suggest .sug .s-ico{margin:0 0 0
 /* A chip is its label; the second line the row version carried is not part of this shape. */
 html[data-look="oneshift"] .welcome .suggest .sug > span{display:none !important}
 
+/* The two pills under the grid - "Lucid" and "Online" - are the welcome pane's status line, and in this look they
+   sit in dead space under the chips saying what the header already says in the same words. Nothing is lost by
+   hiding them here: the header carries the product name and the connection state on every screen. They stay in
+   the markup for the other looks, which use them in a tighter column. */
+html[data-look="oneshift"] #heroState{display:none !important}
+
 /* Glass: translucent panes over the theme's own field. */
 html[data-look="oneshift"] .topbar{background:color-mix(in srgb,var(--bg) 46%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);border-bottom:1px solid var(--line)}
 html[data-look="oneshift"] .composer{background:color-mix(in srgb,var(--panel) 62%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.15);backdrop-filter:blur(22px) saturate(1.15);border:1px solid var(--line2);border-radius:999px}
