@@ -1396,3 +1396,16 @@ than a single read (deploy-readback.sh). The trap for the next person simplifyin
 read-back back at the alias brings these 404s back, because the alias is the surface that has the window.
 The same one-second read against a deployment's own address is also not proof on the first attempt - what
 makes it proof is that it retries until the deadline and says it could not see when it runs out.
+
+## Three guards, three bad publishes, none of them noticed by a person
+
+Measured 2026-12-13, in one hour, on three different paths. The look digest guard refused a deploy whose
+served tree differed from the site's own digests. The downloads row check refused a generation that would
+have taken `prism/android` back from `prism-android-v1.0.124` to `v1.0.122` on a live page, because the
+generation had been dispatched at 07:25:31 and the generation that deployed landed at 07:26:03. The console
+gate refused to blame the app for a browser that never started.
+
+Every one of them stopped something a person would have had to notice and undo, and two of them stopped a
+mistake made by the agent that had just built them. That is the argument for a red run worth reading rather
+than worth retrying, and it is also why a guard must never borrow another check's words: the value is the
+specific thing it refused, named, at the moment it refused it.
