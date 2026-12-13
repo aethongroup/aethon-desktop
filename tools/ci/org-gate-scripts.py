@@ -182,6 +182,27 @@ WRITE_CALL = re.compile(r'gh release (create|upload|edit|delete)|gh api[^\n]*rel
 DEFAULT_TOKEN = re.compile(r'\$\{\{\s*(github\.token|secrets\.GITHUB_TOKEN)\s*\}\}')
 
 
+def _release_guard_marker():
+    """The exemption marker, from the lint that owns it rather than a second copy of the string.
+
+    Two implementations of one rule that disagree is worse than one, because each can be cited to prove the other
+    wrong. Measured 2026-12-13: this scan reported almahdy-android.yml's publish job as a release write while
+    tools/ci/lint-release-guard.py reported nothing for the same file - the job carries `# release-guard-ok:` on the
+    token line with its reason, and only the local lint knew about the marker. One of the two readers was wrong about
+    the same file, and it was this one.
+    """
+    import importlib.util
+    import pathlib
+    p = pathlib.Path(__file__).with_name('lint-release-guard.py')
+    spec = importlib.util.spec_from_file_location('lint_release_guard', p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.EXEMPT
+
+
+EXEMPT = _release_guard_marker()
+
+
 def token_writes(path, text):
     """Release-writing jobs in a workflow that use the default token."""
     found = []
@@ -197,13 +218,20 @@ def token_writes(path, text):
         job = body[pos:end]
         if not WRITE_CALL.search(job):
             continue
-        for n, line in enumerate(job.split('\n'), 1):
+        job_lines = job.split('\n')
+        for n, line in enumerate(job_lines, 1):
             t = DEFAULT_TOKEN.search(line)
-            if t:
-                found.append({'repo': None, 'path': path, 'line': n,
-                              'rule': 'release-write-on-default-token',
-                              'text': 'job %s writes a release with %s' % (name, t.group(1))})
+            if not t:
+                continue
+            # The marker, checked the way lint-release-guard.py checks it: on the line, or within the three above it.
+            # A job that holds the default token without writing a release says so there, with its reason, and this
+            # scan has to read the same sentence the local lint reads or the two disagree about the same file.
+            if EXEMPT in '\n'.join(job_lines[max(0, n - 4):n]):
                 break
+            found.append({'repo': None, 'path': path, 'line': n,
+                          'rule': 'release-write-on-default-token',
+                          'text': 'job %s writes a release with %s' % (name, t.group(1))})
+            break
     return found
 
 def scan(api, only=None):
@@ -283,6 +311,12 @@ def self_test():
         print('  planted token  the good shape was flagged'); ok = False
     if token_writes('tools/release/x.sh', wf_bad):
         print('  planted token  a shell script was read as a workflow'); ok = False
+    # The marker, which the local lint honours and this scan did not: the same job, excused in place with a reason.
+    # Without this case the two readers disagree and each can be cited to prove the other wrong.
+    wf_excused = ('jobs:\n  pub:\n    steps:\n      - run: gh release create "$T"\n        env:\n'
+                  '          GH_TOKEN: ${{ github.token }}   # release-guard-ok: dispatches a rebuild, writes no release\n')
+    if token_writes('.github/workflows/x.yml', wf_excused):
+        print('  planted token  the release-guard-ok marker was not honoured, so this scan and the local lint disagree'); ok = False
     # Through scan(), because the function being right is not the rule being live. A rule whose file never
     # reaches it reports zero forever, and zero is what a clean org looks like.
     fake = Fixture({CANON: {'tools/release/assert-pages-api.sh': canon_gate},
