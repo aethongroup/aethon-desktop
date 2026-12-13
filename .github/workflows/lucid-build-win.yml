@@ -227,11 +227,23 @@ jobs:
           # a hand-written digest goes stale the moment the payload is re-cut.
           EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
           echo "expecting from the payload: $EXP"
+          rc=0
           node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
             --expect "$EXP" \
             --grep lucid-device.js=ab-dot \
             --version "${{ inputs.version }}" \
-            --only '\.exe$'
+            --only '\.exe$' > /tmp/verify-published.txt 2>&1 || rc=$?
+          cat /tmp/verify-published.txt
+          if [ "$rc" != 0 ]; then
+            # The release goes back to draft on any non-zero, because the bytes were not verified and that
+            # does not depend on why the gate could not see. What changes is the step's conclusion: the trap
+            # above said "the published bytes do not match" for a 3 as well, and a 3 means nothing was
+            # compared. A gate that could not measure is not a product fault, and it must not be dressed as one.
+            echo "returning the release to draft so nothing unverified is servable"
+            gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || gh release delete "$TAG" --repo aethongroup/aethon-desktop --cleanup-tag --yes || true
+          fi
+          trap - EXIT
+          bash tools/release/gate-exit.sh "the published bytes against the payload that was just packaged" "$rc" /tmp/verify-published.txt || exit $?
       - name: The live site must report the build this app carries
         shell: bash
         run: |

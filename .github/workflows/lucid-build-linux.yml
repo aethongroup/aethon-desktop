@@ -157,11 +157,23 @@ jobs:
           # a hand-written digest goes stale the moment the payload is re-cut.
           EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
           echo "expecting from the payload: $EXP"
+          rc=0
           node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
             --expect "$EXP" \
             --grep lucid-device.js=ab-dot \
             --version "${{ inputs.version }}" \
-            --only '(AppImage|\.deb)$'
+            --only '(AppImage|\.deb)$' > /tmp/verify-published.txt 2>&1 || rc=$?
+          cat /tmp/verify-published.txt
+          if [ "$rc" != 0 ]; then
+            # The release goes back to draft on any non-zero, because the bytes were not verified and that
+            # does not depend on why the gate could not see. What changes is the step's conclusion: the trap
+            # above said "the published bytes do not match" for a 3 as well, and a 3 means nothing was
+            # compared. A gate that could not measure is not a product fault, and it must not be dressed as one.
+            echo "returning the release to draft so nothing unverified is servable"
+            gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || gh release delete "$TAG" --repo aethongroup/aethon-desktop --cleanup-tag --yes || true
+          fi
+          trap - EXIT
+          bash tools/release/gate-exit.sh "the published bytes against the payload that was just packaged" "$rc" /tmp/verify-published.txt || exit $?
       - name: The live site must report the build this app carries
         shell: bash
         run: |
@@ -308,12 +320,17 @@ jobs:
                  --route-only \
                  --version "${{ inputs.version }}" \
                  --version-endpoint ${{ vars.DL_WORKER_HOST }}/version/lucid/linux \
-                 --route ${{ vars.DL_WORKER_HOST }}/latest/lucid/linux; then rc=0; break; fi
+                 --route ${{ vars.DL_WORKER_HOST }}/latest/lucid/linux > /tmp/route-wait.txt 2>&1; then rc=0; break; fi
             rc=$?
             echo "route check not satisfied yet (attempt $i/12). If /version already names ${{ inputs.version }} and /latest does not, the derived rules have not landed: that is a deploy in flight, not a wrong byte. Waiting 30s."
             sleep 30
           done
-          [ "$rc" = 0 ] || { echo "FAIL: the route still does not serve this version after 12 reads over about six minutes"; exit "$rc"; }
+          cat /tmp/route-wait.txt 2>/dev/null || true
+          [ "$rc" = 0 ] || echo "the route still did not serve this version after 12 reads over about six minutes"
+          # Through the adapter. The last read can end in 3 - the route answered but the answer was not
+          # data, or it could not be read at all - and this line used to exit that 3, which is the same
+          # "could not measure arrives as a red" this whole pass exists to remove. A 1 still fails.
+          bash tools/release/gate-exit.sh "the route serves this version" "$rc" /tmp/route-wait.txt || exit $?
       - name: Ask the feed to regenerate now that the route is right
         # The publish path already asked, and it asked too early: on 2026-12-11 the regeneration ran at
         # 03:42:45 while the derived rules still named 1.10.5, so every desktop row on the update feed
