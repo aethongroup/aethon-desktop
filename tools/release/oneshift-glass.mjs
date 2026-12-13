@@ -9,6 +9,7 @@ const OUT = process.argv[2] || '/tmp/glass';
 const W = Number(process.argv[3] || 390);
 const THEME = process.argv[4] || 'dark';
 const LANG = process.argv[5] || 'en';
+const LOOK = process.env.LOOK || 'oneshift';
 const H = W >= 900 ? 900 : 844;
 const PORT = process.env.CDP_PORT || 9228;
 const APP = process.env.APP_URL || 'http://127.0.0.1:8128/index.html';
@@ -27,7 +28,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceSc
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: THEME === 'light' ? 'light' : 'dark' }] });
 await send('Page.navigate', { url: `${APP}?lang=${LANG}` });
 for (let i = 0; i < 60; i++) { if (await ev("!!document.querySelector('.composer') && !!document.querySelector('.welcome')")) break; await sleep(200); }
-await ev(`(() => { const h = document.documentElement; h.dataset.look = 'oneshift'; h.dataset.theme = '${THEME}'; h.style.setProperty('--os-orb','206px'); return true; })()`);
+await ev(`(() => { const h = document.documentElement; h.dataset.look = '${LOOK}'; h.dataset.theme = '${THEME}'; h.style.setProperty('--os-orb','206px'); return true; })()`);
 /* The saved theme wins over the attribute on the next render, so the stored choice is cleared first: without this
    a light frame came out dark at 1280 and only the computed fill said so. */
 await ev("(() => { try { localStorage.removeItem('lucid.v1'); } catch (e) {} return true; })()");
