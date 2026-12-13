@@ -6,7 +6,6 @@
  *
  * Usage: node drive-reload.mjs <out.png>
  */
-import WebSocket from 'ws';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,12 +30,16 @@ const page = await (async () => {
   throw new Error('no devtools target');
 })();
 
-const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false, maxPayload: 64 * 1024 * 1024 });
-await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej); });
+/* Node 22 has a WebSocket client built in, so this proof needs no package installed to be reproducible. */
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => {
+  ws.addEventListener('open', res, { once: true });
+  ws.addEventListener('error', rej, { once: true });
+});
 let id = 0;
 const waiting = new Map();
-ws.on('message', (raw) => {
-  const m = JSON.parse(raw.toString());
+ws.addEventListener('message', (ev) => {
+  const m = JSON.parse(typeof ev.data === 'string' ? ev.data : String(ev.data));
   if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
 });
 const send = (method, params = {}) => {

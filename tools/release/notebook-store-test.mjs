@@ -8,7 +8,7 @@
  *
  * Run: node tools/release/notebook-store-test.mjs
  */
-import { KEY, BUDGET, parse, serialize, toDoc } from '../../lucid-web/notebook/store.mjs';
+import { KEY, BUDGET, HARD_CAP, RESERVE, QUOTA_CHARS, parse, serialize, toDoc, budgetFor, save } from '../../lucid-web/notebook/store.mjs';
 import { addDocument, emptyCorpus } from '../../lucid-web/notebook/corpus.mjs';
 
 let ok = 0;
@@ -64,7 +64,34 @@ const restoredIds = restored.passages.map((p) => p.id).join(',');
 check(freshIds === restoredIds, 'a restored document has the same passage ids it had when it was added',
   'fresh=' + freshIds.slice(0, 60) + ' restored=' + restoredIds.slice(0, 60));
 
-/* 7. The key and the budget are stated in one place, so the panel and this test cannot disagree. */
+/* 7. The share the notebook may take is what is left in the origin, not a number that assumes it is alone. */
+check(budgetFor(0) === HARD_CAP, 'with nothing else stored the notebook gets its hard cap', String(budgetFor(0)));
+check(budgetFor(0) < QUOTA_CHARS / 2, 'the hard cap is under half the origin, so the app keeps room to write', String(budgetFor(0)));
+check(budgetFor(QUOTA_CHARS - RESERVE - 400000) === 400000, 'other keys take the notebook\'s share down by what they hold', String(budgetFor(QUOTA_CHARS - RESERVE - 400000)));
+check(budgetFor(QUOTA_CHARS) === 0, 'an origin already full leaves the notebook nothing rather than a negative budget', String(budgetFor(QUOTA_CHARS)));
+check(budgetFor(0, 1000, 200) === 800, 'the arithmetic is quota minus other minus reserve, stated out loud', String(budgetFor(0, 1000, 200)));
+
+/* 8. A writer that refuses (QuotaExceededError) must not end in a store that deleted the person's files. */
+const many2 = [big(1, 3000), big(2, 3000), big(3, 3000)];
+let writes = [];
+/* One refusal, then it accepts. The first attempt at a budget of 10000 holds all three files and is
+ * refused; halving to 5000 holds one, which lands. (Two refusals would halve again to 2500, where nothing
+ * fits and the store is correctly left alone - that is the next case, not this one.) */
+const stubborn = (json) => { writes.push(json.length); if (writes.length < 2) throw new Error('QuotaExceededError'); };
+const retried = save(many2, stubborn, { otherChars: 0, quotaChars: 10000, reserve: 0, cap: 10000 });
+check(retried.written && retried.attempts === 2, 'a writer that refuses once still lands, on a smaller budget', `attempts=${retried.attempts}`);
+check(retried.kept.length >= 1 && retried.dropped.length >= 1, 'and it keeps what fits, naming the rest', JSON.stringify(retried));
+const dead = (json) => { throw new Error('QuotaExceededError'); };
+const failed = save(many2, dead, { otherChars: 0, quotaChars: 10000, reserve: 0, cap: 10000 });
+check(failed.written === false, 'a writer that always refuses is reported as not written');
+check(failed.dropped.length === 3, 'and every file is named as not kept, rather than the store being emptied', JSON.stringify(failed.dropped));
+const zero = save(many2, dead, { otherChars: QUOTA_CHARS });
+check(zero.written === false && zero.budget === 0, 'a full origin writes nothing at all, so what was there survives', JSON.stringify({ written: zero.written, budget: zero.budget }));
+let emptyWrites = 0;
+const emptyOverFull = save(many2, () => { emptyWrites++; }, { otherChars: QUOTA_CHARS });
+check(emptyOverFull.written === false && emptyWrites === 0, 'and it does not write an empty store over the full one', `writes=${emptyWrites}`);
+
+/* 9. The key and the budget are stated in one place, so the panel and this test cannot disagree. */
 check(KEY === 'lucid.notebook.v1', 'the store key is the app-local key the panel reads', KEY);
 check(BUDGET > 0 && BUDGET <= 2500000, 'the budget is inside what a browser will actually give one origin', String(BUDGET));
 

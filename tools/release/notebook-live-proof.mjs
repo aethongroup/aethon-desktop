@@ -6,7 +6,6 @@
  *
  * Usage: node drive.mjs <question> <out.png> [--expect-answer|--expect-refusal]
  */
-import WebSocket from 'ws';
 import { writeFileSync, readFileSync } from 'node:fs';
 
 const PORT = process.env.CDP_PORT || 9222;
@@ -32,13 +31,17 @@ async function target() {
 }
 
 const page = await target();
-const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false, maxPayload: 64 * 1024 * 1024 });
-await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej); });
+/* Node 22 has a WebSocket client built in, so this proof needs no package installed to be reproducible. */
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => {
+  ws.addEventListener('open', res, { once: true });
+  ws.addEventListener('error', rej, { once: true });
+});
 
 let id = 0;
 const waiting = new Map();
-ws.on('message', (raw) => {
-  const m = JSON.parse(raw.toString());
+ws.addEventListener('message', (ev) => {
+  const m = JSON.parse(typeof ev.data === 'string' ? ev.data : String(ev.data));
   if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
 });
 function send(method, params = {}) {

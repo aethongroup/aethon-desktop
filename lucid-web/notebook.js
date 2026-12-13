@@ -13,7 +13,7 @@
 import { emptyCorpus, addDocument, pageOf } from './notebook/corpus.mjs';
 import { ask, study } from './notebook/answer.mjs';
 import { pdfToText } from './notebook/pdf.mjs';
-import { KEY as STORE_KEY, parse as parseStore, serialize as serializeStore, toDoc } from './notebook/store.mjs';
+import { KEY as STORE_KEY, parse as parseStore, save as saveStore, toDoc } from './notebook/store.mjs';
 
 const T = {
   en: {
@@ -123,11 +123,24 @@ export function mountNotebook(opts) {
   }
 
   function persist() {
-    const r = serializeStore(sources);
+    /* What the other keys in this origin already hold, so the notebook's share is what is actually left
+     * rather than a number that assumes the origin is ours. The app keeps its settings in lucid.v1 and
+     * three small keys beside it; a notebook that fills the origin would break the app's next write. */
+    let otherChars = 0;
     try {
-      localStorage.setItem(STORE_KEY, r.json);
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k === STORE_KEY) continue;
+        otherChars += String(k).length + String(localStorage.getItem(k) || '').length;
+      }
     } catch (e) {
-      status(tr('storeFull'));
+      otherChars = 0;
+    }
+    const r = saveStore(sources, (json) => localStorage.setItem(STORE_KEY, json), { otherChars });
+    if (!r.written) {
+      /* Nothing was written, so what was there is intact: say the notebook is full and which files are not
+       * kept, rather than pretending they are. */
+      status(tr('storeFull') + (r.dropped.length ? ' ' + tr('storeDropped') + ' ' + r.dropped.join(', ') : ''));
       return r;
     }
     if (r.dropped.length) status(tr('storeDropped') + ' ' + r.dropped.join(', '));
