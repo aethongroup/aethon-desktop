@@ -80,7 +80,10 @@ jobs:
     uses: ./.github/workflows/hygiene-checks.yml
 
   sweep:
-    name: Every sweep gate, in a run no push can cancel
+    # Named for what it publishes as well as what it checks: this call carries the sweep's own red receipt, which is
+    # why it holds issues: write. A job that writes has to say so in its name, and the finding that said this one did
+    # not was right - the grant is the correct width, the name was the wrong word.
+    name: Publish the sweep's receipts, in a run no push can cancel
     # The group the sweep used to carry inside its own file. A called workflow cannot hold a workflow-level
     # concurrency - the first version of this file had the call and the run failed at startup, before any job
     # started, which is the one failure that looks like nothing happened. This is where the guarantee belongs

@@ -105,6 +105,11 @@ jobs:
             # red is worse than none: the red reaches nobody and the receipt job adds a second failure that
             # says nothing about the tree. Same tag and same issue as the two hygiene workflows above.
             "Hygiene checks")   TAG=hygiene; WF_FILE=hygiene-checks.yml ;;
+            # The hourly full run, which calls both of the above and reports their reds itself. Without this line the
+            # one workflow this lane built to make a red reach a person could not report its own failure: it exited 1
+            # with "no tag for", which is the mechanism running and nothing coming out the other end - the same
+            # defect as a cron that fires and writes nothing. Same tag, same issue, same streak.
+            "Hygiene full run") TAG=hygiene; WF_FILE=hygiene-full.yml ;;
             *) echo "FAIL: this reporter was told about '${WORKFLOW_NAME}', which it has no tag for, so its red would be filed under another gate"; exit 1 ;;
           esac
 
