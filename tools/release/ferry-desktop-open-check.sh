@@ -140,11 +140,20 @@ if [ "$INSTALLED" = yes ]; then
   # Without it, stopping the app meant pkill -f "ferry", which matched the check's own command line - the
   # shell running this script has "ferry" in it - and the script killed itself. On 2026-12-13 the linux leg
   # printed "Terminated" a hundred seconds into the deb check and the verdict never came out.
-  # dbus-run-session: an Electron main process under a bare xvfb-run has no session bus, and FERRY's main
+  # A display this script owns, so the app and xdotool look at the same one. xvfb-run -a gives its child a
+  # display and leaves the caller without one, so the window search below could never see anything: on
+  # 2026-12-13 the deb reported "engine: yes, api: yes, window: no" - the app was up and answering, and the
+  # instrument was looking at no screen at all.
+  DISPNUM=${DISPNUM:-99}
+  Xvfb ":$DISPNUM" -screen 0 1280x800x24 > "$EV/xvfb.log" 2>&1 &
+  XVFBJOB=$!
+  export DISPLAY=":$DISPNUM"
+  for i in $(seq 1 20); do [ -e "/tmp/.X11-unix/X$DISPNUM" ] && break; sleep 0.5; done
+  # dbus-run-session: an Electron main process under a bare display has no session bus, and FERRY's main
   # process sits on "Failed to connect to the bus" until the poll gives up - it installed, it ran, and it
   # never reached the line that starts its engine. Measured 2026-12-13 on the linux leg, whose app.log held
   # 2344 bytes of nothing but bus errors and no "on 0.0.0.0:<port>" line at all.
-  ( setsid dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
+  ( setsid dbus-run-session -- "${APP_CMD[@]}" --no-sandbox --disable-gpu --disable-dev-shm-usage \
       > "$EV/app.log" 2>&1; echo $? > "$EV/app.rc" ) &
   APPJOB=$!
   # The engine says which port it took, and the app quits itself a few seconds after it photographs the
@@ -155,7 +164,9 @@ if [ "$INSTALLED" = yes ]; then
       ENGINE=yes
       if curl -s --max-time 2 "http://127.0.0.1:$PORT/api/info" > "$EV/info.json" 2>/dev/null && [ -s "$EV/info.json" ]; then INFO=yes; fi
     fi
-    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name 'FERRY by DATUM' 2>/dev/null | head -1)" ]; then WINDOW=yes; fi
+    # The title the app actually sets is the product name - main.js: title: PRODUCT - not "FERRY by DATUM",
+    # which is what this searched for and could never have matched.
+    if command -v xdotool >/dev/null 2>&1 && [ -n "$(xdotool search --name '^FERRY$' 2>/dev/null | head -1)" ]; then WINDOW=yes; fi
     if [ -s "$SHOT" ]; then FRAME=yes; fi
     if [ "$FRAME" = yes ] && [ "$INFO" = yes ] && [ "$WINDOW" = yes ]; then break; fi
     kill -0 "$APPJOB" 2>/dev/null || break
@@ -181,6 +192,7 @@ if [ "$INSTALLED" = yes ]; then
     head -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
     tail -3 "$EV/app.log" 2>/dev/null | sed 's/^/  app: /'
   fi
+  kill -TERM "$XVFBJOB" 2>/dev/null || true
   echo "app exit: $(cat "$EV/app.rc" 2>/dev/null || echo unknown)"
   [ -s "$SHOT" ] && FRAME=yes
   echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME"
