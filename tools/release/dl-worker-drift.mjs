@@ -20,7 +20,7 @@ import fs from 'node:fs';
 /* One decision, read in both places. This check used to keep its own copy of the retired families, which
    is how declaring FERRY unrouted in the generator left this check red: the same fact written twice, and
    one of the copies stale. The lists live in datum-dl-worker/tag-families.mjs and are imported here. */
-const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } =
+const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES, FOREIGN_REPO_PRODUCTS } =
   await import(new URL('./datum-dl-worker/tag-families.mjs', import.meta.url).href);
 
 const ACCOUNT = process.env.CF_ACCOUNT || '958e5017e0e74e6858938ea978382ae9';
@@ -30,6 +30,48 @@ const REPO = process.env.DL_REPO || 'aethongroup/aethon-desktop';
 const WORKER_FILE = new URL('./datum-dl-worker/worker.js', import.meta.url);
 const SCRIPTS = (process.env.DL_SCRIPTS || 'aethon-dl,datum-dl').split(',').map((s) => s.trim()).filter(Boolean);
 const LIVE_ONLY = process.argv.includes('--live-only');
+
+/* --self-test runs the declared-foreign-repo comparison against planted tables and exits. It is here,
+ * before the token check, because a self-test that needs a Cloudflare token to run is one nobody runs. */
+if (process.argv.includes('--self-test')) {
+  const table = (lines) => ['var PRODUCTS = {', ...lines, '};'].join('\n');
+  const declared = [{ product: 'redline', repo: 'aethongroup/redline-downloads', why: 'test' }];
+  const cases = [
+    ['the one declared product alone passes', declared,
+      table(['  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },']), 0],
+    ['a second product releasing elsewhere fails', declared, table([
+      '  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], android: ["v"] },',
+      '  forge: { repo: "aethongroup/forge-downloads", desk: ["forge-desktop-v"], android: ["forge-android-v"] },']), 1],
+    ['a declared product that moved back fails', declared,
+      table(['  forge: { desk: ["forge-desktop-v"], android: ["forge-android-v"] },']), 1],
+    ['a declared repo that disagrees with the table fails', declared,
+      table(['  redline: { repo: "aethongroup/somewhere-else", desk: ["v"], android: ["v"] },']), 1],
+    ['no declarations and no foreign products passes', [],
+      table(['  nur: { desk: ["nur-desktop-v"], android: ["nur-android-v"] },']), 0],
+    ['an empty declaration list against a foreign product fails', [],
+      table(['  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], android: ["v"] },']), 1],
+  ];
+  let bad = 0;
+  for (const [name, decl, src, want] of cases) {
+    const got = foreignProblems(src, decl).length ? 1 : 0;
+    if (got !== want) { bad++; console.log(`FAIL self-test: ${name} - wanted ${want ? 'a failure' : 'no failure'} and got ${got ? 'a failure' : 'no failure'}`); }
+    else console.log(`ok   self-test: ${name}`);
+  }
+  // The neutered copy: the same second-product table with the declaration check removed must pass, which
+  // proves the case above failed because of the check and not because the table was unreadable.
+  const planted = table([
+    '  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], android: ["v"] },',
+    '  forge: { repo: "aethongroup/forge-downloads", desk: ["forge-desktop-v"], android: ["forge-android-v"] },']);
+  const neutered = foreignProblems(planted, [
+    { product: 'redline', repo: 'aethongroup/redline-downloads', why: 'test' },
+    { product: 'forge', repo: 'aethongroup/forge-downloads', why: 'test' },
+  ]);
+  if (neutered.length) { bad++; console.log('FAIL self-test: the planted second product still fails when it is declared, so the case above proves nothing'); }
+  else console.log('ok   self-test: the same table passes once the second product is declared (the check is the comparison, not the parse)');
+  if (bad) { console.log(`self-test FAILED: ${bad} case(s)`); process.exit(1); }
+  console.log(`self-test passed: ${cases.length + 1} cases`);
+  process.exit(0);
+}
 
 if (!TOKEN) {
   console.error('FAIL: CF_API_TOKEN is not set, so the deployed script cannot be read');
@@ -52,18 +94,58 @@ function tableLines(src) {
 function families(src) {
   const prefixes = new Set();
   const foreign = [];
+  const foreignRepos = {};
   for (const raw of src.split('\n')) {
     const line = raw.trim();
     const m = line.match(/^("[a-z0-9-]+"|[a-z][a-z0-9-]*): \{ (.*) \},?$/);
     if (!m) continue;
     const name = m[1].replace(/"/g, '');
-    if (/\brepo: "/.test(m[2])) { foreign.push(name); continue; }
+    const repo = m[2].match(/\brepo: "([^"]+)"/);
+    if (repo) { foreign.push(name); foreignRepos[name] = repo[1]; continue; }
     for (const p of m[2].matchAll(/"([^"]+)"/g)) {
       // A family prefix is a tag prefix: it ends with a dash or is a bare version marker.
       prefixes.add(p[1]);
     }
   }
-  return { prefixes: [...prefixes], foreign };
+  return { prefixes: [...prefixes], foreign, foreignRepos };
+}
+
+/* The products that release from another repository are a declared set, not a count in a log line.
+ *
+ * A product in the router's table with a repo: line publishes somewhere this check cannot read, so its
+ * releases are never in the list below and nothing here would notice it starting or stopping. The set
+ * lives in tag-families.mjs beside the other declared lists, one entry per product with the reason it is
+ * there, and this function is the whole comparison: a product the table says releases elsewhere and the
+ * list does not name, a declaration whose product no longer carries a repo: line, and a declared
+ * repository that disagrees with the table are each a failure with its own sentence.
+ *
+ * Pure, and takes the worker source rather than reading the file, so the self-test can plant a second
+ * foreign-repo product without a Worker or a token. */
+function foreignProblems(src, declared) {
+  const { foreign, foreignRepos } = families(src);
+  const byProduct = new Map(declared.map((e) => [e.product, e]));
+  const problems = [];
+  for (const name of foreign) {
+    const entry = byProduct.get(name);
+    if (!entry) {
+      problems.push(`${name} releases from ${foreignRepos[name]} and is not declared in FOREIGN_REPO_PRODUCTS: `
+        + 'its releases are not in this repository, so nothing here classified them, and a new one of these '
+        + 'is a product that answers 404 on artifacts that exist. Add it there with the reason it publishes elsewhere.');
+      continue;
+    }
+    if (entry.repo !== foreignRepos[name]) {
+      problems.push(`${name} is declared as releasing from ${entry.repo} and the router's table says ${foreignRepos[name]}: `
+        + 'one of the two is stale, and the family prefix points at whichever the table names.');
+    }
+  }
+  for (const entry of declared) {
+    if (!foreign.includes(entry.product)) {
+      problems.push(`${entry.product} is declared in FOREIGN_REPO_PRODUCTS as releasing from ${entry.repo}, and the router's `
+        + 'table no longer gives it a repo: line. Either it moved back into this repository, in which case remove the '
+        + 'declaration, or the line was lost and its releases are now expected here and are not.');
+    }
+  }
+  return problems;
 }
 
 async function liveScript(name) {
@@ -127,6 +209,17 @@ let failures = 0;
 
 console.log(`repo worker.js: ${repoTable.size} product lines, ${prefixes.length} family prefixes` +
   (foreign.length ? `, ${foreign.length} product(s) releasing from another repo (${foreign.join(', ')})` : ''));
+
+/* The declared set of products that release from another repository, compared to the router's own table.
+ * Read out of the same source as everything else here, so the two cannot disagree without a red. */
+for (const problem of foreignProblems(repo, FOREIGN_REPO_PRODUCTS)) {
+  failures++;
+  console.log(`FAIL [foreign-repo] ${problem}`);
+}
+if (!foreignProblems(repo, FOREIGN_REPO_PRODUCTS).length) {
+  console.log(`ok   [foreign-repo] the ${foreign.length} product(s) releasing from another repo are the ones declared, `
+    + 'with the reason each one is');
+}
 
 for (const name of SCRIPTS) {
   let live;
