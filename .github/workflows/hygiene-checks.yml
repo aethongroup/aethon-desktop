@@ -138,6 +138,25 @@ jobs:
           fi
           echo "the export checker sees the mark, and passes a clean file"
 
+      - name: The desktop-shell require check still catches a copy that drifted, and a tree with nothing to compare
+        # tools/release/desk-requires-resolve.mjs, from the site lane, committed at b0b75beda and wired here. On
+        # 2026-12-13 a commit added require('./updatelog.cjs') to prism/desk-src/main.js and created the shared
+        # module, and only two of the six shells ended up holding a copy: PRISM's release build failed at prepare,
+        # build and publish skipped, so 1.0.124 could not ship - and FORGE, sentrix and cortex had the same hole
+        # waiting for their next build. The commit that wires a require is the only place this is cheap to catch.
+        #
+        # It has no gate file of its own to run its cases, which is why they run here. The case that matters most is
+        # the one it got wrong twice: it built its canonical map from the real repository while grading a fixture,
+        # so every comparison passed for the wrong reason, and a directory inside the shared shell made a read throw
+        # and the catch swallowed the rest of the loop - the check compared nothing and reported clean. A check that
+        # compared nothing must not be able to exit green, whatever the reason, and that is now a finding in the
+        # script rather than a hope here.
+        run: node tools/release/desk-requires-resolve.mjs --self-test
+      - name: Every relative require in a desktop shell resolves, and every shared module is the canonical bytes
+        # Whole-tree, and it names the shells by the shape of the directory name, so the next product's shell is
+        # covered the day it lands rather than the day somebody remembers to add it to a list.
+        run: node tools/release/desk-requires-resolve.mjs
+
   touched:
     name: The files this push changed, and the two lints that read them
     concurrency:
