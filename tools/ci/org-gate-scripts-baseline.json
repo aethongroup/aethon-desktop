@@ -1,5 +1,4 @@
 {
- "note": "frozen findings from tools/ci/org-gate-scripts.py; a copy is a finding until the copy is deleted, so an entry here is a debt, not an amnesty. A release-write-on-default-token entry for aethon-desktop is the same job tools/ci/lint-release-guard.py counts on every push: converting a job lowers both counts, in the same commit. The entries outside aethon-desktop are the ones nothing else can see.",
  "findings": [
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/almahdy-android.yml|job publish writes a release with secrets.GITHUB_TOKEN",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/android-icons-1.yml|job test writes a release with secrets.GITHUB_TOKEN",
@@ -114,8 +113,6 @@
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/styled-release.yml|job publish writes a release with github.token",
   "aethongroup/aethon-desktop|release-write-on-default-token|.github/workflows/styled-release2.yml|job publish writes a release with github.token",
   "aethongroup/almahdy|release-write-on-default-token|.github/workflows/apk.yml|job apk writes a release with secrets.GITHUB_TOKEN",
-  "aethongroup/bench-alhayat|absent-tool-exit-1|tools/assert-list-join.sh|command -v google-chrome >/dev/null 2>&1 || { echo \"LIST ASSERT FAILED: no google-chrome\" >&2; exit 1; }",
-  "aethongroup/bench-alhayat|absent-tool-exit-1|tools/assert-share-link.sh|command -v google-chrome >/dev/null 2>&1 || { echo \"SHARE ASSERT FAILED: no google-chrome\" >&2; exit 1; }",
   "aethongroup/datumhq|cross-repo-copy|tools/release/assert-pages-api.sh|",
   "aethongroup/eon|cross-repo-copy|tools/check-a11y-names.mjs|",
   "aethongroup/eon|cross-repo-copy|tools/check-deploy.mjs|",
@@ -228,5 +225,6 @@
   "aethongroup/prism|release-write-on-default-token|.github/workflows/styled-prism-1023.yml|job publish writes a release with github.token",
   "aethongroup/prism|release-write-on-default-token|.github/workflows/styled-prism-1029.yml|job publish writes a release with github.token",
   "aethongroup/prism|release-write-on-default-token|.github/workflows/styled-prism-1034.yml|job publish writes a release with github.token"
- ]
+ ],
+ "note": "frozen findings from tools/ci/org-gate-scripts.py; a copy is a finding until the copy is deleted, so an entry here is a debt, not an amnesty. A release-write-on-default-token entry for aethon-desktop is the same job tools/ci/lint-release-guard.py counts on every push: converting a job lowers both counts, in the same commit. The entries outside aethon-desktop are the ones nothing else can see."
 }
