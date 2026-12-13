@@ -57,6 +57,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.BUILD_SHA }}
+      # The tree is checked out at the commit the BUILD run was created for, which is the point - the
+      # APK must be published from the tree that made it. But the tooling is this lane's, and it is not
+      # in that commit: tools/release/nur-publish-install.sh was added after run 49073212693 was built,
+      # so the install step ran `bash tools/release/nur-publish-install.sh`, the file was not there, and
+      # the job died with exit 127 "No such file or directory" - twice, and it read like a dead emulator
+      # the first time. So the tooling comes from the commit this workflow is running from, named
+      # explicitly, exactly as desktop-release.yml does for the same reason.
+      - name: The tooling this lane carries, which the build commit may not
+        shell: bash
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git --work-tree=. checkout "$GITHUB_SHA" -- tools/release
+          test -f tools/release/nur-publish-install.sh || {
+            echo "FAIL: tools/release from $GITHUB_SHA has no nur-publish-install.sh, so the install step would run a file that is not here"; exit 1; }
+          echo "tooling from $GITHUB_SHA; the app tree stays at $BUILD_SHA"
       - name: The tree is the commit the build run was created for
         shell: bash
         run: |
