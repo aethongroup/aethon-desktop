@@ -230,7 +230,21 @@ def export(sha, dest):
                        shell=True, cwd=TREE, capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stderr.strip()[:400])
-    return r.returncode == 0
+        return False
+    # The export is a directory of files with no .git, and a gate that enumerates its input with `git ls-files`
+    # finds nothing there - so it passes on the base and every finding on the head reads as "this push introduced".
+    # Measured 2026-12-13: lint-lost-reason reported 201 findings across 31 files as introduced by a two-hour window
+    # in which 30 of those 31 files had not changed at all, because in the exported base it printed "0 file(s) carry
+    # 0 line(s)" and exited 0. That is the silent clean base this wrapper already has a rule about, one level down:
+    # a base that could not be measured is not a base that found nothing. Making the export a git tree is the fix
+    # that holds for every gate rather than for the one that was caught.
+    init = subprocess.run(
+        'git init -q . && git add -A && git -c user.email=base@invalid -c user.name=base commit -qm "the base tree"',
+        shell=True, cwd=dest, capture_output=True, text=True)
+    if init.returncode != 0:
+        print('note: the base tree at %s could not be made a git tree (%s), so a gate that enumerates with git '
+              'will read it as empty' % (sha[:9], (init.stderr or '').strip().splitlines()[-1:]))
+    return True
 
 
 def last_change(path):
@@ -471,6 +485,22 @@ def self_test():
             'echo "probe: the workspace is empty, so the shell says \\"No such file or directory\\", which is the defect"\n'
             'exit 1\n')
         os.chmod(os.path.join(tmp, 'gate-describes-missing.sh'), 0o755)
+        # A gate that enumerates its input with git. In an exported base with no .git it finds nothing, passes, and
+        # every finding on the head then reads as introduced - 201 of them, on a tree where 30 of the 31 files named
+        # had not changed. The case is green only if the base export is a git tree.
+        open(os.path.join(tmp, 'gate-ls-files.sh'), 'w').write(
+            '#!/bin/sh\n'
+            'if [ -z "$(git ls-files 2>/dev/null)" ]; then echo "PASS: nothing tracked here"; exit 0; fi\n'
+            'if [ -s findings.txt ]; then cat findings.txt; echo "FAIL: 1 finding"; exit 1; fi\n'
+            'echo "PASS: nothing to report"\n')
+        os.chmod(os.path.join(tmp, 'gate-ls-files.sh'), 0o755)
+        open(os.path.join(tmp, 'findings.txt'), 'w').write('tools/x.sh:4  per_page=NN reads part of a list\n')
+        r4 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
+                             os.path.join(tmp, 'gate-ls-files.sh')], env=env, cwd=tmp,
+                            capture_output=True, text=True)
+        if r4.returncode != 0:
+            problems.append('a gate that enumerates with git: expected green because the base has the same finding, '
+                            'got %d\n%s' % (r4.returncode, r4.stdout))
         r3 = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                              os.path.join(tmp, 'gate-describes-missing.sh')], env=env, cwd=tmp,
                             capture_output=True, text=True)
