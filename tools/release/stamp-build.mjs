@@ -102,7 +102,11 @@ export function versionAuthority({ fromFlag, fromPath, authorityVersion, existin
   if (!authorityVersion) {
     return { code: 1, message: `FAIL [stamp-build]: --version-from ${fromPath} carries no version field, so there is no authority to take the number from` };
   }
-  if (existingVersion && existingVersion !== authorityVersion && !acceptChange) {
+  /* A placeholder is not an advertised number. PRISM's tree carries "unstamped" until a deploy writes the
+   * real one, and refusing to replace it would stop every first stamp of every tree - the refusal exists
+   * for a number that people are reading, not for a marker that says there is none yet. */
+  const advertised = existingVersion && /^\d+\.\d+\.\d+$/.test(String(existingVersion));
+  if (advertised && existingVersion !== authorityVersion && !acceptChange) {
     return { code: 1, message: `FAIL [stamp-build]: the stamp says ${existingVersion} and the authority ${fromPath} says ${authorityVersion}. That is a change of the advertised number, so it is refused rather than written: pass --accept-version-change once you mean it, or fix whichever of the two is wrong. Nothing was written.` };
   }
   return { code: 0, message: existingVersion && existingVersion !== authorityVersion ? `the stamp said ${existingVersion} and the authority ${fromPath} says ${authorityVersion}; writing the authority's number` : `the number comes from ${fromPath}: ${authorityVersion}` };
@@ -153,6 +157,8 @@ function selfTest() {
       { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: false }, 1, /stamp says 2\.2\.38.*sentrix-desk-src\/package\.json says 2\.2\.40/],
     ['the same disagreement is written once the change is accepted',
       { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.38', treeIsAuthority: false, acceptChange: true }, 0, /writing the authority's number/],
+    ['a placeholder in the tree is replaced without asking',
+      { fromFlag: true, fromPath: 'prism/desk-src/package.json', authorityVersion: '1.0.126', existingVersion: 'unstamped', treeIsAuthority: false, acceptChange: false }, 0, /writing the authority's number/],
     ['an authority that agrees writes quietly',
       { fromFlag: true, fromPath: 'sentrix-desk-src/package.json', authorityVersion: '2.2.40', existingVersion: '2.2.40', treeIsAuthority: false, acceptChange: false }, 0, /the number comes from/],
     ['an authority with no number refuses rather than writing null',
@@ -169,7 +175,7 @@ function selfTest() {
   }
   for (const f of authorityFailures) { console.log(`FAIL: ${f}`); bad = 1; }
   if (bad) return 1;
-  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 7 authority cases');
+  console.log('stamp-build self-test: a tree behind the site refuses and names the file, level and ahead pass, a version that cannot be ordered refuses, and the version authority is named rather than guessed - 8 version cases and 8 authority cases');
   return 0;
 }
 
