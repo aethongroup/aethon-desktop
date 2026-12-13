@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/* hr and bs must not carry ekavian forms. sr may carry either.
+ *
+ * Why a rule and not a score: the ijekavian/ekavian reflex is a finite, mechanical alternation - Croatian and
+ * Bosnian write "provjeriti", "vrijeme", "mlijeko", Serbian writes "proveriti", "vreme", "mleko" - so an
+ * ekavian word in an hr or bs pack is a defect by construction, and the same word in sr is ordinary Serbian.
+ * The pilot that found bs-BA carrying "proveriti" scored packs against signature words; this does not score
+ * anything. It matches exact words against a list and prints what it matched.
+ *
+ * What it cannot do, and says in its own output:
+ *   - it decides only the words in the list. A form it does not carry is not judged, and the count is a count
+ *     of those words, not of the language.
+ *   - the list holds only forms that are unambiguously ekavian. "vremena" is the same word in both variants, so
+ *     it is deliberately absent: a stem rule would have flagged it.
+ *   - it says nothing about whether a value is good Croatian, Bosnian or Serbian. Right language, wrong sentence
+ *     is still possible, and that is what a native pass is for.
+ *
+ *   node tools/release/i18n_ijekavian_rule.mjs [--json] [--gate] [--max-report N]
+ *   node tools/release/i18n_ijekavian_rule.mjs --selftest
+ *
+ * Exit: 0 report mode or --gate with nothing found; 1 --gate with an ekavian form in hr or bs; 3 could not measure.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+/* Unambiguously ekavian forms only. Each one is a word that Croatian and Bosnian do not write. */
+const EKAVIAN = [
+  'proveriti', 'proverim', 'proveriš', 'proveri', 'proverite', 'proverimo', 'proverio', 'proverila', 'proverili',
+  'provereno', 'proveren', 'proverena', 'provereno', 'provera', 'provere', 'proveru', 'proverom', 'proverama',
+  'vreme',
+  'mleko', 'mleka', 'mleku', 'mlekom',
+  'lepo', 'lep', 'lepa', 'lepi', 'lepoj', 'lepota', 'lepotu', 'lepše', 'najlepše',
+  'dete', 'deteta', 'deteu', 'detetom', 'deci', 'decu',
+  'reka', 'reke', 'reku', 'rekom', 'rekama',
+  'sneg', 'snega', 'snegu', 'snegom',
+  'vera', 'vere', 'veru', 'verom', 'veri',
+  'mesto', 'mesta', 'mestu', 'mestom', 'mestima',
+  'posle', 'nedelja', 'nedelje', 'nedelju', 'nedeljom', 'sreda', 'srede', 'sredu', 'sredom',
+  'cena', 'cene', 'cenu', 'cenom', 'cenama',
+  'belo', 'bel', 'bela', 'beli', 'belu', 'belom',
+  'lek', 'leka', 'leku', 'lekom', 'lekovi', 'lekova', 'lekovima',
+  'mesec', 'meseca', 'mesecu', 'mesecom', 'meseci', 'mesecima',
+  'sledeći', 'sledeće', 'sledeća', 'sledeću', 'sledećim', 'sledećih',
+  'poslednji', 'poslednje', 'poslednja', 'poslednju', 'poslednjim', 'poslednjih',
+  'obaveštenje', 'obaveštenja', 'obaveštenju', 'obaveštenjem', 'obaveštenjima',
+  'prepodne', 'prepodneva',
+  'vek', 'veka', 'veku', 'vekom', 'vekovi', 'vekova',
+  'mera', 'mere', 'meru', 'merom', 'merama',
+  'želeo', 'želela', 'želeli', 'želelo', 'htela', 'hteli', 'hteo', 'smeo', 'smela', 'smele', 'umeo', 'umela',
+  'doneo', 'donela', 'doneli', 'deo', 'dela', 'delu', 'delom', 'delovi', 'delova',
+  'vrednost', 'vrednosti', 'vrednostima', 'vredan', 'vredna', 'vredno',
+  'svetlost', 'svetlosti', 'cvet', 'cveta', 'cvetovi',
+  /* The same alternation in verbs the interface uses constantly: promeni/promijeni, pomeri/pomjeri. */
+  'promeni', 'promenite', 'promenimo', 'promenio', 'promenila', 'promenili', 'promena', 'promene', 'promenu', 'promenom',
+  'pomeri', 'pomerite', 'pomerimo', 'pomerio', 'pomerila', 'pomeranje', 'pomeranja', 'pomeranjem',
+];
+/* Words that are the same in both variants and must never be flagged, kept as a fixture so a later loosening of
+   the matching (a stem rule, a prefix rule) fails a test rather than flagging correct Croatian. */
+/* Only forms that are genuinely the same word in both variants. The first version of this list also held
+   "proverom", "mesto", "mera", "cena", "lek" and "deo", which are ekavian and differ from "provjerom", "mjesto",
+   "mjera", "cijena", "lijek" and "dio" - the self-test refused the file, which is what it is for. "vreme" keeps
+   only its nominative in the ekavian list because every other case of it is written the same way in Croatian. */
+const SHARED = ['vremena', 'vremenu', 'vremenom', 'vremenima'];
+const ekSet = new Set(EKAVIAN);
+const wordRe = /[\p{L}]+/gu;
+
+const SURFACES = [
+  { kind: 'lucid source', dir: 'lucid-web/i18n', ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
+  { kind: 'lucid shipped', dir: 'lucid-web/l', ext: '.js', locales: { 'hr-HR': 'hr', 'bs-BA': 'bs', 'sr-RS': 'sr' } },
+  { kind: 'prism', dir: 'prism/desk-src/app/i18n', ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
+  { kind: 'forge site', dir: 'forge-site/i18n', ext: '.json', locales: { hr: 'hr', bs: 'bs', sr: 'sr' } },
+];
+const MUST = new Set(['hr', 'bs']);
+
+function entriesOf(file, ext) {
+  const t = fs.readFileSync(file, 'utf8');
+  if (ext === '.json') {
+    const o = JSON.parse(t);
+    return Object.entries(o).filter(([, v]) => typeof v === 'string');
+  }
+  const m = /window\.LUCIDTR\s*\[[^\]]*\]\s*=/.exec(t);
+  if (m) {
+    const s = t.indexOf('{', m.index + m[0].length); let d = 0, e = -1, q = false, es = false;
+    for (let i = s; i < t.length; i++) { const c = t[i]; if (q) { if (es) es = false; else if (c === '\\') es = true; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === '{') d++; else if (c === '}') { d--; if (!d) { e = i; break; } } }
+    return Object.entries(JSON.parse(t.slice(s, e + 1))).filter(([, v]) => typeof v === 'string');
+  }
+  const a = /window\.LUCID_PACK\s*=\s*(\[[\s\S]*?\])\s*;?\s*$/.exec(t.trim());
+  if (a) return JSON.parse(a[1]).map((v, i) => [i, v]).filter(([, v]) => typeof v === 'string');
+  return null;
+}
+
+function selftest() {
+  const bad = [];
+  const hits = (s) => (String(s).match(wordRe) || []).filter((w) => ekSet.has(w.toLowerCase()));
+  if (!hits('Ne mogu proveriti ažuriranja.').includes('proveriti')) bad.push('a known ekavian form must be matched');
+  if (hits('Ne mogu provjeriti ažuriranja.').length) bad.push('the ijekavian form must not be matched');
+  for (const w of SHARED) if (ekSet.has(w)) bad.push('a form shared by both variants is in the ekavian list: ' + w + ' - it would be flagged in correct Croatian');
+  if (hits('Vremena su ista, u vremenu i vremenom.').length) bad.push('a shared inflected form must not be flagged');
+  if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
+  console.log('self-test passed: "proveriti" is matched and "provjeriti" is not, and none of the forms that are the same word in both variants is in the list');
+  return 0;
+}
+
+const argv = process.argv.slice(2);
+if (argv.includes('--selftest')) process.exit(selftest());
+const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const maxReport = Number(opt('max-report', 40));
+const asJson = argv.includes('--json');
+
+const findings = [];
+const perSurface = {};
+let judged = 0, valuesRead = 0, srEkavian = 0;
+for (const s of SURFACES) {
+  if (!fs.existsSync(s.dir)) { perSurface[s.kind] = 'not present'; continue; }
+  perSurface[s.kind] = { locales: 0, values: 0, flagged: 0 };
+  for (const [name, lang] of Object.entries(s.locales)) {
+    const file = path.join(s.dir, name + s.ext);
+    if (!fs.existsSync(file)) continue;
+    const entries = entriesOf(file, s.ext);
+    if (!entries) { console.error('FAIL [ijekavian rule]: ' + file + ' does not parse'); process.exit(3); }
+    perSurface[s.kind].locales++; judged++;
+    for (const [key, value] of entries) {
+      valuesRead++; perSurface[s.kind].values++;
+      const hit = (value.match(wordRe) || []).filter((w) => ekSet.has(w.toLowerCase()));
+      if (!hit.length) continue;
+      if (MUST.has(lang)) { findings.push({ surface: s.kind, locale: name, key, value, words: hit }); perSurface[s.kind].flagged++; }
+      else srEkavian++;   /* Serbian may carry either form; counted, never flagged. */
+    }
+  }
+}
+const byLocale = {};
+for (const f of findings) byLocale[f.surface + ' ' + f.locale] = (byLocale[f.surface + ' ' + f.locale] || 0) + 1;
+if (asJson) console.log(JSON.stringify({ judged, valuesRead, findings: findings.length, byLocale, srEkavianFormsCounted: srEkavian, perSurface, list: findings }, null, 2));
+else {
+  console.log(`surfaces read: ${Object.entries(perSurface).map(([k, v]) => k + (typeof v === 'string' ? ' (' + v + ')' : ' ' + v.locales + ' locale(s), ' + v.values + ' value(s)')).join(' | ')}`);
+  console.log(`ekavian form in an hr or bs value: ${findings.length}`);
+  for (const [k, n] of Object.entries(byLocale).sort((a, b) => b[1] - a[1])) console.log(`  ${k}: ${n}`);
+  for (const f of findings.slice(0, maxReport)) console.log(`  ${f.surface} ${f.locale} ${JSON.stringify(String(f.key).slice(0, 40))} [${f.words.join(',')}] ${JSON.stringify(f.value.slice(0, 70))}`);
+  if (findings.length > maxReport) console.log(`  ... and ${findings.length - maxReport} more`);
+  console.log(`sr: ${srEkavian} ekavian form(s) counted and not flagged - Serbian writes them, and the rule is silent there by design`);
+  console.log('NOT JUDGED: any form not in the list, and anything about whether a value is good Croatian or Bosnian. This counts words, not language.');
+}
+if (argv.includes('--gate')) process.exit(findings.length ? 1 : 0);
+process.exit(0);
