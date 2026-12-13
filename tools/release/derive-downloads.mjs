@@ -1213,6 +1213,29 @@ function resolveOne(product, os) {
   return { ok: false, why: 'no_asset', message: `${LABEL[product] || product} has no ${OS_LABEL[os] || os} build published yet.` };
 }
 
+/* One list, one moment, one answer.
+   The link check walks `resolved` and the feed builds its rows from the same map, but the feed used to
+   resolve a cell the check had never seen - `resolved[product][os] || resolveOne(product, os)` in the
+   feed build. So a release that published between the check and the build was written with a sha256 no
+   fetch had read, and the page job refused it: four consecutive runs on 2026-12-13 (05:55Z-07:07Z) went
+   red on "2 row(s) state a sha256 with no check behind them" while the generator itself printed "73
+   row(s) checked". The disagreement was between two lists, not two opinions about one row.
+   So resolution is completed once, here, before the check builds its list, and the feed no longer
+   resolves anything: whatever is in this map at the check is what the check fetched and what the feed
+   writes. A cell this adds is named in the log, because a row that appeared late is the thing that was
+   invisible for four runs. */
+function completeResolution(where) {
+  const added = [];
+  for (const product of Object.keys(PRODUCTS)) {
+    if (!resolved[product]) resolved[product] = {};
+    for (const os of PLATFORMS) {
+      if (!resolved[product][os]) { resolved[product][os] = resolveOne(product, os); added.push(`${product}/${os}`); }
+    }
+  }
+  if (added.length) console.log(`resolution completed ${where}: ${added.join(', ')} - resolved here so the check and the feed describe the same rows`);
+  return added;
+}
+
 // Has this product ever published a release in this platform's tag family? Used only to decide
 // whether an empty platform is a gap worth showing.
 function everShipped(product, os) {
@@ -1878,9 +1901,12 @@ if (CHECK_LINKS || SAMPLE > 0) {
   const FAULT = process.env.FEED_LINK_FAULT || '';
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const FAKE_SHA = process.env.FEED_CHECK_FAKE_SHA || '';
+  // The list this check fetches is the list the feed writes. Complete resolution first, so no cell can
+  // appear between the two passes (see completeResolution above).
+  completeResolution('before the link check');
   const rows = [];
   for (const product of Object.keys(PRODUCTS)) {
-    for (const os of PAGE_PLATFORMS) {
+    for (const os of PLATFORMS) {
       const r = resolved[product][os];
       if (r && r.ok) rows.push([product, os, r.url, r]);
     }
@@ -2073,8 +2099,14 @@ const availabilityGaps = [];
 for (const product of Object.keys(PRODUCTS)) {
   const platforms = {};
   for (const os of PLATFORMS) {
+    // A row the check never saw cannot be written as checked. completeResolution above runs before the
+    // check so this fallback should be dead; it stays because a cell resolved here would be a row with a
+    // sha256 and no fetch behind it, which is exactly what four runs went red on. If it fires, the row is
+    // marked owed a check rather than published as if the check had read it.
+    const late = !resolved[product][os];
     const r = resolved[product][os] || resolveOne(product, os);
     resolved[product][os] = r;
+    if (late) console.log(`LATE-RESOLVE ${product}/${os}: resolved after the link check, so its bytes were never fetched; the row carries checkOwed`);
     const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
       && previousFeed.products[product].platforms) || {})[os] || null;
     if (r.ok) {
@@ -2094,7 +2126,7 @@ for (const product of Object.keys(PRODUCTS)) {
       // The confirmation beside the claim: what the link check actually read at this row's URL, and when.
       // Absent on a run without --check-links, on purpose: no install page may require these two fields,
       // and a row that was never checked says nothing rather than claiming a check that did not happen.
-      if (r.checkedAt) { platforms[os].checkedAt = r.checkedAt; platforms[os].checkedSha256 = r.checkedSha256 || null; }
+      if (r.checkedAt && r.checkedSha256) { platforms[os].checkedAt = r.checkedAt; platforms[os].checkedSha256 = r.checkedSha256; }
       else if (!(prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256)) {
         // "Newer and unchecked" has to be visible as a state, not indistinguishable from "checked and
         // fine": a guard that widens by silently removing a field stops being a guard. The row records
@@ -2103,15 +2135,31 @@ for (const product of Object.keys(PRODUCTS)) {
           ? 'the bytes changed since the last link check, so that check described a different file; owed until the next --check-links run'
           : 'no link check recorded for these bytes; owed until the next --check-links run';
       }
-      else if (prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256) {
+      else if (prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256 && prevRow.checkedSha256) {
         // A run without --check-links writes no check, but the live feed carries one. Dropping it makes
         // this generation claim less than the row it replaces and stops the door for every release behind
         // it - three releases were blocked on exactly this on 2026-12-10. So the check is carried forward
         // only while it still describes the same bytes: if sha256 changed, the old check was of a different
         // file and it is dropped, and the drop-check below is right to allow that one.
+        //
+        // It is also carried only when the hash it confirmed is there. A checkedAt with no checkedSha256 is
+        // a row that says "checked" while naming nothing the check read, and the page job reads it as
+        // unchecked with no explanation - the same disagreement in the other direction. 2026-12-13 07:07Z:
+        // two rows were written that way (checkedAt carried, checkedSha256 null) and the run was refused as
+        // "2 row(s) state a sha256 with no check behind them". A check that cannot name its bytes is owed
+        // again, not carried.
         platforms[os].checkedAt = prevRow.checkedAt;
-        platforms[os].checkedSha256 = prevRow.checkedSha256 === undefined ? null : prevRow.checkedSha256;
+        platforms[os].checkedSha256 = prevRow.checkedSha256;
       }
+      else {
+        // Same bytes as the row it replaces, a previous check, and no hash that check confirmed: the
+        // previous generation wrote a checkedAt without a checkedSha256. Carrying it forward writes a row
+        // that says "checked" while naming nothing the check read, and the page job reads that as unchecked
+        // with no explanation - the same disagreement in the other direction, and one of the shapes that
+        // refused four runs on 2026-12-13. A check that cannot name its bytes is owed again, not carried.
+        platforms[os].checkOwed = 'the previous check on these bytes recorded no hash, so it cannot be carried as a check of this file; owed until the next --check-links run';
+      }
+      if (late) platforms[os].checkOwed = 'this row was resolved after the link check ran, so no fetch has read these bytes; owed until the next --check-links run';
       // A quarantined row says so in the feed itself: which verdict, what it found, and which run found
       // it. Without this the row would be indistinguishable from a fresh one that happens to be a
       // version behind, which is the reading that costs someone an afternoon.

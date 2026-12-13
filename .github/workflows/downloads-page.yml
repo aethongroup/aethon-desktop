@@ -488,19 +488,41 @@ jobs:
         # allowed to keep its last verified value - the run already fails naming it.
         run: |
           set -euo pipefail
-          rows='[.products // {} | to_entries[] | .value.platforms // {} | to_entries[] | .value | select(.sha256 != null)]'
+          # A count is not a name. On 2026-12-13 four runs said "2 row(s) state a sha256 with no check
+          # behind them" and nothing said which two, so the only way to find them was to reproduce the run.
+          # Every verdict below carries the product/os it is about, and the generated file is kept as an
+          # artifact when this step refuses it.
+          rows='[.products // {} | to_entries[] as $p | ($p.value.platforms // {}) | to_entries[] | {key: ($p.key + "/" + .key), row: .value} | select(.row.sha256 != null)]'
           total=$(jq "$rows | length" downloads/versions.json)
-          checked=$(jq "$rows | map(select(.checkedAt != null and .checkedSha256 != null)) | length" downloads/versions.json)
-          unchecked=$(jq "$rows | map(select((.checkedAt == null or .checkedSha256 == null) and .stale == null)) | length" downloads/versions.json)
-          owed=$(jq "$rows | map(select(.checkOwed != null)) | length" downloads/versions.json)
-          disagree=$(jq "$rows | map(select(.checkedSha256 != null and .checkedSha256 != .sha256)) | length" downloads/versions.json)
+          checked=$(jq "$rows | map(select(.row.checkedAt != null and .row.checkedSha256 != null)) | length" downloads/versions.json)
+          unchecked_keys=$(jq -r "$rows | map(select((.row.checkedAt == null or .row.checkedSha256 == null) and .row.stale == null)) | map(.key + (if .row.checkedAt == null then \" (no checkedAt)\" else \" (checkedAt with no checkedSha256)\" end)) | join(\", \")" downloads/versions.json)
+          unchecked=$(jq "$rows | map(select((.row.checkedAt == null or .row.checkedSha256 == null) and .row.stale == null)) | length" downloads/versions.json)
+          owed_keys=$(jq -r "$rows | map(select(.row.checkOwed != null)) | map(.key + \" (\" + (.row.checkOwed|tostring) + \")\") | join(\", \")" downloads/versions.json)
+          owed=$(jq "$rows | map(select(.row.checkOwed != null)) | length" downloads/versions.json)
+          disagree_keys=$(jq -r "$rows | map(select(.row.checkedSha256 != null and .row.checkedSha256 != .row.sha256)) | map(.key) | join(\", \")" downloads/versions.json)
+          disagree=$(jq "$rows | map(select(.row.checkedSha256 != null and .row.checkedSha256 != .row.sha256)) | length" downloads/versions.json)
           echo "rows naming a file: $total, carrying a check: $checked, unchecked: $unchecked, check owed: $owed, check disagrees with the row: $disagree"
           test "$total" -gt 0 || { echo "FAIL: no row names a file, so this feed cannot show that anything was checked"; exit 1; }
           test "$checked" -gt 0 || { echo "FAIL: not one row carries a link check. This generation was made without it and must not be deployed."; exit 1; }
-          test "$unchecked" -eq 0 || { echo "FAIL: $unchecked row(s) state a sha256 with no check behind them and no quarantine explaining it. The row is a claim; only a fetch confirms it."; exit 1; }
-          test "$owed" -eq 0 || { echo "FAIL: $owed row(s) carry checkOwed, so their bytes changed after the last check. Run the check before deploying them."; exit 1; }
-          test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; exit 1; }
+          test "$unchecked" -eq 0 || { echo "FAIL: $unchecked row(s) state a sha256 with no check behind them and no quarantine explaining it. The row is a claim; only a fetch confirms it."; echo "unchecked rows: $unchecked_keys"; exit 1; }
+          test "$owed" -eq 0 || { echo "FAIL: $owed row(s) carry checkOwed, so their bytes changed after the last check. Run the check before deploying them."; echo "rows owing a check: $owed_keys"; exit 1; }
+          test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; echo "disagreeing rows: $disagree_keys"; exit 1; }
           echo "every row that names a file carries a check that read those bytes"
+
+      - name: Keep the refused generation, so a red names its rows and not only their number
+        # The generation that a gate above refused is the only copy of the evidence, and until now it died
+        # with the runner. Uploaded on failure only, so a green run costs nothing.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refused-generation
+          path: |
+            downloads/versions.json
+            downloads/index.html
+            quarantine.json
+            /tmp/gen.txt
+          retention-days: 3
+          if-no-files-found: warn
 
       - name: Every download link on the page and in the rules is ours
         # Two shapes of link and two different answers, decided on 2026-12-11:
