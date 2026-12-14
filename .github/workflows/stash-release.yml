@@ -19,7 +19,7 @@ on:
         required: true
         type: string
       universal_run_id:
-        description: 'Optional run id of a stash-build.yml run that packed BOTH shipping ABIs. Published as stash-universal.apk in the same release, so a device the arm64 file cannot serve still has a named fallback. The update pointer always names the arm64 file.'
+        description: 'Optional run id of a stash-build.yml run that packed BOTH shipping ABIs. Published as stash-arm.apk in the same release, so a device the arm64 file cannot serve still has a named fallback. The name says which ABIs it carries: it was called universal until 2026-12-14, and it is not - it carries the two ARM ABIs, and an x86_64 device cannot install it. The update pointer always names the arm64 file.'
         required: false
         default: ''
         type: string
@@ -80,8 +80,8 @@ jobs:
             # the API would hand a phone whichever it listed, so the fallback is renamed here, once, and
             # the name it is published under is the name the pointer and the release note use.
             mkdir -p /tmp/ci-ufile
-            cp "$UAPK" /tmp/ci-ufile/stash-universal.apk
-            UAPK=/tmp/ci-ufile/stash-universal.apk
+            cp "$UAPK" /tmp/ci-ufile/stash-arm.apk
+            UAPK=/tmp/ci-ufile/stash-arm.apk
             echo "universal APK from run $URUN: $UAPK ($(stat -c%s "$UAPK") bytes)"
             sha256sum "$UAPK" | tee /tmp/apk-universal.sha256
             echo "UNIVERSAL_PATH=$UAPK" >> "$GITHUB_ENV"
@@ -124,10 +124,25 @@ jobs:
           ARMBIS=$(abis_of "$APK_PATH")
           echo "the file the pointer will name carries: [$ARMBIS]"
           [ "$ARMBIS" = "arm64-v8a" ] || { echo "FAIL: the pointer would name a file carrying [$ARMBIS], and it must carry exactly arm64-v8a"; exit 1; }
+          # What the build was dispatched with, read from the build's own run record. Until 2026-12-14 this
+          # compared against a constant typed here - "arm64-v8a armeabi-v7a" - which is a gate measuring
+          # yesterday's decision: it refused an APK carrying a third ABI for being more capable than
+          # expected, and it could not notice a build that packed fewer ABIs than it was asked for. The
+          # dispatched set is the claim; the file has to carry it, and carrying more is not a failure.
+          WANT_ABIS=$(cat /tmp/ci/stash-abis.txt 2>/dev/null | tr -d '\r' | tr '\n' ' ' | sed 's/ *$//' || true)
+          [ -n "$WANT_ABIS" ] || { echo "COULD-NOT-RUN: the build's artifact carries no stash-abis.txt, so what that build was asked to pack cannot be compared with what it packed. Refusing to publish a file whose claim was never recorded - a build from before 2026-12-14 carries none, and it is re-built rather than assumed."; exit 1; }
+          echo "the build was dispatched with: [$WANT_ABIS]"
+          for want in $WANT_ABIS; do
+            case " $ARMBIS " in *" $want "*) ;; *) echo "FAIL: the build was dispatched with [$WANT_ABIS] and $APK_PATH carries [$ARMBIS], so $want is missing from the file"; exit 1;; esac
+          done
+          echo "ABIS=$ARMBIS" >> "$GITHUB_ENV"
           if [ -n "${UNIVERSAL_PATH:-}" ]; then
             UBIS=$(abis_of "$UNIVERSAL_PATH")
-            echo "the universal carries: [$UBIS]"
-            [ "$UBIS" = "arm64-v8a armeabi-v7a" ] || { echo "FAIL: the universal carries [$UBIS], not both shipping ABIs"; exit 1; }
+            echo "the both-ABI file carries: [$UBIS]"
+            for want in $WANT_ABIS; do
+              case " $UBIS " in *" $want "*) ;; *) echo "FAIL: the build was dispatched with [$WANT_ABIS] and the both-ABI file carries [$UBIS], so $want is missing"; exit 1;; esac
+            done
+            echo "UABIS=$UBIS" >> "$GITHUB_ENV"
             USIGNER=$("$AS" verify --print-certs "$UNIVERSAL_PATH" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
             [ "$USIGNER" = "$SHIPPING" ] || { echo "FAIL: the universal is signed with $USIGNER, not the shipping certificate"; exit 1; }
             UBADGE=$("$A2" dump badging "$UNIVERSAL_PATH")
@@ -179,9 +194,15 @@ jobs:
             echo "                       nearly every phone made since 2017 wants. It is about half the size of"
             echo "                       the single file this release used to be, because it carries one set of"
             echo "                       engine libraries instead of two."
-            echo "  stash-universal.apk  arm64-v8a and armeabi-v7a. For a 32-bit device the arm64 file cannot"
+            echo "  stash-arm.apk        arm64-v8a and armeabi-v7a. For a 32-bit device the arm64 file cannot"
             echo "                       serve. Nothing on the download page points at it; it is here so that"
-            echo "                       file is not lost."
+            echo "                       file is not lost. This file was called stash-universal.apk until"
+            echo "                       2026-12-14; it is not universal, and a phone or emulator that is x86_64"
+            echo "                       cannot install it (INSTALL_FAILED_NO_MATCHING_ABIS)."
+            echo
+            echo "ABIs, read out of each file rather than typed here:"
+            echo "  stash.apk      ${ABIS:-not recorded}"
+            echo "  stash-arm.apk  ${UABIS:-not published in this release}"
             echo
             echo "minSdk 26, targetSdk 34, both signed with the shipping certificate."
             echo "Installs over the app already on the phone: signed with the shipping certificate."
@@ -338,7 +359,7 @@ jobs:
           LOC=$(curl -sSI --max-time 20 "https://$DL_WORKER_HOST/latest/stash/android" | sed -n 's/^[Ll]ocation: *//p' | tr -d '\r')
           echo "/latest/stash/android -> ${LOC:-<no location>}"
           case "$LOC" in
-            *"/$TAG/stash-universal.apk")
+            *"/$TAG/stash-arm.apk")
               echo "FAIL: the one link answers with the fallback file for this release, not the split build. A person who opens it downloads the both-ABI file and twice the bytes."
               exit 1;;
             *"/$TAG/stash.apk")

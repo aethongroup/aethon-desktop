@@ -218,6 +218,12 @@ jobs:
             echo "NOT A SHIPPING ARTIFACT: the shipping certificate is $SHIPPING. This APK cannot install over the published app and no publish path may take it."
           fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          # What this build was asked to pack, written beside the APK so the release reads the claim from
+          # the artifact instead of from a constant in its own file. A run's record carries no inputs on
+          # this API (measured 2026-12-14: runs/<id>.inputs is null), so the artifact is the only place a
+          # claim about this build can travel with this build.
+          printf '%s\n' '${{ inputs.abis }}' > "$GITHUB_WORKSPACE/stash-abis.txt"
+          cat "$GITHUB_WORKSPACE/stash-abis.txt"
       - name: Keep the APK when this run was asked to
         # A test APK is not kept by default: an artifact in a public repository is downloadable by
         # anyone with read access, which here is everyone. A run that a gate or a release will measure
@@ -226,7 +232,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: stash-apk
-          path: ${{ env.APK_PATH }}
+          path: |
+            ${{ env.APK_PATH }}
+            ${{ github.workspace }}/stash-abis.txt
           if-no-files-found: error
           # One day, deliberately. A kept test APK that lives for the repository default is a small
           # permanent archive nobody meant to create, and it turns up months later with no one able to
