@@ -102,13 +102,17 @@ shot() { # shot <tag>
 # The app has to be the focused window before a capture is a picture of the app: two identical
 # screenshots are what the launcher in front looks like.
 front() { # front <tag>
-  local tag=$1 i
+  local tag=$1 i n=0
   for i in $(seq 1 20); do
     if adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 mCurrentFocus | grep -q "$PKG"; then
       echo "  front at $tag: $PKG holds the focus"
       return 0
     fi
     sleep 1
+    if [ "$i" = 6 ] || [ "$i" = 14 ]; then
+      n=$((n + 1))
+      clear_obstruction "$tag-$n"
+    fi
     if [ "$i" = 10 ]; then
       # Ten seconds of something else holding the focus is not the app: bring it forward once more
       # and give it the rest of the window, rather than photographing whatever is in front.
@@ -213,14 +217,32 @@ for n in root.iter("node"):
       fi
       ;;
     *"Application Not Responding"*|*anr*)
-      # The launcher ANR'd on this image and its dialog took the focus (run 49295647870). That is the
-      # device, not the app, but a photograph of it is still not a photograph of the product.
+      # The launcher ANR'd on this image and its dialog took the focus (runs 49295647870 and
+      # 49300117777). That is the device, not the app, but a photograph of it is still not a
+      # photograph of the product. It is answered by tapping its own Wait button - keyevents did not
+      # dismiss it - and the dialog is kept as evidence either way.
       echo "  an ANR dialog held the focus at $tag: $focus"
       adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || true
       adb pull /sdcard/anr.xml "$OUT/$tag-anr-dialog.xml" >/dev/null 2>&1 || true
-      adb shell input keyevent KEYCODE_DPAD_RIGHT >/dev/null 2>&1 || true
-      adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
-      sleep 2
+      local xy
+      xy=$(adb shell cat /sdcard/anr.xml 2>/dev/null | tr -d '\r' | python3 -c '
+import sys,re,xml.etree.ElementTree as ET
+try: root=ET.fromstring(sys.stdin.read())
+except Exception: sys.exit(0)
+for n in root.iter("node"):
+    t=(n.get("text") or "").strip().lower()
+    if t in ("wait","انتظار","close app","إغلاق التطبيق"):
+        m=re.findall(r"\d+", n.get("bounds") or "")
+        if len(m)==4:
+            x1,y1,x2,y2=map(int,m); print((x1+x2)//2,(y1+y2)//2); break
+')
+      if [ -n "${xy:-}" ]; then
+        adb shell input tap ${xy} >/dev/null 2>&1 || true
+        echo "  answered the ANR dialog (tap at $xy)"
+      else
+        echo "  the ANR dialog carries no button this harness recognises"
+      fi
+      sleep 3
       ;;
   esac
 }
@@ -357,7 +379,7 @@ print("\n".join(out))
 
 if [ "${TAP_LOGIN:-0}" = "1" ]; then
   echo "=== the tap: name '${TAP_NAME:-test}', passcode of ${#TAP_PASS} characters, radio still off"
-  login_probe 3-tap
+  login_probe 3-tap "$TAP_NAME" "$TAP_PASS"
 fi
 
 echo
