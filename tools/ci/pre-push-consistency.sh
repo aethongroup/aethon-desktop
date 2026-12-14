@@ -23,6 +23,10 @@
 # in the push had caused, which teaches people to ignore it. Fail on what you caused, print what you
 # inherited; --all (or no flag) still runs everything for a release check.
 #
+# The scope field after the final `|` takes DIRECTORY PREFIXES only, each ending in `/`. A file path there is
+# read as part of the command line, pipes and all, so the rule fails while the tool it calls is passing - which
+# happened on 14 Dec with a data file in the scope. Scope a rule to the directories its inputs live in.
+#
 # Endings, from tools/gate/codes.json: 0 every rule passed, 1 at least one failed (the commit should not
 # land), 3 a tool this needs is not here, so nothing was measured.
 set -uo pipefail

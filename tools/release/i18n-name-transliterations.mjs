@@ -59,6 +59,10 @@ function selfTest() {
     mk('bad', 'ar', { 'مرحبا': 'مرحبا بكم في بريزم' });
     const badRun = run(['--root', `${base}/bad`, '--list', `${base}/list.json`]);
     st_case('a planted transliteration is refused, and names product, locale and key', badRun.status === 1 && /PRISM ar/.test(badRun.stdout) && /بريزم/.test(badRun.stdout), `exit ${badRun.status}: ${badRun.stdout.slice(0, 120)}`);
+    for (const l of ['ar', 'de', 'fr', 'es', 'it']) mk('rep', l, { 'a': 'PRISM opens', 'b': 'LUCID opens' });
+    mk('rep', 'fi', { 'a': 'avautuu', 'b': 'avautuu' });
+    const rep = run(['--root', `${base}/rep`, '--list', `${base}/list.json`, '--report']);
+    st_case('the report ranks a locale below the median and exits 0', rep.status === 0 && /lowest share of values keeping a Latin product name/.test(rep.stdout) && /fi\s+PRISM\s+0\.0%/.test(rep.stdout), `exit ${rep.status}: ${rep.stdout.slice(-160)}`);
     fs.mkdirSync(`${base}/empty`, { recursive: true });
     const empty = run(['--root', `${base}/empty`, '--list', `${base}/list.json`]);
     st_case('no pack read exits 3 rather than passing', empty.status === 3 && /COULD-NOT-RUN/.test(empty.stdout), `exit ${empty.status}`);
@@ -66,7 +70,7 @@ function selfTest() {
     fs.rmSync(base, { recursive: true, force: true });
   }
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
-  console.log('self-test passed: 3 cases - a kept Latin name passes, a planted transliteration is refused with product, locale and key, and an empty read exits 3');
+  console.log('self-test passed: 4 cases - a kept Latin name passes, a planted transliteration is refused with product, locale and key, the report ranks a low locale and exits 0, and an empty read exits 3');
   return 0;
 }
 if (argv.includes('--self-test')) process.exit(selfTest());
@@ -104,4 +108,54 @@ if (hits.length) {
   process.exit(1);
 }
 console.log('ok: no listed spelling of a product name appears in any value. That is a claim about the list, not about every transliteration that could exist.');
+
+/* The list can only catch a spelling somebody wrote down, and the next language pack will bring a seventh
+   nobody has listed. This is the chance of noticing: for each locale, how many values carry a Latin product
+   name at all, and which locales sit furthest below the median. A language where someone transliterated the
+   name throughout sits at the bottom and a person can look. It never fails, because a locale that legitimately
+   barely mentions a product would fail for no reason, and a noisy gate is one people learn to ignore. */
+const NAMES = ['DATUM', 'PRISM', 'CORTEX', 'LUCID', 'EON', 'IDENT', 'FORGE', 'NUR', 'FERRY', 'STASH', 'REDLINE', 'ORION', 'ASTRA', 'BENCH', 'Kelmo'];
+const isLocaleCode = (n) => /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(n);
+if (argv.includes('--report')) {
+  /* Two wrong objects were measured before this one. Counting values per locale measured how many packs a
+     locale sits in, so a locale in one small product looked like a transliterator. Dividing by values fixed that
+     only halfway: products differ in how often they say their own name, so a small product's locales all sat
+     below the fleet median. What the question actually asks is "does this locale mention the name less than its
+     siblings in the same product", so each pack is compared with the median of that product's own packs. */
+  const perProduct = {};
+  const skipped = [];
+  let reportPacks = 0;
+  for (const [product, dir, kind] of DIRS) {
+    if (!fs.existsSync(at(dir))) continue;
+    for (const f of fs.readdirSync(at(dir)).filter((x) => x.endsWith(kind === 'json' ? '.json' : '.js'))) {
+      const locale = f.replace(/\.(json|js)$/, '');
+      if (!isLocaleCode(locale)) { skipped.push(`${product}:${f}`); continue; }   // i18n/ also holds index, notice, provenance, folder-seeds
+      let d; try { d = kind === 'json' ? readJson(at(dir) + '/' + f) : readJs(at(dir) + '/' + f); } catch { continue; }
+      const values = Object.values(d);
+      if (!values.length) continue;
+      reportPacks++;
+      let named = 0;
+      for (const v of values) { for (const name of NAMES) if (v.includes(name)) { named++; break; } }
+      (perProduct[product] ||= []).push({ locale, named, values: values.length, share: named / values.length });
+    }
+  }
+  if (!reportPacks) { console.log('COULD-NOT-RUN: no locale pack read, so nothing could be ranked'); process.exit(3); }
+  const rows = [];
+  for (const [product, packs] of Object.entries(perProduct)) {
+    if (packs.length < 5) continue;                       // too few siblings for a median to mean anything
+    const shares = packs.map((p) => p.share).sort((a, b) => a - b);
+    const base = shares[Math.floor(shares.length / 2)];
+    for (const p of packs) rows.push({ ...p, product, base, ratio: base ? p.share / base : 1 });
+  }
+  rows.sort((a, b) => a.ratio - b.ratio || a.locale.localeCompare(b.locale));
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  console.log(`name coverage by locale (a report, not a verdict): ${reportPacks} pack(s) in ${Object.keys(perProduct).length} product(s), each locale compared with the median of its own product`);
+  if (skipped.length) console.log(`  ${skipped.length} file(s) in those directories are not locale packs and were not ranked: ${skipped.slice(0, 6).join(', ')}`);
+  console.log('lowest share of values keeping a Latin product name, relative to the same product, worth a person looking at:');
+  for (const r of rows.slice(0, 12)) console.log(`  ${r.locale.padEnd(8)} ${r.product.padEnd(12)} ${pct(r.share).padStart(6)} vs ${pct(r.base)} for its product (${r.named} of ${r.values})`);
+  const total = rows.length;
+  console.log(`ranked ${total} locale pack(s). A locale that barely mentions a product scores low and is not a defect, and a low share is a place to look, not a finding. Nothing here fails.`);
+  process.exit(0);
+}
+
 process.exit(0);

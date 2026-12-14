@@ -2352,3 +2352,26 @@ a check, and two of them shipped or nearly shipped.
 `node tools/release/generated-copies.mjs` asks every one of them by running each generator's own comparison -
 never a second opinion about what a copy should contain - and prints the file and both digests when a copy is
 stale. It exits 3, not 0, when a check could not run, so a missing generator cannot read as a clean tree.
+
+## A fixture written before its directory existed, and the green that meant "the instrument never ran" (2026-12-14)
+
+The transliteration guard's self-test wrote its fixture list, then created the fixture directory. The list
+went into a path that did not exist yet, the guard reported `COULD-NOT-RUN: no transliteration list`, and the
+case that was supposed to catch a planted transliteration read that refusal as a pass. Fixing the order made
+the case fail, which is what it should have done from the first run: the fixture had never been read.
+
+The rule: a negative control has to prove it saw the thing it is meant to refuse. Exit 3 exists so a check
+that read nothing cannot look like a check that found nothing - which means a case asserting "this was
+refused" must also assert that the instrument got far enough to have something to refuse. Print the count of
+what was read beside the count of what was found, and make the self-test fail when the count is zero.
+
+## A pre-push rule's scope field takes directory prefixes, not file paths (2026-12-14)
+
+The same guard was wired as a rule with its data file in the scope field: `... |lucid-web/ tools/release/i18n-product-transliterations.json`.
+The scope is parsed by splitting on `|` and accepting the trailing segment only when every token ends in `/`,
+so a file path there made the whole command line - pipes included - the command to run. The rule failed while
+the tool it called was passing, and the failure printed nothing about the scope.
+
+The rule: scope a pre-push rule to the directories its inputs live in. A file path belongs inside the command,
+not in the scope field. If a rule fails while its tool passes, read the runner's parsing before believing
+either result.
