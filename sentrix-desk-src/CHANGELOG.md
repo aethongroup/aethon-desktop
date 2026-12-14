@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.49 - 2026-12-14
+- The app comes back after its own update. Android closes an app when its package is replaced, and nothing reopened it, so an update moved the bytes and left the person on the home screen. It now starts itself again once the package is replaced, and if the start is refused it stays closed instead of crashing. // التطبيق بيرجع بعد تحديث نفسه. أندرويد بيقفل التطبيق لما الحزمة بتتغيّر، ومكانش فيه حاجة بتفتحه تاني، فالتحديث كان بينقل الملفات ويسيب المستخدم على الشاشة الرئيسية. بقى التطبيق بيفتح نفسه تاني بعد ما الحزمة تتغيّر، ولو الفتح اترفض بيفضل مقفول بدل ما يقع.
+- 2.2.48 and the 2.2.49 channel build predate this. Updating to either of them moves the bytes and leaves the app closed; this is the first build that comes back by itself. // ٢.٢.٤٨ وبناء ٢.٢.٤٩ من القناة أقدم من ده. التحديث لأي منهم بينقل الملفات ويسيب التطبيق مقفول؛ البناء ده أول واحد بيرجع لوحده.
+
 ## 2.2.48 - 2026-12-14
 - The colour drift has a gunmetal moment: as the accent passes between blue and violet it lets go of its hue for about sixteen seconds and reads as cold metal instead of another colour, then picks its colour back up. The five colours are untouched. // الانجراف اللوني بقى فيه لحظة رصاصي: وهو بيعدّي بين الأزرق والبنفسجي، اللون بيسيب درجته حوالي ستاشر ثانية ويتقري معدن بارد مش لون تاني، وبعدين يرجع لونه. الخمس ألوان زي ما هي.
 - The template library reads in Arabic: all twenty-six built-in automations carry an Arabic description, shown when the interface is in Arabic. // مكتبة القوالب بقت بالعربي: الـ٢٦ أتمتة المدمجة كلها بقى ليها وصف بالعربي، وبيتعرض لما الواجهة تكون عربي.
