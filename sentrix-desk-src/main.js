@@ -25,7 +25,7 @@ const { app, dialog } = require('electron');
 const { createShell } = require('./shell');
 const { spawn } = require('child_process');
 const path = require('path'), http = require('http'), net = require('net'), fs = require('fs');
-let child = null, win = null, port = 0;
+let child = null, win = null, port = 0, engineStopped = false;
 const dataDir = () => { const d = path.join(app.getPath('userData'), 'data'); fs.mkdirSync(d, { recursive: true }); return d; };
 function freePort(pref) {
   return new Promise((res) => { const s = net.createServer(); s.once('error', () => { const t = net.createServer(); t.listen(0, '127.0.0.1', () => { const p = t.address().port; t.close(() => res(p)); }); }); s.listen(pref, '127.0.0.1', () => s.close(() => res(pref))); });
@@ -78,6 +78,21 @@ if (!lock) app.quit(); else {
     // The startup line: every product says what it is, in a file, from the moment it runs.
     try { require('./updater').logStartup(app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
     try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
-  app.on('before-quit', () => { app.isQuitting = true; if (child) child.kill(); });
+  app.on('before-quit', (e) => {
+    app.isQuitting = true;
+    /* The engine is a child process, and it holds the port the window talks to. Quitting used to send it a
+       signal and exit straight away, which on a slow machine - or on any machine when the child is busy -
+       leaves it running with 3737 bound and nothing on screen that owns it. Measured on 14 December: after
+       the parent was killed, the engine still answered /health on 3737 and 25 electron processes were
+       alive. So the parent now waits for the child to actually exit before it leaves, with a bounded wait
+       so a wedged child cannot hold the app open for ever. */
+    if (engineStopped || !child || child.exitCode !== null) return;
+    e.preventDefault();
+    engineStopped = true;
+    const leave = () => { try { app.exit(0); } catch (x) {} };
+    child.once('exit', leave);
+    try { child.kill(); } catch (x) { leave(); }
+    setTimeout(leave, 3000).unref();
+  });
   app.on('window-all-closed', () => app.quit());
 }
