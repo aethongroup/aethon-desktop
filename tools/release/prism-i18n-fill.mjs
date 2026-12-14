@@ -40,6 +40,7 @@
  *                 recorded with provider: google so the pack says where it came from)
  */
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { spend, tokensFromText } from './ai-spend.mjs';
 
@@ -346,4 +347,13 @@ if (timings.length) {
   console.log(`measured: ${timings.length} locale(s), ${timings.reduce((n, t) => n + t.cells, 0)} cell(s), ${perCell.toFixed(0)} ms per cell with the fallback as it ran here`);
   console.log(`estimate for ${cells} cells at that rate: ${(perCell * cells / 1000 / 60).toFixed(1)} minutes (multiply by the cells the next batch asks for)`);
 }
+/* A fill changes the bytes a content-addressed build id derives from, so the tree is restamped and the
+   invariant must pass before anything is committed. This runs, it is not a note: on 2026-12-14 a fill
+   landed in lucid-web/i18n and touched no carrier, the tree derived va0c9f06 while sw.js still said
+   v27f2779, and the build-id invariant went red in the fleet. This is the early warning - the last word
+   belongs to tools/ci/pre-push-consistency.sh, because an edit after the fill is a byte change this
+   call never sees. */
+const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', 'prism/desk-src/app'], { encoding: 'utf8' });
+process.stdout.write(guard.stdout || '');
+if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
 process.exit(tally['failed-empty'] || tally.missing ? 1 : 0);

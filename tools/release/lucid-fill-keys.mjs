@@ -17,6 +17,7 @@
  *   node tools/release/lucid-fill-keys.mjs --dir lucid-web/i18n --keys-file /tmp/keys.json [--limit 20]
  */
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 import path from 'node:path';
@@ -254,3 +255,13 @@ if (HELD.length) {
   const f = opt('held-file', '');
   if (f) { fs.writeFileSync(f, JSON.stringify(HELD, null, 1)); console.log('held cells -> ' + f); }
 }
+
+/* A fill changes the bytes a content-addressed build id derives from, so the tree is restamped and the
+   invariant must pass before anything is committed. This runs, it is not a note: on 2026-12-14 a fill
+   landed in lucid-web/i18n and touched no carrier, the tree derived va0c9f06 while sw.js still said
+   v27f2779, and the build-id invariant went red in the fleet. This is the early warning - the last word
+   belongs to tools/ci/pre-push-consistency.sh, because an edit after the fill is a byte change this
+   call never sees. */
+const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs', '--only', 'lucid-web'], { encoding: 'utf8' });
+process.stdout.write(guard.stdout || '');
+if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
