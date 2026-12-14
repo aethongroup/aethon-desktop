@@ -116,12 +116,22 @@ def fetch_bytes(name):
 # fetcher imports. Documentation is the rule that put it there - on 12 December ORION 0.5.4's mac and
 # linux legs refused with "carries more than one build stamp" because the site's BUILD-NOTES.md
 # explains the stamp with a literal ellipsis and the fetcher had copied the note into the package.
+# THE SAME SPLIT AT THE FIRST FETCH. A site that answers 404 for its own manifest is a finding about the site;
+# a connection that is cut is not, and reporting it as one takes the whole build down for a network hiccup.
 try:
     SITE_MANIFEST = json.loads(fetch_bytes('manifest-files.json'))
-except Exception as exc:
-    print('FAIL: the site published no usable manifest-files.json (%s). The bundle list comes from the'
-          ' site now, so a build that cannot read it has nothing it can trust to package.' % exc)
+except urllib.error.HTTPError as exc:
+    print('FAIL: the site does not serve a usable manifest-files.json (HTTP %s). The bundle list comes from the'
+          ' site, so a build that cannot read it has nothing it can trust to package.' % exc.code)
     sys.exit(1)
+except ValueError as exc:
+    print('FAIL: the site served a manifest-files.json that is not JSON (%s), so the bundle list cannot be read.'
+          % exc)
+    sys.exit(1)
+except Exception as exc:
+    print('COULD-NOT-RUN: the site\'s manifest-files.json could not be fetched (%s), so whether the bundle'
+          ' matches what is published was not measured. This is a transport failure, not a difference.' % exc)
+    sys.exit(3)
 SERVED_FILES = SITE_MANIFEST.get('files') or {}
 if not SERVED_FILES:
     print('FAIL: manifest-files.json names no files')
@@ -147,14 +157,32 @@ ok, bad, stale_pin, redirect_pin = [], [], [], []
 
 
 def grab(path):
-    try:
-        return path, fetch_bytes(path), None
-    except Exception as exc:
-        return path, None, str(exc)
+    # A TRANSPORT ERROR IS NOT A FINDING ABOUT THE SITE. Run 49343513372 (2026-12-14) failed this gate with
+    # "1 file(s) the manifest names did not arrive as published: lang/haw.json (urlopen error [SSL:
+    # UNEXPECTED_EOF_WHILE_READING])" - the file was there, the connection was cut - and the step reported it in
+    # the same words it uses for a file that arrived with the wrong bytes. That took the whole ORION build down
+    # with it, including the rows that would have measured the app. A fetch that fails is retried once here and
+    # then reported as a could-not-measure; only a 404 (the site does not serve a file its manifest names) and a
+    # hash that disagrees are findings about the site.
+    for attempt in (1, 2):
+        try:
+            return path, fetch_bytes(path), None, None
+        except urllib.error.HTTPError as exc:
+            return path, None, 'HTTP %s' % exc.code, 'http'
+        except Exception as exc:
+            last = str(exc)
+            if attempt == 2:
+                return path, None, '%s (retried once, the same answer)' % last, 'transport'
+    return path, None, 'unreachable', 'transport'  # not reached
 
 
+bad = []
+unreachable = []
 with ThreadPoolExecutor(max_workers=12) as pool:
-    for path, body, err in pool.map(grab, [p for p in SERVED_FILES if not excluded(p)]):
+    for path, body, err, kind in pool.map(grab, [p for p in SERVED_FILES if not excluded(p)]):
+        if err and kind == 'transport':
+            unreachable.append('%s (%s)' % (path, err))
+            continue
         if err:
             bad.append('%s (%s)' % (path, err))
             continue
@@ -270,6 +298,13 @@ if bad:
     for line in bad[:20]:
         print('  ' + line)
     sys.exit(1)
+if unreachable:
+    print('COULD-NOT-RUN: %d file(s) the manifest names could not be fetched from the live site, so whether the '
+          'bundle matches what is published was not measured. These are transport failures, not differences:'
+          % len(unreachable))
+    for line in unreachable[:20]:
+        print('  ' + line)
+    sys.exit(3)
 # Whatever this fetcher leaves out, it says so: an exclusion that says nothing is how a file goes
 # missing for a month without anyone noticing. The rule itself is in tools/release/fetch_rules.py.
 report_exclusions(sorted(set(SERVED_FILES) | set(EXCLUDE)))
@@ -509,6 +544,8 @@ with ThreadPoolExecutor(max_workers=16) as pool:
     got = list(pool.map(take, want_icons))
 
 bad = []
+
+unreachable = []
 icon_bytes = 0
 for name, body, why in got:
     if body is None:
